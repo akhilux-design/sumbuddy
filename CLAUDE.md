@@ -1,8 +1,9 @@
 # Project guide
 
 Android app "SumBuddy" (formerly the working name "Xpense") that tracks monthly expenses from bank SMS read on the
-phone and splits shared payments. Internal names keep "xpense" (application id, link host, Worker, D1, Google Cloud
-project): see `docs/product.md`. Read `docs/product.md` first: it holds decisions the design does not show.
+phone and splits shared payments. Internal names keep "xpense" (application id, Worker, D1, Google Cloud project):
+see `docs/product.md`. The link host is `sumbuddy.pages.dev`; the old one, `xpense-pay.pages.dev`, sends links on to
+it and must stay. Read `docs/product.md` first: it holds decisions the design does not show.
 
 ## Build and run
 

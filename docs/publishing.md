@@ -368,5 +368,6 @@ Options:
 
 For options 2 and 3 the new certificate also needs: an Android client for Google sign-in (its SHA-1) with its id in
 the server's `GOOGLE_ANDROID_CLIENT_IDS`, its SHA-1 on the Firebase API key restriction, and its SHA-256 in
-`ANDROID_CERT_SHA256` on the friends' page (`docs/server-setup.md` 7.1); then the fingerprint in `scripts/release.sh`
+`ANDROID_CERT_SHA256` on the friends' page and on the old link host's moved site (`docs/server-setup.md` 7.1, 3.4);
+then the fingerprint in `scripts/release.sh`
 and `docs/releasing.md`. With rotation the old values stay next to the new ones. The maintainer decides.

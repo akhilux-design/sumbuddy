@@ -88,3 +88,28 @@ command here from `server/web`, never from `server/`. Do the steps in this order
 4. Open `https://<host>/.well-known/assetlinks.json` and check the package and fingerprints. Open a `/pay/<token>`
    link from a test group and check that it loads. The "Take a peek over at https://<hash>.<host>" address wrangler
    prints belongs to that one deployment: links use `<host>`.
+
+## The moved site (after the link host changed)
+
+The maintainer's link host changed on 2026-11-27, from `xpense-pay.pages.dev` to `sumbuddy.pages.dev`. Links sent
+before, and links made by app versions up to 0.3.2, are on the old host. The old Pages project therefore serves the
+"moved" site: `/pay/<token>` answers 302 to the same path on the new host, and `assetlinks.json` stays, so an
+installed app that knows only the old host still opens its links. The page itself is not in it. Full steps:
+`docs/server-setup.md` 3.4.
+
+```bash
+cd server/web
+PAGES_PROJECT=<old name> \
+MOVED_TO=<new host> \
+ANDROID_PACKAGE=<app.applicationId> \
+ANDROID_CERT_SHA256=<release key SHA-256> \
+npm run deploy:moved
+```
+
+- `node build.mjs --moved` builds it into `dist-moved` (never `dist`); `test/moved-site.mjs` covers it.
+- `MOVED_TO` is a host name only. The build refuses when `PAGES_PROJECT` is the page's own project (`name` in
+  `wrangler.toml`) or when `MOVED_TO` is that project's host: the moved site on the link host would send every link
+  away. In the same way `npm run deploy` refuses any project but the page's own.
+- A deploy needs `ANDROID_CERT_SHA256`: the placeholder fingerprint would replace the `assetlinks.json` that
+  installed apps are verified against. Use the same list as the page's deploy.
+- Never delete the old project: its name would be free for anyone, and old links would open their page.

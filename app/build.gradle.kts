@@ -25,9 +25,16 @@ android {
         versionCode = 5
         versionName = "0.3.2"
 
-        buildConfigField("String", "LINK_HOST", "\"${providers.gradleProperty("app.linkHost").get()}\"")
-        // The host of the App Link intent filter for friends' pay links (AndroidManifest.xml, docs/server.md 9.8).
-        manifestPlaceholders["linkHost"] = providers.gradleProperty("app.linkHost").get()
+        val linkHost = providers.gradleProperty("app.linkHost").get()
+        // The host links had before (app.oldLinkHost.<link host>): still opened, never used for a new link. The key
+        // carries the link host, so an overridden app.linkHost does not inherit another server's old host. Without
+        // one, the link host stands in, so the manifest's second host is only a repeat of the first.
+        val oldLinkHost = providers.gradleProperty("app.oldLinkHost.$linkHost").orNull?.trim().orEmpty().ifEmpty { linkHost }
+        buildConfigField("String", "LINK_HOST", "\"$linkHost\"")
+        buildConfigField("String", "OLD_LINK_HOST", "\"$oldLinkHost\"")
+        // The hosts of the App Link intent filter for friends' pay links (AndroidManifest.xml, docs/server.md 9.8).
+        manifestPlaceholders["linkHost"] = linkHost
+        manifestPlaceholders["oldLinkHost"] = oldLinkHost
         // Server, sign-in and push settings (docs/server.md 9.8). Placeholders come from gradle.properties.
         buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", stringProperty("app.googleWebClientId"))
         buildConfigField("String", "FCM_PROJECT_ID", stringProperty("app.fcm.projectId"))
@@ -112,6 +119,7 @@ val checkReleaseConfig = tasks.register("checkReleaseConfig") {
     val apiBaseUrl = providers.gradleProperty("app.apiBaseUrl").orElse("")
     val googleWebClientId = providers.gradleProperty("app.googleWebClientId").orElse("")
     val linkHost = providers.gradleProperty("app.linkHost").orElse("")
+    val oldLinkHost = providers.gradleProperty("app.oldLinkHost.${linkHost.get()}").orElse("")
     doLast {
         val problems = buildList {
             val api = apiBaseUrl.get()
@@ -122,6 +130,7 @@ val checkReleaseConfig = tasks.register("checkReleaseConfig") {
                 add("app.googleWebClientId is not set")
             }
             if (linkHost.get().isBlank() || linkHost.get() == "xpense.app") add("app.linkHost is the placeholder xpense.app")
+            if (oldLinkHost.get().trim() == "xpense.app") add("app.oldLinkHost.${linkHost.get()} is the placeholder xpense.app")
         }
         if (problems.isNotEmpty()) {
             throw GradleException("Release build stopped: " + problems.joinToString("; ") + ". See docs/server-setup.md.")

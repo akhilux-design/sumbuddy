@@ -65,15 +65,17 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
             <!-- A friend's pay link https://<LINK_HOST>/pay/<token> opens Join group (docs/server.md 9.8). The host comes
-                 from app.linkHost; MainActivity accepts only /pay/ and a 24 character token, and never logs it. -->
+                 from app.linkHost; MainActivity accepts only /pay/ and a 24 character token, and never logs it. The
+                 second host is app.oldLinkHost.<link host>, the host links had before, so a link sent earlier still
+                 opens the app. Both hosts serve assetlinks.json (docs/server-setup.md 3.4). -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data
-                    android:scheme="https"
-                    android:host="${linkHost}"
-                    android:pathPrefix="/pay/" />
+                <data android:scheme="https" />
+                <data android:host="${linkHost}" />
+                <data android:host="${oldLinkHost}" />
+                <data android:pathPrefix="/pay/" />
             </intent-filter>
         </activity>
 

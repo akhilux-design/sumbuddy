@@ -2,8 +2,12 @@ package com.expenses.app.ui.shell
 
 import androidx.test.core.app.ApplicationProvider
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import com.expenses.app.BuildConfig
 import com.expenses.app.MainActivity
 import com.expenses.app.ui.nav.AppLink
+import com.expenses.app.ui.nav.PayLinks
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -19,6 +23,25 @@ import org.robolectric.RobolectricTestRunner
 class LinkDeliveryTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val token = "q7Lm2XvR9tKp4WcZ8bNf3hYd"
+
+    @Test fun aPayLinkOnTheLinkHostOrTheOldOneReachesTheApp() {
+        // The manifest's App Link filter names both hosts (app.linkHost and the host links had before), so a link
+        // sent before the host changed still opens the app; nothing else on those hosts does, and no other host.
+        fun opens(url: String) = context.packageManager.queryIntentActivities(
+            Intent(Intent.ACTION_VIEW, Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE).setPackage(context.packageName), 0,
+        ).map { it.activityInfo.name }
+        val hosts = setOf(BuildConfig.LINK_HOST, BuildConfig.OLD_LINK_HOST)
+        assertTrue(BuildConfig.LINK_HOST.isNotEmpty() && BuildConfig.OLD_LINK_HOST.isNotEmpty())
+        for (host in hosts) {
+            assertEquals(host, listOf(MainActivity::class.java.name), opens("https://$host/pay/$token"))
+            assertEquals(host, emptyList<String>(), opens("http://$host/pay/$token"))
+            assertEquals(host, emptyList<String>(), opens("https://$host/"))
+            assertEquals(host, emptyList<String>(), opens("https://$host/other/$token"))
+            assertEquals(host, token, PayLinks.tokenOf("https", host, "/pay/$token", hosts))
+        }
+        assertEquals(emptyList<String>(), opens("https://evil.example/pay/$token"))
+        assertEquals(emptyList<String>(), opens("https://${BuildConfig.LINK_HOST}.evil.example/pay/$token"))
+    }
 
     @Test fun differentLinksNeverShareAnIntent() {
         val links = listOf(

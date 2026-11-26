@@ -33,7 +33,8 @@ import kotlinx.serialization.json.Json
  *   launcher, so it reads a link from extras only on intents sent to the non-exported `NotificationTarget` alias,
  *   which no other app can start. A "Groups" notification is told that it was tapped ([GroupNotifications]).
  * - A friend's pay link `https://<LINK_HOST>/pay/<token>` (the App Link intent filter, docs/server.md 9.8): only that
- *   exact shape is accepted, and it opens Join group. The token is never logged. A friend who installed the app from
+ *   exact shape is accepted, on the link host or the host links had before (`OLD_LINK_HOST`), and it opens Join
+ *   group. The token is never logged. A friend who installed the app from
  *   the link goes through onboarding first: the link waits (also across recreation, in the saved state) and Join
  *   group opens when onboarding is done ([AppRoot]).
  *
@@ -103,7 +104,7 @@ class MainActivity : ComponentActivity() {
         if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return null
         if (intent.action == Intent.ACTION_VIEW) {
             val data = intent.data ?: return null
-            val token = PayLinks.tokenOf(data.scheme, data.host, data.path, BuildConfig.LINK_HOST) ?: return null
+            val token = PayLinks.tokenOf(data.scheme, data.host, data.path, LINK_HOSTS) ?: return null
             return AppLink.Join(token)
         }
         if (intent.component?.className != NOTIFICATION_TARGET) return null
@@ -132,6 +133,9 @@ class MainActivity : ComponentActivity() {
 
         /** The not exported activity alias that notification taps go through (see the manifest). */
         private const val NOTIFICATION_TARGET = "com.expenses.app.NotificationTarget"
+
+        /** The hosts a pay link may have: the link host, and the host links had before (the same when there is none). */
+        private val LINK_HOSTS = setOf(BuildConfig.LINK_HOST, BuildConfig.OLD_LINK_HOST)
 
         private val LinkJson = Json { ignoreUnknownKeys = true }
 

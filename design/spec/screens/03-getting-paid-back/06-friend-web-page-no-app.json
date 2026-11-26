@@ -116,10 +116,10 @@
             "c": [
               {
                 "t": "TEXT",
-                "n": "xpense-pay.pages.dev/pay/k3x9",
-                "x": 56,
+                "n": "sumbuddy.pages.dev/pay/k3x9",
+                "x": 61,
                 "y": 8,
-                "w": 216,
+                "w": 207,
                 "h": 18,
                 "size": [
                   "HUG",
@@ -128,7 +128,7 @@
                 "fill": [
                   "color/text/secondary"
                 ],
-                "text": "xpense-pay.pages.dev/pay/k3x9",
+                "text": "sumbuddy.pages.dev/pay/k3x9",
                 "style": "Caption"
               }
             ]

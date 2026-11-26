@@ -7,19 +7,35 @@ import org.junit.Test
 
 /** Links from outside the app open the right screen, and only the exact pay link shape is read. */
 class AppLinksTest {
-    private val host = "xpense-pay.pages.dev"
+    private val host = "sumbuddy.pages.dev"
+    private val oldHost = "xpense-pay.pages.dev"
+    private val hosts = setOf(host, oldHost)
     private val token = "q7Lm2XvR9tKp4WcZ8bNf3hYd"
 
     @Test fun onlyAnExactPayLinkGivesItsToken() {
-        assertEquals(token, PayLinks.tokenOf("https", host, "/pay/$token", host))
-        assertEquals(token, PayLinks.tokenOf("https", "XPENSE-PAY.pages.dev", "/pay/$token", host))
-        assertNull(PayLinks.tokenOf("http", host, "/pay/$token", host))
-        assertNull(PayLinks.tokenOf("https", "evil.example", "/pay/$token", host))
-        assertNull(PayLinks.tokenOf("https", host, "/pay/$token/more", host))
-        assertNull(PayLinks.tokenOf("https", host, "/pay/short", host))
-        assertNull(PayLinks.tokenOf("https", host, "/pay/q7Lm2XvR9tKp4WcZ8bNf3hY!", host))
-        assertNull(PayLinks.tokenOf("https", host, "/join/$token", host))
-        assertNull(PayLinks.tokenOf("https", host, null, host))
+        assertEquals(token, PayLinks.tokenOf("https", host, "/pay/$token", hosts))
+        assertEquals(token, PayLinks.tokenOf("https", "SUMBUDDY.pages.dev", "/pay/$token", hosts))
+        assertNull(PayLinks.tokenOf("http", host, "/pay/$token", hosts))
+        assertNull(PayLinks.tokenOf("https", "evil.example", "/pay/$token", hosts))
+        assertNull(PayLinks.tokenOf("https", host, "/pay/$token/more", hosts))
+        assertNull(PayLinks.tokenOf("https", host, "/pay/short", hosts))
+        assertNull(PayLinks.tokenOf("https", host, "/pay/q7Lm2XvR9tKp4WcZ8bNf3hY!", hosts))
+        assertNull(PayLinks.tokenOf("https", host, "/join/$token", hosts))
+        assertNull(PayLinks.tokenOf("https", host, null, hosts))
+        assertNull(PayLinks.tokenOf("https", null, "/pay/$token", hosts))
+    }
+
+    @Test fun aLinkOnTheOldHostStillGivesItsToken() {
+        // Links sent before the host changed (app.oldLinkHost.<link host>) keep opening Join group.
+        assertEquals(token, PayLinks.tokenOf("https", oldHost, "/pay/$token", hosts))
+        assertEquals(token, PayLinks.tokenOf("https", "Xpense-Pay.Pages.Dev", "/pay/$token", hosts))
+        assertNull(PayLinks.tokenOf("http", oldHost, "/pay/$token", hosts))
+        // A build with no old host gives the link host twice: the old host is then not read.
+        assertNull(PayLinks.tokenOf("https", oldHost, "/pay/$token", setOf(host)))
+        // Hosts that only look alike are not read, and an empty entry never matches.
+        assertNull(PayLinks.tokenOf("https", "sumbuddy.pages.dev.evil.example", "/pay/$token", hosts))
+        assertNull(PayLinks.tokenOf("https", "pay.sumbuddy.pages.dev", "/pay/$token", hosts))
+        assertNull(PayLinks.tokenOf("https", "", "/pay/$token", setOf(host, "")))
     }
 
     @Test fun eachLinkOpensItsScreen() {

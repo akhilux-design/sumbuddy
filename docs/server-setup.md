@@ -146,7 +146,7 @@ Fills: `LINK_HOST` and `WEB_ORIGIN` in `server/wrangler.toml`, `app.linkHost`, t
 
 - **3.1 Choose the Pages project name** (`<name>`: lowercase letters, digits and dashes).
   - Its host is the address on every link people share (`https://<host>/pay/<token>`). Changing it after a link has
-    gone out breaks them all.
+    gone out breaks them all, unless you follow 3.4.
   - pages.dev names are shared by every Cloudflare account. If `<name>` is taken, Cloudflare adds a few random
     characters (`<name>-xxxx.pages.dev`). Pick a distinctive name: a new account can create only a few Pages projects
     in its first 48 hours.
@@ -190,6 +190,45 @@ Fills: `LINK_HOST` and `WEB_ORIGIN` in `server/wrangler.toml`, `app.linkHost`, t
   - `gradle.properties`: `app.linkHost=<host>`. An `app.linkHost` line in `~/.gradle/gradle.properties` would
     override it: keep the two the same, or leave it out there.
   - `server/web/wrangler.toml`: `name = "<name>"`, so that file names your project.
+- **3.4 Changing the link host later** (the maintainer did on 2026-11-27: `xpense-pay.pages.dev` to
+  `sumbuddy.pages.dev`). Links already sent, and the apps people have installed, carry the old host. Keep both
+  working:
+  1. Create the new project (3.2). Nothing is deployed to it yet.
+  2. In `server/wrangler.toml` put the new host in `LINK_HOST` and `WEB_ORIGIN` and add
+     `WEB_ORIGIN_OLD = "https://<old host>"`; in `server/web/wrangler.toml` set `name` to the new project (3.3).
+     Commit this, then deploy the Worker (4.2). It now allows both origins, so the page keeps loading on the old
+     host and will load on the new one: no order of the next steps can break a link. A later Worker deploy from a
+     tree without this change would put the old values back, which is why it is committed first.
+  3. Deploy the page to the new project (4.3) with `PAGES_PROJECT=<new name>`, and open a real link with the new
+     host in place of the old one: it must load. `npm run deploy` refuses any project but the one named in
+     `server/web/wrangler.toml`.
+  4. Deploy the moved site to the **old** project. It answers `/pay/<token>` with a 302 to the same path on the new
+     host, and still serves `assetlinks.json`, so an installed app that knows only the old host keeps opening its
+     links:
+     ```bash
+     cd server/web
+     PAGES_PROJECT=<old name> \
+     MOVED_TO=<new host> \
+     ANDROID_PACKAGE=<package> \
+     ANDROID_CERT_SHA256=<SHA-256 fingerprints> \
+     npm run deploy:moved
+     ```
+     `MOVED_TO` is a host name only. The build refuses to put the moved site on the page's own project (its
+     redirects would never end) and refuses an empty `ANDROID_CERT_SHA256` (the placeholder would replace the file
+     installed apps are verified against). It writes to `dist-moved`, never `dist`.
+  5. In `gradle.properties`: `app.linkHost=<new host>` and `app.oldLinkHost.<new host>=<old host>` (the key ends in
+     the link host it belongs to). The next release makes its links on the new host and opens a link on either.
+     Until a phone has that release, it makes links on the old host (they are sent on), and a link on the new host
+     opens the web page there, not the app: to join, that person updates the app first ("Get SumBuddy" on the page
+     downloads it), then opens the link again.
+  6. Check: `curl -sI https://<old host>/pay/<24 characters>` answers 302 with `location: https://<new host>/pay/...`;
+     `https://<old host>/.well-known/assetlinks.json` and the same path on the new host both answer 200 with your
+     package and fingerprints. `scripts/release.sh` checks the same before it builds a release.
+  - **Never delete the old project.** Its pages.dev name would be free for anyone to take, and every link already
+    sent would then open their page, token included.
+  - A later page deploy goes to the new project only. Deploy the moved site again when the package or a signing
+    key changes, with the same `ANDROID_CERT_SHA256` list as the page: both hosts must verify. On Android 11 and
+    lower, one host that fails leaves the app verified for none.
 
 ## 4. Deploy: the Worker, then the link page
 
@@ -242,7 +281,9 @@ Fills: `LINK_HOST` and `WEB_ORIGIN` in `server/wrangler.toml`, `app.linkHost`, t
   APP_DOWNLOAD_URL=<https link to your APK> \
   npm run deploy
   ```
-  - `PAGES_PROJECT` is the project name from 3.2, not the host. The build refuses an empty or malformed one.
+  - `PAGES_PROJECT` is the project name from 3.2, not the host. The build refuses an empty or malformed one,
+    and any name but the one in `server/web/wrangler.toml` (3.3): after a change of link host (3.4) the old
+    project's name is still valid, and the page on it would undo the move.
   - `ANDROID_PACKAGE` is `app.applicationId`. A production build refuses to run without it.
   - `ANDROID_CERT_SHA256`: SHA-256 fingerprints (`AA:BB:...`, 32 pairs), comma separated. Do not edit
     `server/web/public/.well-known/assetlinks.json` by hand: the build overwrites it. If the build warns
@@ -351,7 +392,8 @@ Fills: `FCM_PROJECT_ID` in `server/wrangler.toml`, the `FCM_SERVICE_ACCOUNT_JSON
 
 - **7.1 Release signing key.** For the key that signs your release APK: an Android client for its SHA-1 (2.4), its
   ID in `GOOGLE_ANDROID_CLIENT_IDS` and `npm run deploy`; its SHA-1 on the API key (6.4); its SHA-256 in
-  `ANDROID_CERT_SHA256` and the page deployed again (4.3). Keep the keystore and its passwords out of the
+  `ANDROID_CERT_SHA256` and the page deployed again (4.3), and the moved site too when there is an old link host
+  (3.4). Keep the keystore and its passwords out of the
   repository (`*.jks` and `*.keystore` are git-ignored). Without these, sign-in, push and App Links fail on every
   install of that APK.
 - **7.2 Publish the sign-in app and verify the brand** (Google Auth Platform).
@@ -373,10 +415,13 @@ Fills: `FCM_PROJECT_ID` in `server/wrangler.toml`, the `FCM_SERVICE_ACCOUNT_JSON
   # wait a few minutes
   adb shell pm get-app-links <package>
   ```
-  `<host>` should show `verified`. `none` means the check has not finished: wait and run it again. A code of 1024 or
-  more is a verifier error: check the network and the fingerprints.
+  Every host listed should show `verified`: the link host and, when there is one, the old link host (3.4). `none`
+  means the check has not finished: wait and run it again. A code of 1024 or more is a verifier error: check the
+  network and the fingerprints. On Android 11 and lower, one host that fails leaves the app verified for none.
 - **7.5 Release build.** `./gradlew :app:assembleRelease` fails until `app.apiBaseUrl`, `app.googleWebClientId` and
-  `app.linkHost` hold real values. `docs/releasing.md` describes the maintainer's release.
+  `app.linkHost` hold real values. The committed old link host belongs to the maintainer's link host only
+  (`app.oldLinkHost.sumbuddy.pages.dev`), so a build with your own `app.linkHost` has none. `docs/releasing.md`
+  describes the maintainer's release.
 - **7.6 Free limits** read again (5).
 
 ## 8. Watch it
@@ -400,14 +445,15 @@ Fills: `FCM_PROJECT_ID` in `server/wrangler.toml`, the `FCM_SERVICE_ACCOUNT_JSON
 | `GOOGLE_WEB_CLIENT_ID` | no | `server/wrangler.toml` `[vars]` and `app.googleWebClientId` | 2.3 |
 | `GOOGLE_ANDROID_CLIENT_IDS` | no | `server/wrangler.toml` `[vars]`, comma separated | 2.4, 7.1 |
 | `app.applicationId` | no | `gradle.properties`; `ANDROID_PACKAGE` of the page deploy | permanent once people install the app |
-| `LINK_HOST`, `WEB_ORIGIN` | no | `server/wrangler.toml` `[vars]`; `app.linkHost` | 3.3 |
+| `LINK_HOST`, `WEB_ORIGIN` | no | `server/wrangler.toml` `[vars]`; `app.linkHost`; `MOVED_TO` of the moved site's deploy (3.4) | 3.3 |
+| Old link host | no | `app.oldLinkHost.<link host>`; `WEB_ORIGIN_OLD` (as `https://<old host>`) in `server/wrangler.toml`. Its project name is `PAGES_PROJECT` of the moved site's deploy | 3.4 |
 | Pages project name | no | `PAGES_PROJECT` of the page deploy; `server/web/wrangler.toml` | 3.2, 3.3 |
 | Worker address | no | `app.apiBaseUrl`; `API_BASE` of the page deploy | 1.5, 4.2 |
 | `FCM_PROJECT_ID` | no | `server/wrangler.toml` `[vars]` and `app.fcm.projectId` | 6.3, 6.7 |
 | `FCM_SERVICE_ACCOUNT_JSON` | yes | `wrangler secret put` only; the key file is deleted | 6.6 |
 | `app.fcm.applicationId`, `app.fcm.apiKey`, `app.fcm.senderId` | no (API key restricted to the app) | `~/.gradle/gradle.properties` | 6.3 |
 | Signing key SHA-1s | no | Google Cloud Android clients (2.4); the FCM API key's Android restriction (6.4) | 2.4, 6.4, 7.1 |
-| Signing key SHA-256s | no | `ANDROID_CERT_SHA256` of the page deploy, which writes `assetlinks.json` | 4.3, 7.1 |
+| Signing key SHA-256s | no | `ANDROID_CERT_SHA256` of the page deploy and of the moved site's deploy; both write `assetlinks.json` | 3.4, 4.3, 7.1 |
 | App download URL | no | `APP_DOWNLOAD_URL` of the page deploy | 4.3 |
 
 Your values for the app go in `~/.gradle/gradle.properties` or `ORG_GRADLE_PROJECT_<name>` environment variables,

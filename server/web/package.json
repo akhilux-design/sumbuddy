@@ -10,7 +10,8 @@
     "preview:mock": "node scripts/preview-mock.mjs",
     "seed:local": "node scripts/seed-local.mjs",
     "fonts": "node scripts/copy-fonts.mjs",
-    "deploy": "node build.mjs --production --deploy && WRANGLER_SEND_METRICS=false wrangler pages deploy dist --project-name \"$PAGES_PROJECT\" --branch main"
+    "deploy": "node build.mjs --production --deploy && WRANGLER_SEND_METRICS=false wrangler pages deploy dist --project-name \"$PAGES_PROJECT\" --branch main",
+    "deploy:moved": "node build.mjs --moved --deploy && WRANGLER_SEND_METRICS=false wrangler pages deploy dist-moved --project-name \"$PAGES_PROJECT\" --branch main"
   },
   "devDependencies": {
     "@fontsource/bricolage-grotesque": "5.3.0",

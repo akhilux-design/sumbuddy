@@ -14,6 +14,11 @@ export interface Env {
   FCM_PROJECT_ID: string;
   LINK_HOST: string;
   WEB_ORIGIN: string;
+  /**
+   * Optional: the link page's origin before the link host changed (docs/server-setup.md 3.4). It may still read the
+   * public link, so a page left on the old host keeps loading whatever the order of the deploys.
+   */
+  WEB_ORIGIN_OLD?: string;
 
   /** Secret, required (32+ characters). Without it every route answers 500. */
   SESSION_SECRET?: string;

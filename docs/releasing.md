@@ -28,6 +28,7 @@ separate apps and a debug APK can never replace a release install.
 4. Run `scripts/release.sh`. It:
    - stops unless the tree is clean and on `main`, `origin` is `akhilux-design/sumbuddy`, and `origin` already has
      this commit (`git branch -r --contains HEAD`);
+   - checks the link hosts (see "App Links" below) and stops if one does not answer as the app needs;
    - runs the JVM tests (`:parser:test :splits:test :splitwise:test :app:testDebugUnitTest`);
    - builds the signed release (`:app:assembleRelease`) and stops if it comes out unsigned;
    - checks with `apksigner` that the signature is valid and that the signing certificate's SHA-256 is
@@ -44,10 +45,16 @@ separate apps and a debug APK can never replace a release install.
 
 ## App Links
 
-Friends' links open in the app only when the page's `assetlinks.json` lists the signing certificate. The page deploy
-(`docs/server-setup.md` 4.3) needs it in `ANDROID_CERT_SHA256` in colon form:
+Friends' links open in the app only when `assetlinks.json` lists the signing certificate, on every host of the
+app's link filter: the link host (`app.linkHost`, `sumbuddy.pages.dev`) and the old link host
+(`xpense-pay.pages.dev`, which serves the moved site, `docs/server-setup.md` 3.4). The page deploy
+(`docs/server-setup.md` 4.3) and the moved site's deploy need it in `ANDROID_CERT_SHA256` in colon form:
 `11:D2:E0:3B:B3:9F:17:D8:54:5D:D7:7C:07:3B:B2:C6:F6:3C:A8:98:C4:2C:F4:28:78:15:5B:EC:61:6F:9A:8B`.
-A new signing key would need a page deploy first, and installed apps could not update to an APK signed with it.
+A new signing key would need both deploys first, and installed apps could not update to an APK signed with it.
+
+`scripts/release.sh` checks this before it builds: both hosts must serve `assetlinks.json` with the app's package
+and this certificate, and the old host must send a link on to the link host. Android reads the file when the app is
+installed or updated, and on Android 11 and lower one host that fails leaves the app verified for none.
 
 ## Where releases are listed
 

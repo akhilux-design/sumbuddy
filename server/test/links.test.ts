@@ -135,6 +135,23 @@ describe("GET /v1/links/{token} (public)", () => {
     expect(local.headers.get("Access-Control-Allow-Origin")).toBe("http://localhost:8788");
     const prod = await call("GET", `/v1/links/${token}`, { headers: { Origin: "http://localhost:8788" }, env: { ENVIRONMENT: "production" } });
     expect(prod.headers.get("Access-Control-Allow-Origin")).toBe("https://xpense.app");
+
+    // The origin the page had before the link host changed (WEB_ORIGIN_OLD) may still read the link; with the
+    // variable unset, or from any other origin, the answer names WEB_ORIGIN only.
+    const oldOrigin = "https://old-links.pages.dev";
+    const moved = { ENVIRONMENT: "production", WEB_ORIGIN_OLD: oldOrigin };
+    const fromOld = await call("GET", `/v1/links/${token}`, { headers: { Origin: oldOrigin }, env: moved });
+    expect(fromOld.status).toBe(200);
+    expect(fromOld.headers.get("Access-Control-Allow-Origin")).toBe(oldOrigin);
+    expect(fromOld.headers.get("Vary")).toBe("Origin");
+    const fromNew = await call("GET", `/v1/links/${token}`, { headers: { Origin: "https://xpense.app" }, env: moved });
+    expect(fromNew.headers.get("Access-Control-Allow-Origin")).toBe("https://xpense.app");
+    const other = await call("GET", `/v1/links/${token}`, { headers: { Origin: "https://old-links.pages.dev.evil.example" }, env: moved });
+    expect(other.headers.get("Access-Control-Allow-Origin")).toBe("https://xpense.app");
+    const unset = await call("GET", `/v1/links/${token}`, { headers: { Origin: oldOrigin }, env: { ENVIRONMENT: "production" } });
+    expect(unset.headers.get("Access-Control-Allow-Origin")).toBe("https://xpense.app");
+    const empty = await call("GET", `/v1/links/${token}`, { headers: { Origin: "" }, env: { ENVIRONMENT: "production", WEB_ORIGIN_OLD: "" } });
+    expect(empty.headers.get("Access-Control-Allow-Origin")).toBe("https://xpense.app");
   });
 
   it("shows the payee's UPI ID once set (the version moves, the cache is recomputed)", async () => {

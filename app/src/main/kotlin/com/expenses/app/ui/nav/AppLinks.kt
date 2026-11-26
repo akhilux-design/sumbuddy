@@ -105,10 +105,11 @@ object PayLinks {
 
     /**
      * The token of a pay link `https://<linkHost>/pay/<token>`, or null for anything else (another scheme or host, a
-     * path that is not exactly `/pay/` and a 24 character token).
+     * path that is not exactly `/pay/` and a 24 character token). [linkHosts] are the link host and the host links
+     * had before (`BuildConfig.LINK_HOST`, `BuildConfig.OLD_LINK_HOST`): a link on either is read.
      */
-    fun tokenOf(scheme: String?, host: String?, path: String?, linkHost: String): String? {
-        if (scheme != "https" || host == null || !host.equals(linkHost, ignoreCase = true)) return null
+    fun tokenOf(scheme: String?, host: String?, path: String?, linkHosts: Collection<String>): String? {
+        if (scheme != "https" || host == null || linkHosts.none { it.isNotEmpty() && host.equals(it, ignoreCase = true) }) return null
         return PATH.matchEntire(path.orEmpty())?.groupValues?.get(1)
     }
 }

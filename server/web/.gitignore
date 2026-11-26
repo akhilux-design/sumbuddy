@@ -1,3 +1,4 @@
 dist/
+dist-moved/
 node_modules/
 .wrangler/

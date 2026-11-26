@@ -4,8 +4,8 @@
 #
 #   scripts/release.sh
 #
-# Steps: checks for a clean tree on main whose commit is already on the public repository (origin), runs the JVM
-# tests, builds the signed release, checks with apksigner that the APK is signed with the release certificate (stops
+# Steps: checks for a clean tree on main whose commit is already on the public repository (origin), checks that the
+# link hosts serve what the app's App Links need, runs the JVM tests, builds the signed release, checks with apksigner that the APK is signed with the release certificate (stops
 # otherwise), copies it to build/release/sumbuddy-<versionName>.apk and build/release/sumbuddy.apk, writes
 # build/release/SHA256SUMS and prints the gh command that publishes them, tagged at exactly that commit.
 # It never reads, prints or copies the keystore or its password; Gradle reads them itself.
@@ -51,7 +51,39 @@ versionCode="$(sed -n 's/^[[:space:]]*versionCode = \([0-9][0-9]*\)[[:space:]]*$
 notes="fastlane/metadata/android/en-US/changelogs/$versionCode.txt"
 echo "release: SumBuddy $versionName (versionCode $versionCode) from $commit"
 
-# 3. Tests, then the signed release. The old output goes first, so a stale signed APK can never be picked up.
+# 3. App Links (docs/releasing.md, docs/server-setup.md 3.4): every host of the app's link filter must already serve
+# assetlinks.json for this package and certificate. Android reads it when the app is installed or updated, and on
+# Android 11 and lower one host that fails leaves the app verified for none. The old link host must also send a link
+# on to the link host.
+prop() { sed -n "s/^$1=\(.*\)\$/\1/p" gradle.properties | head -n 1 | tr -d '[:space:]'; }
+appId="$(prop 'app\.applicationId')"
+linkHost="$(prop 'app\.linkHost')"
+[ -n "$appId" ] && [ -n "$linkHost" ] || die "cannot read app.applicationId and app.linkHost from gradle.properties"
+[[ "$linkHost" =~ ^[a-z0-9.-]+$ ]] || die "app.linkHost '$linkHost' is not a host name"
+oldLinkHost="$(prop "app\.oldLinkHost\.${linkHost//./\\.}")"
+[ -z "$oldLinkHost" ] || [[ "$oldLinkHost" =~ ^[a-z0-9.-]+$ ]] || die "the old link host '$oldLinkHost' is not a host name"
+certColons="$(printf '%s' "$EXPECTED_CERT_SHA256" | tr 'a-f' 'A-F' | sed 's/../&:/g; s/:$//')"
+for host in "$linkHost" "$oldLinkHost"; do
+  [ -n "$host" ] || continue
+  links="$(curl -fsS --max-time 20 "https://$host/.well-known/assetlinks.json")" ||
+    die "https://$host/.well-known/assetlinks.json does not answer: deploy the link page (and the moved site) first"
+  printf '%s' "$links" | grep -Fq "\"$appId\"" ||
+    die "https://$host/.well-known/assetlinks.json does not name the package $appId"
+  printf '%s' "$links" | tr 'a-f' 'A-F' | grep -Fq "$certColons" ||
+    die "https://$host/.well-known/assetlinks.json does not list the release certificate $certColons"
+done
+probe="AAAAAAAAAAAAAAAAAAAAAAAA" # the shape of a token; no such link exists
+page="$(curl -sS -o /dev/null --max-time 20 -w '%{http_code}' "https://$linkHost/pay/$probe")" || die "https://$linkHost does not answer"
+[ "$page" = "200" ] || die "https://$linkHost/pay/<token> answers $page, not the link page"
+if [ -n "$oldLinkHost" ]; then
+  moved="$(curl -sS -o /dev/null --max-time 20 -w '%{http_code} %{redirect_url}' "https://$oldLinkHost/pay/$probe")" ||
+    die "https://$oldLinkHost does not answer"
+  [ "$moved" = "302 https://$linkHost/pay/$probe" ] ||
+    die "https://$oldLinkHost/pay/<token> answers '$moved', not a 302 to https://$linkHost/pay/<token> (npm run deploy:moved)"
+fi
+echo "release: link hosts checked ($linkHost${oldLinkHost:+, old host $oldLinkHost})"
+
+# 4. Tests, then the signed release. The old output goes first, so a stale signed APK can never be picked up.
 "${GRADLE_CMD[@]}" :parser:test :splits:test :splitwise:test :app:testDebugUnitTest
 rm -rf app/build/outputs/apk/release
 "${GRADLE_CMD[@]}" :app:assembleRelease
@@ -62,7 +94,7 @@ if [ ! -f "$apk" ]; then
   die "no APK at $apk"
 fi
 
-# 4. The signature: valid, and made with the release certificate only.
+# 5. The signature: valid, and made with the release certificate only.
 apksigner="$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner 2>/dev/null | sort -V | tail -n 1)"
 [ -n "$apksigner" ] && [ -x "$apksigner" ] || die "apksigner not found under $ANDROID_HOME/build-tools"
 certs="$("$apksigner" verify --print-certs "$apk")" || die "apksigner says the signature of $apk is not valid"
@@ -76,7 +108,7 @@ if [ "$digests" != "$EXPECTED_CERT_SHA256" ]; then
 fi
 echo "release: signature checked (certificate SHA-256 $EXPECTED_CERT_SHA256)"
 
-# 5. The files to publish.
+# 6. The files to publish.
 out="build/release"
 mkdir -p "$out"
 rm -f "$out"/sumbuddy*.apk "$out/SHA256SUMS"
@@ -88,7 +120,7 @@ sed 's/^/  /' "$out/SHA256SUMS"
 
 [ -f "$notes" ] || echo "release: warning: $notes is missing; write the release notes there before publishing" >&2
 
-# 6. Publishing is a separate, deliberate step.
+# 7. Publishing is a separate, deliberate step.
 cat <<EOF
 
 To publish, from $ROOT:

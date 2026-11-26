@@ -22,6 +22,20 @@ the dump of the screen frame. Both themes share one tree: colours are token name
 There are 244 screens per theme. File numbers never change: a screen added later gets the next number in its folder,
 so the numbers do not follow the order on the Figma board.
 
+## Link address: sumbuddy.pages.dev, 2026-11-27
+
+The owner asked for the sharing link to carry the app's name. The link host changed from `xpense-pay.pages.dev` to
+`sumbuddy.pages.dev` (`app.linkHost`; the old host still sends links on, `docs/server-setup.md` 3.4).
+
+- Changed on both boards, 8 text layers each: the address bar of the six friend's web pages now reads
+  `sumbuddy.pages.dev/pay/k3x9` (still centred, one line; the text is 207 wide at x 61, was 216 at x 56), and the
+  link in the two Remind on WhatsApp message previews reads `sumbuddy.pages.dev/pay/q7Lm2XvR9tKp4WcZ8bNf3hYd` (still
+  two lines; the first line now ends after `/pay/`). Nothing else moved.
+- Exported: the JSON and both PNGs of `03-getting-paid-back/05`, `06`, `12`, `13`, `14`, `15`, `19` and
+  `06-family/28`. Each JSON was checked by hash against a fresh `dump.js` dump of its frame, and the Dark and Light
+  dumps are equal. `flow.md` did not change: no screen, state or path was added.
+- In the app the previews come from `BuildConfig.LINK_HOST`, so they follow `app.linkHost`.
+
 ## Screens page reorganised, 2026-11-25
 
 The owner asked for the Screens page (now "Android App Screens - Design") to be organised: each group was one long row

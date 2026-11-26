@@ -129,7 +129,8 @@ What a self-built app can do:
   sign-in" there, so you can try splitting end to end without any Google set-up.
 - A **release** build (`./gradlew :app:assembleRelease`) builds from a clean clone: `gradle.properties` holds the
   public server's address, its Google web client id and the link host, none of them secret. To point it at your own
-  server, override them in `~/.gradle/gradle.properties` (see [`docs/server-setup.md`](docs/server-setup.md)).
+  server, override them in `~/.gradle/gradle.properties` (see [`docs/server-setup.md`](docs/server-setup.md)). The
+  old link host in that file belongs to the public link host only, so your build does not inherit it.
   Without the maintainer's keystore it comes out unsigned.
 
 ### Tests

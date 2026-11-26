@@ -1067,7 +1067,8 @@ also on the `200` of a lost answer.
   whatever the group's size. Computing it reads the whole group (every expense, share and settlement), so without
   the cache one person reloading a link to a big group a few hundred times could use the day's 5 million read rows.
 - Headers: `Access-Control-Allow-Origin: <WEB_ORIGIN>` (also `http://localhost:8788` when `ENVIRONMENT` is
-  development), `Vary: Origin`, `X-Robots-Tag: noindex, nofollow`, `Referrer-Policy: no-referrer`,
+  development, and `<WEB_ORIGIN_OLD>` when that optional var is set: the page's origin before the link host
+  changed, `docs/server-setup.md` 3.4), `Vary: Origin`, `X-Robots-Tag: noindex, nofollow`, `Referrer-Policy: no-referrer`,
   `Cache-Control: no-store`. `OPTIONS` preflight answered for GET only.
 - Revoked, expired or unknown token, or a deleted group: `404 link_not_found` (same answer, so tokens cannot be
   probed).
@@ -1649,7 +1650,9 @@ Matches `design/spec/screens/03-getting-paid-back/06-friend-web-page-no-app` in 
 mock-up is the browser's, not ours). Address: `https://<LINK_HOST>/pay/<token>`; the token is in the path, never a
 query string. `LINK_HOST` is the free pages.dev host that wrangler reports when the Pages project is created:
 `<name>.pages.dev`, or `<name>-xxxx.pages.dev` when the name is taken (`docs/server-setup.md` 3). The placeholder
-`xpense.app` stays until it exists; changing it later breaks shared links, so it is chosen once.
+`xpense.app` stays until it exists. Changing it later breaks shared links unless the old host keeps sending them on
+(`docs/server-setup.md` 3.4): the "moved" site (`npm run deploy:moved`) answers `/pay/<token>` on the old host with
+a 302 to the same path on the new one, and keeps `assetlinks.json` for installed apps that know only the old host.
 
 `server/web/` layout (static, no framework, no build tool beyond a small Node script; its own `package.json`, so the
 Worker's dependencies and tests stay separate):
@@ -2171,6 +2174,7 @@ over 24 hours old, or on a pull from version 0 (5.2). Amount and names only, as 
 | application id | `app.applicationId` + `.debug` (version name + `-debug`), so it never replaces the released app | `app.applicationId` |
 | `API_BASE_URL` | `"http://10.0.2.2:8787"` | gradle property `app.apiBaseUrl` (committed: the public server) |
 | `LINK_HOST` | `app.linkHost` (unchanged) | same |
+| `OLD_LINK_HOST` | `app.oldLinkHost.<app.linkHost>`, the host links had before; `app.linkHost` when there is none. A link on it still opens Join group; no new link uses it | same |
 | `GOOGLE_WEB_CLIENT_ID` | `app.googleWebClientId` (committed: the public server's web client) | same |
 | `FCM_PROJECT_ID`, `FCM_APPLICATION_ID`, `FCM_API_KEY`, `FCM_SENDER_ID` | `app.fcm.projectId`, `app.fcm.applicationId`, `app.fcm.apiKey`, `app.fcm.senderId` (placeholders empty) | same |
 | `DEV_SIGN_IN` | `true` | `false` |
@@ -2189,8 +2193,9 @@ Google sign-in and push in a debug build would need a Google Android client and 
   `localhost` was dropped on the lead's instruction, 2026-11-17).
 - The App Link intent filter (manifest placeholder `linkHost` from `app.linkHost`) and the `JoinGroup(token)` route
   are in place (2026-11-17 scaffold); Join group's screen is built by stage 2 (docs/groups-build-plan.md).
-- App Link: intent filter `autoVerify="true"`, `https`, host `${linkHost}` (manifest placeholder from
-  `app.linkHost`), path prefix `/pay/`. `MainActivity` accepts only `/pay/[A-Za-z0-9_-]{24}` and opens route
+- App Link: intent filter `autoVerify="true"`, `https`, hosts `${linkHost}` and `${oldLinkHost}` (manifest
+  placeholders from `app.linkHost` and `app.oldLinkHost.<link host>`, the host links had before; the same host
+  twice when there is none), path prefix `/pay/`. `MainActivity` accepts only `/pay/[A-Za-z0-9_-]{24}` and opens route
   `JoinGroup(token)` (02/32). Signed out: Sign in first, then Join group.
 - The token is never logged, and the URL is built only from `LINK_HOST`.
 
@@ -2410,8 +2415,11 @@ hand-written router; hand-written validators. (`@cloudflare/vitest-pool-workers`
 17. **Pay by UPI with an amount** (`upi://pay?...&am=`), from the app and from a web page: some UPI apps limit
     person-to-person payment links that carry an amount. Not checked; try the main UPI apps on real phones before
     relying on it.
-18. **Link host**: decided 2026-11-17, `xpense-pay.pages.dev` (a temporary name). It can change until a real link
-    reaches a friend; after that a change breaks every link already sent.
+18. **Link host**: decided 2026-11-17, `xpense-pay.pages.dev` (a temporary name). Changed 2026-11-27 to
+    `sumbuddy.pages.dev` (owner: the sharing link should carry the app's name). Links were already out, so the old
+    host stays: its Pages project serves the moved site (302 to the new host, `assetlinks.json` kept), the app reads
+    a link on either host (`app.oldLinkHost.<link host>`), and the Worker allows both origins (`WEB_ORIGIN_OLD`), so
+    no order of deploys can stop a link from loading (`docs/server-setup.md` 3.4).
 19. **Undo a join: copy not designed** (4.6). The banner text is decided ("{name} joined · Not {name}? Undo"). Not
     designed: a confirm before Undo, if any; the answers `undo_expired` (the 7 days ran out while the screen was open)
     and `not_joined_by_link` (the person left meanwhile); what the person who was undone sees (today the group just

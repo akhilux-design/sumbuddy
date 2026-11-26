@@ -13,8 +13,13 @@ GOOGLE_WEB_CLIENT_ID = "661675315227-k5fpgulhid1nnbn61c0gs51p3f4ng3jp.apps.googl
 # needs its client here (docs/server-setup.md 2.4 and 7.1).
 GOOGLE_ANDROID_CLIENT_IDS = "661675315227-mtr7q2rdmrqpqvragq9lavvgchi66bif.apps.googleusercontent.com"
 FCM_PROJECT_ID = "xpense-515014"
-LINK_HOST = "xpense-pay.pages.dev"
-WEB_ORIGIN = "https://xpense-pay.pages.dev"
+# The friends' link page: the Pages project sumbuddy (server/web). Links sent before 2026-11-27, and links made by
+# app versions up to 0.3.2 whenever they are sent, are on xpense-pay.pages.dev; that project sends them on to this
+# host (docs/server-setup.md 3.4). WEB_ORIGIN_OLD keeps that origin allowed too, so the order of the deploys and a
+# page left on the old host can never stop a link from loading.
+LINK_HOST = "sumbuddy.pages.dev"
+WEB_ORIGIN = "https://sumbuddy.pages.dev"
+WEB_ORIGIN_OLD = "https://xpense-pay.pages.dev"
 
 [[d1_databases]]
 binding = "DB"

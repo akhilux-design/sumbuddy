@@ -492,8 +492,9 @@ link, never the token or ids), so two notifications' PendingIntents never overwr
 their areas pick; the same link gives the same intent, so its notification updates in place. It
 targets the not exported activity alias `.NotificationTarget`; `MainActivity` (exported as the launcher) reads extras
 only from intents sent to that alias, so no other app can open a payment's screen. A friend's pay link
-`https://<LINK_HOST>/pay/<token>` reaches `MainActivity` through the App Link intent filter (host from `app.linkHost`);
-only `/pay/` and a 24 character token are accepted (`PayLinks.tokenOf`), and the token is never logged. A start from
+`https://<LINK_HOST>/pay/<token>` reaches `MainActivity` through the App Link intent filter (hosts from `app.linkHost`
+and `app.oldLinkHost.<link host>`, the host links had before); only `/pay/` and a 24 character token are accepted
+(`PayLinks.tokenOf`), and the token is never logged. A start from
 Recents (`FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY`) follows no link: its screen was shown when the task began.
 `MainActivity` is `singleTop`; `AppRoot` follows the link with `NavController.openLink` once onboarding is done and
 Home is on the back stack. Before that a pay link (`AppLink.Join`) waits, also across recreation (the activity's

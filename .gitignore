@@ -39,6 +39,7 @@ server/node_modules/
 server/.wrangler/
 server/web/node_modules/
 server/web/dist/
+server/web/dist-moved/
 server/web/.wrangler/
 
 # Personal agent notes and settings (never published)

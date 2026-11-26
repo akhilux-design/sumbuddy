@@ -3,9 +3,15 @@
 Name: **SumBuddy** (sum + buddy), chosen by the owner on 2026-11-20 in place of the working name "Xpense". The name
 the app shows lives in one place, the `app_name` string resource; the friends' page build reads it from there too.
 
-The internal names stay as they are, because renaming any of them breaks installed apps or live links: the
-application id `com.akhilux.xpense`, the Kotlin package `com.expenses.app`, the link host `xpense-pay.pages.dev`
-(`linkHost`), the Worker `xpense-api`, the D1 database `xpense` and the Google Cloud project `xpense-515014`.
+The internal names stay as they are, because renaming any of them breaks installed apps: the application id
+`com.akhilux.xpense`, the Kotlin package `com.expenses.app`, the Worker `xpense-api`, the D1 database `xpense` and
+the Google Cloud project `xpense-515014`.
+
+The link host is `sumbuddy.pages.dev` (`app.linkHost`), since 2026-11-27, when the owner asked for the sharing link
+to carry the app's name. Until then it was `xpense-pay.pages.dev` (`app.oldLinkHost.sumbuddy.pages.dev`), and versions up to 0.3.2 still
+make their links on it. Those links keep working: the old Pages project sends a browser on to the new host and still
+serves `assetlinks.json`, and the app opens a link on either host. The old project must never be deleted: its name
+would be free for anyone, and every old link would then open their page (`docs/server-setup.md` 3.4).
 
 ## What the app is
 
@@ -97,7 +103,7 @@ Nothing from the SMS inbox leaves the phone. Only expense entries the user choos
   sets the name used on Home. The phone number is never sent before sign-in.
 - Options and sources: `docs/backend-options.md`.
 - Accounts (set up 2026-11-17, all free): Cloudflare (D1 `xpense`, Worker `xpense-api` on
-  `akhilu-design.workers.dev`, Pages `xpense-pay.pages.dev`), Google Cloud project `xpense-515014` (sign-in clients,
+  `akhilu-design.workers.dev`, Pages `sumbuddy.pages.dev`, and the old link host `xpense-pay.pages.dev`), Google Cloud project `xpense-515014` (sign-in clients,
   no billing), Firebase on the same project (Spark plan, push only). The app id is `com.akhilux.xpense`, because
   `com.expenses.app` is taken on Google Play. Steps and where each value lives: `docs/server-setup.md`.
 

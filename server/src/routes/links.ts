@@ -356,9 +356,13 @@ export async function publicLink(ctx: Ctx): Promise<Response> {
 }
 
 /** CORS and privacy headers on every /v1/links answer (errors included). */
-export function linkHeaders(ctx: { env: { WEB_ORIGIN: string; ENVIRONMENT: string }; req: Request }): Record<string, string> {
+export function linkHeaders(
+  ctx: { env: { WEB_ORIGIN: string; WEB_ORIGIN_OLD?: string; ENVIRONMENT: string }; req: Request },
+): Record<string, string> {
   const origin = ctx.req.headers.get("Origin");
   const allowed = [ctx.env.WEB_ORIGIN];
+  // The link page's origin before the link host changed: still allowed (docs/server-setup.md 3.4).
+  if (ctx.env.WEB_ORIGIN_OLD) allowed.push(ctx.env.WEB_ORIGIN_OLD);
   if (ctx.env.ENVIRONMENT === "development") allowed.push("http://localhost:8788");
   return {
     "Access-Control-Allow-Origin": origin && allowed.includes(origin) ? origin : ctx.env.WEB_ORIGIN,

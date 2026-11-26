@@ -16,10 +16,16 @@
 //   ANDROID_CERT_SHA256  comma list of signing certificate SHA-256 fingerprints (AA:BB:...) for assetlinks.json: the
 //                        Play app signing key(s), the upload key and, while testing, the debug key. Empty: the
 //                        placeholder stays and the build prints a warning
-//   PAGES_PROJECT        the Cloudflare Pages project name, for --deploy (npm run deploy hands it to wrangler)
+//   PAGES_PROJECT        the Cloudflare Pages project name, for --deploy (npm run deploy hands it to wrangler). For
+//                        the page it must be the name in server/web/wrangler.toml; for --moved it must not be
+//   MOVED_TO             for --moved only: the new link host, e.g. my-links.pages.dev
 //
 // Flags: --production (refuses an http, local or placeholder API_BASE and needs ANDROID_PACKAGE),
-//        --deploy (--production plus a check of PAGES_PROJECT, used by npm run deploy), --out <dir> (default dist).
+//        --deploy (--production plus a check of PAGES_PROJECT, used by npm run deploy), --out <dir> (default dist),
+//        --moved (builds the "moved" site into dist-moved instead of the page: what the OLD Pages project serves
+//        after the link host changed, docs/server-setup.md 3.4. It sends /pay/<token> on to MOVED_TO and keeps
+//        assetlinks.json, so links already sent still work. It needs ANDROID_PACKAGE and no API_BASE; with
+//        --deploy it also needs ANDROID_CERT_SHA256).
 
 import { readFileSync } from 'node:fs';
 import { cp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
@@ -41,6 +47,12 @@ const DEFAULT_PACKAGE = 'com.expenses.app';
 
 /** The branch npm run deploy passes to wrangler. The Pages project is created with --production-branch main. */
 export const DEPLOY_BRANCH = 'main';
+
+/** The folder of the "moved" site (--moved). Never dist: deployed to the link host, its redirects would loop. */
+export const MOVED_DIR = 'dist-moved';
+
+/** Files of public/ the moved site leaves out: the page itself. Its redirects answer / and /pay/* instead. */
+const MOVED_LEAVES_OUT = ['pay.html', 'pay.js', 'index.html', '_redirects'];
 
 function fail(message) {
   throw new Error(`build.mjs: ${message}`);
@@ -82,9 +94,33 @@ export function pagesProject(env) {
   return name;
 }
 
+/**
+ * The Pages project the page itself lives on: `name` in server/web/wrangler.toml (docs/server-setup.md 3.3). Its
+ * host is the link host. An old project, kept after the link host changed, gets the moved site, never the page.
+ */
+export function pageProjectName(path = join(here, 'wrangler.toml')) {
+  let toml;
+  try {
+    toml = readFileSync(path, 'utf8');
+  } catch {
+    fail(`cannot read ${path} for the page's project name`);
+  }
+  const match = /^name\s*=\s*"([^"]+)"\s*(#.*)?$/m.exec(toml);
+  if (!match) fail(`no name = "..." in ${path}: it names the Pages project of the link page`);
+  return match[1];
+}
+
 /** Reads and checks the settings. Throws with a clear message when one is wrong. --deploy implies --production. */
-export function readConfig(env, { production = false, deploy = false } = {}) {
+export function readConfig(env, { production = false, deploy = false, pageProject } = {}) {
   const project = deploy ? pagesProject(env) : undefined;
+  if (deploy) {
+    // After the link host changed there are two projects, and both names are valid: only one is the page's.
+    const own = pageProject ?? pageProjectName();
+    if (project !== own) {
+      fail(`PAGES_PROJECT (${project}) is not the link page's project (${own}, the name in server/web/wrangler.toml). ` +
+        'The page is deployed to that project only; an old project gets npm run deploy:moved');
+    }
+  }
   production ||= deploy;
 
   const rawApi = (env.API_BASE ?? (production ? '' : 'http://localhost:8787')).trim();
@@ -113,18 +149,30 @@ export function readConfig(env, { production = false, deploy = false } = {}) {
 
   const appDownloadUrl = downloadUrl(env.APP_DOWNLOAD_URL, production);
 
+  const appName = readAppName(env);
+  const { androidPackage, certs } = readAndroidApp(env, production);
+  if (production && playStoreUrl) {
+    const id = new URL(playStoreUrl).searchParams.get('id');
+    if (id !== androidPackage) fail(`PLAY_STORE_URL is for ${id}, but ANDROID_PACKAGE is ${androidPackage}`);
+  }
+
+  return { apiOrigin: api.origin, appDownloadUrl, playStoreUrl, appName, androidPackage, certs, production, project };
+}
+
+/** APP_NAME, or app_name from the Android strings. */
+function readAppName(env) {
   const appName = (env.APP_NAME ?? appNameFromStrings()).trim();
   if (!appName || appName.length > 30 || /[<>&"'\u0000-\u001f]/.test(appName)) fail('APP_NAME is empty or has characters it should not');
+  return appName;
+}
 
+/** The app assetlinks.json names: ANDROID_PACKAGE and the fingerprints of ANDROID_CERT_SHA256. */
+function readAndroidApp(env, production) {
   // No silent default in production: the package must be the app's applicationId, or App Links never verify.
   const androidPackage = (env.ANDROID_PACKAGE ?? '').trim() || (production
     ? fail('ANDROID_PACKAGE is required for a production build: set it to app.applicationId in gradle.properties')
     : DEFAULT_PACKAGE);
   if (!/^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z][a-zA-Z0-9_]*)+$/.test(androidPackage)) fail(`ANDROID_PACKAGE is not a package name: ${androidPackage}`);
-  if (production && playStoreUrl) {
-    const id = new URL(playStoreUrl).searchParams.get('id');
-    if (id !== androidPackage) fail(`PLAY_STORE_URL is for ${id}, but ANDROID_PACKAGE is ${androidPackage}`);
-  }
 
   // Any signing key may be listed, the debug key included: one entry per key that signs a build that opens links.
   const certs = [...new Set((env.ANDROID_CERT_SHA256 ?? '').split(',').map((s) => s.trim().toUpperCase()).filter(Boolean))];
@@ -133,8 +181,53 @@ export function readConfig(env, { production = false, deploy = false } = {}) {
       fail(`ANDROID_CERT_SHA256 entry is not a SHA-256 fingerprint (32 pairs like AB:CD:..., a SHA-1 has 20): ${cert}`);
     }
   }
+  return { androidPackage, certs };
+}
 
-  return { apiOrigin: api.origin, appDownloadUrl, playStoreUrl, appName, androidPackage, certs, production, project };
+/**
+ * Settings of the moved site (--moved). MOVED_TO is the new link host: a host name only, because the redirects are
+ * built from it. With --deploy, PAGES_PROJECT is the OLD project, the one whose host the links had before.
+ */
+export function readMovedConfig(env, { deploy = false, pageProject } = {}) {
+  const project = deploy ? pagesProject(env) : undefined;
+  const raw = (env.MOVED_TO ?? '').trim();
+  if (!raw) fail('MOVED_TO is empty: set it to the new link host, as in MOVED_TO=<host> npm run deploy:moved');
+  const movedTo = raw.toLowerCase();
+  if (movedTo.length > 253 || !/^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,61}[a-z0-9]$/.test(movedTo)) {
+    fail(`MOVED_TO must be a host name only, like my-links.pages.dev, not a URL or a path: "${raw}"`);
+  }
+  if (/(^|\.)(example|localhost|test|invalid)(\.|$)|^xpense\.app$/.test(movedTo)) {
+    fail(`MOVED_TO still holds a placeholder: ${movedTo}`);
+  }
+  // The moved site on the link host itself would send every link back to the same address, for ever.
+  if (project && movedTo === `${project}.pages.dev`) {
+    fail(`MOVED_TO (${movedTo}) is the host of PAGES_PROJECT itself. PAGES_PROJECT must be the old project, ` +
+      'the one the links had before; the new one gets npm run deploy');
+  }
+  // The same mistake when the two values are swapped, or when the link host is not <name>.pages.dev.
+  if (project && project === (pageProject ?? pageProjectName())) {
+    fail(`PAGES_PROJECT (${project}) is the link page's own project (the name in server/web/wrangler.toml). ` +
+      'The moved site goes to the old project only: on the link host it would send every link away');
+  }
+  const appName = readAppName(env);
+  const { androidPackage, certs } = readAndroidApp(env, true);
+  // The moved site replaces the assetlinks.json that installed apps are verified against. A placeholder there
+  // stops them opening links, and Android 14 and lower look again only when the app is installed or updated.
+  if (deploy && !certs.length) {
+    fail('ANDROID_CERT_SHA256 is empty: npm run deploy:moved would put the placeholder fingerprint in the old ' +
+      "host's assetlinks.json, and installed apps would stop opening their links. Set it to the SHA-256 of each " +
+      'signing key (docs/releasing.md)');
+  }
+  return { movedTo, appName, androidPackage, certs, production: true, moved: true, project };
+}
+
+/** The moved site's _redirects: a link, with or without its token, and the front page go to the new host. */
+export function movedRedirects(movedTo) {
+  return [
+    `/pay/*  https://${movedTo}/pay/:splat  302`,
+    `/pay  https://${movedTo}/pay  302`,
+    `/  https://${movedTo}/  302`,
+  ].join('\n') + '\n';
 }
 
 /**
@@ -169,13 +262,18 @@ export function getAppUrl(config) {
 
 /** What a build made, for the terminal: the values that are easy to get wrong and hard to see later. */
 export function summary({ outDir, config }) {
-  const lines = [`Built ${outDir}${config.production ? ' (production)' : ''}`];
+  const lines = [`Built ${outDir}${config.moved ? ' (the moved site, for the old project)' : config.production ? ' (production)' : ''}`];
   if (config.project) lines.push(`  Pages project   ${config.project}, branch ${DEPLOY_BRANCH}`);
-  lines.push(`  API_BASE        ${config.apiOrigin}`);
-  lines.push(`  App name        ${config.appName}`);
-  const getApp = getAppUrl(config);
-  const source = config.appDownloadUrl ? 'download' : 'Play Store';
-  lines.push(`  Get the app     ${getApp ? `${getApp} (${source})` : 'none (button hidden)'}`);
+  if (config.moved) {
+    lines.push(`  Links go to     https://${config.movedTo}/pay/<token>`);
+    lines.push(`  App name        ${config.appName}`);
+  } else {
+    lines.push(`  API_BASE        ${config.apiOrigin}`);
+    lines.push(`  App name        ${config.appName}`);
+    const getApp = getAppUrl(config);
+    const source = config.appDownloadUrl ? 'download' : 'Play Store';
+    lines.push(`  Get the app     ${getApp ? `${getApp} (${source})` : 'none (button hidden)'}`);
+  }
   lines.push(`  App Links       package ${config.androidPackage}`);
   if (config.certs.length) {
     lines.push(`                  ${config.certs.length} fingerprint${config.certs.length === 1 ? '' : 's'}:`);
@@ -186,17 +284,15 @@ export function summary({ outDir, config }) {
   return lines;
 }
 
-export async function build({ env = process.env, production = false, deploy = false, outDir = join(here, 'dist') } = {}) {
-  const config = readConfig(env, { production, deploy });
+export async function build({ env = process.env, production = false, deploy = false, outDir = join(here, 'dist'), pageProject } = {}) {
+  const config = readConfig(env, { production, deploy, pageProject });
   const warnings = [];
 
   await rm(outDir, { recursive: true, force: true });
   await mkdir(outDir, { recursive: true });
   await cp(join(here, 'public'), outDir, { recursive: true, filter: (src) => !src.endsWith('.DS_Store') });
 
-  const tokens = JSON.parse(await readFile(join(repo, 'design', 'spec', 'tokens.json'), 'utf8'));
-  const typography = JSON.parse(await readFile(join(repo, 'design', 'spec', 'typography.json'), 'utf8'));
-  await writeFile(join(outDir, 'tokens.css'), tokensCss(tokens, typography));
+  await writeTokensCss(outDir);
 
   await mkdir(join(outDir, 'icons'), { recursive: true });
   for (const icon of ICONS) {
@@ -219,13 +315,65 @@ export async function build({ env = process.env, production = false, deploy = fa
   if (!headers.includes('%API_ORIGIN%')) fail('public/_headers lost its %API_ORIGIN% placeholder');
   await writeFile(headersPath, headers.replaceAll('%API_ORIGIN%', config.apiOrigin));
 
+  await fillAppName(outDir, config.appName);
+  await writeAssetLinks(outDir, config, warnings);
+
+  if (!getAppUrl(config)) warnings.push(`APP_DOWNLOAD_URL and PLAY_STORE_URL are empty: the "Get ${config.appName}" button is hidden`);
+  return { outDir, config, warnings };
+}
+
+/**
+ * Builds the moved site (--moved): what the old Pages project serves once the link host has changed
+ * (docs/server-setup.md 3.4). A link already sent, `https://<old host>/pay/<token>`, goes on to the same path on
+ * MOVED_TO, and assetlinks.json stays, so an installed app that knows only the old host still opens such a link.
+ * The page itself is left out: nothing here calls the API.
+ */
+export async function buildMoved({ env = process.env, deploy = false, outDir = join(here, MOVED_DIR), pageProject } = {}) {
+  const config = readMovedConfig(env, { deploy, pageProject });
+  const warnings = [];
+
+  await rm(outDir, { recursive: true, force: true });
+  await mkdir(outDir, { recursive: true });
+  const publicDir = join(here, 'public');
+  await cp(publicDir, outDir, {
+    recursive: true,
+    filter: (src) => !src.endsWith('.DS_Store') && !MOVED_LEAVES_OUT.some((file) => src === join(publicDir, file)),
+  });
+  await writeTokensCss(outDir); // 404.html draws with tokens.css and pay.css
+
+  await writeFile(join(outDir, '_redirects'), movedRedirects(config.movedTo));
+
+  const headersPath = join(outDir, '_headers');
+  const headers = await readFile(headersPath, 'utf8');
+  if (!headers.includes('connect-src %API_ORIGIN%')) fail('public/_headers lost its %API_ORIGIN% placeholder');
+  // The comment line of _headers names the placeholder too; no %...% may reach the deployed file.
+  await writeFile(headersPath,
+    headers.replaceAll('connect-src %API_ORIGIN%', "connect-src 'none'").replaceAll('%API_ORIGIN%', 'the API origin'));
+
+  await fillAppName(outDir, config.appName);
+  await writeAssetLinks(outDir, config, warnings);
+  return { outDir, config, warnings };
+}
+
+/** tokens.css from design/spec (colours per theme, sizes, text styles). */
+async function writeTokensCss(outDir) {
+  const tokens = JSON.parse(await readFile(join(repo, 'design', 'spec', 'tokens.json'), 'utf8'));
+  const typography = JSON.parse(await readFile(join(repo, 'design', 'spec', 'typography.json'), 'utf8'));
+  await writeFile(join(outDir, 'tokens.css'), tokensCss(tokens, typography));
+}
+
+/** Puts the app's name into every HTML file of the output. */
+async function fillAppName(outDir, appName) {
   for (const file of await readdir(outDir)) {
     if (!file.endsWith('.html')) continue;
     const path = join(outDir, file);
     const html = await readFile(path, 'utf8');
-    await writeFile(path, html.replaceAll('%APP_NAME%', escapeHtml(config.appName)));
+    await writeFile(path, html.replaceAll('%APP_NAME%', escapeHtml(appName)));
   }
+}
 
+/** Fills assetlinks.json with the app's package and signing fingerprints; warns while the placeholder stays. */
+async function writeAssetLinks(outDir, config, warnings) {
   const assetLinksPath = join(outDir, '.well-known', 'assetlinks.json');
   const assetLinks = JSON.parse(await readFile(assetLinksPath, 'utf8'));
   assetLinks[0].target.package_name = config.androidPackage;
@@ -236,9 +384,6 @@ export async function build({ env = process.env, production = false, deploy = fa
       'verify. Set ANDROID_CERT_SHA256 to the SHA-256 of each signing key and build again');
   }
   await writeFile(assetLinksPath, JSON.stringify(assetLinks, null, 2) + '\n');
-
-  if (!getAppUrl(config)) warnings.push(`APP_DOWNLOAD_URL and PLAY_STORE_URL are empty: the "Get ${config.appName}" button is hidden`);
-  return { outDir, config, warnings };
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
@@ -246,11 +391,13 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const outIndex = args.indexOf('--out');
   const outDir = outIndex >= 0 ? args[outIndex + 1] : undefined;
   try {
-    const result = await build({
-      production: args.includes('--production'),
-      deploy: args.includes('--deploy'),
-      ...(outDir ? { outDir } : {}),
-    });
+    const result = args.includes('--moved')
+      ? await buildMoved({ deploy: args.includes('--deploy'), ...(outDir ? { outDir } : {}) })
+      : await build({
+        production: args.includes('--production'),
+        deploy: args.includes('--deploy'),
+        ...(outDir ? { outDir } : {}),
+      });
     console.log(summary(result).join('\n'));
     for (const warning of result.warnings) console.warn(`warning: ${warning}`);
   } catch (error) {
