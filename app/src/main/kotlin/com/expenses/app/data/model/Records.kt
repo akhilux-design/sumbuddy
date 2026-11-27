@@ -25,6 +25,8 @@ import java.time.LocalDate
  * id of a deleted newest message.
  * @param remindedAt when the automatic reminder for this bill was posted, or null before (version 7;
  * docs/card-bills.md D8). A bill is reminded at most once.
+ * @param markedPaidOn the day the person tapped "Mark as paid" on the Card bill view, or null (version 8; D28). It wins
+ * over every payment; "Not paid yet" clears it.
  */
 @Entity(
     tableName = "card_bills",
@@ -54,6 +56,7 @@ data class CardBill(
     val receivedAt: Instant,
     val smsId: Long?,
     val remindedAt: Instant? = null,
+    val markedPaidOn: LocalDate? = null,
 )
 
 /**

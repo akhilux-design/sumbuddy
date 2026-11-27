@@ -12,6 +12,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
 import com.expenses.app.di.appViewModel
 import com.expenses.app.ui.nav.CardBillView
+import com.expenses.app.ui.nav.ExpenseDetail
 import com.expenses.app.ui.nav.GroupPage
 import com.expenses.app.ui.nav.RemindOnWhatsApp
 import com.expenses.app.ui.nav.SignIn
@@ -19,6 +20,7 @@ import com.expenses.app.ui.nav.isCurrent
 import com.expenses.app.ui.nav.leave
 import com.expenses.app.ui.nav.rememberNavigateOnce
 import com.expenses.app.ui.screens.grouppage.NoticeHaptics
+import com.expenses.app.ui.theme.LocalAppHaptics
 
 /**
  * Registers the Card bill view (docs/card-bills.md 2.5). Owned by the card bill area. It opens from Home's CARD BILLS
@@ -29,9 +31,9 @@ fun NavGraphBuilder.cardBillDestinations(navController: NavController) {
 }
 
 /**
- * The Card bill view with its ViewModel. A friend's row opens the Group page where their part is largest; Remind
- * everyone may open Remind on WhatsApp; the signed-out card and an ended session open Sign in, which comes back here.
- * A bill that is gone leaves at once (D23).
+ * The Card bill view with its ViewModel. A friend's row opens the Group page where their part is largest; a "Paid from"
+ * row opens the payment's Expense detail; Remind everyone may open Remind on WhatsApp; the signed-out card and an ended
+ * session open Sign in, which comes back here. A bill that is gone leaves at once (D23).
  */
 @Composable
 private fun CardBillRoute(navController: NavController, entry: NavBackStackEntry) {
@@ -45,8 +47,10 @@ private fun CardBillRoute(navController: NavController, entry: NavBackStackEntry
             online = app.network.online,
             clock = app.clock,
             saved = saved,
+            setMarkedPaid = { billId, on -> app.cardBills.setMarkedPaid(billId, on) },
         )
     }
+    val haptics = LocalAppHaptics.current
     val state by viewModel.state.collectAsStateWithLifecycle()
     val once = rememberNavigateOnce()
     val gone = state is CardBillUiState.Gone
@@ -71,7 +75,13 @@ private fun CardBillRoute(navController: NavController, entry: NavBackStackEntry
                 CardBillEvent.Back -> navController.leave(entry)
                 is CardBillEvent.OpenGroup -> once { navController.navigate(GroupPage(event.groupId)) { launchSingleTop = true } }
                 CardBillEvent.SignIn -> once { navController.navigate(SignIn()) { launchSingleTop = true } }
-                CardBillEvent.RemindEveryone -> viewModel.onEvent(event)
+                is CardBillEvent.OpenPayment -> once { navController.navigate(ExpenseDetail(event.expenseId)) { launchSingleTop = true } }
+                // Marking it paid, or open again, is the person's decision done: `haptic/confirm`.
+                CardBillEvent.ConfirmMarkPaid, CardBillEvent.NotPaidYet -> {
+                    haptics.confirm()
+                    viewModel.onEvent(event)
+                }
+                CardBillEvent.RemindEveryone, CardBillEvent.MarkPaid, CardBillEvent.DismissMarkPaid -> viewModel.onEvent(event)
             }
         },
     )

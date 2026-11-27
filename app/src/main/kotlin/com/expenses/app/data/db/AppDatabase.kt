@@ -51,6 +51,9 @@ import java.time.LocalDate
  *   kind `FAMILY` (stored by name). Nullable columns and an index only: automatic migration, new columns null.
  * - 7: card bill reminders (docs/card-bills.md D8): `card_bills.remindedAt`. A nullable column only: automatic
  *   migration, every stored bill not reminded yet.
+ * - 8: card bills marked as paid (docs/card-bills.md D27 to D29): `card_bills.markedPaidOn`, `expenses.paysCardLast4`
+ *   and `expenses.billMatchUndone` (default 0). Automatic migration: no bill marked, no payment tied to a card, none
+ *   undone.
  */
 @Database(
     entities = [
@@ -59,12 +62,12 @@ import java.time.LocalDate
         SettlementEntity::class, OutboxEntry::class, LinkEntity::class, SplitRuleEntity::class,
         PendingUpiEntity::class, RejectedChangeEntity::class, LinkPriorEntity::class, ImportEntity::class,
     ],
-    version = 7,
+    version = 8,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4),
         AutoMigration(from = 4, to = 5), AutoMigration(from = 5, to = 6),
-        AutoMigration(from = 6, to = 7),
+        AutoMigration(from = 6, to = 7), AutoMigration(from = 7, to = 8),
     ],
 )
 @TypeConverters(TimeConverters::class)

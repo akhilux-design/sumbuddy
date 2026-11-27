@@ -2,6 +2,7 @@ package com.expenses.app.ui.screens.home
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.expenses.app.cardbill.BillPaidNotice
 import com.expenses.app.cardbill.CardBillSummary
 import com.expenses.app.data.model.Expense
 import com.expenses.app.data.model.ExpenseScope
@@ -74,6 +75,8 @@ import kotlinx.coroutines.launch
  * Family and the joined notification can open Home on the Family side.
  * @param cardBills the CARD BILLS rows on each day (`CardBillReader.observeHomeBills`), shown on the Me side between
  * the split totals and Latest (docs/card-bills.md 2.4); empty in manual mode.
+ * @param paidNotices the "Bill marked as paid" messages on each day (`CardBillReader.observePaidNotices`, D30), shown on
+ * the Me side under the greeting; empty in manual mode.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class HomeViewModel(
@@ -86,6 +89,7 @@ class HomeViewModel(
     family: FamilyRepository,
     private val homeView: MutableStateFlow<HomeView> = MutableStateFlow(HomeView.Me),
     cardBills: (today: Flow<LocalDate>) -> Flow<List<CardBillSummary>> = { flowOf(emptyList()) },
+    paidNotices: (today: Flow<LocalDate>) -> Flow<List<BillPaidNotice>> = { flowOf(emptyList()) },
 ) : ViewModel() {
     private val local = MutableStateFlow(LocalState())
 
@@ -112,8 +116,11 @@ class HomeViewModel(
     /** Home's CARD BILLS rows, read again as the day turns. */
     private val bills: Flow<List<CardBillSummary>> = cardBills(now.map { it.atZone(clock.zone).toLocalDate() }.distinctUntilChanged())
 
-    private val lists = combine(waiting, expenses.observeLatest(LATEST_LIMIT), splitLabels, bills) { detected, latest, labels, cards ->
-        Lists(detected, latest, labels, cards)
+    /** Home's "Bill marked as paid" messages, read again as the day turns. */
+    private val notices: Flow<List<BillPaidNotice>> = paidNotices(now.map { it.atZone(clock.zone).toLocalDate() }.distinctUntilChanged())
+
+    private val lists = combine(waiting, expenses.observeLatest(LATEST_LIMIT), splitLabels, bills, notices) { detected, latest, labels, cards, paid ->
+        Lists(detected, latest, labels, cards, paid)
     }
 
     /**
@@ -170,14 +177,15 @@ class HomeViewModel(
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), null)
 
     /**
-     * Handles the events that change data or what the tab shows: the Me or Family toggle, Ignore, and "Not now" on
-     * the tip. Navigation (Add, Split, rows, the spent card, the split tiles) is handled by the caller.
+     * Handles the events that change data or what the tab shows: the Me or Family toggle, Ignore, "Not now" on
+     * the tip and Undo on "Bill marked as paid". Navigation (Add, Split, rows, the spent card, the split tiles) is handled by the caller.
      */
     fun onEvent(event: HomeEvent) {
         when (event) {
             is HomeEvent.ViewChanged -> homeView.value = event.view
             is HomeEvent.IgnoreDetectedPayment -> viewModelScope.launch { expenses.ignore(event.paymentId) }
             HomeEvent.DismissTrackingTip -> local.update { it.copy(tipDismissed = true) }
+            is HomeEvent.UndoBillPaid -> viewModelScope.launch { expenses.undoBillMatch(event.paymentIds) }
             else -> Unit
         }
     }
@@ -238,6 +246,7 @@ class HomeViewModel(
             familyCaption = if (family) FamilyCaption.Local else null,
             // Card bills are the person's own, on the Me side only (D16 hides them in manual mode, in the reader).
             cardBills = if (family) emptyList() else lists.cardBills,
+            billPaidNotices = if (family) emptyList() else lists.paidNotices,
         )
     }
 
@@ -318,12 +327,16 @@ class HomeViewModel(
     /** The current month, its counted spending and its added expenses, newest first. */
     private data class MonthData(val month: YearMonth, val spentMinor: Long, val added: List<ExpenseWithAccount>)
 
-    /** The waiting payments (oldest first), the latest expenses, what each split payment is part of and the card bills. */
+    /**
+     * The waiting payments (oldest first), the latest expenses, what each split payment is part of, the card bills and
+     * the bills Card bill payments just closed.
+     */
     private data class Lists(
         val detected: List<ExpenseWithAccount>,
         val latest: List<ExpenseWithAccount>,
         val splitLabels: Map<String, SplitLabel>,
         val cardBills: List<CardBillSummary> = emptyList(),
+        val paidNotices: List<BillPaidNotice> = emptyList(),
     )
 
     /**

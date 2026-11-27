@@ -178,7 +178,8 @@ Spec: `docs/family.md` (rules, server, phone, screens, decisions). Design: `desi
 
 ## Card bills (decided 2026-11-21)
 
-Spec: `docs/card-bills.md`. Design: `03-getting-paid-back/04` and `20` to `26`, `02-everyday/145` and `146`.
+Spec: `docs/card-bills.md`. Design: `03-getting-paid-back/04` and `20` to `26`, `02-everyday/145` and `146`; for
+0.3.3 `design/spec/v0.3.3/screens/12` to `19`.
 
 - **Reminders go to the person only.** The automatic reminder is a notification on the phone at 09:00 three days
   before a card bill is due (never between 21:00 and 09:00). Friends get something only when the person taps Remind
@@ -187,6 +188,13 @@ Spec: `docs/card-bills.md`. Design: `03-getting-paid-back/04` and `20` to `26`, 
   payments and what they owe the person in that group now, because repayments are not tied to expenses (D9).
 - **Paid** is read from the card's own "payment received" SMS after the statement: a bill is paid once they add up
   to it. A minimum-due payment does not mark it paid (D13).
+- **Paid, 0.3.3** (decided 2026-11-27): two more ways. A payment in the category Card bill (guessed from the bank's
+  "towards credit card payment of card XX2217", CRED, or chosen) closes the bill it pays: the card digits the SMS
+  prints, else the only bill still open whose dates hold the payment, else the one whose total is exactly the
+  payment; otherwise it pays none and says "Not matched to a card bill". Waiting, added and ignored payments all
+  count; part payments add up, and the card's own credit and the bank's debit are never added together (D27). Home
+  then says "Bill marked as paid" with Undo for three days (D29, D30). And the Card bill view has "Mark as paid",
+  asked first, with "Not paid yet" on the paid bill (D28). There is no "Which bill did this pay?" picker.
 - **Manual mode** shows no card bills on Home and sends no reminders (D16).
 - **Where it shows:** a CARD BILLS card on Home (Me side), one row per card's latest bill, until it is paid. The
   design draws no in-app entry; Home is the only one (D17).

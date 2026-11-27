@@ -9,6 +9,7 @@ import com.expenses.app.data.model.ExpenseStatus
 import com.expenses.app.data.model.PaidWith
 import com.expenses.parser.Direction
 import com.expenses.splits.SplitMethod
+import java.time.LocalDate
 import java.time.YearMonth
 
 /** What Expense detail (design 02-everyday/08-expense-detail, 47-expense-detail-delete-split) shows. */
@@ -30,6 +31,8 @@ sealed interface ExpenseDetailUiState {
      * @param confirmingDelete true while "Delete this expense?" (or, for a split, "Delete Swiggy from Flat 302?") is
      * asked.
      * @param split the group expense this row is part of, or null when it is not split.
+     * @param cardBill the card bill a Card bill payment pays, or that it pays none (v0.3.3 18, 19); null for every other
+     * payment.
      */
     @Immutable
     data class Shown(
@@ -37,6 +40,7 @@ sealed interface ExpenseDetailUiState {
         val edit: ExpenseEdit?,
         val confirmingDelete: Boolean,
         val split: ExpenseSplit? = null,
+        val cardBill: PaysCardBill? = null,
     ) : ExpenseDetailUiState {
         /**
          * True when "Split this expense" shows: a counted rupee debit that is not part of a split and not a card bill
@@ -46,6 +50,26 @@ sealed interface ExpenseDetailUiState {
             get() = details.status == ExpenseStatus.ADDED && details.direction == Direction.DEBIT &&
                 details.currency == Expense.INR && !details.linked && details.category.countsAsSpending
     }
+}
+
+/** Which card bill a Card bill payment pays (docs/card-bills.md D27), as Expense detail's last row says it. */
+@Immutable
+sealed interface PaysCardBill {
+    /**
+     * It pays this bill (v0.3.3 18): "Pays the HDFC Millennia bill" / "₹24,300 due 21 Nov · now paid". A tap opens the
+     * bill.
+     *
+     * @param billId the bill.
+     * @param cardName the card's name, or null for "Credit card".
+     * @param totalMinor the bill, in paise.
+     * @param dueDate its due date, or null when the SMS printed none.
+     * @param paid true once the bill is paid, by anything.
+     */
+    data class Bill(val billId: Long, val cardName: String?, val totalMinor: Long, val dueDate: LocalDate?, val paid: Boolean) :
+        PaysCardBill
+
+    /** No bill could be told (v0.3.3 19): "Not matched to a card bill" / "If it paid one, open that bill and tap Mark as paid." */
+    data object NotMatched : PaysCardBill
 }
 
 /**
@@ -199,4 +223,7 @@ sealed interface ExpenseDetailEvent {
 
     /** The back button. */
     data object Back : ExpenseDetailEvent
+
+    /** The "Pays the HDFC Millennia bill" row: open the Card bill view of [billId]. Handled by the caller. */
+    data class OpenCardBill(val billId: Long) : ExpenseDetailEvent
 }

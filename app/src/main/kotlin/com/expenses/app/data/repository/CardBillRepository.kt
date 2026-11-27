@@ -19,8 +19,9 @@ class CardBillRepository(
      * The bill keeps the earlier SMS's arrival and id ([CardBill.receivedAt], [CardBill.smsId]) and takes the amounts
      * and the account from the later one, whichever order they are stored in: "add older payments" reads SMS from
      * before the tracking start after the newer ones were stored. It keeps whether it was reminded
-     * ([CardBill.remindedAt]). The bill's cycle is counted from its first SMS, and a bank's own reminder must not
-     * reset the app's (docs/card-bills.md D7).
+     * ([CardBill.remindedAt]) and whether the person marked it paid ([CardBill.markedPaidOn]). The bill's cycle is
+     * counted from its first SMS, and a bank's own reminder must neither reset the app's nor open a bill the person
+     * closed (docs/card-bills.md D7, D28).
      */
     suspend fun upsert(bill: CardBill): Long = transactions.run {
         val dueDate = bill.dueDate
@@ -36,6 +37,7 @@ class CardBillRepository(
                 receivedAt = first.receivedAt,
                 smsId = first.smsId,
                 remindedAt = existing.remindedAt,
+                markedPaidOn = existing.markedPaidOn,
             )
         } else {
             bill
@@ -55,6 +57,12 @@ class CardBillRepository(
 
     /** Records when the automatic reminder of bill [id] was posted. */
     suspend fun setRemindedAt(id: Long, at: Instant) = bills.setRemindedAt(id, at)
+
+    /**
+     * Records that the person marked bill [id] as paid on [on] ("Mark as paid"), or clears it with null ("Not paid
+     * yet", D28).
+     */
+    suspend fun setMarkedPaid(id: Long, on: LocalDate?) = bills.setMarkedPaid(id, on)
 
     /** Every bill, the latest due date first. */
     fun observeAll(): Flow<List<CardBill>> = bills.observeAll()

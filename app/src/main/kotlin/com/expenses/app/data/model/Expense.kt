@@ -50,6 +50,11 @@ import java.time.LocalDate
  * @param familyExpenseId the family expense this payment is shared as (docs/family.md 7; version 6); only the payer's
  * own row. Set while the row is shared in the family month: FAMILY, ADDED, a rupee debit, not split. A family expense
  * is linked to at most one personal row. Null for everything else.
+ * @param paysCardLast4 the last digits of the credit card whose bill this debit pays, as the bank's SMS prints them
+ * ("towards CC payment of card XX9012"; version 8, docs/card-bills.md D27). Kept when the row is ignored, as the SMS
+ * text is not: a Card bill payment closes its bill whatever the person decided about it.
+ * @param billMatchUndone true once the person said this payment did not pay the bill it was matched to ("Undo" on
+ * Home's "Bill marked as paid", version 8, D29): it is then matched to no bill.
  */
 @Entity(
     tableName = "expenses",
@@ -97,6 +102,8 @@ data class Expense(
     val lowConfidence: Boolean = false,
     val groupExpenseId: String? = null,
     val familyExpenseId: String? = null,
+    val paysCardLast4: String? = null,
+    @ColumnInfo(defaultValue = "0") val billMatchUndone: Boolean = false,
 ) {
     /** Constants for expenses. */
     companion object {

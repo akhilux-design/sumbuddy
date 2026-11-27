@@ -3,6 +3,7 @@ package com.expenses.app.cardbill
 import com.expenses.app.data.model.Account
 import com.expenses.app.data.model.CardBill
 import com.expenses.app.data.model.Expense
+import com.expenses.app.data.model.ExpenseWithAccount
 import com.expenses.app.data.repository.AccountRepository
 import com.expenses.app.data.repository.CardBillRepository
 import com.expenses.app.data.repository.ExpenseRepository
@@ -26,10 +27,13 @@ import kotlinx.coroutines.flow.map
  * @param bill the bill.
  * @param account its card.
  * @param statementDate the end of the bill's cycle ([CardBillMath.statementDate]).
- * @param paidOn the day the card's payments reached the bill, or null.
+ * @param paidOn the day the bill was paid ([CardBillMath.paid]), or null.
  * @param signedIn whether someone is signed in: signed out, nothing of groups is on the phone.
  * @param friends who owes what of it, the largest first; empty signed out.
  * @param current true while it is the card's latest bill ([CardBillMath.isCurrent]).
+ * @param paidHow how it was paid, when [paidOn] is set: marked by the person, by Card bill payments or by the card's
+ * own credits.
+ * @param payments the Card bill payments matched to it (D27), oldest first, whether or not they reach it.
  */
 data class CardBillDetail(
     val bill: CardBill,
@@ -39,6 +43,8 @@ data class CardBillDetail(
     val signedIn: Boolean,
     val friends: List<FriendOwes>,
     val current: Boolean,
+    val paidHow: PaidHow = PaidHow.ByCard,
+    val payments: List<ExpenseWithAccount> = emptyList(),
 ) {
     /** The card's name, or null when neither the person nor the SMS named it. */
     val cardName: String? get() = CardBillMath.cardName(account, bill)
@@ -75,6 +81,16 @@ data class CardBillSummary(
     val state: BillState,
     val friendsMinor: Long,
 )
+
+/**
+ * Home's message after Card bill payments closed a bill: "Bill marked as paid" / "HDFC Millennia" with Undo (v0.3.3 17,
+ * D30).
+ *
+ * @param billId the bill.
+ * @param cardName the card's name, or null for neither.
+ * @param paymentIds the payments that closed it: Undo says they paid no bill (D29).
+ */
+data class BillPaidNotice(val billId: Long, val cardName: String?, val paymentIds: List<Long>)
 
 /**
  * Reads card bills together with their card, the card's payments and credits, what friends owe for the split ones,
@@ -123,7 +139,50 @@ class CardBillReader(
      * Home's CARD BILLS rows on each of [today] (D14 to D18): the current bill of every tracked card, in SMS mode,
      * until paid; empty in manual mode.
      */
-    fun observeHomeBills(today: Flow<LocalDate>): Flow<List<CardBillSummary>> = combine(
+    fun observeHomeBills(today: Flow<LocalDate>): Flow<List<CardBillSummary>> =
+        combine(observeLive(), today.distinctUntilChanged()) { live, day ->
+            val (all, shown, sms) = live
+            val byBill = shown.associateBy { it.bill.id }
+            CardBillMath.homeList(shown.map { it.facts }, all, sms, day, zone).map { facts ->
+                val detail = byBill.getValue(facts.bill.id)
+                CardBillSummary(
+                    billId = facts.bill.id,
+                    cardName = detail.cardName,
+                    totalMinor = facts.bill.totalDueMinor,
+                    state = detail.state(day),
+                    friendsMinor = detail.friendsMinor,
+                )
+            }
+        }.distinctUntilChanged()
+
+    /**
+     * Home's "Bill marked as paid" messages on each of [today] (D30): the current bills of tracked cards, in SMS mode,
+     * that Card bill payments closed on [today] or the two days before; soonest closed first. Empty in manual mode.
+     */
+    fun observePaidNotices(today: Flow<LocalDate>): Flow<List<BillPaidNotice>> =
+        combine(observeLive(), today.distinctUntilChanged()) { live, day ->
+            live.details.mapNotNull { detail ->
+                val paidOn = detail.paidOn ?: return@mapNotNull null
+                val how = detail.paidHow as? PaidHow.ByPayments ?: return@mapNotNull null
+                if (!CardBillMath.showsPaidNotice(paidOn, day)) return@mapNotNull null
+                paidOn to BillPaidNotice(detail.bill.id, detail.cardName, how.payments.map { it.expense.id })
+            }.sortedWith(compareBy({ it.first }, { it.second.billId })).map { it.second }
+        }.distinctUntilChanged()
+
+    /**
+     * The bill the Card bill payment [expenseId] pays (D27), as the Card bill view reads it; null when it pays none, or
+     * that bill is gone.
+     */
+    fun observeBillPaidBy(expenseId: Long): Flow<CardBillDetail?> = matches
+        .map { it.billOf[expenseId] }
+        .distinctUntilChanged()
+        .flatMapLatest { billId -> billId?.let(::observeBill) ?: flowOf(null) }
+
+    /** Every bill, and the live ones in detail ([CardBillMath.isLive]): what Home shows of card bills. */
+    private data class Live(val all: List<CardBill>, val details: List<CardBillDetail>, val sms: Boolean)
+
+    /** [Live], read again when a bill, a card or the tracking mode changes. */
+    private fun observeLive(): Flow<Live> = combine(
         bills.observeAll(),
         accounts.observeAll(),
         settings.map { it.trackingMode == TrackingMode.SMS }.distinctUntilChanged(),
@@ -133,33 +192,49 @@ class CardBillReader(
                 CardBillMath.isLive(BillFacts(bill, bill.accountId?.let(cards::get), null), all, sms, zone)
             }
             if (live.isEmpty()) {
-                flowOf(emptyList())
+                flowOf(Live(all, emptyList(), sms))
             } else {
-                val details = combine(live.map { bill -> detailOf(bill, cards.getValue(bill.accountId!!), current = true) }) { it.toList() }
-                combine(details, today.distinctUntilChanged()) { shown, day ->
-                    val byBill = shown.associateBy { it.bill.id }
-                    CardBillMath.homeList(shown.map { it.facts }, all, sms, day, zone).map { facts ->
-                        val detail = byBill.getValue(facts.bill.id)
-                        CardBillSummary(
-                            billId = facts.bill.id,
-                            cardName = detail.cardName,
-                            totalMinor = facts.bill.totalDueMinor,
-                            state = detail.state(day),
-                            friendsMinor = detail.friendsMinor,
-                        )
-                    }
+                combine(live.map { bill -> detailOf(bill, cards.getValue(bill.accountId!!), current = true) }) {
+                    Live(all, it.toList(), sms)
                 }
+            }
+        }
+
+    /**
+     * Which bill each Card bill payment pays ([CardBillMath.matchPayments]), over every stored bill that names a card:
+     * read again when a bill, a card or a Card bill payment changes.
+     */
+    private val matches: Flow<Matches> = combine(bills.observeAll(), accounts.observeAll()) { all, cards ->
+        val byId = cards.associateBy { it.id }
+        all.mapNotNull { bill ->
+            val accountId = bill.accountId ?: return@mapNotNull null
+            MatchableBill(bill, byId[accountId]?.last4 ?: bill.cardLast4)
+        }
+    }
+        .distinctUntilChanged()
+        .flatMapLatest { candidates ->
+            if (candidates.isEmpty()) {
+                flowOf(Matches())
+            } else {
+                val statements = candidates.map { CardBillMath.statementDate(it.bill, zone) }
+                val from = statements.min().plusDays(1).atStartOfDay(zone).toInstant()
+                val to = candidates.zip(statements).maxOf { (it, statement) -> CardBillMath.paidWindowEnd(it.bill, statement) }
+                    .plusDays(1).atStartOfDay(zone).toInstant()
+                expenses.observeCardBillPayments(from, to).map { rows -> Matches.of(candidates, rows, zone) }
             }
         }
         .distinctUntilChanged()
 
-    /** [bill] on [account] with its cycle's split card payments, its credits and what friends owe now. */
+    /**
+     * [bill] on [account] with its cycle's split card payments, its credits, the Card bill payments matched to it and
+     * what friends owe now.
+     */
     private fun detailOf(bill: CardBill, account: Account, current: Boolean): Flow<CardBillDetail> {
         val statement = CardBillMath.statementDate(bill, zone)
         val from = CardBillMath.cycleStart(statement).atStartOfDay(zone).toInstant()
         val to = CardBillMath.paidWindowEnd(bill, statement).plusDays(1).atStartOfDay(zone).toInstant()
-        return expenses.observeOnAccount(account.id, from, to)
-            .map { rows -> Window.of(bill, rows, zone) }
+        val matched = matches.map { it.byBill[bill.id].orEmpty() }.distinctUntilChanged()
+        return combine(expenses.observeOnAccount(account.id, from, to), matched) { rows, payments -> Window.of(bill, rows, payments, zone) }
             .distinctUntilChanged()
             .flatMapLatest { window ->
                 combine(signedIn.distinctUntilChanged(), owedOn(window.groupExpenseIds)) { signed, parts ->
@@ -167,22 +242,52 @@ class CardBillReader(
                         bill = bill,
                         account = account,
                         statementDate = statement,
-                        paidOn = window.paidOn,
+                        paidOn = window.paid?.first,
                         signedIn = signed,
                         friends = if (signed) CardBillMath.friends(parts) else emptyList(),
                         current = current,
+                        paidHow = window.paid?.second ?: PaidHow.ByCard,
+                        payments = window.payments,
                     )
                 }
             }
     }
 
-    /** What the card's rows of one window give: the split card payments of the cycle and the day it was paid. */
-    private data class Window(val groupExpenseIds: Set<String>, val paidOn: LocalDate?) {
+    /**
+     * What one window gives: the split card payments of the cycle, the Card bill payments matched to the bill and when
+     * and how it was paid.
+     */
+    private data class Window(
+        val groupExpenseIds: Set<String>,
+        val payments: List<ExpenseWithAccount>,
+        val paid: Pair<LocalDate, PaidHow>?,
+    ) {
         companion object {
-            fun of(bill: CardBill, rows: List<Expense>, zone: ZoneId) = Window(
+            fun of(bill: CardBill, rows: List<Expense>, payments: List<ExpenseWithAccount>, zone: ZoneId) = Window(
                 groupExpenseIds = CardBillMath.cardPayments(bill, rows, zone).mapNotNullTo(LinkedHashSet()) { it.groupExpenseId },
-                paidOn = CardBillMath.paidOn(bill, rows, zone),
+                payments = payments,
+                paid = CardBillMath.paid(bill, rows, payments, zone),
             )
+        }
+    }
+
+    /**
+     * The Card bill payments of each bill, oldest first, and the bill each payment pays.
+     *
+     * @param byBill bill id to its payments.
+     * @param billOf payment id to its bill id.
+     */
+    private data class Matches(
+        val byBill: Map<Long, List<ExpenseWithAccount>> = emptyMap(),
+        val billOf: Map<Long, Long> = emptyMap(),
+    ) {
+        companion object {
+            fun of(bills: List<MatchableBill>, rows: List<ExpenseWithAccount>, zone: ZoneId): Matches {
+                val billOf = CardBillMath.matchPayments(bills, rows.map { it.expense }, zone)
+                val byBill = rows.filter { it.expense.id in billOf }
+                    .groupBy { billOf.getValue(it.expense.id) }
+                return Matches(byBill, billOf)
+            }
         }
     }
 }

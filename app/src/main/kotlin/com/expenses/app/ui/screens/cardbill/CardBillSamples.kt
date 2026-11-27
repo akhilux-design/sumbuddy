@@ -7,7 +7,7 @@ import java.time.LocalDate
 
 /**
  * Sample Card bill view states with the card, people and amounts the design draws (03-getting-paid-back/04, 20 to
- * 26), for previews and tests: HDFC Millennia ••2217, ₹24,300 due on 21 Nov, seen on 16 Nov; Rahul ₹4,100, Priya
+ * 26; v0.3.3 12 to 16), for previews and tests: HDFC Millennia ••2217, ₹24,300 due on 21 Nov, seen on 16 Nov; Rahul ₹4,100, Priya
  * ₹2,600 and Kiran ₹1,500 owe ₹8,200 of it, so the person's own part is ₹16,100.
  */
 object CardBillSamples {
@@ -27,13 +27,14 @@ object CardBillSamples {
         rows = rows,
     )
 
-    /** 04: due in 5 days, three friends owe ₹8,200 of it. */
+    /** 04, and v0.3.3 12 with "Mark as paid": due in 5 days, three friends owe ₹8,200 of it. */
     val default: CardBillUiState.Shown = CardBillUiState.Shown(
         cardName = "HDFC Millennia",
         last4 = "2217",
         status = BillState.DueIn(5),
         totalMinor = 2_430_000,
         body = friendsOwe,
+        canMarkPaid = true,
     )
 
     /** 20: signed in, and nobody owes part of it. */
@@ -48,10 +49,36 @@ object CardBillSamples {
         body = friendsOwe.copy(caption = CardBillCaption.OwnIs(1_610_000)),
     )
 
-    /** 23: paid on 19 Nov; friends still owe their part. */
+    /** 23: paid on 19 Nov by the card's own "payment received"; friends still owe their part. */
     val paid: CardBillUiState.Shown = default.copy(
         status = BillState.Paid(LocalDate.of(2026, 11, 19)),
         body = friendsOwe.copy(caption = CardBillCaption.OwnWas(1_610_000)),
+        canMarkPaid = false,
+    )
+
+    /** v0.3.3 14: "Mark this bill as paid?" over 12. */
+    val markPaidQuestion: CardBillUiState.Shown = default.copy(confirmingMarkPaid = true)
+
+    /** v0.3.3 15: the person marked it paid on 18 Nov; "Not paid yet" under Remind everyone. */
+    val paidByYou: CardBillUiState.Shown = paid.copy(
+        status = BillState.Paid(LocalDate.of(2026, 11, 18)),
+        paidBy = CardBillPaidBy.You(LocalDate.of(2026, 11, 18)),
+    )
+
+    /** v0.3.3 16: a Card bill payment from HDFC Bank ••4521 paid it on 18 Nov; the row opens the payment. */
+    val paidByPayment: CardBillUiState.Shown = paid.copy(
+        status = BillState.Paid(LocalDate.of(2026, 11, 18)),
+        paidBy = CardBillPaidBy.Payments(
+            listOf(
+                PaidFromRow(
+                    expenseId = 23,
+                    accountName = "HDFC Bank",
+                    accountLast4 = "4521",
+                    amountMinor = 2_430_000,
+                    on = LocalDate.of(2026, 11, 18),
+                ),
+            ),
+        ),
     )
 
     /** 24: Remind everyone reached Rahul and Priya. */

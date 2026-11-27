@@ -51,6 +51,10 @@ interface AccountDao {
     @Query("SELECT * FROM accounts WHERE bank IS :bank ORDER BY firstSeenAt, id")
     suspend fun findByBank(bank: String?): List<Account>
 
+    /** The credit cards whose last digits are [last4], oldest first. */
+    @Query("SELECT * FROM accounts WHERE type = 'CREDIT_CARD' AND last4 = :last4 ORDER BY firstSeenAt, id")
+    suspend fun findCreditCards(last4: String): List<Account>
+
     /** The account with this UPI ID, or null. */
     @Query("SELECT * FROM accounts WHERE upiId = :upiId LIMIT 1")
     suspend fun findByUpiId(upiId: String): Account?
@@ -180,6 +184,22 @@ interface ExpenseDao {
             "ORDER BY occurredAt, id",
     )
     fun observeOnAccount(accountId: Long, from: Instant, to: Instant): Flow<List<Expense>>
+
+    /**
+     * Every Card bill payment from [from] (included) to [to] (excluded), oldest first, with its account: rupee debits in
+     * the Card bill category of every status, the person's own (not a friend's mirrored expense). The rules decide
+     * which bill each one pays (docs/card-bills.md 2.2, Card bill payments).
+     */
+    @Transaction
+    @Query(
+        "SELECT * FROM expenses WHERE direction = 'DEBIT' AND category = 'CARD_BILL' AND currency = 'INR' " +
+            "AND source != 'GROUP' AND occurredAt >= :from AND occurredAt < :to ORDER BY occurredAt, id",
+    )
+    fun observeCardBillPayments(from: Instant, to: Instant): Flow<List<ExpenseWithAccount>>
+
+    /** Marks the payments [ids] as paying no card bill: the person undid their match (D29). Pass at most 900 ids. */
+    @Query("UPDATE expenses SET billMatchUndone = 1 WHERE id IN (:ids)")
+    suspend fun undoBillMatch(ids: List<Long>)
 
     /** The newest IGNORED payments. */
     @Transaction
@@ -380,6 +400,10 @@ interface CardBillDao {
     /** Records when the automatic reminder of bill [id] was posted. */
     @Query("UPDATE card_bills SET remindedAt = :at WHERE id = :id")
     suspend fun setRemindedAt(id: Long, at: Instant?)
+
+    /** Sets or clears the day the person marked bill [id] as paid (D28). */
+    @Query("UPDATE card_bills SET markedPaidOn = :on WHERE id = :id")
+    suspend fun setMarkedPaid(id: Long, on: LocalDate?)
 }
 
 /** Database access for [ReviewItem]. Use [com.expenses.app.data.repository.ReviewRepository] instead. */

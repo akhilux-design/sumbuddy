@@ -154,8 +154,8 @@ object PaymentSamples {
     )
 
     /**
-     * v0.3.3 18 "Expense detail (Card bill payment)" without its "Pays the HDFC Millennia bill" row (the next item):
-     * "Not counted: pays a card bill" in place of who it counts for, no note row and no "Split this expense".
+     * v0.3.3 18 "Expense detail (Card bill payment)": "Not counted: pays a card bill" in place of who it counts for,
+     * "Pays the HDFC Millennia bill" / "₹24,300 due 21 Nov · now paid", no note row and no "Split this expense".
      */
     val expenseDetailCardBill: ExpenseDetailUiState = ExpenseDetailUiState.Shown(
         details = swiggyDetails.copy(
@@ -170,6 +170,23 @@ object PaymentSamples {
         ),
         edit = null,
         confirmingDelete = false,
+        cardBill = PaysCardBill.Bill(
+            billId = 1,
+            cardName = "HDFC Millennia",
+            totalMinor = 2_430_000,
+            dueDate = LocalDate.of(2026, 11, 21),
+            paid = true,
+        ),
+    )
+
+    /** v0.3.3 19: ₹12,000 to CRED, which prints no card, while two bills are open: "Not matched to a card bill". */
+    val expenseDetailCardBillNotMatched: ExpenseDetailUiState = (expenseDetailCardBill as ExpenseDetailUiState.Shown).copy(
+        details = expenseDetailCardBill.details.copy(
+            merchant = "CRED",
+            amountMinor = 1_200_000,
+            originalMessage = "Rs 12,000.00 debited from A/c XX4521 to VPA cred.club@axisb on 18-11-26",
+        ),
+        cardBill = PaysCardBill.NotMatched,
     )
 
     /** v0.3.3 20 "Choose category": the nine built-in categories, Card bill chosen. */

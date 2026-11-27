@@ -1,10 +1,12 @@
 package com.expenses.app
 
 import android.app.Application
+import com.expenses.app.data.model.ExpenseStatus
 import com.expenses.app.data.settings.TrackingMode
 import com.expenses.app.di.AppContainer
 import com.expenses.app.sms.IncomingSmsWorker
 import com.expenses.app.sms.PaymentNotifications
+import java.time.Instant
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.collectLatest
@@ -62,8 +64,9 @@ class ExpensesApplication : Application() {
         container.appScope.launch {
             // Card bill reminders are planned at every start (an update, a missed run) and again whenever what they
             // read changes: the reminders switch, the tracking mode, a card switched on or off, a bill stored,
-            // replaced, reminded or deleted. Paid bills come from SMS reads, which plan them too. Nothing before
-            // onboarding is done.
+            // replaced, reminded, marked paid or deleted, and a Card bill payment stored, changed into or out of the
+            // category, or its match undone (it may close a bill, docs/card-bills.md D27). The card's own credits come
+            // from SMS reads, which plan them too. Nothing before onboarding is done.
             container.settings.settings
                 .map { it.onboardingDone }
                 .distinctUntilChanged()
@@ -75,7 +78,10 @@ class ExpensesApplication : Application() {
                             container.settings.settings.map { it.remindersOn to it.trackingMode }.distinctUntilChanged(),
                             container.accounts.observeAll().map { all -> all.filter { it.tracked }.map { it.id }.toSet() }.distinctUntilChanged(),
                             container.cardBills.observeAll().distinctUntilChanged(),
-                        ) { _, _, _ -> }
+                            container.expenses.observeCardBillPayments(Instant.EPOCH, Instant.ofEpochMilli(Long.MAX_VALUE))
+                                .map { rows -> rows.map { it.expense.copy(note = null, originalMessage = null, status = ExpenseStatus.ADDED) } }
+                                .distinctUntilChanged(),
+                        ) { _, _, _, _ -> }
                     }
                 }
                 .collectLatest { container.cardBillReminders.syncQuietly() }

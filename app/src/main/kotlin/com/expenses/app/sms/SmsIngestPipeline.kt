@@ -1,5 +1,6 @@
 package com.expenses.app.sms
 
+import com.expenses.app.data.category.Category
 import com.expenses.app.data.model.Account
 import com.expenses.app.data.model.AccountType
 import com.expenses.app.data.model.CardBill
@@ -165,13 +166,16 @@ class SmsIngestPipeline(
             return
         }
 
+        // A debit that names the credit card it pays is a Card bill payment: not spending, and it may close that card's
+        // bill (docs/card-bills.md D27). With no payee printed, it is named after the card when the card is known.
+        val paysCard = payment.paysCardLast4.takeIf { payment.direction == Direction.DEBIT }
         val expense = Expense(
             amountMinor = payment.amountMinor,
             currency = payment.currency,
             direction = payment.direction,
-            counterparty = payment.counterparty,
+            counterparty = payment.counterparty ?: paysCard?.let { cardPayee(it) },
             counterpartyVpa = payment.vpa,
-            category = expenses.guessCategory(payment.counterparty, payment.vpa),
+            category = if (paysCard != null) Category.CARD_BILL else expenses.guessCategory(payment.counterparty, payment.vpa),
             occurredAt = occurredAt(payment, message),
             // "Do this every time" with Family: the payment waits with Family pre-selected; Add still needs a tap.
             scope = if (payment.direction == Direction.DEBIT) expenses.guessScope(payment.counterparty) else ExpenseScope.ME,
@@ -185,6 +189,7 @@ class SmsIngestPipeline(
             smsReceivedAt = receivedAt,
             originalMessage = keptText,
             lowConfidence = payment.confidence == Confidence.LOW,
+            paysCardLast4 = paysCard,
         )
         val stored = expense.copy(id = expenses.insert(expense))
         batch.stored(sms, ReadOutcome.PAYMENT)
@@ -216,7 +221,12 @@ class SmsIngestPipeline(
         smsReceivedAt = receivedAt,
         originalMessage = sms.message.body.takeIf { stored.status != ExpenseStatus.IGNORED && account?.tracked != false },
         lowConfidence = payment.confidence == Confidence.LOW,
+        paysCardLast4 = payment.paysCardLast4.takeIf { payment.direction == Direction.DEBIT } ?: stored.paysCardLast4,
     )
+
+    /** "HDFC Millennia ••2217": the known credit card with these digits, by the person's name for it or its bank. */
+    private suspend fun cardPayee(last4: String): String? =
+        accounts.findCreditCard(last4)?.let { card -> (card.displayName ?: card.bank)?.let { "$it ••$last4" } }
 
     private suspend fun storeCardBill(sms: InboxSms, bill: ParsedCardBill, batch: Batch) {
         val account = accountFor(bill.bank, AccountType.CREDIT_CARD, bill.cardLast4, batch)

@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.expenses.app.R
 import com.expenses.app.cardbill.BillState
+import com.expenses.app.cardbill.BillPaidNotice
 import com.expenses.app.cardbill.CardBillSummary
 import com.expenses.app.ui.motion.AnimatedItem
 import com.expenses.app.ui.components.AppButton
@@ -132,6 +133,11 @@ fun HomeScreen(
         }
         if (state.offline) {
             item(key = "offline") { AnimatedItem { OfflineBanner(familyMonth = state.content is HomeContent.FamilyMonth) } }
+        }
+        state.billPaidNotices.forEach { notice ->
+            item(key = "bill-paid-${notice.billId}") {
+                AnimatedItem { BillPaidBanner(notice, onUndo = { onEvent(HomeEvent.UndoBillPaid(notice.paymentIds)) }) }
+            }
         }
         if ((state.content as? HomeContent.FamilyMonth)?.loading == true) {
             // The first pull of the family month: the card's placeholder (06-family/06).
@@ -323,6 +329,26 @@ private fun OfflineBanner(familyMonth: Boolean) {
         subtitle = stringResource(if (familyMonth) R.string.home_offline_body_family else R.string.home_offline_body),
         icon = AppIcon.WifiOff,
     )
+}
+
+/**
+ * "Bill marked as paid" / "HDFC Millennia" with a Secondary Medium "Undo" (v0.3.3 17): a Card bill payment closed the
+ * bill (docs/card-bills.md D30). Undo says the payment paid no bill, and the bill is back on Home.
+ */
+@Composable
+private fun BillPaidBanner(notice: BillPaidNotice, onUndo: () -> Unit) {
+    Banner(
+        title = stringResource(R.string.cardbill_paid_notice_title),
+        subtitle = notice.cardName ?: stringResource(R.string.onboarding_account_credit_card),
+        icon = AppIcon.CheckCircle,
+    ) {
+        AppButton(
+            label = stringResource(R.string.cardbill_paid_notice_undo),
+            onClick = onUndo,
+            style = ButtonStyle.Secondary,
+            size = ButtonSize.Medium,
+        )
+    }
 }
 
 /**

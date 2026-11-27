@@ -35,6 +35,7 @@ import com.expenses.app.ui.motion.FadeThroughContent
 import com.expenses.app.ui.motion.OverlayScope
 import com.expenses.app.ui.motion.keptWhileLeaving
 import com.expenses.app.ui.motion.shakeOn
+import com.expenses.app.ui.screens.cardbill.dayMonth
 import com.expenses.app.ui.theme.AppTheme
 import com.expenses.parser.Direction
 import com.expenses.splits.SplitMethod
@@ -130,6 +131,7 @@ private fun DetailView(
                     icon = details.scope.icon,
                 )
             }
+            state.cardBill?.let { bill -> CardBillRow(bill, onOpen = { onEvent(ExpenseDetailEvent.OpenCardBill(it)) }) }
             // A card bill payment shows its note only when it has one (v0.3.3 18 draws no "No note" row).
             if (note != null || !details.paysCardBill || split != null) {
                 InfoRow(
@@ -140,6 +142,36 @@ private fun DetailView(
             }
         }
         details.originalMessage?.takeIf(String::isNotBlank)?.let { OriginalMessage(it) }
+    }
+}
+
+/**
+ * The bill a Card bill payment pays (v0.3.3 18): "Pays the HDFC Millennia bill" / "₹24,300 due 21 Nov · now paid",
+ * which opens the bill; or, when no bill could be told (19), "Not matched to a card bill" / "If it paid one, open that
+ * bill and tap Mark as paid."
+ */
+@Composable
+private fun CardBillRow(bill: PaysCardBill, onOpen: (Long) -> Unit) {
+    when (bill) {
+        is PaysCardBill.Bill -> {
+            val amount = formatRupees(bill.totalMinor)
+            val due = bill.dueDate?.let { stringResource(R.string.payment_detail_pays_bill_due, amount, dayMonth(it)) }
+                ?: stringResource(R.string.cardbill_home_no_date, amount)
+            InfoRow(
+                title = stringResource(
+                    R.string.payment_detail_pays_bill,
+                    bill.cardName ?: stringResource(R.string.onboarding_account_credit_card),
+                ),
+                subtitle = if (bill.paid) stringResource(R.string.payment_detail_pays_bill_paid, due) else due,
+                icon = AppIcon.CheckCircle,
+                onClick = { onOpen(bill.billId) },
+            )
+        }
+        PaysCardBill.NotMatched -> InfoRow(
+            title = stringResource(R.string.payment_detail_not_matched),
+            subtitle = stringResource(R.string.payment_detail_not_matched_why),
+            icon = AppIcon.Help,
+        )
     }
 }
 

@@ -1,6 +1,7 @@
 package com.expenses.app.ui.screens.home
 
 import com.expenses.app.cardbill.BillState
+import com.expenses.app.cardbill.BillPaidNotice
 import com.expenses.app.cardbill.CardBillSummary
 import com.expenses.app.data.category.Category
 import com.expenses.app.data.model.PaidWith
@@ -129,8 +130,8 @@ object HomeSamples {
     )
 
     /**
-     * v0.3.3 17 "Home (card bill paid)" without its "Bill marked as paid" message (the next item): the bill's payment
-     * from the bank is first in LATEST, "Card bill · HDFC ••4521" and "Not counted" under its amount.
+     * v0.3.3 17 "Home (card bill paid)" without its "Bill marked as paid" message ([cardBillPaid] has it): the bill's
+     * payment from the bank is first in LATEST, "Card bill · HDFC ••4521" and "Not counted" under its amount.
      */
     val cardBillPayment: HomeUiState = cardBills.copy(
         content = tracking.copy(
@@ -156,6 +157,11 @@ object HomeSamples {
         cardBills = listOf(
             CardBillSummary(billId = 2, cardName = "ICICI Amazon Pay", totalMinor = 648_000, state = BillState.DueIn(12), friendsMinor = 0),
         ),
+    )
+
+    /** v0.3.3 17 "Home (card bill paid)": the payment closed the HDFC Millennia bill; "Bill marked as paid" with Undo. */
+    val cardBillPaid: HomeUiState = cardBillPayment.copy(
+        billPaidNotices = listOf(BillPaidNotice(billId = 1, cardName = "HDFC Millennia", paymentIds = listOf(23))),
     )
 
     /** Design "Home (several waiting)": 14 payments wait, so the card offers "Review all 14". */

@@ -93,6 +93,21 @@ class ExpenseRepository(
     fun observeOnAccount(accountId: Long, from: Instant, to: Instant): Flow<List<Expense>> =
         expenses.observeOnAccount(accountId, from, to)
 
+    /**
+     * Every Card bill payment that happened from [from] (included) to [to] (excluded), oldest first, with its account:
+     * rupee debits in the Card bill category, of every status (docs/card-bills.md 2.2, Card bill payments).
+     */
+    fun observeCardBillPayments(from: Instant, to: Instant): Flow<List<ExpenseWithAccount>> =
+        expenses.observeCardBillPayments(from, to)
+
+    /**
+     * The person said the payments [ids] did not pay the bill they were matched to ("Undo" on Home's "Bill marked as
+     * paid", D29): from now on they pay no bill, and the bill is open again unless something else paid it.
+     */
+    suspend fun undoBillMatch(ids: Collection<Long>) = transactions.run {
+        ids.distinct().chunked(MAX_IDS_PER_QUERY).forEach { expenses.undoBillMatch(it) }
+    }
+
     /** The newest [limit] payments the person ignored. */
     fun observeIgnored(limit: Int): Flow<List<ExpenseWithAccount>> = expenses.observeIgnored(limit)
 

@@ -83,4 +83,24 @@
     <!-- Nobody owes part of it, or nobody is signed in. %2$s is the due date, "21 Nov". -->
     <string name="cardbill_notify_pay_by">Pay %1$s by %2$s.</string>
     <string name="cardbill_notify_remind">Remind friends</string>
+
+    <!-- Mark as paid (v0.3.3 12 to 16; docs/card-bills.md D27 to D30). -->
+    <string name="cardbill_mark_paid">Mark as paid</string>
+    <string name="cardbill_mark_paid_title">Mark this bill as paid?</string>
+    <string name="cardbill_mark_paid_body">It leaves Home and no reminder is sent. You can take this back on the bill.</string>
+    <string name="cardbill_mark_paid_dismiss">Not yet</string>
+    <string name="cardbill_not_paid_yet">Not paid yet</string>
+    <string name="cardbill_paid_by_you">Marked as paid by you</string>
+    <!-- %1$s is the day it was marked, "18 Nov". -->
+    <string name="cardbill_paid_by_you_on">On %1$s</string>
+    <!-- %1$s is the account the payment came from, "HDFC ••4521". -->
+    <string name="cardbill_paid_from">Paid from %1$s</string>
+    <!-- A Card bill payment with no account (typed in by hand). Not in the design. -->
+    <string name="cardbill_paid_from_unknown">Paid by a Card bill payment</string>
+    <!-- %1$s is the payment, %2$s its day, %3$s its category: "₹24,300 on 18 Nov · Card bill". -->
+    <string name="cardbill_paid_from_detail">%1$s on %2$s · %3$s</string>
+
+    <!-- Home, after a Card bill payment closed a bill (v0.3.3 17); the second line is the card's name. -->
+    <string name="cardbill_paid_notice_title">Bill marked as paid</string>
+    <string name="cardbill_paid_notice_undo">Undo</string>
 </resources>

@@ -25,6 +25,11 @@ sealed interface CardBillUiState {
      * @param body what follows the card; see [CardBillBody].
      * @param notice the result banner of Remind everyone at the top of the body, or null.
      * @param busy true while Remind everyone runs: its button is disabled.
+     * @param paidBy how a paid bill was closed, said under the card (v0.3.3 15, 16); null while it is not paid, and for
+     * a bill the card's own "payment received" closed (as in 0.3.2).
+     * @param canMarkPaid true while the bill is the card's latest and not paid: the footer offers "Mark as paid"
+     * (v0.3.3 12, 13).
+     * @param confirmingMarkPaid true while "Mark this bill as paid?" is asked (v0.3.3 14).
      */
     data class Shown(
         val cardName: String?,
@@ -34,11 +39,55 @@ sealed interface CardBillUiState {
         val body: CardBillBody,
         val notice: GroupNotice? = null,
         val busy: Boolean = false,
+        val paidBy: CardBillPaidBy? = null,
+        val canMarkPaid: Boolean = false,
+        val confirmingMarkPaid: Boolean = false,
     ) : CardBillUiState {
         /** True when friends owe part of the bill: the footer offers Remind everyone. */
         val canRemind: Boolean get() = body is CardBillBody.FriendsOwe
+
+        /** True when the person marked the bill paid: the footer offers "Not paid yet" (v0.3.3 15). */
+        val canUnmark: Boolean get() = paidBy is CardBillPaidBy.You
     }
 }
+
+/** How a paid bill was closed, as the row under the card says it. */
+@Immutable
+sealed interface CardBillPaidBy {
+    /**
+     * The person marked it (v0.3.3 15): "Marked as paid by you" / "On 18 Nov".
+     *
+     * @param on the day they marked it.
+     */
+    data class You(val on: LocalDate) : CardBillPaidBy
+
+    /**
+     * Card bill payments reached it (v0.3.3 16): one row each, "Paid from HDFC Bank ••4521" / "₹24,300 on 18 Nov ·
+     * Card bill"; a tap opens the payment.
+     *
+     * @param payments the payments that closed it, oldest first.
+     */
+    data class Payments(val payments: List<PaidFromRow>) : CardBillPaidBy
+}
+
+/**
+ * One Card bill payment that paid the bill.
+ *
+ * @param expenseId the payment: a tap on the row opens its Expense detail.
+ * @param accountName the name of the account it was paid from, the person's or the bank's whole name ("HDFC Bank", as
+ * v0.3.3 16 writes it), or null.
+ * @param accountLast4 that account's last digits, or null.
+ * @param amountMinor the payment, in paise.
+ * @param on the day it was paid.
+ */
+@Immutable
+data class PaidFromRow(
+    val expenseId: Long,
+    val accountName: String?,
+    val accountLast4: String?,
+    val amountMinor: Long,
+    val on: LocalDate,
+)
 
 /** What follows the card in the Card bill view. */
 @Immutable
@@ -125,6 +174,21 @@ sealed interface CardBillEvent {
 
     /** The "Sign in with Google" card (signed out). */
     data object SignIn : CardBillEvent
+
+    /** "Mark as paid" in the footer: ask first (v0.3.3 14). */
+    data object MarkPaid : CardBillEvent
+
+    /** "Mark as paid" in the question: the bill is paid today (D28). */
+    data object ConfirmMarkPaid : CardBillEvent
+
+    /** "Not yet" in the question, Back, or a tap beside it: nothing changes. */
+    data object DismissMarkPaid : CardBillEvent
+
+    /** "Not paid yet" on a bill the person marked: it is open again (D28). */
+    data object NotPaidYet : CardBillEvent
+
+    /** A "Paid from …" row: the payment's Expense detail. */
+    data class OpenPayment(val expenseId: Long) : CardBillEvent
 }
 
 /** Screens the view opens by itself, once each. */

@@ -1,9 +1,12 @@
 package com.expenses.app.cardbill
 
+import com.expenses.app.data.category.Category
 import com.expenses.app.data.model.Account
 import com.expenses.app.data.model.CardBill
 import com.expenses.app.data.model.Expense
+import com.expenses.app.data.model.ExpenseSource
 import com.expenses.app.data.model.ExpenseStatus
+import com.expenses.app.data.model.ExpenseWithAccount
 import com.expenses.app.groups.data.OwedPart
 import com.expenses.app.ui.components.AvatarColor
 import com.expenses.parser.Direction
@@ -17,9 +20,9 @@ import java.time.temporal.ChronoUnit
 /** Where a card bill stands on a given day (docs/card-bills.md 2.2, State). */
 sealed interface BillState {
     /**
-     * The card's payments after the statement add up to the bill.
+     * The bill is paid: the person marked it, Card bill payments or the card's own credits reached it.
      *
-     * @param on the day they reached it.
+     * @param on the day it was marked, or the day the payments reached it.
      */
     data class Paid(val on: LocalDate) : BillState
 
@@ -46,6 +49,30 @@ sealed interface BillState {
     /** The SMS printed no due date. */
     data object NoDate : BillState
 }
+
+/** How a paid bill was closed (docs/card-bills.md 2.2, Paid): the Card bill view says so under the card. */
+sealed interface PaidHow {
+    /** The person tapped "Mark as paid" (D28). */
+    data object ByYou : PaidHow
+
+    /**
+     * Card bill payments matched to the bill reached it (D27).
+     *
+     * @param payments the matched payments up to the one that reached the bill, oldest first, with their accounts.
+     */
+    data class ByPayments(val payments: List<ExpenseWithAccount>) : PaidHow
+
+    /** The card's own "payment received" credits reached it (D13). */
+    data object ByCard : PaidHow
+}
+
+/**
+ * A bill as the matching of Card bill payments sees it ([CardBillMath.matchPayments]).
+ *
+ * @param bill the bill.
+ * @param cardLast4 its card's last digits: the account's, else the bill's own; null when unknown.
+ */
+data class MatchableBill(val bill: CardBill, val cardLast4: String?)
 
 /**
  * One friend's part of a card bill: what they owe the person for the bill's split card payments, over every group
@@ -104,6 +131,9 @@ object CardBillMath {
 
     /** Without a due date, Home shows the bill this many days after the statement (D18). */
     const val NO_DATE_SHOWN_DAYS: Long = 30
+
+    /** Home says "Bill marked as paid" on the day a Card bill payment closed a bill and the two days after it (D30). */
+    const val PAID_NOTICE_DAYS: Long = 3
 
     /** The reminder's time of day, and the end of quiet hours (D3). */
     val REMIND_AT: LocalTime = LocalTime.of(9, 0)
@@ -203,6 +233,95 @@ object CardBillMath {
         return null
     }
 
+    /**
+     * True for a payment that may pay a card bill (D27): a rupee debit in the Card bill category, the person's own (not a
+     * friend's mirrored expense), of any status, that the person did not undo the match of (D29).
+     */
+    fun isBillPayment(expense: Expense): Boolean =
+        expense.direction == Direction.DEBIT && expense.currency == Expense.INR && expense.category == Category.CARD_BILL &&
+            expense.source != ExpenseSource.GROUP && !expense.billMatchUndone
+
+    /**
+     * Which bill each Card bill payment pays (D27), as payment id to bill id. Payments are taken oldest first; one
+     * belongs to a bill only when its date is after the bill's statement and up to [paidWindowEnd]. When two bills of
+     * one card hold the date (a new statement inside the old bill's days), only the later one ([isCurrent]'s order)
+     * is a candidate: a new statement carries what was left of the old. Then:
+     * 1. when the SMS printed card digits, the bill of the card with those digits; other digits (or two cards with
+     *    them), or none of the card's bills in time, match nothing;
+     * 2. else the only bill still open on the payment's day;
+     * 3. else the only open bill whose total is exactly the payment.
+     *
+     * Otherwise it pays none: a wrong match would close the wrong bill, and "Mark as paid" is always there. "Open" on a
+     * day means not marked paid, and not reached by earlier matched payments, before that day. Credits are not looked
+     * at: the card's "payment received" is often the same money as the bank's debit, and a bill closed that way must
+     * not push the debit onto another card.
+     */
+    fun matchPayments(bills: List<MatchableBill>, payments: List<Expense>, zone: ZoneId): Map<Long, Long> {
+        data class Window(val bill: MatchableBill, val statement: LocalDate, val end: LocalDate)
+        val windows = bills.filter { it.bill.accountId != null }.map {
+            val statement = statementDate(it.bill, zone)
+            Window(it, statement, paidWindowEnd(it.bill, statement))
+        }
+        val sums = HashMap<Long, Long>()
+        val reached = HashMap<Long, LocalDate>()
+        fun openOn(bill: CardBill, day: LocalDate): Boolean =
+            bill.markedPaidOn?.isBefore(day) != true && reached[bill.id]?.isBefore(day) != true
+        val matches = LinkedHashMap<Long, Long>()
+        val latestFirst = billOrder(zone).reversed()
+        payments.filter(::isBillPayment).sortedWith(compareBy({ it.occurredAt }, { it.id })).forEach { payment ->
+            val day = payment.occurredAt.atZone(zone).toLocalDate()
+            val holding = windows.filter { day.isAfter(it.statement) && !day.isAfter(it.end) }
+                .groupBy { it.bill.bill.accountId }
+                .map { (_, ofCard) -> ofCard.sortedWith(compareBy(latestFirst) { it.bill.bill }).first() }
+            val digits = payment.paysCardLast4
+            val chosen = if (digits != null) {
+                holding.singleOrNull { it.bill.cardLast4 == digits }
+            } else {
+                val open = holding.filter { openOn(it.bill.bill, day) }
+                open.singleOrNull() ?: open.singleOrNull { it.bill.bill.totalDueMinor == payment.amountMinor }
+            } ?: return@forEach
+            val bill = chosen.bill.bill
+            matches[payment.id] = bill.id
+            val sum = (sums[bill.id] ?: 0L) + payment.amountMinor
+            sums[bill.id] = sum
+            if (sum >= bill.totalDueMinor && bill.id !in reached) reached[bill.id] = day
+        }
+        return matches
+    }
+
+    /**
+     * The day the Card bill payments [matched] to [bill] reach it and the payments up to that one, oldest first; null
+     * when they never do. A part payment never closes a bill (D13, D27).
+     */
+    fun paidByPayments(bill: CardBill, matched: List<ExpenseWithAccount>, zone: ZoneId): Pair<LocalDate, List<ExpenseWithAccount>>? {
+        var sum = 0L
+        val counted = ArrayList<ExpenseWithAccount>()
+        for (row in matched.sortedWith(compareBy({ it.expense.occurredAt }, { it.expense.id }))) {
+            sum += row.expense.amountMinor
+            counted += row
+            if (sum >= bill.totalDueMinor) return row.expense.occurredAt.atZone(zone).toLocalDate() to counted
+        }
+        return null
+    }
+
+    /**
+     * When and how [bill] was paid, or null (docs/card-bills.md 2.2, Paid): the person's mark wins (D28); else the
+     * earlier of the card's own credits in [cardRows] reaching it ([paidOn], D13) and the Card bill payments [matched]
+     * to it reaching it ([paidByPayments], D27); on the same day, the payments, which the view can name. Credits and
+     * debits are never added together: they are often the same money seen twice.
+     */
+    fun paid(bill: CardBill, cardRows: List<Expense>, matched: List<ExpenseWithAccount>, zone: ZoneId): Pair<LocalDate, PaidHow>? {
+        bill.markedPaidOn?.let { return it to PaidHow.ByYou }
+        val byCard = paidOn(bill, cardRows, zone)
+        val byPayments = paidByPayments(bill, matched, zone)
+        return when {
+            byPayments != null && (byCard == null || !byPayments.first.isAfter(byCard)) ->
+                byPayments.first to PaidHow.ByPayments(byPayments.second)
+            byCard != null -> byCard to PaidHow.ByCard
+            else -> null
+        }
+    }
+
     /** Where [bill] stands on [today]: paid wins over everything; then by the days left to the due date. */
     fun state(bill: CardBill, paidOn: LocalDate?, today: LocalDate): BillState {
         if (paidOn != null) return BillState.Paid(paidOn)
@@ -216,6 +335,10 @@ object CardBillMath {
         }
     }
 
+    /** True when Home says "Bill marked as paid" on [today] for a bill Card bill payments closed on [paidOn] (D30). */
+    fun showsPaidNotice(paidOn: LocalDate, today: LocalDate): Boolean =
+        !today.isBefore(paidOn) && today.isBefore(paidOn.plusDays(PAID_NOTICE_DAYS))
+
     /**
      * True when [bill] is the current bill of its card among [all] (D14): the latest due date, then the latest first
      * SMS. A bill without a due date takes over from a dated one only when its SMS arrived after that bill's due date
@@ -224,10 +347,13 @@ object CardBillMath {
      */
     fun isCurrent(bill: CardBill, all: List<CardBill>, zone: ZoneId): Boolean {
         val accountId = bill.accountId ?: return false
-        val order = compareBy<CardBill>({ dueKey(it, zone) }, { it.dueDate != null }, { it.receivedAt }, { it.id })
-        val latest = all.filter { it.accountId == accountId }.maxWithOrNull(order) ?: return true
+        val latest = all.filter { it.accountId == accountId }.maxWithOrNull(billOrder(zone)) ?: return true
         return latest.id == bill.id
     }
+
+    /** The order of one card's bills, oldest first: the last one is the current bill ([isCurrent]). */
+    private fun billOrder(zone: ZoneId): Comparator<CardBill> =
+        compareBy({ dueKey(it, zone) }, { it.dueDate != null }, { it.receivedAt }, { it.id })
 
     /** The day [isCurrent] ranks [bill] by: its due date, or without one the day its SMS arrived. */
     private fun dueKey(bill: CardBill, zone: ZoneId): LocalDate =

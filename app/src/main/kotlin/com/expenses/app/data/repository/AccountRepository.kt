@@ -85,6 +85,12 @@ class AccountRepository(
         return vague.copy(type = AccountType.CREDIT_CARD).also { accounts.update(it) }
     }
 
+    /**
+     * The one credit card whose last digits are [last4], or null when there is none or more than one (two banks' cards
+     * may share digits): the card a bank's "towards CC payment of card XX9012" pays.
+     */
+    suspend fun findCreditCard(last4: String): Account? = accounts.findCreditCards(last4).singleOrNull()
+
     /** Switches tracking of one account on or off. */
     suspend fun setTracked(id: Long, tracked: Boolean) = accounts.setTracked(id, tracked)
 

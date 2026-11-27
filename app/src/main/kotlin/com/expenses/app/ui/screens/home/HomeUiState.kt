@@ -1,6 +1,7 @@
 package com.expenses.app.ui.screens.home
 
 import androidx.compose.runtime.Immutable
+import com.expenses.app.cardbill.BillPaidNotice
 import com.expenses.app.cardbill.CardBillSummary
 import com.expenses.app.data.model.CategoryTotal
 import com.expenses.app.groups.data.FamilyPersonTotal
@@ -30,6 +31,9 @@ import java.time.YearMonth
  * @param familyCaption the spent card's caption on the Family side, or null on the Me side.
  * @param cardBills the CARD BILLS rows between the split totals and Latest (design 02-everyday/145; docs/card-bills.md
  * 2.4): the current bill of each tracked card until it is paid. Empty on the Family side and in manual mode.
+ * @param billPaidNotices "Bill marked as paid" / "HDFC Millennia" with Undo under the greeting (v0.3.3 17), one per
+ * bill a Card bill payment closed in the last three days (docs/card-bills.md D30). Empty on the Family side and in
+ * manual mode.
  */
 @Immutable
 data class HomeUiState(
@@ -43,6 +47,7 @@ data class HomeUiState(
     val familyCard: FamilyCard? = null,
     val familyCaption: FamilyCaption? = null,
     val cardBills: List<CardBillSummary> = emptyList(),
+    val billPaidNotices: List<BillPaidNotice> = emptyList(),
 )
 
 /** The Family card on Home's Family side (docs/family.md 1.5): a raised card with a Tag, a title, a line and a button. */
@@ -273,4 +278,10 @@ sealed interface HomeEvent {
 
     /** A CARD BILLS row: open the Card bill view of [billId]. */
     data class OpenCardBill(val billId: Long) : HomeEvent
+
+    /**
+     * "Undo" on "Bill marked as paid": the payments [paymentIds] did not pay that bill (D29); it is open again unless
+     * something else paid it.
+     */
+    data class UndoBillPaid(val paymentIds: List<Long>) : HomeEvent
 }

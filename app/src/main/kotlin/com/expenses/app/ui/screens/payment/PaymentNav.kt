@@ -15,6 +15,7 @@ import com.expenses.app.di.appViewModel
 import com.expenses.app.ui.nav.CHOSEN_CATEGORY_KEY
 import com.expenses.app.ui.nav.AddExpense
 import com.expenses.app.ui.nav.AddToExpenses
+import com.expenses.app.ui.nav.CardBillView
 import com.expenses.app.ui.nav.ChooseCategory
 import com.expenses.app.ui.nav.ExpenseAdded
 import com.expenses.app.ui.nav.ExpenseDetail
@@ -168,7 +169,10 @@ private fun ExpenseAddedRoute(navController: NavController, entry: NavBackStackE
 private fun ExpenseDetailRoute(navController: NavController, entry: NavBackStackEntry) {
     val viewModel = appViewModel { app ->
         val savedState = createSavedStateHandle()
-        ExpenseDetailViewModel(savedState.toRoute<ExpenseDetail>().expenseId, app.expenses, app.groups, app.clock, savedState)
+        ExpenseDetailViewModel(
+            savedState.toRoute<ExpenseDetail>().expenseId, app.expenses, app.groups, app.clock, savedState,
+            billPaidBy = { id -> app.cardBillReader.observeBillPaidBy(id) },
+        )
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val once = rememberNavigateOnce()
@@ -211,6 +215,9 @@ private fun ExpenseDetailRoute(navController: NavController, entry: NavBackStack
                         popUpTo<ExpenseDetail> { inclusive = true }
                         launchSingleTop = true
                     }
+                }
+                is ExpenseDetailEvent.OpenCardBill -> once {
+                    navController.navigate(CardBillView(event.billId)) { launchSingleTop = true }
                 }
                 else -> viewModel.onEvent(event)
             }

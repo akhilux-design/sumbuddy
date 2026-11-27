@@ -96,6 +96,14 @@
     <!-- A payment in the Card bill category, in place of who it counts for (v0.3.3 18-expense-detail-card-bill-payment). -->
     <string name="payment_detail_card_bill">Not counted: pays a card bill</string>
     <string name="payment_detail_card_bill_why">What the card bought is already counted.</string>
+    <!-- The bill a Card bill payment pays (v0.3.3 18, 19). %1$s is the card's name, "HDFC Millennia". -->
+    <string name="payment_detail_pays_bill">Pays the %1$s bill</string>
+    <!-- %1$s is the bill, %2$s its due date: "₹24,300 due 21 Nov". -->
+    <string name="payment_detail_pays_bill_due">%1$s due %2$s</string>
+    <!-- %1$s is the line above: "₹24,300 due 21 Nov · now paid". -->
+    <string name="payment_detail_pays_bill_paid">%1$s · now paid</string>
+    <string name="payment_detail_not_matched">Not matched to a card bill</string>
+    <string name="payment_detail_not_matched_why">If it paid one, open that bill and tap Mark as paid.</string>
     <!-- "Not in rupees, so not counted in November" -->
     <string name="payment_detail_foreign">Not in rupees, so not counted in %1$s</string>
     <string name="payment_detail_original_message">Original message</string>

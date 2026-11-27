@@ -3,6 +3,7 @@ package com.expenses.app.ui.screens.payment
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.expenses.app.cardbill.CardBillDetail
 import com.expenses.app.data.category.Category
 import com.expenses.app.data.model.Expense
 import com.expenses.app.data.model.ExpenseScope
@@ -16,6 +17,7 @@ import com.expenses.app.groups.data.GroupsRepository
 import com.expenses.app.groups.data.SplitLabel
 import com.expenses.app.groups.data.SplitRule
 import com.expenses.app.ui.state.keepForm
+import com.expenses.parser.Direction
 import java.time.Clock
 import java.time.YearMonth
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -50,6 +52,7 @@ import kotlinx.coroutines.launch
  * @param groups the split this expense is part of, its rule, and the group expense edits and deletes go through.
  * @param clock for today's date and the time zone.
  * @param savedState where an unsaved edit is kept while Android stops the app in the background.
+ * @param billPaidBy the card bill a Card bill payment pays (`CardBillReader.observeBillPaidBy`, D27), or null.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class ExpenseDetailViewModel(
@@ -58,6 +61,7 @@ class ExpenseDetailViewModel(
     private val groups: GroupsRepository,
     private val clock: Clock,
     savedState: SavedStateHandle,
+    billPaidBy: (expenseId: Long) -> Flow<CardBillDetail?> = { flowOf(null) },
 ) : ViewModel() {
     /** What the screen adds to the stored expense. */
     private data class Local(
@@ -98,8 +102,11 @@ class ExpenseDetailViewModel(
             combine(groups.observeSplitLabel(groupExpenseId), rule) { label, kept -> label?.let { Linked(it, kept) } }
         }
 
+    /** The bill this payment pays, while it is a Card bill payment that pays one. */
+    private val bill: Flow<CardBillDetail?> = billPaidBy(expenseId)
+
     /** The screen's state. */
-    val state: StateFlow<ExpenseDetailUiState> = combine(row, linked, local) { row, linked, local ->
+    val state: StateFlow<ExpenseDetailUiState> = combine(row, linked, local, bill) { row, linked, local, bill ->
         val expense = row?.expense
         when {
             local.removed -> ExpenseDetailUiState.Removed
@@ -126,9 +133,23 @@ class ExpenseDetailViewModel(
                 edit = local.edit,
                 confirmingDelete = local.confirmingDelete,
                 split = linked?.let { splitOf(it) },
+                cardBill = cardBillOf(expense, bill),
             )
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), ExpenseDetailUiState.Loading)
+
+    /** The bill a Card bill payment pays, or that it pays none; null for any other payment. */
+    private fun cardBillOf(expense: Expense, bill: CardBillDetail?): PaysCardBill? {
+        if (expense.direction != Direction.DEBIT || expense.category != Category.CARD_BILL) return null
+        bill ?: return PaysCardBill.NotMatched
+        return PaysCardBill.Bill(
+            billId = bill.bill.id,
+            cardName = bill.cardName,
+            totalMinor = bill.bill.totalDueMinor,
+            dueDate = bill.bill.dueDate,
+            paid = bill.paidOn != null,
+        )
+    }
 
     /**
      * Handles what the person did. ChangeCategory, Split, OpenSplitRule, Review and Back are handled by the caller and
@@ -153,7 +174,7 @@ class ExpenseDetailViewModel(
             ExpenseDetailEvent.ConfirmDelete -> delete()
             ExpenseDetailEvent.CountAgain -> countAgain()
             ExpenseDetailEvent.ChangeCategory, ExpenseDetailEvent.Split, ExpenseDetailEvent.OpenSplitRule,
-            ExpenseDetailEvent.Review, ExpenseDetailEvent.Back,
+            ExpenseDetailEvent.Review, ExpenseDetailEvent.Back, is ExpenseDetailEvent.OpenCardBill,
             -> Unit
         }
     }

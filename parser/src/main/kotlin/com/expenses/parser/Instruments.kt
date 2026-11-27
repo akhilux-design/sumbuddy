@@ -62,6 +62,52 @@ internal object Instruments {
         return Instrument(type, digits?.value)
     }
 
+    /**
+     * Words that name a credit card's bill: "credit card", "CC", "card bill", "card dues" and SBI's "SBI Card". A debit
+     * from a bank account that prints none of them pays no card, whatever card digits it prints.
+     */
+    private val CARD_BILL_WORDS = Regex(
+        "credit\\s?card|\\bcc\\b|\\bcard\\s?(?:bill|dues?)\\b|\\bsbi\\s?card\\b",
+        RegexOption.IGNORE_CASE,
+    )
+
+    /**
+     * The last digits of the credit card a debit pays, or null ([ParsedPayment.paysCardLast4]): the money must leave a
+     * bank account or an account of unknown kind (a card's own spend never pays a card), the message must name a card's
+     * bill ([CARD_BILL_WORDS]), and the digits must be a card's (the instrument named closest before them is a credit
+     * card or a plain card, not an account or a debit card) and not the account the money left. The first such digits
+     * win.
+     */
+    fun paidCard(text: String, instrument: Instrument, direction: Direction): String? {
+        if (direction != Direction.DEBIT) return null
+        if (instrument.type == InstrumentType.CREDIT_CARD || instrument.type == InstrumentType.DEBIT_CARD) return null
+        if (!CARD_BILL_WORDS.containsMatchIn(text)) return null
+        return sequenceOf(MASKED, UNMASKED)
+            .flatMap { it.findAll(text) }
+            .filterNot { PHONE_BEFORE.containsMatchIn(text.substring(maxOf(0, it.range.first - 12), it.range.first)) }
+            .map { Digits(it.groupValues[1], it.groups[1]!!.range.first) }
+            .sortedBy { it.start }
+            .firstOrNull { digits ->
+                digits.value != instrument.last4 && nearestKind(text, digits.start).let { it == InstrumentType.CREDIT_CARD || it == InstrumentType.UNKNOWN }
+            }
+            ?.value
+    }
+
+    /** The kind named closest before [start], read only from the words (no guessing for a plain card), or null. */
+    private fun nearestKind(text: String, start: Int): InstrumentType? {
+        val window = text.substring(maxOf(0, start - CONTEXT), start)
+        return listOf(
+            InstrumentType.CREDIT_CARD to CREDIT_CARD,
+            InstrumentType.DEBIT_CARD to DEBIT_CARD,
+            InstrumentType.CREDIT_CARD to CC_NEAR,
+            InstrumentType.DEBIT_CARD to DC_NEAR,
+            InstrumentType.BANK_ACCOUNT to ACCOUNT,
+            InstrumentType.UNKNOWN to CARD,
+        ).mapNotNull { (type, regex) -> regex.findAll(window).lastOrNull()?.let { type to it.range.last } }
+            .maxWithOrNull(compareBy<Pair<InstrumentType, Int>> { it.second }.thenBy { it.first != InstrumentType.UNKNOWN })
+            ?.first
+    }
+
     /** Last digits of the first account or card printed, skipping masked phone numbers. */
     fun last4(text: String): String? = digits(text)?.value
 

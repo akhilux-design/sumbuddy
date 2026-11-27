@@ -10,7 +10,10 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
-/** Storing card bills: a later SMS of the same bill keeps when the bill first came (docs/card-bills.md D7). */
+/**
+ * Storing card bills: a later SMS of the same bill keeps when the bill first came, whether it was reminded and whether
+ * the person marked it paid (docs/card-bills.md D7, D28).
+ */
 @RunWith(RobolectricTestRunner::class)
 class CardBillRepositoryTest {
     private val test = TestDatabase()
@@ -38,5 +41,19 @@ class CardBillRepositoryTest {
     @Test fun aNewBillIsNotReminded() = runTest {
         val id = test.cardBills.upsert(statement())
         assertNull(test.cardBills.get(id)!!.remindedAt)
+        assertNull(test.cardBills.get(id)!!.markedPaidOn)
+    }
+
+    @Test fun aBanksReminderAfterMarkAsPaidKeepsTheBillPaid() = runTest {
+        val id = test.cardBills.upsert(statement())
+        test.cardBills.setMarkedPaid(id, LocalDate.of(2026, 11, 16))
+        test.cardBills.upsert(statement(smsId = 11, day = 18))
+        assertEquals(LocalDate.of(2026, 11, 16), test.cardBills.get(id)!!.markedPaidOn)
+        // An older SMS read later ("add older payments") keeps it too.
+        test.cardBills.upsert(statement(smsId = 9, day = 1).copy(receivedAt = nov(1).minusSeconds(3600)))
+        assertEquals(LocalDate.of(2026, 11, 16), test.cardBills.get(id)!!.markedPaidOn)
+        // Not paid yet clears it.
+        test.cardBills.setMarkedPaid(id, null)
+        assertNull(test.cardBills.get(id)!!.markedPaidOn)
     }
 }

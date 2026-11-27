@@ -164,7 +164,8 @@
       "amountMinor": 1500000,
       "bank": "HDFC Bank",
       "instrumentType": "BANK_ACCOUNT",
-      "instrumentLast4": "4521"
+      "instrumentLast4": "4521",
+      "paysCardLast4": "9012"
     }
   },
   {

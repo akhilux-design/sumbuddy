@@ -22,7 +22,7 @@ card due reminders); `parser/.../CardBills.kt`, `CardBillRepository`, `CardBillD
 | D10 | The pair amount is the Group page's (`pairBalance(myMemberId, memberId)`, the simplified transfer). Removed members and families never count. | Same number Remind and Settle up use; the server answers `nothing_owed` for a removed member. |
 | D11 | The heading shows the true sum; only the bar (at most full) and "your own" (at least ₹0) are bounded. | The cycle is an estimate and can reach a little into the next bill; no shown number is made up. |
 | D12 | The Insight bar is friends' part ÷ bill total, not money collected. | The drawn fill (100 of 293) is 8,200 ÷ 24,300; the bar and the amount share the yellow. |
-| D13 | Paid = credits on the card after the statement date, up to due date + 7 days, add up to the bill. A smaller sum (minimum due) changes nothing. | The issuer's "Payment of Rs … has been received on your … Card" is read as a CREDIT on the card (parser sample `ct-hdfc-cardmember-payment-received`). Strictly after the statement day, so a payment of the previous bill never marks this one paid. |
+| D13 | Paid = credits on the card after the statement date, up to due date + 7 days, add up to the bill. A smaller sum (minimum due) changes nothing. Since 0.3.3 this is one of three ways (D27, D28); credits and Card bill payments are never added together. | The issuer's "Payment of Rs … has been received on your … Card" is read as a CREDIT on the card (parser sample `ct-hdfc-cardmember-payment-received`). Strictly after the statement day, so a payment of the previous bill never marks this one paid. |
 | D14 | Only the latest bill of a card is current (latest due date; without due dates, latest first SMS; a bill with no due date replaces a dated one only when its SMS arrived after that due date, so a bank's undated reminder inside the cycle does not). Older ones are "replaced": no Home row, no reminder. | A new statement means the old bill is history. |
 | D15 | Bills of a card the person switched off, and bills that name neither bank nor card (`accountId` null), are never shown or reminded. | The app's rule for switched-off accounts; with no card, nothing can be matched or marked paid. |
 | D16 | Manual mode: no Home rows and no reminders. The switch keeps its value. | Without SMS the app cannot see a bill paid or the next bill. |
@@ -36,6 +36,10 @@ card due reminders); `parser/.../CardBills.kt`, `CardBillRepository`, `CardBillD
 | D24 | Copy-only variants (due today, tomorrow, no due date, one friend, several groups, "Could not do that now") get no frame; they are listed in `design/spec/README.md`. Every variant that changes which elements show gets a frame. | Same layout, text only; the app already keeps such strings marked "Not in the design". |
 | D25 | "See the code" opens `https://github.com/akhilux-design/sumbuddy` (repository root) in the browser with `ACTION_VIEW`. The URL lives only in `strings.xml` as `source_code_url` (`translatable="false"`). | `docs/product.md` names this link and a string resource; a deep path into `parser/` would break if folders move, and the README points to `parser/`. |
 | D26 | The Privacy promise gets its fourth row back, "Check it yourself" / "The code that reads SMS is public." with `Icon/receipt` 3D. It is not a link. | The first design had it (commit `cb077ce`); `Icon/eye` is now taken by "What we keep stays here"; `Icon/receipt` is You's See the code icon. Leaving onboarding for a browser mid-flow is not wanted; the link is on You. |
+| D27 | (0.3.3) A Card bill payment closes the bill it pays. A Card bill payment is a rupee debit in the category Card bill, the person's own (not a friend's mirrored expense), of any status (waiting, added or ignored), whose match the person did not undo. Taken oldest first, it pays a bill when its date is after the bill's statement and up to `paidWindowEnd`; of two bills of one card that hold the date only the later one (`isCurrent`'s order) is a candidate, since a new statement carries what was left of the old. Then: (1) the SMS printed card digits (parser `paysCardLast4`, stored as `expenses.paysCardLast4`): the bill of the card with those digits; other digits (or two cards with them), or that card's bill not in time, pay nothing; (2) else the only bill still open on that day; (3) else the only open bill whose total is exactly the payment. Otherwise it pays none: Expense detail says "Not matched to a card bill". "Open on a day" = not marked paid, and not reached by earlier matched payments, before that day. Matched payments add up; the bill is paid on the day they reach its total, so a part payment never closes it. | The bank's debit ("towards CC payment of card XX9012", CRED's UPI ID) is the common way people pay, and the issuer's own SMS is often missing or comes from a sender tied to no account. A wrong match silently closes the wrong bill, so anything unclear is left unmatched; "Mark as paid" is always there. Credits are not looked at for "open": the card's "payment received" is often the same money as the bank's debit and must not push the debit onto another card. Ignored rows count because people swipe a bill payment away as "not spending"; the digits are a column, as Ignore drops the SMS text. |
+| D28 | (0.3.3) "Mark as paid" on the Card bill view, asked first ("Mark this bill as paid?" / "Mark as paid" / "Not yet"), stores `card_bills.markedPaidOn` = today (version 8). A mark wins over every other way. "Not paid yet" (only on a bill the person marked) clears it at once. `upsert` keeps the mark when another SMS of the bill arrives, like `remindedAt` (D7). Offered while the bill is the card's latest and not paid. | Covers CRED, cash, someone else's account and a missing SMS. The dialog is the guard; "Not paid yet" stays on the bill for as long as it is open in the app, so no extra banner. |
+| D29 | (0.3.3) "Undo" on Home's "Bill marked as paid" sets `expenses.billMatchUndone` on the payments that closed the bill (version 8): they then pay no bill, and the bill is open again unless the card's own credit or a mark paid it. Changing a payment's category away from Card bill also takes it out. | Says exactly what the person means ("that payment was not this bill"), and Expense detail then says "Not matched to a card bill". A later payment can still close the bill. |
+| D30 | (0.3.3) Home shows "Bill marked as paid" / the card's name with a Secondary Medium "Undo" under the greeting (Me side, SMS mode, the card's live bill) on the day Card bill payments closed a bill and the two days after (`PAID_NOTICE_DAYS` = 3). Not for a bill the person marked, nor one the card's own credit closed. | The bill leaves CARD BILLS the moment it is paid (D18), so this is the confirmation and the way back; a payment read days later (add older payments) shows nothing. |
 
 ## 2. Card bills
 
@@ -49,6 +53,13 @@ when the SMS names neither bank nor card. Card reminder SMS are never spending (
 Changes:
 
 - `CardBill.remindedAt: Instant?` (D8). Schema `app/schemas/.../7.json`, `AutoMigration(from = 6, to = 7)`.
+- 0.3.3, version 8 (`AutoMigration(from = 7, to = 8)`, `8.json`): `CardBill.markedPaidOn: LocalDate?` (D28),
+  `Expense.paysCardLast4: String?` (D27) and `Expense.billMatchUndone: Boolean` (default false, D29).
+  `CardBillDao.setMarkedPaid(id, on)`, `ExpenseDao.observeCardBillPayments(from, to): Flow<List<ExpenseWithAccount>>`
+  and `undoBillMatch(ids)`, `AccountDao.findCreditCards(last4)`. `CardBillRepository.upsert` also keeps
+  `markedPaidOn`. The parser's `ParsedPayment.paysCardLast4` is the card a bank debit pays (parser/README.md); the
+  ingest stores it, sets the category Card bill and, when the SMS names no payee and the card is known, names the
+  payment after the card ("HDFC Millennia ••2217").
 - `CardBillRepository.upsert`: when it replaces a bill, copy `receivedAt`, `smsId` and `remindedAt` from the stored
   one (D7).
 - `CardBillDao`: `get(id)`, `observe(id): Flow<CardBill?>`, `all(): List<CardBill>`, `setRemindedAt(id, at)`.
@@ -79,6 +90,12 @@ All dates are India dates (`AppContainer.ZONE`).
 - **Paid**: credits (`CREDIT`, `INR`, any status) on the bill's account with a date after `S` and up to
   `dueDate + 7 days` (no due date: `S + 37 days`), in time order; paid on the date the running sum reaches
   `totalDueMinor` (D13).
+- **Card bill payments** (0.3.3, D27): `matchPayments(bills, payments)` gives each payment's bill over every stored
+  bill that names a card; `paidByPayments` the day the matched ones reach the bill and the payments up to it.
+- **Paid, 0.3.3** (`paid(bill, cardRows, matched)`): `markedPaidOn` when set (how: by you, D28); else the earlier of
+  the credits' day (D13, how: by the card) and the Card bill payments' day (D27, how: by payments; on the same day the
+  payments, which the view can name). Credits and payments are never added together.
+- **Home's message** (D30): `showsPaidNotice(paidOn, today)` from the paid day to 2 days after.
 - **State** (today `T`): `PAID(on)` if paid; else no due date → `NO_DATE`; `dueDate − T` = 0 → `DUE_TODAY`, 1 →
   `DUE_TOMORROW`, ≥ 2 → `DUE_IN(days)`, < 0 → `OVERDUE`.
 - **Current bill** of a card: latest due date, then latest `receivedAt` (D14). A bill without a due date ranks by
@@ -125,12 +142,21 @@ States (the design draws only the first):
 | Signed out | card, then You's sign-in card (`04-you/06`: `Icon/user` 3D, "Sign in with Google", "To split with friends. Your SMS stay on this phone."); tap → `SignInGate`, back to this view | none | `03/21` new |
 | Overdue | label "BILL WAS DUE 14 NOV"; caption "Your own part of it is ₹16,100." | as above | `03/22` new |
 | Paid | label "BILL PAID ON 19 NOV"; caption "Your own part of it was ₹16,100." | Remind everyone while `F > 0` | `03/23` new |
+| Unpaid, 0.3.3 (any body above that is not paid, the card's latest bill) | as above | Remind everyone while `F > 0`, then Secondary Large "Mark as paid" (alone when nobody owes or signed out) | v0.3.3 `12`, `13` |
+| Mark this bill as paid? (D28) | Dialog Choice over the view: `check-circle` 3D, "Mark this bill as paid?", "It leaves Home and no reminder is sent. You can take this back on the bill.", "Mark as paid" / "Not yet" | — | v0.3.3 `14` |
+| Paid, marked by you (D28) | under the card a list card: Info Row `check-circle` 3D "Marked as paid by you" / "On 18 Nov" | Remind everyone while `F > 0`, then Ghost Medium "Not paid yet" | v0.3.3 `15` |
+| Paid by a payment (D27) | under the card a list card, one Info Row per payment that closed it: `bank` 3D "Paid from HDFC Bank ••4521" / "₹24,300 on 18 Nov · Card bill"; a tap opens its Expense detail | Remind everyone while `F > 0` | v0.3.3 `16` |
 | Remind result | Banner at the top of the body, the Group page's: Reminder sent (`02/87`), No reminder sent (`02/110`), You're offline, Could not do that now | Remind everyone, disabled while running | `03/24`, `25`, `26` new |
 | No due date, due today, tomorrow, one friend, several groups | text only (2.8) | as above | none (D24) |
 | Gone (deleted, switched off, no card) | leaves to Home (D23) | — | none |
 
 Several cards: one Home row and one view per card. Manual mode: the view still opens from an old notification and
 shows what is stored. There is no loading state: the data is local; the canvas shows until the first emission.
+
+Expense detail of a Card bill payment (v0.3.3 `18`, `19`): after "Not counted: pays a card bill", an Info Row
+`check-circle` 3D "Pays the HDFC Millennia bill" / "₹24,300 due 21 Nov · now paid" ("· now paid" only once the bill is
+paid, by anything), which opens the Card bill view; or `help` 3D "Not matched to a card bill" / "If it paid one, open
+that bill and tap Mark as paid." (`CardBillReader.observeBillPaidBy`).
 
 ### 2.4 Home row
 
@@ -141,6 +167,9 @@ then one List card (`surface`, radius 16, padding 12, gap 12) with one Info Row 
 - Title: "HDFC Millennia bill".
 - Subtitle: "₹24,300 due in 5 days" (or "due today", "due tomorrow", "was due 14 Nov", "₹24,300 to pay" without a
   date), then " · friends owe ₹8,200" when `F > 0`.
+- 0.3.3 (D30, v0.3.3 `17`): under the greeting (after the offline banner), one yellow Banner per bill Card bill
+  payments closed in the last three days: `check-circle` 3D, "Bill marked as paid" / "HDFC Millennia", Secondary
+  Medium "Undo" (D29, `haptic/confirm`). `CardBillReader.observePaidNotices(today)`; Me side only.
 
 ### 2.5 Navigation
 
@@ -185,7 +214,9 @@ The push carries only group and member ids (`docs/server.md` 4.11). Nothing abou
 **`sync()` is called**: after each `ingest` whose result has `cardBills` or `credits` (`IncomingSmsWorker`,
 `ScanWorker`); after `setRemindersOn`, `setTrackingMode`, `setTracked` and any bill deletion (`deleteBefore`); once
 in `ExpensesApplication.onCreate` (heals after an update or a missed run). Group changes need no sync: the text is
-made at run time.
+made at run time. Since 0.3.3 also whenever a bill is marked paid or not (the `card_bills` table is watched) and
+whenever the Card bill payments change: one stored, a category changed into or out of Card bill, a match undone
+(`observeCardBillPayments` is watched in `ExpensesApplication`).
 
 **Reboot**: WorkManager keeps the work and re-schedules it after a reboot itself (its own boot receiver comes with
 the library). The start-up `sync()` covers the rest.
@@ -247,6 +278,14 @@ switched off. Switching reminders off leaves an already posted notification alon
 | `cardbill_notify_friend` | %1$s owes you %2$s of the %3$s. |
 | `cardbill_notify_pay_by` | Pay %1$s by %2$s. |
 | `cardbill_notify_remind` | Remind friends |
+| `cardbill_mark_paid` | Mark as paid (0.3.3) |
+| `cardbill_mark_paid_title` / `_body` / `_dismiss` | Mark this bill as paid? / It leaves Home and no reminder is sent. You can take this back on the bill. / Not yet |
+| `cardbill_not_paid_yet` | Not paid yet |
+| `cardbill_paid_by_you` / `_on` | Marked as paid by you / On %1$s |
+| `cardbill_paid_from` / `_unknown` / `_detail` | Paid from %1$s / Paid by a Card bill payment / %1$s on %2$s · %3$s |
+| `cardbill_paid_notice_title` / `_undo` | Bill marked as paid / Undo |
+| `payment_detail_pays_bill` / `_due` / `_paid` | Pays the %1$s bill / %1$s due %2$s / %1$s · now paid |
+| `payment_detail_not_matched` / `_why` | Not matched to a card bill / If it paid one, open that bill and tap Mark as paid. |
 
 Reused: `you_sign_in_title`, `you_sign_in_body`, `grouppage_reminded_*`, `grouppage_not_reminded_*`,
 `grouppage_offline_*`, `grouppage_failed_*`, `onboarding_account_credit_card`. Dates are "d MMM" ("21 Nov").
@@ -284,10 +323,26 @@ JVM (`app/src/test/.../cardbill/CardBillMathTest.kt`):
   date (none); after the due date (none).
 - Home list: current bill only, paid hidden, overdue day 7 shown and day 8 hidden, switched off, no card, manual mode.
 
+0.3.3 (`CardBillPaidMathTest`): digits pick the card; of two bills of one card in time the later; unknown digits or a bill out of time match nothing; the only
+open bill; two open bills need the exact amount; two bills of one amount match nothing; marked before the day is not
+open, marked the same day is; a bill earlier payments reached is not open; only the person's Card bill debits count,
+of any status, undone ones never; the statement day and after the window pay nothing; part payments add up and one
+alone never closes it; the card's credit and the bank's debit of the same money are not added; the earlier way wins
+and on the same day the payment is named; the mark wins and stops the reminder; the same money seen twice is not
+pushed onto another card; Home's three days.
+
 Robolectric:
 
 - `CardBillRepositoryTest`: a reminder after a statement keeps `receivedAt`, `smsId`, `remindedAt`, takes the new
-  amount.
+  amount; it keeps `markedPaidOn` too, also for an older SMS read later, and Not paid yet clears it.
+- 0.3.3: `CardBillPaidReaderTest` (an ignored bank payment with the digits closes its bill, leaves CARD BILLS and
+  brings Home's message; category changed away opens it again; Undo; three days; Mark as paid and Not paid yet; the
+  exact amount with two bills open), `CardBillPaymentIngestTest` (Card bill, digits, the card's name, digits kept on
+  Ignore; CRED without digits; an ordinary spend), `CardBillMarkPaidTest` (asked first, today stored, Not paid yet,
+  the paid rows, a replaced bill; the footer, the dialog and the rows in Compose), `CardBillRemindersTest` (a mark or a
+  bank payment cancels the reminder, Not paid yet plans it again), `HomeViewModelTest` (the message, Family side, Undo),
+  `ExpenseDetailCardBillTest` (the bill row opens the bill, "now paid" only when paid, Not matched),
+  `DatabaseMigrationTest` 7 → 8; parser samples `samples/card-bill-payments.json`.
 - `DatabaseMigrationTest`: 6 → 7.
 - `CardBillReaderTest` (in-memory Room with group tables): split card payments with settlements give the drawn
   numbers (₹24,300; Rahul 4,100, Priya 2,600, Kiran 1,500; ₹8,200; own ₹16,100); signed out → no friends part.
@@ -391,6 +446,11 @@ the `cardbill` packages, the route and `AppLink`), `docs/server.md` 13.15, `desi
 `design/spec/README.md`, `CHANGELOG.md`.
 
 ## 6. Accepted limits
+
+- (0.3.3) With two cards whose bills are both open and a payment that prints no card (CRED) and is not exactly one
+  bill's total, nothing is matched: the person taps Mark as paid. A payment matched wrongly is undone from Home's
+  message in its three days; after that, by changing its category or with Mark as paid / Not paid yet on the bills.
+- (0.3.3) A Card bill payment named after its card keeps the card's name of that moment as its payee.
 
 - The cycle is estimated (D6): with only a due reminder from an issuer with a 20 to 25 day gap, the last 5 to 10 days
   of card payments before the due date − 15 may belong to the next bill.

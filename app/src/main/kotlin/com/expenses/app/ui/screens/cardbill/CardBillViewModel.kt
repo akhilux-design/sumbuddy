@@ -7,6 +7,7 @@ import com.expenses.app.cardbill.BillState
 import com.expenses.app.cardbill.CardBillDetail
 import com.expenses.app.cardbill.CardBillMath
 import com.expenses.app.cardbill.FriendOwes
+import com.expenses.app.cardbill.PaidHow
 import com.expenses.app.groups.api.ApiResult
 import com.expenses.app.groups.data.RemindResult
 import com.expenses.app.ui.format.shortName
@@ -45,6 +46,8 @@ import kotlinx.coroutines.launch
  * @param clock today, in India time.
  * @param saved the view's saved state.
  * @param ticks "now", again every minute, so "due in 3 days" turns into "due in 2 days" at midnight.
+ * @param setMarkedPaid stores the day the person marked a bill paid, or clears it with null
+ * (`CardBillRepository.setMarkedPaid`, D28).
  */
 class CardBillViewModel(
     private val remindOnOpen: Boolean,
@@ -54,9 +57,13 @@ class CardBillViewModel(
     private val clock: Clock,
     private val saved: SavedStateHandle,
     ticks: Flow<Instant> = minuteTicks(clock),
+    private val setMarkedPaid: suspend (billId: Long, on: LocalDate?) -> Unit = { _, _ -> },
 ) : ViewModel() {
-    /** What the view adds to the stored data: the result banner and whether Remind everyone runs. */
-    private data class Local(val notice: GroupNotice? = null, val busy: Boolean = false)
+    /**
+     * What the view adds to the stored data: the result banner, whether Remind everyone runs and whether "Mark this
+     * bill as paid?" is asked.
+     */
+    private data class Local(val notice: GroupNotice? = null, val busy: Boolean = false, val confirmingMarkPaid: Boolean = false)
 
     private val local = MutableStateFlow(Local())
     private val effects = Channel<CardBillEffect>(Channel.BUFFERED)
@@ -88,11 +95,29 @@ class CardBillViewModel(
         }
     }
 
-    /** Handles Remind everyone. Back, the rows and Sign in are the caller's (navigation only). */
+    /**
+     * Handles Remind everyone, Mark as paid (asked first) and Not paid yet. Back, the rows and Sign in are the caller's
+     * (navigation only).
+     */
     fun onEvent(event: CardBillEvent) {
         when (event) {
             CardBillEvent.RemindEveryone -> remindEveryone()
-            CardBillEvent.Back, CardBillEvent.SignIn, is CardBillEvent.OpenGroup -> Unit
+            CardBillEvent.MarkPaid -> local.update { it.copy(confirmingMarkPaid = true) }
+            CardBillEvent.DismissMarkPaid -> local.update { it.copy(confirmingMarkPaid = false) }
+            CardBillEvent.ConfirmMarkPaid -> {
+                local.update { it.copy(confirmingMarkPaid = false) }
+                mark(clock.instant().atZone(clock.zone).toLocalDate())
+            }
+            CardBillEvent.NotPaidYet -> mark(null)
+            CardBillEvent.Back, CardBillEvent.SignIn, is CardBillEvent.OpenGroup, is CardBillEvent.OpenPayment -> Unit
+        }
+    }
+
+    /** Marks the bill paid on [on], or opens it again with null (D28). Nothing while it is gone. */
+    private fun mark(on: LocalDate?) {
+        viewModelScope.launch {
+            val bill = detail.first() ?: return@launch
+            setMarkedPaid(bill.bill.id, on)
         }
     }
 
@@ -194,6 +219,7 @@ class CardBillViewModel(
                 )
             }
         }
+        val canMarkPaid = bill.current && status !is BillState.Paid
         return CardBillUiState.Shown(
             cardName = bill.cardName,
             last4 = bill.last4,
@@ -202,7 +228,30 @@ class CardBillViewModel(
             body = body,
             notice = local.notice,
             busy = local.busy,
+            paidBy = paidByOf(bill),
+            canMarkPaid = canMarkPaid,
+            confirmingMarkPaid = local.confirmingMarkPaid && canMarkPaid,
         )
+    }
+
+    /** How a paid bill was closed, for the row under the card; null when it is not paid or the card's credits paid it. */
+    private fun paidByOf(bill: CardBillDetail): CardBillPaidBy? {
+        val on = bill.paidOn ?: return null
+        return when (val how = bill.paidHow) {
+            PaidHow.ByYou -> CardBillPaidBy.You(on)
+            is PaidHow.ByPayments -> CardBillPaidBy.Payments(
+                how.payments.map { row ->
+                    PaidFromRow(
+                        expenseId = row.expense.id,
+                        accountName = row.account?.let { it.displayName?.takeIf(String::isNotBlank) ?: it.bank },
+                        accountLast4 = row.account?.last4,
+                        amountMinor = row.expense.amountMinor,
+                        on = row.expense.occurredAt.atZone(clock.zone).toLocalDate(),
+                    )
+                },
+            )
+            PaidHow.ByCard -> null
+        }
     }
 
     private fun captionOf(status: BillState, dueDate: LocalDate?, own: Long): CardBillCaption = when {

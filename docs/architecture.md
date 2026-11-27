@@ -84,6 +84,8 @@ Index `(bank, type, last4)`. Matching treats null = null.
 | `lowConfidence` | `Boolean` | parser confidence was LOW: ask the person to check |
 | `groupExpenseId` | `String?` | the group expense this row is linked to (version 2); unique. The month rule is unchanged: a split payment counts `myShareMinor` = the person's share |
 | `familyExpenseId` | `String?` | the family expense this payment is shared as (version 6; docs/family.md 7); only the payer's own row; unique. Set exactly while the row is shared: `FAMILY`, `ADDED`, a rupee debit, not split, and a family is on the phone. The month rule is unchanged: it counts in full (`myShareMinor = amountMinor`) |
+| `paysCardLast4` | `String?` | the last digits of the credit card whose bill this bank debit pays, as the SMS prints them (version 8; docs/card-bills.md D27); set at ingest from the parser's `paysCardLast4`, with the category Card bill. Kept when the row is ignored |
+| `billMatchUndone` | `Boolean` | default `false` (version 8): the person tapped Undo on Home's "Bill marked as paid", so this payment pays no bill (D29) |
 
 Indices: `(status, occurredAt)`, `(occurredAt)`, `(accountId)`, `(direction, amountMinor, smsReceivedAt)`,
 `(referenceId)`, unique `(smsId, smsReceivedAt)`, `(smsReceivedAt)`, unique `(groupExpenseId)`, unique
@@ -96,9 +98,11 @@ The group tables (`grp_*`, version 2) are listed in docs/server.md 9.3. Version 
 `grp_imports` (the Splitwise imports made on this phone, docs/splitwise-import.md 5.1) and the outbox kind `IMPORT`,
 which is stored by name and so changes no column; version 5 to 6 (Family, docs/family.md 6.1) adds
 `expenses.familyExpenseId` with its unique index, `category_rules.scope`, and the group kind `FAMILY` (stored by
-name); version 6 to 7 (card bill reminders, docs/card-bills.md D8) adds `card_bills.remindedAt`. All six are
-`AutoMigration`s (`AutoMigration(from = 6, to = 7)` is the newest), tested by `DatabaseMigrationTest` from the
-exported schemas (`app/schemas/.../1.json` to `7.json`). The database is at version 7.
+name); version 6 to 7 (card bill reminders, docs/card-bills.md D8) adds `card_bills.remindedAt`; version 7 to 8
+(card bills marked as paid, docs/card-bills.md D27 to D29) adds `card_bills.markedPaidOn`, `expenses.paysCardLast4` and
+`expenses.billMatchUndone` (default 0). All seven are `AutoMigration`s (`AutoMigration(from = 7, to = 8)` is the
+newest), tested by `DatabaseMigrationTest` from the exported schemas (`app/schemas/.../1.json` to `8.json`). The
+database is at version 8.
 
 Read models: `ExpenseWithAccount(expense: Expense, account: Account?)`,
 `DayExpenses(date: LocalDate, expenses: List<ExpenseWithAccount>, spentMinor: Long)`,
@@ -108,8 +112,9 @@ Read models: `ExpenseWithAccount(expense: Expense, account: Account?)`,
 
 `id`, `accountId: Long?` (FK, cascade), `bank: String?`, `cardLast4: String?`, `totalDueMinor: Long`,
 `minimumDueMinor: Long?`, `dueDate: LocalDate?`, `receivedAt: Instant`, `smsId: Long?`, `remindedAt: Instant?`
-(version 7: when the automatic reminder was posted; a bill is reminded at most once); unique `(smsId, receivedAt)`.
-Never spending.
+(version 7: when the automatic reminder was posted; a bill is reminded at most once), `markedPaidOn: LocalDate?`
+(version 8: the day the person tapped "Mark as paid"; "Not paid yet" clears it; docs/card-bills.md D28); unique
+`(smsId, receivedAt)`. Never spending.
 
 ### `ReviewItem` (table `review_items`)
 

@@ -75,6 +75,12 @@ data class ParsedPayment(
     /** Time of the payment if the message states a date; otherwise null and the app uses the SMS time. */
     val occurredAtMillis: Long?,
     val confidence: Confidence,
+    /**
+     * The last digits of the credit card this debit pays the bill of, when a bank account's debit says so ("towards
+     * CC payment of card XX9012", "BBPS bill payment of Credit Card XX5566"). Null for every other payment, card
+     * spends included.
+     */
+    val paysCardLast4: String? = null,
 )
 
 /** A credit card bill or statement notice. Shown in the card bill view and used for reminders. */

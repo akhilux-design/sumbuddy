@@ -1,0 +1,111 @@
+[
+  {
+    "id": "cbp-hdfc-netbanking-credit-card-payment",
+    "sender": "VM-HDFCBK",
+    "body": "Rs 24,300.00 debited from A/c XX4521 towards credit card payment of card XX2217 on 18-11-26",
+    "receivedAt": "2026-11-18T10:05:00+05:30",
+    "expect": {
+      "type": "payment",
+      "direction": "DEBIT",
+      "amountMinor": 2430000,
+      "bank": "HDFC Bank",
+      "instrumentType": "BANK_ACCOUNT",
+      "instrumentLast4": "4521",
+      "paysCardLast4": "2217"
+    }
+  },
+  {
+    "id": "cbp-icici-bbps-credit-card",
+    "sender": "VM-ICICIB",
+    "body": "ICICI Bank Acct XX123 debited for Rs 6,480.00 on 18-Nov-26 towards BBPS bill payment of Credit Card XX5566. Ref No 512345678901.",
+    "receivedAt": "2026-11-18T11:00:00+05:30",
+    "expect": {
+      "type": "payment",
+      "direction": "DEBIT",
+      "amountMinor": 648000,
+      "instrumentType": "BANK_ACCOUNT",
+      "instrumentLast4": "123",
+      "paysCardLast4": "5566"
+    }
+  },
+  {
+    "id": "cbp-sbi-payment-to-sbi-card",
+    "sender": "AD-SBIINB",
+    "body": "Your A/c XX1234 has been debited by Rs.10,000.00 on 18Nov26 for payment to SBI Card ending 7788. -SBI",
+    "receivedAt": "2026-11-18T12:00:00+05:30",
+    "expect": {
+      "type": "payment",
+      "direction": "DEBIT",
+      "amountMinor": 1000000,
+      "instrumentType": "BANK_ACCOUNT",
+      "instrumentLast4": "1234",
+      "paysCardLast4": "7788"
+    }
+  },
+  {
+    "id": "cbp-hdfc-paid-to-credit-card",
+    "sender": "VM-HDFCBK",
+    "body": "Rs.5,000.00 paid from A/c XX4521 to HDFC Bank Credit Card XX9012 via NetBanking on 18-11-26.",
+    "receivedAt": "2026-11-18T12:30:00+05:30",
+    "expect": {
+      "type": "payment",
+      "direction": "DEBIT",
+      "amountMinor": 500000,
+      "instrumentType": "BANK_ACCOUNT",
+      "instrumentLast4": "4521",
+      "paysCardLast4": "9012"
+    }
+  },
+  {
+    "id": "cbp-cred-upi-no-digits",
+    "sender": "VM-HDFCBK",
+    "body": "Rs 12,000.00 debited from A/c XX4521 to VPA cred.club@axisb on 18-11-26",
+    "receivedAt": "2026-11-18T10:05:00+05:30",
+    "expect": {
+      "type": "payment",
+      "direction": "DEBIT",
+      "amountMinor": 1200000,
+      "vpa": "cred.club@axisb",
+      "instrumentLast4": "4521",
+      "paysCardLast4": null
+    }
+  },
+  {
+    "id": "cbp-neg-credit-card-spend",
+    "sender": "VM-HDFCBK",
+    "body": "Rs 500.00 spent on HDFC Bank Credit Card XX2217 at AMAZON on 18-11-26. Avl Lmt Rs 1,20,000",
+    "receivedAt": "2026-11-18T13:00:00+05:30",
+    "expect": {
+      "type": "payment",
+      "direction": "DEBIT",
+      "amountMinor": 50000,
+      "instrumentType": "CREDIT_CARD",
+      "instrumentLast4": "2217",
+      "paysCardLast4": null
+    }
+  },
+  {
+    "id": "cbp-neg-debit-card-spend",
+    "sender": "VM-HDFCBK",
+    "body": "Rs 500.00 debited from A/c XX4521 using Debit Card XX1234 at AMAZON on 18-11-26.",
+    "receivedAt": "2026-11-18T13:10:00+05:30",
+    "expect": {
+      "type": "payment",
+      "direction": "DEBIT",
+      "amountMinor": 50000,
+      "paysCardLast4": null
+    }
+  },
+  {
+    "id": "cbp-neg-card-payment-received-credit",
+    "sender": "VM-HDFCBK",
+    "body": "Payment of Rs 24,300.00 has been received on your HDFC Bank Credit Card ending 2217 on 18-11-26.",
+    "receivedAt": "2026-11-18T14:00:00+05:30",
+    "expect": {
+      "type": "payment",
+      "direction": "CREDIT",
+      "amountMinor": 2430000,
+      "paysCardLast4": null
+    }
+  }
+]

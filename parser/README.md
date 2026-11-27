@@ -46,6 +46,12 @@ optional two-letter operator prefix and hyphen (`VM-HDFCBK`) and an optional suf
   `BLKCC 2207`), says `CC XX4521` or `Cardmember`, prints a limit (`Avl Lmt`, `available limit`), or comes from an
   issuer that only gives credit cards (SBI Card, American Express, OneCard). Otherwise it is `UNKNOWN`: a plain
   "Card XX5566" is not guessed. Samples, negatives included: `samples/card-types.json`.
+- `paysCardLast4` is the last digits of the credit card a debit pays the bill of, only when the money leaves a bank
+  account (or an account of unknown kind), the message names a card's bill (`credit card`, `CC`, `card bill`,
+  `card dues`, `SBI Card`) and the digits are a card's ("towards CC payment of card XX9012", "BBPS bill payment of
+  Credit Card XX5566", "payment to SBI Card ending 7788"). Null for everything else: card spends, debit card spends,
+  the issuer's "payment received" credit, and a payment to CRED's UPI ID, which prints no card. Samples:
+  `samples/card-bill-payments.json`.
 - `referenceId` is the UPI reference, RRN or transaction id as printed.
 - `balanceMinor` is the balance after the payment when stated.
 - `occurredAtMillis` is set only when the message prints a date; time defaults to 00:00 when only a date is given.
@@ -125,7 +131,8 @@ optional two-letter operator prefix and hyphen (`VM-HDFCBK`) and an optional suf
 `expect.type` is `payment`, `cardBill`, `skipped` or `unreadable`. Only the keys present in `expect` are checked:
 
 - payment: `direction`, `amountMinor`, `currency`, `counterparty`, `vpa`, `bank`, `instrumentType`,
-  `instrumentLast4`, `channel`, `referenceId`, `balanceMinor`, `occurredAt` (ISO date-time with offset), `confidence`
+  `instrumentLast4`, `channel`, `referenceId`, `balanceMinor`, `occurredAt` (ISO date-time with offset), `confidence`,
+  `paysCardLast4`
 - cardBill: `bank`, `cardLast4`, `totalDueMinor`, `minimumDueMinor`, `dueDate` (`yyyy-MM-dd`)
 - skipped: `reason`
 

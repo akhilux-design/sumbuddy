@@ -27,6 +27,7 @@ import com.expenses.app.ui.nav.openTab
 import com.expenses.app.ui.nav.rememberNavigateOnce
 import com.expenses.app.ui.screens.activity.ActivityItemId
 import com.expenses.app.ui.screens.onboarding.hasSmsAccess
+import com.expenses.app.ui.theme.LocalAppHaptics
 
 /** Registers the Home tab. Owned by the home feature. */
 fun NavGraphBuilder.homeDestinations(navController: NavController) {
@@ -53,8 +54,10 @@ private fun HomeRoute(contentPadding: PaddingValues, navController: NavControlle
         HomeViewModel(
             app.expenses, app.settings, app.clock, app.groups, app.auth.state, app.network.online, app.family, app.homeView,
             cardBills = { today -> app.cardBillReader.observeHomeBills(today) },
+            paidNotices = { today -> app.cardBillReader.observePaidNotices(today) },
         )
     }
+    val haptics = LocalAppHaptics.current
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val once = rememberNavigateOnce()
@@ -98,6 +101,11 @@ private fun HomeRoute(contentPadding: PaddingValues, navController: NavControlle
                         viewModel.onSmsAccessGranted()
                     } else {
                         once { navController.navigate(TurnOnSmsTracking) { launchSingleTop = true } }
+                    }
+                    // The bill is open again: the person's undo is done (`haptic/confirm`).
+                    is HomeEvent.UndoBillPaid -> {
+                        haptics.confirm()
+                        viewModel.onEvent(event)
                     }
                     is HomeEvent.ViewChanged,
                     is HomeEvent.IgnoreDetectedPayment,

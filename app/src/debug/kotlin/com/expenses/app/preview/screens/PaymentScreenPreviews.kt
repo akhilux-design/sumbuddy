@@ -49,9 +49,12 @@ val paymentScreenPreviews: List<PreviewEntry> = listOf(
     PreviewEntry(name = "payment-expense-detail-message", fullScreen = true) {
         ExpenseDetailScreen(state = PaymentSamples.expenseDetailWithMessage, onEvent = {})
     },
-    // v0.3.3 18 without the item that marks the bill paid; v0.3.3 20 with Card bill chosen.
+    // v0.3.3 18 and 19, the bill it pays or "Not matched"; v0.3.3 20 with Card bill chosen.
     PreviewEntry(name = "payment-expense-detail-card-bill", fullScreen = true) {
         ExpenseDetailScreen(state = PaymentSamples.expenseDetailCardBill, onEvent = {})
+    },
+    PreviewEntry(name = "payment-expense-detail-card-bill-not-matched", fullScreen = true) {
+        ExpenseDetailScreen(state = PaymentSamples.expenseDetailCardBillNotMatched, onEvent = {})
     },
     PreviewEntry(name = "payment-choose-category-card-bill", fullScreen = true) {
         ChooseCategoryScreen(state = PaymentSamples.chooseCategoryCardBill, onEvent = {})

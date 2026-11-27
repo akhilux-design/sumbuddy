@@ -181,6 +181,7 @@ class SampleCorpusTest {
         "balanceMinor" to p.balanceMinor,
         "occurredAt" to p.occurredAtMillis,
         "confidence" to p.confidence.name,
+        "paysCardLast4" to p.paysCardLast4,
     )
 
     private fun billFields(b: ParsedCardBill): Map<String, Any?> = mapOf(
@@ -210,7 +211,7 @@ class SampleCorpusTest {
         val CASE_KEYS = setOf("id", "sender", "body", "receivedAt", "expect")
         val PAYMENT_KEYS = setOf(
             "direction", "amountMinor", "currency", "counterparty", "vpa", "bank", "instrumentType",
-            "instrumentLast4", "channel", "referenceId", "balanceMinor", "occurredAt", "confidence",
+            "instrumentLast4", "channel", "referenceId", "balanceMinor", "occurredAt", "confidence", "paysCardLast4",
         )
         val CARD_BILL_KEYS = setOf("bank", "cardLast4", "totalDueMinor", "minimumDueMinor", "dueDate")
     }

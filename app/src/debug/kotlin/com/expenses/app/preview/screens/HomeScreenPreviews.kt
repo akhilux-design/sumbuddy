@@ -25,6 +25,8 @@ val homeScreenPreviews: List<PreviewEntry> = listOf(
     homePreview(name = "screen-home-card-bills", state = HomeSamples.cardBills),
     // v0.3.3 17 without "Bill marked as paid": a Card bill payment in LATEST, "Not counted".
     homePreview(name = "screen-home-card-bill-payment", state = HomeSamples.cardBillPayment),
+    // v0.3.3 17: the same with "Bill marked as paid" and Undo under the greeting.
+    homePreview(name = "screen-home-card-bill-paid", state = HomeSamples.cardBillPaid),
     // Not drawn: UPI-ID payees shown whole, broken only after the "@", and ₹0 tiles in the neutral colour.
     homePreview(name = "screen-home-upi-payees", state = HomeSamples.upiPayees),
 )

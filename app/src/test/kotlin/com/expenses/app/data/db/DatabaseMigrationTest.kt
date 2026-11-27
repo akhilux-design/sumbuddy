@@ -16,6 +16,7 @@ import com.expenses.app.groups.data.LinkPriorEntity
 import com.expenses.app.groups.data.SyncState
 import java.io.File
 import java.time.Instant
+import java.time.LocalDate
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -32,9 +33,9 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 
 /**
- * Test installs have version 1 to 6 databases: the moves to version 2 (splitting), 3 (undo a join, owner label,
- * refused changes), 4 (link priors), 5 (Splitwise imports), 6 (Family) and 7 (card bill reminders) must keep every
- * row as it was.
+ * Test installs have version 1 to 7 databases: the moves to version 2 (splitting), 3 (undo a join, owner label,
+ * refused changes), 4 (link priors), 5 (Splitwise imports), 6 (Family), 7 (card bill reminders) and 8 (card bills
+ * marked as paid) must keep every row as it was.
  *
  * The version 1 database is built from its exported schema (app/schemas, exactly what Room made for version 1), then
  * opened by the app's [AppDatabase]: Room runs the migrations and then checks every table, column, index and foreign
@@ -302,6 +303,36 @@ class DatabaseMigrationTest {
             // The new column takes when the reminder was posted.
             db.cardBillDao().setRemindedAt(3, Instant.ofEpochMilli(1_763_400_000_000))
             assertEquals(Instant.ofEpochMilli(1_763_400_000_000), db.cardBillDao().get(3)!!.remindedAt)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test fun version7RowsStayInVersion8WithNoBillMarkedAndNoPaymentTiedToACard() = runTest {
+        createFromSchema(7) {
+            version1Rows()
+            execSQL("UPDATE card_bills SET remindedAt = 1763400000000 WHERE id = 3")
+        }
+        val db = open()
+        try {
+            val bill = db.cardBillDao().get(3)!!
+            assertEquals(1_250_000L, bill.totalDueMinor)
+            assertEquals(Instant.ofEpochMilli(1_763_400_000_000), bill.remindedAt)
+            assertNull(bill.markedPaidOn)
+            val expense = db.expenseDao().get(7)!!
+            assertEquals(45_000L, expense.amountMinor)
+            assertEquals("team lunch", expense.note)
+            assertNull(expense.paysCardLast4)
+            assertEquals(false, expense.billMatchUndone)
+
+            // The new columns take the person's mark, the card a payment names and an undone match.
+            db.cardBillDao().setMarkedPaid(3, LocalDate.of(2026, 11, 18))
+            assertEquals(LocalDate.of(2026, 11, 18), db.cardBillDao().get(3)!!.markedPaidOn)
+            db.expenseDao().update(expense.copy(paysCardLast4 = "4521"))
+            db.expenseDao().undoBillMatch(listOf(7))
+            val changed = db.expenseDao().get(7)!!
+            assertEquals("4521", changed.paysCardLast4)
+            assertEquals(true, changed.billMatchUndone)
         } finally {
             db.close()
         }

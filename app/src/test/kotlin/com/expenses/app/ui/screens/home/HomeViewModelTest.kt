@@ -1,12 +1,15 @@
 package com.expenses.app.ui.screens.home
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
-import com.expenses.app.data.category.Category
+import com.expenses.app.cardbill.BillPaidNotice
 import com.expenses.app.cardbill.BillState
 import com.expenses.app.cardbill.CardBillReader
+import com.expenses.app.data.category.Category
 import com.expenses.app.data.model.Account
 import com.expenses.app.data.model.AccountType
 import com.expenses.app.data.model.CardBill
+import com.expenses.app.data.model.Expense
+import com.expenses.app.data.model.ExpenseSource
 import com.expenses.app.data.model.ExpenseStatus
 import com.expenses.app.data.repository.AccountRepository
 import com.expenses.app.data.repository.CardBillRepository
@@ -25,6 +28,7 @@ import com.expenses.app.groups.auth.AuthState
 import com.expenses.app.ui.screens.activity.ActivityItemDetail
 import com.expenses.app.ui.screens.activity.ActivityItemId
 import com.expenses.app.ui.screens.family.ClearedViewModels
+import com.expenses.parser.Direction
 import com.expenses.splits.SplitMethod
 import java.io.File
 import java.nio.file.Files
@@ -88,6 +92,7 @@ class HomeViewModelTest {
             HomeViewModel(
                 env.expenses, settings, env.clock, env.groups, auth, online, env.family, homeView,
                 cardBills = { today -> reader.observeHomeBills(today) },
+                paidNotices = { today -> reader.observePaidNotices(today) },
             )
         }
         backgroundScope.launch { vm.state.collect {} }
@@ -297,6 +302,29 @@ class HomeViewModelTest {
         vm.state.first { it?.cardBills?.size == 1 }
         homeView.value = HomeView.Family
         assertTrue(vm.familySide().cardBills.isEmpty())
+    }
+
+    @Test fun aCardBillPaymentThatClosesABillSaysSoWithUndo() = runTest {
+        val hdfc = cardWithBill("HDFC Millennia", "2217", due = 21, total = 2_430_000, smsId = 92)
+        val paymentId = env.db.expenseDao().insert(
+            Expense(
+                amountMinor = 2_430_000, direction = Direction.DEBIT, counterparty = "HDFC Millennia ••2217",
+                category = Category.CARD_BILL, occurredAt = nov(15, 10), source = ExpenseSource.SMS, status = ExpenseStatus.ADDED,
+                paysCardLast4 = "2217",
+            ),
+        )
+        val vm = viewModel()
+        val shown = vm.state.first { it?.billPaidNotices?.size == 1 }!!
+        assertEquals(BillPaidNotice(hdfc, "HDFC Millennia", listOf(paymentId)), shown.billPaidNotices.single())
+        assertTrue("paid, it leaves CARD BILLS", shown.cardBills.isEmpty())
+        homeView.value = HomeView.Family
+        assertTrue(vm.familySide().billPaidNotices.isEmpty())
+        homeView.value = HomeView.Me
+
+        vm.onEvent(HomeEvent.UndoBillPaid(listOf(paymentId)))
+        val undone = vm.state.first { it?.billPaidNotices?.isEmpty() == true && it.cardBills.size == 1 }!!
+        assertEquals(hdfc, undone.cardBills.single().billId)
+        assertTrue(env.expenses.get(paymentId)!!.billMatchUndone)
     }
 
     @Test fun aCardBillAloneIsNotAFreshStart() = runTest {

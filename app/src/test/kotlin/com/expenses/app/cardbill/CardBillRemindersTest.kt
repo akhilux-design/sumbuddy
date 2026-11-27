@@ -3,7 +3,12 @@ package com.expenses.app.cardbill
 import android.app.Application
 import androidx.work.WorkInfo
 import com.expenses.app.cardbill.CardBillTestKit.Companion.at
+import com.expenses.app.data.category.Category
+import com.expenses.app.data.model.Expense
+import com.expenses.app.data.model.ExpenseSource
+import com.expenses.app.data.model.ExpenseStatus
 import com.expenses.app.data.settings.TrackingMode
+import com.expenses.parser.Direction
 import java.time.Duration
 import java.time.LocalDate
 import kotlinx.coroutines.CompletableDeferred
@@ -66,6 +71,28 @@ class CardBillRemindersTest {
         kit.reminders().sync()
         assertEquals(null, waiting(id))
         assertTrue(works(id).all { it.state == WorkInfo.State.CANCELLED })
+    }
+
+    @Test fun aBillMarkedPaidOrPaidFromTheBankIsNotRemindedAndNotPaidYetPlansItAgain() = runTest {
+        val card = kit.card()
+        val id = kit.bill(card)
+        kit.reminders().sync()
+        kit.database.cardBills.setMarkedPaid(id, LocalDate.of(2026, 11, 10))
+        kit.reminders().sync()
+        assertEquals(null, waiting(id))
+        kit.database.cardBills.setMarkedPaid(id, null)
+        kit.reminders().sync()
+        assertTrue(waiting(id) != null)
+
+        // A bank's Card bill payment that names the card closes it too (D27).
+        kit.database.expenses.insert(
+            Expense(
+                amountMinor = 2_430_000, direction = Direction.DEBIT, counterparty = null, category = Category.CARD_BILL,
+                occurredAt = at(11, 9), source = ExpenseSource.SMS, status = ExpenseStatus.IGNORED, paysCardLast4 = "2217",
+            ),
+        )
+        kit.reminders().sync()
+        assertEquals(null, waiting(id))
     }
 
     @Test fun aNewerBillReplacesTheOlder() = runTest {

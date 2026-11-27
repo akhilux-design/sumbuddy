@@ -14,6 +14,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -33,11 +34,13 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.expenses.app.R
 import com.expenses.app.cardbill.BillState
+import com.expenses.app.data.category.Category
 import com.expenses.app.ui.components.AppButton
 import com.expenses.app.ui.components.BalanceRow
 import com.expenses.app.ui.components.BalanceRowDirection
 import com.expenses.app.ui.components.ButtonSize
 import com.expenses.app.ui.components.ButtonStyle
+import com.expenses.app.ui.components.ChoiceDialog
 import com.expenses.app.ui.components.InfoRow
 import com.expenses.app.ui.components.PageFrame
 import com.expenses.app.ui.components.ProgressBar
@@ -47,6 +50,8 @@ import com.expenses.app.ui.components.core.AppText
 import com.expenses.app.ui.components.core.RaisedSurface
 import com.expenses.app.ui.format.formatRupees
 import com.expenses.app.ui.icons.AppIcon
+import com.expenses.app.ui.motion.AnimatedOverlay
+import com.expenses.app.ui.motion.OverlayScope
 import com.expenses.app.ui.motion.RevealValue
 import com.expenses.app.ui.screens.grouppage.NoticeBanner
 import com.expenses.app.ui.theme.AppTheme
@@ -70,8 +75,9 @@ private const val BLOB_ALPHA = 0.35f
 private val InsightStroke = 1.5.dp
 
 /**
- * The Card bill view (design 03-getting-paid-back/04; states 20 to 26, docs/card-bills.md 2.3): the card's bill on a
- * green card, what friends owe of it on a yellow-outlined card with a bar, who owes what, and Remind everyone. Signed
+ * The Card bill view (design 03-getting-paid-back/04; states 20 to 26, docs/card-bills.md 2.3; v0.3.3 12 to 16): the
+ * card's bill on a green card, how a paid bill was closed, what friends owe of it on a yellow-outlined card with a bar,
+ * who owes what, Remind everyone and "Mark as paid" (asked first), or "Not paid yet" once the person marked it. Signed
  * out it offers Sign in; when nobody owes part of it, it says so. The result of Remind everyone shows as the Group
  * page's banner at the top of the body.
  *
@@ -86,6 +92,10 @@ fun CardBillScreen(state: CardBillUiState, modifier: Modifier = Modifier, onEven
         CardBillUiState.Loading, CardBillUiState.Gone ->
             Box(modifier = modifier.fillMaxSize().background(AppTheme.colors.bgCanvas))
         is CardBillUiState.Shown -> ShownBill(state, onEvent, modifier)
+    }
+    // Outside the state's branches, so the question also leaves with motion when the bill goes.
+    AnimatedOverlay((state as? CardBillUiState.Shown)?.takeIf { it.confirmingMarkPaid }) {
+        MarkPaidQuestion(onEvent, overlay = this)
     }
 }
 
@@ -104,23 +114,15 @@ private fun ShownBill(state: CardBillUiState.Shown, onEvent: (CardBillEvent) -> 
         onBack = { onEvent(CardBillEvent.Back) },
         modifier = modifier,
         scrollState = scroll,
-        footer = if (state.canRemind) {
-            {
-                AppButton(
-                    label = stringResource(R.string.cardbill_remind_everyone),
-                    onClick = { onEvent(CardBillEvent.RemindEveryone) },
-                    modifier = Modifier.fillMaxWidth(),
-                    style = ButtonStyle.Primary,
-                    size = ButtonSize.Large,
-                    enabled = !state.busy,
-                )
-            }
+        footer = if (state.canRemind || state.canMarkPaid || state.canUnmark) {
+            { Footer(state, onEvent) }
         } else {
             null
         },
     ) {
         RevealValue(state.notice) { NoticeBanner(it) }
         BillCard(state)
+        state.paidBy?.let { PaidByCard(it, onEvent) }
         when (val body = state.body) {
             is CardBillBody.FriendsOwe -> {
                 Insight(body)
@@ -156,6 +158,99 @@ private fun ShownBill(state: CardBillUiState.Shown, onEvent: (CardBillEvent) -> 
             }
         }
     }
+}
+
+/**
+ * The footer (v0.3.3 12, 13, 15): Remind everyone while friends owe part, then "Mark as paid" (Secondary Large) while
+ * the bill is open, or "Not paid yet" (Ghost Medium) when the person marked it paid.
+ */
+@Composable
+private fun Footer(state: CardBillUiState.Shown, onEvent: (CardBillEvent) -> Unit) {
+    if (state.canRemind) {
+        AppButton(
+            label = stringResource(R.string.cardbill_remind_everyone),
+            onClick = { onEvent(CardBillEvent.RemindEveryone) },
+            modifier = Modifier.fillMaxWidth(),
+            style = ButtonStyle.Primary,
+            size = ButtonSize.Large,
+            enabled = !state.busy,
+        )
+    }
+    if (state.canMarkPaid) {
+        AppButton(
+            label = stringResource(R.string.cardbill_mark_paid),
+            onClick = { onEvent(CardBillEvent.MarkPaid) },
+            modifier = Modifier.fillMaxWidth(),
+            style = ButtonStyle.Secondary,
+            size = ButtonSize.Large,
+        )
+    }
+    if (state.canUnmark) {
+        AppButton(
+            label = stringResource(R.string.cardbill_not_paid_yet),
+            onClick = { onEvent(CardBillEvent.NotPaidYet) },
+            modifier = Modifier.fillMaxWidth(),
+            style = ButtonStyle.Ghost,
+            size = ButtonSize.Medium,
+        )
+    }
+}
+
+/**
+ * How a paid bill was closed, on a list card under the green card (v0.3.3 15, 16): "Marked as paid by you" / "On 18
+ * Nov", or one row per Card bill payment, "Paid from HDFC Bank ••4521" / "₹24,300 on 18 Nov · Card bill", which opens
+ * it.
+ */
+@Composable
+private fun PaidByCard(paidBy: CardBillPaidBy, onEvent: (CardBillEvent) -> Unit) {
+    SurfaceCard {
+        when (paidBy) {
+            is CardBillPaidBy.You -> InfoRow(
+                title = stringResource(R.string.cardbill_paid_by_you),
+                subtitle = stringResource(R.string.cardbill_paid_by_you_on, dayMonth(paidBy.on)),
+                icon = AppIcon.CheckCircle,
+            )
+            is CardBillPaidBy.Payments -> paidBy.payments.forEach { payment ->
+                key(payment.expenseId) {
+                    val name = payment.accountName
+                    val digits = payment.accountLast4
+                    val from = when {
+                        name != null && digits != null -> stringResource(R.string.payment_account_last4, name, digits)
+                        name != null -> name
+                        digits != null -> stringResource(R.string.payment_account_no_bank, digits)
+                        else -> null
+                    }
+                    InfoRow(
+                        title = from?.let { stringResource(R.string.cardbill_paid_from, it) }
+                            ?: stringResource(R.string.cardbill_paid_from_unknown),
+                        subtitle = stringResource(
+                            R.string.cardbill_paid_from_detail,
+                            formatRupees(payment.amountMinor),
+                            dayMonth(payment.on),
+                            stringResource(Category.CARD_BILL.label),
+                        ),
+                        icon = AppIcon.Bank,
+                        onClick = { onEvent(CardBillEvent.OpenPayment(payment.expenseId)) },
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** "Mark this bill as paid?" (v0.3.3 14): "Mark as paid" marks it paid today, "Not yet" leaves it open. */
+@Composable
+private fun MarkPaidQuestion(onEvent: (CardBillEvent) -> Unit, overlay: OverlayScope) {
+    ChoiceDialog(
+        icon = AppIcon.CheckCircle,
+        title = stringResource(R.string.cardbill_mark_paid_title),
+        body = stringResource(R.string.cardbill_mark_paid_body),
+        confirmLabel = stringResource(R.string.cardbill_mark_paid),
+        dismissLabel = stringResource(R.string.cardbill_mark_paid_dismiss),
+        onConfirm = { onEvent(CardBillEvent.ConfirmMarkPaid) },
+        onDismiss = { onEvent(CardBillEvent.DismissMarkPaid) },
+        overlay = overlay,
+    )
 }
 
 /**
