@@ -198,8 +198,8 @@ private fun Footer(state: CardBillUiState.Shown, onEvent: (CardBillEvent) -> Uni
 
 /**
  * How a paid bill was closed, on a list card under the green card (v0.3.3 15, 16): "Marked as paid by you" / "On 18
- * Nov", or one row per Card bill payment, "Paid from HDFC Bank ••4521" / "₹24,300 on 18 Nov · Card bill", which opens
- * it.
+ * Nov", or one row per Card bill payment, "Paid from HDFC Bank ••4521" / "₹24,300 on 18 Nov · Card bill" (98: one
+ * each; 99: "Paid by a Card bill payment" without an account), which opens it and so ends in a chevron.
  */
 @Composable
 private fun PaidByCard(paidBy: CardBillPaidBy, onEvent: (CardBillEvent) -> Unit) {
@@ -231,6 +231,7 @@ private fun PaidByCard(paidBy: CardBillPaidBy, onEvent: (CardBillEvent) -> Unit)
                         ),
                         icon = AppIcon.Bank,
                         onClick = { onEvent(CardBillEvent.OpenPayment(payment.expenseId)) },
+                        opens = true,
                     )
                 }
             }

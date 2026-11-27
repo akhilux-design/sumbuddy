@@ -10,7 +10,8 @@ import com.expenses.app.ui.screens.cardbill.CardBillUiState
  * "cardbill-nothing-owed" (20), "cardbill-signed-out" (21), "cardbill-overdue" (22), "cardbill-paid" (23),
  * "cardbill-reminder-sent" (24), "cardbill-no-reminder-sent" (25) and "cardbill-offline" (26). Not drawn (copy only,
  * docs/card-bills.md D24): "cardbill-one-friend". v0.3.3: "cardbill-view" (12), "cardbill-nothing-owed" (13),
- * "cardbill-mark-paid-question" (14), "cardbill-paid-by-you" (15), "cardbill-paid-by-payment" (16).
+ * "cardbill-mark-paid-question" (14), "cardbill-paid-by-you" (15), "cardbill-paid-by-payment" (16),
+ * "cardbill-paid-by-two-payments" (98), "cardbill-paid-by-payment-no-account" (99).
  */
 val cardBillScreenPreviews: List<PreviewEntry> = listOf(
     cardBillPreview("cardbill-view", CardBillSamples.default),
@@ -26,6 +27,8 @@ val cardBillScreenPreviews: List<PreviewEntry> = listOf(
     cardBillPreview("cardbill-mark-paid-question", CardBillSamples.markPaidQuestion),
     cardBillPreview("cardbill-paid-by-you", CardBillSamples.paidByYou),
     cardBillPreview("cardbill-paid-by-payment", CardBillSamples.paidByPayment),
+    cardBillPreview("cardbill-paid-by-two-payments", CardBillSamples.paidByTwoPayments),
+    cardBillPreview("cardbill-paid-by-payment-no-account", CardBillSamples.paidByPaymentNoAccount),
 )
 
 private fun cardBillPreview(name: String, state: CardBillUiState): PreviewEntry =

@@ -151,7 +151,7 @@ private fun DetailView(
 
 /**
  * The bill a Card bill payment pays (v0.3.3 18): "Pays the HDFC Millennia bill" / "₹24,300 due 21 Nov · now paid",
- * which opens the bill; or, when no bill could be told (19), "Not matched to a card bill" / "If it paid one, open that
+ * which opens the bill and so ends in a chevron; or, when no bill could be told (19), "Not matched to a card bill" / "If it paid one, open that
  * bill and tap Mark as paid."
  */
 @Composable
@@ -169,6 +169,7 @@ private fun CardBillRow(bill: PaysCardBill, onOpen: (Long) -> Unit) {
                 subtitle = if (bill.paid) stringResource(R.string.payment_detail_pays_bill_paid, due) else due,
                 icon = AppIcon.CheckCircle,
                 onClick = { onOpen(bill.billId) },
+                opens = true,
             )
         }
         PaysCardBill.NotMatched -> InfoRow(

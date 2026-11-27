@@ -81,6 +81,43 @@ object CardBillSamples {
         ),
     )
 
+    /** v0.3.3 98: two Card bill payments added up to the bill, one "Paid from" row each, each opening its payment. */
+    val paidByTwoPayments: CardBillUiState.Shown = paidByPayment.copy(
+        paidBy = CardBillPaidBy.Payments(
+            listOf(
+                PaidFromRow(
+                    expenseId = 21,
+                    accountName = "HDFC Bank",
+                    accountLast4 = "4521",
+                    amountMinor = 1_000_000,
+                    on = LocalDate.of(2026, 11, 12),
+                ),
+                PaidFromRow(
+                    expenseId = 23,
+                    accountName = "ICICI Bank",
+                    accountLast4 = "7781",
+                    amountMinor = 1_430_000,
+                    on = LocalDate.of(2026, 11, 18),
+                ),
+            ),
+        ),
+    )
+
+    /** v0.3.3 99: the Card bill payment that paid it has no account: "Paid by a Card bill payment". */
+    val paidByPaymentNoAccount: CardBillUiState.Shown = paidByPayment.copy(
+        paidBy = CardBillPaidBy.Payments(
+            listOf(
+                PaidFromRow(
+                    expenseId = 23,
+                    accountName = null,
+                    accountLast4 = null,
+                    amountMinor = 2_430_000,
+                    on = LocalDate.of(2026, 11, 18),
+                ),
+            ),
+        ),
+    )
+
     /** 24: Remind everyone reached Rahul and Priya. */
     val reminderSent: CardBillUiState.Shown = default.copy(notice = GroupNotice.Reminded(listOf("Rahul", "Priya")))
 
