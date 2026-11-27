@@ -9,7 +9,6 @@ object MonthSamples {
     val default: MonthUiState = MonthUiState(
         month = YearMonth.of(2026, 11),
         spentMinor = 1_824_000,
-        lastMonthMinor = 2_190_000,
         categories = listOf(
             MonthCategory(Category.RENT_AND_BILLS, count = 2, totalMinor = 800_000, percent = 44),
             MonthCategory(Category.FOOD, count = 14, totalMinor = 426_000, percent = 23),
@@ -25,7 +24,6 @@ object MonthSamples {
     val empty: MonthUiState = MonthUiState(
         month = YearMonth.of(2026, 9),
         spentMinor = 0,
-        lastMonthMinor = 0,
         categories = emptyList(),
         days = emptyList(),
         canGoNext = true,

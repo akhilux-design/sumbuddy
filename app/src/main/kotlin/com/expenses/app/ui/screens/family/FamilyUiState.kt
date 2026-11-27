@@ -179,13 +179,11 @@ sealed interface FamilySettingsEffect {
 // ---- Month view (Family) (06-family/27) ----
 
 /**
- * Month view (Family): the family's month next to the month before, by person, by category, and every family expense
- * by day.
+ * Month view (Family): the family's month, by person, by category, and every family expense by day.
  *
  * @param month the month shown; the title reads "Home · November 2026".
  * @param familyName the family's name.
  * @param totalMinor what the family spent in [month] ("Family spent").
- * @param lastMonthMinor what it spent the month before ("Last month").
  * @param people the person first, then the partner, each with their part.
  * @param categories every category of the month, largest first, with its share.
  * @param days the month's family expenses, newest day first.
@@ -196,7 +194,6 @@ data class FamilyMonthUiState(
     val month: YearMonth,
     val familyName: String,
     val totalMinor: Long,
-    val lastMonthMinor: Long,
     val people: List<FamilyPersonTotal>,
     val categories: List<MonthCategory>,
     val days: List<FamilyDay>,

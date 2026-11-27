@@ -111,7 +111,6 @@ data class FamilyRow(
  * @param topCategories the two largest categories, largest first (Top categories: hidden when empty, one tile when
  * one category). Ties go by category name.
  * @param latest the newest five expenses (Latest; when empty, "Nothing in the family month yet").
- * @param lastMonthTotalMinor what the family spent the month before (Month view's "Last month").
  * @param load how the family's data stands ([FamilyInfo.load]).
  * @param expenses every expense of the month, newest first (Month view (Family)).
  * @param categories every category of the month, largest first (Month view's By category).
@@ -124,7 +123,6 @@ data class FamilyMonth(
     val people: List<FamilyPersonTotal>,
     val topCategories: List<CategoryTotal>,
     val latest: List<FamilyRow>,
-    val lastMonthTotalMinor: Long,
     val load: LoadState,
     val expenses: List<FamilyRow> = latest,
     val categories: List<CategoryTotal> = topCategories,

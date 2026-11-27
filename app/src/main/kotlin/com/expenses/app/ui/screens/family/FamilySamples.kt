@@ -127,14 +127,13 @@ object FamilySamples {
     // ---- Month view (Family) ----
 
     /**
-     * 06-family/27: Home · November 2026, ₹42,300 next to ₹38,100, by person, Rent and bills 57% and Groceries 23%, and
+     * 06-family/27: Home · November 2026, ₹42,300, by person, Rent and bills 57% and Groceries 23%, and
      * today's BigBasket (Meera paid) and Swiggy (you paid).
      */
     val month: FamilyMonthUiState = FamilyMonthUiState(
         month = YearMonth.of(2026, 11),
         familyName = "Home",
         totalMinor = 4_230_000,
-        lastMonthMinor = 3_810_000,
         people = people,
         categories = listOf(
             MonthCategory(Category.RENT_AND_BILLS, count = 1, totalMinor = 2_400_000, percent = 57),

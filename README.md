@@ -3,7 +3,7 @@
 SumBuddy adds up your month for you. It reads the bank and UPI SMS already on your Android phone, finds the
 payments in them, and asks you to add, split or ignore each one. Your SMS never leave the phone.
 
-- **Your month, without typing.** Spending by category, this month against last month, and card bills: what is due,
+- **Your month, without typing.** Spending by category for this month or any month before, and card bills: what is due,
   what friends owe you of it, and a reminder 3 days before.
 - **Private.** The SMS are read on the phone. No ads and no analytics. Push messages for groups use Google's Firebase
   Cloud Messaging, only after you sign in.

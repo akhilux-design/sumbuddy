@@ -33,7 +33,7 @@ sealed interface FamilyMonthScreenState {
 
 /**
  * Month view (Family) (design 06-family/27; docs/family.md 1.5): every family expense of one month, at its full amount
- * and by its India date, next to the month before; the person moves to the month before or after. The month shown
+ * and by its India date; the person moves to the month before or after. The month shown
  * survives the process being recreated.
  *
  * @param savedState keeps the month shown.
@@ -71,7 +71,6 @@ class FamilyMonthViewModel(
             month = data.month,
             familyName = data.familyName,
             totalMinor = data.totalMinor,
-            lastMonthMinor = data.lastMonthTotalMinor,
             people = data.people,
             categories = data.categories.map { it.toMonthCategory(data.totalMinor) },
             days = data.expenses

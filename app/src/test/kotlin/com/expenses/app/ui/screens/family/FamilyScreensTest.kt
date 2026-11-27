@@ -13,6 +13,7 @@ import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertWidthIsEqualTo
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
@@ -22,6 +23,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.dp
 import com.expenses.app.ui.components.MainTab
 import com.expenses.app.ui.screens.home.HomeEvent
 import com.expenses.app.ui.screens.home.HomeSamples
@@ -389,10 +391,14 @@ class FamilyScreensTest {
     @Test fun monthViewFamily27() {
         show { FamilyMonthScreen(state = FamilySamples.month, onEvent = { events += it }) }
         inBothThemes {
-            exists("Home · November 2026", "₹42,300", "₹38,100", "Arjun (you)", "Meera", "Rent and bills", "1 expense", "57%", "23%")
+            exists("Home · November 2026", "₹42,300", "Arjun (you)", "Meera", "Rent and bills", "1 expense", "57%", "23%")
             exists("BigBasket", "Groceries · Meera paid", "Swiggy", "Food · You paid")
             described("Family spent")
             described("Today")
+            // 0.3.3: no Last month tile (Previous month shows that month); Family spent takes the full width.
+            absent("LAST MONTH", "₹38,100")
+            notDescribed("Last month")
+            compose.onNode(hasContentDescription("Family spent")).assertWidthIsEqualTo(328.dp)
         }
         compose.onNodeWithText("Next month").assertIsNotEnabled()
         compose.onNode(hasText("BigBasket") and hasClickAction()).assertDoesNotExist()

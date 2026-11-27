@@ -23,7 +23,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
 /**
- * Holds Month view: the shown month's spending, last month's, the totals per category and the payments by day. The
+ * Holds Month view: the shown month's spending, the totals per category and the payments by day. The
  * person moves to the month before or after; the month shown survives the process being recreated.
  *
  * @param savedState keeps the month shown.
@@ -47,15 +47,13 @@ class MonthViewModel(
     val state: StateFlow<MonthUiState?> = shownMonth.flatMapLatest { month ->
         combine(
             expenses.observeMonthTotal(month),
-            expenses.observeMonthTotal(month.minusMonths(1)),
             expenses.observeCategoryTotals(month),
             expenses.observeMonth(month),
             splitLabels,
-        ) { spent, lastMonth, categories, added, labels ->
+        ) { spent, categories, added, labels ->
             MonthUiState(
                 month = month,
                 spentMinor = spent,
-                lastMonthMinor = lastMonth,
                 categories = categories.map { it.toMonthCategory(spent) },
                 days = groupByDay(
                     items = added.map { it.toActivityItem(labels) to it.expense.occurredAt },

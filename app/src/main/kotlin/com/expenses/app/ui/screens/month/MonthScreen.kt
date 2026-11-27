@@ -43,7 +43,6 @@ import com.expenses.app.ui.components.ExpenseRow
 import com.expenses.app.ui.components.ExpenseRowKind
 import com.expenses.app.ui.components.SectionLabel
 import com.expenses.app.ui.components.StatTile
-import com.expenses.app.ui.components.StatTilePair
 import com.expenses.app.ui.components.TopBar
 import com.expenses.app.ui.format.formatRupees
 import com.expenses.app.ui.icons.AppIcon
@@ -55,9 +54,10 @@ import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 
 /**
- * Month view (design 02-everyday/18-month-view): the month as the title, what was spent next to last month with the
+ * Month view (design 02-everyday/18-month-view): the month as the title, what was spent in one full-width tile with the
  * buttons to the month before and after right under it (the design's "Change"), the spending per category with each
- * one's share, then the month's payments by day. Draws the whole screen, keeping clear of the system bars, and
+ * one's share, then the month's payments by day. Since 0.3.3 the month before's total is not shown beside it: Previous
+ * month shows that month. Draws the whole screen, keeping clear of the system bars, and
  * scrolls.
  *
  * @param state what to show; see [MonthUiState].
@@ -149,14 +149,13 @@ private fun monthTitle(month: YearMonth): String {
     return month.format(formatter)
 }
 
-/** The Spent and Last month tiles side by side. */
+/** What was spent in the month, one tile across the full width. */
 @Composable
 private fun MonthStats(state: MonthUiState) {
-    val spentLabel = stringResource(R.string.month_spent)
-    val lastMonthLabel = stringResource(R.string.month_last_month)
-    StatTilePair(
-        first = { StatTile(label = spentLabel, value = formatRupees(state.spentMinor)) },
-        second = { StatTile(label = lastMonthLabel, value = formatRupees(state.lastMonthMinor)) },
+    StatTile(
+        label = stringResource(R.string.month_spent),
+        value = formatRupees(state.spentMinor),
+        modifier = Modifier.fillMaxWidth(),
     )
 }
 

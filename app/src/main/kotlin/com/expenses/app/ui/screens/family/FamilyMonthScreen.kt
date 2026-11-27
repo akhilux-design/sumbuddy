@@ -24,7 +24,6 @@ import androidx.compose.ui.semantics.semantics
 import com.expenses.app.R
 import com.expenses.app.ui.components.SectionLabel
 import com.expenses.app.ui.components.StatTile
-import com.expenses.app.ui.components.StatTilePair
 import com.expenses.app.ui.components.TopBar
 import com.expenses.app.ui.format.formatRupees
 import com.expenses.app.ui.motion.AnimatedItem
@@ -42,10 +41,11 @@ import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 
 /**
- * Month view (Family) (design 06-family/27): "Home · November 2026", "Family spent" next to "Last month", the month
+ * Month view (Family) (design 06-family/27): "Home · November 2026", "Family spent" in one full-width tile, the month
  * buttons, By person, By category with each one's share, then every family expense of the month by day (Kind=Shared,
  * Meta "Family"). The person's own rows open Expense detail; the partner's are not tappable. A month with nothing has
- * the "Nothing in the family month yet" card. Months move as Month view's do.
+ * the "Nothing in the family month yet" card. Months move as Month view's do. Since 0.3.3 the month before's total is
+ * not shown beside Family spent: Previous month shows that month.
  *
  * @param state what to show.
  * @param onEvent called with what the person tapped.
@@ -91,12 +91,10 @@ fun FamilyMonthScreen(state: FamilyMonthUiState, modifier: Modifier = Modifier, 
 private fun LazyListScope.monthItems(state: FamilyMonthUiState, onEvent: (FamilyMonthEvent) -> Unit) {
     item(key = "stats") {
         AnimatedItem {
-            val spent = stringResource(R.string.family_month_spent)
-            val last = stringResource(R.string.family_month_last)
-            StatTilePair(
-                first = { StatTile(label = spent, value = formatRupees(state.totalMinor)) },
-                second = { StatTile(label = last, value = formatRupees(state.lastMonthMinor)) },
-                modifier = Modifier.padding(bottom = SectionExtraGap),
+            StatTile(
+                label = stringResource(R.string.family_month_spent),
+                value = formatRupees(state.totalMinor),
+                modifier = Modifier.fillMaxWidth().padding(bottom = SectionExtraGap),
             )
         }
     }

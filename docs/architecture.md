@@ -582,8 +582,9 @@ In `ui/screens/family/` unless named otherwise; each is a stateless screen with 
   partner), Leave Family with its confirm; online actions show the Offline or Problem banner. `sendLink = true` shares
   the link once when the screen opens. Leave done: `FamilySettingsUiState.Left`, Home on the Family side; the family
   gone otherwise: `Gone`, the screen leaves.
-- **Month view (Family)** (`FamilyMonthViewModel`, 27): "Home · November 2026", Family spent and Last month, the month
-  buttons, By person, By category, every family expense by day; months move as Month view's do.
+- **Month view (Family)** (`FamilyMonthViewModel`, 27): "Home · November 2026", Family spent (one full-width tile; the
+  Last month tile was removed in 0.3.3), the month buttons, By person, By category, every family expense by day; months
+  move as Month view's do.
 - **You**: the FAMILY row (`YouFamily`): Set up Family without a family, Family settings with one. **Sign in**
   `forFamily` (08). **Add to expenses**: "Swiggy is always Food · Family" when Family is chosen (25). **Expense
   detail**: the family delete body when the row is shared (`ExpenseDetails.inFamilyMonth`, 26).

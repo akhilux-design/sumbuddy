@@ -76,7 +76,7 @@ class FamilyRepository(
             flowOf(null)
         } else {
             combine(
-                groups.observeFamilyExpenses(family.id, month.minusMonths(1).atDay(1), month.plusMonths(1).atDay(1)),
+                groups.observeFamilyExpenses(family.id, month.atDay(1), month.plusMonths(1).atDay(1)),
                 groups.observeMembersOf(family.id),
                 expenses.observeFamilyLinks(),
                 avatarColors(),
@@ -316,6 +316,7 @@ class FamilyRepository(
         )
     }
 
+    /** The family month of [month] from [rows], the month's own expenses ([observeMonth] reads that month alone). */
     private fun monthOf(
         month: YearMonth,
         family: GroupEntity,
@@ -325,12 +326,10 @@ class FamilyRepository(
         colors: AvatarColors,
     ): FamilyMonth {
         val info = infoOf(family, stored, colors)
-        val start = month.atDay(1)
-        val (thisMonth, lastMonth) = rows.partition { it.occurredOn >= start }
         val names = stored.map { it.member.name }
         val byId = stored.associate { it.member.id to it.member }
         val personal = links.associate { it.familyExpenseId to it.id }
-        val all = thisMonth.map { row ->
+        val all = rows.map { row ->
             val mine = row.paidByMemberId == family.myMemberId
             FamilyRow(
                 groupExpenseId = row.id,
@@ -344,21 +343,20 @@ class FamilyRepository(
             )
         }
         val people = listOfNotNull(info.me, info.partner).map { member ->
-            val paid = thisMonth.filter { it.paidByMemberId == member.memberId }
+            val paid = rows.filter { it.paidByMemberId == member.memberId }
             FamilyPersonTotal(member, isMe = member.memberId == family.myMemberId, count = paid.size, totalMinor = paid.sumOf { it.amountMinor })
         }
-        val categories = thisMonth.groupBy { it.category }
+        val categories = rows.groupBy { it.category }
             .map { (category, list) -> CategoryTotal(category, list.size, list.sumOf { it.amountMinor }) }
             .sortedWith(compareByDescending<CategoryTotal> { it.totalMinor }.thenBy { it.category.name })
         return FamilyMonth(
             month = month,
             familyName = family.name.orEmpty(),
-            totalMinor = thisMonth.sumOf { it.amountMinor },
-            count = thisMonth.size,
+            totalMinor = rows.sumOf { it.amountMinor },
+            count = rows.size,
             people = people,
             topCategories = categories.take(TOP_CATEGORIES),
             latest = all.take(LATEST),
-            lastMonthTotalMinor = lastMonth.sumOf { it.amountMinor },
             load = info.load,
             expenses = all,
             categories = categories,

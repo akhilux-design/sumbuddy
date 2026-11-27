@@ -85,5 +85,4 @@
          "Home · November 2026". -->
     <string name="family_month_title">%1$s · %2$s</string>
     <string name="family_month_spent">Family spent</string>
-    <string name="family_month_last">Last month</string>
 </resources>

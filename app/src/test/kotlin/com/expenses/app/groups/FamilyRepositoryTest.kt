@@ -370,7 +370,7 @@ class FamilyRepositoryTest {
         store("f0000000-0000-4000-8000-000000000403", M_MEERA, 150_000, LocalDate.of(2026, 11, 30), Category.GROCERIES, "BigBasket")
         store("f0000000-0000-4000-8000-000000000404", M_MEERA, 100_000, LocalDate.of(2026, 11, 30), Category.GROCERIES)
         store("f0000000-0000-4000-8000-000000000405", M_MEERA, 650_000, LocalDate.of(2026, 11, 2), Category.RENT_AND_BILLS)
-        // Outside November (India dates): 31 Oct counts as last month; 1 Dec does not count; a deleted one never.
+        // Outside November (India dates): 31 Oct and 1 Dec do not count; a deleted one never.
         store("f0000000-0000-4000-8000-000000000406", M_MEERA, 70_000, LocalDate.of(2026, 10, 31), Category.FOOD)
         store("f0000000-0000-4000-8000-000000000407", M_FME, 80_000, LocalDate.of(2026, 12, 1), Category.FOOD)
         store("f0000000-0000-4000-8000-000000000408", M_FME, 90_000, LocalDate.of(2026, 11, 10), Category.FOOD, deleted = true)
@@ -381,7 +381,6 @@ class FamilyRepositoryTest {
         assertEquals("Home", month.familyName)
         assertEquals(1_450_000L, month.totalMinor)
         assertEquals(6, month.count)
-        assertEquals(70_000L, month.lastMonthTotalMinor)
         assertEquals(LoadState.READY, month.load)
         assertEquals(listOf(M_FME, M_MEERA), month.people.map { it.member.memberId })
         assertTrue(month.people.first().isMe)
@@ -427,7 +426,9 @@ class FamilyRepositoryTest {
         assertEquals(listOf(0L, 0L), december.people.map { it.totalMinor })
         assertTrue(december.topCategories.isEmpty())
         assertTrue(december.latest.isEmpty())
-        assertEquals(120_000L, december.lastMonthTotalMinor)
+        // November's rows stay out of December (0.3.3: the month is read alone, with no month before beside it).
+        assertTrue(december.expenses.isEmpty())
+        assertTrue(december.categories.isEmpty())
     }
 
     /** Stores a family expense as a pull would. */
