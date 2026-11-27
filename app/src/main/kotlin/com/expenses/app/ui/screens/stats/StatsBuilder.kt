@@ -139,13 +139,22 @@ internal object StatsBuilder {
                     AccountShare(account?.let(AccountItem::from), list.size, list.sumOf { it.expense.myShareMinor }, accountPercents[i])
                 },
                 friendsInNoAccount = byAccount.any { (account, list) ->
-                    account == null && list.any { it.expense.source == ExpenseSource.GROUP }
+                    account == null && list.any { isFriendsPayment(it.expense, labels) }
                 },
                 nobodyToCompare = !hasFamily && groups.isEmpty(),
             ),
             time = timeOf(range, total, days, counted.map { dayOf(it) to it.expense.myShareMinor }, biggest),
         )
     }
+
+    /**
+     * True for the mirror of the person's share of a group expense a friend paid: what "No account also holds what
+     * friends paid for you." is about. A mirror the app made of the person's own payment (a group or family expense
+     * they paid, restored from the server with no SMS or typed debit to link) is not one.
+     */
+    private fun isFriendsPayment(expense: Expense, labels: Map<String, SplitLabel>): Boolean =
+        expense.source == ExpenseSource.GROUP && expense.scope != ExpenseScope.FAMILY &&
+            expense.groupExpenseId?.let(labels::get)?.paidByMe == false
 
     /**
      * Family's figures from [data] (`FamilyRepository.observeRange`): full amounts, each for whoever paid it. Family data

@@ -75,9 +75,9 @@ class StatsBuilderTest {
         customCategory = custom,
     )
 
-    private fun label(groupExpenseId: String, groupId: String, name: String) = SplitLabel(
-        groupExpenseId, groupId, GroupKind.GROUP, name, SplitMethod.EQUAL, totalMinor = 0, myShareMinor = 0, paidByMe = true,
-        paidByName = "Arjun", notSent = false,
+    private fun label(groupExpenseId: String, groupId: String, name: String, paidByMe: Boolean = true) = SplitLabel(
+        groupExpenseId, groupId, GroupKind.GROUP, name, SplitMethod.EQUAL, totalMinor = 0, myShareMinor = 0, paidByMe = paidByMe,
+        paidByName = if (paidByMe) "You" else "Arjun", notSent = false,
     )
 
     @Test fun meCountsTheMonthRuleTheShareOfAddedRupeeDebitsWithoutCardBillPayments() {
@@ -97,7 +97,7 @@ class StatsBuilderTest {
         val content = StatsBuilder.personal(
             rows = rows,
             accounts = listOf(hdfc, card),
-            labels = mapOf("g1" to label("g1", "flat", "Flat 302"), "g2" to label("g2", "goa", "Goa trip")),
+            labels = mapOf("g1" to label("g1", "flat", "Flat 302"), "g2" to label("g2", "goa", "Goa trip", paidByMe = false)),
             groups = listOf(StatsGroup("flat", "Flat 302", false, AvatarColor.Green), StatsGroup("goa", "Goa trip", false, AvatarColor.Yellow)),
             hasFamily = true,
             range = november,
@@ -162,6 +162,34 @@ class StatsBuilderTest {
         // 19 to 27 November: 9 days, ₹60 a day.
         assertEquals(9L, content.countedDays)
         assertEquals(6_000L, content.perDayMinor)
+    }
+
+    @Test fun noAccountSaysFriendsPaidOnlyForAFriendsPayment() {
+        fun noteFor(rows: List<ExpenseWithAccount>, labels: Map<String, SplitLabel>): Boolean {
+            val content = StatsBuilder.personal(
+                rows = rows,
+                accounts = listOf(hdfc),
+                labels = labels,
+                groups = listOf(StatsGroup("goa", "Goa trip", false, AvatarColor.Yellow)),
+                hasFamily = true,
+                range = november,
+                today = today,
+                trackingStart = null,
+                zone = zone,
+            )
+            return (content.people as StatsPeople.Me).friendsInNoAccount
+        }
+        val cash = row(30_000, 2)
+        // A group expense the person paid, restored on a new phone with no SMS to link: a mirror with no account.
+        val restoredOwn = row(60_000, 3, groupExpenseId = "g1", source = ExpenseSource.GROUP, share = 20_000)
+        // The person's own family expense, restored the same way (scope Family, no label: family is not a split).
+        val restoredFamily = row(40_000, 4, scope = ExpenseScope.FAMILY, groupExpenseId = "f1", source = ExpenseSource.GROUP)
+        val paidByMe = mapOf("g1" to label("g1", "goa", "Goa trip"))
+
+        assertFalse(noteFor(listOf(cash, restoredOwn, restoredFamily), paidByMe))
+        // A friend paid: the note shows.
+        val friendPaid = row(90_000, 5, groupExpenseId = "g2", source = ExpenseSource.GROUP, share = 30_000)
+        assertTrue(noteFor(listOf(cash, restoredOwn, friendPaid), paidByMe + ("g2" to label("g2", "goa", "Goa trip", paidByMe = false))))
     }
 
     @Test fun nothingInTheRangeIsEmpty() {
