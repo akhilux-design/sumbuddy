@@ -23,6 +23,8 @@ val homeScreenPreviews: List<PreviewEntry> = listOf(
     homePreview(name = "groups-home-home-no-splits", state = HomeSamples.noSplits),
     // 145: CARD BILLS between the spent card and Latest (docs/card-bills.md 2.4).
     homePreview(name = "screen-home-card-bills", state = HomeSamples.cardBills),
+    // v0.3.3 17 without "Bill marked as paid": a Card bill payment in LATEST, "Not counted".
+    homePreview(name = "screen-home-card-bill-payment", state = HomeSamples.cardBillPayment),
     // Not drawn: UPI-ID payees shown whole, broken only after the "@", and ₹0 tiles in the neutral colour.
     homePreview(name = "screen-home-upi-payees", state = HomeSamples.upiPayees),
 )

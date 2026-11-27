@@ -192,6 +192,23 @@ Spec: `docs/card-bills.md`. Design: `03-getting-paid-back/04` and `20` to `26`, 
   design draws no in-app entry; Home is the only one (D17).
 - Card bills, the reminder and its text stay on the phone; the server gets nothing new.
 
+## Categories (decided 2026-11-27, 0.3.3)
+
+Design: `design/spec/v0.3.3` (`20`, `21`, `18`, `31`), lane 05 of `design/spec/v0.3.3/flow.md`.
+
+- **Two more built-in categories, short names:** "Medical" (`MEDICAL`, new icon `medical`, "Pharmacy, doctor, tests")
+  and "Card bill" (`CARD_BILL`, the `card` icon, "Credit card payments, CRED"), just before Other: …, Fun, Medical,
+  Card bill, Other. The quick chips stay Food, Groceries and Travel. The names are stored and sent: never rename them.
+- **Guessed** from the payee: pharmacies, hospitals, clinics, 1mg and the like are Medical; CRED and "credit card"
+  payees are Card bill. Splitwise's "Medical expenses" imports as Medical.
+- **A card bill payment is not spending.** What the card bought is already counted from the card's own payments, so
+  an expense in Card bill is listed with "Not counted" (Expense detail: "Not counted: pays a card bill") and left out
+  of the month's total, the category totals (Month view lists it under "Not counted in spending"), Family and
+  splitting: it is never shared in the family month, Split is not offered for it, and a group expense typed or
+  guessed as Card bill is Other. The state is said in words, never by colour alone.
+- **Other people:** groups, Family and the friends' page know both names; a phone or page that does not yet shows
+  Other. A server not yet deployed with them gets Other from the app (docs/server.md, "Build notes, categories").
+
 ## Distribution and privacy (2026-11-20)
 
 - SumBuddy is not on Google Play. It is open source (GPL-3.0-or-later) and ships as a signed APK on GitHub Releases

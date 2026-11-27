@@ -4,9 +4,10 @@ import java.util.Locale
 
 /**
  * The app's categories, by the same names as `com.expenses.app.data.category.Category` (and the server's): the app
- * takes one with `Category.valueOf(it.name)`.
+ * takes one with `Category.valueOf(it.name)`, so every name here must be one of the app's. Card bill is left out: a
+ * split is never a card bill payment.
  */
-enum class SwCategory { FOOD, GROCERIES, TRAVEL, RENT_AND_BILLS, SHOPPING, FUN, OTHER }
+enum class SwCategory { FOOD, GROCERIES, TRAVEL, RENT_AND_BILLS, SHOPPING, FUN, MEDICAL, OTHER }
 
 /**
  * Splitwise's category text to the app's category (docs/splitwise-import.md 5.2, decision 16). Splitwise's own names
@@ -32,7 +33,8 @@ object SplitwiseCategories {
         )
         add(SwCategory.SHOPPING, "clothing", "electronics", "furniture", "gifts", "household supplies")
         add(SwCategory.FUN, "games", "movies", "music", "sports")
-        add(SwCategory.OTHER, "childcare", "education", "medical expenses", "taxes", "pets")
+        add(SwCategory.MEDICAL, "medical expenses")
+        add(SwCategory.OTHER, "childcare", "education", "taxes", "pets")
     }
 
     /** Parent names: the name itself, or the name followed by something that is not a letter ("Utilities - Other"). */

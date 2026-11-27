@@ -51,11 +51,13 @@ class FamilyLinker(
 
     /**
      * Whether [row] is shared once a family is on this phone (7.1): tagged Family, added, a rupee debit, not split,
-     * an amount the server takes (₹0.01 to ₹1 crore), an India date from 1 Jan 2000 to tomorrow, and not a mirror of
-     * group data unless it is the mirror of the person's own family expense (a new phone).
+     * not a card bill payment (it is not spending, [Category.countsAsSpending]), an amount the server takes (₹0.01 to
+     * ₹1 crore), an India date from 1 Jan 2000 to tomorrow, and not a mirror of group data unless it is the mirror of
+     * the person's own family expense (a new phone).
      */
     fun shareable(row: Expense): Boolean {
         if (row.scope != ExpenseScope.FAMILY || row.status != ExpenseStatus.ADDED) return false
+        if (!row.category.countsAsSpending) return false
         if (row.direction != Direction.DEBIT || row.currency != Expense.INR || row.groupExpenseId != null) return false
         if (row.amountMinor !in 1..SplitMath.MAX_AMOUNT_MINOR) return false
         val date = row.occurredAt.atZone(zone).toLocalDate()

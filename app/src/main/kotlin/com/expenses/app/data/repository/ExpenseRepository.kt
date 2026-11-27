@@ -30,7 +30,8 @@ import kotlinx.coroutines.flow.map
  *
  * Month rule: a month's spending is the sum of [Expense.myShareMinor] over expenses that are ADDED, DEBIT and in
  * rupees, whose [Expense.occurredAt] falls in the month. DETECTED and IGNORED payments never count. Credits
- * (refunds, cashback, money received) are listed but never count, and never reduce the total. Both scopes count:
+ * (refunds, cashback, money received) are listed but never count, and never reduce the total. Payments of a card bill
+ * (category Card bill) are listed but never count: what the card bought is already counted. Both scopes count:
  * a FAMILY expense also counts in the payer's own month.
  *
  * Sharing (docs/family.md 7.4): every write that can change whether a payment is shared in the family month, or what
@@ -64,10 +65,22 @@ class ExpenseRepository(
             .map { (date, items) -> DayExpenses(date, items, items.sumOf { spentShare(it.expense) }) }
     }
 
-    /** The counted spending of [month] per category, largest first. Categories with nothing spent are left out. */
+    /**
+     * The counted spending of [month] per category, largest first. Categories with nothing spent are left out, and so
+     * are card bill payments ([observeNotCountedTotals]).
+     */
     fun observeCategoryTotals(month: YearMonth): Flow<List<CategoryTotal>> {
         val (from, to) = bounds(month)
         return expenses.observeCategoryTotals(from, to, Expense.INR)
+    }
+
+    /**
+     * The ADDED rupee debits of [month] in categories that are not spending (Card bill, [Category.countsAsSpending]),
+     * per category, largest first: Month view lists them under "Not counted in spending".
+     */
+    fun observeNotCountedTotals(month: YearMonth): Flow<List<CategoryTotal>> {
+        val (from, to) = bounds(month)
+        return expenses.observeNotCountedTotals(from, to, Expense.INR)
     }
 
     /** The newest [limit] ADDED expenses, debits and credits. */
@@ -345,7 +358,9 @@ class ExpenseRepository(
     }
 
     private fun spentShare(expense: Expense): Long =
-        if (expense.status == ExpenseStatus.ADDED && expense.direction == Direction.DEBIT && expense.currency == Expense.INR) {
+        if (expense.status == ExpenseStatus.ADDED && expense.direction == Direction.DEBIT && expense.currency == Expense.INR &&
+            expense.category.countsAsSpending
+        ) {
             expense.myShareMinor
         } else {
             0

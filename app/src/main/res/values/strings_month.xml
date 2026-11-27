@@ -9,6 +9,14 @@
     </plurals>
     <!-- A category's share of the month. %1$d is a whole percent. -->
     <string name="month_category_percent">%1$d%%</string>
+    <!-- Card bill payments, under the categories (v0.3.3 31-month-view-your-own-category-and-card-bill). -->
+    <string name="month_not_counted">Not counted in spending</string>
+    <plurals name="month_not_counted_count">
+        <item quantity="one">%d payment</item>
+        <item quantity="other">%d payments</item>
+    </plurals>
+    <string name="month_not_counted_meta">Not counted</string>
+    <string name="month_not_counted_note">Left out of the month\'s total: what the card bought is already counted.</string>
     <string name="month_previous">Previous month</string>
     <string name="month_next">Next month</string>
     <string name="month_empty_title">Nothing added</string>

@@ -50,6 +50,14 @@ async function join(owner: TestUser, gid: string, memberId: string, user: TestUs
 }
 
 describe("POST /v1/groups/{gid}/import", () => {
+  it("takes Splitwise's Medical expenses as MEDICAL (0.3.3)", async () => {
+    const { a, g, ma, mp } = await setup();
+    const doctor = expenseItem(ma, 2000, [ma, mp], { description: "Doctor", category: "MEDICAL" });
+    const r = await importItems(a, g.id, [doctor]);
+    expect(r.status).toBe(200);
+    expect((await rows("SELECT category FROM expenses WHERE id = ?", doctor.id))[0].category).toBe("MEDICAL");
+  });
+
   it("writes expenses and a settlement between two friends, each at its own version with its own change row", async () => {
     const { a, g, ma, mp, mk } = await setup();
     const equal = expenseItem(ma, 3000, [ma, mp, mk], { description: "Rent", category: "RENT_AND_BILLS" });

@@ -83,7 +83,8 @@ class SplitwiseHelpersTest {
             ),
             SwCategory.SHOPPING to listOf("Clothing", "Electronics", "Furniture", "Gifts", "Household supplies"),
             SwCategory.FUN to listOf("Games", "Movies", "Music", "Sports", "Entertainment", "Entertainment - Other"),
-            SwCategory.OTHER to listOf("Childcare", "Education", "Medical expenses", "Taxes", "Pets", "Life", "Life - Other"),
+            SwCategory.MEDICAL to listOf("Medical expenses", "medical  EXPENSES"),
+            SwCategory.OTHER to listOf("Childcare", "Education", "Taxes", "Pets", "Life", "Life - Other"),
         )
         for ((category, names) in table) {
             for (name in names) assertEquals(name, category, SplitwiseCategories.map(name))

@@ -45,6 +45,44 @@ class CategoryGuesserTest {
         assertEquals(Category.FUN, CategoryGuesser.guess("Amazon Prime Video"))
     }
 
+    @Test fun medical() {
+        assertEquals(Category.MEDICAL, CategoryGuesser.guess("Apollo Pharmacy"))
+        assertEquals(Category.MEDICAL, CategoryGuesser.guess("PharmEasy"))
+        assertEquals(Category.MEDICAL, CategoryGuesser.guess("TATA 1MG"))
+        assertEquals(Category.MEDICAL, CategoryGuesser.guess("Manipal Hospitals"))
+        assertEquals(Category.MEDICAL, CategoryGuesser.guess("Sri Sai Medicals"))
+        assertEquals(Category.MEDICAL, CategoryGuesser.guess("Smile Dental Clinic"))
+        assertEquals(Category.MEDICAL, CategoryGuesser.guess(null, "netmeds.pay@icici"))
+    }
+
+    @Test fun medicalWinsOverShopping() = assertEquals(Category.MEDICAL, CategoryGuesser.guess("Amazon Pharmacy"))
+
+    @Test fun medicalNeedsMoreThanApollo() {
+        assertEquals(Category.OTHER, CategoryGuesser.guess("Apollo Tyres"))
+        assertEquals(Category.OTHER, CategoryGuesser.guess(null, "hospitalityhub@ybl"))
+        assertEquals(Category.OTHER, CategoryGuesser.guess(null, "chemistrytutor@okaxis"))
+    }
+
+    @Test fun cardBill() {
+        assertEquals(Category.CARD_BILL, CategoryGuesser.guess("CRED"))
+        assertEquals(Category.CARD_BILL, CategoryGuesser.guess("CRED Club"))
+        assertEquals(Category.CARD_BILL, CategoryGuesser.guess("HDFC credit card payment"))
+        assertEquals(Category.CARD_BILL, CategoryGuesser.guess("SBI Card"))
+        assertEquals(Category.CARD_BILL, CategoryGuesser.guess(null, "cred.club@axisb"))
+        assertEquals(Category.CARD_BILL, CategoryGuesser.guess(null, "creditcard.payments@hdfcbank"))
+    }
+
+    @Test fun cardBillWinsOverTheMerchantInTheCardsName() {
+        assertEquals(Category.CARD_BILL, CategoryGuesser.guess("Amazon Pay ICICI credit card"))
+        assertEquals(Category.CARD_BILL, CategoryGuesser.guess("Swiggy HDFC Credit Card"))
+    }
+
+    @Test fun credNeedsTheWholeWord() {
+        assertEquals(Category.OTHER, CategoryGuesser.guess("Credence Labs"))
+        assertEquals(Category.OTHER, CategoryGuesser.guess(null, "credence.labs@okicici"))
+        assertEquals(Category.OTHER, CategoryGuesser.guess(null, "credai@ybl"))
+    }
+
     @Test fun wholeWordsOnly() {
         assertEquals(Category.OTHER, CategoryGuesser.guess("Motorola"))
         assertEquals(Category.OTHER, CategoryGuesser.guess("Parental care"))

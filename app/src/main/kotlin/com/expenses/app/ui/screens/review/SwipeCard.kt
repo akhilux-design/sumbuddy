@@ -115,7 +115,8 @@ enum class SwipeStamp {
 /**
  * The Swipe Card (v0.3.3 design component "Swipe Card (0.3.3)", `design/spec/v0.3.3/components/Swipe-Card-0.3.3.json`):
  * one waiting payment with its amount, payee, when, account, a "Count it in" row when it counts for Family and a
- * "Note" row when it has one, the category chip, and "Edit details" and "Split it instead" side by side. The stamp is
+ * "Note" row when it has one, the category chip, and "Edit details" and "Split it instead" side by side ("Edit details"
+ * alone for a card bill payment, which is never split). The stamp is
  * always a word with an icon, never colour alone. The card draws no drag or tilt itself; [ReviewPaymentsScreen] moves
  * it.
  *
@@ -224,7 +225,19 @@ fun SwipeCard(
                 )
                 CategoryChip(card = card, onClick = onChangeCategory)
             }
-            CardActions(onEditDetails = onEditDetails, onSplit = onSplit)
+            if (card.category.countsAsSpending) {
+                CardActions(onEditDetails = onEditDetails, onSplit = onSplit)
+            } else {
+                // A card bill payment is never split (not drawn): "Edit details" alone, across the card.
+                AppButton(
+                    label = stringResource(R.string.review_edit_details),
+                    onClick = onEditDetails,
+                    modifier = Modifier.fillMaxWidth(),
+                    style = ButtonStyle.Ghost,
+                    size = ButtonSize.Medium,
+                    pressHaptic = false,
+                )
+            }
         }
         // The outline, over the face and inside it, as `Modifier.border` draws it.
         Box(

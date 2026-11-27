@@ -60,6 +60,19 @@ async function open(path, { fetchImpl, config = CONFIG } = {}) {
 const text = (node) => node?.textContent.replace(/\s+/g, ' ').trim();
 const texts = (root, selector) => Array.from(root.querySelectorAll(selector), text);
 
+describe('categories of 0.3.3', () => {
+  it('draws Medical with the medical icon and Card bill with the card icon', async () => {
+    for (const [category, icon, label] of [['MEDICAL', 'medical_3d', 'Medical'], ['CARD_BILL', 'card_3d', 'Card bill']]) {
+      const body = { ...fixtures.readyOne.body, expenses: [{ ...fixtures.readyOne.body.expenses[0], category }] };
+      const fetchImpl = async () => respond({ status: 200, body });
+      const { doc, state } = await open(`/pay/${fixtures.readyOne.token}`, { fetchImpl });
+      assert.equal(state, 'ready');
+      const drawn = Array.from(doc.querySelectorAll('img'), (i) => [i.getAttribute('src'), i.getAttribute('alt')]);
+      assert.ok(drawn.some(([src, alt]) => src === `/icons/${icon}.svg` && alt === label), `${category}: ${JSON.stringify(drawn)}`);
+    }
+  });
+});
+
 describe('ready, one expense (the design, 03/06)', () => {
   it('shows the design text and the Pay by UPI button', async () => {
     const { doc, state, calls } = await open(`/pay/${fixtures.readyOne.token}`);

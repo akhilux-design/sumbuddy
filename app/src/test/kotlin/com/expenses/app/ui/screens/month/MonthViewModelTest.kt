@@ -77,6 +77,18 @@ class MonthViewModelTest {
         assertEquals(150_000L, vm.state.first { it?.month == november }!!.spentMinor)
     }
 
+    @Test fun aCardBillPaymentIsApartAndLeftOutOfTheTotalAndThePercentages() = runTest {
+        db.expenses.addManual(2_430_000, "CRED", Category.CARD_BILL, occurredAt = nov(18))
+        db.expenses.addManual(50_000, "Apollo Pharmacy", Category.MEDICAL, occurredAt = nov(19))
+        val vm = viewModel()
+        val state = vm.state.first { it != null && it.notCounted.isNotEmpty() && it.spentMinor == 200_000L }!!
+        assertEquals(listOf(Category.FOOD, Category.GROCERIES, Category.MEDICAL), state.categories.map { it.category })
+        assertEquals(listOf(50, 25, 25), state.categories.map { it.percent })
+        assertEquals(listOf(MonthCategory(Category.CARD_BILL, 1, 2_430_000, 0)), state.notCounted)
+        // Listed among the days all the same.
+        assertEquals(4, state.days.sumOf { it.items.size })
+    }
+
     @Test fun nextMonthIsRefusedInTheCurrentMonth() = runTest {
         val vm = viewModel()
         val now = vm.state.first { it?.month == november }!!

@@ -35,6 +35,8 @@
     <string name="activity_row_money_in_amount">+%1$s</string>
     <string name="activity_row_not_spending">Not spending</string>
     <string name="activity_row_ignored">Ignored</string>
+    <!-- Under the amount of a payment in the Card bill category: listed, never counted (v0.3.3 17-home-card-bill-paid). -->
+    <string name="activity_row_not_counted">Not counted</string>
     <!-- Note under the amount of an expense shared with the person's family. -->
     <string name="activity_row_family">Family</string>
 

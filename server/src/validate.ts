@@ -11,7 +11,11 @@ const PHONE_RE = /^\+[1-9][0-9]{7,14}$/;
 const UPI_RE = /^[A-Za-z0-9._-]{2,64}@[A-Za-z][A-Za-z0-9]{1,63}$/;
 const DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
 
-export const CATEGORIES = ["FOOD", "GROCERIES", "TRAVEL", "RENT_AND_BILLS", "SHOPPING", "FUN", "OTHER"] as const;
+// MEDICAL and CARD_BILL since 0.3.3 (migrations/0004_categories.sql). The app never sends CARD_BILL (a card bill
+// payment is not split or shared); it is taken so the list stays the app's.
+export const CATEGORIES = [
+  "FOOD", "GROCERIES", "TRAVEL", "RENT_AND_BILLS", "SHOPPING", "FUN", "MEDICAL", "CARD_BILL", "OTHER",
+] as const;
 export const SPLIT_METHODS = ["EQUAL", "AMOUNTS", "PERCENT", "SHARES"] as const;
 export const SETTLE_METHODS = ["UPI", "CASH", "OTHER"] as const;
 export const MAX_AMOUNT = 1_000_000_000;

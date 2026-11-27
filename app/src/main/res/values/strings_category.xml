@@ -13,6 +13,10 @@
     <string name="category_shopping_examples">Amazon, Myntra</string>
     <string name="category_fun">Fun</string>
     <string name="category_fun_examples">Movies, subscriptions</string>
+    <string name="category_medical">Medical</string>
+    <string name="category_medical_examples">Pharmacy, doctor, tests</string>
+    <string name="category_card_bill">Card bill</string>
+    <string name="category_card_bill_examples">Credit card payments, CRED</string>
     <string name="category_other">Other</string>
     <string name="category_other_examples">Anything else</string>
 </resources>

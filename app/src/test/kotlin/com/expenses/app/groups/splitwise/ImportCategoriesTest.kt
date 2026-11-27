@@ -17,7 +17,8 @@ class ImportCategoriesTest {
             ),
             Category.SHOPPING to listOf("Clothing", "Electronics", "Furniture", "Gifts", "Household supplies"),
             Category.FUN to listOf("Games", "Movies", "Music", "Sports", "Entertainment - Other"),
-            Category.OTHER to listOf("Childcare", "Education", "Medical expenses", "Taxes", "Pets", "Life - Other"),
+            Category.MEDICAL to listOf("Medical expenses"),
+            Category.OTHER to listOf("Childcare", "Education", "Taxes", "Pets", "Life - Other"),
         )
         for ((category, names) in table) {
             for (name in names) assertEquals(name, category, ImportCategories.toCategory(name, "Swiggy"))
@@ -30,5 +31,16 @@ class ImportCategoriesTest {
         assertEquals(Category.FOOD, ImportCategories.toCategory(null, "Swiggy"))
         assertEquals(Category.OTHER, ImportCategories.toCategory("Something new", "Thing"))
         assertEquals(Category.OTHER, ImportCategories.toCategory("General", ""))
+    }
+
+    @Test fun aGuessedCardBillIsOther() {
+        assertEquals(Category.OTHER, ImportCategories.toCategory("General", "CRED"))
+        assertEquals(Category.OTHER, ImportCategories.toCategory(null, "HDFC credit card bill"))
+        assertEquals(Category.MEDICAL, ImportCategories.toCategory("General", "Apollo Pharmacy"))
+    }
+
+    @Test fun everySplitwiseCategoryIsOneOfTheApps() {
+        // ImportCategories calls Category.valueOf: a name the app does not have would throw at import time.
+        com.expenses.splitwise.SwCategory.entries.forEach { Category.valueOf(it.name) }
     }
 }

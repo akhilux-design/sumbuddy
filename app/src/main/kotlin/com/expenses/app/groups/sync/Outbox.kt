@@ -158,6 +158,16 @@ class Outbox(private val dao: OutboxDao, private val clock: Clock, private val j
         return kept
     }
 
+    /**
+     * Replaces the body of [entry] with [bodyJson] (the same change in words an older server takes, see
+     * [olderServerBody]). The idempotency key stays: a refused request stored nothing under it. Returns the stored copy.
+     */
+    suspend fun replaceBody(entry: OutboxEntry, bodyJson: String): OutboxEntry {
+        val replaced = entry.copy(bodyJson = bodyJson)
+        dao.update(replaced)
+        return replaced
+    }
+
     /** Removes [entry] (sent, or dropped). */
     suspend fun remove(entry: OutboxEntry) = dao.delete(entry.seq)
 

@@ -13,6 +13,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.expenses.app.R
 import com.expenses.app.data.category.Category
+import com.expenses.app.data.model.ExpenseSource
 import com.expenses.app.data.repository.ExpenseRepository
 import com.expenses.app.ui.components.SettingRow
 import com.expenses.app.ui.icons.AppIcon
@@ -28,13 +29,20 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 /**
- * What Choose category (design 02-everyday/06-choose-category) shows.
+ * What Choose category (design 02-everyday/06-choose-category, v0.3.3 20-choose-category) shows.
  *
  * @param current the expense's category now, marked in the list, or null while it is read or when the expense is gone.
  * @param done true once a category was chosen (and stored, unless it is a draft); the caller then goes back.
  * @param chosen the category chosen, once [done].
+ * @param choices the rows, in order: every category, or for a split (a group expense) every one but Card bill, since a
+ * card bill payment is never split ([Category.forGroups]).
  */
-data class ChooseCategoryUiState(val current: Category? = null, val done: Boolean = false, val chosen: Category? = null)
+data class ChooseCategoryUiState(
+    val current: Category? = null,
+    val done: Boolean = false,
+    val chosen: Category? = null,
+    val choices: List<Category> = Category.entries,
+)
 
 /** Everything the person can do on Choose category. */
 sealed interface ChooseCategoryEvent {
@@ -63,7 +71,13 @@ class ChooseCategoryViewModel(
 
     /** The screen's state. */
     val state: StateFlow<ChooseCategoryUiState> = combine(expenses.observe(expenseId), chosen) { row, chosen ->
-        ChooseCategoryUiState(current = draft ?: row?.expense?.category, done = chosen != null, chosen = chosen)
+        val split = row != null && (row.expense.groupExpenseId != null || row.expense.source == ExpenseSource.GROUP)
+        ChooseCategoryUiState(
+            current = draft ?: row?.expense?.category,
+            done = chosen != null,
+            chosen = chosen,
+            choices = if (split) Category.entries.filter { it.countsAsSpending } else Category.entries,
+        )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), ChooseCategoryUiState())
 
     /** Handles what the person did. Back is handled by the caller and ignored here. */
@@ -110,7 +124,7 @@ fun ChooseCategoryScreen(
         ) {
             val currentLabel = stringResource(R.string.payment_category_current)
             val haptics = LocalAppHaptics.current
-            Category.entries.forEach { category ->
+            state.choices.forEach { category ->
                 val isCurrent = category == state.current
                 SettingRow(
                     title = stringResource(category.label),

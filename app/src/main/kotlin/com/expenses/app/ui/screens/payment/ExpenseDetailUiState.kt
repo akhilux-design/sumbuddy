@@ -38,10 +38,13 @@ sealed interface ExpenseDetailUiState {
         val confirmingDelete: Boolean,
         val split: ExpenseSplit? = null,
     ) : ExpenseDetailUiState {
-        /** True when "Split this expense" shows: a counted rupee debit that is not part of a split. */
+        /**
+         * True when "Split this expense" shows: a counted rupee debit that is not part of a split and not a card bill
+         * payment (it is not spending; what the card bought is split instead).
+         */
         val canSplit: Boolean
             get() = details.status == ExpenseStatus.ADDED && details.direction == Direction.DEBIT &&
-                details.currency == Expense.INR && !details.linked
+                details.currency == Expense.INR && !details.linked && details.category.countsAsSpending
     }
 }
 
@@ -105,7 +108,15 @@ data class ExpenseDetails(
     val month: YearMonth,
     val linked: Boolean = false,
     val inFamilyMonth: Boolean = false,
-)
+) {
+    /**
+     * True for a payment of a card bill that is added or waits (category Card bill, money out): it is listed but not
+     * counted, and Expense detail says so in place of who it counts for. An ignored one says "Not counted in November"
+     * as any ignored payment does.
+     */
+    val paysCardBill: Boolean
+        get() = !category.countsAsSpending && direction == Direction.DEBIT && status != ExpenseStatus.IGNORED
+}
 
 /**
  * The edit form of Expense detail.

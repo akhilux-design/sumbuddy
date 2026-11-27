@@ -38,7 +38,8 @@ internal val SectionExtraGap = Space.s12 - Space.s8
 
 /**
  * The row for one stored expense, as Activity, Home and Month view list it. Credits become
- * [ActivityItemDetail.MoneyIn], ignored payments [ActivityItemDetail.Ignored], Family expenses
+ * [ActivityItemDetail.MoneyIn], ignored payments [ActivityItemDetail.Ignored], payments of a card bill
+ * [ActivityItemDetail.CardBill] ("Not counted", v0.3.3 17-home-card-bill-paid), Family expenses
  * [ActivityItemDetail.Pooled], a payment linked to a group expense found in [splitLabels] [ActivityItemDetail.Split]
  * ("Travel · your share of ₹558", the group's name under the amount), everything else
  * [ActivityItemDetail.Personal]. The amount is the person's share of a debit, or the whole amount of a credit.
@@ -52,6 +53,7 @@ internal fun ExpenseWithAccount.toActivityItem(splitLabels: Map<String, SplitLab
     val detail = when {
         expense.direction == Direction.CREDIT -> ActivityItemDetail.MoneyIn(paidWith)
         expense.status == ExpenseStatus.IGNORED -> ActivityItemDetail.Ignored(expense.category, paidWith)
+        !expense.category.countsAsSpending -> ActivityItemDetail.CardBill(expense.category, paidWith)
         expense.scope == ExpenseScope.FAMILY -> ActivityItemDetail.Pooled(expense.category, paidWith, groupName = null)
         split != null -> ActivityItemDetail.Split(expense.category, split.totalMinor, split.groupName)
         else -> ActivityItemDetail.Personal(expense.category, paidWith)
@@ -185,6 +187,12 @@ private fun ActivityItemDetail.rowText(): ActivityRowText = when (this) {
             paidWith.text(),
         ),
         meta = stringResource(R.string.activity_row_not_spending),
+        kind = ExpenseRowKind.Personal,
+    )
+
+    is ActivityItemDetail.CardBill -> ActivityRowText(
+        subtitle = stringResource(R.string.activity_row_paid_with, stringResource(category.label), paidWith.text()),
+        meta = stringResource(R.string.activity_row_not_counted),
         kind = ExpenseRowKind.Personal,
     )
 

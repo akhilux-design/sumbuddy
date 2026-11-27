@@ -166,8 +166,14 @@ class SyncEngine(
                 val entry = outbox.get(seq) ?: continue // removed by an earlier rollback of its group
                 val groupId = entry.groupId
                 if (groupId != null && groupId in blocked) continue
-                val attempted = outbox.markAttempt(entry)
-                val result = sendWithRateLimit(attempted) ?: return SyncOutcome.RETRY
+                val first = outbox.markAttempt(entry)
+                val firstResult = sendWithRateLimit(first) ?: return SyncOutcome.RETRY
+                // A server not yet deployed with a newer category (Medical, 0.3.3) refuses it: the same change goes
+                // again at once with that category as Other, which every server takes (OlderServers.kt).
+                val older = (firstResult as? ApiResult.Error)?.error?.takeIf { it.refusesCategory() }
+                    ?.let { olderServerBody(first.bodyJson, json) }
+                val attempted = if (older == null) first else outbox.replaceBody(first, older)
+                val result = if (older == null) firstResult else sendWithRateLimit(attempted) ?: return SyncOutcome.RETRY
                 when (result) {
                     is ApiResult.Ok -> transactions.run {
                         applyAccepted(attempted, result.value)

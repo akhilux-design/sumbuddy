@@ -91,6 +91,19 @@ class MonthScreenTest {
         }
     }
 
+    @Test fun cardBillIsListedApartAsNotCountedInWords() {
+        show(MonthSamples.cardBill)
+        inBothThemes {
+            exists("Medical", "3 expenses", "NOT COUNTED IN SPENDING", "Card bill", "1 payment", "₹24,300", "Not counted")
+            exists("Left out of the month's total: what the card bought is already counted.")
+        }
+    }
+
+    @Test fun noNotCountedHeadingWithoutACardBillPayment() {
+        show(MonthSamples.default)
+        absent("Not counted")
+    }
+
     private companion object {
         const val MIN_TEXT_SP = 14f
     }

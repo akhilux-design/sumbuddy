@@ -153,6 +153,28 @@ object PaymentSamples {
         confirmingDelete = false,
     )
 
+    /**
+     * v0.3.3 18 "Expense detail (Card bill payment)" without its "Pays the HDFC Millennia bill" row (the next item):
+     * "Not counted: pays a card bill" in place of who it counts for, no note row and no "Split this expense".
+     */
+    val expenseDetailCardBill: ExpenseDetailUiState = ExpenseDetailUiState.Shown(
+        details = swiggyDetails.copy(
+            merchant = "HDFC Millennia ••2217",
+            amountMinor = 2_430_000,
+            category = Category.CARD_BILL,
+            note = null,
+            time = PaymentTime(at = LocalDateTime.of(2026, 11, 18, 10, 5), today = LocalDate.of(2026, 11, 27)),
+            account = PaymentAccount(name = "HDFC Bank", type = AccountType.BANK_ACCOUNT, last4 = "4521", upiId = null),
+            paidWith = PaidWith.BANK_TRANSFER,
+            originalMessage = "Rs 24,300.00 debited from A/c XX4521 towards credit card payment of card XX2217 on 18-11-26",
+        ),
+        edit = null,
+        confirmingDelete = false,
+    )
+
+    /** v0.3.3 20 "Choose category": the nine built-in categories, Card bill chosen. */
+    val chooseCategoryCardBill: ChooseCategoryUiState = ChooseCategoryUiState(current = Category.CARD_BILL)
+
     /** Expense detail while editing. */
     val expenseDetailEdit: ExpenseDetailUiState = ExpenseDetailUiState.Shown(
         details = swiggyDetails,

@@ -143,6 +143,27 @@ class ExpenseRepositoryTest {
         assertEquals(300L, totals[1].totalMinor)
     }
 
+    @Test fun aCardBillPaymentIsListedButNeverCounted() = runTest {
+        repo.insert(sms(45_000, at = nov(10, 9), status = ExpenseStatus.ADDED))
+        repo.insert(sms(46_000, at = nov(10, 10), status = ExpenseStatus.ADDED).copy(category = Category.MEDICAL))
+        repo.insert(sms(2_430_000, at = nov(10, 11), status = ExpenseStatus.ADDED, counterparty = "CRED").copy(category = Category.CARD_BILL))
+        repo.insert(sms(100_000, at = nov(11), status = ExpenseStatus.ADDED).copy(category = Category.CARD_BILL))
+        // Waiting and ignored card bill payments are not in "Not counted" either: only added ones are listed.
+        repo.insert(sms(7_000, at = nov(12)).copy(category = Category.CARD_BILL))
+
+        assertEquals(91_000L, repo.observeMonthTotal(november).first())
+        assertEquals(listOf(Category.MEDICAL, Category.FOOD), repo.observeCategoryTotals(november).first().map { it.category })
+        val notCounted = repo.observeNotCountedTotals(november).first().single()
+        assertEquals(Category.CARD_BILL, notCounted.category)
+        assertEquals(2, notCounted.count)
+        assertEquals(2_530_000L, notCounted.totalMinor)
+        // Listed on its day, never in the day's total.
+        val tenth = repo.observeByDay(november).first().single { it.date == LocalDate.of(2026, 11, 10) }
+        assertEquals(3, tenth.expenses.size)
+        assertEquals(91_000L, tenth.spentMinor)
+        assertEquals(0L, repo.observeByDay(november).first().single { it.date == LocalDate.of(2026, 11, 11) }.spentMinor)
+    }
+
     @Test fun manualExpenseIsAddedDebit() = runTest {
         val id = repo.addManual(60_000, " Dinner at Truffles ", Category.FOOD, occurredAt = nov(5))
         val expense = repo.get(id)!!

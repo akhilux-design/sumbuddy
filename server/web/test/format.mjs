@@ -92,6 +92,12 @@ describe('parseLinkData and stateOf', () => {
       assert.throws(() => parseLinkData(broken));
     }
   });
+  it('knows Medical and Card bill (0.3.3)', () => {
+    for (const category of ['MEDICAL', 'CARD_BILL']) {
+      const data = parseLinkData({ ...fixtures.readyOne.body, expenses: [{ ...fixtures.readyOne.body.expenses[0], category }] });
+      assert.equal(data.expenses[0].category, category);
+    }
+  });
   it('falls back for unknown categories and methods', () => {
     const data = parseLinkData({ ...fixtures.readyOne.body, expenses: [{ ...fixtures.readyOne.body.expenses[0], category: 'PETS', splitMethod: 'DICE' }] });
     assert.equal(data.expenses[0].category, 'OTHER');

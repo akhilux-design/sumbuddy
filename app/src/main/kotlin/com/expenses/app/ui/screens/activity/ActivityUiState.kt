@@ -189,6 +189,15 @@ sealed interface ActivityItemDetail {
     data class MoneyIn(val paidWith: PaidWithLabel) : ActivityItemDetail
 
     /**
+     * A payment of a credit card bill (category Card bill): listed, but never counted as spending, since what the card
+     * bought is already counted. The note reads "Not counted" (v0.3.3 17-home-card-bill-paid).
+     *
+     * @param category the payment's category, Card bill.
+     * @param paidWith how it was paid.
+     */
+    data class CardBill(val category: Category, val paidWith: PaidWithLabel) : ActivityItemDetail
+
+    /**
      * A payment read from SMS that the user ignored. It is listed only under the Ignored filter, never counts, and
      * the note says "Ignored".
      *

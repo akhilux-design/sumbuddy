@@ -109,6 +109,20 @@ describe("PUT /v1/groups/{gid}/expenses/{eid}", () => {
     }
   });
 
+  it("takes every category name of the app, MEDICAL and CARD_BILL included (0.3.3), and reads them back", async () => {
+    const { a, g, ma } = await pair();
+    for (const category of ["FOOD", "GROCERIES", "TRAVEL", "RENT_AND_BILLS", "SHOPPING", "FUN", "MEDICAL", "CARD_BILL", "OTHER"]) {
+      const { eid, r } = await putExpense(a, g.id, { ...expenseBody(ma, 1000, [ma]), category });
+      expect(r.status, category).toBe(201);
+      expect(r.body.category, category).toBe(category);
+      expect((await rows("SELECT category FROM expenses WHERE id = ?", eid))[0].category).toBe(category);
+    }
+    // Lower case is not a name.
+    const r = await call("PUT", `/v1/groups/${g.id}/expenses/${uuid()}`, { token: a.token, body: { ...expenseBody(ma, 1000, [ma]), category: "medical" } });
+    expect(r.status).toBe(400);
+    expect(r.body.error.field).toBe("category");
+  });
+
   it("recomputes shares from the method: shares_mismatch", async () => {
     const { a, g, ma, mb } = await pair();
     const [lo, hi] = [ma, mb].sort();

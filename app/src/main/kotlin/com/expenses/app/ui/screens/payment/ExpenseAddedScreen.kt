@@ -108,9 +108,11 @@ private fun ExpenseAddedContent(
             subtitle = stringResource(R.string.payment_row_subtitle, category, sourceText(state.account, state.paidWith)),
             amount = amount,
             meta = stringResource(
-                when (state.scope) {
-                    ExpenseScope.ME -> R.string.payment_added_meta_me
-                    ExpenseScope.FAMILY -> R.string.payment_added_meta_family
+                when {
+                    // A card bill payment is listed but not counted, as on Home and Activity (v0.3.3 17).
+                    !state.category.countsAsSpending -> R.string.activity_row_not_counted
+                    state.scope == ExpenseScope.FAMILY -> R.string.payment_added_meta_family
+                    else -> R.string.payment_added_meta_me
                 },
             ),
             icon = state.category.icon,

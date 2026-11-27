@@ -23,7 +23,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
 /**
- * Holds Month view: the shown month's spending, the totals per category and the payments by day. The
+ * Holds Month view: the shown month's spending, the totals per category (card bill payments apart, not counted) and the
+ * payments by day. The
  * person moves to the month before or after; the month shown survives the process being recreated.
  *
  * @param savedState keeps the month shown.
@@ -48,13 +49,15 @@ class MonthViewModel(
         combine(
             expenses.observeMonthTotal(month),
             expenses.observeCategoryTotals(month),
+            expenses.observeNotCountedTotals(month),
             expenses.observeMonth(month),
             splitLabels,
-        ) { spent, categories, added, labels ->
+        ) { spent, categories, notCounted, added, labels ->
             MonthUiState(
                 month = month,
                 spentMinor = spent,
                 categories = categories.map { it.toMonthCategory(spent) },
+                notCounted = notCounted.map { MonthCategory(it.category, it.count, it.totalMinor, percent = 0) },
                 days = groupByDay(
                     items = added.map { it.toActivityItem(labels) to it.expense.occurredAt },
                     zone = clock.zone,

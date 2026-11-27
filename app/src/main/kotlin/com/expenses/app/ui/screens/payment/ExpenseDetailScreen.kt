@@ -47,6 +47,8 @@ import com.expenses.splits.SplitMethod
  *
  * A split (47-expense-detail-delete-split) shows its group and the person's share ("Flat 302" / "Split equally · your
  * share ₹150") in place of who it counts for, and no "Split this expense"; its delete question names the group.
+ * A card bill payment (v0.3.3 18-expense-detail-card-bill-payment) says "Not counted: pays a card bill" in place of who
+ * it counts for, shows its note only when it has one, and cannot be split.
  *
  * @param state what to show; see [ExpenseDetailUiState]. [ExpenseDetailUiState.Removed] keeps the last page drawn,
  * without acting on taps, as the caller goes back.
@@ -114,20 +116,28 @@ private fun DetailView(
                 onClick = { onEvent(ExpenseDetailEvent.ChangeCategory) },
             )
             val split = state.split
-            if (split != null) {
-                SplitRow(split, onOpenRule = { onEvent(ExpenseDetailEvent.OpenSplitRule) })
-            } else {
-                InfoRow(
+            val note = details.note?.takeIf(String::isNotBlank)
+            when {
+                split != null -> SplitRow(split, onOpenRule = { onEvent(ExpenseDetailEvent.OpenSplitRule) })
+                details.paysCardBill -> InfoRow(
+                    title = stringResource(R.string.payment_detail_card_bill),
+                    subtitle = stringResource(R.string.payment_detail_card_bill_why),
+                    icon = AppIcon.Calculator,
+                )
+                else -> InfoRow(
                     title = stringResource(details.scope.label),
                     subtitle = countedText(details),
                     icon = details.scope.icon,
                 )
             }
-            InfoRow(
-                title = details.note?.takeIf(String::isNotBlank) ?: stringResource(R.string.payment_detail_no_note),
-                subtitle = stringResource(R.string.payment_detail_note),
-                icon = AppIcon.Edit,
-            )
+            // A card bill payment shows its note only when it has one (v0.3.3 18 draws no "No note" row).
+            if (note != null || !details.paysCardBill || split != null) {
+                InfoRow(
+                    title = note ?: stringResource(R.string.payment_detail_no_note),
+                    subtitle = stringResource(R.string.payment_detail_note),
+                    icon = AppIcon.Edit,
+                )
+            }
         }
         details.originalMessage?.takeIf(String::isNotBlank)?.let { OriginalMessage(it) }
     }
@@ -305,8 +315,11 @@ private fun DetailEdit(
             onSelect = { onEvent(ExpenseDetailEvent.CategoryChosen(it)) },
             onMore = { onEvent(ExpenseDetailEvent.ChangeCategory) },
         )
-        // A split counts the person's share in their own month; who it counts for is not chosen here.
-        if (!details.linked) ScopePicker(selected = edit.scope, onSelect = { onEvent(ExpenseDetailEvent.ScopeChosen(it)) })
+        // A split counts the person's share in their own month; who it counts for is not chosen here. A card bill
+        // payment counts for nobody: it is not spending, and never goes to the family month.
+        if (!details.linked && edit.category.countsAsSpending) {
+            ScopePicker(selected = edit.scope, onSelect = { onEvent(ExpenseDetailEvent.ScopeChosen(it)) })
+        }
         AppInput(
             value = edit.note,
             onValueChange = { onEvent(ExpenseDetailEvent.NoteChanged(it)) },

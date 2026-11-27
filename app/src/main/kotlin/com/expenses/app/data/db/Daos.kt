@@ -140,10 +140,13 @@ interface ExpenseDao {
     )
     suspend fun editWaiting(id: Long, counterparty: String?, category: Category, scope: ExpenseScope, note: String?): Int
 
-    /** The person's share of ADDED debits in [currency] between [from] (included) and [to] (excluded). */
+    /**
+     * The person's share of ADDED debits in [currency] between [from] (included) and [to] (excluded), leaving out card
+     * bill payments ([Category.countsAsSpending]).
+     */
     @Query(
         "SELECT COALESCE(SUM(myShareMinor), 0) FROM expenses WHERE status = 'ADDED' AND direction = 'DEBIT' " +
-            "AND currency = :currency AND occurredAt >= :from AND occurredAt < :to",
+            "AND category != 'CARD_BILL' AND currency = :currency AND occurredAt >= :from AND occurredAt < :to",
     )
     fun observeSpent(from: Instant, to: Instant, currency: String): Flow<Long>
 
@@ -183,13 +186,27 @@ interface ExpenseDao {
     @Query("SELECT * FROM expenses WHERE status = 'IGNORED' ORDER BY occurredAt DESC, id DESC LIMIT :limit")
     fun observeIgnored(limit: Int): Flow<List<ExpenseWithAccount>>
 
-    /** Per category, the count and the person's share of ADDED debits in [currency] between [from] and [to]. */
+    /**
+     * Per category, the count and the person's share of ADDED debits in [currency] between [from] and [to], leaving out
+     * card bill payments ([observeNotCountedTotals]).
+     */
     @Query(
         "SELECT category, COUNT(*) AS count, SUM(myShareMinor) AS totalMinor FROM expenses " +
-            "WHERE status = 'ADDED' AND direction = 'DEBIT' AND currency = :currency " +
+            "WHERE status = 'ADDED' AND direction = 'DEBIT' AND category != 'CARD_BILL' AND currency = :currency " +
             "AND occurredAt >= :from AND occurredAt < :to GROUP BY category ORDER BY totalMinor DESC, category",
     )
     fun observeCategoryTotals(from: Instant, to: Instant, currency: String): Flow<List<CategoryTotal>>
+
+    /**
+     * Like [observeCategoryTotals] for the categories that are not spending (card bill payments): listed under "Not
+     * counted in spending" on Month view (v0.3.3 31).
+     */
+    @Query(
+        "SELECT category, COUNT(*) AS count, SUM(myShareMinor) AS totalMinor FROM expenses " +
+            "WHERE status = 'ADDED' AND direction = 'DEBIT' AND category = 'CARD_BILL' AND currency = :currency " +
+            "AND occurredAt >= :from AND occurredAt < :to GROUP BY category ORDER BY totalMinor DESC, category",
+    )
+    fun observeNotCountedTotals(from: Instant, to: Instant, currency: String): Flow<List<CategoryTotal>>
 
     /** DETECTED expenses whose account is tracked (or unknown), newest first. */
     @Transaction
@@ -297,11 +314,12 @@ interface ExpenseDao {
 
     /**
      * How many rows would be shared once a family exists and are not shared yet (docs/family.md 7.1): FAMILY, ADDED,
-     * rupee debits, not split, not linked, not a mirror of group data, of 1 to [maxMinor] paise, between [from]
+     * rupee debits, not a card bill payment, not split, not linked, not a mirror of group data, of 1 to [maxMinor] paise, between [from]
      * (included) and [to] (excluded). Emits again on every change.
      */
     @Query(
         "SELECT COUNT(*) FROM expenses WHERE scope = 'FAMILY' AND status = 'ADDED' AND direction = 'DEBIT' " +
+            "AND category != 'CARD_BILL' " +
             "AND currency = 'INR' AND groupExpenseId IS NULL AND familyExpenseId IS NULL AND source != 'GROUP' " +
             "AND amountMinor >= 1 AND amountMinor <= :maxMinor AND occurredAt >= :from AND occurredAt < :to",
     )

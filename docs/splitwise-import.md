@@ -427,8 +427,9 @@ code calls `SplitwiseText.clean`.
   | RENT_AND_BILLS | `rent`, `mortgage`, `electricity`, `heat/gas`, `water`, `tv/phone/internet`, `trash`, `cleaning`, `maintenance`, `services`, `insurance`, `utilities…`, `home - other` |
   | SHOPPING | `clothing`, `electronics`, `furniture`, `gifts`, `household supplies` |
   | FUN | `games`, `movies`, `music`, `sports`, `entertainment…` |
-  | OTHER | `childcare`, `education`, `medical expenses`, `taxes`, `pets`, `life…` |
-  | guessed | `general` or blank: `CategoryGuesser.guess(description)`, which gives OTHER when nothing matches |
+  | MEDICAL | `medical expenses` (since 0.3.3; before it, OTHER) |
+  | OTHER | `childcare`, `education`, `taxes`, `pets`, `life…` |
+  | guessed | `general` or blank: `CategoryGuesser.guess(description)`, which gives OTHER when nothing matches; a guess of CARD_BILL (`CRED`, `credit card`) is OTHER, since a split is never a card bill payment (0.3.3) |
 
   Unknown text is also guessed from the description.
 - `ImportPlanner.plan(file, me: Int, groupName: String, user: UserDto, today: LocalDate, now: Instant, newId: () -> String): ImportPlan`:

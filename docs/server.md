@@ -160,6 +160,7 @@ CREATE TABLE expenses (
   description           TEXT NOT NULL,
   category              TEXT NOT NULL CHECK (category IN
                           ('FOOD','GROCERIES','TRAVEL','RENT_AND_BILLS','SHOPPING','FUN','OTHER')),
+                          -- 0004_categories.sql adds 'MEDICAL' and 'CARD_BILL' before 'OTHER'
   amount_paise          INTEGER NOT NULL CHECK (amount_paise > 0),
   currency              TEXT NOT NULL DEFAULT 'INR' CHECK (currency = 'INR'),
   occurred_on           TEXT NOT NULL,
@@ -256,6 +257,7 @@ Migrations, in order (`wrangler d1 migrations apply` records each one it ran in 
 | `0001_init.sql` | the schema above | applied 2026-11-17; frozen |
 | `0002_undo_join.sql` | three nullable columns on `members` for undoing a join by link (4.6), and the table `access_ended` (why a person lost a group, 4.5) | applied 2026-11-18 (docs/server-setup.md 4.2); frozen |
 | `0003_family.sql` | rebuilds `groups` so `kind` may be `'family'` (and a family must have a name); same columns, rows and indexes (4.18) | **not applied yet**: owner steps in "Build notes, family" |
+| `0004_categories.sql` | rebuilds `expenses` so `category` may be `'MEDICAL'` or `'CARD_BILL'` (0.3.3); same columns, rows, foreign keys and index | **not applied yet**: owner steps in "Build notes, categories" |
 
 Import from Splitwise (4.17) needs **no migration**: no new table, column, change op or CHECK. Its rows are ordinary
 expenses, shares, settlements and change rows.
@@ -899,7 +901,11 @@ Validation (`400 bad_request` with `field`, unless said):
   from the SMS counterparty, except when that counterparty is a UPI ID or holds 6 or more digits in a row (a phone or
   account number, common on person-to-person UPI SMS): then it pre-fills the category name. The person can edit it
   before Split.
-- `category`: one of the seven names (the app's `Category` enum names).
+- `category`: one of the nine names (the app's `Category` enum names): `FOOD`, `GROCERIES`, `TRAVEL`,
+  `RENT_AND_BILLS`, `SHOPPING`, `FUN`, `MEDICAL`, `CARD_BILL`, `OTHER`. `MEDICAL` and `CARD_BILL` came in 0.3.3
+  (`0004_categories.sql`); a server before it refuses them, and the 0.3.3 app then sends the same change again with
+  `OTHER` (see "Build notes, categories"). The app never sends `CARD_BILL`: a card bill payment is not spending, so it
+  is never split or shared in the family month.
 - `amountPaise`: integer 1 to 1,000,000,000 (₹1 crore).
 - `occurredOn`: a real date from 2000-01-01 to tomorrow in India time.
 - `paidByMemberId`: an active member of the group, or, on update, the unchanged payer even if removed since.
@@ -3092,3 +3098,27 @@ builds them. **Nothing is deployed and 0003 is not applied to the live database*
       deploy`), and deploy the friends' page (`server/web`, `npm run deploy`, docs/server-setup.md 4.3) for the family
       invite state. Ship the app build with Family at the same time: an older build reads `family` as a named group.
    5. Update docs/server-setup.md 4.2: 0003 applied on the date.
+
+## Build notes, categories (2026-11-27)
+
+SumBuddy 0.3.3 adds two built-in categories, `MEDICAL` ("Medical") and `CARD_BILL` ("Card bill"), just before
+`OTHER` (docs/product.md, "Categories").
+
+1. **Server.** `validate.ts` `CATEGORIES` has nine names; `migrations/0004_categories.sql` rebuilds `expenses` with
+   the wider CHECK, the way 0003 rebuilt `groups` (its header says why that is safe). Tests: `expenses.test.ts` (every
+   name in, read back; lower case refused), `import.test.ts` (an import item in `MEDICAL`), `migration.test.ts` (0004
+   on a database filled through 0003: rows, columns, foreign keys both ways, the index, the CHECK), `config.test.ts`
+   (the deploy is refused until 0004 is applied).
+2. **Older servers.** Until the Worker with the nine names is deployed, the live server answers `MEDICAL` with
+   `400 bad_request`, field `category` (`items[N].category` in an import). The app (`groups/sync/OlderServers.kt`)
+   then sends the same change again at once, with every category the first server did not know written as `OTHER`
+   and the same Idempotency-Key (a refused request stores no key, 4.3). The server keeps Other and the next pull brings
+   Other to the phone. Nothing is refused and nothing else is lost.
+3. **Older apps.** 0.3.2 and earlier read an unknown name as Other (`categoryOf`), so a Medical expense shows as Other
+   there; an edit made there sends Other back for everyone. Accepted: it lasts until they update.
+4. **Friends' page.** `pay.js` knows both names (icons `medical_3d`, `card_3d`, added to `build.mjs` `ICONS`). A page
+   deployed before the app still falls back to Other for a name it does not know.
+5. **Owner steps** (nothing is deployed by the build): `npx wrangler d1 migrations apply xpense --remote` (0004), then
+   `npm run deploy` in `server` (check-remote-migrations passes only after 0004), then the friends' page
+   (`server/web`, `npm run deploy`). Do this before 0.3.3 is released; the order above is safe at any time, since the
+   running Worker writes only names 0004 still allows.

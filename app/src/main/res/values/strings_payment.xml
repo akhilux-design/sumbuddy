@@ -93,6 +93,9 @@
     <string name="payment_detail_not_counted">Not counted in %1$s</string>
     <string name="payment_detail_money_in">Money in. Never counted as spending.</string>
     <string name="payment_detail_waiting">Not added yet. Add or ignore it.</string>
+    <!-- A payment in the Card bill category, in place of who it counts for (v0.3.3 18-expense-detail-card-bill-payment). -->
+    <string name="payment_detail_card_bill">Not counted: pays a card bill</string>
+    <string name="payment_detail_card_bill_why">What the card bought is already counted.</string>
     <!-- "Not in rupees, so not counted in November" -->
     <string name="payment_detail_foreign">Not in rupees, so not counted in %1$s</string>
     <string name="payment_detail_original_message">Original message</string>

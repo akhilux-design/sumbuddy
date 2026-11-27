@@ -128,6 +128,36 @@ object HomeSamples {
         ),
     )
 
+    /**
+     * v0.3.3 17 "Home (card bill paid)" without its "Bill marked as paid" message (the next item): the bill's payment
+     * from the bank is first in LATEST, "Card bill · HDFC ••4521" and "Not counted" under its amount.
+     */
+    val cardBillPayment: HomeUiState = cardBills.copy(
+        content = tracking.copy(
+            detected = null,
+            splitTotals = null,
+            latest = listOf(
+                ActivityItem(
+                    id = ActivityItemId.Expense(23),
+                    title = "HDFC Millennia",
+                    icon = AppIcon.Card,
+                    amountPaise = 2_430_000,
+                    detail = ActivityItemDetail.CardBill(Category.CARD_BILL, PaidWithLabel.Account("HDFC", "4521")),
+                ),
+                ActivityItem(
+                    id = ActivityItemId.Expense(21),
+                    title = "Swiggy",
+                    icon = AppIcon.Food,
+                    amountPaise = 45_000,
+                    detail = ActivityItemDetail.Personal(Category.FOOD, PaidWithLabel.Account("HDFC", "4521")),
+                ),
+            ),
+        ),
+        cardBills = listOf(
+            CardBillSummary(billId = 2, cardName = "ICICI Amazon Pay", totalMinor = 648_000, state = BillState.DueIn(12), friendsMinor = 0),
+        ),
+    )
+
     /** Design "Home (several waiting)": 14 payments wait, so the card offers "Review all 14". */
     val severalWaiting: HomeUiState = default.copy(
         content = tracking.copy(detected = tracking.detected?.copy(othersWaiting = 13)),

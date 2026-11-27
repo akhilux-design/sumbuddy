@@ -38,7 +38,7 @@ const repo = join(here, '..', '..');
 
 /** Icons the page draws, by file name in design/icons/svg. Category icons follow app/.../Category.kt. */
 export const ICONS = [
-  'food_3d', 'cart_3d', 'car_3d', 'home_3d', 'bag_3d', 'film_3d', 'plus_3d',
+  'food_3d', 'cart_3d', 'car_3d', 'home_3d', 'bag_3d', 'film_3d', 'medical_3d', 'card_3d', 'plus_3d',
   'user_plus_3d', 'alert_3d', 'link_3d', 'sparkle_3d', 'cash_3d', 'heart_3d',
 ];
 

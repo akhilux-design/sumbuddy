@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -36,6 +37,7 @@ import com.expenses.app.ui.theme.LocalReducedMotion
 import com.expenses.app.ui.theme.Motion
 import com.expenses.app.ui.motion.AnimatedItem
 import com.expenses.app.ui.components.AppButton
+import com.expenses.app.ui.components.core.AppText
 import com.expenses.app.ui.components.ButtonSize
 import com.expenses.app.ui.components.ButtonStyle
 import com.expenses.app.ui.components.EmptyState
@@ -56,9 +58,9 @@ import java.time.format.DateTimeFormatter
 /**
  * Month view (design 02-everyday/18-month-view): the month as the title, what was spent in one full-width tile with the
  * buttons to the month before and after right under it (the design's "Change"), the spending per category with each
- * one's share, then the month's payments by day. Since 0.3.3 the month before's total is not shown beside it: Previous
- * month shows that month. Draws the whole screen, keeping clear of the system bars, and
- * scrolls.
+ * one's share, card bill payments apart as not counted (v0.3.3 31), then the month's payments by day. Since 0.3.3 the
+ * month before's total is not shown beside it: Previous month shows that month. Draws the whole screen, keeping clear
+ * of the system bars, and scrolls.
  *
  * @param state what to show; see [MonthUiState].
  * @param modifier outer modifier. The screen fills the space it is given.
@@ -135,10 +137,52 @@ fun MonthScreen(
                         }
                     }
                 }
+                if (shown.notCounted.isNotEmpty()) notCountedRows(shown.notCounted)
                 activityDays(days = shown.days, onItemClick = { onEvent(MonthEvent.ItemClicked(it)) })
             }
         }
     }
+}
+
+/**
+ * Card bill payments under their own heading, "Not counted" in place of a percent, and a line that says why (v0.3.3
+ * 31-month-view-your-own-category-and-card-bill): 12 dp around the heading and the line, as around "By category".
+ */
+private fun LazyListScope.notCountedRows(rows: List<MonthCategory>) {
+    item(key = "not-counted") {
+        AnimatedItem {
+            SectionLabel(
+                text = stringResource(R.string.month_not_counted),
+                modifier = Modifier.padding(vertical = SectionExtraGap),
+            )
+        }
+    }
+    items(rows, key = { "not-counted-${it.category}" }) { row ->
+        AnimatedItem { NotCountedRow(row) }
+    }
+    item(key = "not-counted-note") {
+        AnimatedItem {
+            AppText(
+                text = stringResource(R.string.month_not_counted_note),
+                style = AppTheme.type.caption,
+                color = AppTheme.colors.textSecondary,
+                modifier = Modifier.fillMaxWidth().padding(top = SectionExtraGap),
+            )
+        }
+    }
+}
+
+/** A category that is not spending: "Card bill · 1 payment · ₹24,300 · Not counted". */
+@Composable
+private fun NotCountedRow(row: MonthCategory) {
+    ExpenseRow(
+        title = stringResource(row.category.label),
+        subtitle = pluralStringResource(R.plurals.month_not_counted_count, row.count, row.count),
+        amount = formatRupees(row.totalMinor),
+        meta = stringResource(R.string.month_not_counted_meta),
+        icon = row.category.icon,
+        kind = ExpenseRowKind.Personal,
+    )
 }
 
 /** The month as the title writes it, for example "November 2026", in the phone's language. */

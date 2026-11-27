@@ -570,6 +570,8 @@ class GroupsRepository(
         val snapshot = transactions.run {
             val row = expenses.get(expenseId) ?: throw IllegalArgumentException("unknown payment")
             require(row.direction == Direction.DEBIT && row.groupExpenseId == null) { "payment cannot be split" }
+            // A card bill payment is not spending: what the card bought is split, not the bill.
+            require(row.category.countsAsSpending) { "a card bill payment cannot be split" }
             val shares = SplitMath.shares(method, row.amountMinor, inputs)
             val group = groups.getGroup(groupId) ?: throw IllegalArgumentException("unknown group")
             val before = mirrors.snapshotOf(row)
@@ -612,18 +614,20 @@ class GroupsRepository(
 
     /**
      * Adds a group expense typed in (02/15). Paid by the person: a typed personal row linked to it counts their
-     * share. Paid by someone else: a mirror row counts the person's share, if any.
+     * share. Paid by someone else: a mirror row counts the person's share, if any. A draft in Card bill is stored as
+     * Other ([Category.forGroups]): a card bill payment is never split.
      *
      * @return the group expense id.
      */
     suspend fun addGroupExpense(groupId: String, draft: GroupExpenseDraft): String {
         val id = newId()
         val shares = SplitMath.shares(draft.method, draft.amountMinor, draft.inputs)
-        val description = GroupText.clean(draft.description, GroupText.MAX_DESCRIPTION).ifEmpty { categoryName(draft.category) }
+        val category = draft.category.forGroups
+        val description = GroupText.clean(draft.description, GroupText.MAX_DESCRIPTION).ifEmpty { categoryName(category) }
         transactions.run {
             val group = groups.getGroup(groupId) ?: throw IllegalArgumentException("unknown group")
             val expense = GroupExpenseEntity(
-                id, groupId, description, draft.category, draft.amountMinor, draft.occurredOn, draft.paidByMemberId, draft.method,
+                id, groupId, description, category, draft.amountMinor, draft.occurredOn, draft.paidByMemberId, draft.method,
                 draft.auto, group.myMemberId, group.myMemberId, clock.instant(), deleted = false, version = 0, syncState = SyncState.PENDING,
             )
             val stored = storeLocal(expense, shares, draft.inputs)
@@ -634,7 +638,7 @@ class GroupsRepository(
                         amountMinor = draft.amountMinor,
                         direction = Direction.DEBIT,
                         counterparty = description,
-                        category = draft.category,
+                        category = category,
                         occurredAt = draft.occurredOn.atStartOfDay(clock.zone).toInstant(),
                         source = ExpenseSource.MANUAL,
                         status = ExpenseStatus.ADDED,
@@ -656,7 +660,10 @@ class GroupsRepository(
         return id
     }
 
-    /** Replaces every field and share of group expense [id] (last writer wins on the server). */
+    /**
+     * Replaces every field and share of group expense [id] (last writer wins on the server). Card bill is stored as
+     * Other, as in [addGroupExpense].
+     */
     suspend fun updateGroupExpense(id: String, draft: GroupExpenseDraft) {
         val shares = SplitMath.shares(draft.method, draft.amountMinor, draft.inputs)
         transactions.run {
@@ -664,10 +671,11 @@ class GroupsRepository(
             require(!before.expense.deleted) { "expense was deleted" }
             val group = groups.getGroup(before.expense.groupId) ?: throw IllegalArgumentException("unknown group")
             val personal = expenses.findByGroupExpense(id)?.let { mirrors.snapshotOf(it) }
-            val description = GroupText.clean(draft.description, GroupText.MAX_DESCRIPTION).ifEmpty { categoryName(draft.category) }
+            val category = draft.category.forGroups
+            val description = GroupText.clean(draft.description, GroupText.MAX_DESCRIPTION).ifEmpty { categoryName(category) }
             val expense = before.expense.copy(
                 description = description,
-                category = draft.category,
+                category = category,
                 amountMinor = draft.amountMinor,
                 occurredOn = draft.occurredOn,
                 paidByMemberId = draft.paidByMemberId,

@@ -21,6 +21,8 @@ const CATEGORIES = {
   RENT_AND_BILLS: { icon: 'home_3d', label: 'Rent and bills' },
   SHOPPING: { icon: 'bag_3d', label: 'Shopping' },
   FUN: { icon: 'film_3d', label: 'Fun' },
+  MEDICAL: { icon: 'medical_3d', label: 'Medical' },
+  CARD_BILL: { icon: 'card_3d', label: 'Card bill' },
   OTHER: { icon: 'plus_3d', label: 'Other' },
 };
 

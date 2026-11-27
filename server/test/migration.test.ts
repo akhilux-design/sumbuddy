@@ -1,6 +1,8 @@
 // 0003_family.sql on a populated database (docs/family.md 2, docs/server.md 3): groups is rebuilt to let kind be
 // 'family'. Every row of every table, the columns, the foreign keys and both partial indexes must come through as they
 // were. Runs on its own database (MIGRATION_DB), with 0001 and 0002 applied and filled before 0003.
+// 0004_categories.sql (0.3.3) rebuilds expenses to let category be MEDICAL or CARD_BILL, the same way: the second test
+// fills a fresh database through 0003, then applies 0004.
 import { applyD1Migrations } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
@@ -179,10 +181,75 @@ describe("0003_family.sql on a populated database", () => {
     expect(await all("SELECT owner_user_id FROM groups WHERE owner_user_id IS NOT NULL")).toEqual([]);
   });
 
+  it("0004 keeps every row, column, foreign key and the index of expenses; lets category be MEDICAL or CARD_BILL", async () => {
+    const migrations = env.TEST_MIGRATIONS;
+    expect(migrations.map((x) => x.name).slice(0, 4)).toEqual(["0001_init.sql", "0002_undo_join.sql", "0003_family.sql", "0004_categories.sql"]);
+    // The first test left MIGRATION_DB with every migration; start again from nothing.
+    const tables = await all("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%'");
+    await db.batch([db.prepare("PRAGMA defer_foreign_keys = on"), ...tables.map((t) => db.prepare(`DROP TABLE IF EXISTS "${t.name}"`)), db.prepare("PRAGMA defer_foreign_keys = off")]);
+    await applyD1Migrations(db, migrations.slice(0, 2));
+    await fill();
+    await applyD1Migrations(db, migrations.slice(0, 3));
+    const before = await snapshot();
+    const expensesShape = async () => ({
+      columns: await all("PRAGMA table_info(expenses)"),
+      foreignKeys: await all("PRAGMA foreign_key_list(expenses)"),
+      indexes: await all("SELECT name, sql FROM sqlite_master WHERE type = 'index' AND tbl_name = 'expenses' ORDER BY name"),
+      shares: await all("PRAGMA foreign_key_list(expense_shares)"),
+      withoutRowid: (await all("SELECT sql FROM sqlite_master WHERE name = 'expenses'"))[0].sql as string,
+    });
+    const shapeBefore = await expensesShape();
+    const insert = (id: string, category: string) =>
+      db.prepare(
+        "INSERT INTO expenses (id, group_id, description, category, amount_paise, occurred_on, paid_by_member_id, split_method, created_by_member_id, updated_by_member_id, version, created_at, updated_at) " +
+          "SELECT ?, id, 'Pharmacy', ?, 100, '2026-11-20', 'm', 'EQUAL', 'm', 'm', 99, 1, 1 FROM groups WHERE name = 'Flat 302'",
+      ).bind(id, category).run();
+    // 0003 refuses the new names.
+    await expect(insert("new-1", "MEDICAL")).rejects.toThrow(/CHECK constraint failed/);
+
+    await applyD1Migrations(db, migrations);
+    expect((await all("SELECT name FROM d1_migrations ORDER BY id")).map((r) => r.name)).toEqual(migrations.map((x) => x.name));
+    expect(await snapshot()).toEqual(before);
+    const shapeAfter = await expensesShape();
+    expect(shapeAfter.columns).toEqual(shapeBefore.columns);
+    expect(shapeAfter.foreignKeys).toEqual(shapeBefore.foreignKeys);
+    expect(shapeAfter.foreignKeys.some((fk) => fk.table === "groups")).toBe(true);
+    expect(shapeAfter.indexes.map((i) => i.name)).toEqual(["expenses_group_version"]);
+    expect(shapeAfter.indexes).toEqual(shapeBefore.indexes);
+    expect(shapeAfter.shares).toEqual(shapeBefore.shares);
+    expect(shapeAfter.withoutRowid).toContain("WITHOUT ROWID");
+    expect(await all("SELECT name FROM sqlite_master WHERE name = 'expenses_new'")).toEqual([]);
+    expect(await all("PRAGMA foreign_key_check")).toEqual([]);
+    const plan = JSON.stringify(await all("EXPLAIN QUERY PLAN SELECT id FROM expenses WHERE group_id = 'g' AND version > 3"));
+    expect(plan).toContain("expenses_group_version");
+
+    // Every name of the app goes in; anything else does not.
+    await insert("new-1", "MEDICAL");
+    await insert("new-2", "CARD_BILL");
+    expect(await all("SELECT id, category FROM expenses WHERE id IN ('new-1', 'new-2') ORDER BY id")).toEqual([
+      { id: "new-1", category: "MEDICAL" },
+      { id: "new-2", category: "CARD_BILL" },
+    ]);
+    for (const bad of ["BOOZE", "medical", ""]) {
+      await expect(insert(`bad-${bad}`, bad), bad).rejects.toThrow(/CHECK constraint failed/);
+    }
+    // Foreign keys still hold both ways: a share needs its expense, an expense needs its group.
+    await expect(
+      db.prepare("INSERT INTO expense_shares (expense_id, member_id, share_paise) VALUES ('no-such-expense', 'm', 1)").run(),
+    ).rejects.toThrow(/FOREIGN KEY constraint failed/);
+    await expect(
+      db.prepare(
+        "INSERT INTO expenses (id, group_id, description, category, amount_paise, occurred_on, paid_by_member_id, split_method, created_by_member_id, updated_by_member_id, version, created_at, updated_at) VALUES ('x', 'no-such-group', 'X', 'FOOD', 1, '2026-11-20', 'm', 'EQUAL', 'm', 'm', 1, 1, 1)",
+      ).run(),
+    ).rejects.toThrow(/FOREIGN KEY constraint failed/);
+  });
+
   it("is safe to run on an empty database, as on a new install", async () => {
     // The main test database (env.DB) got every migration before any test ran (test/setup.ts).
     const kinds = await env.DB.prepare("SELECT sql FROM sqlite_master WHERE name = 'groups'").first<{ sql: string }>();
     expect(kinds!.sql).toContain("'family'");
+    const categories = await env.DB.prepare("SELECT sql FROM sqlite_master WHERE name = 'expenses'").first<{ sql: string }>();
+    expect(categories!.sql).toContain("'MEDICAL','CARD_BILL'");
     expect((await env.DB.prepare("SELECT COUNT(*) AS n FROM sqlite_master WHERE name IN ('groups_owner', 'groups_to_purge')").first<{ n: number }>())!.n).toBe(2);
   });
 });

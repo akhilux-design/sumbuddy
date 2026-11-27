@@ -169,4 +169,12 @@ describe("check-remote-migrations", () => {
     const both = checkRemoteMigrations(table(["0002_undo_join.sql", "0003_family.sql"]), 0);
     expect(both[0]).toContain("0002_undo_join.sql, 0003_family.sql");
   });
+
+  it("refuses the 0.3.3 Worker (MEDICAL, CARD_BILL) until 0004_categories.sql is on the live database", () => {
+    expect(env.TEST_MIGRATIONS.map((m) => m.name)).toContain("0004_categories.sql");
+    const listed = banner + "Migrations to be applied:\n│ 0004_categories.sql │\n";
+    const problems = checkRemoteMigrations(listed, 0);
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toContain("0004_categories.sql");
+  });
 });

@@ -13,6 +13,8 @@ import java.time.YearMonth
  * @param month the month shown; the title reads "November 2026".
  * @param spentMinor what the person spent in [month], in paise (the month rule: added debits, their share).
  * @param categories the spending per category, largest first. Empty when nothing was spent.
+ * @param notCounted the payments that are not spending (Card bill), per category, largest first; listed under "Not
+ * counted in spending" with no percent (v0.3.3 31). Empty when there are none.
  * @param days the month's added payments, debits and credits, newest day first.
  * @param canGoNext false for the current month: there is no later month to show yet.
  */
@@ -23,6 +25,7 @@ data class MonthUiState(
     val categories: List<MonthCategory>,
     val days: List<ActivityDay>,
     val canGoNext: Boolean,
+    val notCounted: List<MonthCategory> = emptyList(),
 )
 
 /**
@@ -31,7 +34,7 @@ data class MonthUiState(
  * @param category the category.
  * @param count how many counted expenses it has.
  * @param totalMinor what they add up to, in paise.
- * @param percent its share of the month's spending, rounded to a whole percent.
+ * @param percent its share of the month's spending, rounded to a whole percent; 0 for a category that is not spending.
  */
 @Immutable
 data class MonthCategory(

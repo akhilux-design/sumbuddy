@@ -79,13 +79,16 @@ private fun AddToExpensesForm(
                 modifier = Modifier.fillMaxWidth(),
                 enabled = !state.saving,
             )
-            AppButton(
-                label = stringResource(R.string.payment_add_split_instead),
-                onClick = { onEvent(AddToExpensesEvent.Split) },
-                modifier = Modifier.fillMaxWidth(),
-                style = ButtonStyle.Ghost,
-                size = ButtonSize.Medium,
-            )
+            // A card bill payment is never split: what the card bought is.
+            if (state.category.countsAsSpending) {
+                AppButton(
+                    label = stringResource(R.string.payment_add_split_instead),
+                    onClick = { onEvent(AddToExpensesEvent.Split) },
+                    modifier = Modifier.fillMaxWidth(),
+                    style = ButtonStyle.Ghost,
+                    size = ButtonSize.Medium,
+                )
+            }
         },
     ) {
         AmountHeader(

@@ -7,10 +7,16 @@ package com.expenses.app.data.category
  *
  * Keywords match whole words only, ignoring case and punctuation, so "Ola" matches "OLA CABS" but not "Motorola".
  * Categories are tried in a fixed order so that the more specific one wins: "Swiggy Instamart" is Groceries,
- * not Food, and "Amazon Prime Video" is Fun, not Shopping.
+ * not Food, "Amazon Prime Video" is Fun, not Shopping, "HDFC Swiggy credit card" is Card bill, not Food, and
+ * "Amazon Pharmacy" is Medical, not Shopping.
  */
 object CategoryGuesser {
     private val KEYWORDS: List<Pair<Category, List<String>>> = listOf(
+        // First: a card's name often holds a merchant's ("Amazon Pay ICICI credit card").
+        Category.CARD_BILL to listOf(
+            "credit card", "creditcard", "card bill", "cc bill", "cc payment", "cred", "cred club", "credclub",
+            "sbi card", "sbicard",
+        ),
         Category.GROCERIES to listOf(
             "blinkit", "bigbasket", "big basket", "bbnow", "zepto", "instamart", "grofers", "jiomart", "dmart",
             "amazon fresh", "flipkart minutes", "more retail", "nature s basket", "grocery", "groceries",
@@ -34,6 +40,12 @@ object CategoryGuesser {
             "bses", "tneb", "airtel", "jio", "vodafone", "vi", "bsnl", "act fibernet", "hathway", "dth", "tata play",
             "gas", "lpg", "indane", "water", "nobroker", "maintenance",
         ),
+        // Before Shopping: "Amazon Pharmacy", "Flipkart Health" pharmacies.
+        Category.MEDICAL to listOf(
+            "pharmacy", "pharmacies", "pharmeasy", "netmeds", "1mg", "tata 1mg", "medplus", "apollo pharmacy",
+            "apollo hospitals", "apollo 24 7", "apollo clinic", "hospital", "hospitals", "clinic", "diagnostics",
+            "chemist", "chemists", "medical", "medicals", "practo", "dental", "lal pathlabs", "thyrocare",
+        ),
         Category.SHOPPING to listOf(
             "amazon", "flipkart", "myntra", "ajio", "meesho", "nykaa", "tata cliq", "croma", "reliance digital",
             "decathlon", "ikea", "lenskart", "snapdeal",
@@ -45,12 +57,18 @@ object CategoryGuesser {
     }
 
     /**
+     * Keywords long enough for [VPA_PREFIX_MIN] that start common words, so they match only whole words in addresses
+     * too: "cred" starts "credence", "hospital" starts "hospitality", "chemist" starts "chemistry".
+     */
+    private val VPA_WHOLE_WORD = setOf("cred", "hospital", "chemist")
+
+    /**
      * For UPI addresses, whose handles often run words together ("uberindia.rides", "airtelrecharge"): keywords of
      * at least [VPA_PREFIX_MIN] letters also match at the start of a longer word. Shorter ones ("ola", "vi") still need
      * the whole word, so a person's address such as "vikram@okaxis" is not taken for a merchant.
      */
     private val VPA_PATTERNS: List<Pair<Category, Regex>> = KEYWORDS.map { (category, words) ->
-        val (prefixes, whole) = words.partition { it.length >= VPA_PREFIX_MIN }
+        val (prefixes, whole) = words.partition { it.length >= VPA_PREFIX_MIN && it !in VPA_WHOLE_WORD }
         val alternatives = prefixes.map { Regex.escape(it) } + whole.map { Regex.escape(it) + "\\b" }
         category to Regex("\\b(?:" + alternatives.joinToString("|") + ")")
     }

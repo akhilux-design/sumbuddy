@@ -41,6 +41,7 @@ enum class AppIcon(@DrawableRes val line: Int, @DrawableRes val art: Int) {
     Lock(R.drawable.ic_lock_line, R.drawable.ic_lock_3d),
     Logout(R.drawable.ic_logout_line, R.drawable.ic_logout_3d),
     Mail(R.drawable.ic_mail_line, R.drawable.ic_mail_3d),
+    Medical(R.drawable.ic_medical_line, R.drawable.ic_medical_3d),
     Message(R.drawable.ic_message_line, R.drawable.ic_message_3d),
     Phone(R.drawable.ic_phone_line, R.drawable.ic_phone_3d),
     Plane(R.drawable.ic_plane_line, R.drawable.ic_plane_3d),

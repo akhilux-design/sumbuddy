@@ -6,7 +6,9 @@ import com.expenses.app.ui.icons.AppIcon
 
 /**
  * The categories an expense can have, in the order the Choose category screen lists them
- * (design 02-everyday/06-choose-category). The names are stored in the database, so never rename one.
+ * (design 02-everyday/06-choose-category; v0.3.3 20-choose-category). The names are stored in the database and sent
+ * to the server, so never rename one. New ones go just before [OTHER], so the quick chips (the first three) stay the
+ * same and Other stays last. [MEDICAL] and [CARD_BILL] came in 0.3.3.
  *
  * @param icon the icon drawn for the category; rows and tiles use its 3D art.
  * @param label the category's name.
@@ -31,6 +33,28 @@ enum class Category(val icon: AppIcon, @StringRes val label: Int, @StringRes val
     /** Movies, events and subscriptions. */
     FUN(AppIcon.Film, R.string.category_fun, R.string.category_fun_examples),
 
+    /** Pharmacy, doctor, hospital and tests. Since 0.3.3. */
+    MEDICAL(AppIcon.Medical, R.string.category_medical, R.string.category_medical_examples),
+
+    /**
+     * A payment of a credit card bill. Not spending: what the card bought is already counted from the card's own
+     * payments, so an expense in this category is left out of the month's total, the category totals, Family and
+     * splitting, and is listed as "Not counted" ([countsAsSpending]). Since 0.3.3.
+     */
+    CARD_BILL(AppIcon.Card, R.string.category_card_bill, R.string.category_card_bill_examples),
+
     /** Anything else. The category of a payment no keyword matches. */
-    OTHER(AppIcon.Plus, R.string.category_other, R.string.category_other_examples),
+    OTHER(AppIcon.Plus, R.string.category_other, R.string.category_other_examples);
+
+    /**
+     * True when an expense in this category counts as spending: in the month's total, the category totals, Family and
+     * splitting. False only for [CARD_BILL].
+     */
+    val countsAsSpending: Boolean get() = this != CARD_BILL
+
+    /**
+     * The category a group or family expense takes for this one: a card bill payment is never split or shared, so a
+     * group expense typed or guessed as [CARD_BILL] is [OTHER]. Every other category stays.
+     */
+    val forGroups: Category get() = if (countsAsSpending) this else OTHER
 }

@@ -22,6 +22,8 @@ val activityScreenPreviews: List<PreviewEntry> = listOf(
     activityPreview(name = "groups-home-activity-money-in", state = ActivitySamples.moneyIn),
     PreviewEntry(name = "screen-month", fullScreen = true) { MonthScreen(state = MonthSamples.default) },
     PreviewEntry(name = "screen-month-empty", fullScreen = true) { MonthScreen(state = MonthSamples.empty) },
+    // v0.3.3 31: Medical, and Card bill under "Not counted in spending".
+    PreviewEntry(name = "screen-month-card-bill", fullScreen = true) { MonthScreen(state = MonthSamples.cardBill) },
 )
 
 private fun activityPreview(name: String, state: ActivityUiState): PreviewEntry =
