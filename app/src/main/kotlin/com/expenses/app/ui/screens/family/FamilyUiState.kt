@@ -231,4 +231,7 @@ sealed interface FamilyMonthEvent {
 
     /** One of the person's own rows: open Expense detail of [expenseId]. The partner's rows are not tappable. */
     data class RowTapped(val expenseId: Long) : FamilyMonthEvent
+
+    /** "Statistics" in the top bar: open Statistics on Family for the month shown (v0.3.3 03). */
+    data object OpenStatistics : FamilyMonthEvent
 }

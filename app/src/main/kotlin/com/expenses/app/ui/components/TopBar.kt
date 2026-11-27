@@ -65,6 +65,8 @@ private val TopBarActionOverhangY = 14.dp
  * the shared "Back" string resource.
  * @param actionLabel text of the action on the right, for example "Edit". Null hides the action.
  * @param onAction called when the action is tapped. Null hides the action.
+ * @param trailing something else in the Action slot on the right, in place of a text action: Statistics' Scope Picker
+ * (v0.3.3 40). It keeps its own touch area; null for none.
  */
 @Composable
 fun TopBar(
@@ -74,6 +76,7 @@ fun TopBar(
     backDescription: String = stringResource(R.string.shell_back),
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null,
+    trailing: (@Composable () -> Unit)? = null,
 ) {
     Row(
         modifier = modifier
@@ -95,6 +98,8 @@ fun TopBar(
         )
         if (actionLabel != null && onAction != null) {
             TopBarAction(label = actionLabel, onClick = onAction)
+        } else if (trailing != null) {
+            trailing()
         }
     }
 }

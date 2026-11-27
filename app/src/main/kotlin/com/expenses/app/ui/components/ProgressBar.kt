@@ -18,6 +18,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.expenses.app.ui.theme.AppTheme
 import com.expenses.app.ui.theme.LocalReducedMotion
@@ -52,9 +53,16 @@ fun ProgressBar(done: Int, total: Int, modifier: Modifier = Modifier, fillColor:
  * @param total the whole; 0 or less draws an empty track.
  * @param modifier outer modifier. The bar fills the width it is given.
  * @param fillColor the fill.
+ * @param height the bar's height: 10, or 8 in a Share Row (v0.3.3 Share Row).
  */
 @Composable
-fun ProgressBar(done: Long, total: Long, modifier: Modifier = Modifier, fillColor: Color = AppTheme.colors.brandPrimary) {
+fun ProgressBar(
+    done: Long,
+    total: Long,
+    modifier: Modifier = Modifier,
+    fillColor: Color = AppTheme.colors.brandPrimary,
+    height: Dp = ProgressHeight,
+) {
     val fraction = if (total > 0) (done.toDouble() / total).coerceIn(0.0, 1.0).toFloat() else 0f
     val shape = RoundedCornerShape(Radius.full)
     // The fill grows with motion/spring/default from where it is; it jumps when the value goes down (a new count).
@@ -66,7 +74,7 @@ fun ProgressBar(done: Long, total: Long, modifier: Modifier = Modifier, fillColo
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(ProgressHeight)
+            .height(height)
             .clip(shape)
             .background(AppTheme.colors.bgSurfaceRaised)
             .semantics { progressBarRangeInfo = ProgressBarRangeInfo(fraction, 0f..1f) }

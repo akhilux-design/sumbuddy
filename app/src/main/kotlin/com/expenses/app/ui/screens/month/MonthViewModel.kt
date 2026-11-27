@@ -99,7 +99,7 @@ class MonthViewModel(
             MonthEvent.NextMonth -> if (current < YearMonth.now(clock)) {
                 savedState[KEY_MONTH] = current.plusMonths(1).toString()
             }
-            MonthEvent.Back, is MonthEvent.ItemClicked -> Unit
+            MonthEvent.Back, is MonthEvent.ItemClicked, MonthEvent.OpenStatistics -> Unit
         }
     }
 

@@ -1,0 +1,114 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Statistics (v0.3.3 group 08: 40 to 53 and 69). Labels and headings are shown in capitals. -->
+    <string name="stats_title">Statistics</string>
+
+    <!-- The Scope Picker in the top bar and the sheet "Show statistics for" (69). -->
+    <string name="stats_scope_me">Me</string>
+    <string name="stats_scope_family">Family</string>
+    <string name="stats_scope_sheet_title">Show statistics for</string>
+    <!-- What screen readers say for the picker. %1$s is Me, Family or a group's name. -->
+    <string name="stats_scope_picker_description">Statistics for %1$s. Change</string>
+    <!-- What screen readers say for the tick on the chosen line of the sheet. -->
+    <string name="stats_scope_chosen">Chosen</string>
+
+    <!-- The range chips. -->
+    <string name="stats_preset_this_month">This month</string>
+    <string name="stats_preset_last_month">Last month</string>
+    <string name="stats_preset_last_3_months">Last 3 months</string>
+    <string name="stats_preset_this_year">This year</string>
+    <string name="stats_preset_custom">Custom</string>
+    <!-- The Custom chip once dates are chosen (50): "10 – 24 Nov". %1$s is the first day, %2$s the last. -->
+    <string name="stats_custom_range">%1$s – %2$s</string>
+
+    <!-- The toggle. -->
+    <string name="stats_view_category">Category</string>
+    <string name="stats_view_people">People</string>
+    <string name="stats_view_time">Time</string>
+
+    <!-- The two tiles. -->
+    <string name="stats_spent">Spent</string>
+    <string name="stats_family_spent">Family spent</string>
+    <string name="stats_group_spent">Group spent</string>
+    <string name="stats_a_day">A day</string>
+    <string name="stats_expenses">Expenses</string>
+
+    <!-- Category and People (40, 43 to 46, 52). -->
+    <string name="stats_by_category">By category</string>
+    <string name="stats_by_group">By group</string>
+    <string name="stats_by_account">By account</string>
+    <string name="stats_family_people">What each of you paid</string>
+    <string name="stats_group_people">Each person\'s share</string>
+    <plurals name="stats_expense_count">
+        <item quantity="one">%d expense</item>
+        <item quantity="other">%d expenses</item>
+    </plurals>
+    <!-- A share's part of the whole. %1$d is a whole percent. -->
+    <string name="stats_percent">%1$d%%</string>
+    <string name="stats_just_you">Just you</string>
+    <string name="stats_family_row">Family</string>
+    <!-- The person in People: "Arjun (you)". -->
+    <string name="stats_you">%1$s (you)</string>
+    <!-- A member's second line in a group (46): "Paid ₹26,450". -->
+    <string name="stats_paid">Paid %1$s</string>
+    <string name="stats_no_account">No account</string>
+    <string name="stats_no_account_detail">Cash and by hand</string>
+    <string name="stats_no_account_note">No account also holds what friends paid for you.</string>
+    <string name="stats_family_note">A family has no shares: an expense counts for the person who paid it.</string>
+    <string name="stats_group_note">Money paid back is not counted.</string>
+    <string name="stats_nobody_title">Nobody to compare yet</string>
+    <string name="stats_nobody_body">Add a group or set up Family to compare people.</string>
+
+    <!-- Time (42, 47). -->
+    <string name="stats_spent_each_day">Spent each day</string>
+    <string name="stats_spent_each_week">Spent each week</string>
+    <string name="stats_spent_each_month">Spent each month</string>
+    <!-- The legend under the chart. %1$s is the amount, %2$s "27 days". -->
+    <string name="stats_average_day">Average %1$s a day, over %2$s</string>
+    <plurals name="stats_days">
+        <item quantity="one">%d day</item>
+        <item quantity="other">%d days</item>
+    </plurals>
+    <string name="stats_average_week">Average %1$s a week</string>
+    <string name="stats_average_month">Average %1$s a month</string>
+    <!-- A week bar's dates: "26 Oct to 1 Nov". -->
+    <string name="stats_week_dates">%1$s to %2$s</string>
+    <!-- What screen readers say for a bar: "Sun 1 Nov, ₹6,240". -->
+    <string name="stats_bar_description">%1$s, %2$s</string>
+    <string name="stats_biggest">Biggest expenses</string>
+    <!-- A biggest expense's second line: "1 Nov · Rent and bills". -->
+    <string name="stats_biggest_subtitle">%1$s · %2$s</string>
+    <string name="stats_you_paid">You paid</string>
+    <string name="stats_someone_paid">%1$s paid</string>
+
+    <!-- Nothing in the dates (51). %1$s is the dates as "1 to 27 Nov 2026". -->
+    <string name="stats_empty_title">Nothing in these dates</string>
+    <string name="stats_empty_body_me">You have no expenses from %1$s. Try other dates.</string>
+    <string name="stats_empty_body_family">The family has no expenses from %1$s. Try other dates.</string>
+    <!-- %1$s is the group's or friend's name, %2$s the dates. -->
+    <string name="stats_empty_body_named">%1$s has no expenses from %2$s. Try other dates.</string>
+    <!-- Dates as text: "1 to 27 Nov 2026", "10 Oct to 24 Nov 2026". %1$s is the first day, %2$s the last. -->
+    <string name="stats_dates">%1$s to %2$s</string>
+
+    <!-- One category (41): "Me · 1 to 27 Nov 2026". -->
+    <string name="stats_whose_when">%1$s · %2$s</string>
+    <!-- A family or group expense in one category: "Food · Meera paid". -->
+    <string name="stats_row_paid">%1$s · %2$s</string>
+
+    <!-- Choose dates (48, 49). -->
+    <string name="stats_dates_title">Choose dates</string>
+    <string name="stats_dates_hint">The first and the last day to count, up to today.</string>
+    <string name="stats_dates_from">From</string>
+    <string name="stats_dates_to">To</string>
+    <plurals name="stats_dates_days">
+        <item quantity="one">%d day in all</item>
+        <item quantity="other">%d days in all</item>
+    </plurals>
+    <string name="stats_dates_wrong_order">The last day is before the first day.</string>
+    <string name="stats_dates_show">Show</string>
+    <string name="stats_dates_cancel">Cancel</string>
+
+    <!-- The Group page row (53). -->
+    <string name="stats_group_row_title">Statistics</string>
+    <string name="stats_group_row_body">Who spent what, and when</string>
+</resources>

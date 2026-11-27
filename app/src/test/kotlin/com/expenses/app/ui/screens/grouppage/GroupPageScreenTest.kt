@@ -8,6 +8,7 @@ import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsEqualTo
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -174,6 +175,18 @@ class GroupPageScreenTest {
         compose.onNode(hasText("Group settings") and hasText("People, name and leaving")).performClick()
 
         assertTrue(GroupPageEvent.OpenSettings in events)
+    }
+
+    @Test fun theStatisticsRowSitsJustAboveGroupSettings53() {
+        show(GroupPageSamples.page)
+
+        compose.onNodeWithText("Statistics", useUnmergedTree = true).performScrollTo()
+        val statistics = compose.onNode(hasText("Statistics") and hasText("Who spent what, and when"))
+        val settings = compose.onNode(hasText("Group settings") and hasText("People, name and leaving"))
+        assertTrue(statistics.getBoundsInRoot().bottom < settings.getBoundsInRoot().top)
+        statistics.performClick()
+
+        assertEquals(listOf<GroupPageEvent>(GroupPageEvent.OpenStatistics), events)
     }
 
     @Test fun couldNotLoadTriesAgain() {

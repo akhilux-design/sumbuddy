@@ -474,6 +474,53 @@ data class FamilyMonthView(val yearMonth: String) {
     }
 }
 
+/**
+ * Statistics (v0.3.3 group 08): spending by category, people and time for a range of days. From the "Statistics" action
+ * of Month view (Me) and Month view (Family) (Family), and the "Statistics" row of a Group page (that group). It opens
+ * on that scope and on the month it came from; the range is not remembered.
+ *
+ * @param scope whose expenses: "me", "family" or "group" (`StatsScope.of` reads it).
+ * @param groupId the group, for "group".
+ * @param yearMonth the month it came from as ISO text ("2026-11"), or null for this month; read it with [month].
+ */
+@Serializable
+data class Statistics(val scope: String = "me", val groupId: String? = null, val yearMonth: String? = null) {
+    /** The month it came from, or null. */
+    val month: YearMonth? get() = yearMonth?.let(YearMonth::parse)
+
+    /** Making the route. */
+    companion object {
+        /** Statistics for the person, on [month]. */
+        fun me(month: YearMonth): Statistics = Statistics(scope = "me", yearMonth = month.toString())
+
+        /** Statistics for the family, on [month]. */
+        fun family(month: YearMonth): Statistics = Statistics(scope = "family", yearMonth = month.toString())
+
+        /** Statistics for group [groupId], on this month. */
+        fun group(groupId: String): Statistics = Statistics(scope = "group", groupId = groupId)
+    }
+}
+
+/**
+ * One category's expenses in Statistics (v0.3.3 41), from its row there.
+ *
+ * @param scope whose expenses, as [Statistics.scope].
+ * @param groupId the group, for "group".
+ * @param from the first day as ISO text.
+ * @param to the last day as ISO text.
+ * @param category the built-in category's name (Other for one of the person's own).
+ * @param customId the person's own category's id, or null.
+ */
+@Serializable
+data class StatisticsCategory(
+    val scope: String,
+    val groupId: String?,
+    val from: String,
+    val to: String,
+    val category: String,
+    val customId: Long? = null,
+)
+
 /** The route of each main tab. */
 val MainTab.route: Any
     get() = when (this) {

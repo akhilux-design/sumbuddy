@@ -222,6 +222,16 @@ data class SplitLabel(
 )
 
 /**
+ * A group or a split with one friend that Statistics can show ([GroupsRepository.observeStatsGroups]).
+ *
+ * @param id the group.
+ * @param name its name; for a direct split, the friend's name.
+ * @param direct true for a split with one friend.
+ * @param avatar the colour behind its initial: the group's, or the friend's for a direct split.
+ */
+data class StatsGroup(val id: String, val name: String, val direct: Boolean, val avatar: AvatarColor)
+
+/**
  * Someone the person already splits with (New group, Choose people).
  *
  * @param key the same key as [FriendBalance.key].

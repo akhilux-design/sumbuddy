@@ -128,6 +128,25 @@ data class FamilyMonth(
     val categories: List<CategoryTotal> = topCategories,
 )
 
+/**
+ * The family's expenses of a range of days ([FamilyRepository.observeRange], Statistics on Family): every family
+ * expense that is not deleted, at its full amount, waiting changes of this phone included.
+ *
+ * @param info the family.
+ * @param people the person first, then the partner on the app, then anyone else who paid one of [expenses] (a former
+ * partner whose rows are not deleted yet), so what they paid adds up to the total.
+ * @param expenses every expense of the range, newest first, each with who paid it.
+ */
+data class FamilyRange(val info: FamilyInfo, val people: List<FamilyMember>, val expenses: List<FamilyRangeRow>)
+
+/**
+ * One family expense of a [FamilyRange].
+ *
+ * @param row the expense as the family month shows it.
+ * @param paidByMemberId the member who paid it.
+ */
+data class FamilyRangeRow(val row: FamilyRow, val paidByMemberId: String)
+
 /** The outcome of a family action that needs the server at once (Set up Family, Invite partner, Send link again). */
 sealed interface FamilyResult<out T> {
     /** Done: [value] is the family id ([FamilyRepository.create]) or the link ([FamilyRepository.inviteLink]). */

@@ -58,8 +58,13 @@ fun FamilyMonthScreen(state: FamilyMonthUiState, modifier: Modifier = Modifier, 
             .background(AppTheme.colors.bgCanvas)
             .safeDrawingPadding(),
     ) {
-        // The design's "Statistics" action on the right comes with the Statistics screen (0.3.3 item 9).
-        TopBar(title = stringResource(R.string.family_month_title), onBack = { onEvent(FamilyMonthEvent.Back) })
+        // "Statistics" at the right opens Statistics on Family for this month; none for a month with nothing (v0.3.3 05).
+        TopBar(
+            title = stringResource(R.string.family_month_title),
+            onBack = { onEvent(FamilyMonthEvent.Back) },
+            actionLabel = stringResource(R.string.stats_title).takeIf { state.days.isNotEmpty() },
+            onAction = { onEvent(FamilyMonthEvent.OpenStatistics) },
+        )
         val reduced = LocalReducedMotion.current
         val axis = with(LocalDensity.current) { Motion.AxisDistance.roundToPx() }
         AnimatedContent(

@@ -21,6 +21,7 @@ import com.expenses.app.ui.nav.FamilySettings
 import com.expenses.app.ui.nav.SetUpFamily
 import com.expenses.app.ui.nav.SignIn
 import com.expenses.app.ui.nav.SignInGate
+import com.expenses.app.ui.nav.Statistics
 import com.expenses.app.ui.nav.isCurrent
 import com.expenses.app.ui.nav.leave
 import com.expenses.app.ui.nav.openFamilyMonth
@@ -148,6 +149,9 @@ private fun FamilyMonthRoute(navController: NavController, entry: NavBackStackEn
                     FamilyMonthEvent.Back -> navController.leave(entry)
                     is FamilyMonthEvent.RowTapped -> once {
                         navController.navigate(ExpenseDetail(event.expenseId)) { launchSingleTop = true }
+                    }
+                    FamilyMonthEvent.OpenStatistics -> once {
+                        navController.navigate(Statistics.family(shown.month.month)) { launchSingleTop = true }
                     }
                     FamilyMonthEvent.PreviousMonth, FamilyMonthEvent.NextMonth -> viewModel.onEvent(event)
                 }

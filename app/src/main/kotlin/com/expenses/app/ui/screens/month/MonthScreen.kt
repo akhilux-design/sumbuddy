@@ -50,7 +50,8 @@ import com.expenses.app.ui.theme.AppTheme
 import com.expenses.app.ui.theme.Space
 
 /**
- * Month view (v0.3.3 00 to 04, 07): the top bar "Your month", then the month card (round Previous and Next around the
+ * Month view (v0.3.3 00 to 04, 07): the top bar "Your month" with "Statistics" at its right (not for a month with nothing
+ * in it), then the month card (round Previous and Next around the
  * month's name and its hint, what was spent and how many expenses), the spending per category with each one's share,
  * card bill payments apart as not counted (v0.3.3 31), then the month's payments by day. The card scrolls with the list;
  * the month before's total is not shown (Previous shows that month). Draws the whole screen, keeping clear of the system
@@ -72,8 +73,13 @@ fun MonthScreen(
             .background(AppTheme.colors.bgCanvas)
             .safeDrawingPadding(),
     ) {
-        // The design's "Statistics" action on the right comes with the Statistics screen (0.3.3 item 9).
-        TopBar(title = stringResource(R.string.month_title), onBack = { onEvent(MonthEvent.Back) })
+        // "Statistics" at the right opens Statistics on this month; a month with nothing in it has none (v0.3.3 04).
+        TopBar(
+            title = stringResource(R.string.month_title),
+            onBack = { onEvent(MonthEvent.Back) },
+            actionLabel = stringResource(R.string.stats_title).takeIf { state.days.isNotEmpty() },
+            onAction = { onEvent(MonthEvent.OpenStatistics) },
+        )
         // Previous and Next: the new month (its card and list) slides in 30 dp from the side it comes from as it fades in, the old one
         // slides away the other way as it fades out (motion/spring/screen, fade-through).
         val reduced = LocalReducedMotion.current

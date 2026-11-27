@@ -173,7 +173,9 @@ class GroupPageViewModel(
                 local.update { it.copy(undone = emptyList()) }
                 saveUndone()
             }
-            GroupPageEvent.Back, GroupPageEvent.Add, GroupPageEvent.OpenSettings, is GroupPageEvent.Settle -> Unit
+            GroupPageEvent.Back, GroupPageEvent.Add, GroupPageEvent.OpenSettings, GroupPageEvent.OpenStatistics,
+            is GroupPageEvent.Settle,
+            -> Unit
         }
     }
 

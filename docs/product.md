@@ -246,6 +246,31 @@ Design: `design/spec/v0.3.3` (`32`, `33`, `34`, component Theme Button), lane 06
   Android 12 the launch screen follows the phone. Notifications are drawn by the phone in its own theme.
 - The choice stays on the phone; nothing is sent.
 
+## Statistics (decided 2026-11-27, 0.3.3)
+
+Design: `design/spec/v0.3.3` group 08 (`40` to `53`, `69`; components Scope Picker, Segmented Toggle (three), Share Row,
+Bar Chart), lane 08 of `design/spec/v0.3.3/flow.md`.
+
+- **Free, for everyone, on the phone only.** Every figure comes from data already on the phone; nothing new is sent
+  and the server and the friends' page show no statistics. Plus is not involved.
+- **One screen.** Who: the Scope Picker in the top bar ("Me", "Family", or a group's or friend's name) opens "Show
+  statistics for" (Me, Family when there is one, each group, each friend); it is left out when Me is the only choice.
+  When: one row of chips, This month, Last month, Last 3 months, This year and Custom ("Choose dates", From and To with
+  the phone's date picker). Then Category | People | Time, the Spent and A day tiles, and the view. It opens on the
+  scope and month it came from (Month view's "Statistics", Month view (Family)'s, a Group page's Statistics row: This
+  month for the current month, Last month, or an older month's own days as Custom); the dates are not remembered.
+- **Counting.** Me is the month rule (the person's share of added rupee debits, Family in full, group shares
+  included), so This month says what Home and Month view say. Family counts full amounts for whoever paid. A group
+  counts full amounts with each member's stored share and "Paid ₹X"; money paid back (settlements) is never counted.
+  Card bill payments are not spending anywhere. The person's own categories are their own rows for Me and Other for
+  Family and groups. In Me, People is By group (Just you, Family, each group) and By account ("No account" for cash,
+  by hand and what friends paid).
+- **Figures.** Bars by day up to 31 days, by Monday-to-Sunday week up to about 4 months, by month beyond; This month and
+  This year cover the whole month or year (days still to come are empty bars), Last 3 months ends today. "A day"
+  divides by the days from the later of the range's start and the tracking start (Me only) to the earlier of its end and
+  today. Percentages use largest remainder, so they add up to 100. Every bar has its amount in words for screen
+  readers, and the chosen one is labelled.
+
 ## Distribution and privacy (2026-11-20)
 
 - SumBuddy is not on Google Play. It is open source (GPL-3.0-or-later) and ships as a signed APK on GitHub Releases

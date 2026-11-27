@@ -35,6 +35,7 @@ import com.expenses.app.ui.nav.RemindOnWhatsApp
 import com.expenses.app.ui.nav.SettleUp
 import com.expenses.app.ui.nav.SignIn
 import com.expenses.app.ui.nav.SplitPayment
+import com.expenses.app.ui.nav.Statistics
 import com.expenses.app.ui.nav.isCurrent
 import com.expenses.app.ui.nav.leave
 import com.expenses.app.ui.nav.openFamilyMonth
@@ -99,6 +100,7 @@ private fun GroupPageRoute(navController: NavController, entry: NavBackStackEntr
                 GroupPageEvent.Back -> navController.leave(entry)
                 GroupPageEvent.Add -> once { navController.navigate(AddExpense(groupId)) { launchSingleTop = true } }
                 GroupPageEvent.OpenSettings -> once { navController.navigate(GroupSettings(groupId)) { launchSingleTop = true } }
+                GroupPageEvent.OpenStatistics -> once { navController.navigate(Statistics.group(groupId)) { launchSingleTop = true } }
                 is GroupPageEvent.Settle -> once { navController.navigate(event.target.route(groupId)) { launchSingleTop = true } }
                 else -> viewModel.onEvent(event)
             }

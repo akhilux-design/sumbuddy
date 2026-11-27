@@ -277,6 +277,30 @@ class GroupsRepository(
         )
     }.distinctUntilChanged()
 
+    /**
+     * Every named group, then every split with one friend, on this phone, for Statistics' "Show statistics for" (v0.3.3
+     * 69): oldest first within each, with the name the Group page shows (a friend's name for a direct split) and the
+     * colour behind its initial (the group's, or the friend's as on Groups). A family is never listed.
+     */
+    fun observeStatsGroups(): Flow<List<StatsGroup>> = snapshot.map { data ->
+        val named = data.splitGroups.filter { it.kind == GroupKind.GROUP }
+        val direct = data.splitGroups.filter { it.kind == GroupKind.DIRECT }
+        (named + direct).map { group ->
+            val members = data.membersByGroup[group.id].orEmpty()
+            val friend = members.firstOrNull { it.id != group.myMemberId }
+            StatsGroup(
+                id = group.id,
+                name = displayName(group, members),
+                direct = group.kind == GroupKind.DIRECT,
+                avatar = if (group.kind == GroupKind.DIRECT && friend != null) {
+                    data.avatars.ofPerson(personKeyOf(friend))
+                } else {
+                    data.avatars.ofGroup(group.id)
+                },
+            )
+        }
+    }.distinctUntilChanged()
+
     /** Whether group [id]'s data is complete (02/21-23). */
     fun observeLoad(id: String): Flow<LoadState> =
         combine(groups.observeGroup(id), extras.observeImportedGroupIds()) { group, imported ->

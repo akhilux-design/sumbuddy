@@ -20,6 +20,7 @@ import com.expenses.app.ui.screens.settle.settleDestinations
 import com.expenses.app.ui.screens.signin.signInDestinations
 import com.expenses.app.ui.screens.split.splitDestinations
 import com.expenses.app.ui.screens.splitwise.splitwiseDestinations
+import com.expenses.app.ui.screens.stats.statsDestinations
 import com.expenses.app.ui.screens.you.youDestinations
 
 /**
@@ -90,5 +91,6 @@ private fun AppNavGraph(
         familyDestinations(navController)
         cardBillDestinations(navController)
         categoryDestinations(navController)
+        statsDestinations(navController)
     }
 }

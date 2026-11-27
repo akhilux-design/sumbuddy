@@ -284,6 +284,9 @@ sealed interface GroupPageEvent {
     /** The "Group settings" row at the end of the body. */
     data object OpenSettings : GroupPageEvent
 
+    /** The Statistics row: open Statistics on this group (v0.3.3 53). */
+    data object OpenStatistics : GroupPageEvent
+
     /**
      * The person left the page for another screen of the app: Back, a screen opened from it, another tab. Not sent for
      * a theme change, a rotation, the screen going off or another app in front, where the page is still the screen the

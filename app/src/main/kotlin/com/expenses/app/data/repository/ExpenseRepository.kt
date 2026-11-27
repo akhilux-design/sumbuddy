@@ -20,6 +20,7 @@ import com.expenses.parser.Duplicates
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
+import java.time.LocalDate
 import java.time.YearMonth
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -60,6 +61,23 @@ class ExpenseRepository(
         val (from, to) = bounds(month)
         return expenses.observeAdded(from, to)
     }
+
+    /**
+     * Every ADDED expense from [from] to [to], both days included (days in the time zone of the clock), debits and
+     * credits, newest first: what Statistics counts with the month rule (v0.3.3 item 9). A month read here gives the
+     * same rows as [observeMonth].
+     */
+    fun observeAddedBetween(from: LocalDate, to: LocalDate): Flow<List<ExpenseWithAccount>> {
+        val (start, end) = bounds(from, to)
+        return expenses.observeAdded(start, end)
+    }
+
+    /**
+     * The day (in the time zone of the clock) of the earliest ADDED expense, or null when nothing was added: the first
+     * day Statistics' Choose dates offers, with the tracking start.
+     */
+    fun observeFirstAddedDay(): Flow<LocalDate?> =
+        expenses.observeFirstAddedAt().map { first -> first?.atZone(clock.zone)?.toLocalDate() }
 
     /**
      * The month (in the time zone of the clock) of the earliest ADDED expense, or null when nothing was added: with the
@@ -430,9 +448,12 @@ class ExpenseRepository(
             0
         }
 
-    private fun bounds(month: YearMonth): Pair<Instant, Instant> {
+    private fun bounds(month: YearMonth): Pair<Instant, Instant> = bounds(month.atDay(1), month.atEndOfMonth())
+
+    /** From the start of [from] to the start of the day after [to], in the time zone of the clock: one rule for months and ranges. */
+    private fun bounds(from: LocalDate, to: LocalDate): Pair<Instant, Instant> {
         val zone = clock.zone
-        return month.atDay(1).atStartOfDay(zone).toInstant() to month.plusMonths(1).atDay(1).atStartOfDay(zone).toInstant()
+        return from.atStartOfDay(zone).toInstant() to to.plusDays(1).atStartOfDay(zone).toInstant()
     }
 
     private companion object {

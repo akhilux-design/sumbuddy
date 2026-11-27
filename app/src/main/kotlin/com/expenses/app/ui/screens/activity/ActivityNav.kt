@@ -14,6 +14,7 @@ import com.expenses.app.ui.nav.AddExpense
 import com.expenses.app.ui.nav.ExpenseDetail
 import com.expenses.app.ui.nav.MonthView
 import com.expenses.app.ui.nav.NeedsReview
+import com.expenses.app.ui.nav.Statistics
 import com.expenses.app.ui.nav.leave
 import com.expenses.app.ui.nav.mainTab
 import com.expenses.app.ui.nav.rememberNavigateOnce
@@ -45,6 +46,7 @@ fun NavGraphBuilder.activityDestinations(navController: NavController) {
         MonthRoute(
             onBack = { navController.leave(entry) },
             onOpenExpense = { id -> once { navController.navigate(ExpenseDetail(id)) { launchSingleTop = true } } },
+            onOpenStatistics = { month -> once { navController.navigate(Statistics.me(month)) { launchSingleTop = true } } },
         )
     }
     composable<NeedsReview> { entry ->

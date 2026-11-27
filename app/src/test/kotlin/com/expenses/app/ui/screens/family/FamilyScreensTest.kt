@@ -395,15 +395,21 @@ class FamilyScreensTest {
             exists("BigBasket", "Groceries · Meera paid", "Swiggy", "Food · You paid")
             described("Family spent")
             described("Today")
-            // 0.3.3: no Last month tile (Previous shows that month) and no family name or month in the top bar.
-            absent("LAST MONTH", "₹38,100", "Home ·", "Statistics")
+            // 0.3.3: no Last month tile (Previous shows that month) and no family name or month in the top bar, which
+            // has "Statistics" at its right (03).
+            absent("LAST MONTH", "₹38,100", "Home ·")
+            exists("Statistics")
             notDescribed("Last month")
         }
         compose.onNodeWithContentDescription("Next month").assertIsNotEnabled()
         compose.onNode(hasText("BigBasket") and hasClickAction()).assertDoesNotExist()
         compose.onNode(hasText("Swiggy") and hasClickAction()).assertHasClickAction().performClick()
         compose.onNodeWithContentDescription("Previous month").assertIsEnabled().performClick()
-        assertEquals(listOf<Any>(FamilyMonthEvent.RowTapped(7), FamilyMonthEvent.PreviousMonth), events)
+        compose.onNode(hasText("Statistics") and hasClickAction()).performClick()
+        assertEquals(
+            listOf<Any>(FamilyMonthEvent.RowTapped(7), FamilyMonthEvent.PreviousMonth, FamilyMonthEvent.OpenStatistics),
+            events,
+        )
     }
 
     @Test fun monthViewFamilyNothingYet05() {

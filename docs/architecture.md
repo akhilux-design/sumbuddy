@@ -463,6 +463,7 @@ registers its destinations from one file via an extension on `NavGraphBuilder` t
 | `ui/screens/family/FamilyNav.kt` | `familyDestinations(navController)` | `SetUpFamily` and `FamilySettings(sendLink: Boolean = false)` (signed in only, through `SignInGate` with `SignIn(forFamily = true)`), `FamilyMonthView(yearMonth: String)` (docs/family.md 8.3) |
 | `ui/screens/cardbill/CardBillNav.kt` | `cardBillDestinations(navController)` | `CardBillView(billId: Long, remind: Boolean = false)` (docs/card-bills.md 2.5; from Home's CARD BILLS rows and the card bill reminder) |
 | `ui/screens/category/CategoryNav.kt` | `categoryDestinations(navController)` | `Categories` (from You > More), `NewCategory(pick: Boolean = false)` (from Categories, and from Choose category with `pick`: the new id goes back under `NEW_CATEGORY_KEY` and is picked), `EditCategory(categoryId: Long)` |
+| `ui/screens/stats/StatsNav.kt` | `statsDestinations(navController)` | `Statistics(scope: String = "me", groupId: String? = null, yearMonth: String? = null)` (v0.3.3 group 08; `Statistics.me(month)` from Month view's "Statistics", `Statistics.family(month)` from Month view (Family)'s, `Statistics.group(groupId)` from a Group page's Statistics row), `StatisticsCategory(scope, groupId, from, to, category, customId)` (one category's expenses, 41) |
 
 The four tabs sit in graph `MainGraph` (start `Home`). Register a tab with
 `mainTab<Route>(MainTab.X, navController) { padding -> XRoute(contentPadding = padding) }`: it draws `MainScaffold`
@@ -609,6 +610,14 @@ In `ui/screens/family/` unless named otherwise; each is a stateless screen with 
   tile was removed in 0.3.3), By person, By category, every family expense by day; months move as Month view's do.
   Previous stops at the India month of the family's first expense (`FamilyRepository.observeFirstMonth`), Next at the
   current month; at either end the button is a flat ring.
+- **Statistics** (`ui/screens/stats`, v0.3.3 group 08; `docs/product.md` "Statistics"): `StatsViewModel` keeps whose
+  (`StatsScope`: Me, Family, a group), the days (`StatsRange` with its `StatsPreset`) and the view (`StatsView`) in saved
+  state and reads, per scope, `ExpenseRepository.observeAddedBetween(from, to)` (the month rule cut at India midnight;
+  a month read so gives Month view's rows), `FamilyRepository.observeRange(from, to)` (full amounts, who paid) or
+  `GroupsRepository.observeGroup(id)` (stored shares; settlements are never read), and
+  `GroupsRepository.observeStatsGroups()` for "Show statistics for". `StatsBuilder` turns the rows into the figures
+  and `StatsMath` holds the arithmetic (bars by day, week or month, largest-remainder percentages, "A day"), both
+  plain Kotlin covered by JVM tests. Charts are Compose (`BarChart`, `ShareRow`), no chart library.
 - **You**: the FAMILY row (`YouFamily`): Set up Family without a family, Family settings with one. **Sign in**
   `forFamily` (08). **Add to expenses**: "Swiggy is always Food · Family" when Family is chosen (25). **Expense
   detail**: the family delete body when the row is shared (`ExpenseDetails.inFamilyMonth`, 26).

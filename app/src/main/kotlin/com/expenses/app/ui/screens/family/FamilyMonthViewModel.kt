@@ -78,7 +78,7 @@ class FamilyMonthViewModel(
                 if (current > first) savedState[KEY_MONTH] = current.minusMonths(1).toString()
             }
             FamilyMonthEvent.NextMonth -> if (current < YearMonth.now(clock)) savedState[KEY_MONTH] = current.plusMonths(1).toString()
-            FamilyMonthEvent.Back, is FamilyMonthEvent.RowTapped -> Unit
+            FamilyMonthEvent.Back, is FamilyMonthEvent.RowTapped, FamilyMonthEvent.OpenStatistics -> Unit
         }
     }
 

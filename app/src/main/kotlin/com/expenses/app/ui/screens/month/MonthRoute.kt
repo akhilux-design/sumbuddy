@@ -8,6 +8,7 @@ import androidx.navigation.toRoute
 import com.expenses.app.di.appViewModel
 import com.expenses.app.ui.nav.MonthView
 import com.expenses.app.ui.screens.activity.ActivityItemId
+import java.time.YearMonth
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
@@ -16,9 +17,10 @@ import kotlinx.coroutines.flow.map
  *
  * @param onBack leaves the screen.
  * @param onOpenExpense opens Expense detail for the expense with this id.
+ * @param onOpenStatistics opens Statistics for the person on this month.
  */
 @Composable
-fun MonthRoute(onBack: () -> Unit, onOpenExpense: (Long) -> Unit) {
+fun MonthRoute(onBack: () -> Unit, onOpenExpense: (Long) -> Unit, onOpenStatistics: (YearMonth) -> Unit) {
     val viewModel = appViewModel { app ->
         val handle = createSavedStateHandle()
         MonthViewModel(
@@ -40,6 +42,7 @@ fun MonthRoute(onBack: () -> Unit, onOpenExpense: (Long) -> Unit) {
                     is MonthEvent.ItemClicked -> {
                         (event.id as? ActivityItemId.Expense)?.let { onOpenExpense(it.expenseId) }
                     }
+                    MonthEvent.OpenStatistics -> onOpenStatistics(shown.month)
                     MonthEvent.PreviousMonth, MonthEvent.NextMonth -> viewModel.onEvent(event)
                 }
             },

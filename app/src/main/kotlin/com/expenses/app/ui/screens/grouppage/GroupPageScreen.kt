@@ -180,6 +180,13 @@ private fun ShownPage(state: GroupPageUiState.Shown, onEvent: (GroupPageEvent) -
                 }
             }
         }
+        // Just above Group settings (v0.3.3 53): Statistics on this group or friend.
+        SettingRow(
+            title = stringResource(R.string.stats_group_row_title),
+            subtitle = stringResource(R.string.stats_group_row_body),
+            icon = AppIcon.Chart,
+            onClick = { onEvent(GroupPageEvent.OpenStatistics) },
+        )
         SettingRow(
             title = stringResource(R.string.grouppage_settings_title),
             subtitle = stringResource(if (state.isDirect) R.string.grouppage_settings_row_body_direct else R.string.grouppage_settings_row_body),

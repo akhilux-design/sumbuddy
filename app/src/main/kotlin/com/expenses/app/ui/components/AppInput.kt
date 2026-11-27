@@ -1,6 +1,7 @@
 package com.expenses.app.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -37,6 +38,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -78,6 +80,9 @@ private val AppInputActiveStroke = 2.dp
 
 /** Size of the alert mark drawn in an error field that has no message. */
 private val AppInputAlertSize = 20.dp
+
+/** The line icon at the end of an [AppInputButton] (the calendar on Choose dates, 24 as drawn). */
+private val AppInputIconSize = 24.dp
 
 /** How see-through the brand colour is behind selected text. */
 private const val AppInputSelectionAlpha = 0.4f
@@ -218,6 +223,7 @@ private fun AppInputField(
     showAlert: Boolean,
     singleLine: Boolean,
     innerTextField: @Composable () -> Unit,
+    trailingIcon: AppIcon? = null,
 ) {
     val shape = RoundedCornerShape(Radius.md)
     // The width is part of the layout and changes at once; the colour changes over 150 ms (focus and error).
@@ -264,6 +270,67 @@ private fun AppInputField(
         }
         if (showAlert) {
             LineIcon(icon = AppIcon.Alert, size = AppInputAlertSize, tint = AppTheme.colors.statusNegative)
+        }
+        if (trailingIcon != null) {
+            LineIcon(icon = trailingIcon, size = AppInputIconSize, tint = AppTheme.colors.textPrimary)
+        }
+    }
+}
+
+/**
+ * A field that is tapped, not typed in, with the [AppInput] look: the label above, the value in the outlined field
+ * with a line icon at its end (Statistics' From and To, v0.3.3 48: the calendar), and the message under it in the
+ * [AppInputState.Error] state. A tap calls [onClick] (the phone's date picker); screen readers read it as a button with
+ * its label and value.
+ *
+ * @param value what the field shows ("10 Nov 2026").
+ * @param label the name of the field ("From").
+ * @param icon the line icon at the end of the field.
+ * @param onClick called when the field is tapped.
+ * @param modifier outer modifier, applied to the whole component.
+ * @param helper the message under the field in the error state ("The last day is before the first day.").
+ * @param state [AppInputState.Default] or [AppInputState.Error].
+ */
+@Composable
+fun AppInputButton(
+    value: String,
+    label: String,
+    icon: AppIcon,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    helper: String = "",
+    state: AppInputState = AppInputState.Default,
+) {
+    val colors = AppTheme.colors
+    val isError = state == AppInputState.Error
+    val errorMessage = helper.takeIf { isError && it.isNotEmpty() }
+    var lastMessage by remember { mutableStateOf(errorMessage.orEmpty()) }
+    if (errorMessage != null) lastMessage = errorMessage
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(Radius.md))
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics(mergeDescendants = true) { if (isError) error(errorMessage ?: label) },
+        verticalArrangement = Arrangement.spacedBy(Space.s8),
+    ) {
+        AppText(text = label, style = AppTheme.type.caption, color = colors.textSecondary)
+        AppInputField(
+            look = state,
+            placeholder = null,
+            showAlert = false,
+            singleLine = true,
+            innerTextField = { AppText(text = value, style = AppTheme.type.bodyL, color = colors.textPrimary, maxLines = 1) },
+            trailingIcon = icon,
+        )
+        Reveal(visible = errorMessage != null) {
+            AppText(
+                text = lastMessage,
+                style = AppTheme.type.caption,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .semantics { liveRegion = LiveRegionMode.Polite },
+                color = colors.statusNegative,
+            )
         }
     }
 }

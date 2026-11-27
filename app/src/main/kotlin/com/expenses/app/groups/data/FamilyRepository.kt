@@ -86,6 +86,32 @@ class FamilyRepository(
     }.distinctUntilChanged()
 
     /**
+     * The family's expenses from [from] to [to], both India days included, for Statistics (v0.3.3 item 9), or null when
+     * there is no family on this phone. See [FamilyRange].
+     */
+    fun observeRange(from: LocalDate, to: LocalDate): Flow<FamilyRange?> =
+        groups.observeFamilyGroup().distinctUntilChanged().flatMapLatest { family ->
+            if (family == null) {
+                flowOf(null)
+            } else {
+                combine(
+                    groups.observeFamilyExpenses(family.id, from, to.plusDays(1)),
+                    groups.observeMembersOf(family.id),
+                    expenses.observeFamilyLinks(),
+                    avatarColors(),
+                ) { rows, members, links, colors -> rangeOf(family, rows, members, links, colors) }
+            }
+        }.distinctUntilChanged()
+
+    /**
+     * The India day of the family's earliest expense that is not deleted, or null when there is no family or it has no
+     * expense yet: the first day Statistics' Choose dates offers for Family.
+     */
+    fun observeFirstDay(): Flow<LocalDate?> = groups.observeFamilyGroup().distinctUntilChanged().flatMapLatest { family ->
+        if (family == null) flowOf(null) else groups.observeFirstExpenseOn(family.id)
+    }.distinctUntilChanged()
+
+    /**
      * The month (an India month, as [observeMonth]'s) of the family's earliest expense that is not deleted, or null
      * when there is no family or it has no expense yet: Month view (Family)'s Previous stops there.
      */
@@ -369,6 +395,49 @@ class FamilyRepository(
             load = info.load,
             expenses = all,
             categories = categories,
+        )
+    }
+
+    /**
+     * The family's expenses of a range from [rows] ([observeRange] reads the range alone): each at its full amount with
+     * who paid it, and every person who paid one or is in the family (the person first, then the partner, then anyone
+     * else who paid, a former partner whose rows are not deleted yet), so the people add up to the total.
+     */
+    private fun rangeOf(
+        family: GroupEntity,
+        rows: List<GroupExpenseEntity>,
+        stored: List<StoredMember>,
+        links: List<FamilyLink>,
+        colors: AvatarColors,
+    ): FamilyRange {
+        val info = infoOf(family, stored, colors)
+        val names = stored.map { it.member.name }
+        val byId = stored.associate { it.member.id to it.member }
+        val personal = links.associate { it.familyExpenseId to it.id }
+        val listed = listOfNotNull(info.me, info.partner)
+        val others = rows.map { it.paidByMemberId }.distinct().filter { id -> listed.none { it.memberId == id } }.map { id ->
+            val name = byId[id]?.name.orEmpty()
+            FamilyMember(id, name, shortName(name, names), colors.ofMember(id))
+        }
+        return FamilyRange(
+            info = info,
+            people = listed + others,
+            expenses = rows.map { row ->
+                val mine = row.paidByMemberId == family.myMemberId
+                FamilyRangeRow(
+                    row = FamilyRow(
+                        groupExpenseId = row.id,
+                        title = row.description,
+                        category = row.category,
+                        amountMinor = row.amountMinor,
+                        paidByMe = mine,
+                        paidByName = byId[row.paidByMemberId]?.name?.let { shortName(it, names) }.orEmpty(),
+                        occurredOn = row.occurredOn,
+                        personalExpenseId = if (mine) personal[row.id] else null,
+                    ),
+                    paidByMemberId = row.paidByMemberId,
+                )
+            },
         )
     }
 

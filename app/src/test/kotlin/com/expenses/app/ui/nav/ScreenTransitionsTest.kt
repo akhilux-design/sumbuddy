@@ -64,6 +64,8 @@ class ScreenTransitionsTest {
         Categories::class to Push,
         NewCategory::class to Push,
         EditCategory::class to Push,
+        Statistics::class to Push,
+        StatisticsCategory::class to Push,
     )
 
     @Test fun everyRouteMapsToItsKind() {

@@ -16,6 +16,7 @@ import java.util.Calendar
  * @param latest the last day that can be picked, usually today.
  * @param onPicked called with the day the person picked.
  * @param onDismiss called when the picker closes, after [onPicked] or without a pick.
+ * @param earliest the first day that can be picked (Statistics' Choose dates: the first expense), or null for none.
  */
 @Composable
 internal fun SystemDatePicker(
@@ -23,11 +24,12 @@ internal fun SystemDatePicker(
     latest: LocalDate,
     onPicked: (LocalDate) -> Unit,
     onDismiss: () -> Unit,
+    earliest: LocalDate? = null,
 ) {
     val context = LocalContext.current
     val picked by rememberUpdatedState(onPicked)
     val dismissed by rememberUpdatedState(onDismiss)
-    DisposableEffect(context, initial, latest) {
+    DisposableEffect(context, initial, latest, earliest) {
         // The picker counts months from 0.
         val dialog = DatePickerDialog(
             context,
@@ -41,6 +43,14 @@ internal fun SystemDatePicker(
             clear()
             set(latest.year, latest.monthValue - 1, latest.dayOfMonth, LAST_HOUR, LAST_MINUTE, LAST_SECOND)
             timeInMillis
+        }
+        // The first moment of [earliest], in the phone's own calendar as above; never after [latest].
+        if (earliest != null && earliest <= latest) {
+            dialog.datePicker.minDate = Calendar.getInstance().run {
+                clear()
+                set(earliest.year, earliest.monthValue - 1, earliest.dayOfMonth, 0, 0, 0)
+                timeInMillis
+            }
         }
         dialog.setOnDismissListener { dismissed() }
         dialog.show()

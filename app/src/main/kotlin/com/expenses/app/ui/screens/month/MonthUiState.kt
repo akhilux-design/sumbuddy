@@ -76,4 +76,7 @@ sealed interface MonthEvent {
      * @param id what the row stands for.
      */
     data class ItemClicked(val id: ActivityItemId) : MonthEvent
+
+    /** "Statistics" in the top bar: open Statistics for the person on the month shown (v0.3.3 00). */
+    data object OpenStatistics : MonthEvent
 }

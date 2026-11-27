@@ -82,8 +82,9 @@ class MonthScreenTest {
         inBothThemes {
             exists("Your month", "November 2026", "This month", "SPENT", "₹18,240", "42 expenses", "BY CATEGORY", "Rent and bills", "44%")
             exists("TODAY", "Swiggy", "Blinkit")
-            // No last month's total, and no month in the top bar; Statistics comes with its own screen.
-            absent("Last month", "₹21,900", "Statistics", "Previous month", "Next month")
+            // No last month's total, and no month in the top bar; "Statistics" at its right (v0.3.3 00).
+            absent("Last month", "₹21,900", "Previous month", "Next month")
+            exists("Statistics")
             compose.onAllNodesWithContentDescription("Last month", useUnmergedTree = true).assertCountEquals(0)
             compose.onNode(hasContentDescription("Spent")).assertExists()
         }
@@ -91,7 +92,8 @@ class MonthScreenTest {
         next().assertIsNotEnabled()
         next().performClick()
         previous().assertIsEnabled().performClick()
-        assertEquals(listOf<MonthEvent>(MonthEvent.PreviousMonth), events)
+        compose.onNodeWithText("Statistics", useUnmergedTree = true).performClick()
+        assertEquals(listOf(MonthEvent.PreviousMonth, MonthEvent.OpenStatistics), events)
     }
 
     @Test fun anEarlierMonthCanGoBothWays01() {
