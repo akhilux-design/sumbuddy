@@ -9,13 +9,15 @@ import java.time.YearMonth
 
 /**
  * Everything the Activity tab shows: the two numbers for the month at the top and, under them, either the list of
- * payments grouped by day or the empty state.
+ * payments grouped by day or the empty state. While the person searches, the Search field takes the numbers' place.
  *
  * @param month the month the numbers are for; the tiles read "Spent in Nov".
  * @param spentPaise what the user spent this month, in paise. Only the user's own share of a split counts.
  * @param fromSplitsPaise the part of [spentPaise] that came from split payments, in paise: the person's share of the
  * month's payments linked to a group expense.
- * @param content the list of payments, or [ActivityContent.Empty] when there is nothing to list yet.
+ * @param content the list of payments, or [ActivityContent.Empty] when there is nothing to list yet. While searching,
+ * only the payments that match both the filter and the search.
+ * @param search the Search field and what it found, or null while search is closed.
  */
 @Immutable
 data class ActivityUiState(
@@ -23,7 +25,32 @@ data class ActivityUiState(
     val spentPaise: Long,
     val fromSplitsPaise: Long,
     val content: ActivityContent,
+    val search: ActivitySearch? = null,
 )
+
+/**
+ * Search in Activity (v0.3.3 suggestion 2, 72 to 75): the field in the tiles' place and the line under the chips.
+ *
+ * @param query what is typed in the field.
+ * @param found how many payments match and what they count for the person, or null while the field is blank (every
+ * payment of the filter is listed and no line is shown).
+ */
+@Immutable
+data class ActivitySearch(
+    val query: String,
+    val found: ActivityFound? = null,
+)
+
+/**
+ * What a search found: "3 expenses match · ₹750 in all" (72).
+ *
+ * @param count how many rows match.
+ * @param countedPaise what they add up to for the person, in paise: their share of the added rupee payments that
+ * count as spending, as the month counts them. Money in, card bill payments, ignored payments and messages that
+ * could not be read add nothing. Zero leaves the total out of the line.
+ */
+@Immutable
+data class ActivityFound(val count: Int, val countedPaise: Long)
 
 /** What is shown under the month numbers. */
 @Immutable
@@ -237,4 +264,20 @@ sealed interface ActivityEvent {
      * @param id the [ActivityItem.id] of the row that was tapped.
      */
     data class ItemClicked(val id: ActivityItemId) : ActivityEvent
+
+    /** The round search button beside "+ Add" (73): the Search field takes the tiles' place. */
+    data object SearchClicked : ActivityEvent
+
+    /**
+     * The person typed in the Search field.
+     *
+     * @param query the field's new text.
+     */
+    data class SearchChanged(val query: String) : ActivityEvent
+
+    /** "Clear search" under "No payments match" (74): the field is emptied and every payment shows again. */
+    data object SearchCleared : ActivityEvent
+
+    /** Back while searching: search closes and the tiles come back. */
+    data object SearchClosed : ActivityEvent
 }

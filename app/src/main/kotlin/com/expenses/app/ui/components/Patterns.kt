@@ -9,10 +9,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -80,9 +82,17 @@ fun SectionLabel(text: String, modifier: Modifier = Modifier) {
  * @param actionLabel text of the button, for example "+ Add".
  * @param onAction called when the button is tapped.
  * @param modifier outer modifier. The header fills the width it is given.
+ * @param extraAction drawn left of the button, 8dp from it (the design's Actions frame), or null for none: the round
+ * search button on Activity (v0.3.3 73).
  */
 @Composable
-fun TabHeader(title: String, actionLabel: String, onAction: () -> Unit, modifier: Modifier = Modifier) {
+fun TabHeader(
+    title: String,
+    actionLabel: String,
+    onAction: () -> Unit,
+    modifier: Modifier = Modifier,
+    extraAction: (@Composable () -> Unit)? = null,
+) {
     val style = AppTheme.type.displayL
     Row(modifier = modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         AppText(
@@ -93,6 +103,10 @@ fun TabHeader(title: String, actionLabel: String, onAction: () -> Unit, modifier
                 .semantics { heading() },
             color = AppTheme.colors.textPrimary,
         )
+        if (extraAction != null) {
+            extraAction()
+            Spacer(Modifier.width(Space.s8))
+        }
         AppButton(label = actionLabel, onClick = onAction, style = ButtonStyle.Secondary, size = ButtonSize.Medium)
     }
 }

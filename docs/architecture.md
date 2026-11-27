@@ -560,7 +560,11 @@ Each screen is a stateless `XScreen` with an `XViewModel`, registered from its a
   `ADDED_FRIEND_KEY`, or adds the friend to a group and leaves (a group a sync removed meanwhile: it just leaves).
 - **Home** (`HomeViewModel`): "Owed to you" / "You owe" tiles while signed in and splitting with someone, in tracking
   mode only (02 manual mode draws none); "Last time you split ..." from the split rule; the offline banner while
-  signed in. **Activity** (`ActivityViewModel`): "From splits", the Splits filter and split rows.
+  signed in. **Activity** (`ActivityViewModel`): "From splits", the Splits filter and split rows; Search (0.3.3,
+  72-75: `ActivitySearchQuery` matches payee, note, category or amount, never the SMS text). The list is worked out
+  on `dispatchers.default` while the field's text goes straight to the state, so typing never waits for it (a field
+  given an older text puts the next key in the wrong place); while search is open the list reads the newest 10,000
+  payments instead of 500.
 - **Group page** (`GroupPageViewModel`, 22-25, 40-43) and **Group settings** (`GroupSettingsViewModel`, 25, 45, 46).
   The placeholders show while the group is `LOADING` (nothing pulled yet). "This month" lists oldest first, as 24 and
   42 draw it. Not saved rows (43): Try again runs `RejectedChanges.retry(id)` as one transaction (read, make again,

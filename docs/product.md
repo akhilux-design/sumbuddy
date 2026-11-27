@@ -52,6 +52,13 @@ Nothing from the SMS inbox leaves the phone. Only expense entries the user choos
   payment gets the category shown and can be changed later in Activity.
 - When none are left, **All sorted** shows how many were added (with the total) and ignored, with Done back to Home.
   Undo there reverses the last action; after Add all it puts every one of them back to waiting.
+- **Search in Activity** (0.3.3) starts from the round search button beside + Add. The Search field takes the place
+  of the two tiles; the chips stay and narrow the results. A payment is found by its payee, its note, its category
+  or its amount, never by its SMS text. A number finds the whole payment, the person's share or a split's whole bill
+  in whole rupees ("₹", "Rs", commas and paise ignored); with several words, every word must be found. The line under
+  the chips counts the matches and adds what they count for the person, as the month counts it (money in, card bill
+  payments and ignored ones add nothing; with nothing counted the total is left out). Back closes search. Search
+  reads the newest 10,000 payments.
 - Only the user's **own share** of a split counts in their month.
 - **Family** is a pooled group with no owing. A Family expense counts in the payer's month and in the family month.
 - The user chooses how far back to read SMS during onboarding: start fresh, this month, last 3 months, or from a date.

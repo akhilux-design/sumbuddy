@@ -2,10 +2,12 @@ package com.expenses.app.ui.screens.activity
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.expenses.app.data.category.Category
 import com.expenses.app.data.model.Expense
 import com.expenses.app.data.model.ExpenseScope
 import com.expenses.app.data.model.ExpenseStatus
 import com.expenses.app.data.model.ExpenseWithAccount
+import com.expenses.app.data.model.payee
 import com.expenses.app.data.model.ReviewItem
 import com.expenses.app.data.repository.ExpenseRepository
 import com.expenses.app.data.repository.ReviewRepository
@@ -17,14 +19,19 @@ import com.expenses.parser.Direction
 import java.time.Clock
 import java.time.LocalDate
 import java.time.YearMonth
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
 
@@ -37,11 +44,17 @@ import kotlinx.coroutines.flow.stateIn
  * your share of ₹450", the group's name under the amount), and the Splits filter lists exactly those rows. Ignored
  * payments are listed only under the Ignored filter.
  *
+ * Search (v0.3.3 suggestion 2) narrows the list of the chosen filter to the payments that match what is typed
+ * ([ActivitySearchQuery]: payee, note, category or amount) and says how many match and what they count for the person.
+ * While it is open the list reads up to [SEARCH_LIMIT] payments instead of [LIST_LIMIT], so older ones are found too.
+ *
  * @param expenses the expenses.
  * @param reviews the Needs review messages.
  * @param clock gives today and the time zone that decides days and the month.
  * @param splitLabels what each split payment is part of (`GroupsRepository.observeSplitLabels()`); empty when the
  * person splits nothing.
+ * @param categoryName the name of a built-in category as the person reads it ("Food"), which search matches.
+ * @param compute where the list is worked out: off the main thread, as a search reads many payments at each key.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class ActivityViewModel(
@@ -49,8 +62,16 @@ class ActivityViewModel(
     reviews: ReviewRepository,
     private val clock: Clock,
     splitLabels: Flow<Map<String, SplitLabel>> = flowOf(emptyMap()),
+    categoryName: (Category) -> String = { it.name },
+    compute: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
     private val filter = MutableStateFlow(ActivityFilter.All)
+
+    /** What is typed in the Search field, or null while search is closed. */
+    private val search = MutableStateFlow<String?>(null)
+
+    /** The built-in categories' names, read once. */
+    private val categoryNames: Map<Category, String> = Category.entries.associateWith(categoryName)
 
     /** "Now", every minute, so the month and the day labels stay right while the tab stays open. */
     private val now = minuteTicks(clock).shareIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), 1)
@@ -64,45 +85,110 @@ class ActivityViewModel(
 
     private val header = combine(now, month) { instant, numbers -> instant to numbers }
 
-    private val lists = combine(
-        expenses.observeLatest(LIST_LIMIT),
-        expenses.observeIgnored(LIST_LIMIT),
-        reviews.observeOpen(),
-        splitLabels,
-    ) { added, ignored, openReviews, labels -> Lists(added, ignored, openReviews, labels) }
+    /** How many payments the list reads: more while searching, so older ones are found too. */
+    private val limit = search.map { if (it != null) SEARCH_LIMIT else LIST_LIMIT }.distinctUntilChanged()
 
-    /** What the tab shows; null until the first read from the database. */
-    val state: StateFlow<ActivityUiState?> = combine(header, lists, filter) { (instant, numbers), shown, selected ->
+    private val lists = limit.flatMapLatest { limit ->
+        combine(
+            expenses.observeLatest(limit),
+            expenses.observeIgnored(limit),
+            reviews.observeOpen(),
+            splitLabels,
+        ) { added, ignored, openReviews, labels -> Lists(added, ignored, openReviews, labels) }
+    }
+
+    private val choices = combine(filter, search) { selected, typed -> selected to typed }
+
+    /** The tab without the Search field's text: worked out on [compute], as a search reads many payments at each key. */
+    private val shown: Flow<Shown> = combine(header, lists, choices) { (instant, numbers), read, (selected, typed) ->
+        val query = typed?.let(ActivitySearchQuery::parse)
+        val (content, found) = content(read, selected, instant.atZone(clock.zone).toLocalDate(), query)
+        Shown(numbers, content, found)
+    }.flowOn(compute)
+
+    /**
+     * What the tab shows; null until the first read from the database. The Search field's text comes straight from
+     * what was typed, not through [shown], so the field never shows an older text while the list is worked out (the
+     * matches follow a moment later).
+     */
+    val state: StateFlow<ActivityUiState?> = combine(shown, search) { tab, typed ->
         ActivityUiState(
-            month = numbers.month,
-            spentPaise = numbers.spentPaise,
-            fromSplitsPaise = numbers.fromSplitsPaise,
-            content = content(shown, selected, instant.atZone(clock.zone).toLocalDate()),
+            month = tab.numbers.month,
+            spentPaise = tab.numbers.spentPaise,
+            fromSplitsPaise = tab.numbers.fromSplitsPaise,
+            content = tab.content,
+            search = typed?.let { ActivitySearch(query = it, found = tab.found.takeIf { _ -> it.isNotBlank() }) },
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), null)
 
     /** Handles the events that change what the tab shows. Navigation events are handled by the caller. */
     fun onEvent(event: ActivityEvent) {
-        if (event is ActivityEvent.FilterSelected) filter.value = event.filter
+        when (event) {
+            is ActivityEvent.FilterSelected -> filter.value = event.filter
+            ActivityEvent.SearchClicked -> if (search.value == null) search.value = ""
+            is ActivityEvent.SearchChanged -> if (search.value != null) search.value = event.query
+            ActivityEvent.SearchCleared -> if (search.value != null) search.value = ""
+            ActivityEvent.SearchClosed -> search.value = null
+            ActivityEvent.AddClicked, ActivityEvent.AddByHandClicked, ActivityEvent.MonthClicked,
+            is ActivityEvent.ItemClicked,
+            -> Unit
+        }
     }
 
-    private fun content(lists: Lists, selected: ActivityFilter, today: LocalDate): ActivityContent {
-        if (lists.added.isEmpty() && lists.ignored.isEmpty() && lists.openReviews.isEmpty()) return ActivityContent.Empty
+    /**
+     * The list for [selected] and, when [query] is given, only its rows that match, with how many match and what they
+     * count for the person ([ActivityFound]; null without a query).
+     */
+    private fun content(
+        lists: Lists,
+        selected: ActivityFilter,
+        today: LocalDate,
+        query: ActivitySearchQuery?,
+    ): Pair<ActivityContent, ActivityFound?> {
+        if (lists.added.isEmpty() && lists.ignored.isEmpty() && lists.openReviews.isEmpty()) return ActivityContent.Empty to null
         val listed = if (selected == ActivityFilter.Ignored) lists.ignored else lists.added
         val expenseRows = listed
             .map { it to it.toActivityItem(lists.splitLabels) }
-            .filter { (row, item) -> matches(row, item, selected) }
-            .map { (row, item) -> item to row.expense.occurredAt }
+            .filter { (row, item) -> matches(row, item, selected) && (query == null || found(row, item, query)) }
         val reviewRows = if (selected == ActivityFilter.All) {
-            lists.openReviews.map { it.toActivityItem() to it.receivedAt }
+            lists.openReviews.filter { query == null || query.matches(texts = listOf(it.sender), amountsPaise = emptyList()) }
         } else {
             emptyList()
         }
-        return ActivityContent.Days(
-            selectedFilter = selected,
-            days = groupByDay(expenseRows + reviewRows, clock.zone, today),
+        val rows = expenseRows.map { (row, item) -> item to row.expense.occurredAt } +
+            reviewRows.map { it.toActivityItem() to it.receivedAt }
+        val content = ActivityContent.Days(selectedFilter = selected, days = groupByDay(rows, clock.zone, today))
+        val found = query?.let {
+            ActivityFound(count = rows.size, countedPaise = expenseRows.sumOf { (row, _) -> row.expense.countedShare() })
+        }
+        return content to found
+    }
+
+    /**
+     * Whether [query] finds a row: by its payee, its note, the category the row names (money in names none) or its
+     * amounts (the whole payment, the person's share, a split's whole bill). Never by the SMS text.
+     */
+    private fun found(row: ExpenseWithAccount, item: ActivityItem, query: ActivitySearchQuery): Boolean {
+        val expense = row.expense
+        val category = if (expense.direction == Direction.CREDIT) {
+            null
+        } else {
+            row.customCategory?.name ?: categoryNames.getValue(expense.category)
+        }
+        val splitTotal = (item.detail as? ActivityItemDetail.Split)?.totalPaise
+        return query.matches(
+            texts = listOf(expense.payee, expense.note, category),
+            amountsPaise = listOf(expense.amountMinor, expense.myShareMinor, splitTotal),
         )
     }
+
+    /** What a row counts as spent for the person, as the month counts it: the share of an added rupee debit. */
+    private fun Expense.countedShare(): Long =
+        if (status == ExpenseStatus.ADDED && direction == Direction.DEBIT && category.countsAsSpending && currency == Expense.INR) {
+            myShareMinor
+        } else {
+            0
+        }
 
     private fun matches(row: ExpenseWithAccount, item: ActivityItem, filter: ActivityFilter): Boolean = when (filter) {
         ActivityFilter.All, ActivityFilter.Ignored -> true
@@ -127,6 +213,9 @@ class ActivityViewModel(
         detail = ActivityItemDetail.NeedsReview,
     )
 
+    /** The tab worked out from the database, the filter and the search: all but the Search field's text. */
+    private data class Shown(val numbers: MonthNumbers, val content: ActivityContent, val found: ActivityFound?)
+
     /** The month, what it counts as spent and the part of that from split payments, in paise. */
     private data class MonthNumbers(val month: YearMonth, val spentPaise: Long, val fromSplitsPaise: Long)
 
@@ -141,6 +230,9 @@ class ActivityViewModel(
     private companion object {
         /** How many of the newest added payments the list reads. Older ones are in Month view. */
         const val LIST_LIMIT = 500
+
+        /** How many of the newest payments search reads: years of a busy account. */
+        const val SEARCH_LIMIT = 10_000
 
         /** How long the reads stay active after the screen stops watching, so a rotation does not restart them. */
         const val STOP_TIMEOUT_MILLIS = 5_000L

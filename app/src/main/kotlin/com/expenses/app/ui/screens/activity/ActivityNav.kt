@@ -3,6 +3,7 @@ package com.expenses.app.ui.screens.activity
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
@@ -69,8 +70,16 @@ private fun ActivityRoute(
     onOpenMonth: (YearMonth) -> Unit,
     onOpenItem: (ActivityItemId) -> Unit,
 ) {
+    val resources = LocalContext.current.applicationContext.resources
     val viewModel = appViewModel { app ->
-        ActivityViewModel(app.expenses, app.reviews, app.clock, app.groups.observeSplitLabels())
+        ActivityViewModel(
+            expenses = app.expenses,
+            reviews = app.reviews,
+            clock = app.clock,
+            splitLabels = app.groups.observeSplitLabels(),
+            categoryName = { resources.getString(it.label) },
+            compute = app.dispatchers.default,
+        )
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
     state?.let { shown ->
@@ -82,7 +91,9 @@ private fun ActivityRoute(
                     ActivityEvent.AddClicked, ActivityEvent.AddByHandClicked -> onAdd()
                     ActivityEvent.MonthClicked -> onOpenMonth(shown.month)
                     is ActivityEvent.ItemClicked -> onOpenItem(event.id)
-                    is ActivityEvent.FilterSelected -> viewModel.onEvent(event)
+                    is ActivityEvent.FilterSelected, ActivityEvent.SearchClicked, is ActivityEvent.SearchChanged,
+                    ActivityEvent.SearchCleared, ActivityEvent.SearchClosed,
+                    -> viewModel.onEvent(event)
                 }
             },
         )

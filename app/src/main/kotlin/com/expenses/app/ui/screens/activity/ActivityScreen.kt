@@ -1,5 +1,6 @@
 package com.expenses.app.ui.screens.activity
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -14,25 +15,46 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
 import com.expenses.app.R
 import com.expenses.app.ui.motion.AnimatedItem
+import com.expenses.app.ui.motion.FadeThroughContent
 import com.expenses.app.ui.components.AppButton
 import com.expenses.app.ui.components.AppChip
+import com.expenses.app.ui.components.AppInput
+import com.expenses.app.ui.components.AppInputState
 import com.expenses.app.ui.components.ButtonSize
 import com.expenses.app.ui.components.ButtonStyle
 import com.expenses.app.ui.components.EmptyState
+import com.expenses.app.ui.components.RoundIconButton
 import com.expenses.app.ui.components.StatTile
 import com.expenses.app.ui.components.StatTilePair
 import com.expenses.app.ui.components.TabHeader
+import com.expenses.app.ui.components.core.AppText
 import com.expenses.app.ui.format.formatRupees
 import com.expenses.app.ui.icons.AppIcon
+import com.expenses.app.ui.theme.AppTheme
 import com.expenses.app.ui.theme.Radius
 import com.expenses.app.ui.theme.Space
 import java.time.format.DateTimeFormatter
@@ -42,6 +64,11 @@ import java.time.format.DateTimeFormatter
  * day under a row of filters or, before anything is added, an empty state. Matches
  * design/spec/screens/02-everyday/16-activity.json and 17-activity-empty.json. It draws only what lies between
  * the status bar and the bottom navigation, and the whole body scrolls.
+ *
+ * Search (v0.3.3 suggestion 2): once something is listed, a round search button sits beside "+ Add" (73). It swaps the
+ * two tiles for the Search field with the keyboard up (72); the chips stay and narrow the results, and a line under
+ * them says how many match and what they count for the person. Nothing found shows "No payments match" with "Clear
+ * search" (74). Back closes search and brings the tiles back.
  *
  * @param state what to show; see [ActivityUiState].
  * @param modifier outer modifier. The screen fills the space it is given.
@@ -57,6 +84,11 @@ fun ActivityScreen(
     onEvent: (ActivityEvent) -> Unit = {},
 ) {
     val filterScroll = rememberScrollState()
+    val searching = state.search != null && state.content is ActivityContent.Days
+    BackHandler(enabled = searching) { onEvent(ActivityEvent.SearchClosed) }
+    // Set by the search button: the field takes the cursor (and the keyboard comes up) once it shows, not again after
+    // a rotation or on coming back from a payment.
+    var focusSearch by rememberSaveable { mutableStateOf(false) }
     LazyColumn(
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(
@@ -72,7 +104,12 @@ fun ActivityScreen(
                 ActivityTop(
                     state = state,
                     filterScroll = filterScroll,
-                    onEvent = onEvent,
+                    focusSearch = focusSearch,
+                    onSearchFocused = { focusSearch = false },
+                    onEvent = { event ->
+                        if (event == ActivityEvent.SearchClicked) focusSearch = true
+                        onEvent(event)
+                    },
                 )
             }
         }
@@ -96,7 +133,17 @@ fun ActivityScreen(
                 }
             }
 
-            is ActivityContent.Days -> if (content.days.isEmpty()) {
+            is ActivityContent.Days -> if (content.days.isEmpty() && state.search?.found != null) {
+                item(key = "search-empty") {
+                    AnimatedItem {
+                        SearchEmpty(
+                            filter = content.selectedFilter,
+                            query = state.search.query,
+                            onClear = { onEvent(ActivityEvent.SearchCleared) },
+                        )
+                    }
+                }
+            } else if (content.days.isEmpty()) {
                 item(key = "filter-empty") {
                     AnimatedItem {
                         EmptyState(
@@ -114,22 +161,56 @@ fun ActivityScreen(
     }
 }
 
-/** The part above the list: header, month numbers and, when there is a list, the filters. 12dp apart. */
+/**
+ * The part above the list, 12dp apart: the header (with the search button once there is a list), the month numbers or,
+ * while searching, the Search field in their place, then, when there is a list, the filters, and while a search has
+ * found something, the line that says how much.
+ *
+ * @param focusSearch true to put the cursor in the Search field when it shows.
+ * @param onSearchFocused called once the cursor was put there.
+ */
 @Composable
 private fun ActivityTop(
     state: ActivityUiState,
     filterScroll: ScrollState,
+    focusSearch: Boolean,
+    onSearchFocused: () -> Unit,
     onEvent: (ActivityEvent) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val content = state.content
+    val search = state.search?.takeIf { content is ActivityContent.Days }
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.s12)) {
+        val searchLabel = stringResource(R.string.activity_search_open)
         TabHeader(
             title = stringResource(R.string.activity_title),
             actionLabel = stringResource(R.string.activity_add),
             onAction = { onEvent(ActivityEvent.AddClicked) },
+            extraAction = if (content is ActivityContent.Days && search == null) {
+                {
+                    RoundIconButton(
+                        icon = AppIcon.Search,
+                        description = searchLabel,
+                        onClick = { onEvent(ActivityEvent.SearchClicked) },
+                    )
+                }
+            } else {
+                null
+            },
         )
-        ActivityStats(state = state, onClick = { onEvent(ActivityEvent.MonthClicked) })
-        val content = state.content
+        // Keyed by open or closed, so the field leaving shows its own last text while it fades.
+        FadeThroughContent(targetState = search, contentKey = { it != null }) { shown ->
+            if (shown != null) {
+                ActivitySearchField(
+                    query = shown.query,
+                    focus = focusSearch,
+                    onFocused = onSearchFocused,
+                    onQueryChange = { onEvent(ActivityEvent.SearchChanged(it)) },
+                )
+            } else {
+                ActivityStats(state = state, onClick = { onEvent(ActivityEvent.MonthClicked) })
+            }
+        }
         if (content is ActivityContent.Days) {
             ActivityFilters(
                 selected = content.selectedFilter,
@@ -137,7 +218,91 @@ private fun ActivityTop(
                 onSelect = { onEvent(ActivityEvent.FilterSelected(it)) },
             )
         }
+        val found = search?.found
+        if (found != null && found.count > 0) {
+            AppText(
+                text = found.text(),
+                style = AppTheme.type.bodyM,
+                color = AppTheme.colors.textSecondary,
+                // Said again as the person types, wherever the screen reader is.
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
+        }
     }
+}
+
+/**
+ * The Search field in the tiles' place (72): label "Search", the search icon at its end, and the focused look for as
+ * long as search is open (the green outline says the list is narrowed), with the keyboard's Search key closing the
+ * keyboard.
+ *
+ * @param query what is typed.
+ * @param focus true to put the cursor in the field (and bring the keyboard up) as it shows.
+ * @param onFocused called once that was done.
+ * @param onQueryChange called with the new text as the person types.
+ */
+@Composable
+private fun ActivitySearchField(
+    query: String,
+    focus: Boolean,
+    onFocused: () -> Unit,
+    onQueryChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val focusRequester = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    if (focus) {
+        LaunchedEffect(Unit) {
+            focusRequester.requestFocus()
+            onFocused()
+        }
+    }
+    AppInput(
+        value = query,
+        onValueChange = onQueryChange,
+        label = stringResource(R.string.activity_search_label),
+        modifier = modifier
+            .fillMaxWidth()
+            .focusRequester(focusRequester),
+        placeholder = stringResource(R.string.activity_search_hint),
+        state = AppInputState.Focused,
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
+        trailingIcon = AppIcon.Search,
+    )
+}
+
+/** "3 expenses match · ₹750 in all" (72), or only "2 expenses match" when they count for nothing. */
+@Composable
+private fun ActivityFound.text(): String {
+    val matches = pluralStringResource(R.plurals.activity_search_count, count, count)
+    return if (countedPaise > 0) {
+        stringResource(R.string.activity_search_count_total, matches, formatRupees(countedPaise))
+    } else {
+        matches
+    }
+}
+
+/**
+ * Nothing matches the search (74): "No payments match", a line that names the chip so the person sees why, and "Clear
+ * search", which empties the field and shows every payment again.
+ */
+@Composable
+private fun SearchEmpty(filter: ActivityFilter, query: String, onClear: () -> Unit, modifier: Modifier = Modifier) {
+    EmptyState(
+        icon = AppIcon.Search,
+        title = stringResource(R.string.activity_search_empty_title),
+        body = stringResource(R.string.activity_search_empty_body, filter.label(), query.trim()),
+        modifier = modifier.padding(top = SectionExtraGap),
+        action = {
+            AppButton(
+                label = stringResource(R.string.activity_search_clear),
+                onClick = onClear,
+                style = ButtonStyle.Secondary,
+                size = ButtonSize.Medium,
+            )
+        },
+    )
 }
 
 /**

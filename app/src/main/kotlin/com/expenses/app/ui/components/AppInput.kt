@@ -81,7 +81,7 @@ private val AppInputActiveStroke = 2.dp
 /** Size of the alert mark drawn in an error field that has no message. */
 private val AppInputAlertSize = 20.dp
 
-/** The line icon at the end of an [AppInputButton] (the calendar on Choose dates, 24 as drawn). */
+/** The line icon at the end of an [AppInputButton] (the calendar on Choose dates, 24 as drawn) or an [AppInput]. */
 private val AppInputIconSize = 24.dp
 
 /** How see-through the brand colour is behind selected text. */
@@ -115,6 +115,8 @@ private const val AppInputSelectionAlpha = 0.4f
  * @param visualTransformation changes how the text is drawn without changing [value], for example to space
  * out the digits of a code.
  * @param interactionSource pass one to watch the field's focus from outside; leave null otherwise.
+ * @param trailingIcon a 24dp line icon at the end of the field in `color/text/primary`, or null for none: the search
+ * icon of Activity's Search field (v0.3.3 72). It only shows what the field is for; it is not a button.
  */
 @Composable
 fun AppInput(
@@ -130,6 +132,7 @@ fun AppInput(
     singleLine: Boolean = true,
     visualTransformation: VisualTransformation = VisualTransformation.None,
     interactionSource: MutableInteractionSource? = null,
+    trailingIcon: AppIcon? = null,
 ) {
     val source = interactionSource ?: remember { MutableInteractionSource() }
     val hasFocus by source.collectIsFocusedAsState()
@@ -188,6 +191,7 @@ fun AppInput(
                         showAlert = isError && errorMessage == null,
                         singleLine = singleLine,
                         innerTextField = innerTextField,
+                        trailingIcon = trailingIcon,
                     )
                     // A message that appears after the screen is shown opens down (Reveal); one there at first just shows.
                     Reveal(visible = errorMessage != null) {

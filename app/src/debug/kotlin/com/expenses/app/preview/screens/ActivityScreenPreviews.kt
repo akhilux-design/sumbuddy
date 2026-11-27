@@ -13,6 +13,9 @@ import com.expenses.app.ui.shell.MainScaffold
  * The Activity tab in each design state, inside the main frame with the bottom navigation:
  * "screen-activity" is design/spec/screens/02-everyday/16-activity and "screen-activity-empty" is 17-activity-empty.
  * "groups-home-activity-splits" is the Splits filter and "groups-home-activity-money-in" money in that names nobody.
+ * Search (v0.3.3 suggestion 2): "screen-activity-search-button" is 73 (the same as "screen-activity", which now has
+ * the search button), "screen-activity-search" 72, "screen-activity-search-nothing-found" 74,
+ * "screen-activity-search-by-amount" 75 and "screen-activity-search-blank" the open field with nothing typed (not drawn).
  * Month view, opened from Activity, is "screen-month" (v0.3.3 00-month-view), "screen-month-earlier" (01),
  * "screen-month-first" (02) and "screen-month-empty" (04).
  */
@@ -21,6 +24,11 @@ val activityScreenPreviews: List<PreviewEntry> = listOf(
     activityPreview(name = "screen-activity-empty", state = ActivitySamples.empty),
     activityPreview(name = "groups-home-activity-splits", state = ActivitySamples.splits),
     activityPreview(name = "groups-home-activity-money-in", state = ActivitySamples.moneyIn),
+    activityPreview(name = "screen-activity-search-button", state = ActivitySamples.default),
+    activityPreview(name = "screen-activity-search", state = ActivitySamples.search),
+    activityPreview(name = "screen-activity-search-nothing-found", state = ActivitySamples.searchNothingFound),
+    activityPreview(name = "screen-activity-search-by-amount", state = ActivitySamples.searchByAmount),
+    activityPreview(name = "screen-activity-search-blank", state = ActivitySamples.searchBlank),
     PreviewEntry(name = "screen-month", fullScreen = true) { MonthScreen(state = MonthSamples.default) },
     // v0.3.3 01 and 02: an earlier month (both buttons filled) and the first month with data (Previous a flat ring).
     PreviewEntry(name = "screen-month-earlier", fullScreen = true) { MonthScreen(state = MonthSamples.earlier) },

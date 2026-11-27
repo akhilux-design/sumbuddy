@@ -54,6 +54,25 @@
     <string name="activity_filter_empty_title">Nothing here</string>
     <string name="activity_filter_empty_body">No payments match this filter yet.</string>
 
+    <!-- Search in Activity (v0.3.3 suggestion 2, screens 72 to 75). -->
+    <!-- The round search button beside + Add, for screen readers (73). -->
+    <string name="activity_search_open">Search payments</string>
+    <!-- Label of the Search field that takes the tiles' place (72). -->
+    <string name="activity_search_label">Search</string>
+    <!-- Hint in the Search field while it is empty (not drawn). -->
+    <string name="activity_search_hint">Payee, note, category or amount</string>
+    <!-- Under the chips while searching (72): how many payments match. -->
+    <plurals name="activity_search_count">
+        <item quantity="one">%1$d expense matches</item>
+        <item quantity="other">%1$d expenses match</item>
+    </plurals>
+    <!-- The same with what they count for you (72). %1$s is the line above, %2$s the total, for example ₹750. -->
+    <string name="activity_search_count_total">%1$s · %2$s in all</string>
+    <!-- Nothing matches (74). In the body %1$s is the chosen chip, for example All, %2$s what was typed. -->
+    <string name="activity_search_empty_title">No payments match</string>
+    <string name="activity_search_empty_body">Nothing in %1$s matches \"%2$s\". Try a payee, a note, a category or an amount.</string>
+    <string name="activity_search_clear">Clear search</string>
+
     <!-- What tapping a month tile does, for screen readers. -->
     <string name="activity_open_month">See the month</string>
 
