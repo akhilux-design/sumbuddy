@@ -28,6 +28,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 
 /**
  * The family on this phone (docs/family.md 8.1): a pooled month of two people with no owing, stored as a group of kind
@@ -82,6 +83,14 @@ class FamilyRepository(
                 avatarColors(),
             ) { rows, members, links, colors -> monthOf(month, family, rows, members, links, colors) }
         }
+    }.distinctUntilChanged()
+
+    /**
+     * The month (an India month, as [observeMonth]'s) of the family's earliest expense that is not deleted, or null
+     * when there is no family or it has no expense yet: Month view (Family)'s Previous stops there.
+     */
+    fun observeFirstMonth(): Flow<YearMonth?> = groups.observeFamilyGroup().distinctUntilChanged().flatMapLatest { family ->
+        if (family == null) flowOf(null) else groups.observeFirstExpenseOn(family.id).map { it?.let(YearMonth::from) }
     }.distinctUntilChanged()
 
     /**

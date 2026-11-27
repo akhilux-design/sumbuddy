@@ -9,6 +9,7 @@ import com.expenses.app.groups.data.SplitLabel
 import com.expenses.app.ui.screens.activity.groupByDay
 import com.expenses.app.ui.screens.activity.toActivityItem
 import java.time.Clock
+import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
 import kotlin.math.roundToInt
@@ -17,6 +18,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -24,55 +26,76 @@ import kotlinx.coroutines.flow.stateIn
 
 /**
  * Holds Month view: the shown month's spending, the totals per category (card bill payments apart, not counted) and the
- * payments by day. The
- * person moves to the month before or after; the month shown survives the process being recreated.
+ * payments by day, and where the month stands for the month card (its hint, and whether Previous and Next lead
+ * anywhere). The person moves to the month before or after, between the first month with data and the current month;
+ * the month shown survives the process being recreated.
  *
  * @param savedState keeps the month shown.
- * @param firstMonth the month the screen was opened for.
+ * @param openedMonth the month the screen was opened for.
  * @param expenses the expenses.
  * @param clock gives the current month and the time zone that decides days.
  * @param splitLabels what each split payment is part of (`GroupsRepository.observeSplitLabels()`), so split rows read
  * as they do on Activity ("Travel · your share of ₹558", the group's name).
+ * @param trackingStart when the app started reading bank SMS (`AppSettings.trackingStartAt`), or null before it was
+ * chosen: Previous reaches its month even when nothing was added in it.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class MonthViewModel(
     private val savedState: SavedStateHandle,
-    firstMonth: YearMonth,
+    openedMonth: YearMonth,
     expenses: ExpenseRepository,
     private val clock: Clock,
     splitLabels: Flow<Map<String, SplitLabel>> = flowOf(emptyMap()),
+    trackingStart: Flow<Instant?> = flowOf(null),
 ) : ViewModel() {
-    private val shownMonth = savedState.getStateFlow(KEY_MONTH, firstMonth.toString()).map(YearMonth::parse)
+    private val shownMonth = savedState.getStateFlow(KEY_MONTH, openedMonth.toString()).map(YearMonth::parse)
+
+    /** The first month Previous reaches (see [firstMonthOf]); null until read. */
+    private val firstMonth: StateFlow<YearMonth?> = combine(expenses.observeFirstAddedMonth(), trackingStart) { first, start ->
+        firstMonthOf(YearMonth.now(clock), first, start?.let { YearMonth.from(it.atZone(clock.zone)) })
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), null)
 
     /** What the screen shows; null until the first read from the database. */
     val state: StateFlow<MonthUiState?> = shownMonth.flatMapLatest { month ->
+        val days = combine(expenses.observeMonth(month), splitLabels) { added, labels ->
+            groupByDay(
+                items = added.map { it.toActivityItem(labels) to it.expense.occurredAt },
+                zone = clock.zone,
+                today = LocalDate.now(clock),
+            )
+        }
         combine(
             expenses.observeMonthTotal(month),
             expenses.observeCategoryTotals(month),
             expenses.observeNotCountedTotals(month),
-            expenses.observeMonth(month),
-            splitLabels,
-        ) { spent, categories, notCounted, added, labels ->
+            days,
+            firstMonth.filterNotNull(),
+        ) { spent, categories, notCounted, byDay, first ->
+            val now = YearMonth.now(clock)
             MonthUiState(
                 month = month,
                 spentMinor = spent,
                 categories = categories.map { it.toMonthCategory(spent) },
                 notCounted = notCounted.map { MonthCategory(it.category, it.count, it.totalMinor, percent = 0) },
-                days = groupByDay(
-                    items = added.map { it.toActivityItem(labels) to it.expense.occurredAt },
-                    zone = clock.zone,
-                    today = LocalDate.now(clock),
-                ),
-                canGoNext = month < YearMonth.now(clock),
+                days = byDay,
+                canGoPrevious = month > first,
+                canGoNext = month < now,
+                hint = MonthHint.of(month, now),
             )
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), null)
 
-    /** Handles the month buttons. Back and row taps are handled by the caller. */
+    /**
+     * Handles Previous and Next. Previous does nothing at the first month with data (or while that is not read yet),
+     * Next nothing at the current month. Back and row taps are handled by the caller.
+     */
     fun onEvent(event: MonthEvent) {
         val current = YearMonth.parse(savedState.get<String>(KEY_MONTH) ?: return)
         when (event) {
-            MonthEvent.PreviousMonth -> savedState[KEY_MONTH] = current.minusMonths(1).toString()
+            MonthEvent.PreviousMonth -> {
+                val first = firstMonth.value ?: return
+                if (current > first) savedState[KEY_MONTH] = current.minusMonths(1).toString()
+            }
             MonthEvent.NextMonth -> if (current < YearMonth.now(clock)) {
                 savedState[KEY_MONTH] = current.plusMonths(1).toString()
             }

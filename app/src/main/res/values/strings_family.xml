@@ -81,8 +81,7 @@
     <string name="family_sheet_cancel_invite">Cancel invite</string>
     <string name="family_sheet_close">Close</string>
 
-    <!-- Month view (Family) (06-family/27). %1$s is the family's name, %2$s the month, for example
-         "Home · November 2026". -->
-    <string name="family_month_title">%1$s · %2$s</string>
+    <!-- Month view (Family) (v0.3.3 03-month-view-family): the top bar; the month's name is on the month card. -->
+    <string name="family_month_title">Family month</string>
     <string name="family_month_spent">Family spent</string>
 </resources>

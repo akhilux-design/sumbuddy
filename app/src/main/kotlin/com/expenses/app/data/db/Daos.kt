@@ -166,6 +166,13 @@ interface ExpenseDao {
     )
     fun observeAdded(from: Instant, to: Instant): Flow<List<ExpenseWithAccount>>
 
+    /**
+     * When the earliest ADDED expense happened (debit or credit, any currency), or null when nothing was added: the
+     * first month Month view's Previous reaches (v0.3.3 Month card, State=First month).
+     */
+    @Query("SELECT MIN(occurredAt) FROM expenses WHERE status = 'ADDED'")
+    fun observeFirstAddedAt(): Flow<Instant?>
+
     /** The newest ADDED expenses, debits and credits, leaving out credits of accounts the person switched off. */
     @Transaction
     @Query(

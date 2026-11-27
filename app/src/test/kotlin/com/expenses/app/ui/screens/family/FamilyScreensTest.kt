@@ -13,17 +13,16 @@ import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.assertWidthIsEqualTo
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.text.TextLayoutResult
-import androidx.compose.ui.unit.dp
 import com.expenses.app.ui.components.MainTab
 import com.expenses.app.ui.screens.home.HomeEvent
 import com.expenses.app.ui.screens.home.HomeSamples
@@ -388,23 +387,36 @@ class FamilyScreensTest {
 
     // ---- Month view (Family) and Sign in ----
 
-    @Test fun monthViewFamily27() {
+    @Test fun monthViewFamily03() {
         show { FamilyMonthScreen(state = FamilySamples.month, onEvent = { events += it }) }
         inBothThemes {
-            exists("Home · November 2026", "₹42,300", "Arjun (you)", "Meera", "Rent and bills", "1 expense", "57%", "23%")
+            exists("Family month", "November 2026", "This month", "FAMILY SPENT", "₹42,300", "64 expenses")
+            exists("Arjun (you)", "Meera", "Rent and bills", "1 expense", "57%", "23%")
             exists("BigBasket", "Groceries · Meera paid", "Swiggy", "Food · You paid")
             described("Family spent")
             described("Today")
-            // 0.3.3: no Last month tile (Previous month shows that month); Family spent takes the full width.
-            absent("LAST MONTH", "₹38,100")
+            // 0.3.3: no Last month tile (Previous shows that month) and no family name or month in the top bar.
+            absent("LAST MONTH", "₹38,100", "Home ·", "Statistics")
             notDescribed("Last month")
-            compose.onNode(hasContentDescription("Family spent")).assertWidthIsEqualTo(328.dp)
         }
-        compose.onNodeWithText("Next month").assertIsNotEnabled()
+        compose.onNodeWithContentDescription("Next month").assertIsNotEnabled()
         compose.onNode(hasText("BigBasket") and hasClickAction()).assertDoesNotExist()
         compose.onNode(hasText("Swiggy") and hasClickAction()).assertHasClickAction().performClick()
-        compose.onNodeWithText("Previous month").performClick()
+        compose.onNodeWithContentDescription("Previous month").assertIsEnabled().performClick()
         assertEquals(listOf<Any>(FamilyMonthEvent.RowTapped(7), FamilyMonthEvent.PreviousMonth), events)
+    }
+
+    @Test fun monthViewFamilyNothingYet05() {
+        show { FamilyMonthScreen(state = FamilySamples.monthNothingYet, onEvent = { events += it }) }
+        inBothThemes {
+            exists("Family month", "November 2026", "This month", "FAMILY SPENT", "₹0", "Nothing added yet")
+            exists("Arjun (you)", "Meera", "0 expenses", "Nothing in the family month yet")
+            absent("BY CATEGORY", "Statistics")
+        }
+        // The only month: both buttons are flat rings that do nothing.
+        compose.onNodeWithContentDescription("Previous month").assertIsNotEnabled().performClick()
+        compose.onNodeWithContentDescription("Next month").assertIsNotEnabled().performClick()
+        assertTrue(events.isEmpty())
     }
 
     @Test fun signInFamily08() {

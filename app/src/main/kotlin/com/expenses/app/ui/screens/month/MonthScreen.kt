@@ -4,7 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -13,9 +12,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import com.expenses.app.R
@@ -36,15 +33,12 @@ import androidx.compose.ui.unit.IntOffset
 import com.expenses.app.ui.theme.LocalReducedMotion
 import com.expenses.app.ui.theme.Motion
 import com.expenses.app.ui.motion.AnimatedItem
-import com.expenses.app.ui.components.AppButton
 import com.expenses.app.ui.components.core.AppText
-import com.expenses.app.ui.components.ButtonSize
-import com.expenses.app.ui.components.ButtonStyle
 import com.expenses.app.ui.components.EmptyState
 import com.expenses.app.ui.components.ExpenseRow
 import com.expenses.app.ui.components.ExpenseRowKind
+import com.expenses.app.ui.components.MonthCard
 import com.expenses.app.ui.components.SectionLabel
-import com.expenses.app.ui.components.StatTile
 import com.expenses.app.ui.components.TopBar
 import com.expenses.app.ui.format.formatRupees
 import com.expenses.app.ui.icons.AppIcon
@@ -52,15 +46,13 @@ import com.expenses.app.ui.screens.activity.SectionExtraGap
 import com.expenses.app.ui.screens.activity.activityDays
 import com.expenses.app.ui.theme.AppTheme
 import com.expenses.app.ui.theme.Space
-import java.time.YearMonth
-import java.time.format.DateTimeFormatter
 
 /**
- * Month view (design 02-everyday/18-month-view): the month as the title, what was spent in one full-width tile with the
- * buttons to the month before and after right under it (the design's "Change"), the spending per category with each
- * one's share, card bill payments apart as not counted (v0.3.3 31), then the month's payments by day. Since 0.3.3 the
- * month before's total is not shown beside it: Previous month shows that month. Draws the whole screen, keeping clear
- * of the system bars, and scrolls.
+ * Month view (v0.3.3 00 to 04, 07): the top bar "Your month", then the month card (round Previous and Next around the
+ * month's name and its hint, what was spent and how many expenses), the spending per category with each one's share,
+ * card bill payments apart as not counted (v0.3.3 31), then the month's payments by day. The card scrolls with the list;
+ * the month before's total is not shown (Previous shows that month). Draws the whole screen, keeping clear of the system
+ * bars, and scrolls.
  *
  * @param state what to show; see [MonthUiState].
  * @param modifier outer modifier. The screen fills the space it is given.
@@ -78,8 +70,9 @@ fun MonthScreen(
             .background(AppTheme.colors.bgCanvas)
             .safeDrawingPadding(),
     ) {
-        TopBar(title = monthTitle(state.month), onBack = { onEvent(MonthEvent.Back) })
-        // Previous and Next month: the new month slides in 30 dp from the side it comes from as it fades in, the old one
+        // The design's "Statistics" action on the right comes with the Statistics screen (0.3.3 item 9).
+        TopBar(title = stringResource(R.string.month_title), onBack = { onEvent(MonthEvent.Back) })
+        // Previous and Next: the new month (its card and list) slides in 30 dp from the side it comes from as it fades in, the old one
         // slides away the other way as it fades out (motion/spring/screen, fade-through).
         val reduced = LocalReducedMotion.current
         val axis = with(LocalDensity.current) { Motion.AxisDistance.roundToPx() }
@@ -99,11 +92,15 @@ fun MonthScreen(
                 contentPadding = PaddingValues(horizontal = Space.s16, vertical = Space.s8),
                 verticalArrangement = Arrangement.spacedBy(Space.s8),
             ) {
-                item(key = "stats") { AnimatedItem { MonthStats(shown) } }
-                // Right under the totals, so another month is reachable without scrolling past every day.
-                item(key = "months") {
+                item(key = "month-card") {
                     AnimatedItem {
-                        MonthButtons(
+                        MonthCard(
+                            month = monthName(shown.month),
+                            hint = monthHintText(shown.hint),
+                            label = stringResource(R.string.month_spent),
+                            amount = formatRupees(shown.spentMinor),
+                            count = monthCount(shown.count, nothingListed = shown.days.isEmpty()),
+                            canGoPrevious = shown.canGoPrevious,
                             canGoNext = shown.canGoNext,
                             onPrevious = { onEvent(MonthEvent.PreviousMonth) },
                             onNext = { onEvent(MonthEvent.NextMonth) },
@@ -185,23 +182,18 @@ private fun NotCountedRow(row: MonthCategory) {
     )
 }
 
-/** The month as the title writes it, for example "November 2026", in the phone's language. */
+/**
+ * The month card's line under the amount: "42 expenses", or "Nothing added yet" when the month lists nothing at all
+ * ([nothingListed]). A month whose payments are all left out of spending (card bill payments, money in) says
+ * "0 expenses". Also Month view (Family)'s.
+ */
 @Composable
-private fun monthTitle(month: YearMonth): String {
-    val locale = LocalConfiguration.current.locales[0]
-    val formatter = remember(locale) { DateTimeFormatter.ofPattern("LLLL yyyy", locale) }
-    return month.format(formatter)
-}
-
-/** What was spent in the month, one tile across the full width. */
-@Composable
-private fun MonthStats(state: MonthUiState) {
-    StatTile(
-        label = stringResource(R.string.month_spent),
-        value = formatRupees(state.spentMinor),
-        modifier = Modifier.fillMaxWidth(),
-    )
-}
+internal fun monthCount(count: Int, nothingListed: Boolean): String =
+    if (count == 0 && nothingListed) {
+        stringResource(R.string.month_nothing_added)
+    } else {
+        pluralStringResource(R.plurals.month_category_count, count, count)
+    }
 
 /** One category: its icon and name, how many expenses, the total and its share of the month. Also Month view (Family)'s. */
 @Composable
@@ -214,31 +206,6 @@ internal fun CategoryRow(category: MonthCategory) {
         icon = category.category.icon,
         kind = ExpenseRowKind.Personal,
     )
-}
-
-/** "Previous month" and, before the current month, "Next month", in equal widths. Also Month view (Family)'s. */
-@Composable
-internal fun MonthButtons(canGoNext: Boolean, onPrevious: () -> Unit, onNext: () -> Unit) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(Space.s12),
-    ) {
-        AppButton(
-            label = stringResource(R.string.month_previous),
-            onClick = onPrevious,
-            modifier = Modifier.weight(1f),
-            style = ButtonStyle.Secondary,
-            size = ButtonSize.Medium,
-        )
-        AppButton(
-            label = stringResource(R.string.month_next),
-            onClick = onNext,
-            modifier = Modifier.weight(1f),
-            style = ButtonStyle.Secondary,
-            size = ButtonSize.Medium,
-            enabled = canGoNext,
-        )
-    }
 }
 
 /** No move between months (Remove animations). Also Month view (Family)'s. */

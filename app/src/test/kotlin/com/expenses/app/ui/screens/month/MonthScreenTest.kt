@@ -7,12 +7,16 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertHeightIsEqualTo
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertWidthIsEqualTo
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.text.TextLayoutResult
@@ -27,8 +31,9 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * Month view (02-everyday/18-month-view) after 0.3.3 item 5: what was spent in one full-width tile and no "Last month"
- * beside it (Previous month shows that month), checked in both themes.
+ * Month view (v0.3.3 group 01) after 0.3.3 items 4 and 5: the top bar "Your month", the month card (round Previous and
+ * Next, the month and its hint, what was spent and how many expenses) and no last month's total beside it (Previous
+ * shows that month), checked in both themes.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w360dp-h2400dp")
@@ -68,27 +73,79 @@ class MonthScreenTest {
         }
     }
 
-    @Test fun spentStandsAloneAcrossTheFullWidth() {
+    private fun previous() = compose.onNodeWithContentDescription("Previous month")
+
+    private fun next() = compose.onNodeWithContentDescription("Next month")
+
+    @Test fun theMonthCardAtTheNewestMonth00() {
         show(MonthSamples.default)
         inBothThemes {
-            exists("November 2026", "SPENT", "₹18,240", "Previous month", "Next month", "BY CATEGORY", "Rent and bills", "44%")
-            absent("Last month", "₹21,900")
+            exists("Your month", "November 2026", "This month", "SPENT", "₹18,240", "42 expenses", "BY CATEGORY", "Rent and bills", "44%")
+            exists("TODAY", "Swiggy", "Blinkit")
+            // No last month's total, and no month in the top bar; Statistics comes with its own screen.
+            absent("Last month", "₹21,900", "Statistics", "Previous month", "Next month")
             compose.onAllNodesWithContentDescription("Last month", useUnmergedTree = true).assertCountEquals(0)
-            // 360 wide less the list's 16dp on each side.
-            compose.onNode(hasContentDescription("Spent")).assertWidthIsEqualTo(328.dp)
+            compose.onNode(hasContentDescription("Spent")).assertExists()
         }
-        compose.onNodeWithText("Next month").assertIsNotEnabled()
-        compose.onNodeWithText("Previous month").performClick()
+        // Next is a flat ring: disabled for screen readers and does nothing; Previous works.
+        next().assertIsNotEnabled()
+        next().performClick()
+        previous().assertIsEnabled().performClick()
         assertEquals(listOf<MonthEvent>(MonthEvent.PreviousMonth), events)
     }
 
-    @Test fun anEmptyMonthStillHasNoLastMonth() {
+    @Test fun anEarlierMonthCanGoBothWays01() {
+        show(MonthSamples.earlier)
+        inBothThemes {
+            exists("October 2026", "Last month", "SPENT", "₹21,900", "51 expenses", "36%", "31 OCT")
+            absent("This month")
+        }
+        previous().assertIsEnabled()
+        next().assertIsEnabled().performClick()
+        previous().performClick()
+        assertEquals(listOf<MonthEvent>(MonthEvent.NextMonth, MonthEvent.PreviousMonth), events)
+    }
+
+    @Test fun theFirstMonthHasNoHintAndPreviousIsARing02() {
+        show(MonthSamples.first)
+        inBothThemes {
+            exists("August 2026", "₹9,460", "23 expenses")
+            absent("This month", "Last month")
+        }
+        previous().assertIsNotEnabled()
+        previous().performClick()
+        next().assertIsEnabled()
+        assertTrue(events.isEmpty())
+    }
+
+    @Test fun theRoundButtonsHave48dpTargetsAroundTheir40dpCircles() {
+        show(MonthSamples.earlier)
+        for (button in listOf(previous(), next())) {
+            button.assertWidthIsEqualTo(48.dp).assertHeightIsEqualTo(48.dp)
+        }
+        // The month's name sits between them, centred: as far from Previous as from Next.
+        val left = previous().getBoundsInRoot()
+        val right = next().getBoundsInRoot()
+        val name = compose.onNodeWithText("October 2026", useUnmergedTree = true).getBoundsInRoot()
+        assertEquals((name.left - left.right).value, (right.left - name.right).value, 1f)
+    }
+
+    @Test fun anEmptyMonthSaysNothingAddedYet04() {
         show(MonthSamples.empty)
         inBothThemes {
-            exists("September 2026", "SPENT", "₹0", "Nothing added")
-            absent("Last month")
-            compose.onNode(hasContentDescription("Spent")).assertWidthIsEqualTo(328.dp)
+            exists("September 2026", "SPENT", "₹0", "Nothing added yet", "Nothing added", "Payments you add in this month are counted here.")
+            absent("Last month", "Statistics")
+            // No hint (the body text says "this month" in passing).
+            compose.onAllNodesWithText("This month", useUnmergedTree = true).assertCountEquals(0)
         }
+        previous().assertIsEnabled()
+        next().assertIsEnabled()
+    }
+
+    @Test fun aMonthWithOnlyACardBillPaymentCountsNoExpenses() {
+        show(MonthSamples.cardBill.copy(categories = emptyList(), spentMinor = 0, days = MonthSamples.default.days))
+        exists("₹0", "0 expenses")
+        absent("Nothing added yet")
     }
 
     @Test fun cardBillIsListedApartAsNotCountedInWords() {

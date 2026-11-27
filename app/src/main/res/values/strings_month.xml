@@ -1,7 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Month view (design/spec/screens/02-everyday/18-month-view). Tile labels and headings are shown in capitals. -->
+    <!-- The top bar (v0.3.3 00-month-view); the month's name is on the month card. -->
+    <string name="month_title">Your month</string>
     <string name="month_spent">Spent</string>
+    <!-- The month card: the line under the month's name, and under the amount of a month with nothing in it. -->
+    <string name="month_this_month">This month</string>
+    <string name="month_last_month">Last month</string>
+    <string name="month_nothing_added">Nothing added yet</string>
     <string name="month_by_category">By category</string>
     <plurals name="month_category_count">
         <item quantity="one">%d expense</item>
@@ -17,6 +23,7 @@
     </plurals>
     <string name="month_not_counted_meta">Not counted</string>
     <string name="month_not_counted_note">Left out of the month\'s total: what the card bought is already counted.</string>
+    <!-- What screen readers say for the month card's round buttons, which have no text. -->
     <string name="month_previous">Previous month</string>
     <string name="month_next">Next month</string>
     <string name="month_empty_title">Nothing added</string>

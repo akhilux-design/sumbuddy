@@ -60,6 +60,13 @@ class ExpenseRepository(
         return expenses.observeAdded(from, to)
     }
 
+    /**
+     * The month (in the time zone of the clock) of the earliest ADDED expense, or null when nothing was added: with the
+     * tracking start, the first month Month view goes back to.
+     */
+    fun observeFirstAddedMonth(): Flow<YearMonth?> =
+        expenses.observeFirstAddedAt().map { first -> first?.let { YearMonth.from(it.atZone(clock.zone)) } }
+
     /** The ADDED expenses of [month] grouped by day, newest day first; days with no expense are left out. */
     fun observeByDay(month: YearMonth): Flow<List<DayExpenses>> = observeMonth(month).map { list ->
         list.groupBy { it.expense.occurredAt.atZone(clock.zone).toLocalDate() }

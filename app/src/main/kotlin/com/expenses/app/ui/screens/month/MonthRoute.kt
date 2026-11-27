@@ -8,6 +8,8 @@ import androidx.navigation.toRoute
 import com.expenses.app.di.appViewModel
 import com.expenses.app.ui.nav.MonthView
 import com.expenses.app.ui.screens.activity.ActivityItemId
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 
 /**
  * Month view with its ViewModel, for the [MonthView] destination.
@@ -19,7 +21,14 @@ import com.expenses.app.ui.screens.activity.ActivityItemId
 fun MonthRoute(onBack: () -> Unit, onOpenExpense: (Long) -> Unit) {
     val viewModel = appViewModel { app ->
         val handle = createSavedStateHandle()
-        MonthViewModel(handle, handle.toRoute<MonthView>().month, app.expenses, app.clock, app.groups.observeSplitLabels())
+        MonthViewModel(
+            savedState = handle,
+            openedMonth = handle.toRoute<MonthView>().month,
+            expenses = app.expenses,
+            clock = app.clock,
+            splitLabels = app.groups.observeSplitLabels(),
+            trackingStart = app.settings.settings.map { it.trackingStartAt }.distinctUntilChanged(),
+        )
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
     state?.let { shown ->

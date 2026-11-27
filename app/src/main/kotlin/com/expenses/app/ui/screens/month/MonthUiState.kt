@@ -7,16 +7,19 @@ import com.expenses.app.ui.screens.activity.ActivityItemId
 import java.time.YearMonth
 
 /**
- * Everything Month view shows (design 02-everyday/18-month-view): what was spent in one month, the spending per
+ * Everything Month view shows (v0.3.3 00-month-view): the month card with what was spent in one month, the spending per
  * category, and the month's payments by day.
  *
- * @param month the month shown; the title reads "November 2026".
+ * @param month the month shown; the month card reads "November 2026".
  * @param spentMinor what the person spent in [month], in paise (the month rule: added debits, their share).
  * @param categories the spending per category, largest first. Empty when nothing was spent.
+ * @param days the month's added payments, debits and credits, newest day first.
+ * @param canGoPrevious false at the first month with data (the earlier of the first added expense and the tracking
+ * start) and before it: Previous is a flat ring.
+ * @param canGoNext false for the current month: there is no later month to show yet, and Next is a flat ring.
+ * @param hint the line under the month's name: "This month", "Last month" or none.
  * @param notCounted the payments that are not spending (Card bill), per category, largest first; listed under "Not
  * counted in spending" with no percent (v0.3.3 31). Empty when there are none.
- * @param days the month's added payments, debits and credits, newest day first.
- * @param canGoNext false for the current month: there is no later month to show yet.
  */
 @Immutable
 data class MonthUiState(
@@ -24,9 +27,17 @@ data class MonthUiState(
     val spentMinor: Long,
     val categories: List<MonthCategory>,
     val days: List<ActivityDay>,
+    val canGoPrevious: Boolean,
     val canGoNext: Boolean,
+    val hint: MonthHint,
     val notCounted: List<MonthCategory> = emptyList(),
-)
+) {
+    /**
+     * How many expenses make up [spentMinor] (the month card's "42 expenses"): those of [categories], so card bill
+     * payments and money in are not counted.
+     */
+    val count: Int get() = categories.sumOf { it.count }
+}
 
 /**
  * One category row: "Food · 14 expenses · ₹4,260 · 23%".
@@ -49,10 +60,10 @@ sealed interface MonthEvent {
     /** The back button. */
     data object Back : MonthEvent
 
-    /** "Previous month": show the month before. */
+    /** Previous on the month card: show the month before. Only offered after the first month with data. */
     data object PreviousMonth : MonthEvent
 
-    /** "Next month": show the month after. Only offered before the current month. */
+    /** Next on the month card: show the month after. Only offered before the current month. */
     data object NextMonth : MonthEvent
 
     /**

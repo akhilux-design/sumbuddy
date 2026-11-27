@@ -82,6 +82,10 @@ val familyScreenPreviews: List<PreviewEntry> = listOf(
         ExpenseDetailScreen(state = PaymentSamples.expenseDetailFamilyDelete, onEvent = {})
     },
     PreviewEntry(name = "family-month-view-family", fullScreen = true) { FamilyMonthScreen(state = FamilySamples.month) },
+    // v0.3.3 05: a family with nothing yet, both month buttons flat rings.
+    PreviewEntry(name = "family-month-view-family-nothing-yet", fullScreen = true) {
+        FamilyMonthScreen(state = FamilySamples.monthNothingYet)
+    },
     you("family-you", YouSamples.default),
     you("family-you-not-signed-in", YouSamples.signedOut),
     you("family-you-waiting", YouSamples.familyWaiting),

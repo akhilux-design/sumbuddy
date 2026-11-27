@@ -8,6 +8,8 @@ import com.expenses.app.groups.data.FamilyMonth
 import com.expenses.app.groups.data.FamilyRepository
 import com.expenses.app.ui.screens.activity.activityDateOf
 import com.expenses.app.ui.screens.month.MonthCategory
+import com.expenses.app.ui.screens.month.MonthHint
+import com.expenses.app.ui.screens.month.firstMonthOf
 import java.time.Clock
 import java.time.LocalDate
 import java.time.YearMonth
@@ -15,6 +17,8 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -32,52 +36,69 @@ sealed interface FamilyMonthScreenState {
 }
 
 /**
- * Month view (Family) (design 06-family/27; docs/family.md 1.5): every family expense of one month, at its full amount
- * and by its India date; the person moves to the month before or after. The month shown
- * survives the process being recreated.
+ * Month view (Family) (v0.3.3 03-month-view-family; docs/family.md 1.5): every family expense of one month, at its full
+ * amount and by its India date; the person moves to the month before or after, between the month of the family's first
+ * expense and the current month. The month shown survives the process being recreated.
  *
  * @param savedState keeps the month shown.
- * @param firstMonth the month the screen was opened for.
+ * @param openedMonth the month the screen was opened for.
  * @param family the family on this phone.
  * @param clock gives the current month and today (India time in the app).
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class FamilyMonthViewModel(
     private val savedState: SavedStateHandle,
-    firstMonth: YearMonth,
+    openedMonth: YearMonth,
     family: FamilyRepository,
     private val clock: Clock,
 ) : ViewModel() {
-    private val shownMonth = savedState.getStateFlow(KEY_MONTH, firstMonth.toString()).map(YearMonth::parse)
+    private val shownMonth = savedState.getStateFlow(KEY_MONTH, openedMonth.toString()).map(YearMonth::parse)
+
+    /** The first month Previous reaches: the month of the family's first expense ([firstMonthOf]); null until read. */
+    private val firstMonth: StateFlow<YearMonth?> = family.observeFirstMonth()
+        .map { first -> firstMonthOf(YearMonth.now(clock), first) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), null)
 
     /** What the screen shows. */
     val state: StateFlow<FamilyMonthScreenState> = shownMonth.flatMapLatest { month ->
-        family.observeMonth(month).map { data -> if (data == null) FamilyMonthScreenState.Gone else FamilyMonthScreenState.Shown(uiState(data)) }
+        combine(family.observeMonth(month), firstMonth.filterNotNull()) { data, first ->
+            if (data == null) FamilyMonthScreenState.Gone else FamilyMonthScreenState.Shown(uiState(data, first))
+        }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), FamilyMonthScreenState.Loading)
 
-    /** Handles the month buttons. Back and row taps are the caller's. */
+    /**
+     * Handles Previous and Next: Previous does nothing at the month of the family's first expense (or while that is not
+     * read yet), Next nothing at the current month. Back and row taps are the caller's.
+     */
     fun onEvent(event: FamilyMonthEvent) {
         val current = YearMonth.parse(savedState.get<String>(KEY_MONTH) ?: return)
         when (event) {
-            FamilyMonthEvent.PreviousMonth -> savedState[KEY_MONTH] = current.minusMonths(1).toString()
+            FamilyMonthEvent.PreviousMonth -> {
+                val first = firstMonth.value ?: return
+                if (current > first) savedState[KEY_MONTH] = current.minusMonths(1).toString()
+            }
             FamilyMonthEvent.NextMonth -> if (current < YearMonth.now(clock)) savedState[KEY_MONTH] = current.plusMonths(1).toString()
             FamilyMonthEvent.Back, is FamilyMonthEvent.RowTapped -> Unit
         }
     }
 
-    private fun uiState(data: FamilyMonth): FamilyMonthUiState {
+    private fun uiState(data: FamilyMonth, firstMonth: YearMonth): FamilyMonthUiState {
         val today = LocalDate.now(clock)
+        val now = YearMonth.now(clock)
         return FamilyMonthUiState(
             month = data.month,
             familyName = data.familyName,
             totalMinor = data.totalMinor,
+            count = data.count,
             people = data.people,
             categories = data.categories.map { it.toMonthCategory(data.totalMinor) },
             days = data.expenses
                 .groupBy { it.occurredOn }
                 .toSortedMap(compareByDescending { it })
                 .map { (date, rows) -> FamilyDay(activityDateOf(date, today), rows) },
-            canGoNext = data.month < YearMonth.now(clock),
+            canGoPrevious = data.month > firstMonth,
+            canGoNext = data.month < now,
+            hint = MonthHint.of(data.month, now),
         )
     }
 

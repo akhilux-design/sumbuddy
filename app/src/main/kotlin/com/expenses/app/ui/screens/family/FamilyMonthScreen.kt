@@ -14,38 +14,37 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.semantics
 import com.expenses.app.R
+import com.expenses.app.ui.components.MonthCard
 import com.expenses.app.ui.components.SectionLabel
-import com.expenses.app.ui.components.StatTile
 import com.expenses.app.ui.components.TopBar
 import com.expenses.app.ui.format.formatRupees
 import com.expenses.app.ui.motion.AnimatedItem
 import com.expenses.app.ui.screens.activity.SectionExtraGap
 import com.expenses.app.ui.screens.activity.label
 import com.expenses.app.ui.screens.month.CategoryRow
-import com.expenses.app.ui.screens.month.MonthButtons
+import com.expenses.app.ui.screens.month.monthCount
+import com.expenses.app.ui.screens.month.monthHintText
 import com.expenses.app.ui.screens.month.monthMove
+import com.expenses.app.ui.screens.month.monthName
 import com.expenses.app.ui.screens.month.noMonthMove
 import com.expenses.app.ui.theme.AppTheme
 import com.expenses.app.ui.theme.LocalReducedMotion
 import com.expenses.app.ui.theme.Motion
 import com.expenses.app.ui.theme.Space
-import java.time.YearMonth
-import java.time.format.DateTimeFormatter
 
 /**
- * Month view (Family) (design 06-family/27): "Home · November 2026", "Family spent" in one full-width tile, the month
- * buttons, By person, By category with each one's share, then every family expense of the month by day (Kind=Shared,
- * Meta "Family"). The person's own rows open Expense detail; the partner's are not tappable. A month with nothing has
- * the "Nothing in the family month yet" card. Months move as Month view's do. Since 0.3.3 the month before's total is
- * not shown beside Family spent: Previous month shows that month.
+ * Month view (Family) (v0.3.3 03-month-view-family, 05 nothing yet): the top bar "Family month", the month card (round
+ * Previous and Next around the month's name and its hint, "Family spent" and how many expenses), By person, By category
+ * with each one's share, then every family expense of the month by day (Kind=Shared, Meta "Family"). The person's own
+ * rows open Expense detail; the partner's are not tappable. A month with nothing has the "Nothing in the family month
+ * yet" card. Months move as Month view's do, and the card scrolls with the list. The month before's total is not shown
+ * (Previous shows that month).
  *
  * @param state what to show.
  * @param onEvent called with what the person tapped.
@@ -59,10 +58,8 @@ fun FamilyMonthScreen(state: FamilyMonthUiState, modifier: Modifier = Modifier, 
             .background(AppTheme.colors.bgCanvas)
             .safeDrawingPadding(),
     ) {
-        TopBar(
-            title = stringResource(R.string.family_month_title, state.familyName, monthTitle(state.month)),
-            onBack = { onEvent(FamilyMonthEvent.Back) },
-        )
+        // The design's "Statistics" action on the right comes with the Statistics screen (0.3.3 item 9).
+        TopBar(title = stringResource(R.string.family_month_title), onBack = { onEvent(FamilyMonthEvent.Back) })
         val reduced = LocalReducedMotion.current
         val axis = with(LocalDensity.current) { Motion.AxisDistance.roundToPx() }
         AnimatedContent(
@@ -87,20 +84,17 @@ fun FamilyMonthScreen(state: FamilyMonthUiState, modifier: Modifier = Modifier, 
     }
 }
 
-/** The month's parts: 12dp between the parts and 8dp between the rows of one part, as 27 draws them. */
+/** The month's parts: 12dp between the parts and 8dp between the rows of one part, as 03 draws them. */
 private fun LazyListScope.monthItems(state: FamilyMonthUiState, onEvent: (FamilyMonthEvent) -> Unit) {
-    item(key = "stats") {
+    item(key = "month-card") {
         AnimatedItem {
-            StatTile(
+            MonthCard(
+                month = monthName(state.month),
+                hint = monthHintText(state.hint),
                 label = stringResource(R.string.family_month_spent),
-                value = formatRupees(state.totalMinor),
-                modifier = Modifier.fillMaxWidth().padding(bottom = SectionExtraGap),
-            )
-        }
-    }
-    item(key = "months") {
-        AnimatedItem {
-            MonthButtons(
+                amount = formatRupees(state.totalMinor),
+                count = monthCount(state.count, nothingListed = state.days.isEmpty()),
+                canGoPrevious = state.canGoPrevious,
                 canGoNext = state.canGoNext,
                 onPrevious = { onEvent(FamilyMonthEvent.PreviousMonth) },
                 onNext = { onEvent(FamilyMonthEvent.NextMonth) },
@@ -128,12 +122,4 @@ private fun LazyListScope.monthItems(state: FamilyMonthUiState, onEvent: (Family
 @Composable
 private fun Label(text: String) {
     SectionLabel(text = text, modifier = Modifier.padding(vertical = SectionExtraGap))
-}
-
-/** The month as the title writes it, for example "November 2026", in the phone's language. */
-@Composable
-private fun monthTitle(month: YearMonth): String {
-    val locale = LocalConfiguration.current.locales[0]
-    val formatter = remember(locale) { DateTimeFormatter.ofPattern("LLLL yyyy", locale) }
-    return month.format(formatter)
 }

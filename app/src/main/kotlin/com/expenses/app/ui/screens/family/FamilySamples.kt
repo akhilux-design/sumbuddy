@@ -9,6 +9,7 @@ import com.expenses.app.ui.components.AvatarColor
 import com.expenses.app.ui.components.SelfAvatarColor
 import com.expenses.app.ui.screens.activity.ActivityDate
 import com.expenses.app.ui.screens.month.MonthCategory
+import com.expenses.app.ui.screens.month.MonthHint
 import com.expenses.app.ui.screens.signin.ActionProblem
 import java.time.LocalDate
 import java.time.YearMonth
@@ -127,19 +128,36 @@ object FamilySamples {
     // ---- Month view (Family) ----
 
     /**
-     * 06-family/27: Home · November 2026, ₹42,300, by person, Rent and bills 57% and Groceries 23%, and
-     * today's BigBasket (Meera paid) and Swiggy (you paid).
+     * v0.3.3 03 "Month view (Family)": Family month, November 2026 (this month, Next a flat ring), ₹42,300 in 64
+     * expenses, by person, Rent and bills 57% and Groceries 23%, and today's BigBasket (Meera paid) and Swiggy (you
+     * paid).
      */
     val month: FamilyMonthUiState = FamilyMonthUiState(
         month = YearMonth.of(2026, 11),
         familyName = "Home",
         totalMinor = 4_230_000,
+        count = 64,
         people = people,
         categories = listOf(
             MonthCategory(Category.RENT_AND_BILLS, count = 1, totalMinor = 2_400_000, percent = 57),
             MonthCategory(Category.GROCERIES, count = 14, totalMinor = 984_000, percent = 23),
         ),
         days = listOf(FamilyDay(ActivityDate.Today, listOf(bigBasketByMeera, swiggyByMe))),
+        canGoPrevious = true,
         canGoNext = false,
+        hint = MonthHint.ThisMonth,
+    )
+
+    /**
+     * v0.3.3 05 "Month view (Family, nothing yet)": a family with no expense at all, so November 2026 is the only month
+     * (both buttons flat rings); ₹0, "Nothing added yet", each person at ₹0, and the empty card.
+     */
+    val monthNothingYet: FamilyMonthUiState = month.copy(
+        totalMinor = 0,
+        count = 0,
+        people = people.map { it.copy(count = 0, totalMinor = 0) },
+        categories = emptyList(),
+        days = emptyList(),
+        canGoPrevious = false,
     )
 }

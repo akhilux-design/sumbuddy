@@ -161,6 +161,13 @@ interface GroupDao {
     )
     fun observeFamilyExpenses(groupId: String, from: LocalDate, to: LocalDate): Flow<List<GroupExpenseEntity>>
 
+    /**
+     * The date of the earliest expense of group [groupId] that is not deleted, or null when it has none; emits again on
+     * every change. Month view (Family)'s Previous stops at its month.
+     */
+    @Query("SELECT MIN(occurredOn) FROM grp_expenses WHERE groupId = :groupId AND deleted = 0")
+    fun observeFirstExpenseOn(groupId: String): Flow<LocalDate?>
+
     /** Every member of a group, removed ones included, each with its stored order; emits again on every change. */
     @Query("SELECT *, rowid AS storedOrder FROM grp_members WHERE groupId = :groupId ORDER BY rowid")
     fun observeMembersOf(groupId: String): Flow<List<StoredMember>>

@@ -5,6 +5,7 @@ import com.expenses.app.groups.data.FamilyPersonTotal
 import com.expenses.app.groups.data.FamilyRow
 import com.expenses.app.ui.screens.activity.ActivityDate
 import com.expenses.app.ui.screens.month.MonthCategory
+import com.expenses.app.ui.screens.month.MonthHint
 import com.expenses.app.ui.screens.signin.ActionProblem
 import java.time.YearMonth
 
@@ -179,25 +180,33 @@ sealed interface FamilySettingsEffect {
 // ---- Month view (Family) (06-family/27) ----
 
 /**
- * Month view (Family): the family's month, by person, by category, and every family expense by day.
+ * Month view (Family): the month card with the family's month, by person, by category, and every family expense by
+ * day.
  *
- * @param month the month shown; the title reads "Home · November 2026".
+ * @param month the month shown; the month card reads "November 2026" under the top bar "Family month".
  * @param familyName the family's name.
  * @param totalMinor what the family spent in [month] ("Family spent").
+ * @param count how many family expenses [month] has (the month card's "64 expenses").
  * @param people the person first, then the partner, each with their part.
  * @param categories every category of the month, largest first, with its share.
  * @param days the month's family expenses, newest day first.
- * @param canGoNext false for the current month.
+ * @param canGoPrevious false at the month of the family's first expense and before it (and in a family with no
+ * expense yet): Previous is a flat ring.
+ * @param canGoNext false for the current month: Next is a flat ring.
+ * @param hint the line under the month's name: "This month", "Last month" or none.
  */
 @Immutable
 data class FamilyMonthUiState(
     val month: YearMonth,
     val familyName: String,
     val totalMinor: Long,
+    val count: Int,
     val people: List<FamilyPersonTotal>,
     val categories: List<MonthCategory>,
     val days: List<FamilyDay>,
+    val canGoPrevious: Boolean,
     val canGoNext: Boolean,
+    val hint: MonthHint,
 )
 
 /**
@@ -214,10 +223,10 @@ sealed interface FamilyMonthEvent {
     /** The back button. */
     data object Back : FamilyMonthEvent
 
-    /** "Previous month". */
+    /** Previous on the month card: only after the month of the family's first expense. */
     data object PreviousMonth : FamilyMonthEvent
 
-    /** "Next month": only before the current month. */
+    /** Next on the month card: only before the current month. */
     data object NextMonth : FamilyMonthEvent
 
     /** One of the person's own rows: open Expense detail of [expenseId]. The partner's rows are not tappable. */

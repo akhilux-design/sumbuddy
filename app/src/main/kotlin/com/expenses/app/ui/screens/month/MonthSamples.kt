@@ -1,11 +1,38 @@
 package com.expenses.app.ui.screens.month
 
 import com.expenses.app.data.category.Category
+import com.expenses.app.data.model.PaidWith
+import com.expenses.app.ui.icons.AppIcon
+import com.expenses.app.ui.screens.activity.ActivityDate
+import com.expenses.app.ui.screens.activity.ActivityDay
+import com.expenses.app.ui.screens.activity.ActivityItem
+import com.expenses.app.ui.screens.activity.ActivityItemDetail
+import com.expenses.app.ui.screens.activity.ActivityItemId
+import com.expenses.app.ui.screens.activity.PaidWithLabel
+import java.time.LocalDate
 import java.time.YearMonth
 
-/** Sample Month view states with the numbers of design 02-everyday/18-month-view. */
+/** Sample Month view states with the numbers of the v0.3.3 design (group 01 Month view), current month November 2026. */
 object MonthSamples {
-    /** November 2026 as the design draws it: five categories, the payments list left out. */
+    /** The two payments the design lists under each month's last day: Swiggy split in Flat 302, Blinkit by UPI. */
+    private val lastDayRows: List<ActivityItem> = listOf(
+        ActivityItem(
+            id = ActivityItemId.Expense(1),
+            title = "Swiggy",
+            icon = AppIcon.Food,
+            amountPaise = 15_000,
+            detail = ActivityItemDetail.Split(category = Category.FOOD, totalPaise = 45_000, groupName = "Flat 302"),
+        ),
+        ActivityItem(
+            id = ActivityItemId.Expense(2),
+            title = "Blinkit",
+            icon = AppIcon.Cart,
+            amountPaise = 31_200,
+            detail = ActivityItemDetail.Personal(category = Category.GROCERIES, paidWith = PaidWithLabel.Method(PaidWith.UPI)),
+        ),
+    )
+
+    /** v0.3.3 00 "Month view": November 2026, this month, so Next is a flat ring; five categories and today's rows. */
     val default: MonthUiState = MonthUiState(
         month = YearMonth.of(2026, 11),
         spentMinor = 1_824_000,
@@ -16,8 +43,44 @@ object MonthSamples {
             MonthCategory(Category.TRAVEL, count = 11, totalMinor = 186_000, percent = 10),
             MonthCategory(Category.OTHER, count = 6, totalMinor = 100_000, percent = 6),
         ),
-        days = emptyList(),
+        days = listOf(ActivityDay(ActivityDate.Today, lastDayRows)),
+        canGoPrevious = true,
         canGoNext = false,
+        hint = MonthHint.ThisMonth,
+    )
+
+    /** v0.3.3 01 "Month view (earlier month)": October 2026, last month, both buttons filled. */
+    val earlier: MonthUiState = MonthUiState(
+        month = YearMonth.of(2026, 10),
+        spentMinor = 2_190_000,
+        categories = listOf(
+            MonthCategory(Category.RENT_AND_BILLS, count = 2, totalMinor = 800_000, percent = 36),
+            MonthCategory(Category.FOOD, count = 17, totalMinor = 548_000, percent = 25),
+            MonthCategory(Category.GROCERIES, count = 11, totalMinor = 394_000, percent = 18),
+            MonthCategory(Category.TRAVEL, count = 13, totalMinor = 298_000, percent = 14),
+            MonthCategory(Category.OTHER, count = 8, totalMinor = 150_000, percent = 7),
+        ),
+        days = listOf(ActivityDay(ActivityDate.Earlier(LocalDate.of(2026, 10, 31), showYear = false), lastDayRows)),
+        canGoPrevious = true,
+        canGoNext = true,
+        hint = MonthHint.LastMonth,
+    )
+
+    /** v0.3.3 02 "Month view (first month)": August 2026, the first month with data, so Previous is a flat ring. */
+    val first: MonthUiState = MonthUiState(
+        month = YearMonth.of(2026, 8),
+        spentMinor = 946_000,
+        categories = listOf(
+            MonthCategory(Category.RENT_AND_BILLS, count = 1, totalMinor = 400_000, percent = 42),
+            MonthCategory(Category.FOOD, count = 9, totalMinor = 231_000, percent = 25),
+            MonthCategory(Category.GROCERIES, count = 5, totalMinor = 164_000, percent = 17),
+            MonthCategory(Category.TRAVEL, count = 6, totalMinor = 96_000, percent = 10),
+            MonthCategory(Category.OTHER, count = 2, totalMinor = 55_000, percent = 6),
+        ),
+        days = listOf(ActivityDay(ActivityDate.Earlier(LocalDate.of(2026, 8, 31), showYear = false), lastDayRows)),
+        canGoPrevious = false,
+        canGoNext = true,
+        hint = MonthHint.None,
     )
 
     /**
@@ -38,15 +101,19 @@ object MonthSamples {
         ),
         notCounted = listOf(MonthCategory(Category.CARD_BILL, count = 1, totalMinor = 2_430_000, percent = 0)),
         days = emptyList(),
+        canGoPrevious = true,
         canGoNext = false,
+        hint = MonthHint.ThisMonth,
     )
 
-    /** A month with nothing added. */
+    /** v0.3.3 04 "Month view (nothing added)": September 2026, empty between two months with data. */
     val empty: MonthUiState = MonthUiState(
         month = YearMonth.of(2026, 9),
         spentMinor = 0,
         categories = emptyList(),
         days = emptyList(),
+        canGoPrevious = true,
         canGoNext = true,
+        hint = MonthHint.None,
     )
 }

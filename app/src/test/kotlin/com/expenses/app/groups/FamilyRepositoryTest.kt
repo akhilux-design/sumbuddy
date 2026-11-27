@@ -431,6 +431,19 @@ class FamilyRepositoryTest {
         assertTrue(december.categories.isEmpty())
     }
 
+    @Test fun theFirstMonthIsTheIndiaMonthOfTheEarliestFamilyExpenseThatIsNotDeleted() = runTest {
+        // No family, then a family with nothing in it: no first month.
+        assertNull(repo.observeFirstMonth().first())
+        env.seedFamily()
+        assertNull(repo.observeFirstMonth().first())
+        store("f0000000-0000-4000-8000-000000000601", M_FME, 40_000, LocalDate.of(2026, 11, 3))
+        assertEquals(november, repo.observeFirstMonth().first())
+        store("f0000000-0000-4000-8000-000000000602", M_MEERA, 40_000, LocalDate.of(2026, 9, 30))
+        // A deleted one never counts.
+        store("f0000000-0000-4000-8000-000000000603", M_MEERA, 40_000, LocalDate.of(2026, 7, 1), deleted = true)
+        assertEquals(YearMonth.of(2026, 9), repo.observeFirstMonth().first())
+    }
+
     /** Stores a family expense as a pull would. */
     private suspend fun store(
         id: String,
