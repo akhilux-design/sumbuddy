@@ -59,6 +59,14 @@ Nothing from the SMS inbox leaves the phone. Only expense entries the user choos
   the chips counts the matches and adds what they count for the person, as the month counts it (money in, card bill
   payments and ignored ones add nothing; with nothing counted the total is left out). Back closes search. Search
   reads the newest 10,000 payments.
+- **Change the others too** (0.3.3). After the person changes the category of a payment on Expense detail (on Choose
+  category, or with Save changes), older payments of their own to the same payee that are in another category are
+  offered the new one: "5 older payments to Apollo Pharmacy are still in Other." with "Move all 5 to Medical" or
+  "Only this one" (the words follow the count). Only their own added debits count, matched by the payee the app shows;
+  a split a friend paid, waiting and ignored payments, money in and newer payments are left out, and for Card bill a
+  split stays where it is. Moving shows "5 payments moved · Now in Medical" with Undo, which puts each one back in its
+  own old category; the bar goes after about 6 seconds (as Undo after Ignore), on Edit and when the screen is left.
+  Nothing is asked when nothing else would move. "Do this every time" still covers only future payments.
 - Only the user's **own share** of a split counts in their month.
 - **Family** is a pooled group with no owing. A Family expense counts in the payer's month and in the family month.
 - The user chooses how far back to read SMS during onboarding: start fresh, this month, last 3 months, or from a date.

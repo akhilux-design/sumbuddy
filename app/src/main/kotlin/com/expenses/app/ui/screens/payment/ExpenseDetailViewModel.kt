@@ -18,10 +18,13 @@ import com.expenses.app.groups.data.GroupsRepository
 import com.expenses.app.groups.data.SplitLabel
 import com.expenses.app.groups.data.SplitRule
 import com.expenses.app.ui.state.keepForm
+import com.expenses.app.ui.time.UNDO_BAR_MILLIS
 import com.expenses.parser.Direction
 import java.time.Clock
 import java.time.YearMonth
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -35,6 +38,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
  * Expense detail for [expenseId]: shows the expense, lets the person change its category, "Paid to", note and scope
@@ -55,6 +60,18 @@ import kotlinx.coroutines.launch
  * @param savedState where an unsaved edit is kept while Android stops the app in the background.
  * @param billPaidBy the card bill a Card bill payment pays (`CardBillReader.observeBillPaidBy`, D27), or null.
  * @param customCategories the person's own categories (`CustomCategoryRepository.observeAll`).
+ * @param undoTimeout how long "5 payments moved" offers Undo, in milliseconds, read at each move; null for no time
+ * limit (TalkBack on: `undoBarMillis`).
+ * @param sleep waits that long; tests replace it.
+ *
+ * Change the others too (v0.3.3 76 to 78; flow lane 05, suggestion 3): when the person changes the category of a
+ * payment (on Choose category, or with Save changes) and older payments of their own to the same payee are in another
+ * category, "Change the others too?" asks whether to move them as well ([SamePayeeOffer]). Only the person's own added
+ * debits count ([ExpenseRepository.olderToSamePayee]); for Card bill a split stays where it is, as a card bill is never
+ * split. "Move all" moves them at once, a split through its group expense, and shows "5 payments moved" at the top
+ * with Undo, which puts each one back in its own old category. The bar goes when its time is up, when Edit is tapped
+ * and when the screen is left ([onLeft]). "Only this one" changes nothing else. No question when nothing else would
+ * move, for money in, a friend's expense mirrored here or a payment with no payee.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class ExpenseDetailViewModel(
@@ -65,18 +82,45 @@ class ExpenseDetailViewModel(
     savedState: SavedStateHandle,
     billPaidBy: (expenseId: Long) -> Flow<CardBillDetail?> = { flowOf(null) },
     private val customCategories: Flow<List<CustomCategory>> = flowOf(emptyList()),
+    private val undoTimeout: () -> Long? = { UNDO_BAR_MILLIS },
+    private val sleep: suspend (Long) -> Unit = { delay(it) },
 ) : ViewModel() {
     /** What the screen adds to the stored expense. */
     private data class Local(
         val edit: ExpenseEdit? = null,
         val confirmingDelete: Boolean = false,
         val removed: Boolean = false,
+        val offer: Offer? = null,
+        val moved: Moved? = null,
     )
+
+    /**
+     * "Change the others too?" as asked: the payee, the category they would move to, the one this payment was moved
+     * from, and the category each older payment is in now.
+     */
+    private data class Offer(
+        val payee: String,
+        val target: CategoryChoice,
+        val from: CategoryChoice,
+        val others: Map<Long, CategoryChoice>,
+    )
+
+    /** "5 payments moved": where they went and each one's old category, for Undo. [serial] tells two bars apart. */
+    private data class Moved(val target: CategoryChoice, val undo: Map<Long, CategoryChoice>, val serial: Int)
 
     /** The split of a linked row as stored now, and its merchant's rule. */
     private data class Linked(val label: SplitLabel, val rule: SplitRule?)
 
     private val local = MutableStateFlow(Local(edit = restoreEdit(savedState)))
+
+    /** Moves and their Undo write one after the other, so a quick Undo always follows the move it takes back. */
+    private val writes = Mutex()
+
+    /** Ends "5 payments moved" when its time is up; null while no bar is timed. */
+    private var undoTimer: Job? = null
+
+    /** Counts the bars shown, so a timer only ends its own. */
+    private var bars = 0
 
     init {
         savedState.keepForm(viewModelScope, local) { current ->
@@ -139,6 +183,8 @@ class ExpenseDetailViewModel(
                 split = linked?.let { splitOf(it) },
                 cardBill = cardBillOf(expense, bill),
                 customCategories = custom,
+                samePayee = local.offer?.shown(custom),
+                moved = local.moved?.let { MovedOthers(it.undo.size, it.target, it.target.ownIn(custom)) },
             )
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), ExpenseDetailUiState.Loading)
@@ -155,6 +201,24 @@ class ExpenseDetailViewModel(
             paid = bill.paidOn != null,
         )
     }
+
+    /** The question as the screen shows it, with the person's own categories it names. */
+    private fun Offer.shown(custom: List<CustomCategory>): SamePayeeOffer {
+        val now = others.values.toSet().singleOrNull()
+        return SamePayeeOffer(
+            payee = payee,
+            count = others.size,
+            target = target,
+            targetCustom = target.ownIn(custom),
+            now = now,
+            nowCustom = now?.ownIn(custom),
+            still = now == from,
+        )
+    }
+
+    /** The person's own category this choice is, or null for a built-in one (or one that is gone). */
+    private fun CategoryChoice.ownIn(custom: List<CustomCategory>): CustomCategory? =
+        customId?.let { id -> custom.firstOrNull { it.id == id } }
 
     /**
      * Handles what the person did. ChangeCategory, Split, OpenSplitRule, Review and Back are handled by the caller and
@@ -173,9 +237,17 @@ class ExpenseDetailViewModel(
                 if (local.value.edit != null) {
                     updateEdit { it.copy(category = choice.category, customCategoryId = choice.customId) }
                 } else {
-                    viewModelScope.launch { CategoryWriter(expenses, groups).store(expenseId, choice) }
+                    viewModelScope.launch {
+                        val before = expenses.get(expenseId)?.categoryChoice
+                        CategoryWriter(expenses, groups).store(expenseId, choice)
+                        before?.let { askAboutOthers(it) }
+                    }
                 }
             }
+            is ExpenseDetailEvent.CategoryChanged -> viewModelScope.launch { askAboutOthers(event.from) }
+            ExpenseDetailEvent.MoveOthers -> moveOthers()
+            ExpenseDetailEvent.OnlyThisOne -> local.update { it.copy(offer = null) }
+            ExpenseDetailEvent.UndoMove -> undoMove()
             ExpenseDetailEvent.SaveEdit -> saveEdit()
             ExpenseDetailEvent.Delete -> local.update { it.copy(confirmingDelete = true) }
             ExpenseDetailEvent.DismissDelete -> local.update { it.copy(confirmingDelete = false) }
@@ -202,10 +274,73 @@ class ExpenseDetailViewModel(
         local.update { current -> current.edit?.let { current.copy(edit = change(it)) } ?: current }
     }
 
+    /**
+     * The screen left (another screen opened over it, or the app went to the background): "5 payments moved" goes,
+     * also when it has no time limit. The payments stay moved.
+     */
+    fun onLeft() {
+        undoTimer?.cancel()
+        local.update { it.copy(moved = null) }
+    }
+
+    /**
+     * Asks "Change the others too?" when this payment's category changed from [from] and older payments of the
+     * person's own to the same payee are in another category than its new one (v0.3.3 76, 78). Asks nothing for money
+     * in, a friend's expense mirrored here or a payment with no payee, nor when nothing else would move (flow: "No
+     * question"). A Card bill payment is never split, so for Card bill a split is left where it is.
+     */
+    private suspend fun askAboutOthers(from: CategoryChoice) {
+        val expense = expenses.get(expenseId) ?: return
+        if (expense.direction != Direction.DEBIT || expense.source == ExpenseSource.GROUP) return
+        val payee = expense.payee ?: return
+        val known = customCategories.first().mapTo(HashSet()) { it.id }
+        val target = expense.categoryChoice.shownAs(known)
+        val before = from.shownAs(known)
+        if (target == before) return
+        val others = expenses.olderToSamePayee(expense)
+            .filter { target.category.countsAsSpending || it.groupExpenseId == null }
+            .associate { it.id to it.categoryChoice.shownAs(known) }
+            .filterValues { it != target }
+        if (others.isEmpty()) return
+        local.update { it.copy(offer = Offer(payee, target, before, others)) }
+    }
+
+    /** This choice as the screens show it: one of the person's own categories that is gone is its fallback, Other. */
+    private fun CategoryChoice.shownAs(known: Set<Long>): CategoryChoice =
+        if (customId != null && customId !in known) CategoryChoice(Category.OTHER) else this
+
+    /** "Move all 5 to Medical": the bar shows at once, then the payments move. */
+    private fun moveOthers() {
+        val offer = local.value.offer ?: return
+        val moved = Moved(offer.target, offer.others, ++bars)
+        local.update { it.copy(offer = null, moved = moved) }
+        undoTimer?.cancel()
+        undoTimer = undoTimeout()?.let { millis -> endBarAfter(millis, moved.serial) }
+        viewModelScope.launch {
+            writes.withLock { CategoryWriter(expenses, groups).storeAll(offer.others.mapValues { offer.target }) }
+        }
+    }
+
+    /** Ends the bar [serial] after [millis], unless Undo was tapped or the bar went otherwise. */
+    private fun endBarAfter(millis: Long, serial: Int): Job = viewModelScope.launch {
+        sleep(millis)
+        local.update { if (it.moved?.serial == serial) it.copy(moved = null) else it }
+    }
+
+    /** Undo on "5 payments moved": the bar goes, and each payment goes back to its own old category. */
+    private fun undoMove() {
+        val moved = local.value.moved ?: return
+        undoTimer?.cancel()
+        local.update { it.copy(moved = null) }
+        viewModelScope.launch { writes.withLock { CategoryWriter(expenses, groups).storeAll(moved.undo) } }
+    }
+
     private fun startEdit() {
         val details = (state.value as? ExpenseDetailUiState.Shown)?.details ?: return
+        undoTimer?.cancel()
         local.update {
             it.copy(
+                moved = null,
                 edit = ExpenseEdit(
                     // A split's amount is the group's: it is not changed here.
                     amountText = if (details.source == ExpenseSource.MANUAL && !details.linked) amountFieldText(details.amountMinor) else null,
@@ -252,6 +387,8 @@ class ExpenseDetailViewModel(
                 }
             }
             local.update { it.copy(edit = null) }
+            // A new category: ask about the payee's older payments, as after Choose category.
+            expense?.let { askAboutOthers(it.categoryChoice) }
         }
     }
 

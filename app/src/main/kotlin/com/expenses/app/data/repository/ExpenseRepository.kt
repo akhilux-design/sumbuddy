@@ -13,6 +13,7 @@ import com.expenses.app.data.model.ExpenseScope
 import com.expenses.app.data.model.ExpenseSource
 import com.expenses.app.data.model.ExpenseStatus
 import com.expenses.app.data.model.ExpenseWithAccount
+import com.expenses.app.data.model.OwnPayment
 import com.expenses.app.data.model.PaidWith
 import com.expenses.app.data.model.payee
 import com.expenses.parser.Direction
@@ -306,6 +307,34 @@ class ExpenseRepository(
             expenses.setCategory(id, choice.category, choice.customId)
             changed(listOf(id))
         }
+    }
+
+    /**
+     * Puts each expense of [changes] in its category, in one transaction: "Move all" on Expense detail and its Undo
+     * (v0.3.3 77). One of the person's own categories deleted meanwhile is written as its fallback, Other. The group
+     * expense of a split is not changed here: `CategoryWriter.storeAll` changes it first.
+     */
+    suspend fun setCategories(changes: Map<Long, CategoryChoice>) {
+        if (changes.isEmpty()) return
+        transactions.run {
+            changes.forEach { (id, asked) ->
+                val choice = live(asked)
+                expenses.setCategory(id, choice.category, choice.customId)
+            }
+            changed(changes.keys)
+        }
+    }
+
+    /**
+     * The person's own added payments to the payee of [expense] made before it, oldest first, for "Change the others
+     * too?" on Expense detail (v0.3.3 76 to 78): debits whose payee, as the app shows it (the name, else the UPI ID),
+     * is the same after [CategoryGuesser.merchantKey], whatever category they are in now. A friend's expense mirrored
+     * here, payments that wait or were ignored, and money in are left out. Empty when [expense] names no payee.
+     */
+    suspend fun olderToSamePayee(expense: Expense): List<OwnPayment> {
+        val key = expense.payee?.let(CategoryGuesser::merchantKey)?.takeIf { it.isNotEmpty() } ?: return emptyList()
+        return expenses.ownPaymentsBefore(expense.id, expense.occurredAt)
+            .filter { other -> other.payee?.let(CategoryGuesser::merchantKey) == key }
     }
 
     /** Replaces an expense with an edited copy (same id). */

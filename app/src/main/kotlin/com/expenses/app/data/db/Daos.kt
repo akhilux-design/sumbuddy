@@ -21,6 +21,7 @@ import com.expenses.app.data.model.ExpenseStatus
 import com.expenses.app.data.model.ExpenseWithAccount
 import com.expenses.app.data.model.FamilyLink
 import com.expenses.app.data.model.OutcomeCount
+import com.expenses.app.data.model.OwnPayment
 import com.expenses.app.data.model.ReadOutcome
 import com.expenses.app.data.model.ReadSms
 import com.expenses.app.data.model.ReviewItem
@@ -232,6 +233,19 @@ interface ExpenseDao {
     /** Marks the payments [ids] as paying no card bill: the person undid their match (D29). Pass at most 900 ids. */
     @Query("UPDATE expenses SET billMatchUndone = 1 WHERE id IN (:ids)")
     suspend fun undoBillMatch(ids: List<Long>)
+
+    /**
+     * The person's own ADDED payments made before payment [id], which happened at [at] (earlier, or at the same moment
+     * with a lower id), that name a payee: debits only, never a friend's expense mirrored here (source GROUP). Oldest
+     * first. Only what "Change the others too?" needs (v0.3.3 76 to 78), never the SMS text.
+     */
+    @Query(
+        "SELECT id, counterparty, counterpartyVpa, category, customCategoryId, groupExpenseId FROM expenses " +
+            "WHERE status = 'ADDED' AND direction = 'DEBIT' AND source != 'GROUP' " +
+            "AND (counterparty IS NOT NULL OR counterpartyVpa IS NOT NULL) " +
+            "AND (occurredAt < :at OR (occurredAt = :at AND id < :id)) ORDER BY occurredAt, id",
+    )
+    suspend fun ownPaymentsBefore(id: Long, at: Instant): List<OwnPayment>
 
     /** The newest IGNORED payments. */
     @Transaction

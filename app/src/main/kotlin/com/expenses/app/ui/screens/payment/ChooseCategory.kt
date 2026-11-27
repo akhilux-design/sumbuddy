@@ -49,6 +49,8 @@ import kotlinx.coroutines.launch
  * @param custom the person's own categories, oldest first, listed under YOUR OWN before "New category".
  * @param split true for a split (a group expense): the person's own category stays on their own row while the others
  * in the split see Other, so a line under YOUR OWN says so.
+ * @param replaced the category the expense was in before, once [done], when the choice was stored and changed it; null
+ * for a draft or the same category again. Expense detail then asks "Change the others too?" (v0.3.3 76).
  */
 data class ChooseCategoryUiState(
     val current: CategoryChoice? = null,
@@ -57,6 +59,7 @@ data class ChooseCategoryUiState(
     val choices: List<Category> = Category.entries,
     val custom: List<CustomCategory> = emptyList(),
     val split: Boolean = false,
+    val replaced: CategoryChoice? = null,
 )
 
 /** Everything the person can do on Choose category. */
@@ -85,13 +88,16 @@ sealed interface ChooseCategoryEvent {
 class ChooseCategoryViewModel(
     private val expenseId: Long,
     private val draft: CategoryChoice?,
-    expenses: ExpenseRepository,
+    private val expenses: ExpenseRepository,
     customCategories: Flow<List<CustomCategory>> = flowOf(emptyList()),
     private val store: suspend (expenseId: Long, choice: CategoryChoice) -> Unit = { id, choice ->
         expenses.setCategory(id, choice.category, choice.customId)
     },
 ) : ViewModel() {
-    private val chosen = MutableStateFlow<CategoryChoice?>(null)
+    /** The choice once made, with the category it replaced (see [ChooseCategoryUiState.replaced]). */
+    private data class Pick(val choice: CategoryChoice, val replaced: CategoryChoice?)
+
+    private val chosen = MutableStateFlow<Pick?>(null)
 
     /** The screen's state. */
     val state: StateFlow<ChooseCategoryUiState> =
@@ -103,10 +109,11 @@ class ChooseCategoryViewModel(
                 current = current?.takeIf { c -> c.customId == null || custom.any { it.id == c.customId } }
                     ?: current?.let { CategoryChoice(it.category) },
                 done = chosen != null,
-                chosen = chosen,
+                chosen = chosen?.choice,
                 choices = if (split) Category.entries.filter { it.countsAsSpending } else Category.entries,
                 custom = custom,
                 split = split,
+                replaced = chosen?.replaced,
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), ChooseCategoryUiState())
 
@@ -114,8 +121,9 @@ class ChooseCategoryViewModel(
     fun onEvent(event: ChooseCategoryEvent) {
         when (event) {
             is ChooseCategoryEvent.Chosen -> viewModelScope.launch {
+                val before = if (draft == null) expenses.get(expenseId)?.categoryChoice else null
                 if (draft == null) store(expenseId, event.choice)
-                chosen.value = event.choice
+                chosen.value = Pick(event.choice, before?.takeIf { it != event.choice })
             }
             ChooseCategoryEvent.NewCategory, ChooseCategoryEvent.Back -> Unit
         }

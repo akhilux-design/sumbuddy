@@ -260,6 +260,33 @@ val Expense.payee: String?
     get() = counterparty ?: counterpartyVpa
 
 /**
+ * One of the person's own payments as "Change the others too?" on Expense detail reads it (v0.3.3 76 to 78;
+ * [com.expenses.app.data.db.ExpenseDao.ownPaymentsBefore]): who was paid and the category it is in. Never the SMS text.
+ *
+ * @param id the payment.
+ * @param counterparty the name the SMS printed or the person typed, or null.
+ * @param counterpartyVpa the UPI ID the SMS printed, or null.
+ * @param category its built-in category; Other for one of the person's own.
+ * @param customCategoryId the person's own category it is in, or null.
+ * @param groupExpenseId the group expense it is split as, or null.
+ */
+data class OwnPayment(
+    val id: Long,
+    val counterparty: String?,
+    val counterpartyVpa: String?,
+    val category: Category,
+    val customCategoryId: Long?,
+    val groupExpenseId: String?,
+) {
+    /** Who was paid, as the app shows it: the name, else the UPI ID ([Expense.payee]). */
+    val payee: String? get() = counterparty ?: counterpartyVpa
+
+    /** The category as one value ([Expense.categoryChoice]). */
+    val categoryChoice: CategoryChoice
+        get() = if (customCategoryId != null) CategoryChoice.custom(customCategoryId) else CategoryChoice(category)
+}
+
+/**
  * A personal row shared as a family expense ([com.expenses.app.data.db.ExpenseDao.observeFamilyLinks]).
  *
  * @param id the personal row.

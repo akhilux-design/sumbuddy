@@ -8,10 +8,11 @@ import com.expenses.app.groups.data.GroupsRepository
 import kotlinx.coroutines.flow.first
 
 /**
- * Stores the category the person chose for an expense at once (Choose category, Expense detail outside an edit).
- * A split's category is the group expense's, so for a row linked to one that is on this phone the group expense is
- * changed first; it holds a built-in category only, the fallback Other for one of the person's own. The row then takes
- * the choice, so a category of the person's own stays on their row while the group says Other.
+ * Stores the category the person chose for an expense at once (Choose category, Expense detail outside an edit, and
+ * "Move all" on Expense detail with its Undo). A split's category is the group expense's, so for a row linked to one
+ * that is on this phone the group expense is changed first; it holds a built-in category only, the fallback Other for
+ * one of the person's own. The row then takes the choice, so a category of the person's own stays on their row while
+ * the group says Other.
  *
  * @param expenses where the row is changed.
  * @param groups the group expense a split row is linked to.
@@ -19,15 +20,28 @@ import kotlinx.coroutines.flow.first
 internal class CategoryWriter(private val expenses: ExpenseRepository, private val groups: GroupsRepository) {
     /** Puts the expense [expenseId] in [choice]. */
     suspend fun store(expenseId: Long, choice: CategoryChoice) {
-        val stored = expenses.get(expenseId)?.groupExpenseId?.let { groups.storedSplit(it) }
-        if (stored != null && stored.expense.category != choice.category) {
-            try {
-                groups.updateGroupExpense(stored.expense.id, draftOf(stored).copy(category = choice.category))
-            } catch (_: IllegalArgumentException) {
-                // Deleted meanwhile: only the person's own row changes.
-            }
-        }
+        changeGroupExpense(expenseId, choice)
         expenses.setCategory(expenseId, choice.category, choice.customId)
+    }
+
+    /**
+     * Puts each expense of [changes] in its category: the group expense of each split first, then every row in one
+     * transaction ([ExpenseRepository.setCategories]).
+     */
+    suspend fun storeAll(changes: Map<Long, CategoryChoice>) {
+        changes.forEach { (expenseId, choice) -> changeGroupExpense(expenseId, choice) }
+        expenses.setCategories(changes)
+    }
+
+    /** Changes the group expense the row [expenseId] is split as, when there is one on this phone, to [choice]. */
+    private suspend fun changeGroupExpense(expenseId: Long, choice: CategoryChoice) {
+        val stored = expenses.get(expenseId)?.groupExpenseId?.let { groups.storedSplit(it) } ?: return
+        if (stored.expense.category == choice.category) return
+        try {
+            groups.updateGroupExpense(stored.expense.id, draftOf(stored).copy(category = choice.category))
+        } catch (_: IllegalArgumentException) {
+            // Deleted meanwhile: only the person's own row changes.
+        }
     }
 }
 

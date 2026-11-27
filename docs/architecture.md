@@ -492,7 +492,10 @@ destinations that a double tap could stack use `launchSingleTop`; Back from a sc
 `TurnOnSmsTracking` is the Privacy promise shown again before Android's SMS dialog when SMS tracking is turned on
 from the Home tip or the You switch (Play's prominent disclosure). `ChooseCategory` with a `draft` stores nothing:
 it hands the choice back under `CHOSEN_CATEGORY_KEY` in the previous entry's saved state, for Expense detail's
-unsaved edit. The draft and the choice are `CategoryChoice.encode()` texts ("FOOD", "custom:12").
+unsaved edit. The draft and the choice are `CategoryChoice.encode()` texts ("FOOD", "custom:12"). Without a draft it
+stores the choice and, when that changed the category and Expense detail is below, hands back the category it replaced
+under `CATEGORY_CHANGED_KEY`; Expense detail then asks "Change the others too?" (0.3.3 76 to 78), reading the older
+payments with `ExpenseRepository.olderToSamePayee` and moving them, and back on Undo, with `CategoryWriter.storeAll`.
 
 Read route arguments in the ViewModel with `createSavedStateHandle().toRoute<Route>()` (inside `appViewModel { }`)
 or in the destination with `entry.toRoute<Route>()`.

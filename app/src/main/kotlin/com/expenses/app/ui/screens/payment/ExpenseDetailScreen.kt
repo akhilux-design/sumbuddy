@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -20,6 +21,7 @@ import com.expenses.app.data.model.ExpenseStatus
 import com.expenses.app.ui.components.AppButton
 import com.expenses.app.ui.components.AppInput
 import com.expenses.app.ui.components.AppInputState
+import com.expenses.app.ui.components.Banner
 import com.expenses.app.ui.components.ButtonSize
 import com.expenses.app.ui.components.ButtonStyle
 import com.expenses.app.ui.components.ChoiceDialog
@@ -36,6 +38,7 @@ import com.expenses.app.ui.icons.AppIcon
 import com.expenses.app.ui.motion.AnimatedOverlay
 import com.expenses.app.ui.motion.FadeThroughContent
 import com.expenses.app.ui.motion.OverlayScope
+import com.expenses.app.ui.motion.RevealValue
 import com.expenses.app.ui.motion.keptWhileLeaving
 import com.expenses.app.ui.motion.shakeOn
 import com.expenses.app.ui.screens.cardbill.dayMonth
@@ -53,6 +56,9 @@ import com.expenses.splits.SplitMethod
  * share ₹150") in place of who it counts for, and no "Split this expense"; its delete question names the group.
  * A card bill payment (v0.3.3 18-expense-detail-card-bill-payment) says "Not counted: pays a card bill" in place of who
  * it counts for, shows its note only when it has one, and cannot be split.
+ *
+ * After a category change, "Change the others too?" (v0.3.3 76, 78) may ask about the payee's older payments; "Move
+ * all" then shows "5 payments moved" / "Now in Medical" with Undo at the top of the page (77).
  *
  * @param state what to show; see [ExpenseDetailUiState]. [ExpenseDetailUiState.Removed] keeps the last page drawn,
  * without acting on taps, as the caller goes back.
@@ -85,6 +91,9 @@ fun ExpenseDetailScreen(
     AnimatedOverlay((state as? ExpenseDetailUiState.Shown)?.takeIf { it.confirmingDelete }) { shown ->
         DeleteQuestion(shown.details, shown.split, onEvent, overlay = this)
     }
+    AnimatedOverlay((state as? ExpenseDetailUiState.Shown)?.takeIf { it.edit == null }?.samePayee) { offer ->
+        SamePayeeQuestion(offer, onEvent, overlay = this)
+    }
 }
 
 /** The expense as rows, with the actions that fit its status at the bottom. */
@@ -103,6 +112,7 @@ private fun DetailView(
         onAction = { onEvent(ExpenseDetailEvent.Edit) },
         footer = { DetailActions(state, onEvent) },
     ) {
+        RevealValue(state.moved) { moved -> MovedBanner(moved, onUndo = { onEvent(ExpenseDetailEvent.UndoMove) }) }
         DetailHeader(details, state.split)
         val category = categoryName(details.category, details.custom)
         val icon = categoryIcon(details.category, details.custom)
@@ -419,6 +429,62 @@ private fun DeleteQuestion(
         onDismiss = { onEvent(ExpenseDetailEvent.DismissDelete) },
         overlay = overlay,
     )
+}
+
+/**
+ * "Change the others too?" (v0.3.3 76, 78): the new category's 3D icon, the question, how many older payments to the
+ * payee are in which category, and "Move all 5 to Medical" (for one, "Move it to Medical") over "Only this one". Back
+ * and a tap on the scrim are "Only this one".
+ */
+@Composable
+private fun SamePayeeQuestion(offer: SamePayeeOffer, onEvent: (ExpenseDetailEvent) -> Unit, overlay: OverlayScope) {
+    val target = categoryName(offer.target.category, offer.targetCustom)
+    val now = offer.now
+    val body = when {
+        now == null -> stringResource(R.string.payment_detail_others_in_several, offer.count, offer.payee)
+        else -> pluralStringResource(
+            if (offer.still) R.plurals.payment_detail_others_still_in else R.plurals.payment_detail_others_in,
+            offer.count,
+            offer.count,
+            offer.payee,
+            categoryName(now.category, offer.nowCustom),
+        )
+    }
+    val one = offer.count == 1
+    ChoiceDialog(
+        icon = categoryIcon(offer.target.category, offer.targetCustom),
+        title = stringResource(if (one) R.string.payment_detail_others_title_one else R.string.payment_detail_others_title),
+        body = body,
+        confirmLabel = if (one) {
+            stringResource(R.string.payment_detail_others_move_it, target)
+        } else {
+            stringResource(R.string.payment_detail_others_move_all, offer.count, target)
+        },
+        dismissLabel = stringResource(R.string.payment_detail_others_only_this),
+        onConfirm = { onEvent(ExpenseDetailEvent.MoveOthers) },
+        onDismiss = { onEvent(ExpenseDetailEvent.OnlyThisOne) },
+        overlay = overlay,
+    )
+}
+
+/**
+ * "5 payments moved" / "Now in Medical" with a Secondary Medium "Undo" (v0.3.3 77): the Banner with the 3D
+ * check-circle icon on `color/accent/yellow-soft`. Screen readers read it out when it appears.
+ */
+@Composable
+private fun MovedBanner(moved: MovedOthers, onUndo: () -> Unit) {
+    Banner(
+        title = pluralStringResource(R.plurals.payment_detail_others_moved, moved.count, moved.count),
+        subtitle = stringResource(R.string.payment_detail_others_now_in, categoryName(moved.target.category, moved.targetCustom)),
+        icon = AppIcon.CheckCircle,
+    ) {
+        AppButton(
+            label = stringResource(R.string.payment_detail_others_undo),
+            onClick = onUndo,
+            style = ButtonStyle.Secondary,
+            size = ButtonSize.Medium,
+        )
+    }
 }
 
 /** The line under "Just me" or "Family": whether and where the expense counts. */

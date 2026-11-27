@@ -1,17 +1,22 @@
 package com.expenses.app.ui.screens.payment
 
+import androidx.activity.compose.LocalActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.createSavedStateHandle
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavController
+import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
 import com.expenses.app.data.category.CategoryChoice
 import com.expenses.app.di.appViewModel
+import com.expenses.app.ui.nav.CATEGORY_CHANGED_KEY
 import com.expenses.app.ui.nav.CHOSEN_CATEGORY_KEY
 import com.expenses.app.ui.nav.AddExpense
 import com.expenses.app.ui.nav.AddToExpenses
@@ -29,6 +34,7 @@ import com.expenses.app.ui.nav.isCurrent
 import com.expenses.app.ui.nav.leave
 import com.expenses.app.ui.nav.rememberNavigateOnce
 import com.expenses.app.ui.theme.LocalAppHaptics
+import com.expenses.app.ui.time.undoBarMillis
 
 /**
  * Registers the payment screens: Add to expenses, Choose category, Expense added, Expense detail and Add expense.
@@ -125,7 +131,13 @@ private fun ChooseCategoryRoute(navController: NavController, entry: NavBackStac
     LaunchedEffect(state.done) {
         val chosen = state.chosen
         if (!state.done || chosen == null || !navController.isCurrent(entry)) return@LaunchedEffect
-        if (isDraft) navController.previousBackStackEntry?.savedStateHandle?.set(CHOSEN_CATEGORY_KEY, chosen.encode())
+        val below = navController.previousBackStackEntry
+        if (isDraft) below?.savedStateHandle?.set(CHOSEN_CATEGORY_KEY, chosen.encode())
+        // Stored and changed for Expense detail: it asks about the payee's older payments (v0.3.3 76).
+        val replaced = state.replaced
+        if (replaced != null && below?.destination?.hasRoute<ExpenseDetail>() == true) {
+            below.savedStateHandle[CATEGORY_CHANGED_KEY] = replaced.encode()
+        }
         navController.leave(entry)
     }
     // New category saved from here comes back with its id: it is picked for the payment, as if its row was tapped.
@@ -187,13 +199,21 @@ private fun ExpenseAddedRoute(navController: NavController, entry: NavBackStackE
 
 @Composable
 private fun ExpenseDetailRoute(navController: NavController, entry: NavBackStackEntry) {
+    val appContext = LocalContext.current.applicationContext
     val viewModel = appViewModel { app ->
         val savedState = createSavedStateHandle()
         ExpenseDetailViewModel(
             savedState.toRoute<ExpenseDetail>().expenseId, app.expenses, app.groups, app.clock, savedState,
             billPaidBy = { id -> app.cardBillReader.observeBillPaidBy(id) },
             customCategories = app.customCategories.observeAll(),
+            undoTimeout = { undoBarMillis(appContext) },
         )
+    }
+    val activity = LocalActivity.current
+    // Another screen opened over it, or the app went to the background: "5 payments moved" goes. Turning the phone
+    // stops the screen too, but it comes straight back, so the bar stays.
+    LifecycleStartEffect(viewModel) {
+        onStopOrDispose { if (activity?.isChangingConfigurations != true) viewModel.onLeft() }
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val once = rememberNavigateOnce()
@@ -214,6 +234,14 @@ private fun ExpenseDetailRoute(navController: NavController, entry: NavBackStack
         val text = draftCategory ?: return@LaunchedEffect
         CategoryChoice.decode(text)?.let { viewModel.onEvent(ExpenseDetailEvent.CategoryChosen(it.category, it.customId)) }
         entry.savedStateHandle[CHOSEN_CATEGORY_KEY] = null
+    }
+    // A category Choose category stored comes back as the one it replaced: "Change the others too?" (v0.3.3 76).
+    val replacedCategory by entry.savedStateHandle.getStateFlow<String?>(CATEGORY_CHANGED_KEY, null)
+        .collectAsStateWithLifecycle()
+    LaunchedEffect(replacedCategory) {
+        val text = replacedCategory ?: return@LaunchedEffect
+        entry.savedStateHandle[CATEGORY_CHANGED_KEY] = null
+        CategoryChoice.decode(text)?.let { viewModel.onEvent(ExpenseDetailEvent.CategoryChanged(it)) }
     }
     ExpenseDetailScreen(
         state = state,
@@ -239,6 +267,11 @@ private fun ExpenseDetailRoute(navController: NavController, entry: NavBackStack
                 }
                 is ExpenseDetailEvent.OpenCardBill -> once {
                     navController.navigate(CardBillView(event.billId)) { launchSingleTop = true }
+                }
+                // The others moved, or went back: the person's dialog action or undo is done (`haptic/confirm`).
+                ExpenseDetailEvent.MoveOthers, ExpenseDetailEvent.UndoMove -> {
+                    haptics.confirm()
+                    viewModel.onEvent(event)
                 }
                 else -> viewModel.onEvent(event)
             }

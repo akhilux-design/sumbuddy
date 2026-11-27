@@ -122,6 +122,35 @@
     <string name="payment_detail_confirm_delete">Delete</string>
     <string name="payment_detail_confirm_keep">Keep it</string>
 
+    <!-- Change the others too? (v0.3.3 76 to 78), after the category of a payment changed: the payee's older payments. -->
+    <string name="payment_detail_others_title">Change the others too?</string>
+    <!-- Exactly one older payment (78). -->
+    <string name="payment_detail_others_title_one">Change the other one too?</string>
+    <!-- %1$d how many, %2$s the payee, %3$s the category they are all in, which this payment was moved from (76). -->
+    <plurals name="payment_detail_others_still_in">
+        <item quantity="one">%1$d older payment to %2$s is still in %3$s.</item>
+        <item quantity="other">%1$d older payments to %2$s are still in %3$s.</item>
+    </plurals>
+    <!-- %1$d how many, %2$s the payee, %3$s the category they are all in, another one (78). -->
+    <plurals name="payment_detail_others_in">
+        <item quantity="one">%1$d older payment to %2$s is in %3$s.</item>
+        <item quantity="other">%1$d older payments to %2$s are in %3$s.</item>
+    </plurals>
+    <!-- Not drawn: they are in several categories (so never one payment). %1$d how many, %2$s the payee. -->
+    <string name="payment_detail_others_in_several">%1$d older payments to %2$s are in other categories.</string>
+    <!-- "Move all 5 to Medical": %1$d how many, %2$s the category. -->
+    <string name="payment_detail_others_move_all">Move all %1$d to %2$s</string>
+    <!-- One older payment (78): "Move it to Medical". -->
+    <string name="payment_detail_others_move_it">Move it to %1$s</string>
+    <string name="payment_detail_others_only_this">Only this one</string>
+    <!-- The bar after moving them (77): "5 payments moved" / "Now in Medical" with Undo. -->
+    <plurals name="payment_detail_others_moved">
+        <item quantity="one">%1$d payment moved</item>
+        <item quantity="other">%1$d payments moved</item>
+    </plurals>
+    <string name="payment_detail_others_now_in">Now in %1$s</string>
+    <string name="payment_detail_others_undo">Undo</string>
+
     <!-- Expense detail of a split (47) -->
     <!-- "Split equally · your share ₹150", under the group's name in place of Just me or Family. -->
     <string name="payment_detail_split_equally">Split equally · your share %1$s</string>

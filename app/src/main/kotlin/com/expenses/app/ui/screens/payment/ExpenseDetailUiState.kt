@@ -36,6 +36,8 @@ sealed interface ExpenseDetailUiState {
      * @param cardBill the card bill a Card bill payment pays, or that it pays none (v0.3.3 18, 19); null for every other
      * payment.
      * @param customCategories the person's own categories, for the chip of one chosen in the edit form.
+     * @param samePayee "Change the others too?", asked after the category changed (v0.3.3 76, 78), or null.
+     * @param moved the bar after "Move all" with its Undo (v0.3.3 77), or null.
      */
     @Immutable
     data class Shown(
@@ -45,6 +47,8 @@ sealed interface ExpenseDetailUiState {
         val split: ExpenseSplit? = null,
         val cardBill: PaysCardBill? = null,
         val customCategories: List<CustomCategory> = emptyList(),
+        val samePayee: SamePayeeOffer? = null,
+        val moved: MovedOthers? = null,
     ) : ExpenseDetailUiState {
         /**
          * True when "Split this expense" shows: a counted rupee debit that is not part of a split and not a card bill
@@ -55,6 +59,41 @@ sealed interface ExpenseDetailUiState {
                 details.currency == Expense.INR && !details.linked && details.category.countsAsSpending
     }
 }
+
+/**
+ * "Change the others too?" (v0.3.3 76, 78; flow lane 05, suggestion 3): the category of this payment was just changed,
+ * and older payments of the person's own to the same payee are in other categories. "Move all 5 to Medical" (or "Move
+ * it to Medical" for one) moves them; "Only this one" leaves them.
+ *
+ * @param payee the payee as Expense detail shows it ("Apollo Pharmacy").
+ * @param count how many older payments would move; at least 1. The words follow it.
+ * @param target the category this payment is in now, which they would move to.
+ * @param targetCustom the person's own category [target] is, or null for a built-in one.
+ * @param now the one category they are all in now, or null when they are in several (not drawn).
+ * @param nowCustom the person's own category [now] is, or null.
+ * @param still true when [now] is the category this payment was moved from: "are still in Other".
+ */
+@Immutable
+data class SamePayeeOffer(
+    val payee: String,
+    val count: Int,
+    val target: CategoryChoice,
+    val targetCustom: CustomCategory? = null,
+    val now: CategoryChoice? = null,
+    val nowCustom: CustomCategory? = null,
+    val still: Boolean = false,
+)
+
+/**
+ * The bar at the top of Expense detail after "Move all 5 to Medical" (v0.3.3 77): "5 payments moved" / "Now in
+ * Medical", with Undo that puts each one back in its own old category.
+ *
+ * @param count how many payments moved.
+ * @param target the category they moved to.
+ * @param targetCustom the person's own category [target] is, or null for a built-in one.
+ */
+@Immutable
+data class MovedOthers(val count: Int, val target: CategoryChoice, val targetCustom: CustomCategory? = null)
 
 /** Which card bill a Card bill payment pays (docs/card-bills.md D27), as Expense detail's last row says it. */
 @Immutable
@@ -212,6 +251,21 @@ sealed interface ExpenseDetailEvent {
 
     /** The category row or "More" was tapped: open Choose category. */
     data object ChangeCategory : ExpenseDetailEvent
+
+    /**
+     * Choose category stored a new category for this payment, in place of [from]: ask about the payee's older
+     * payments ([SamePayeeOffer]). Sent by the caller.
+     */
+    data class CategoryChanged(val from: CategoryChoice) : ExpenseDetailEvent
+
+    /** "Move all 5 to Medical" (or "Move it to Medical") in "Change the others too?". */
+    data object MoveOthers : ExpenseDetailEvent
+
+    /** "Only this one" in "Change the others too?", or the question was dismissed: nothing else changes. */
+    data object OnlyThisOne : ExpenseDetailEvent
+
+    /** Undo on "5 payments moved": each one goes back to its own old category. */
+    data object UndoMove : ExpenseDetailEvent
 
     /** "Split this expense": open Split it. Handled by the caller. */
     data object Split : ExpenseDetailEvent

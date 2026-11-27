@@ -260,6 +260,54 @@ object PaymentSamples {
         ),
     )
 
+    /** ₹620 at Apollo Pharmacy, just moved from Other to Medical (v0.3.3 76 to 78, under the question). */
+    private val apolloDetail = ExpenseDetailUiState.Shown(
+        details = swiggyDetails.copy(
+            merchant = "Apollo Pharmacy",
+            amountMinor = 62_000,
+            category = Category.MEDICAL,
+            note = "Fever medicine",
+            originalMessage = "Rs 620.00 spent on HDFC card XX4521 at APOLLO PHARMACY on 16-11-26",
+        ),
+        edit = null,
+        confirmingDelete = false,
+    )
+
+    /** v0.3.3 76 "Expense detail (same payee)": "5 older payments to Apollo Pharmacy are still in Other." */
+    val expenseDetailSamePayee: ExpenseDetailUiState = apolloDetail.copy(
+        samePayee = SamePayeeOffer(
+            payee = "Apollo Pharmacy",
+            count = 5,
+            target = CategoryChoice(Category.MEDICAL),
+            now = CategoryChoice(Category.OTHER),
+            still = true,
+        ),
+    )
+
+    /** v0.3.3 77 "Expense detail (others moved)": "5 payments moved" / "Now in Medical" with Undo. */
+    val expenseDetailOthersMoved: ExpenseDetailUiState =
+        apolloDetail.copy(moved = MovedOthers(count = 5, target = CategoryChoice(Category.MEDICAL)))
+
+    /** v0.3.3 78 "Expense detail (same payee, one other)": "1 older payment to Apollo Pharmacy is in Shopping." */
+    val expenseDetailSamePayeeOne: ExpenseDetailUiState = apolloDetail.copy(
+        samePayee = SamePayeeOffer(
+            payee = "Apollo Pharmacy",
+            count = 1,
+            target = CategoryChoice(Category.MEDICAL),
+            now = CategoryChoice(Category.SHOPPING),
+            still = false,
+        ),
+    )
+
+    /** Not drawn: the older payments are in several categories ("are in other categories."). */
+    val expenseDetailSamePayeeSeveral: ExpenseDetailUiState = apolloDetail.copy(
+        samePayee = SamePayeeOffer(payee = "Apollo Pharmacy", count = 3, target = CategoryChoice(Category.MEDICAL)),
+    )
+
+    /** Not drawn: one payment moved ("1 payment moved"). */
+    val expenseDetailOneMoved: ExpenseDetailUiState =
+        apolloDetail.copy(moved = MovedOthers(count = 1, target = CategoryChoice(Category.MEDICAL)))
+
     /** Add expense with "Split this" off (not designed): ₹600 for dinner, paid in cash today. */
     val addExpense: AddExpenseUiState = AddExpenseUiState.empty(today).copy(
         amountText = "600",

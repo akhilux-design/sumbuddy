@@ -67,6 +67,23 @@ val paymentScreenPreviews: List<PreviewEntry> = listOf(
     PreviewEntry(name = "payment-expense-detail-card-bill-not-matched", fullScreen = true) {
         ExpenseDetailScreen(state = PaymentSamples.expenseDetailCardBillNotMatched, onEvent = {})
     },
+    // v0.3.3 76 to 78: Change the others too? after a category change, and the bar after Move all.
+    PreviewEntry(name = "payment-expense-detail-same-payee", fullScreen = true) {
+        ExpenseDetailScreen(state = PaymentSamples.expenseDetailSamePayee, onEvent = {})
+    },
+    PreviewEntry(name = "payment-expense-detail-others-moved", fullScreen = true) {
+        ExpenseDetailScreen(state = PaymentSamples.expenseDetailOthersMoved, onEvent = {})
+    },
+    PreviewEntry(name = "payment-expense-detail-same-payee-one", fullScreen = true) {
+        ExpenseDetailScreen(state = PaymentSamples.expenseDetailSamePayeeOne, onEvent = {})
+    },
+    // Not drawn: the older payments in several categories; one payment moved.
+    PreviewEntry(name = "payment-expense-detail-same-payee-several", fullScreen = true) {
+        ExpenseDetailScreen(state = PaymentSamples.expenseDetailSamePayeeSeveral, onEvent = {})
+    },
+    PreviewEntry(name = "payment-expense-detail-one-moved", fullScreen = true) {
+        ExpenseDetailScreen(state = PaymentSamples.expenseDetailOneMoved, onEvent = {})
+    },
     PreviewEntry(name = "payment-choose-category-card-bill", fullScreen = true) {
         ChooseCategoryScreen(state = PaymentSamples.chooseCategoryCardBill, onEvent = {})
     },

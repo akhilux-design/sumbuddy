@@ -119,6 +119,13 @@ data class ChooseCategory(val expenseId: Long, val draft: String? = null)
 /** The saved state key under which Choose category hands a draft choice back to the screen below it. */
 const val CHOSEN_CATEGORY_KEY: String = "chosen_category"
 
+/**
+ * The saved state key under which Choose category tells Expense detail, below it, that it stored a new category: the
+ * value is the category it replaced ([com.expenses.app.data.category.CategoryChoice.encode]). Expense detail then asks
+ * "Change the others too?" (v0.3.3 76).
+ */
+const val CATEGORY_CHANGED_KEY: String = "category_changed"
+
 /** Categories (v0.3.3 27): the person's own categories and the built-in ones, from You. */
 @Serializable
 data object Categories
