@@ -13,6 +13,10 @@
     <!-- Under the name: whether this phone is signed in. -->
     <string name="you_profile_signed_in">Signed in with Google</string>
     <string name="you_profile_signed_out">Not signed in</string>
+    <!-- The round theme button at the end of the profile row (v0.3.3, Theme Button): no text on screen, so screen
+         readers read what a tap does. The sun shows while Dark is on, the moon while Light is on. -->
+    <string name="you_theme_to_light">Switch to light theme</string>
+    <string name="you_theme_to_dark">Switch to dark theme</string>
     <!-- The card under the name when signed out (06): it opens Sign in. -->
     <string name="you_sign_in_title">Sign in with Google</string>
     <string name="you_sign_in_body">To split with friends. Your SMS stay on this phone.</string>

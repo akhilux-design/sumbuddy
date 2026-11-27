@@ -219,6 +219,22 @@ Design: `design/spec/v0.3.3` (`20`, `21`, `18`, `31`), lane 05 of `design/spec/v
 - **Other people:** groups, Family and the friends' page know both names; a phone or page that does not yet shows
   Other. A server not yet deployed with them gets Other from the app (docs/server.md, "Build notes, categories").
 
+## Theme switch (decided 2026-11-27, 0.3.3)
+
+Design: `design/spec/v0.3.3` (`32`, `33`, `34`, component Theme Button), lane 06 of `design/spec/v0.3.3/flow.md`.
+
+- **One round button at the end of the You profile row**, on every You screen, signed in or not. It shows the theme a
+  tap switches to: the sun while Dark is on ("Switch to light theme"), the moon while Light is on ("Switch to dark
+  theme"). The theme changes at once, the activity is not restarted, and the status and navigation bar icons follow
+  the app's theme, not the phone's.
+- **Until the first tap the app follows the phone**, so nobody's look changes on update. After it the choice is kept
+  (setting `theme`: `SYSTEM`, `LIGHT` or `DARK`) and a change on the phone no longer changes the app. A way back to
+  following the phone is suggestion 7, "Match the phone"; the stored value can already say `SYSTEM`.
+- **The first frame is already right.** A copy of the choice is kept for the start (`ThemeMirror`), and on Android 12
+  and later the app's own night mode is set too, so Android's launch screen is drawn in the chosen theme. Before
+  Android 12 the launch screen follows the phone. Notifications are drawn by the phone in its own theme.
+- The choice stays on the phone; nothing is sent.
+
 ## Distribution and privacy (2026-11-20)
 
 - SumBuddy is not on Google Play. It is open source (GPL-3.0-or-later) and ships as a signed APK on GitHub Releases

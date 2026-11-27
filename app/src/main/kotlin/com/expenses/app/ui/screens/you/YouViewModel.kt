@@ -6,6 +6,7 @@ import com.expenses.app.cardbill.CardBillReminders
 import com.expenses.app.data.repository.AccountRepository
 import com.expenses.app.data.repository.ReadSmsRepository
 import com.expenses.app.data.settings.SettingsRepository
+import com.expenses.app.data.settings.ThemeChoice
 import com.expenses.app.data.settings.TrackingMode
 import com.expenses.app.groups.auth.AuthState
 import com.expenses.app.groups.data.FamilyInfo
@@ -69,13 +70,17 @@ class YouViewModel(
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), null)
 
     /**
-     * Handles the switches. Turning SMS tracking on is done with [onSmsAccessGranted] when SMS access is already
-     * allowed, otherwise through the Privacy promise; the rows that open other screens are handled by the caller.
+     * Handles the switches and the theme button (the choice is kept in the settings; `MainActivity` applies it).
+     * Turning SMS tracking on is done with [onSmsAccessGranted] when SMS access is already allowed, otherwise through
+     * the Privacy promise; the rows that open other screens are handled by the caller.
      */
     fun onEvent(event: YouEvent) {
         when (event) {
             is YouEvent.SetSmsTracking -> if (!event.on) viewModelScope.launch { settings.turnSmsTrackingOff() }
             is YouEvent.SetReminders -> viewModelScope.launch { settings.setRemindersOn(event.on) }
+            is YouEvent.SetTheme -> viewModelScope.launch {
+                settings.setTheme(if (event.dark) ThemeChoice.DARK else ThemeChoice.LIGHT)
+            }
             YouEvent.OpenAccountsAndCards, YouEvent.OpenTrackingStartDate, YouEvent.OpenWhatWeRead,
             YouEvent.OpenAccount, YouEvent.SignIn, YouEvent.OpenImport, YouEvent.OpenFamily, YouEvent.OpenSourceCode,
             -> Unit

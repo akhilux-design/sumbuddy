@@ -27,6 +27,7 @@ import com.expenses.app.ui.components.InfoRow
 import com.expenses.app.ui.components.SectionLabel
 import com.expenses.app.ui.components.SettingRow
 import com.expenses.app.ui.components.SurfaceCard
+import com.expenses.app.ui.components.ThemeButton
 import com.expenses.app.ui.components.core.AppText
 import com.expenses.app.ui.format.formatCount
 import com.expenses.app.ui.icons.AppIcon
@@ -39,10 +40,11 @@ import java.time.format.DateTimeFormatter
 private val ProfileAvatarSize = 56.dp
 
 /**
- * The You tab (design 04-you/00-you; 06-you-not-signed-in): the person's name and whether they are signed in, then the
- * tracking settings and what was read on this phone. Signed in, the name opens Account; signed out, the "Sign in with
- * Google" card under it opens Sign in. Under PRIVACY, "See the code" opens the public repository in the browser; under
- * MORE, "Import from Splitwise" opens the import (04-you/00). Plus is left out (docs/product.md).
+ * The You tab (design 04-you/00-you; 06-you-not-signed-in; v0.3.3 32-you, 33, 34): the person's name and whether they
+ * are signed in with the round theme button at the end of that row, then the tracking settings and what was read on
+ * this phone. Signed in, the name opens Account; signed out, the "Sign in with Google" card under it opens Sign in.
+ * Under PRIVACY, "See the code" opens the public repository in the browser; under MORE, "Import from Splitwise" opens
+ * the import (04-you/00). Plus is left out (docs/product.md).
  * It draws only what is between the status bar and the bottom navigation, and scrolls.
  *
  * @param state what to show; see [YouUiState].
@@ -74,6 +76,7 @@ fun YouScreen(
             profile = state.profile,
             signedIn = state.signedIn,
             onOpenAccount = { onEvent(YouEvent.OpenAccount) },
+            onSwitchTheme = { toDark -> onEvent(YouEvent.SetTheme(dark = toDark)) },
         )
         if (!state.signedIn) {
             SurfaceCard {
@@ -132,36 +135,58 @@ fun YouScreen(
 }
 
 /**
- * The avatar with the name next to it and, under the name, "Signed in with Google" or "Not signed in". Signed in, the
- * whole line opens Account (it is 56dp tall, above the 48dp touch target). Without a name the avatar is left out and
- * the name reads "You".
+ * The profile row (v0.3.3, 32-you): the avatar with the name next to it and, under the name, "Signed in with Google" or
+ * "Not signed in", then the round theme button at the end, 12dp after the name. Signed in, the avatar and the name open
+ * Account (56dp tall, above the 48dp touch target); the theme button is outside that part and has its own touch area.
+ * Without a name the avatar is left out and the name reads "You". A long name wraps to two lines (34-you-long-name) and
+ * the button keeps its size, centred on the row.
+ *
+ * The button shows the theme in effect ([AppTheme]'s colours): the sun while Dark is on, the moon while Light is on.
  */
 @Composable
-private fun Profile(profile: YouProfile, signedIn: Boolean, onOpenAccount: () -> Unit) {
-    val open = if (signedIn) Modifier.clickable(role = Role.Button, onClick = onOpenAccount) else Modifier
+private fun Profile(
+    profile: YouProfile,
+    signedIn: Boolean,
+    onOpenAccount: () -> Unit,
+    onSwitchTheme: (toDark: Boolean) -> Unit,
+) {
     Row(
-        modifier = Modifier.fillMaxWidth().then(open).semantics(mergeDescendants = true) {},
-        horizontalArrangement = Arrangement.spacedBy(Space.s16),
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(Space.s12),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val name = profile.name
-        if (name != null) {
-            Avatar(initial = name.take(1).uppercase(), color = profile.avatarColor, size = ProfileAvatarSize)
+        val open = if (signedIn) Modifier.clickable(role = Role.Button, onClick = onOpenAccount) else Modifier
+        Row(
+            modifier = Modifier.weight(1f).then(open).semantics(mergeDescendants = true) {},
+            horizontalArrangement = Arrangement.spacedBy(Space.s16),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            val name = profile.name
+            if (name != null) {
+                Avatar(initial = name.take(1).uppercase(), color = profile.avatarColor, size = ProfileAvatarSize)
+            }
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.s0)) {
+                AppText(
+                    text = name ?: stringResource(R.string.you_profile_no_name),
+                    style = AppTheme.type.headingL,
+                    color = AppTheme.colors.textPrimary,
+                    maxLines = PROFILE_NAME_LINES,
+                )
+                AppText(
+                    text = stringResource(
+                        if (signedIn) R.string.you_profile_signed_in else R.string.you_profile_signed_out,
+                    ),
+                    style = AppTheme.type.caption,
+                    color = AppTheme.colors.textSecondary,
+                )
+            }
         }
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.s0)) {
-            AppText(
-                text = name ?: stringResource(R.string.you_profile_no_name),
-                style = AppTheme.type.headingL,
-                color = AppTheme.colors.textPrimary,
-            )
-            AppText(
-                text = stringResource(if (signedIn) R.string.you_profile_signed_in else R.string.you_profile_signed_out),
-                style = AppTheme.type.caption,
-                color = AppTheme.colors.textSecondary,
-            )
-        }
+        ThemeButton(darkOn = AppTheme.colors.isDark, onSwitch = onSwitchTheme)
     }
 }
+
+/** At most this many lines of the name; a longer one ends in an ellipsis, so the button and the row keep their place. */
+private const val PROFILE_NAME_LINES = 2
 
 /**
  * The three rows under TRACKING, 8dp apart: SMS auto-tracking (the row opens Accounts and cards, its switch turns

@@ -4,6 +4,7 @@ import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import com.expenses.app.data.repository.TestClock
 import com.expenses.app.data.repository.TestDatabase
 import com.expenses.app.data.settings.SettingsRepository
+import com.expenses.app.data.settings.ThemeChoice
 import com.expenses.app.groups.ME_USER
 import com.expenses.app.groups.auth.AuthState
 import com.expenses.app.groups.data.FamilyInfo
@@ -95,5 +96,18 @@ class YouViewModelTest {
 
         family.value = waiting.copy(placeholderId = null, partner = FamilyMember("m2", "Meera Iyer", "Meera", AvatarColor.Green))
         assertEquals(YouFamily.Together("Home", "Arjun", "Meera"), vm.state.filterNotNull().first { it.family is YouFamily.Together }.family)
+    }
+
+    /** v0.3.3 Theme switch: the round button keeps Light or Dark in the settings; until then the app follows the phone. */
+    @Test fun theThemeButtonKeepsTheChoice() = runTest {
+        val settings = SettingsRepository(PreferenceDataStoreFactory.create(scope = backgroundScope) { File(folder, "settings.preferences_pb") })
+        val vm = YouViewModel(settings, test.accounts, test.readSms, TestClock, MutableStateFlow(AuthState.SignedOut))
+        assertEquals(ThemeChoice.SYSTEM, settings.settings.first().theme)
+
+        vm.onEvent(YouEvent.SetTheme(dark = false))
+        assertEquals(ThemeChoice.LIGHT, settings.settings.first { it.theme != ThemeChoice.SYSTEM }.theme)
+
+        vm.onEvent(YouEvent.SetTheme(dark = true))
+        assertEquals(ThemeChoice.DARK, settings.settings.first { it.theme == ThemeChoice.DARK }.theme)
     }
 }

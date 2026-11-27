@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Color as AndroidColor
+import android.graphics.drawable.ColorDrawable
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -12,21 +13,34 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.toArgb
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.expenses.app.cardbill.CardBillNotifications
+import com.expenses.app.data.settings.ThemeMirror
 import com.expenses.app.groups.sync.GroupNotifications
 import com.expenses.app.ui.nav.AppLink
 import com.expenses.app.ui.nav.PayLinks
 import com.expenses.app.ui.shell.AppRoot
-import com.expenses.app.ui.theme.AppTheme
+import com.expenses.app.ui.theme.ChosenTheme
+import com.expenses.app.ui.theme.DarkColors
+import com.expenses.app.ui.theme.LightColors
 import java.security.MessageDigest
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.serialization.json.Json
 
 /**
  * The app's only activity. It draws edge to edge with transparent system bars whose icons are light on the Dark
- * theme and dark on the Light theme. The theme follows the phone's dark mode setting; changing that setting
- * recreates the activity, so the bar icons follow it too.
+ * theme and dark on the Light theme.
+ *
+ * The theme is the person's choice ([ChosenTheme]; the round button on You, v0.3.3): the phone's dark mode setting until
+ * the first tap, then Light or Dark. A change applies at once, without recreating the activity: the Compose theme, the
+ * bar icons and the window behind the app follow it in the same frame (v0.3.3 flow, "After a theme switch"). The
+ * activity handles uiMode changes itself (manifest `configChanges`), so neither a change of the phone's setting nor the
+ * app night mode [ThemeMirror] sets on Android 12 and later restarts it; Compose reads the new night mode from its
+ * configuration. The first frame uses the choice kept by [ThemeMirror], as the settings are not loaded yet.
  *
  * Screens are opened from outside in two ways, each an [AppLink]:
  * - The app's own notifications, built with [openLinkIntent] (or [openExpenseIntent]). The activity is exported as the
@@ -55,20 +69,41 @@ class MainActivity : ComponentActivity() {
                 openLink.value = runCatching { LinkJson.decodeFromString(AppLink.serializer(), text) }.getOrNull()
             }
         }
+        val themeMirror = ThemeMirror(this)
+        // Until the settings load, the choice as last kept. The configuration holds the night mode Android gives the app.
+        val keptTheme = themeMirror.read()
         val nightMode = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
-        val dark = nightMode == Configuration.UI_MODE_NIGHT_YES
+        applySystemLook(dark = keptTheme.isDark(phoneDark = nightMode == Configuration.UI_MODE_NIGHT_YES))
+        setContent {
+            val toOpen by openLink.collectAsStateWithLifecycle()
+            ChosenTheme(
+                stored = remember { storedTheme() },
+                kept = keptTheme,
+                onStored = themeMirror::write,
+                onLook = ::applySystemLook,
+            ) {
+                AppRoot(openLink = toOpen, onOpenLinkHandled = { openLink.value = null })
+            }
+        }
+    }
+
+    /** The person's theme choice as the settings store it; emits again when it changes. */
+    private fun storedTheme() =
+        (application as ExpensesApplication).container.settings.settings.map { it.theme }.distinctUntilChanged()
+
+    /**
+     * Shows the system bars and the window behind the app in the [dark] or the light theme: light bar icons on the Dark
+     * theme, dark ones on the Light theme, and the canvas colour behind everything (what shows before the first frame
+     * and around the keyboard as it moves).
+     */
+    private fun applySystemLook(dark: Boolean) {
         val bars = if (dark) {
             SystemBarStyle.dark(AndroidColor.TRANSPARENT)
         } else {
             SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT)
         }
         enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
-        setContent {
-            val toOpen by openLink.collectAsStateWithLifecycle()
-            AppTheme {
-                AppRoot(openLink = toOpen, onOpenLinkHandled = { openLink.value = null })
-            }
-        }
+        window.setBackgroundDrawable(ColorDrawable((if (dark) DarkColors else LightColors).bgCanvas.toArgb()))
     }
 
     override fun onStart() {

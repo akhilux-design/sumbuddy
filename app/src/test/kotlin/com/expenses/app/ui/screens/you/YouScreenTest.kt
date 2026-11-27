@@ -7,12 +7,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.assertHeightIsEqualTo
+import androidx.compose.ui.test.assertWidthIsEqualTo
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import com.expenses.app.R
 import com.expenses.app.ui.nav.openSourceCode
@@ -58,6 +62,41 @@ class YouScreenTest {
 
         assertEquals(listOf<YouEvent>(YouEvent.SignIn), events)
         compose.onNodeWithText("To split with friends. Your SMS stay on this phone.").assertExists()
+    }
+
+    /**
+     * v0.3.3 Theme switch (32-you): the round button at the end of the profile row shows the theme a tap switches to,
+     * read by its accessible name, and a tap on it never opens Account.
+     */
+    @Test fun theThemeButtonSwitchesToLightFromDark() {
+        compose.setContent { AppTheme(dark = true) { YouScreen(state = YouSamples.default, onEvent = { events += it }) } }
+        compose.onNodeWithContentDescription("Switch to dark theme").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Switch to light theme")
+            .assertHasClickAction()
+            .assertWidthIsEqualTo(48.dp)
+            .assertHeightIsEqualTo(48.dp)
+            .performClick()
+        assertEquals(listOf<YouEvent>(YouEvent.SetTheme(dark = false)), events)
+    }
+
+    @Test fun theThemeButtonSwitchesToDarkFromLight() {
+        show(YouSamples.default)
+        compose.onNodeWithContentDescription("Switch to light theme").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Switch to dark theme").performClick()
+        assertEquals(listOf<YouEvent>(YouEvent.SetTheme(dark = true)), events)
+        // The name still opens Account on its own.
+        compose.onNode(hasText("Arjun") and hasClickAction()).performClick()
+        assertEquals(listOf(YouEvent.SetTheme(dark = true), YouEvent.OpenAccount), events)
+    }
+
+    /** 33-you-not-signed-in and 34-you-long-name: the button is there signed out and next to a name on two lines. */
+    @Test fun theThemeButtonShowsSignedOutAndBesideALongName() {
+        var shown by mutableStateOf(YouSamples.signedOut)
+        compose.setContent { AppTheme(dark = false) { YouScreen(state = shown, onEvent = { events += it }) } }
+        compose.onNodeWithContentDescription("Switch to dark theme").assertExists()
+        shown = YouSamples.longName
+        compose.onNodeWithContentDescription("Switch to dark theme").assertWidthIsEqualTo(48.dp)
+        compose.onNodeWithText("Aishwarya Krishnan", useUnmergedTree = true).assertExists()
     }
 
     @Test fun plusStaysOut() {

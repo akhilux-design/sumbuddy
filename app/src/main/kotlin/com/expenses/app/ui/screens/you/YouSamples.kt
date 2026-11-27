@@ -26,6 +26,9 @@ object YouSamples {
     /** design/spec/screens/04-you/06-you-not-signed-in: the same, not signed in, so no family on this phone. */
     val signedOut: YouUiState = default.copy(signedIn = false, family = YouFamily.None)
 
+    /** v0.3.3 34-you-long-name: a name that wraps to two lines next to the theme button. */
+    val longName: YouUiState = default.copy(profile = default.profile.copy(name = "Aishwarya Krishnan"))
+
     /** Not drawn as a frame: the FAMILY row while an invite is out ("Home · waiting for your partner"). */
     val familyWaiting: YouUiState = default.copy(family = YouFamily.Waiting("Home"))
 

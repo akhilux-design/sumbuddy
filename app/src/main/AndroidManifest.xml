@@ -55,8 +55,11 @@
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@style/Theme.App">
+        <!-- uiMode: the activity follows a change of dark mode (the phone's, or the app's own theme choice on Android
+             12 and later) without being recreated; Compose reads the new night mode (MainActivity). -->
         <activity
             android:name=".MainActivity"
+            android:configChanges="uiMode"
             android:exported="true"
             android:launchMode="singleTop"
             android:windowSoftInputMode="adjustResize">

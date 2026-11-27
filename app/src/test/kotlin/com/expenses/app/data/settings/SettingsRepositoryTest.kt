@@ -32,7 +32,7 @@ class SettingsRepositoryTest {
         assertNull(settings.trackingMode)
         assertNull(settings.trackingStartAt)
         assertNull(settings.lastScanAt)
-        assertTrue(settings.themeFollowsSystem)
+        assertEquals(ThemeChoice.SYSTEM, settings.theme)
     }
 
     @Test fun storesEverySetting() = runTest {
@@ -43,7 +43,7 @@ class SettingsRepositoryTest {
         repo.setTrackingMode(TrackingMode.SMS)
         repo.setTrackingStart(start)
         repo.setLastScan(scan)
-        repo.setThemeFollowsSystem(false)
+        repo.setTheme(ThemeChoice.DARK)
         repo.completeOnboarding()
 
         assertEquals(
@@ -53,12 +53,28 @@ class SettingsRepositoryTest {
                 trackingMode = TrackingMode.SMS,
                 trackingStartAt = start,
                 lastScanAt = scan,
-                themeFollowsSystem = false,
+                theme = ThemeChoice.DARK,
             ),
             repo.settings.first(),
         )
 
         repo.setUserName(" ")
         assertNull(repo.settings.first().userName)
+    }
+
+    /** v0.3.3 Theme switch: Light and Dark are kept by name, and following the phone can be stored again. */
+    @Test fun theThemeChoiceRoundTrips() = runTest {
+        val repo = repository()
+        for (choice in listOf(ThemeChoice.LIGHT, ThemeChoice.DARK, ThemeChoice.SYSTEM)) {
+            repo.setTheme(choice)
+            assertEquals(choice, repo.settings.first().theme)
+        }
+    }
+
+    @Test fun whatEachThemeChoiceShows() {
+        assertTrue(ThemeChoice.SYSTEM.isDark(phoneDark = true))
+        assertFalse(ThemeChoice.SYSTEM.isDark(phoneDark = false))
+        assertFalse(ThemeChoice.LIGHT.isDark(phoneDark = true))
+        assertTrue(ThemeChoice.DARK.isDark(phoneDark = false))
     }
 }

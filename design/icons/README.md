@@ -1,7 +1,7 @@
 # Icons
 
-50 icons from the Figma design system (Design System page, block "Icons"; `medical` is drawn on the page
-`v0.3.3` until 0.3.3 is merged into the Design System), each in two styles:
+52 icons from the Figma design system (Design System page, block "Icons"; `medical`, `sun` and `moon` are drawn on
+the page `v0.3.3` until 0.3.3 is merged into the Design System), each in two styles:
 
 | Style | SVG source | Android drawable | Size | Colour |
 |---|---|---|---|---|
@@ -24,8 +24,8 @@ notification uses it with the brand colour (`appLook` in `ui/theme/NotificationL
 
 alert, bag, ban, bank, bell, bell_off, box, calculator, calendar, car, card, cart, cash, chart, check,
 check_circle, clock, copy, edit, eye, eye_off, file, film, folder, food, heart, help, home, link, lock,
-logout, mail, medical, message, phone, plane, plus, pointer, receipt, repeat, search, sparkle, split, sprout,
-target, trash, user, user_plus, users, wifi_off
+logout, mail, medical, message, moon, phone, plane, plus, pointer, receipt, repeat, search, sparkle, split, sprout,
+sun, target, trash, user, user_plus, users, wifi_off
 
 ## Updating icons
 

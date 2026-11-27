@@ -297,14 +297,16 @@ suspend fun setUserName(name: String)           // trimmed; blank removes it
 suspend fun setTrackingMode(mode: TrackingMode) // SMS or MANUAL
 suspend fun setTrackingStart(at: Instant)
 suspend fun setLastScan(at: Instant)
-suspend fun setThemeFollowsSystem(follows: Boolean)
+suspend fun setTheme(choice: ThemeChoice)       // SYSTEM (follow the phone), LIGHT or DARK
 suspend fun setRemindersOn(on: Boolean)
 suspend fun markSmsAsked()                      // the person said no to Android's SMS dialog
 suspend fun completeOnboarding()
 ```
 
 `AppSettings(userName: String?, onboardingDone: Boolean, trackingMode: TrackingMode?, trackingStartAt: Instant?,
-lastScanAt: Instant?, themeFollowsSystem: Boolean, remindersOn: Boolean, smsAskedBefore: Boolean)`. `remindersOn` (default true, set with
+lastScanAt: Instant?, theme: ThemeChoice, remindersOn: Boolean, smsAskedBefore: Boolean)`. `theme` (default `SYSTEM`, set by the
+round button on You) is applied by `MainActivity` through `ChosenTheme`; `ThemeMirror` keeps a copy that the first
+frame reads, and on Android 12 and later sets the app's own night mode for the launch screen. `remindersOn` (default true, set with
 `setRemindersOn(on)`) turns the card bill reminder on and off (`CardBillReminders`, below). Tracking start: "Start fresh" = the moment chosen; "This
 month" = first day of the month 00:00 local; "Last 3 months" = first day of the month two months back; "From a
 date" = that date 00:00 local.

@@ -23,6 +23,28 @@ enum class TrackingMode {
 }
 
 /**
+ * Which theme the app shows (v0.3.3, Theme switch). Stored as its name under the key "theme".
+ */
+enum class ThemeChoice {
+    /** Light or dark as the phone is set: the default, until the person first taps the theme button on You. */
+    SYSTEM,
+
+    /** Always the Light theme, whatever the phone says. */
+    LIGHT,
+
+    /** Always the Dark theme, whatever the phone says. */
+    DARK,
+    ;
+
+    /** True when this choice shows the Dark theme on a phone whose own dark theme is [phoneDark]. */
+    fun isDark(phoneDark: Boolean): Boolean = when (this) {
+        SYSTEM -> phoneDark
+        LIGHT -> false
+        DARK -> true
+    }
+}
+
+/**
  * The person's settings, all kept on this phone.
  *
  * @param userName the name they gave on Your name, or null before that step.
@@ -31,7 +53,8 @@ enum class TrackingMode {
  * @param trackingStartAt SMS received before this moment are never read, or null before it was chosen.
  * "Start fresh" stores the moment it was chosen; "This month" the start of the month's first day.
  * @param lastScanAt when the inbox was last read up to, or null before the first scan.
- * @param themeFollowsSystem true while the theme follows the phone's dark mode setting.
+ * @param theme the theme the person chose with the round button on You; [ThemeChoice.SYSTEM] (follow the phone) until
+ * the first tap.
  * @param remindersOn true while the person wants the card bill reminder, a notification 3 days before a bill is due
  * (docs/card-bills.md 2.7).
  * @param smsAskedBefore true once the person said no to Android's SMS dialog at least once, so the app can tell
@@ -43,7 +66,7 @@ data class AppSettings(
     val trackingMode: TrackingMode? = null,
     val trackingStartAt: Instant? = null,
     val lastScanAt: Instant? = null,
-    val themeFollowsSystem: Boolean = true,
+    val theme: ThemeChoice = ThemeChoice.SYSTEM,
     val remindersOn: Boolean = true,
     val smsAskedBefore: Boolean = false,
 )
@@ -58,7 +81,8 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
             trackingMode = prefs[TRACKING_MODE]?.let { name -> TrackingMode.entries.firstOrNull { it.name == name } },
             trackingStartAt = prefs[TRACKING_START_AT]?.let(Instant::ofEpochMilli),
             lastScanAt = prefs[LAST_SCAN_AT]?.let(Instant::ofEpochMilli),
-            themeFollowsSystem = prefs[THEME_FOLLOWS_SYSTEM] ?: true,
+            theme = prefs[THEME]?.let { name -> ThemeChoice.entries.firstOrNull { it.name == name } }
+                ?: ThemeChoice.SYSTEM,
             remindersOn = prefs[REMINDERS_ON] ?: true,
             smsAskedBefore = prefs[SMS_ASKED_BEFORE] ?: false,
         )
@@ -85,9 +109,9 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
         store.edit { it[LAST_SCAN_AT] = at.toEpochMilli() }
     }
 
-    /** Stores whether the theme follows the phone's setting. */
-    suspend fun setThemeFollowsSystem(follows: Boolean) {
-        store.edit { it[THEME_FOLLOWS_SYSTEM] = follows }
+    /** Stores the theme the person chose; [ThemeChoice.SYSTEM] follows the phone again. */
+    suspend fun setTheme(choice: ThemeChoice) {
+        store.edit { it[THEME] = choice.name }
     }
 
     /** Stores whether the person wants card bill reminders. */
@@ -122,7 +146,7 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
         val TRACKING_MODE = stringPreferencesKey("tracking_mode")
         val TRACKING_START_AT = longPreferencesKey("tracking_start_at")
         val LAST_SCAN_AT = longPreferencesKey("last_scan_at")
-        val THEME_FOLLOWS_SYSTEM = booleanPreferencesKey("theme_follows_system")
+        val THEME = stringPreferencesKey("theme")
         val REMINDERS_ON = booleanPreferencesKey("reminders_on")
         val SMS_ASKED_BEFORE = booleanPreferencesKey("sms_asked_before")
         val PARSER_RULES_CLEANED = intPreferencesKey("parser_rules_cleaned")

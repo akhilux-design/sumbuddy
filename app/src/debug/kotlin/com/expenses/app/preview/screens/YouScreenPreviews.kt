@@ -16,6 +16,8 @@ import com.expenses.app.ui.shell.MainScaffold
  * (01) with "screen-accounts-rename", "you-join-account" (02), "you-join-account-delete" (03),
  * "you-join-account-upi-not-valid" (07), "you-join-account-unsent" (08), "screen-what-we-read" (04), and
  * "screen-tracking-start" (05) with "screen-tracking-start-scanning". Not in the design: "you-join-account-offline".
+ * The You tab in v0.3.3 (design/spec/v0.3.3, 32-you, 33-you-not-signed-in, 34-you-long-name): "screen-you",
+ * "you-join-you-not-signed-in" and "you-long-name", with the round theme button.
  */
 val youScreenPreviews: List<PreviewEntry> = listOf(
     PreviewEntry(name = "screen-you", fullScreen = true) {
@@ -26,6 +28,11 @@ val youScreenPreviews: List<PreviewEntry> = listOf(
     PreviewEntry(name = "you-join-you-not-signed-in", fullScreen = true) {
         MainScaffold(active = MainTab.You, onSelect = {}) { padding ->
             YouScreen(state = YouSamples.signedOut, contentPadding = padding)
+        }
+    },
+    PreviewEntry(name = "you-long-name", fullScreen = true) {
+        MainScaffold(active = MainTab.You, onSelect = {}) { padding ->
+            YouScreen(state = YouSamples.longName, contentPadding = padding)
         }
     },
     PreviewEntry(name = "you-join-account", fullScreen = true) { YouAccountScreen(state = YouSamples.account, onEvent = {}) },

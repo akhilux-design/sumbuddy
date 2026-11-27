@@ -149,7 +149,7 @@ private fun YouRoute(
                         context.hasSmsAccess() -> viewModel.onSmsAccessGranted()
                         else -> onTurnOnTracking()
                     }
-                    is YouEvent.SetReminders -> viewModel.onEvent(event)
+                    is YouEvent.SetReminders, is YouEvent.SetTheme -> viewModel.onEvent(event)
                 }
             },
         )

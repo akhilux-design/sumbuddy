@@ -102,4 +102,12 @@ sealed interface YouEvent {
 
     /** The "Family" row: Set up Family without a family, Family settings with one (Sign in first if needed). */
     data object OpenFamily : YouEvent
+
+    /**
+     * The round theme button at the end of the profile row was tapped (v0.3.3, Theme switch).
+     *
+     * @param dark the theme to switch to: true for Dark, false for Light. It is kept from now on, instead of following
+     * the phone.
+     */
+    data class SetTheme(val dark: Boolean) : YouEvent
 }
