@@ -3,11 +3,14 @@ package com.expenses.app.ui.shell
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -114,17 +117,23 @@ val LocalTabMemory = compositionLocalOf<TabMemory?> { null }
 /** Whether a tab shown for [active] arrives from another tab ([from]), so its content and pill animate. */
 internal fun arrivesFromAnotherTab(from: MainTab?, active: MainTab): Boolean = from != null && from != active
 
-/** The two parts [MainScaffold] measures: the bottom bar first, then the page that needs its height. */
-private enum class MainScaffoldSlot { BottomBar, Page }
+/**
+ * The parts [MainScaffold] measures: the bottom bar first, then the page that needs its height, then the strip that
+ * covers the status bar.
+ */
+private enum class MainScaffoldSlot { BottomBar, Page, StatusBar }
 
 /**
- * The frame of the four main screens: the page (the canvas colour and the screen's content) and the bottom navigation
- * floating at the bottom, just above the system navigation bar.
+ * The frame of the four main screens: the page (the canvas colour and the screen's content), a canvas strip behind the
+ * status bar, and the bottom navigation floating at the bottom, just above the system navigation bar.
  *
- * The content is drawn edge to edge, under the status bar and under the bottom navigation, so lists scroll
- * underneath the dock as the design shows. It receives the space it must keep clear as [PaddingValues]: the top is
- * the status bar, the bottom is the full height the bottom navigation covers (including the system navigation bar
- * under it). Apply it as content padding of a list, or as padding of a screen that does not scroll.
+ * The content is drawn edge to edge, under the bottom navigation, so lists scroll underneath the dock as the design
+ * shows. It does not show under the status bar (`design/spec/v0.3.3`, 02 Status bar): a strip of `color/bg/canvas` the
+ * status bar's height (the phone's own inset, never a fixed height) lies over the page, so rows scrolled up are cut off
+ * at its lower edge. It has no fade and no divider, and it stays whole while the page fades and grows in a tab change.
+ * The content receives the space it must keep clear as [PaddingValues]: the top is the status bar, the bottom is the
+ * full height the bottom navigation covers (including the system navigation bar under it). Apply it as content padding
+ * of a list, or as padding of a screen that does not scroll, so at rest nothing lies under the strip.
  *
  * **Tab change** (`design/spec/motion.md`, "Tab change"). A tap on another tab starts the pill at once
  * (`motion/spring/pill`, in the next frame). The tab reached from another tab ([LocalTabMemory]) then covers the old
@@ -213,11 +222,28 @@ fun MainScaffold(
             bottom = barHeight.toDp(),
         )
         val body = subcompose(MainScaffoldSlot.Page) { Page(page) { content(padding) } }.map { it.measure(constraints) }
+        // Outside the page's layer, so it neither fades nor scales with it; under the dock.
+        val strip = subcompose(MainScaffoldSlot.StatusBar) { StatusBarStrip() }.map { it.measure(loose) }
         layout(constraints.maxWidth, constraints.maxHeight) {
             body.forEach { it.place(0, 0) }
+            strip.forEach { it.place(0, 0) }
             bar.forEach { it.place(0, constraints.maxHeight - it.height) }
         }
     }
+}
+
+/**
+ * The strip behind the status bar: `color/bg/canvas`, full width, as high as the status bar inset (zero when the phone
+ * shows no status bar). Content that scrolls up is hidden under it, so the clock and icons always sit on the canvas.
+ */
+@Composable
+private fun StatusBarStrip() {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .windowInsetsTopHeight(WindowInsets.statusBars)
+            .background(AppTheme.colors.bgCanvas),
+    )
 }
 
 /**
