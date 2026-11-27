@@ -17,6 +17,10 @@
     <string name="review_category">Category</string>
     <string name="review_change">Change</string>
     <string name="review_split">Split it instead</string>
+    <string name="review_edit_details">Edit details</string>
+    <!-- Rows shown only when set: "Count it in · Family" and the note. -->
+    <string name="review_count_it_in">Count it in</string>
+    <string name="review_note">Note</string>
     <!-- When on the card: "Today, 9:12 pm", "Yesterday, 6:40 pm", "14 Nov, 9:12 pm". -->
     <string name="review_when_today">Today, %1$s</string>
     <string name="review_when_yesterday">Yesterday, %1$s</string>
@@ -43,6 +47,13 @@
         <item quantity="other">Add all %d</item>
     </plurals>
     <string name="review_add_all_cancel">Cancel</string>
+
+    <!-- Edit payment sheet (v0.3.3 design 09). The fields reuse payment_input_* and payment_label_*. -->
+    <string name="review_edit_title">Edit payment</string>
+    <!-- The payment, read-only: "₹450 · Today 9:12 · HDFC card ••4521". -->
+    <string name="review_edit_payment">%1$s · %2$s</string>
+    <string name="review_edit_save">Save</string>
+    <string name="review_edit_cancel">Cancel</string>
 
     <!-- All sorted -->
     <string name="review_sorted_title">All sorted</string>

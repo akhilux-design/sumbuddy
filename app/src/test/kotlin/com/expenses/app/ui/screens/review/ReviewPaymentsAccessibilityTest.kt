@@ -14,7 +14,10 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
-/** The swipe is never the only way: the card offers Add and Ignore to TalkBack, and the buttons do the same. */
+/**
+ * The swipe is never the only way: the card offers Add and Ignore to TalkBack, and the buttons do the same. Edit
+ * details is offered there too.
+ */
 @RunWith(RobolectricTestRunner::class)
 class ReviewPaymentsAccessibilityTest {
     @get:Rule
@@ -43,10 +46,17 @@ class ReviewPaymentsAccessibilityTest {
     }
 
     @Test
-    fun cardHasAddAndIgnoreActions() {
+    fun cardHasAddIgnoreAndEditDetailsActions() {
         show()
         val labels = compose.onNode(card).fetchSemanticsNode().config[SemanticsActions.CustomActions].map { it.label }
-        assertEquals(listOf("Add", "Ignore"), labels)
+        assertEquals(listOf("Add", "Ignore", "Edit details"), labels)
+    }
+
+    @Test
+    fun editDetailsActionOpensTheSheet() {
+        show()
+        runAction("Edit details")
+        assertEquals(listOf(ReviewPaymentsEvent.OpenEdit(2)), events)
     }
 
     @Test

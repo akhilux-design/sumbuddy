@@ -130,6 +130,16 @@ interface ExpenseDao {
     @Query("UPDATE expenses SET status = 'ADDED', category = :category, scope = :scope, note = :note WHERE id = :id")
     suspend fun add(id: Long, category: Category, scope: ExpenseScope, note: String?)
 
+    /**
+     * Edits a payment that still waits for a decision (a DETECTED debit), leaving its status alone. Returns 1 when it
+     * was edited, 0 when it no longer waits.
+     */
+    @Query(
+        "UPDATE expenses SET counterparty = :counterparty, category = :category, scope = :scope, note = :note " +
+            "WHERE id = :id AND status = 'DETECTED' AND direction = 'DEBIT'",
+    )
+    suspend fun editWaiting(id: Long, counterparty: String?, category: Category, scope: ExpenseScope, note: String?): Int
+
     /** The person's share of ADDED debits in [currency] between [from] (included) and [to] (excluded). */
     @Query(
         "SELECT COALESCE(SUM(myShareMinor), 0) FROM expenses WHERE status = 'ADDED' AND direction = 'DEBIT' " +

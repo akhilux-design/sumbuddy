@@ -64,7 +64,7 @@ class UpiIdRowTest {
     @Test fun theReviewCardReadsThePlainPayee() {
         val card = ReviewPaymentsSamples.reviewing.card.copy(payee = "uberindia.rides@hdfcbank")
         compose.setContent {
-            AppTheme(dark = false) { SwipeCard(card = card, stamp = SwipeStamp.None, onChangeCategory = {}, onSplit = {}) }
+            AppTheme(dark = false) { SwipeCard(card = card, stamp = SwipeStamp.None, onChangeCategory = {}, onEditDetails = {}, onSplit = {}) }
         }
 
         compose.onNodeWithText("uberindia.rides@hdfcbank", useUnmergedTree = true).assertIsDisplayed()

@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -28,6 +29,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -39,6 +41,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.expenses.app.R
 import com.expenses.app.data.model.AccountType
+import com.expenses.app.data.model.ExpenseScope
 import com.expenses.app.ui.components.AppButton
 import com.expenses.app.ui.components.ButtonSize
 import com.expenses.app.ui.components.ButtonStyle
@@ -80,6 +83,10 @@ private val TopSlotHeight = 40.dp
 /** The 3D category icon in the chip. */
 private val ChipIconSize = 32.dp
 
+/** The line between "Edit details" and "Split it instead": 1 wide and 20 high, in the middle of the 44dp face. */
+private val ActionDividerHeight = 20.dp
+private val ActionFaceHeight = 44.dp
+
 /**
  * The stamp's pop at the commit line: the speed (scale per second) of the kick that takes `motion/spring/pop` (0.5 /
  * 600) from 1 to a peak near 1.08 and back (`design/spec/motion.md`, `motion/scale/pop` row and "Review swipe fling").
@@ -106,29 +113,33 @@ enum class SwipeStamp {
 }
 
 /**
- * The Swipe Card (design component "Swipe Card", `design/spec/components/Swipe-Card.md`): one waiting payment with
- * its amount, payee, when, account, the category chip and "Split it instead". The stamp is always a word with an
- * icon, never colour alone. The card draws no drag or tilt itself; [ReviewPaymentsScreen] moves it.
+ * The Swipe Card (v0.3.3 design component "Swipe Card (0.3.3)", `design/spec/v0.3.3/components/Swipe-Card-0.3.3.json`):
+ * one waiting payment with its amount, payee, when, account, a "Count it in" row when it counts for Family and a
+ * "Note" row when it has one, the category chip, and "Edit details" and "Split it instead" side by side. The stamp is
+ * always a word with an icon, never colour alone. The card draws no drag or tilt itself; [ReviewPaymentsScreen] moves
+ * it.
  *
  * Motion (`design/spec/motion.md`, "Review swipe fling"): the outline and the edge change colour over 150 ms; the stamp
  * fades in over 100 ms when it first shows, and pops (to about 1.08 and back, `motion/spring/pop`) when the card
- * crosses the commit line ([armed]). With Remove animations on, the stamp just shows. "Split it instead" plays no
- * press haptic: a drag that starts on it would press and then cancel.
+ * crosses the commit line ([armed]). With Remove animations on, the stamp just shows. "Edit details" and "Split it
+ * instead" play no press haptic: a drag that starts on them would press and then cancel.
  *
  * @param card the payment.
  * @param stamp what the top slot shows.
  * @param armed true while the card is past the commit line: the stamp pops when it becomes true.
  * @param onChangeCategory the chip: opens Choose category.
+ * @param onEditDetails "Edit details": opens the Edit payment sheet.
  * @param onSplit "Split it instead".
  * @param modifier outer modifier.
- * @param actions screen-reader actions (Add and Ignore). They sit on the amount and payee, the card's one focus stop
- * that reads the payment, so TalkBack offers them there.
+ * @param actions screen-reader actions (Add, Ignore and Edit details). They sit on the amount and payee, the card's one
+ * focus stop that reads the payment, so TalkBack offers them there.
  */
 @Composable
 fun SwipeCard(
     card: ReviewCard,
     stamp: SwipeStamp,
     onChangeCategory: () -> Unit,
+    onEditDetails: () -> Unit,
     onSplit: () -> Unit,
     modifier: Modifier = Modifier,
     armed: Boolean = false,
@@ -193,6 +204,11 @@ fun SwipeCard(
             Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.s8)) {
                 DetailRow(label = stringResource(R.string.review_when), value = whenText(card.time))
                 DetailRow(label = stringResource(R.string.review_account), value = cardAccountText(card))
+                // Shown only when they say something: a Family payment is shared once added, so it never goes unseen.
+                if (card.scope == ExpenseScope.FAMILY) {
+                    DetailRow(label = stringResource(R.string.review_count_it_in), value = stringResource(card.scope.label))
+                }
+                card.note?.let { DetailRow(label = stringResource(R.string.review_note), value = it) }
             }
             Divider()
             Row(
@@ -208,13 +224,7 @@ fun SwipeCard(
                 )
                 CategoryChip(card = card, onClick = onChangeCategory)
             }
-            AppButton(
-                label = stringResource(R.string.review_split),
-                onClick = onSplit,
-                style = ButtonStyle.Ghost,
-                size = ButtonSize.Medium,
-                pressHaptic = false,
-            )
+            CardActions(onEditDetails = onEditDetails, onSplit = onSplit)
         }
         // The outline, over the face and inside it, as `Modifier.border` draws it.
         Box(
@@ -315,6 +325,69 @@ private fun Stamp(
     ) {
         LineIcon(icon = icon, tint = content)
         AppText(text = label, style = AppTheme.type.headingM, color = content)
+    }
+}
+
+/**
+ * "Edit details" and "Split it instead", Ghost Medium, side by side with a short line between them (Figma "Actions").
+ * Each takes half the width; when a label would not fit its half (a narrow phone, a large font), each gets its own
+ * width and an equal share of what is left, and only when even that is too narrow do they wrap.
+ */
+@Composable
+private fun CardActions(onEditDetails: () -> Unit, onSplit: () -> Unit) {
+    Layout(
+        content = {
+            AppButton(
+                label = stringResource(R.string.review_edit_details),
+                onClick = onEditDetails,
+                style = ButtonStyle.Ghost,
+                size = ButtonSize.Medium,
+                pressHaptic = false,
+            )
+            Box(
+                modifier = Modifier
+                    .width(1.dp)
+                    .height(ActionFaceHeight),
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .width(1.dp)
+                        .height(ActionDividerHeight)
+                        .background(AppTheme.colors.borderSubtle),
+                )
+            }
+            AppButton(
+                label = stringResource(R.string.review_split),
+                onClick = onSplit,
+                style = ButtonStyle.Ghost,
+                size = ButtonSize.Medium,
+                pressHaptic = false,
+            )
+        },
+        modifier = Modifier.fillMaxWidth(),
+    ) { measurables, constraints ->
+        val (edit, line, split) = measurables
+        val lineWidth = line.maxIntrinsicWidth(constraints.maxHeight)
+        val room = (constraints.maxWidth - lineWidth).coerceAtLeast(0)
+        val half = room / 2
+        val editWants = edit.maxIntrinsicWidth(constraints.maxHeight)
+        val splitWants = split.maxIntrinsicWidth(constraints.maxHeight)
+        val editWidth = when {
+            editWants <= half && splitWants <= room - half -> half
+            editWants + splitWants <= room -> editWants + (room - editWants - splitWants) / 2
+            else -> half
+        }
+        val splitWidth = room - editWidth
+        val editPlaced = edit.measure(constraints.copy(minWidth = editWidth, maxWidth = editWidth))
+        val splitPlaced = split.measure(constraints.copy(minWidth = splitWidth, maxWidth = splitWidth))
+        val linePlaced = line.measure(constraints.copy(minWidth = 0))
+        val height = maxOf(editPlaced.height, splitPlaced.height)
+        layout(constraints.maxWidth, height) {
+            editPlaced.place(0, 0)
+            linePlaced.place(editWidth, 0)
+            splitPlaced.place(editWidth + lineWidth, 0)
+        }
     }
 }
 

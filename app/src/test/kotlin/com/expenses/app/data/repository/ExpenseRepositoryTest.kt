@@ -222,6 +222,7 @@ class ExpenseRepositoryTest {
         repo.undoAdd(a)
         repo.setCategory(a, Category.FUN)
         repo.update(repo.get(a)!!.copy(note = "x"))
+        repo.editWaiting(a, "Swiggy", Category.FOOD, ExpenseScope.FAMILY, note = null, alwaysThisCategory = false)
         val typed = repo.addManual(5_000, "Milk", Category.GROCERIES, scope = ExpenseScope.FAMILY)
         repo.delete(typed)
         test.db.expenseDao().update(repo.get(c)!!.copy(familyExpenseId = "f1"))
@@ -230,7 +231,8 @@ class ExpenseRepositoryTest {
         assertEquals(
             listOf(
                 "changed [$a] true", "changed [$b] true", "changed [$a, $b] true", "changed [$b] true", "changed [$c] true",
-                "changed [$a] true", "changed [$a] true", "changed [$a] true", "changed [$a] true", "changed [$typed] true",
+                "changed [$a] true", "changed [$a] true", "changed [$a] true", "changed [$a] true", "changed [$a] true",
+                "changed [$typed] true",
                 "deleting [$typed] true", "deleting [$c] true",
             ),
             listener.calls,

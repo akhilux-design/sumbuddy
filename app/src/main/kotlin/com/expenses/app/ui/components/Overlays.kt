@@ -58,6 +58,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -311,10 +312,15 @@ private fun DialogChoice(label: String, onClick: () -> Unit) {
  * [overlay]) it also drops away on close, and taps are ignored while it leaves; drawn on its own it only arrives. With
  * Remove animations on the drag still follows the finger and its haptics play, but nothing flies or springs.
  *
+ * **Keyboard.** While a field of the sheet is typed in, the sheet sits on the keyboard and scrolls inside the space left,
+ * so the field stays in view (v0.3.3 flow, "Sheet above the keyboard").
+ *
  * @param title the sheet's heading, for example "Priya Nair".
  * @param onDismiss called by a tap on the scrim, or a drag down past the dismiss line.
  * @param overlay the [AnimatedOverlay][com.expenses.app.ui.motion.AnimatedOverlay] scope this sheet is shown in, or
  * null for a sheet that only arrives.
+ * @param subtitle a Caption line in `color/text/secondary` 4dp under the title (Edit payment's "₹450 · Today 9:12 ·
+ * HDFC card ••4521"), or null for none.
  * @param content the parts under the title, top to bottom.
  */
 @Composable
@@ -322,6 +328,7 @@ fun BottomSheet(
     title: String,
     onDismiss: () -> Unit,
     overlay: OverlayScope? = null,
+    subtitle: String? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -343,7 +350,9 @@ fun BottomSheet(
             visible = { it },
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .windowInsetsPadding(WindowInsets.statusBars),
+                .windowInsetsPadding(WindowInsets.statusBars)
+                // On the keyboard: the sheet's own bottom padding already keeps clear of the navigation bar.
+                .windowInsetsPadding(WindowInsets.ime.exclude(WindowInsets.navigationBars)),
             enter = if (reduced) EnterTransition.None else SheetEnter,
             // Flung away by a drag, it is already flying: hold it while it does, instead of a second slide.
             exit = when {
@@ -376,18 +385,36 @@ fun BottomSheet(
                             .background(AppTheme.colors.borderStrong, RoundedCornerShape(Radius.full)),
                     )
                 }
-                AppText(
-                    text = title,
-                    style = AppTheme.type.headingL,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .semantics { heading() },
-                )
+                if (subtitle == null) {
+                    SheetTitle(title)
+                } else {
+                    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.s4)) {
+                        SheetTitle(title)
+                        AppText(
+                            text = subtitle,
+                            style = AppTheme.type.caption,
+                            modifier = Modifier.fillMaxWidth(),
+                            color = AppTheme.colors.textSecondary,
+                        )
+                    }
+                }
                 // A Secondary button on the grey sheet takes the lighter face, so it does not look disabled.
                 OnRaisedSurface { content() }
             }
         }
     }
+}
+
+/** A bottom sheet's heading in Heading/L. */
+@Composable
+private fun SheetTitle(title: String) {
+    AppText(
+        text = title,
+        style = AppTheme.type.headingL,
+        modifier = Modifier
+            .fillMaxWidth()
+            .semantics { heading() },
+    )
 }
 
 /** The scrim of a dialog or sheet: `color/bg/canvas` at 72%, fading in over [fadeInMillis] and out over 150 ms. */

@@ -4,11 +4,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.createSavedStateHandle
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
+import com.expenses.app.data.category.Category
 import com.expenses.app.di.appViewModel
+import com.expenses.app.ui.nav.CHOSEN_CATEGORY_KEY
 import com.expenses.app.ui.nav.ChooseCategory
 import com.expenses.app.ui.nav.Home
 import com.expenses.app.ui.nav.ReviewPayments
@@ -24,19 +27,30 @@ fun NavGraphBuilder.reviewDestinations(navController: NavController) {
 
 /**
  * Review payments with its ViewModel. The category chip opens Choose category, which stores the choice on the
- * payment without adding it, so the card shows it on return. "Split it instead" puts the payment in the run's splits
- * and opens Split it (Sign in first when signed out); Done on Split. Sorted. comes back here, and the split counts as
- * added. Done on All sorted ends the run and goes back to Home; when nothing waits from the start, the screen leaves.
+ * payment without adding it, so the card shows it on return. "More" in the Edit payment sheet opens Choose category
+ * with the sheet's choice as a draft: nothing is stored, and the category chosen comes back to the sheet. "Split it
+ * instead" puts the payment in the run's splits and opens Split it (Sign in first when signed out); Done on Split.
+ * Sorted. comes back here, and the split counts as added. Done on All sorted ends the run and goes back to Home; when
+ * nothing waits from the start, the screen leaves.
  */
 @Composable
 private fun ReviewPaymentsRoute(navController: NavController, entry: NavBackStackEntry) {
     val viewModel = appViewModel { app ->
-        ReviewPaymentsViewModel(app.expenses, app.clock, app.reviewSession, app.appScope)
+        ReviewPaymentsViewModel(app.expenses, app.clock, app.reviewSession, app.appScope, createSavedStateHandle())
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val once = rememberNavigateOnce()
     LaunchedEffect(state) {
         if (state == ReviewPaymentsUiState.NothingWaiting) navController.leave(entry)
+    }
+    // A category chosen on Choose category for the Edit payment sheet comes back here, not to the database.
+    val chosenCategory by entry.savedStateHandle.getStateFlow<String?>(CHOSEN_CATEGORY_KEY, null)
+        .collectAsStateWithLifecycle()
+    LaunchedEffect(chosenCategory) {
+        val name = chosenCategory ?: return@LaunchedEffect
+        val category = Category.entries.firstOrNull { it.name == name }
+        if (category != null) viewModel.onEvent(ReviewPaymentsEvent.EditCategory(category))
+        entry.savedStateHandle[CHOSEN_CATEGORY_KEY] = null
     }
     ReviewPaymentsScreen(
         state = state,
@@ -49,6 +63,14 @@ private fun ReviewPaymentsRoute(navController: NavController, entry: NavBackStac
                 }
                 is ReviewPaymentsEvent.ChangeCategory -> once {
                     navController.navigate(ChooseCategory(event.paymentId)) { launchSingleTop = true }
+                }
+                ReviewPaymentsEvent.EditMoreCategories -> {
+                    val edit = (state as? ReviewPaymentsUiState.Reviewing)?.edit
+                    if (edit != null) {
+                        once {
+                            navController.navigate(ChooseCategory(edit.card.id, edit.category.name)) { launchSingleTop = true }
+                        }
+                    }
                 }
                 is ReviewPaymentsEvent.Split -> once {
                     viewModel.onEvent(event)

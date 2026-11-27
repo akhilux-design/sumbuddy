@@ -7,8 +7,10 @@ import com.expenses.app.ui.screens.review.ReviewPaymentsScreen
 
 /**
  * Review payments, one entry per design state in design/spec/screens/02-everyday: 34 the stack, 35 and 36 dragged
- * 64dp right and left, 37 the Add all sheet and 38 All sorted. Not designed: "fixes-review-all-sorted-only-splits",
- * All sorted with no Undo after a run whose payments were all split.
+ * 64dp right and left, 37 the Add all sheet and 38 All sorted; and in design/spec/v0.3.3/screens: 08 the card with
+ * Edit details ("review-payments"), 09 the Edit payment sheet, 10 the card after Save and 11 a payment that counts in
+ * Family. Not designed: "fixes-review-all-sorted-only-splits", All sorted with no Undo after a run whose payments were
+ * all split.
  */
 val reviewScreenPreviews: List<PreviewEntry> = listOf(
     PreviewEntry(name = "review-payments", fullScreen = true) {
@@ -39,6 +41,15 @@ val reviewScreenPreviews: List<PreviewEntry> = listOf(
             onEvent = {},
             reduceMotion = false,
         )
+    },
+    PreviewEntry(name = "review-payments-edit-payment", fullScreen = true) {
+        ReviewPaymentsScreen(state = ReviewPaymentsSamples.editPayment, onEvent = {}, reduceMotion = false)
+    },
+    PreviewEntry(name = "review-payments-details-saved", fullScreen = true) {
+        ReviewPaymentsScreen(state = ReviewPaymentsSamples.detailsSaved, onEvent = {}, reduceMotion = false)
+    },
+    PreviewEntry(name = "review-payments-counts-in-family", fullScreen = true) {
+        ReviewPaymentsScreen(state = ReviewPaymentsSamples.countsInFamily, onEvent = {}, reduceMotion = false)
     },
     PreviewEntry(name = "review-payments-add-all", fullScreen = true) {
         ReviewPaymentsScreen(state = ReviewPaymentsSamples.addAll, onEvent = {}, reduceMotion = false)

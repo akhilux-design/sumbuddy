@@ -32,8 +32,14 @@ Nothing from the SMS inbox leaves the phone. Only expense entries the user choos
 - The Add and Ignore buttons under the card do the same as a swipe, so swiping is never the only way. TalkBack
   offers Add and Ignore as actions on the card.
 - While dragging, the card tilts and shows a stamp: "Add" with a check icon, or "Ignore" with a ban icon.
-- The card's category chip opens Choose category. Split on the card opens Add to expenses (splitting needs sign-in;
-  see Server below for where Sign in appears).
+- The card's category chip opens Choose category. "Split it instead" on the card opens Split it (splitting needs
+  sign-in; see Server below for where Sign in appears).
+- **Edit details** on the card (0.3.3) opens a sheet over the stack with what Add to expenses lets the person change:
+  Paid to, Category (chips and More), Count it in (Just me or Family), Note and "Do this every time". Amount, date and
+  account stay read-only (editing what the bank SMS says would break duplicate detection and card bill matching).
+  Save only updates the card: the payment still waits, and is added or ignored by a swipe or the buttons. Undo never
+  takes an edit back. The card shows a "Count it in · Family" row when the payment counts for Family (a "Do this every
+  time" rule can make it wait so) and a "Note" row when it has one, so nothing is shared without being seen.
 - Progress reads "3 of 14". Undo brings back the last decision.
 - Remove animations (animator duration scale 0) turns all motion off app-wide: the review card is not flung or
   tilted, and the next card simply replaces the last. Haptics follow the system Touch feedback setting.

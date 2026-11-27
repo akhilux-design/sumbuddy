@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -55,29 +56,40 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.expenses.app.R
 import com.expenses.app.data.model.CategoryTotal
+import com.expenses.app.data.model.ExpenseScope
 import com.expenses.app.ui.components.AppButton
+import com.expenses.app.ui.components.AppInput
+import com.expenses.app.ui.components.AppSwitch
 import com.expenses.app.ui.components.BottomSheet
 import com.expenses.app.ui.components.ButtonSize
 import com.expenses.app.ui.components.ButtonStyle
 import com.expenses.app.ui.components.InfoRow
+import com.expenses.app.ui.components.SettingRow
 import com.expenses.app.ui.components.StatTile
 import com.expenses.app.ui.components.StickerTile
 import com.expenses.app.ui.components.StickerTone
 import com.expenses.app.ui.components.core.AppText
 import com.expenses.app.ui.components.core.EdgeHeight
 import com.expenses.app.ui.format.formatRupees
+import com.expenses.app.ui.format.upiIdLineBreaks
 import com.expenses.app.ui.icons.AppIcon
 import com.expenses.app.ui.icons.ArtIcon
 import com.expenses.app.ui.motion.AnimatedOverlay
 import com.expenses.app.ui.motion.FadeThroughContent
 import com.expenses.app.ui.motion.OverlayScope
+import com.expenses.app.ui.screens.payment.CategoryPicker
 import com.expenses.app.ui.screens.payment.PaymentPage
+import com.expenses.app.ui.screens.payment.ScopePicker
+import com.expenses.app.ui.screens.payment.label
 import com.expenses.app.ui.screens.payment.monthName
+import com.expenses.app.ui.screens.payment.whenAndSourceText
 import com.expenses.app.ui.theme.AppTheme
 import com.expenses.app.ui.theme.LocalAppHaptics
 import com.expenses.app.ui.theme.LocalReducedMotion
@@ -116,10 +128,12 @@ private val CardSettleDistance = 1.dp
 private val BreakdownIconSize = 32.dp
 
 /**
- * Review payments (design 02-everyday/34 to 38): the waiting payments as a stack of cards. Swipe right or "Add"
- * adds the payment on top, swipe left or "Ignore" ignores it; TalkBack offers both as actions on the card. "Undo"
- * takes the last decision back. "Add all" in the top bar opens a sheet that adds every payment left at once.
- * When nothing is left, "All sorted" sums up the review.
+ * Review payments (design 02-everyday/34 to 38, the card and the Edit payment sheet as v0.3.3 design 08 to 11): the
+ * waiting payments as a stack of cards. Swipe right or "Add" adds the payment on top, swipe left or "Ignore" ignores
+ * it; TalkBack offers both as actions on the card. The category chip opens Choose category; "Edit details" opens a
+ * sheet for the payee, category, who it counts for, the note and "Do this every time", whose Save only changes the
+ * card. "Undo" takes the last decision back. "Add all" in the top bar opens a sheet that adds every payment left at
+ * once. When nothing is left, "All sorted" sums up the review.
  *
  * @param state what to show; see [ReviewPaymentsUiState]. [ReviewPaymentsUiState.NothingWaiting] draws the empty
  * frame, as the caller leaves the screen.
@@ -320,8 +334,11 @@ private fun ReviewingContent(
         }
     }
 
-    val sheetOpen = state.addAll != null
-    BackHandler(enabled = sheetOpen) { onEvent(ReviewPaymentsEvent.CancelAddAll) }
+    // While a sheet is open the stack stays still: the scrim takes every touch, and Back closes the sheet.
+    val sheetOpen = state.addAll != null || state.edit != null
+    BackHandler(enabled = sheetOpen) {
+        onEvent(if (state.edit != null) ReviewPaymentsEvent.CancelEdit else ReviewPaymentsEvent.CancelAddAll)
+    }
 
     Box(modifier = modifier.fillMaxSize()) {
         PaymentPage(
@@ -371,6 +388,7 @@ private fun ReviewingContent(
             }
             val addLabel = stringResource(R.string.review_add)
             val ignoreLabel = stringResource(R.string.review_ignore)
+            val editLabel = stringResource(R.string.review_edit_details)
             val colors = AppTheme.colors
             val cardsBehind = state.cardsBehind
             Box(
@@ -400,8 +418,13 @@ private fun ReviewingContent(
                             actions = listOf(
                                 CustomAccessibilityAction(addLabel) { decide(ReviewDecision.Add); true },
                                 CustomAccessibilityAction(ignoreLabel) { decide(ReviewDecision.Ignore); true },
+                                CustomAccessibilityAction(editLabel) {
+                                    onEvent(ReviewPaymentsEvent.OpenEdit(layer.card.id))
+                                    true
+                                },
                             ),
                             onChangeCategory = { onEvent(ReviewPaymentsEvent.ChangeCategory(layer.card.id)) },
+                            onEditDetails = { onEvent(ReviewPaymentsEvent.OpenEdit(layer.card.id)) },
                             onSplit = { onEvent(ReviewPaymentsEvent.Split(layer.card.id)) },
                             onDragStopped = { velocity ->
                                 val dragged = layer.swipe
@@ -455,13 +478,16 @@ private fun ReviewingContent(
                     }
                 }
             }
-            AppText(
-                text = stringResource(R.string.review_hint),
-                style = AppTheme.type.caption,
-                modifier = Modifier.fillMaxWidth(),
-                color = AppTheme.colors.textSecondary,
-                textAlign = TextAlign.Center,
-            )
+            // With both extra rows the card is taller, and the hint is left out so the stack keeps its size (v0.3.3 10).
+            if (card.scope != ExpenseScope.FAMILY || card.note == null) {
+                AppText(
+                    text = stringResource(R.string.review_hint),
+                    style = AppTheme.type.caption,
+                    modifier = Modifier.fillMaxWidth(),
+                    color = AppTheme.colors.textSecondary,
+                    textAlign = TextAlign.Center,
+                )
+            }
         }
         AnimatedOverlay(state.addAll) { summary ->
             AddAllSheet(
@@ -471,6 +497,7 @@ private fun ReviewingContent(
                 overlay = this,
             )
         }
+        AnimatedOverlay(state.edit) { edit -> EditSheet(edit = edit, onEvent = onEvent, overlay = this) }
     }
 }
 
@@ -488,6 +515,7 @@ private fun ReviewCardLayer(
     reduceMotion: Boolean,
     actions: List<CustomAccessibilityAction>,
     onChangeCategory: () -> Unit,
+    onEditDetails: () -> Unit,
     onSplit: () -> Unit,
     onDrag: (Float) -> Unit,
     onDragStopped: (Float) -> Unit,
@@ -512,6 +540,7 @@ private fun ReviewCardLayer(
         stamp = stamp,
         armed = swipe.armed != 0,
         onChangeCategory = { if (flying == null) onChangeCategory() },
+        onEditDetails = { if (flying == null) onEditDetails() },
         onSplit = { if (flying == null) onSplit() },
         actions = if (flying == null) actions else emptyList(),
         modifier = Modifier
@@ -624,6 +653,94 @@ private fun AddAllSheet(summary: AddAllSummary, onConfirm: () -> Unit, onCancel:
             AppButton(
                 label = stringResource(R.string.review_add_all_cancel),
                 onClick = overlay.guard(onCancel),
+                modifier = Modifier.fillMaxWidth(),
+                style = ButtonStyle.Ghost,
+                size = ButtonSize.Medium,
+            )
+        }
+    }
+}
+
+/**
+ * The Edit payment sheet (v0.3.3 design 09), a [BottomSheet] shown in [overlay]: the payment in one read-only line
+ * (amount, when and account never change here), then "Paid to", the category chips with "More", Just me or Family,
+ * the note and "Do this every time", as on Add to expenses; "Save" and "Cancel". Save keeps the payment waiting on the
+ * stack with the new details. A tap on the scrim, a drag down or Back cancels.
+ */
+@Composable
+private fun EditSheet(edit: ReviewEdit, onEvent: (ReviewPaymentsEvent) -> Unit, overlay: OverlayScope) {
+    val card = edit.card
+    val category = stringResource(edit.category.label)
+    BottomSheet(
+        title = stringResource(R.string.review_edit_title),
+        onDismiss = { onEvent(ReviewPaymentsEvent.CancelEdit) },
+        overlay = overlay,
+        subtitle = stringResource(
+            R.string.review_edit_payment,
+            formatRupees(card.amountMinor),
+            whenAndSourceText(card.time, card.account, card.paidWith),
+        ),
+    ) {
+        Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.s12)) {
+            AppInput(
+                value = edit.payee,
+                onValueChange = { onEvent(ReviewPaymentsEvent.EditPayee(it)) },
+                label = stringResource(R.string.payment_input_paid_to),
+                modifier = Modifier.fillMaxWidth(),
+                keyboardOptions = KeyboardOptions(
+                    capitalization = KeyboardCapitalization.Words,
+                    imeAction = ImeAction.Next,
+                ),
+            )
+            CategoryPicker(
+                selected = edit.category,
+                onSelect = { onEvent(ReviewPaymentsEvent.EditCategory(it)) },
+                onMore = { onEvent(ReviewPaymentsEvent.EditMoreCategories) },
+            )
+            ScopePicker(selected = edit.scope, onSelect = { onEvent(ReviewPaymentsEvent.EditScope(it)) })
+            AppInput(
+                value = edit.note,
+                onValueChange = { onEvent(ReviewPaymentsEvent.EditNote(it)) },
+                label = stringResource(R.string.payment_input_note),
+                modifier = Modifier.fillMaxWidth(),
+                keyboardOptions = KeyboardOptions(
+                    capitalization = KeyboardCapitalization.Sentences,
+                    imeAction = ImeAction.Done,
+                ),
+            )
+            val payee = edit.payee.trim()
+            SettingRow(
+                title = stringResource(R.string.payment_add_always_title),
+                subtitle = if (payee.isEmpty()) {
+                    stringResource(R.string.payment_add_always_subtitle_no_merchant)
+                } else {
+                    // What it will do, Family included: "Swiggy is always Food · Family", as on Add to expenses.
+                    stringResource(
+                        if (edit.scope == ExpenseScope.FAMILY) {
+                            R.string.payment_add_always_subtitle_family
+                        } else {
+                            R.string.payment_add_always_subtitle
+                        },
+                        upiIdLineBreaks(payee),
+                        category,
+                    )
+                },
+                icon = AppIcon.Repeat,
+                checked = edit.alwaysThisCategory,
+                onCheckedChange = { onEvent(ReviewPaymentsEvent.EditAlways(it)) },
+                trailing = { AppSwitch(checked = edit.alwaysThisCategory, onCheckedChange = null) },
+            )
+        }
+        Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.s12)) {
+            AppButton(
+                label = stringResource(R.string.review_edit_save),
+                onClick = overlay.guard { onEvent(ReviewPaymentsEvent.SaveEdit) },
+                modifier = Modifier.fillMaxWidth(),
+                enabled = !edit.saving,
+            )
+            AppButton(
+                label = stringResource(R.string.review_edit_cancel),
+                onClick = overlay.guard { onEvent(ReviewPaymentsEvent.CancelEdit) },
                 modifier = Modifier.fillMaxWidth(),
                 style = ButtonStyle.Ghost,
                 size = ButtonSize.Medium,

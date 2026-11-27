@@ -3,6 +3,7 @@ package com.expenses.app.data.repository
 import com.expenses.app.data.category.Category
 import com.expenses.app.data.model.AccountType
 import com.expenses.app.data.model.Expense
+import com.expenses.app.data.model.ExpenseScope
 import com.expenses.app.data.model.ExpenseSource
 import com.expenses.app.data.model.ExpenseStatus
 import com.expenses.app.data.model.PaidWith
@@ -13,6 +14,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -141,5 +143,80 @@ class WaitingPaymentsTest {
         assertTrue(repo.observeWaiting().first().isEmpty())
         assertEquals(1_000, repo.backToWaiting(ids).size)
         assertEquals(1_000, repo.observeWaiting().first().size)
+    }
+
+    @Test fun editWaitingChangesTheDetailsButNotTheDecisionOrWhatTheSmsSaid() = runTest {
+        val tracked = test.accounts.findOrCreate("HDFC Bank", AccountType.CREDIT_CARD, "4521").account
+        val id = repo.insert(sms(45_000, at = nov(10, 21, 12), accountId = tracked.id, smsId = 9))
+        val before = repo.get(id)!!
+
+        assertTrue(repo.editWaiting(id, " Swiggy Instamart ", Category.GROCERIES, ExpenseScope.FAMILY, " Friday dinner ", false))
+
+        val after = repo.get(id)!!
+        assertEquals("Swiggy Instamart", after.counterparty)
+        assertEquals(Category.GROCERIES, after.category)
+        assertEquals(ExpenseScope.FAMILY, after.scope)
+        assertEquals("Friday dinner", after.note)
+        // Still waiting, with the amount, time, account and SMS as they were.
+        assertEquals(ExpenseStatus.DETECTED, after.status)
+        assertEquals(before.copy(counterparty = after.counterparty, category = after.category, scope = after.scope, note = after.note), after)
+        assertEquals(listOf(id), repo.observeWaiting().first().map { it.expense.id })
+        // "Do this every time" was off: no rule (one would remember Family).
+        assertEquals(ExpenseScope.ME, repo.guessScope("Swiggy Instamart"))
+    }
+
+    @Test fun editWaitingKeepsAnUntouchedPayeeAndClearsABlankNote() = runTest {
+        val upiOnly = repo.insert(sms(20_000).copy(counterparty = null, counterpartyVpa = "rahul@okaxis", note = "old"))
+
+        assertTrue(repo.editWaiting(upiOnly, payee = null, Category.TRAVEL, ExpenseScope.ME, note = "  ", alwaysThisCategory = false))
+
+        val row = repo.get(upiOnly)!!
+        // The payee was not typed: it is still known only by its UPI ID, not turned into a name.
+        assertNull(row.counterparty)
+        assertEquals("rahul@okaxis", row.counterpartyVpa)
+        assertNull(row.note)
+        assertEquals(Category.TRAVEL, row.category)
+
+        // A payee cleared to blank leaves no name either.
+        val named = repo.insert(sms(30_000, at = nov(11)))
+        assertTrue(repo.editWaiting(named, payee = " ", Category.FOOD, ExpenseScope.ME, note = null, alwaysThisCategory = false))
+        assertNull(repo.get(named)!!.counterparty)
+    }
+
+    @Test fun editWaitingWithDoThisEveryTimeRemembersTheCategoryAndScope() = runTest {
+        val id = repo.insert(sms(45_000))
+
+        assertTrue(repo.editWaiting(id, payee = null, Category.FUN, ExpenseScope.FAMILY, note = null, alwaysThisCategory = true))
+
+        assertEquals(Category.FUN, repo.guessCategory("SWIGGY"))
+        assertEquals(ExpenseScope.FAMILY, repo.guessScope("Swiggy"))
+        // No payee, no rule.
+        val nameless = repo.insert(sms(10_000, at = nov(11)).copy(counterparty = null))
+        assertTrue(repo.editWaiting(nameless, payee = null, Category.TRAVEL, ExpenseScope.ME, note = null, alwaysThisCategory = true))
+        assertEquals(Category.FUN, repo.guessCategory("Swiggy"))
+    }
+
+    @Test fun editWaitingLeavesAPaymentDecidedElsewhereAlone() = runTest {
+        val added = repo.insert(sms(45_000))
+        repo.add(added, Category.FOOD)
+        val ignored = repo.insert(sms(10_000, at = nov(11)))
+        repo.ignore(ignored)
+        val moneyIn = repo.insert(sms(5_000, at = nov(12), direction = Direction.CREDIT, status = ExpenseStatus.DETECTED))
+
+        assertFalse(repo.editWaiting(added, "Zomato", Category.FUN, ExpenseScope.FAMILY, "x", alwaysThisCategory = true))
+        assertFalse(repo.editWaiting(ignored, "Zomato", Category.FUN, ExpenseScope.FAMILY, "x", alwaysThisCategory = false))
+        assertFalse(repo.editWaiting(moneyIn, "Zomato", Category.FUN, ExpenseScope.FAMILY, "x", alwaysThisCategory = false))
+        assertFalse(repo.editWaiting(999, "Zomato", Category.FUN, ExpenseScope.FAMILY, "x", alwaysThisCategory = false))
+
+        val row = repo.get(added)!!
+        assertEquals("Swiggy", row.counterparty)
+        assertEquals(Category.FOOD, row.category)
+        assertEquals(ExpenseScope.ME, row.scope)
+        assertEquals(ExpenseStatus.ADDED, row.status)
+        assertEquals(Category.FOOD, repo.get(ignored)!!.category)
+        assertEquals(Direction.CREDIT, repo.get(moneyIn)!!.direction)
+        assertEquals("Swiggy", repo.get(moneyIn)!!.counterparty)
+        // Nothing was remembered for a payment that was not edited.
+        assertEquals(ExpenseScope.ME, repo.guessScope("Zomato"))
     }
 }

@@ -191,6 +191,35 @@ class ExpenseRepository(
         changed(listOf(id))
     }
 
+    /**
+     * Edit details on Review payments: changes a payment that still waits without deciding it. It stays DETECTED, and
+     * its amount, date and account stay as the SMS gave them. With [alwaysThisCategory] and a payee, later payments to
+     * that merchant get [category] and wait with [scope], as "Do this every time" on Add to expenses does.
+     *
+     * @param payee the payee typed, or null to keep the one the payment has. A blank one clears the name, so the
+     * payment shows its UPI ID again, as on Add to expenses.
+     * @param note the note, or null or blank for none.
+     * @return true when the payment was edited; false when it no longer waits (added, ignored or deleted elsewhere).
+     */
+    suspend fun editWaiting(
+        id: Long,
+        payee: String?,
+        category: Category,
+        scope: ExpenseScope,
+        note: String?,
+        alwaysThisCategory: Boolean,
+    ): Boolean = transactions.run {
+        val row = expenses.get(id)
+        val counterparty = if (payee == null) row?.counterparty else payee.trim().ifEmpty { null }
+        val edited = row != null &&
+            expenses.editWaiting(id, counterparty, category, scope, note?.trim()?.ifEmpty { null }) > 0
+        if (edited) {
+            if (alwaysThisCategory && counterparty != null) rememberCategory(counterparty, category, scope)
+            changed(listOf(id))
+        }
+        edited
+    }
+
     /** Changes the category of one expense. */
     suspend fun setCategory(id: Long, category: Category) = transactions.run {
         expenses.setCategory(id, category)

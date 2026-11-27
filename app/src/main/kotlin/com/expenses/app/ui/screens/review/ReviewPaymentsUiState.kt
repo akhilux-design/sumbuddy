@@ -3,6 +3,7 @@ package com.expenses.app.ui.screens.review
 import androidx.compose.runtime.Immutable
 import com.expenses.app.data.category.Category
 import com.expenses.app.data.model.CategoryTotal
+import com.expenses.app.data.model.ExpenseScope
 import com.expenses.app.data.model.PaidWith
 import com.expenses.app.ui.screens.payment.PaymentAccount
 import com.expenses.app.ui.screens.payment.PaymentTime
@@ -22,6 +23,7 @@ sealed interface ReviewPaymentsUiState {
      * @param total every payment of this run, decided and split ones included: "14" in "3 of 14".
      * @param canUndo true when there is a decision to take back.
      * @param addAll what the Add all sheet shows while it is open, or null when it is closed.
+     * @param edit what the Edit payment sheet shows while it is open (v0.3.3 design 09), or null when it is closed.
      */
     @Immutable
     data class Reviewing(
@@ -31,6 +33,7 @@ sealed interface ReviewPaymentsUiState {
         val total: Int,
         val canUndo: Boolean,
         val addAll: AddAllSummary?,
+        val edit: ReviewEdit? = null,
     ) : ReviewPaymentsUiState
 
     /**
@@ -73,6 +76,9 @@ sealed interface ReviewPaymentsUiState {
  * @param account the account or card it was paid from, or null.
  * @param paidWith how it was paid, named when the SMS names no account.
  * @param category the suggested category, or the one the person chose.
+ * @param scope who it will count for once added: Family shows as a "Count it in" row, so a payment is never shared
+ * with the family without the person seeing it (a "Do this every time" rule can make it wait as Family).
+ * @param note the person's note, or null; shown as a "Note" row when set.
  */
 @Immutable
 data class ReviewCard(
@@ -83,6 +89,31 @@ data class ReviewCard(
     val account: PaymentAccount?,
     val paidWith: PaidWith,
     val category: Category,
+    val scope: ExpenseScope = ExpenseScope.ME,
+    val note: String? = null,
+)
+
+/**
+ * What the Edit payment sheet shows (v0.3.3 design 09): the payment, read-only in one line, and the details being
+ * edited. Nothing is stored until Save; Save does not add the payment.
+ *
+ * @param card the payment being edited, for the line with its amount, when and account.
+ * @param payee the "Paid to" field.
+ * @param category the category chosen in the sheet (or on Choose category from its "More").
+ * @param scope Just me or Family.
+ * @param note the note field.
+ * @param alwaysThisCategory "Do this every time".
+ * @param saving true while Save is written; Save does nothing more meanwhile.
+ */
+@Immutable
+data class ReviewEdit(
+    val card: ReviewCard,
+    val payee: String,
+    val category: Category,
+    val scope: ExpenseScope,
+    val note: String,
+    val alwaysThisCategory: Boolean,
+    val saving: Boolean = false,
 )
 
 /**
@@ -123,6 +154,33 @@ sealed interface ReviewPaymentsEvent {
 
     /** The category chip of [paymentId]: opens Choose category. Handled by the caller. */
     data class ChangeCategory(val paymentId: Long) : ReviewPaymentsEvent
+
+    /** "Edit details" on [paymentId], or its TalkBack action: opens the Edit payment sheet. */
+    data class OpenEdit(val paymentId: Long) : ReviewPaymentsEvent
+
+    /** The sheet's "Paid to" field changed to [text]. */
+    data class EditPayee(val text: String) : ReviewPaymentsEvent
+
+    /** A category chip in the sheet, or the category chosen on Choose category from its "More". */
+    data class EditCategory(val category: Category) : ReviewPaymentsEvent
+
+    /** "More" in the sheet: opens Choose category for the sheet's choice. Handled by the caller. */
+    data object EditMoreCategories : ReviewPaymentsEvent
+
+    /** Just me or Family in the sheet. */
+    data class EditScope(val scope: ExpenseScope) : ReviewPaymentsEvent
+
+    /** The sheet's note field changed to [text]. */
+    data class EditNote(val text: String) : ReviewPaymentsEvent
+
+    /** "Do this every time" in the sheet turned [on] or off. */
+    data class EditAlways(val on: Boolean) : ReviewPaymentsEvent
+
+    /** "Save" in the sheet: the payment keeps the details and stays on the stack, still waiting. */
+    data object SaveEdit : ReviewPaymentsEvent
+
+    /** "Cancel" in the sheet, a tap on the scrim, a drag down, or Back while it is open: nothing changes. */
+    data object CancelEdit : ReviewPaymentsEvent
 
     /**
      * "Split it instead" on [paymentId]: the payment becomes one of the run's splits (counted as added once it is

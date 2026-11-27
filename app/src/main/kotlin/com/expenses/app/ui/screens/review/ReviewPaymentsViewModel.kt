@@ -1,9 +1,11 @@
 package com.expenses.app.ui.screens.review
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.expenses.app.data.category.Category
 import com.expenses.app.data.model.CategoryTotal
+import com.expenses.app.data.model.ExpenseScope
 import com.expenses.app.data.model.ExpenseSource
 import com.expenses.app.data.model.ExpenseStatus
 import com.expenses.app.data.model.ExpenseWithAccount
@@ -14,6 +16,7 @@ import com.expenses.app.data.settings.ReviewSessionDecision
 import com.expenses.app.data.settings.ReviewSessionStore
 import com.expenses.app.ui.screens.payment.PaymentAccount
 import com.expenses.app.ui.screens.payment.PaymentTime
+import com.expenses.app.ui.state.keepForm
 import com.expenses.parser.Direction
 import java.time.Clock
 import java.time.Instant
@@ -24,7 +27,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -53,19 +58,26 @@ import kotlinx.coroutines.launch
  * A payment ignored here loses its SMS text at once; Undo brings it back to waiting without the text (see
  * docs/architecture.md).
  *
+ * "Edit details" opens the Edit payment sheet (v0.3.3 design 09) on a draft of the payee, category, scope, note and
+ * "Do this every time". Save writes it in the same queue as the decisions, so an Add right after Save adds the edited
+ * payment; it never decides the payment, and Undo never takes an edit back. The sheet closes by itself when its
+ * payment stops waiting (added or ignored from its notification meanwhile).
+ *
  * @param expenses the expenses.
  * @param clock gives today, the current month and the time zone.
  * @param session where the run is kept.
  * @param writeScope where the writes run: the app's scope, so leaving the screen never cuts a decision, an Undo or the
  * end of the run short.
+ * @param savedState where an open Edit payment sheet is kept while Android stops the app in the background.
  */
 class ReviewPaymentsViewModel(
     private val expenses: ExpenseRepository,
     private val clock: Clock,
     private val session: ReviewSessionStore,
     private val writeScope: CoroutineScope,
+    savedState: SavedStateHandle = SavedStateHandle(),
 ) : ViewModel() {
-    private val local = MutableStateFlow(LocalState())
+    private val local = MutableStateFlow(LocalState(edit = savedState.editDraft()))
     private val nextToken = AtomicLong()
     private val month: YearMonth = YearMonth.now(clock)
 
@@ -85,7 +97,7 @@ class ReviewPaymentsViewModel(
     private val waiting = expenses.observeWaiting().onEach { list ->
         val ids = list.mapTo(HashSet()) { it.expense.id }
         lastWaitingIds = ids
-        local.update { it.pruneListed(ids) }
+        local.update { it.pruneListed(ids).closeEditUnless(ids) }
         settleSplits(ids)
     }
 
@@ -102,6 +114,14 @@ class ReviewPaymentsViewModel(
 
     init {
         writeScope.launch { session.exclusive { restore() } }
+        savedState.keepForm(viewModelScope, local.map { it.edit }.distinctUntilChanged()) { draft ->
+            set(EDIT_ID_KEY, draft?.id)
+            set(EDIT_PAYEE_KEY, draft?.payee)
+            set(EDIT_CATEGORY_KEY, draft?.category?.name)
+            set(EDIT_SCOPE_KEY, draft?.scope?.name)
+            set(EDIT_NOTE_KEY, draft?.note)
+            set(EDIT_ALWAYS_KEY, draft?.alwaysThisCategory)
+        }
     }
 
     /** Handles what the person did. Navigation (category, Split, Back, Done) is also handled by the caller. */
@@ -117,9 +137,67 @@ class ReviewPaymentsViewModel(
             }
             is ReviewPaymentsEvent.Split -> split(event.paymentId)
             ReviewPaymentsEvent.Done -> end()
+            is ReviewPaymentsEvent.OpenEdit -> openEdit(event.paymentId)
+            is ReviewPaymentsEvent.EditPayee -> changeDraft { copy(payee = event.text) }
+            is ReviewPaymentsEvent.EditCategory -> changeDraft { copy(category = event.category) }
+            is ReviewPaymentsEvent.EditScope -> changeDraft { copy(scope = event.scope) }
+            is ReviewPaymentsEvent.EditNote -> changeDraft { copy(note = event.text) }
+            is ReviewPaymentsEvent.EditAlways -> changeDraft { copy(alwaysThisCategory = event.on) }
+            ReviewPaymentsEvent.SaveEdit -> saveEdit()
+            ReviewPaymentsEvent.CancelEdit -> local.update { if (it.edit?.saving == true) it else it.copy(edit = null) }
             is ReviewPaymentsEvent.ChangeCategory,
+            ReviewPaymentsEvent.EditMoreCategories,
             ReviewPaymentsEvent.Back,
             -> Unit
+        }
+    }
+
+    /** "Edit details": a draft of the payment's details as they are now. "Do this every time" starts off. */
+    private fun openEdit(paymentId: Long) {
+        val row = shown.firstOrNull { it.expense.id == paymentId } ?: return
+        val state = local.value
+        if (!state.restored || state.ended || state.edit != null) return
+        val draft = EditDraft(
+            id = paymentId,
+            payee = null,
+            category = row.expense.category,
+            scope = row.expense.scope,
+            note = row.expense.note.orEmpty(),
+            alwaysThisCategory = false,
+        )
+        local.update { it.copy(edit = draft) }
+    }
+
+    /** Changes the open draft; nothing while it is being saved. */
+    private fun changeDraft(change: EditDraft.() -> EditDraft) {
+        local.update { state ->
+            val draft = state.edit
+            if (draft == null || draft.saving) state else state.copy(edit = draft.change())
+        }
+    }
+
+    /**
+     * Save on the sheet: written after the run's earlier writes, so it lands before a decision taken after it. The
+     * sheet stays (Save off) until the write ends, then closes; a payment decided elsewhere meanwhile is left alone.
+     */
+    private fun saveEdit() {
+        val state = local.value
+        val draft = state.edit ?: return
+        if (draft.saving || !state.restored || state.ended) return
+        local.update { it.copy(edit = draft.copy(saving = true)) }
+        write(counted = false) {
+            try {
+                expenses.editWaiting(
+                    id = draft.id,
+                    payee = draft.payee,
+                    category = draft.category,
+                    scope = draft.scope,
+                    note = draft.note,
+                    alwaysThisCategory = draft.alwaysThisCategory,
+                )
+            } finally {
+                local.update { if (it.edit?.id == draft.id) it.copy(edit = null) else it }
+            }
         }
     }
 
@@ -139,6 +217,7 @@ class ReviewPaymentsViewModel(
                 splitIds = it.splitIds - ids,
                 everDecided = true,
                 pendingWrites = it.pendingWrites + 1,
+                edit = it.edit?.takeIf { draft -> draft.id !in ids },
             )
         }
         write { writeDecision(token, decision, items) }
@@ -212,7 +291,7 @@ class ReviewPaymentsViewModel(
 
     /** Done on All sorted: the run ends. Nothing of it is kept. */
     private fun end() {
-        local.update { it.copy(ended = true, sheetOpen = false) }
+        local.update { it.copy(ended = true, sheetOpen = false, edit = null) }
         write(counted = false) { session.clear() }
     }
 
@@ -349,6 +428,9 @@ class ReviewPaymentsViewModel(
         val decided = local.decisions.sumOf { it.items.size } + local.splitDone.size
         val nothingStands = local.decisions.isEmpty() && local.splitDone.isEmpty()
         val top = visible.firstOrNull()
+        val editing = local.edit?.let { draft ->
+            visible.firstOrNull { it.expense.id == draft.id }?.let { draft.toEdit(it.toCard()) }
+        }
         val screen = when {
             top != null -> ReviewPaymentsUiState.Reviewing(
                 card = top.toCard(),
@@ -357,6 +439,7 @@ class ReviewPaymentsViewModel(
                 total = decided + visible.size,
                 canUndo = local.decisions.isNotEmpty(),
                 addAll = if (local.sheetOpen) addAllSummary(visible) else null,
+                edit = editing,
             )
             // Nothing decided here stands (none yet, or each was taken back, or handled elsewhere at the same moment)
             // and nothing waits. While a write runs, the stack may still change: wait for it.
@@ -415,6 +498,19 @@ class ReviewPaymentsViewModel(
         account = PaymentAccount.from(account),
         paidWith = expense.paidWith,
         category = expense.category,
+        scope = expense.scope,
+        note = expense.note?.takeIf { it.isNotBlank() },
+    )
+
+    /** The sheet for this draft, over [card]. A payee not typed yet is the payment's own. */
+    private fun EditDraft.toEdit(card: ReviewCard): ReviewEdit = ReviewEdit(
+        card = card,
+        payee = payee ?: card.payee.orEmpty(),
+        category = category,
+        scope = scope,
+        note = note,
+        alwaysThisCategory = alwaysThisCategory,
+        saving = saving,
     )
 
     /** The payment as this screen keeps it: without the SMS text (an ignored payment's text is gone for good). */
@@ -441,6 +537,37 @@ class ReviewPaymentsViewModel(
     private data class Decision(val token: Long, val decision: ReviewDecision, val items: List<DecidedPayment>)
 
     /**
+     * The open Edit payment sheet's choices, for the payment [id].
+     *
+     * @param payee the "Paid to" typed, or null while it is untouched (the payment keeps its own, also when the SMS
+     * gave only a UPI ID).
+     */
+    private data class EditDraft(
+        val id: Long,
+        val payee: String?,
+        val category: Category,
+        val scope: ExpenseScope,
+        val note: String,
+        val alwaysThisCategory: Boolean,
+        val saving: Boolean = false,
+    )
+
+    /** The draft kept in [SavedStateHandle] by [init], or null when no sheet was open. */
+    private fun SavedStateHandle.editDraft(): EditDraft? {
+        val id = get<Long>(EDIT_ID_KEY) ?: return null
+        val category = Category.entries.firstOrNull { it.name == get<String>(EDIT_CATEGORY_KEY) } ?: return null
+        val scope = ExpenseScope.entries.firstOrNull { it.name == get<String>(EDIT_SCOPE_KEY) } ?: return null
+        return EditDraft(
+            id = id,
+            payee = get<String>(EDIT_PAYEE_KEY),
+            category = category,
+            scope = scope,
+            note = get<String>(EDIT_NOTE_KEY).orEmpty(),
+            alwaysThisCategory = get<Boolean>(EDIT_ALWAYS_KEY) ?: false,
+        )
+    }
+
+    /**
      * What only this screen holds.
      *
      * @param restored whether the run kept on disk has been read back; until then the screen shows Loading.
@@ -456,6 +583,7 @@ class ReviewPaymentsViewModel(
      * @param backWritten the ids of [comingBack] whose Undo write has ended: the first waiting list that names one of
      * them drops it from [comingBack], so a payment later decided elsewhere does not come back as a stale card.
      * @param pendingWrites decisions and undos whose database write has not ended yet.
+     * @param edit the open Edit payment sheet, or null.
      */
     private data class LocalState(
         val restored: Boolean = false,
@@ -468,6 +596,7 @@ class ReviewPaymentsViewModel(
         val comingBack: Map<Long, ExpenseWithAccount> = emptyMap(),
         val backWritten: Set<Long> = emptySet(),
         val pendingWrites: Int = 0,
+        val edit: EditDraft? = null,
     ) {
         val hiddenIds: Set<Long>
             get() = decisions.flatMapTo(HashSet()) { d -> d.items.map { it.id } }.apply { addAll(splitDone.keys) }
@@ -476,6 +605,15 @@ class ReviewPaymentsViewModel(
         fun pruneListed(waitingIds: Set<Long>): LocalState {
             val listed = backWritten.filterTo(HashSet()) { it in waitingIds }
             return if (listed.isEmpty()) this else copy(comingBack = comingBack - listed, backWritten = backWritten - listed)
+        }
+
+        /**
+         * Without the open sheet when its payment is no longer waiting: not in [waitingIds] (the database's list) nor
+         * coming back by Undo. It was added, ignored or deleted elsewhere.
+         */
+        fun closeEditUnless(waitingIds: Set<Long>): LocalState {
+            val id = edit?.id ?: return this
+            return if (id in waitingIds || id in comingBack) this else copy(edit = null)
         }
 
         /** The run as [ReviewSessionStore] keeps it: ids only, and whether All sorted was showing ([sorted]). */
@@ -492,5 +630,12 @@ class ReviewPaymentsViewModel(
 
         /** How long the reads stay active after the screen stops watching, so a rotation does not restart them. */
         const val STOP_TIMEOUT_MILLIS = 5_000L
+
+        const val EDIT_ID_KEY = "edit_id"
+        const val EDIT_PAYEE_KEY = "edit_payee"
+        const val EDIT_CATEGORY_KEY = "edit_category"
+        const val EDIT_SCOPE_KEY = "edit_scope"
+        const val EDIT_NOTE_KEY = "edit_note"
+        const val EDIT_ALWAYS_KEY = "edit_always"
     }
 }

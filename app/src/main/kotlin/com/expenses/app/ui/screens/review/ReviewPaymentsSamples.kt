@@ -3,6 +3,7 @@ package com.expenses.app.ui.screens.review
 import com.expenses.app.data.category.Category
 import com.expenses.app.data.model.AccountType
 import com.expenses.app.data.model.CategoryTotal
+import com.expenses.app.data.model.ExpenseScope
 import com.expenses.app.data.model.PaidWith
 import com.expenses.app.ui.screens.payment.PaymentAccount
 import com.expenses.app.ui.screens.payment.PaymentTime
@@ -30,6 +31,36 @@ object ReviewPaymentsSamples {
         total = 14,
         canUndo = true,
         addAll = null,
+    )
+
+    /** v0.3.3 design 09: the Edit payment sheet over the card, with Family and a note chosen. */
+    val editPayment: ReviewPaymentsUiState.Reviewing = reviewing.copy(
+        edit = ReviewEdit(
+            card = swiggy,
+            payee = "Swiggy",
+            category = Category.FOOD,
+            scope = ExpenseScope.FAMILY,
+            note = "Friday dinner",
+            alwaysThisCategory = false,
+        ),
+    )
+
+    /** v0.3.3 design 10: the card after Save, with the Count it in and Note rows. */
+    val detailsSaved: ReviewPaymentsUiState.Reviewing = reviewing.copy(
+        card = swiggy.copy(scope = ExpenseScope.FAMILY, note = "Friday dinner"),
+    )
+
+    /** v0.3.3 design 11: a payment that waits as Family (a "Do this every time" rule), with no note. */
+    val countsInFamily: ReviewPaymentsUiState.Reviewing = reviewing.copy(
+        card = swiggy.copy(
+            id = 3,
+            amountMinor = 234_000,
+            payee = "BigBasket",
+            time = PaymentTime(at = LocalDateTime.of(2026, 11, 16, 18, 40), today = LocalDate.of(2026, 11, 16)),
+            category = Category.GROCERIES,
+            scope = ExpenseScope.FAMILY,
+        ),
+        position = 4,
     )
 
     /** Design 37: the Add all sheet over the first of 14 payments. */
