@@ -29,6 +29,8 @@ val homeScreenPreviews: List<PreviewEntry> = listOf(
     homePreview(name = "screen-home-card-bill-paid", state = HomeSamples.cardBillPaid),
     // Not drawn: UPI-ID payees shown whole, broken only after the "@", and ₹0 tiles in the neutral colour.
     homePreview(name = "screen-home-upi-payees", state = HomeSamples.upiPayees),
+    // Not drawn: a card bill payment waits, so the card has Add and Ignore only.
+    homePreview(name = "screen-home-card-bill-waiting", state = HomeSamples.cardBillWaiting),
 )
 
 /** A full-screen preview of [state] inside the main scaffold with the Home tab active. */

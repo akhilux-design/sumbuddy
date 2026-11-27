@@ -136,6 +136,27 @@ class ReviewPaymentsViewModelTest {
         assertEquals(ExpenseStatus.ADDED, repo.get(a)!!.status)
     }
 
+    @Test fun allSortedLeavesACardBillPaymentOutOfTheAmountAndCountsItInWords() = runTest {
+        val swiggy = repo.insert(debit(45_000, nov(9), Category.FOOD))
+        val cred = repo.insert(debit(2_430_000, nov(10), Category.CARD_BILL))
+        val vm = viewModel()
+        backgroundScope.launch { vm.state.collect {} }
+
+        vm.awaitReviewing(swiggy)
+        vm.onEvent(ReviewPaymentsEvent.Decide(swiggy, ReviewDecision.Add))
+        vm.awaitReviewing(cred)
+        vm.onEvent(ReviewPaymentsEvent.Decide(cred, ReviewDecision.Add))
+
+        val sorted = vm.state.first { it is ReviewPaymentsUiState.Sorted } as ReviewPaymentsUiState.Sorted
+        assertEquals(2, sorted.addedCount)
+        assertEquals(45_000L, sorted.addedMinor)
+        assertEquals(1, sorted.notCountedCount)
+        assertEquals(1, sorted.countedCount)
+        // The same as November so far, which leaves the card bill out too.
+        awaitStatus(cred, ExpenseStatus.ADDED)
+        vm.state.first { (it as? ReviewPaymentsUiState.Sorted)?.monthTotalMinor == 45_000L }
+    }
+
     @Test fun nothingWaitingLetsTheScreenLeave() = runTest {
         repo.insert(debit(99_000, nov(8), direction = Direction.CREDIT))
         val vm = viewModel()

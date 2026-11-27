@@ -40,13 +40,16 @@ sealed interface ReviewPaymentsUiState {
      * Nothing waits any more (design 38, "All sorted").
      *
      * @param addedCount payments added in this run, the ones split from it included.
-     * @param addedMinor what they add to the person's spending (their share), in paise.
+     * @param addedMinor what they add to the person's spending (their share), in paise: card bill payments are left
+     * out, as the month's total leaves them out.
      * @param ignoredCount payments ignored in this run.
      * @param month the current month, for "is in your November expenses" and "November so far".
      * @param addedAllInMonth true when every payment added falls in [month]; otherwise the line does not name it.
      * @param monthTotalMinor what is spent in [month] so far, in paise.
      * @param canUndo true when there is an Add or Ignore to take back. False when the run's only payments were split
      * (Undo on "Split. Sorted." takes a split back, not this screen), so Undo is hidden as on the stack.
+     * @param notCountedCount how many of the payments added pay a card bill: added, but not counted in [addedMinor];
+     * the screen says so in words.
      */
     @Immutable
     data class Sorted(
@@ -57,9 +60,13 @@ sealed interface ReviewPaymentsUiState {
         val addedAllInMonth: Boolean,
         val monthTotalMinor: Long,
         val canUndo: Boolean = true,
+        val notCountedCount: Int = 0,
     ) : ReviewPaymentsUiState {
         /** Every payment decided in this review. */
         val sortedCount: Int get() = addedCount + ignoredCount
+
+        /** The payments added that count as spending, so [addedMinor] is said only when there is one. */
+        val countedCount: Int get() = addedCount - notCountedCount
     }
 
     /** Nothing waits and nothing was decided here (for example everything was handled elsewhere): the caller leaves. */

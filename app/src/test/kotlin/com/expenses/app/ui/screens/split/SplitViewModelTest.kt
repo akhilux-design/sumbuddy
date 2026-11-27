@@ -84,6 +84,22 @@ class SplitViewModelTest {
         assertEquals(listOf(SelfAvatarColor, AvatarColor.Pink, AvatarColor.Green), form.people.map { it.avatar })
     }
 
+    @Test fun aCardBillPaymentIsNotSplitAndSaysWhy() = runTest {
+        // Opened from an older "Payment detected" notification, or a rejected split tried again from the Group page.
+        env.seedGroup()
+        val payment = env.smsPayment(2_430_000, "CRED")
+        env.expenses.setCategory(payment, Category.CARD_BILL)
+        val vm = splitOf(SplitSource.Payment(payment))
+
+        assertEquals(
+            SplitUiState.CannotSplit(CannotSplitReason.CARD_BILL),
+            vm.state.first { it is SplitUiState.CannotSplit },
+        )
+        // Moved out of Card bill, it can be split again.
+        env.expenses.setCategory(payment, Category.OTHER)
+        assertTrue(vm.form { it.people.size == 3 }.canSplit)
+    }
+
     @Test fun amountsSayWhatIsLeftAndKeepTheButtonOff() = runTest {
         env.seedGroup()
         val vm = splitOf(SplitSource.Payment(env.smsPayment(45_000, "Swiggy")))

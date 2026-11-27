@@ -379,7 +379,7 @@ internal fun HighlightCard(content: @Composable ColumnScope.() -> Unit) {
 }
 
 /**
- * The payment found in SMS with its Add, Split and Ignore buttons.
+ * The payment found in SMS with its Add, Split and Ignore buttons (no Split for a card bill payment).
  *
  * @param payment the payment to decide on.
  * @param onEvent receives the choice.
@@ -438,12 +438,15 @@ private fun DetectedPaymentCard(payment: DetectedPayment, onEvent: (HomeEvent) -
                 style = ButtonStyle.Primary,
                 size = ButtonSize.Medium,
             )
-            AppButton(
-                label = stringResource(R.string.home_detected_split),
-                onClick = { onEvent(HomeEvent.SplitDetectedPayment(payment.id)) },
-                style = ButtonStyle.Secondary,
-                size = ButtonSize.Medium,
-            )
+            // A card bill payment is not spending, so it is not split: Add and Ignore only.
+            if (payment.splittable) {
+                AppButton(
+                    label = stringResource(R.string.home_detected_split),
+                    onClick = { onEvent(HomeEvent.SplitDetectedPayment(payment.id)) },
+                    style = ButtonStyle.Secondary,
+                    size = ButtonSize.Medium,
+                )
+            }
             AppButton(
                 label = stringResource(R.string.home_detected_ignore),
                 onClick = { onEvent(HomeEvent.IgnoreDetectedPayment(payment.id)) },

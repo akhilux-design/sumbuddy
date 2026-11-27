@@ -212,8 +212,10 @@ Design: `design/spec/v0.3.3` (`20`, `21`, `18`, `31`), lane 05 of `design/spec/v
 - **A card bill payment is not spending.** What the card bought is already counted from the card's own payments, so
   an expense in Card bill is listed with "Not counted" (Expense detail: "Not counted: pays a card bill") and left out
   of the month's total, the category totals (Month view lists it under "Not counted in spending"), Family and
-  splitting: it is never shared in the family month, Split is not offered for it, and a group expense typed or
-  guessed as Card bill is Other. The state is said in words, never by colour alone.
+  splitting: it is never shared in the family month nor in Home's Family total, Split is not offered for it (Home's
+  payment card and the "Payment detected" notification offer Add and Ignore only; Split it opened another way says
+  why), and a group expense typed or guessed as Card bill is Other. Review's All sorted leaves it out of the amount
+  added and says "Not counted: 1 pays a card bill." The state is said in words, never by colour alone.
 - **Other people:** groups, Family and the friends' page know both names; a phone or page that does not yet shows
   Other. A server not yet deployed with them gets Other from the app (docs/server.md, "Build notes, categories").
 

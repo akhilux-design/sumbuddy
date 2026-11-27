@@ -32,6 +32,9 @@ enum class CannotSplitReason {
 
     /** Money in, or a payment in another currency: groups hold rupee spending only. */
     NOT_SPLITTABLE,
+
+    /** A card bill payment: it is not spending, so it is never split (what the card bought is). */
+    CARD_BILL,
 }
 
 /** What Split it shows. */

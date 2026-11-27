@@ -66,6 +66,11 @@
     <string name="review_sorted_added_body">%1$s is in your %2$s expenses.</string>
     <!-- When some payments added are from another month. -->
     <string name="review_sorted_added_body_any_month">%1$s is in your expenses.</string>
+    <!-- After the line above, or alone: card bill payments added in the run, which are not spending (not in the design). -->
+    <plurals name="review_sorted_added_not_counted">
+        <item quantity="one">Not counted: %d pays a card bill.</item>
+        <item quantity="other">Not counted: %d pay card bills.</item>
+    </plurals>
     <string name="review_sorted_ignored">Ignored %1$d</string>
     <string name="review_sorted_ignored_body">Not counted. Listed under Ignored in Activity.</string>
     <string name="review_sorted_month_so_far">%1$s so far</string>

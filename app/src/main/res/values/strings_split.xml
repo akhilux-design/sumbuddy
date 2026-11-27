@@ -77,6 +77,8 @@
     <string name="split_cannot_already">This payment is already split. You can see it in Activity.</string>
     <!-- Not in the design. -->
     <string name="split_cannot_other">Only payments in rupees can be split.</string>
+    <!-- Not in the design: a card bill payment opened in Split it (an older notification, a split tried again). -->
+    <string name="split_cannot_card_bill">A card bill payment is not spending, so it is not split. Split what you bought with the card instead.</string>
     <!-- Not in the design. -->
     <string name="split_go_back">Go back</string>
 

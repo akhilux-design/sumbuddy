@@ -88,4 +88,18 @@ object ReviewPaymentsSamples {
         addedAllInMonth = true,
         monthTotalMinor = 2_543_000,
     )
+
+    /**
+     * Not drawn: All sorted after a run that added a ₹450 Swiggy payment and a ₹24,300 card bill payment. The card bill
+     * is added but not counted, so the amount leaves it out (as "November so far" does) and the line says so in words.
+     */
+    val sortedWithCardBill: ReviewPaymentsUiState.Sorted = ReviewPaymentsUiState.Sorted(
+        addedCount = 2,
+        addedMinor = 45_000,
+        ignoredCount = 0,
+        month = YearMonth.of(2026, 11),
+        addedAllInMonth = true,
+        monthTotalMinor = 1_824_000,
+        notCountedCount = 1,
+    )
 }

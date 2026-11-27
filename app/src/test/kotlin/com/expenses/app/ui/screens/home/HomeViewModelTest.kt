@@ -138,6 +138,19 @@ class HomeViewModelTest {
         assertNull(vm.tracking { it.detected?.lastSplitWith == null }.detected!!.lastSplitWith)
     }
 
+    @Test fun aWaitingCardBillPaymentOffersNoSplitAndNoLastSplitLine() = runTest {
+        splitSwiggy(rememberRule = true)
+        val waiting = env.smsPayment(30_000, "Swiggy")
+        val vm = viewModel()
+        assertTrue(vm.tracking { it.detected?.lastSplitWith != null }.detected!!.splittable)
+
+        env.expenses.setCategory(waiting, Category.CARD_BILL)
+
+        val detected = vm.tracking { it.detected?.splittable == false }.detected!!
+        assertEquals(waiting, detected.id)
+        assertNull(detected.lastSplitWith)
+    }
+
     @Test fun noRuleNoLine() = runTest {
         splitSwiggy(rememberRule = false)
         env.smsPayment(30_000, "Swiggy")
@@ -202,6 +215,20 @@ class HomeViewModelTest {
         val me = vm.state.first { it?.view == HomeView.Me }!!
         assertNull(me.familyCard)
         assertNull(me.familyCaption)
+    }
+
+    @Test fun withNoFamilyACardBillPaymentTaggedFamilyIsListedButNotInTheFamilySpent() = runTest {
+        env.familyPayment(45_000, counterparty = "Swiggy", day = 14)
+        val cred = env.familyPayment(2_430_000, counterparty = "CRED", day = 15)
+        env.expenses.setCategory(cred, Category.CARD_BILL)
+        homeView.value = HomeView.Family
+        val vm = viewModel()
+
+        val shown = vm.familySide { (it.content as? HomeContent.Tracking)?.latest?.size == 2 }
+        assertEquals(45_000L, shown.spentMinor)
+        // Its row is still listed, with "Not counted".
+        val row = (shown.content as HomeContent.Tracking).latest.single { it.id == ActivityItemId.Expense(cred) }
+        assertTrue(row.detail is ActivityItemDetail.CardBill)
     }
 
     @Test fun waitingForThePartner() = runTest {

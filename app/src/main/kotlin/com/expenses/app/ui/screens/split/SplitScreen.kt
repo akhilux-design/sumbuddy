@@ -378,7 +378,7 @@ private class AroundTransformation(private val prefix: String, private val suffi
     }
 }
 
-/** Not designed: Split it for a payment that is gone, already split or not a rupee payment. */
+/** Not designed: Split it for a payment that is gone, already split, not a rupee payment or a card bill payment. */
 @Composable
 private fun CannotSplit(reason: CannotSplitReason, onBack: () -> Unit, modifier: Modifier) {
     PageFrame(title = stringResource(R.string.split_title), onBack = onBack, modifier = modifier) {
@@ -390,6 +390,7 @@ private fun CannotSplit(reason: CannotSplitReason, onBack: () -> Unit, modifier:
                     CannotSplitReason.GONE -> R.string.split_cannot_gone
                     CannotSplitReason.ALREADY_SPLIT -> R.string.split_cannot_already
                     CannotSplitReason.NOT_SPLITTABLE -> R.string.split_cannot_other
+                    CannotSplitReason.CARD_BILL -> R.string.split_cannot_card_bill
                 },
             ),
             modifier = Modifier.padding(top = Space.s16),

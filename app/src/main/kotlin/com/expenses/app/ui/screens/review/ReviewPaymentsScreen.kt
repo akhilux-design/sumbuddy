@@ -824,13 +824,18 @@ private fun SortedContent(
         )
         if (state.addedCount > 0) {
             val amount = formatRupees(state.addedMinor)
+            // Card bill payments are added but not counted: said in words, and left out of the amount (as of "so far").
+            val counted = when {
+                state.countedCount <= 0 -> null
+                state.addedAllInMonth -> stringResource(R.string.review_sorted_added_body, amount, month)
+                else -> stringResource(R.string.review_sorted_added_body_any_month, amount)
+            }
+            val notCounted = state.notCountedCount.takeIf { it > 0 }?.let {
+                pluralStringResource(R.plurals.review_sorted_added_not_counted, it, it)
+            }
             InfoRow(
                 title = stringResource(R.string.review_sorted_added, state.addedCount),
-                subtitle = if (state.addedAllInMonth) {
-                    stringResource(R.string.review_sorted_added_body, amount, month)
-                } else {
-                    stringResource(R.string.review_sorted_added_body_any_month, amount)
-                },
+                subtitle = listOfNotNull(counted, notCounted).joinToString(" "),
                 icon = AppIcon.Check,
             )
         }

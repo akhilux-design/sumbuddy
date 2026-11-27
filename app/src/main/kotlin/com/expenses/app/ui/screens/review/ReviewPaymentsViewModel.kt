@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.expenses.app.data.category.Category
 import com.expenses.app.data.model.CategoryTotal
+import com.expenses.app.data.model.Expense
 import com.expenses.app.data.model.ExpenseScope
 import com.expenses.app.data.model.ExpenseSource
 import com.expenses.app.data.model.ExpenseStatus
@@ -445,15 +446,20 @@ class ReviewPaymentsViewModel(
             // and nothing waits. While a write runs, the stack may still change: wait for it.
             nothingStands && local.everDecided && local.pendingWrites > 0 -> ReviewPaymentsUiState.Loading
             nothingStands -> ReviewPaymentsUiState.NothingWaiting
-            else -> ReviewPaymentsUiState.Sorted(
-                addedCount = added.size,
-                addedMinor = added.sumOf { it.shareMinor },
-                ignoredCount = decided - added.size,
-                month = month,
-                addedAllInMonth = added.all { YearMonth.from(it.occurredAt.atZone(clock.zone)) == month },
-                monthTotalMinor = monthTotal,
-                canUndo = local.decisions.isNotEmpty(),
-            )
+            else -> {
+                // A card bill payment is added but not spent: it stays out of the amount, as it does of "so far".
+                val (counted, cardBills) = added.partition { it.countsAsSpending }
+                ReviewPaymentsUiState.Sorted(
+                    addedCount = added.size,
+                    addedMinor = counted.sumOf { it.spentMinor },
+                    ignoredCount = decided - added.size,
+                    month = month,
+                    addedAllInMonth = counted.all { YearMonth.from(it.occurredAt.atZone(clock.zone)) == month },
+                    monthTotalMinor = monthTotal,
+                    canUndo = local.decisions.isNotEmpty(),
+                    notCountedCount = cardBills.size,
+                )
+            }
         }
         if (screen is ReviewPaymentsUiState.Sorted) noteSorted()
         return screen
@@ -529,8 +535,13 @@ class ReviewPaymentsViewModel(
     /** One payment decided in this run, as it was on the stack: enough to undo it and to sum up what was added. */
     private data class DecidedPayment(val payment: ExpenseWithAccount) {
         val id: Long get() = payment.expense.id
-        val shareMinor: Long get() = payment.expense.myShareMinor
         val occurredAt: Instant get() = payment.expense.occurredAt
+
+        /** False for a card bill payment: it is listed, never spent ([Category.countsAsSpending]). */
+        val countsAsSpending: Boolean get() = payment.expense.category.countsAsSpending
+
+        /** What it adds to the person's spending: their share of a rupee payment, as the month's total counts it. */
+        val spentMinor: Long get() = if (payment.expense.currency == Expense.INR) payment.expense.myShareMinor else 0
     }
 
     /** One decision: a swipe or button (one payment) or Add all (every payment then waiting). */

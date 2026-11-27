@@ -83,6 +83,7 @@ class SplitViewModel(
             val fixedGroupId: String?,
             val linked: Boolean,
             val splittable: Boolean,
+            val cardBill: Boolean = false,
         ) : Basis
 
         data object Gone : Basis
@@ -161,6 +162,9 @@ class SplitViewModel(
         if (basis !is Basis.Ready) return SplitUiState.CannotSplit(CannotSplitReason.GONE)
         val busy = choices.saving || choices.finished
         if (!busy && basis.linked) return SplitUiState.CannotSplit(CannotSplitReason.ALREADY_SPLIT)
+        // A card bill payment is not spending, so it is never split (Home's card and the notification leave Split out;
+        // an older notification or a rejected split tried again still lands here).
+        if (basis.cardBill) return SplitUiState.CannotSplit(CannotSplitReason.CARD_BILL)
         if (!basis.splittable) return SplitUiState.CannotSplit(CannotSplitReason.NOT_SPLITTABLE)
         if (!choices.ready) return SplitUiState.Loading
 
@@ -238,6 +242,7 @@ class SplitViewModel(
             fixedGroupId = null,
             linked = expense.groupExpenseId != null,
             splittable = expense.direction == Direction.DEBIT && expense.currency == Expense.INR,
+            cardBill = !expense.category.countsAsSpending,
         )
     }
 

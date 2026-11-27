@@ -191,6 +191,8 @@ data class SplitTotals(val owedToYouMinor: Long, val youOweMinor: Long)
  * @param lastSplitWith the group or person this merchant was split with last time, or null when it never was.
  * @param othersWaiting how many more payments wait after this one. When there are any, the card offers "Review all"
  * with every waiting payment, this one included.
+ * @param splittable false for a card bill payment: it is not spending, so the card offers Add and Ignore only, as the
+ * Review card leaves out "Split it instead".
  */
 @Immutable
 data class DetectedPayment(
@@ -202,6 +204,7 @@ data class DetectedPayment(
     val seenAt: SeenAt,
     val lastSplitWith: String?,
     val othersWaiting: Int,
+    val splittable: Boolean = true,
 )
 
 /** How long ago a payment was seen, as the payment card writes it. */

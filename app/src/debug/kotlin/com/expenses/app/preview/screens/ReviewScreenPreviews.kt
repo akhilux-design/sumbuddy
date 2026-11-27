@@ -57,6 +57,10 @@ val reviewScreenPreviews: List<PreviewEntry> = listOf(
     PreviewEntry(name = "review-payments-all-sorted", fullScreen = true) {
         ReviewPaymentsScreen(state = ReviewPaymentsSamples.sorted, onEvent = {})
     },
+    // Not in the design: All sorted after adding a card bill payment, which is added but not counted.
+    PreviewEntry(name = "review-payments-all-sorted-card-bill", fullScreen = true) {
+        ReviewPaymentsScreen(state = ReviewPaymentsSamples.sortedWithCardBill, onEvent = {})
+    },
     // Not in the design: All sorted after a run whose only payment was split, so there is nothing to undo here.
     PreviewEntry(name = "fixes-review-all-sorted-only-splits", fullScreen = true) {
         ReviewPaymentsScreen(

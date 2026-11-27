@@ -164,6 +164,22 @@ object HomeSamples {
         billPaidNotices = listOf(BillPaidNotice(billId = 1, cardName = "HDFC Millennia", paymentIds = listOf(23))),
     )
 
+    /**
+     * Not drawn: a card bill payment waits. It is not spending, so the card offers Add and Ignore only (no Split, and no
+     * "split with … last time" line), as the Review card leaves out "Split it instead".
+     */
+    val cardBillWaiting: HomeUiState = default.copy(
+        content = tracking.copy(
+            detected = tracking.detected?.copy(
+                merchant = "HDFC Millennia ••2217",
+                payeeWording = PayeeWording.TO,
+                amountMinor = 2_430_000,
+                lastSplitWith = null,
+                splittable = false,
+            ),
+        ),
+    )
+
     /** Design "Home (several waiting)": 14 payments wait, so the card offers "Review all 14". */
     val severalWaiting: HomeUiState = default.copy(
         content = tracking.copy(detected = tracking.detected?.copy(othersWaiting = 13)),

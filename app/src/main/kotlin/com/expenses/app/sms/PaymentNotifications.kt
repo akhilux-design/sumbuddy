@@ -28,8 +28,9 @@ import java.util.Currency
 import java.util.Locale
 
 /**
- * The "Payment detected" notifications: one per new detected debit, with Add, Split and Ignore. And, in their place,
- * the notification of a payment that split itself by an automatic rule ([showAutoSplit]).
+ * The "Payment detected" notifications: one per new detected debit, with Add, Split and Ignore (no Split for a card
+ * bill payment, which is not spending). And, in their place, the notification of a payment that split itself by an
+ * automatic rule ([showAutoSplit]).
  *
  * The notification shows only the amount, the merchant and the account, never the SMS text. Add, Split and a tap on
  * the notification open the app at Add to expenses for the payment, the same as Add and Split on Home, so the person
@@ -68,7 +69,7 @@ object PaymentNotifications {
         val amount = formatAmount(context, expense.amountMinor, expense.currency)
         val payment = expense.payee?.let { context.getString(expense.payeeWording().amountAndPayee, amount, it) } ?: amount
         val title = context.getString(R.string.sms_notification_title, payment)
-        val notification = NotificationCompat.Builder(context, CHANNEL_ID)
+        val builder = NotificationCompat.Builder(context, CHANNEL_ID)
             .appLook(context)
             .setContentTitle(title)
             .setContentText(accountLabel(context, account))
@@ -84,11 +85,15 @@ object PaymentNotifications {
                 context.getString(R.string.sms_notification_action_add),
                 openApp(context, expense.id, REQUEST_ADD, split = false),
             )
-            .addAction(
+        // A card bill payment is not spending, so it is not split: Add and Ignore only, as on Home's card.
+        if (expense.category.countsAsSpending) {
+            builder.addAction(
                 NO_ICON,
                 context.getString(R.string.sms_notification_action_split),
                 openApp(context, expense.id, REQUEST_SPLIT, split = true),
             )
+        }
+        val notification = builder
             .addAction(
                 NO_ICON,
                 context.getString(R.string.sms_notification_action_ignore),

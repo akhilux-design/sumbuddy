@@ -293,24 +293,32 @@ class HomeViewModel(
         )
     }
 
-    /** What a Family expense adds to the family's month: the whole amount of an Indian rupee debit. */
+    /**
+     * What a Family expense adds to the family's month: the whole amount of an Indian rupee debit; nothing for a card
+     * bill payment, which is not spending (its row still shows, with "Not counted").
+     */
     private fun Expense.familySpend(): Long =
-        if (direction == Direction.DEBIT && currency == Expense.INR) amountMinor else 0
+        if (direction == Direction.DEBIT && currency == Expense.INR && category.countsAsSpending) amountMinor else 0
 
     private fun ExpenseWithAccount.toDetectedPayment(
         now: Instant,
         othersWaiting: Int,
         lastSplitWith: String?,
-    ): DetectedPayment = DetectedPayment(
-        id = expense.id,
-        merchant = expense.payee,
-        payeeWording = expense.payeeWording(),
-        amountMinor = expense.amountMinor,
-        accountLast4 = account?.last4,
-        seenAt = seenAt(expense, now),
-        lastSplitWith = lastSplitWith,
-        othersWaiting = othersWaiting,
-    )
+    ): DetectedPayment {
+        // A card bill payment is never split: no Split button, and no "split with … last time" line either.
+        val splittable = expense.category.countsAsSpending
+        return DetectedPayment(
+            id = expense.id,
+            merchant = expense.payee,
+            payeeWording = expense.payeeWording(),
+            amountMinor = expense.amountMinor,
+            accountLast4 = account?.last4,
+            seenAt = seenAt(expense, now),
+            lastSplitWith = lastSplitWith.takeIf { splittable },
+            othersWaiting = othersWaiting,
+            splittable = splittable,
+        )
+    }
 
     private fun seenAt(expense: Expense, now: Instant): SeenAt {
         val seen = expense.smsReceivedAt ?: expense.occurredAt

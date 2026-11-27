@@ -41,6 +41,21 @@ class ReviewPaymentsSortedScreenTest {
         compose.onNodeWithText("Added 1").assertExists()
     }
 
+    @Test fun aCardBillPaymentAddedIsSaidNotCountedInWords() {
+        show(ReviewPaymentsSamples.sortedWithCardBill)
+
+        compose.onNodeWithText("Added 2", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("₹450 is in your November expenses. Not counted: 1 pays a card bill.", useUnmergedTree = true)
+            .assertExists()
+    }
+
+    @Test fun onlyCardBillPaymentsAddedNameNoAmount() {
+        show(ReviewPaymentsSamples.sortedWithCardBill.copy(addedMinor = 0, notCountedCount = 2))
+
+        compose.onNodeWithText("Not counted: 2 pay card bills.", useUnmergedTree = true).assertExists()
+        compose.onAllNodesWithText("is in your", substring = true, useUnmergedTree = true).assertCountEquals(0)
+    }
+
     @Test fun doneAndBackEndTheRun() {
         show(ReviewPaymentsSamples.sorted)
         compose.onNodeWithText("Done").performClick()
