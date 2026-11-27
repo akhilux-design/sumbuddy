@@ -184,7 +184,10 @@ class AvatarColors private constructor(
 /** Diameter of the avatar as drawn in the component. The initial is in the Title text style at this size. */
 private val AvatarDesignSize = 40.dp
 
-/** The `color/border/subtle` ring on a picture (Avatar Photo), so a dark picture does not melt into the canvas. */
+/**
+ * The `color/border/subtle` ring on a picture (Avatar Photo), so a dark picture does not melt into the canvas. It is
+ * this wide at 40dp and grows with the circle ([photoRingWidth]).
+ */
 private val PhotoRingWidth = 1.5.dp
 
 /**
@@ -211,8 +214,9 @@ val LocalSelfPhoto = compositionLocalOf<ImageBitmap?> { null }
  * the name is already written next to it.
  * @param photo the person's own profile picture ([LocalSelfPhoto]), or null for the initial. The picture fills the
  * circle (cropped to it, over the [color] fill) with a 1.5dp `color/border/subtle` ring on top (design v0.3.3, Avatar
- * Photo). When it arrives while the initial shows, it fades in over `motion/duration/short` (at once with Remove
- * animations on); when it goes, the initial is back at once. Screen readers hear the same as with the initial.
+ * Photo); the ring grows with the circle as the letter does (2.1dp at 56dp on You, 35-you-picture). When it arrives
+ * while the initial shows, it fades in over `motion/duration/short` (at once with Remove animations on); when it goes,
+ * the initial is back at once. Screen readers hear the same as with the initial.
  */
 @Composable
 fun Avatar(
@@ -266,7 +270,7 @@ fun Avatar(
                     .matchParentSize()
                     .graphicsLayer { alpha = shown.value }
                     .clip(shape)
-                    .border(PhotoRingWidth, ring, shape),
+                    .border(photoRingWidth(size), ring, shape),
                 contentScale = ContentScale.Crop,
             )
         }
@@ -284,6 +288,12 @@ private fun fillOf(color: AvatarColor): Color = when (color) {
     AvatarColor.Blue -> AppTheme.colors.accentBlue
     AvatarColor.Orange -> AppTheme.colors.accentOrange
 }
+
+/**
+ * Width of the picture's ring for an avatar of [size]: [PhotoRingWidth] at 40dp, enlarged by the same factor as the
+ * circle when it is bigger (the design's Avatar Photo at 56dp on You has a 2.1 ring), never thinner.
+ */
+internal fun photoRingWidth(size: Dp): Dp = PhotoRingWidth * maxOf(1f, size / AvatarDesignSize)
 
 /** The Title text style, enlarged by the same factor as the circle when the avatar is bigger than 40dp. */
 @Composable

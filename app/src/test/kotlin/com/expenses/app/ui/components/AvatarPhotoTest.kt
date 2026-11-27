@@ -21,6 +21,7 @@ import com.expenses.app.ui.screens.you.YouAccountScreen
 import com.expenses.app.ui.screens.you.YouSamples
 import com.expenses.app.ui.theme.AppTheme
 import kotlin.math.abs
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -62,12 +63,41 @@ class AvatarPhotoTest {
         }
         compose.waitForIdle()
 
-        // The middle is the picture; just inside the edge (in the 1.5dp ring), top and left, is the ring's colour.
+        // The middle is the picture; just inside the edge (in the 2.1dp ring), top and left, is the ring's colour.
         assertTrue(close(pixel(28, 28), PHOTO))
         assertTrue(close(pixel(28, 1), ring))
         assertTrue(close(pixel(1, 28), ring))
-        assertTrue(close(pixel(28, 3), PHOTO))
+        assertTrue(close(pixel(28, 4), PHOTO))
         assertTrue(!close(pixel(28, 28), fill))
+    }
+
+    @Test fun theRingGrowsWithTheCircle() {
+        // 1.5 at 40 (Home, Account, Family month, Split), 2.1 at 56 (You, 35-you-picture); never thinner than 1.5.
+        assertEquals(1.5f, photoRingWidth(40.dp).value, 0.001f)
+        assertEquals(2.1f, photoRingWidth(56.dp).value, 0.001f)
+        assertEquals(1.5f, photoRingWidth(32.dp).value, 0.001f)
+    }
+
+    @Test fun theRingIsThickerOnTheBiggerAvatar() {
+        var ring = Color.Unspecified
+        var size by mutableStateOf(56.dp)
+        compose.setContent {
+            AppTheme(dark = true) {
+                ring = AppTheme.colors.borderSubtle
+                Avatar(initial = "A", modifier = Modifier.testTag(TAG), color = SelfAvatarColor, size = size, photo = photo)
+            }
+        }
+        compose.waitForIdle()
+        // A border is drawn whole pixels wide (rounded up): at mdpi 2.1dp is 3 px and 1.5dp is 2 px. The third row from
+        // the top is the ring at 56dp; at 40dp it is the picture's edge, past the ring.
+        assertTrue(close(pixel(28, 1), ring))
+        assertTrue(close(pixel(28, 2), ring))
+
+        size = 40.dp
+        compose.waitForIdle()
+        assertTrue(close(pixel(20, 1), ring))
+        assertTrue(!close(pixel(20, 2), ring))
+        assertTrue(close(pixel(20, 3), PHOTO))
     }
 
     @Test fun withoutAPictureTheInitialIsOnTheColouredCircle() {

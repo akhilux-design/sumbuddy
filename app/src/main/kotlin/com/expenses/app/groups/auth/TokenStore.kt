@@ -90,8 +90,8 @@ class KeystoreCipher : ValueCipher {
  * @param profileCheckedAt when the profile was last asked of the server or given by it (a sign-in, a save), epoch
  * millis, or null when never: the app's start reads it again only 10 minutes after that.
  * @param pictureUrl the address of the Google account's profile picture, read from the ID token at the last Google
- * sign-in, or null (no picture, a dev sign-in, or signed in before 0.3.3). Kept on this phone only, never sent to the
- * server (v0.3.3, 07).
+ * sign-in, or null (no picture, a dev sign-in, or signed in before 0.3.3). Kept on this phone only, never stored or used
+ * by the server (it is a claim in the ID token, which the server ignores) (v0.3.3, 07).
  */
 data class StoredSession(
     val userId: String?,

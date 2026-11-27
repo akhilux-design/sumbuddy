@@ -30,8 +30,8 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 sealed interface GoogleResult {
     /**
      * The person chose an account; [idToken] goes to `/v1/auth/google`. [pictureUrl] is the account's profile picture
-     * (an https address, or null when the account has none): it is kept on this phone only and never sent to the
-     * server (v0.3.3, 07 Profile picture).
+     * (an https address, or null when the account has none): it is kept on this phone only and never stored or used by
+     * the server (it is a claim in the ID token, which the server ignores) (v0.3.3, 07 Profile picture).
      */
     data class Token(val idToken: String, val pictureUrl: String? = null) : GoogleResult
 

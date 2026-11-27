@@ -24,8 +24,9 @@ Firebase Cloud Messaging, only after you sign in. Your data is never sold.
   Needs review. All of this is stored in the app's private storage on the phone only.
 - **Your Google profile picture.** If you sign in with Google and your account has a profile picture, the phone keeps
   the picture's address (from the sign-in) and a copy of the picture, to show it in your own avatar on this phone.
-  They are never sent to the SumBuddy server or to anyone else: other people see the first letter of your name. Both
-  are deleted when you sign out.
+  They are never stored or used by the SumBuddy server, and never shared with anyone else: the sign-in token Google
+  gives, which the server checks, carries the address, but the server reads only your account id and name. Other
+  people see the first letter of your name. Both are deleted when you sign out.
 - **Backups.** Android backup is switched off for SumBuddy, so this data is not copied to Google Drive or another
   phone. Uninstalling the app, or "Delete account and data", deletes it from the phone.
 - **Notifications.** If you allow them, the app shows a notification when it finds a payment, when something

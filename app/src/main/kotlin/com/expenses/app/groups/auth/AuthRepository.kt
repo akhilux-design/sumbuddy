@@ -171,7 +171,8 @@ class AuthRepository(
             GoogleResult.Cancelled -> return SignInResult.Cancelled
             GoogleResult.Failed -> return failed
         }
-        // Only the ID token goes to the server; the picture's address stays on this phone.
+        // The ID token goes to the server, which reads only the account id and name; the picture's address is stored
+        // and used on this phone only.
         val answer = api.signInWithGoogle(GoogleSignInRequest(token.idToken, nonce, store.installationId()))
         val response = (answer as? ApiResult.Ok)?.value ?: return failed
         complete(response, token.pictureUrl)
