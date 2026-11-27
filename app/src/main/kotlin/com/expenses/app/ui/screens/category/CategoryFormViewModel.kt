@@ -187,7 +187,7 @@ class CategoryFormViewModel(
     fun onEvent(event: CategoryFormEvent) {
         when (event) {
             is CategoryFormEvent.NameChanged ->
-                form.update { it.copy(name = event.text.take(CustomCategoryNames.MAX_LENGTH), error = null) }
+                form.update { it.copy(name = CustomCategoryNames.cut(event.text), error = null) }
             is CategoryFormEvent.IconChosen -> if (CustomCategoryIcons.isKnown(event.key)) form.update { it.copy(icon = event.key) }
             CategoryFormEvent.Save -> save()
             CategoryFormEvent.Delete -> askDelete()

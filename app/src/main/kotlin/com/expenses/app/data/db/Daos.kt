@@ -135,6 +135,13 @@ interface ExpenseDao {
     @Query("UPDATE expenses SET category = :category, customCategoryId = :customCategoryId WHERE id = :id")
     suspend fun setCategory(id: Long, category: Category, customCategoryId: Long?)
 
+    /**
+     * True while the person's own category [id] is stored. Nothing links `customCategoryId` to it in the database, so
+     * the repository checks before it writes one (a screen may still hold a category deleted meanwhile).
+     */
+    @Query("SELECT EXISTS(SELECT 1 FROM custom_categories WHERE id = :id)")
+    suspend fun customCategoryExists(id: Long): Boolean
+
     /** Adds an expense: sets its status to ADDED with the person's choices. */
     @Query(
         "UPDATE expenses SET status = 'ADDED', category = :category, customCategoryId = :customCategoryId, " +
@@ -498,6 +505,10 @@ interface CategoryRuleDao {
     /** The rule for this merchant key, or null. */
     @Query("SELECT * FROM category_rules WHERE merchantKey = :merchantKey")
     suspend fun get(merchantKey: String): CategoryRule?
+
+    /** Ends the rule for this merchant key, if there is one. */
+    @Query("DELETE FROM category_rules WHERE merchantKey = :merchantKey")
+    suspend fun delete(merchantKey: String)
 
     /** Ends every rule that gives the person's own category [customCategoryId]. */
     @Query("DELETE FROM category_rules WHERE customCategoryId = :customCategoryId")

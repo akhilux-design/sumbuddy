@@ -5,6 +5,7 @@ import androidx.room.Entity
 import androidx.room.PrimaryKey
 import com.expenses.app.R
 import com.expenses.app.ui.icons.AppIcon
+import java.text.BreakIterator
 
 /**
  * A category of the person's own ("Pets", "Gym"; v0.3.3 group 05, docs/product.md "Categories"). It has a name and one
@@ -81,11 +82,25 @@ object CustomCategoryIcons {
 
 /** How names of your own categories are cleaned and compared (v0.3.3 24 and 25). */
 object CustomCategoryNames {
-    /** The longest name kept, in characters: a chip and a row title stay on one line at the usual font size. */
+    /**
+     * The longest name kept, in characters as a string counts them (an emoji counts two): a chip and a row title stay
+     * on one line at the usual font size. Names are cut with [cut].
+     */
     const val MAX_LENGTH: Int = 24
 
     /** [typed] as it is stored: trimmed, every run of spaces made one. */
     fun clean(typed: String): String = typed.trim().replace(Whitespace, " ")
+
+    /**
+     * [name] cut to [MAX_LENGTH], never inside a character: an emoji, a flag or a letter with its accent that would
+     * cross the limit is left out whole, so no broken half is shown or stored.
+     */
+    fun cut(name: String): String {
+        if (name.length <= MAX_LENGTH) return name
+        val characters = BreakIterator.getCharacterInstance().apply { setText(name) }
+        val end = if (characters.isBoundary(MAX_LENGTH)) MAX_LENGTH else characters.preceding(MAX_LENGTH)
+        return name.substring(0, end.coerceAtLeast(0))
+    }
 
     /**
      * The form two names are compared in: case and spaces ignored, so "Card bill", "card  bill" and "CardBill" are

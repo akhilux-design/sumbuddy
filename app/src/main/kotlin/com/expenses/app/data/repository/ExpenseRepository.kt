@@ -37,6 +37,11 @@ import kotlinx.coroutines.flow.map
  * (category Card bill) are listed but never count: what the card bought is already counted. Both scopes count:
  * a FAMILY expense also counts in the payer's own month.
  *
+ * Categories of the person's own: every write checks, in its own transaction, that the one it is given still exists
+ * ([live]); one deleted meanwhile (a screen still held it in a draft) is written as its fallback, Other, "Do this
+ * every time" with it ends the payee's rule ([rememberCategory]), and a rule that still names one is not followed
+ * ([ruleFor]). Nothing in the database links the two.
+ *
  * Sharing (docs/family.md 7.4): every write that can change whether a payment is shared in the family month, or what
  * is shared of it, tells [personalChanges] inside its own transaction ([PersonalChangeListener.onChanged]), and
  * [delete] and [deleteSmsBefore] tell it before rows go ([PersonalChangeListener.onDeleting]).
@@ -209,7 +214,8 @@ class ExpenseRepository(
      * Stores a new expense as given and returns its id. Used by the SMS reader for detected payments. Throws
      * [android.database.sqlite.SQLiteConstraintException] when an expense from the same SMS is already stored.
      */
-    suspend fun insert(expense: Expense): Long = expenses.insert(expense)
+    suspend fun insert(expense: Expense): Long =
+        if (expense.customCategoryId == null) expenses.insert(expense) else transactions.run { expenses.insert(live(expense)) }
 
     /**
      * Adds a detected payment to the person's expenses with their choices from Add to expenses. When
@@ -227,11 +233,12 @@ class ExpenseRepository(
         alwaysThisCategory: Boolean = false,
         customCategoryId: Long? = null,
     ) {
-        val choice = CategoryChoice(category, customCategoryId)
+        val asked = CategoryChoice(category, customCategoryId)
         transactions.run {
+            val choice = live(asked)
             expenses.add(id, choice.category, choice.customId, scope, note?.takeIf { it.isNotBlank() })
             if (alwaysThisCategory) {
-                expenses.get(id)?.payee?.let { rememberCategory(it, choice, scope) }
+                expenses.get(id)?.payee?.let { rememberCategory(it, asked, scope) }
             }
             changed(listOf(id))
         }
@@ -274,14 +281,15 @@ class ExpenseRepository(
         alwaysThisCategory: Boolean,
         customCategoryId: Long? = null,
     ): Boolean = transactions.run {
-        val choice = CategoryChoice(category, customCategoryId)
+        val asked = CategoryChoice(category, customCategoryId)
+        val choice = live(asked)
         val row = expenses.get(id)
         val counterparty = if (payee == null) row?.counterparty else payee.trim().ifEmpty { null }
         val edited = row != null &&
             expenses.editWaiting(id, counterparty, choice.category, choice.customId, scope, note?.trim()?.ifEmpty { null }) > 0
         if (edited) {
             val shownPayee = counterparty ?: row?.counterpartyVpa
-            if (alwaysThisCategory && shownPayee != null) rememberCategory(shownPayee, choice, scope)
+            if (alwaysThisCategory && shownPayee != null) rememberCategory(shownPayee, asked, scope)
             changed(listOf(id))
         }
         edited
@@ -292,8 +300,9 @@ class ExpenseRepository(
      * fallback Other in [category].
      */
     suspend fun setCategory(id: Long, category: Category, customCategoryId: Long? = null) {
-        val choice = CategoryChoice(category, customCategoryId)
+        val asked = CategoryChoice(category, customCategoryId)
         transactions.run {
+            val choice = live(asked)
             expenses.setCategory(id, choice.category, choice.customId)
             changed(listOf(id))
         }
@@ -301,7 +310,7 @@ class ExpenseRepository(
 
     /** Replaces an expense with an edited copy (same id). */
     suspend fun update(expense: Expense) = transactions.run {
-        expenses.update(expense)
+        expenses.update(live(expense))
         changed(listOf(expense.id))
     }
 
@@ -333,9 +342,10 @@ class ExpenseRepository(
         scope: ExpenseScope = ExpenseScope.ME,
         customCategoryId: Long? = null,
     ): Long {
-        val choice = CategoryChoice(category, customCategoryId)
+        val asked = CategoryChoice(category, customCategoryId)
         require(amountMinor > 0) { "amountMinor must be more than 0" }
         return transactions.run {
+            val choice = live(asked)
             val id = expenses.insert(
                 Expense(
                     amountMinor = amountMinor,
@@ -410,11 +420,21 @@ class ExpenseRepository(
     suspend fun rememberCategory(counterparty: String, category: Category, scope: ExpenseScope? = null) =
         rememberCategory(counterparty, CategoryChoice(category), scope)
 
-    /** Like the other [rememberCategory], for a [choice] that may be one of the person's own categories. */
+    /**
+     * Like the other [rememberCategory], for a [choice] that may be one of the person's own categories. One deleted
+     * meanwhile ends the payee's rule instead, as if it had been kept just before and ended with the category: the
+     * payee is guessed again.
+     */
     suspend fun rememberCategory(counterparty: String, choice: CategoryChoice, scope: ExpenseScope? = null) {
         val key = CategoryGuesser.merchantKey(counterparty)
         if (key.isEmpty()) return
-        rules.upsert(CategoryRule(key, choice.category, scope ?: rules.get(key)?.scope, choice.customId))
+        transactions.run {
+            if (live(choice) != choice) {
+                rules.delete(key)
+            } else {
+                rules.upsert(CategoryRule(key, choice.category, scope ?: rules.get(key)?.scope, choice.customId))
+            }
+        }
     }
 
     /**
@@ -427,12 +447,29 @@ class ExpenseRepository(
 
     /**
      * The person's "Do this every time" rule for a payment to [counterparty] at UPI address [vpa]: the rule kept for
-     * the name, else the one kept for the UPI ID (made on a payment the SMS named only by its UPI ID), else null.
+     * the name, else the one kept for the UPI ID (made on a payment the SMS named only by its UPI ID), else null. A
+     * rule naming one of the person's own categories that is gone has ended, as deleting the category ends its rules.
      */
     private suspend fun ruleFor(counterparty: String?, vpa: String?): CategoryRule? =
         listOf(counterparty, vpa).firstNotNullOfOrNull { payee ->
             payee?.let(CategoryGuesser::merchantKey)?.takeIf { it.isNotEmpty() }?.let { rules.get(it) }
+                ?.takeIf { rule -> rule.customCategoryId?.let { expenses.customCategoryExists(it) } != false }
         }
+
+    /**
+     * [choice] as it may be written now: one of the person's own categories deleted meanwhile is its fallback, Other.
+     * Called inside the write's transaction, so a delete cannot come between the check and the write.
+     */
+    private suspend fun live(choice: CategoryChoice): CategoryChoice {
+        val id = choice.customId ?: return choice
+        return if (expenses.customCategoryExists(id)) choice else CategoryChoice(Category.OTHER)
+    }
+
+    /** [expense] as it may be written now: an own category deleted meanwhile is taken off, leaving its fallback. */
+    private suspend fun live(expense: Expense): Expense {
+        val id = expense.customCategoryId ?: return expense
+        return if (expenses.customCategoryExists(id)) expense else expense.copy(customCategoryId = null)
+    }
 
     /** Tells the listener that rows [ids] changed (inside the caller's transaction). */
     private suspend fun changed(ids: Collection<Long>) {

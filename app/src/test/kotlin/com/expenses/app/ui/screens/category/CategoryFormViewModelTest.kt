@@ -91,6 +91,12 @@ class CategoryFormViewModelTest {
         assertEquals(24, vm.state.first { it.name.isNotEmpty() }.name.length)
     }
 
+    @Test fun anEmojiAcrossTheLimitIsLeftOutWhole() = runTest {
+        val vm = form()
+        vm.onEvent(CategoryFormEvent.NameChanged("Weekend trips with dogs\uD83D\uDC15"))
+        assertEquals("Weekend trips with dogs", vm.state.first { it.name.isNotEmpty() }.name)
+    }
+
     @Test fun anUnknownIconIsNotChosen() = runTest {
         val vm = form()
         vm.onEvent(CategoryFormEvent.IconChosen("unicorn"))

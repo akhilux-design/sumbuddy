@@ -2,7 +2,9 @@ package com.expenses.app.data.repository
 
 import com.expenses.app.data.category.Category
 import com.expenses.app.data.category.CategoryChoice
+import com.expenses.app.data.category.CategoryGuesser
 import com.expenses.app.data.category.CustomCategory
+import com.expenses.app.data.model.CategoryRule
 import com.expenses.app.data.model.Expense
 import com.expenses.app.data.model.ExpenseScope
 import com.expenses.app.data.model.ExpenseSource
@@ -101,6 +103,11 @@ class CustomCategoryRepositoryTest {
         assertEquals("A very long name for a c", categories.get(id)!!.name)
     }
 
+    @Test fun aNameIsNeverStoredWithHalfACharacter() = runTest {
+        val id = saved("Weekend trips with dogs\uD83D\uDC15")
+        assertEquals("Weekend trips with dogs", categories.get(id)!!.name)
+    }
+
     @Test fun deletingMovesItsExpensesToOtherAndEndsItsRules() = runTest {
         val pets = saved("Pets")
         val gym = saved("Gym", icon = "target")
@@ -130,6 +137,61 @@ class CustomCategoryRepositoryTest {
         assertEquals(ExpenseScope.ME, expenses.guessScope("Supertails"))
         assertEquals(CategoryChoice.custom(gym), expenses.guessChoice("Cult"))
         assertEquals(mapOf(gym to 1), categories.observeExpenseCounts().first())
+    }
+
+    @Test fun aCategoryDeletedWhileAScreenHeldItIsWrittenAsOtherAndEndsTheRule() = runTest {
+        val pets = saved("Pets")
+        val waiting = expenses.insert(payment(20_000, status = ExpenseStatus.DETECTED, counterparty = "Swiggy"))
+        val added = expenses.insert(payment(54_000, counterparty = "Vet"))
+        // An older rule for the payee; then Pets is deleted while Review's Edit payment sheet and Expense detail's edit
+        // still hold it (kept across a tab switch), and both are saved.
+        expenses.rememberCategory("Swiggy", Category.SHOPPING, ExpenseScope.FAMILY)
+        categories.delete(pets)
+
+        assertTrue(
+            expenses.editWaiting(
+                waiting, payee = null, category = Category.OTHER, scope = ExpenseScope.ME, note = null,
+                alwaysThisCategory = true, customCategoryId = pets,
+            ),
+        )
+        expenses.update(expenses.get(added)!!.withChoice(CategoryChoice.custom(pets)))
+
+        for (id in listOf(waiting, added)) {
+            val row = expenses.get(id)!!
+            assertEquals(Category.OTHER, row.category)
+            assertNull(row.customCategoryId)
+        }
+        // As if the rule had been kept just before the delete, which ended it: the payee is guessed again.
+        assertNull(test.db.categoryRuleDao().get(CategoryGuesser.merchantKey("Swiggy")))
+        assertEquals(CategoryChoice(Category.FOOD), expenses.guessChoice("Swiggy"))
+        assertEquals(ExpenseScope.ME, expenses.guessScope("Swiggy"))
+        assertEquals(emptyMap<Long, Int>(), categories.observeExpenseCounts().first())
+    }
+
+    @Test fun everyWriteOfACategoryThatIsGoneStoresOther() = runTest {
+        val gone = saved("Pets").also { categories.delete(it) }
+        val detected = expenses.insert(payment(10_000, status = ExpenseStatus.DETECTED, counterparty = "Swiggy"))
+        val other = expenses.insert(payment(12_000, counterparty = "Shop"))
+
+        expenses.add(detected, Category.OTHER, alwaysThisCategory = true, customCategoryId = gone)
+        expenses.setCategory(other, Category.OTHER, gone)
+        val typed = expenses.addManual(30_000, "Vet", Category.OTHER, customCategoryId = gone)
+        val read = expenses.insert(payment(9_000, counterparty = "Petsy").copy(category = Category.OTHER, customCategoryId = gone))
+
+        for (id in listOf(detected, other, typed, read)) {
+            assertNull(expenses.get(id)!!.customCategoryId)
+            assertEquals(Category.OTHER, expenses.get(id)!!.category)
+        }
+        assertEquals(CategoryChoice(Category.FOOD), expenses.guessChoice("Swiggy"))
+    }
+
+    @Test fun aRuleThatStillNamesACategoryThatIsGoneIsNotFollowed() = runTest {
+        val gone = saved("Pets").also { categories.delete(it) }
+        // Written before this check existed.
+        test.db.categoryRuleDao().upsert(CategoryRule(CategoryGuesser.merchantKey("Swiggy"), Category.OTHER, ExpenseScope.FAMILY, gone))
+
+        assertEquals(CategoryChoice(Category.FOOD), expenses.guessChoice("Swiggy"))
+        assertEquals(ExpenseScope.ME, expenses.guessScope("Swiggy"))
     }
 
     @Test fun monthTotalsRankEachOwnCategoryApartFromOther() = runTest {

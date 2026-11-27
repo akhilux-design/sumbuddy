@@ -48,11 +48,11 @@ class CustomCategoryRepository(
      * Saves a new category ([id] null) or changes the category [id], after checking the name.
      *
      * @param typedName the name as typed; stored cleaned ([CustomCategoryNames.clean]) and cut to
-     * [CustomCategoryNames.MAX_LENGTH].
+     * [CustomCategoryNames.MAX_LENGTH] ([CustomCategoryNames.cut], never inside a character).
      * @param icon the icon's key in [CustomCategoryIcons]; an unknown key is stored as the first icon.
      */
     suspend fun save(id: Long?, typedName: String, icon: String): CustomCategorySave = transactions.run {
-        val name = CustomCategoryNames.clean(typedName).take(CustomCategoryNames.MAX_LENGTH).trimEnd()
+        val name = CustomCategoryNames.cut(CustomCategoryNames.clean(typedName)).trimEnd()
         val iconKey = icon.takeIf(CustomCategoryIcons::isKnown) ?: CustomCategoryIcons.defaultKey
         val existing = id?.let { categories.get(it) }
         when {

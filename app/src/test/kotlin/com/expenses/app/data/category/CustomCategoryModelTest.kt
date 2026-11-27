@@ -45,6 +45,22 @@ class CustomCategoryModelTest {
         assertFalse(CustomCategoryNames.key("Pet") == CustomCategoryNames.key("Pets"))
     }
 
+    @Test fun aNameIsNeverCutInsideACharacter() {
+        val dog = "\uD83D\uDC15"
+        // 23 letters and an emoji (two units): the emoji is left out whole, no lone half of it stays.
+        assertEquals("Weekend trips with dogs", CustomCategoryNames.cut("Weekend trips with dogs$dog"))
+        // It fits: kept.
+        assertEquals("Trips with dogs $dog", CustomCategoryNames.cut("Trips with dogs $dog"))
+        // A letter with a combining accent across the limit goes whole too.
+        assertEquals("x".repeat(23), CustomCategoryNames.cut("x".repeat(23) + "e\u0301"))
+        assertEquals("x".repeat(24), CustomCategoryNames.cut("x".repeat(40)))
+        for (typed in listOf("Weekend trips with dogs$dog$dog", "x".repeat(22) + "$dog$dog")) {
+            val cut = CustomCategoryNames.cut(typed)
+            assertTrue(cut.length <= CustomCategoryNames.MAX_LENGTH)
+            assertFalse(cut.last().isHighSurrogate())
+        }
+    }
+
     @Test fun iconsAreFoundByKeyAndAnUnknownOneIsOthers() {
         assertEquals(25, CustomCategoryIcons.all.size)
         assertEquals("sparkle", CustomCategoryIcons.defaultKey)
