@@ -33,15 +33,60 @@ separate apps and a debug APK can never replace a release install.
    - builds the signed release (`:app:assembleRelease`) and stops if it comes out unsigned;
    - checks with `apksigner` that the signature is valid and that the signing certificate's SHA-256 is
      `11d2e03bb39f17d8545dd77c073bb2c6f63ca898c42cf42878155bec616f9a8b`, and stops otherwise, before copying anything;
-   - writes `build/release/sumbuddy-<versionName>.apk`, `build/release/sumbuddy.apk` (the same file) and
-     `build/release/SHA256SUMS`;
+   - writes `build/release/sumbuddy-<versionName>.apk`, `build/release/sumbuddy.apk` (the same file),
+     `build/release/SHA256SUMS` and `build/release/latest.json` (see "In-app updates" below);
    - prints the `gh release create v<versionName> ... --target <commit> --notes-file fastlane/metadata/android/en-US/changelogs/<versionCode>.txt`
      command, with `--target` set to the full id of the commit it built (`git rev-parse HEAD`), so the tag lands on
      that commit and not on whatever `main` is later. It publishes nothing itself.
 
    It never prints the keystore password. `GRADLE="<command>"` replaces `./gradlew` if needed.
 5. Read the printed command, then run it. `sumbuddy.apk` must be attached to every release: the `latest/download`
-   address above depends on that file name.
+   address above depends on that file name. So must `SHA256SUMS` and `latest.json`: the app's update check reads them.
+
+## In-app updates
+
+From 0.3.3 the app checks for a new version itself (design v0.3.3 group 09; code in
+`app/src/main/kotlin/com/expenses/app/update/`). 0.3.2 has no check, so the first version it can offer in the app is
+0.3.4.
+
+- Once a day, while "Check for updates" is on, the app reads
+  `https://github.com/akhilux-design/sumbuddy/releases/latest/download/latest.json` (no API call, so no rate limit).
+  `scripts/release.sh` writes it: `{"applicationId", "versionCode", "versionName", "size", "notes"}`, where `notes`
+  are the `* ` lines of `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt`. App update shows them under
+  WHAT'S NEW as plain text, at most 8 lines and 500 characters: keep the bullets short.
+- An update is offered when `versionCode` is greater than the installed one, `applicationId` is the installed app's
+  id (a debug build, `.debug`, is never offered the release app), and the installed app is signed with the release
+  certificate (`app.releaseCertSha256` in `gradle.properties`; a build from source signed with another key could never
+  install it). The release script stops if that property is not the certificate it checks.
+- Nothing downloads until the person taps "Download and install". The app then reads `latest.json` and `SHA256SUMS`
+  again, downloads `sumbuddy.apk`, and keeps it only when its SHA-256 is the `sumbuddy.apk` line of `SHA256SUMS` and the
+  APK is the offered version of this app, signed like it. Android's installer (a `PackageInstaller` session) then asks
+  the person.
+- The switch starts off when another app store installed the app (Obtainium, Orion, F-Droid: any installer other than
+  Android's package installer, `adb` or the app itself), as those bring the update themselves.
+- Never mark a test build "latest": publish it with `--prerelease`, which `releases/latest` skips. A release without
+  `latest.json` (the old command) makes every check fail quietly until the next one has it.
+- A build without the check (a future F-Droid build) sets `app.updateReleasesUrl` empty: no check, no row, no banner.
+
+### Trying it in a debug build
+
+Debug builds read `http://10.0.2.2:8790/releases` (the Mac, as the emulator sees it), never GitHub. To try the whole
+flow, build a second debug APK with a higher `versionCode` (change it locally and do not commit it), then serve a folder
+shaped like a release:
+
+```bash
+mkdir -p /tmp/sumbuddy-updates/releases/latest/download && cd /tmp/sumbuddy-updates/releases/latest/download
+cp <the higher debug APK> sumbuddy.apk
+shasum -a 256 sumbuddy.apk > SHA256SUMS
+cat > latest.json <<'JSON'
+{"applicationId": "com.akhilux.xpense.debug", "versionCode": 7, "versionName": "0.3.4", "size": <bytes>,
+ "notes": ["A line of what is new"]}
+JSON
+cd /tmp/sumbuddy-updates && python3 -m http.server 8790
+```
+
+Then App update > Check now finds it, and "Download and install" goes through the download, the check and Android's
+install dialog. The debug app has its own id, so a `latest.json` for `com.akhilux.xpense` is never offered to it.
 
 ## App Links
 

@@ -12,9 +12,14 @@
     <uses-permission android:name="android.permission.RECEIVE_SMS" />
     <!-- Payment detected notifications (asked for during onboarding on Android 13 and later). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <!-- Splitting with friends talks to the app's server (only group data; never SMS or personal expenses). -->
+    <!-- Splitting with friends talks to the app's server (only group data; never SMS or personal expenses), and once a
+         day the app asks GitHub for the newest version (v0.3.3, App update; nothing about the person is sent). -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- App update (v0.3.3): hands a SumBuddy update the person chose to download, checked against SHA256SUMS, to
+         Android's installer, which asks them first. Debug builds have it too, to try the flow against a local folder;
+         they never read GitHub and never take an APK with another app id. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- androidx.credentials brings in androidx.biometric, which asks for these two (for passkeys). The app signs in
          with Google only and never asks for a fingerprint or face, so they are taken out of the merged manifest. -->
     <uses-permission
@@ -104,6 +109,11 @@
         <!-- Ignore on the "Payment detected" notification. Reached only by the app's own PendingIntents. -->
         <receiver
             android:name=".sms.PaymentActionReceiver"
+            android:exported="false" />
+
+        <!-- Android's answer about an app update's install session. Reached only by the session's own PendingIntent. -->
+        <receiver
+            android:name=".update.UpdateInstallReceiver"
             android:exported="false" />
 
         <!-- Actions on "Groups" notifications, such as Confirm. Reached only by the app's own PendingIntents. -->

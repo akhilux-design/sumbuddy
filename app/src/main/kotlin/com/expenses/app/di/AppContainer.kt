@@ -56,6 +56,10 @@ import com.expenses.app.sms.PagedSmsInbox
 import com.expenses.app.sms.ParserRulesCleanup
 import com.expenses.app.sms.SmsIngestPipeline
 import com.expenses.app.ui.screens.home.HomeView
+import com.expenses.app.update.AppUpdates
+import com.expenses.app.update.HttpUpdateSource
+import com.expenses.app.update.UpdateConfig
+import com.expenses.app.update.UpdateStore
 import com.expenses.parser.SmsParser
 import java.io.File
 import java.time.Clock
@@ -367,6 +371,25 @@ class AppContainer(context: Context) {
      */
     val newPaymentsHooks: List<NewPaymentsHook> by lazy { listOf(settlementMatcher, autoSplitter) }
 
+    /**
+     * The in-app update (v0.3.3, App update): a daily check of the newest GitHub release while "Check for updates" is on,
+     * and the download, check and install the person asks for. Read with the plain [httpClient]: no sign-in, nothing
+     * about the person. Debug builds read a local folder instead (docs/releasing.md), never the release app.
+     */
+    val appUpdates: AppUpdates by lazy {
+        val config = UpdateConfig(BuildConfig.UPDATE_RELEASES_URL, BuildConfig.UPDATE_CERT_SHA256)
+        AppUpdates(
+            context = appContext,
+            config = config,
+            store = UpdateStore(PreferenceDataStoreFactory.create { appContext.preferencesDataStoreFile(UPDATE_FILE) }),
+            source = HttpUpdateSource(httpClient, config, dispatchers.io),
+            clock = clock,
+            scope = appScope,
+            io = dispatchers.io,
+            online = network.online,
+        )
+    }
+
     /** The current run of Review payments, kept until All sorted's Done (Undo after a restart, All sorted counts). */
     val reviewSession: ReviewSessionStore by lazy {
         ReviewSessionStore(PreferenceDataStoreFactory.create { appContext.preferencesDataStoreFile(REVIEW_SESSION_FILE) })
@@ -429,6 +452,7 @@ class AppContainer(context: Context) {
         private const val AUTH_FILE = "auth"
         private const val PROFILE_PHOTO_DIR = "profile"
         private const val REVIEW_SESSION_FILE = "review_session"
+        private const val UPDATE_FILE = "app_update"
         private const val FOREGROUND_SYNC_GAP_MS = 30_000L
     }
 }

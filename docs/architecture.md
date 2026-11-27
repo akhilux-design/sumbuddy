@@ -464,6 +464,7 @@ registers its destinations from one file via an extension on `NavGraphBuilder` t
 | `ui/screens/cardbill/CardBillNav.kt` | `cardBillDestinations(navController)` | `CardBillView(billId: Long, remind: Boolean = false)` (docs/card-bills.md 2.5; from Home's CARD BILLS rows and the card bill reminder) |
 | `ui/screens/category/CategoryNav.kt` | `categoryDestinations(navController)` | `Categories` (from You > More), `NewCategory(pick: Boolean = false)` (from Categories, and from Choose category with `pick`: the new id goes back under `NEW_CATEGORY_KEY` and is picked), `EditCategory(categoryId: Long)` |
 | `ui/screens/stats/StatsNav.kt` | `statsDestinations(navController)` | `Statistics(scope: String = "me", groupId: String? = null, yearMonth: String? = null)` (v0.3.3 group 08; `Statistics.me(month)` from Month view's "Statistics", `Statistics.family(month)` from Month view (Family)'s, `Statistics.group(groupId)` from a Group page's Statistics row), `StatisticsCategory(scope, groupId, from, to, category, customId)` (one category's expenses, 41) |
+| `ui/screens/update/UpdateNav.kt` | `updateDestinations(navController)` | `AppUpdate(install: Boolean = false)` (v0.3.3 group 09; from the You banner and App version row, and the update notifications; `install` from "ready to install") |
 
 The four tabs sit in graph `MainGraph` (start `Home`). Register a tab with
 `mainTab<Route>(MainTab.X, navController) { padding -> XRoute(contentPadding = padding) }`: it draws `MainScaffold`
@@ -618,6 +619,18 @@ In `ui/screens/family/` unless named otherwise; each is a stateless screen with 
   `GroupsRepository.observeStatsGroups()` for "Show statistics for". `StatsBuilder` turns the rows into the figures
   and `StatsMath` holds the arithmetic (bars by day, week or month, largest-remainder percentages, "A day"), both
   plain Kotlin covered by JVM tests. Charts are Compose (`BarChart`, `ShareRow`), no chart library.
+- **App update** (`update/` and `ui/screens/update`, v0.3.3 group 09; `docs/product.md` "App update",
+  `docs/releasing.md` "In-app updates"): `AppUpdates` (made by the container) plans `UpdateCheckWorker` (unique periodic
+  `app_update_check` every 12 hours and `app_update_check_start` at each start, both with a connection, only after
+  onboarding and while the switch is on); `UpdateChecker` applies the 24-hour rule (`UpdateRules.isCheckDue`), the store
+  rule (`checksOnByDefault`) and who is offered a release (`offers`), and keeps what it found in `UpdateStore` (its own
+  DataStore file, `app_update`). `HttpUpdateSource` reads `latest.json`, `SHA256SUMS` and `sumbuddy.apk` from
+  `BuildConfig.UPDATE_RELEASES_URL/latest/download/` with the plain client (no https to http redirect, the APK without
+  the call limit). `UpdateDownloadWorker` (expedited, `app_update_download`) runs `UpdateDownloader`: the file goes to
+  `cacheDir/updates` and is kept only when its SHA-256 is the `sumbuddy.apk` line and `UpdateRules.archiveFits`.
+  `UpdateInstaller` writes it into a `PackageInstaller` session; `UpdateInstallReceiver` gets Android's answer and App
+  update starts Android's dialog while open. `UpdateViewModel` adds the one-time "Allow SumBuddy to install updates"
+  step. Notifications: channel `app_updates` (`UpdateNotifications`), all opening `AppLink.Update`.
 - **You**: the FAMILY row (`YouFamily`): Set up Family without a family, Family settings with one. **Sign in**
   `forFamily` (08). **Add to expenses**: "Swiggy is always Food · Family" when Family is chosen (25). **Expense
   detail**: the family delete body when the row is shared (`ExpenseDetails.inFamilyMonth`, 26).

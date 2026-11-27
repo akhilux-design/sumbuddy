@@ -14,6 +14,7 @@ import androidx.navigation.compose.composable
 import com.expenses.app.di.appViewModel
 import com.expenses.app.ui.components.MainTab
 import com.expenses.app.ui.nav.AccountsAndCards
+import com.expenses.app.ui.nav.AppUpdate
 import com.expenses.app.ui.nav.Categories
 import com.expenses.app.ui.nav.ExpenseDetail
 import com.expenses.app.ui.nav.FamilySettings
@@ -53,6 +54,7 @@ fun NavGraphBuilder.youDestinations(navController: NavController) {
             onSignIn = { once { navController.navigate(SignIn()) { launchSingleTop = true } } },
             onOpenImport = { once { navController.navigate(ImportSplitwise) { launchSingleTop = true } } },
             onOpenCategories = { once { navController.navigate(Categories) { launchSingleTop = true } } },
+            onOpenAppUpdate = { once { navController.navigate(AppUpdate()) { launchSingleTop = true } } },
             onOpenFamily = { hasFamily ->
                 once { navController.navigate(if (hasFamily) FamilySettings() else SetUpFamily) { launchSingleTop = true } }
             },
@@ -113,6 +115,7 @@ fun NavGraphBuilder.youDestinations(navController: NavController) {
  * @param onSignIn opens Sign in.
  * @param onOpenImport opens Import from Splitwise, which asks to sign in first when needed.
  * @param onOpenCategories opens Categories.
+ * @param onOpenAppUpdate opens App update.
  * @param onOpenFamily opens Family settings when there is a family (true), else Set up Family; both ask to sign in
  * first when needed ("Share a family month").
  */
@@ -127,12 +130,14 @@ private fun YouRoute(
     onSignIn: () -> Unit,
     onOpenImport: () -> Unit,
     onOpenCategories: () -> Unit,
+    onOpenAppUpdate: () -> Unit,
     onOpenFamily: (hasFamily: Boolean) -> Unit,
 ) {
     val viewModel = appViewModel { app ->
         YouViewModel(
             app.settings, app.accounts, app.readSms, app.clock, app.auth.state, app.family.observeFamily(),
             customCategories = app.customCategories.observeAll(),
+            update = app.appUpdates.overview,
         )
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -150,6 +155,7 @@ private fun YouRoute(
                     YouEvent.SignIn -> onSignIn()
                     YouEvent.OpenImport -> onOpenImport()
                     YouEvent.OpenCategories -> onOpenCategories()
+                    YouEvent.OpenAppUpdate -> onOpenAppUpdate()
                     YouEvent.OpenFamily -> onOpenFamily(shown.family != YouFamily.None)
                     YouEvent.OpenSourceCode -> openSourceCode(context)
                     is YouEvent.SetSmsTracking -> when {

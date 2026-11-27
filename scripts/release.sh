@@ -7,7 +7,8 @@
 # Steps: checks for a clean tree on main whose commit is already on the public repository (origin), checks that the
 # link hosts serve what the app's App Links need, runs the JVM tests, builds the signed release, checks with apksigner that the APK is signed with the release certificate (stops
 # otherwise), copies it to build/release/sumbuddy-<versionName>.apk and build/release/sumbuddy.apk, writes
-# build/release/SHA256SUMS and prints the gh command that publishes them, tagged at exactly that commit.
+# build/release/SHA256SUMS and build/release/latest.json (what the app's update check reads, docs/releasing.md "In-app
+# updates") and prints the gh command that publishes them, tagged at exactly that commit.
 # It never reads, prints or copies the keystore or its password; Gradle reads them itself.
 #
 # Environment (optional): JAVA_HOME, ANDROID_HOME, and GRADLE, the command that runs Gradle (default ./gradlew).
@@ -62,6 +63,10 @@ linkHost="$(prop 'app\.linkHost')"
 [[ "$linkHost" =~ ^[a-z0-9.-]+$ ]] || die "app.linkHost '$linkHost' is not a host name"
 oldLinkHost="$(prop "app\.oldLinkHost\.${linkHost//./\\.}")"
 [ -z "$oldLinkHost" ] || [[ "$oldLinkHost" =~ ^[a-z0-9.-]+$ ]] || die "the old link host '$oldLinkHost' is not a host name"
+# The app's update check offers an update only to an app signed with app.releaseCertSha256: it must be this certificate.
+appCert="$(prop 'app\.releaseCertSha256')"
+[ "$appCert" = "$EXPECTED_CERT_SHA256" ] ||
+  die "app.releaseCertSha256 in gradle.properties is '$appCert', not the release certificate $EXPECTED_CERT_SHA256"
 certColons="$(printf '%s' "$EXPECTED_CERT_SHA256" | tr 'a-f' 'A-F' | sed 's/../&:/g; s/:$//')"
 for host in "$linkHost" "$oldLinkHost"; do
   [ -n "$host" ] || continue
@@ -111,7 +116,7 @@ echo "release: signature checked (certificate SHA-256 $EXPECTED_CERT_SHA256)"
 # 6. The files to publish.
 out="build/release"
 mkdir -p "$out"
-rm -f "$out"/sumbuddy*.apk "$out/SHA256SUMS"
+rm -f "$out"/sumbuddy*.apk "$out/SHA256SUMS" "$out/latest.json"
 cp "$apk" "$out/sumbuddy-$versionName.apk"
 cp "$apk" "$out/sumbuddy.apk"
 (cd "$out" && shasum -a 256 "sumbuddy-$versionName.apk" sumbuddy.apk >SHA256SUMS)
@@ -120,13 +125,43 @@ sed 's/^/  /' "$out/SHA256SUMS"
 
 [ -f "$notes" ] || echo "release: warning: $notes is missing; write the release notes there before publishing" >&2
 
+# latest.json: what the app's daily update check reads from releases/latest/download/ (docs/releasing.md, "In-app
+# updates"). The app id, the version, the APK's size and, as "notes", the bullet lines ("* ...") of the release notes,
+# which App update shows under WHAT'S NEW (at most 8 lines and 500 characters; the app cuts the rest). Run it again after
+# changing the notes: latest.json is written from them.
+command -v python3 >/dev/null || die "python3 is needed to write $out/latest.json"
+size="$(wc -c <"$out/sumbuddy.apk" | tr -d '[:space:]')"
+python3 -I - "$out/latest.json" "$appId" "$versionCode" "$versionName" "$size" "$notes" <<'PY'
+import json, os, sys
+out, app_id, code, name, size, notes = sys.argv[1:]
+lines = []
+if os.path.isfile(notes):
+    with open(notes, encoding="utf-8") as f:
+        text = [l.strip() for l in f.read().splitlines()]
+    bullets = [l[2:].strip() for l in text if l.startswith(("* ", "- "))]
+    lines = [l for l in (bullets or text[:1]) if l]
+with open(out, "w", encoding="utf-8") as f:
+    json.dump({"applicationId": app_id, "versionCode": int(code), "versionName": name, "size": int(size), "notes": lines},
+              f, ensure_ascii=False, indent=2)
+    f.write("\n")
+chars = sum(len(l) for l in lines)
+if len(lines) > 8 or chars > 500:
+    print(f"release: warning: the notes have {len(lines)} lines and {chars} characters; the app shows 8 lines and 500 "
+          "characters", file=sys.stderr)
+PY
+echo "release: wrote $out/latest.json:"
+sed 's/^/  /' "$out/latest.json"
+
 # 7. Publishing is a separate, deliberate step.
 cat <<EOF
 
 To publish, from $ROOT:
 
   gh release create v$versionName \\
-    $out/sumbuddy-$versionName.apk $out/sumbuddy.apk $out/SHA256SUMS \\
+    $out/sumbuddy-$versionName.apk $out/sumbuddy.apk $out/SHA256SUMS $out/latest.json \\
     --repo $REPO --target $fullCommit --title "SumBuddy $versionName" \\
     --notes-file $notes
+
+Keep sumbuddy.apk, SHA256SUMS and latest.json on every release: the app's update check reads them from the newest
+one. A test build is published with --prerelease, which releases/latest skips, so no app is offered it.
 EOF

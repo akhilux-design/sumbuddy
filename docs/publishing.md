@@ -136,12 +136,13 @@ reviewers ask for this.
 |---|---|---|
 | `READ_SMS` | the app | Reads the bank and UPI SMS already on the phone to find payments, on the phone only. Optional: say no and add payments by hand. |
 | `RECEIVE_SMS` | the app | Reads a new bank SMS when it arrives, to show "Payment detected". Optional, as above. |
-| `POST_NOTIFICATIONS` | the app | Notifications for a payment found and for changes in your groups (asked for on Android 13 and later). |
-| `INTERNET` | the app | Only for sign-in, splitting, Family and Import from Splitwise: the SumBuddy server, Google sign-in and push. |
+| `POST_NOTIFICATIONS` | the app | Notifications for a payment found, for changes in your groups and for a new version (asked for on Android 13 and later). |
+| `INTERNET` | the app | For sign-in, splitting, Family and Import from Splitwise (the SumBuddy server, Google sign-in and push), and a daily check for a new version on GitHub that sends nothing about you (turn it off in You > App version). |
+| `REQUEST_INSTALL_PACKAGES` | the app | Installs a SumBuddy update you chose to download, after it matches `SHA256SUMS`; Android asks you first, and asks once to allow it in "Install unknown apps". |
 | `ACCESS_NETWORK_STATE` | the app (also WorkManager, Firebase Messaging) | Syncs groups only when there is a network, and shows when you are offline. |
 | `WAKE_LOCK` | WorkManager, Firebase Messaging | Keeps the phone awake for the moment background work runs: reading a new SMS, a group sync, a push message. |
 | `RECEIVE_BOOT_COMPLETED` | WorkManager | Puts waiting background work (an SMS still to read, the 12-hour group sync) back in the queue after a restart. |
-| `FOREGROUND_SERVICE` | WorkManager | On Android 11 and older, urgent background work (reading SMS) runs as a short foreground service with a quiet "reading" notification that shows no message content. |
+| `FOREGROUND_SERVICE` | WorkManager | On Android 11 and older, urgent background work (reading SMS, an update you chose to download) runs as a short foreground service with a quiet notification that shows no message content. |
 | `com.google.android.c2dm.permission.RECEIVE` | Firebase Cloud Messaging | Receives push messages ("group X changed") through Google Play services, only after you sign in. |
 | `com.akhilux.xpense.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` | AndroidX Core | The app's own signature permission, which keeps its internal broadcast receivers private on older Android versions. No other app can hold it. |
 
@@ -239,6 +240,9 @@ NonFree, so the app as it is cannot go there. The plan is a `foss` product flavo
 - **No Firebase Cloud Messaging.** Remove `firebase-messaging`. The app already syncs when opened, over the live
   socket while open and every 12 hours, so it works without push, a little less promptly; UnifiedPush could come
   later.
+- **No in-app update.** F-Droid does not accept apps that download and install their own APKs. The flavour sets
+  `app.updateReleasesUrl` empty (no check, no row, no banner) and removes `REQUEST_INSTALL_PACKAGES` from its manifest
+  (`tools:node="remove"`).
 - **No `app.fcm.*` values.** The published APK is built with four `app.fcm.*` values from the maintainer's
   `~/.gradle/gradle.properties`, which are empty in this repository, so it cannot be rebuilt bit for bit from the
   public source. The foss flavour has no Firebase and must not need them, or neither F-Droid's build nor signature

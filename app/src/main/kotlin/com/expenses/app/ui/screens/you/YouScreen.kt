@@ -9,11 +9,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -22,8 +24,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.expenses.app.R
 import com.expenses.app.data.category.Category
+import com.expenses.app.ui.components.AppButton
 import com.expenses.app.ui.components.AppSwitch
 import com.expenses.app.ui.components.Avatar
+import com.expenses.app.ui.components.Banner
+import com.expenses.app.ui.components.ButtonSize
+import com.expenses.app.ui.components.ButtonStyle
 import com.expenses.app.ui.components.InfoRow
 import com.expenses.app.ui.components.LocalSelfPhoto
 import com.expenses.app.ui.components.SectionLabel
@@ -34,6 +40,7 @@ import com.expenses.app.ui.components.core.AppText
 import com.expenses.app.ui.format.formatCount
 import com.expenses.app.ui.icons.AppIcon
 import com.expenses.app.ui.theme.AppTheme
+import com.expenses.app.ui.theme.Radius
 import com.expenses.app.ui.theme.Space
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -46,7 +53,8 @@ private val ProfileAvatarSize = 56.dp
  * are signed in with the round theme button at the end of that row, then the tracking settings and what was read on
  * this phone. Signed in, the name opens Account; signed out, the "Sign in with Google" card under it opens Sign in.
  * Under PRIVACY, "See the code" opens the public repository in the browser; under MORE, "Import from Splitwise" opens
- * the import (04-you/00). Plus is left out (docs/product.md).
+ * the import (04-you/00) and "App version" opens App update (v0.3.3 58, 59). While a newer version is known, a banner
+ * above the profile row says so (57). Plus is left out (docs/product.md).
  * It draws only what is between the status bar and the bottom navigation, and scrolls.
  *
  * @param state what to show; see [YouUiState].
@@ -74,6 +82,9 @@ fun YouScreen(
             ),
         verticalArrangement = Arrangement.spacedBy(Space.s12),
     ) {
+        state.update?.newVersion?.let { version ->
+            UpdateBanner(version = version, onOpen = { onEvent(YouEvent.OpenAppUpdate) })
+        }
         Profile(
             profile = state.profile,
             signedIn = state.signedIn,
@@ -142,8 +153,46 @@ fun YouScreen(
                 icon = AppIcon.Repeat,
                 onClick = { onEvent(YouEvent.OpenImport) },
             )
+            state.update?.let { update ->
+                InfoRow(
+                    title = stringResource(R.string.update_you_version_title),
+                    subtitle = when {
+                        update.newVersion != null ->
+                            stringResource(R.string.update_you_version_ready, update.installedName, update.newVersion)
+                        !update.checksOn -> stringResource(R.string.update_you_version_not_checking, update.installedName)
+                        !update.checked -> stringResource(R.string.update_you_version_not_checked, update.installedName)
+                        else -> stringResource(R.string.update_you_version_up_to_date, update.installedName)
+                    },
+                    icon = AppIcon.Download,
+                    onClick = { onEvent(YouEvent.OpenAppUpdate) },
+                )
+            }
         }
     }
+}
+
+/**
+ * The banner at the top of You while a newer version is known (v0.3.3 57): "Update available" / "SumBuddy 0.3.4" on
+ * `color/accent/yellow-soft`, with a Secondary Medium "Update". The banner and its button both open App update; nothing
+ * downloads from here. It has no close button: it goes when the update is installed or the check is turned off.
+ */
+@Composable
+private fun UpdateBanner(version: String, onOpen: () -> Unit) {
+    val shape = RoundedCornerShape(Radius.lg)
+    Banner(
+        title = stringResource(R.string.update_banner_title),
+        subtitle = stringResource(R.string.update_app_version, stringResource(R.string.app_name), version),
+        icon = AppIcon.Download,
+        modifier = Modifier.clip(shape).clickable(role = Role.Button, onClick = onOpen),
+        action = {
+            AppButton(
+                label = stringResource(R.string.update_banner_action),
+                onClick = onOpen,
+                style = ButtonStyle.Secondary,
+                size = ButtonSize.Medium,
+            )
+        },
+    )
 }
 
 /**

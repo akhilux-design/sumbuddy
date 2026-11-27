@@ -204,6 +204,16 @@ data object AccountsAndCards
 @Serializable
 data object WhatWeHaveRead
 
+/**
+ * App update (v0.3.3 group 09, 60 to 68): the newest version, what is new, "Download and install", and "Check for
+ * updates". From the You banner, the App version row and the update notifications. Owned by the update area
+ * (`ui/screens/update/UpdateNav.kt`).
+ *
+ * @param install true from "ready to install": Android's install dialog opens as the screen does.
+ */
+@Serializable
+data class AppUpdate(val install: Boolean = false)
+
 /** Tracking start date (design 04-you/05-tracking-start-date). */
 @Serializable
 data object TrackingStartDate

@@ -41,6 +41,11 @@ android {
         buildConfigField("String", "FCM_APPLICATION_ID", stringProperty("app.fcm.applicationId"))
         buildConfigField("String", "FCM_API_KEY", stringProperty("app.fcm.apiKey"))
         buildConfigField("String", "FCM_SENDER_ID", stringProperty("app.fcm.senderId"))
+        // The in-app update (v0.3.3, docs/releasing.md "In-app updates"): where releases are read from (blank turns the
+        // check off, for a build that updates elsewhere) and the SHA-256 of the release certificate, so a build signed
+        // with another key is never offered an update it could not install.
+        buildConfigField("String", "UPDATE_RELEASES_URL", stringProperty("app.updateReleasesUrl"))
+        buildConfigField("String", "UPDATE_CERT_SHA256", stringProperty("app.releaseCertSha256"))
     }
 
     buildFeatures {
@@ -96,6 +101,11 @@ android {
             buildConfigField("String", "API_BASE_URL", "\"http://10.0.2.2:8787\"")
             // Debug builds offer "Dev sign-in" against the local server. Release builds contain none of its code.
             buildConfigField("boolean", "DEV_SIGN_IN", "true")
+            // The in-app update reads a local folder on the Mac (docs/releasing.md, "Trying it in a debug build"),
+            // never GitHub: a debug build (its own app id) must never be offered the release app. No certificate pin:
+            // the debug key signs it, and the downloaded APK must be signed like the installed app.
+            buildConfigField("String", "UPDATE_RELEASES_URL", "\"http://10.0.2.2:8790/releases\"")
+            buildConfigField("String", "UPDATE_CERT_SHA256", "\"\"")
         }
         release {
             isMinifyEnabled = true
@@ -120,6 +130,8 @@ val checkReleaseConfig = tasks.register("checkReleaseConfig") {
     val googleWebClientId = providers.gradleProperty("app.googleWebClientId").orElse("")
     val linkHost = providers.gradleProperty("app.linkHost").orElse("")
     val oldLinkHost = providers.gradleProperty("app.oldLinkHost.${linkHost.get()}").orElse("")
+    val updateReleasesUrl = providers.gradleProperty("app.updateReleasesUrl").orElse("")
+    val releaseCert = providers.gradleProperty("app.releaseCertSha256").orElse("")
     doLast {
         val problems = buildList {
             val api = apiBaseUrl.get()
@@ -131,6 +143,11 @@ val checkReleaseConfig = tasks.register("checkReleaseConfig") {
             }
             if (linkHost.get().isBlank() || linkHost.get() == "xpense.app") add("app.linkHost is the placeholder xpense.app")
             if (oldLinkHost.get().trim() == "xpense.app") add("app.oldLinkHost.${linkHost.get()} is the placeholder xpense.app")
+            val updates = updateReleasesUrl.get().trim()
+            if (updates.isNotEmpty() && !updates.startsWith("https://")) add("app.updateReleasesUrl is not https")
+            if (updates.isNotEmpty() && !Regex("^[0-9a-f]{64}$").matches(releaseCert.get().trim())) {
+                add("app.releaseCertSha256 is not a SHA-256 in lower-case hex")
+            }
         }
         if (problems.isNotEmpty()) {
             throw GradleException("Release build stopped: " + problems.joinToString("; ") + ". See docs/server-setup.md.")

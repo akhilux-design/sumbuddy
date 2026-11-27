@@ -52,6 +52,13 @@ sealed interface AppLink {
      */
     @Serializable
     data object Family : AppLink
+
+    /**
+     * App update (v0.3.3 54 to 56): "SumBuddy 0.3.4 is ready" and the download's notification, or, when [install],
+     * "ready to install", which also asks Android to install the downloaded update at once.
+     */
+    @Serializable
+    data class Update(val install: Boolean = false) : AppLink
 }
 
 /** The screen [link] opens. */
@@ -63,6 +70,7 @@ fun AppLink.route(): Any = when (this) {
     is AppLink.Join -> JoinGroup(token)
     is AppLink.CardBill -> CardBillView(billId, remind)
     AppLink.Family -> Home
+    is AppLink.Update -> AppUpdate(install)
 }
 
 /**

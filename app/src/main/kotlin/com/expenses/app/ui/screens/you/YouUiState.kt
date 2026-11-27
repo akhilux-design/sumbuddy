@@ -22,6 +22,8 @@ import java.time.LocalDate
  * @param family the family on this phone, for the row under FAMILY (docs/family.md 1.1).
  * @param customCategoryCount how many categories of their own the person made, for the Categories row under MORE
  * ("9 built in · 2 of your own", v0.3.3 26).
+ * @param update the App version row under MORE and the update banner at the top (v0.3.3 57 to 59), or null in a build
+ * that does not check for updates (no row, no banner).
  */
 @Immutable
 data class YouUiState(
@@ -36,7 +38,20 @@ data class YouUiState(
     val messagesSent: Int,
     val family: YouFamily = YouFamily.None,
     val customCategoryCount: Int = 0,
+    val update: YouUpdate? = null,
 )
+
+/**
+ * The app's version and its update, as You shows them (v0.3.3 57 to 59).
+ *
+ * @param installedName the installed version, "0.3.3".
+ * @param newVersion the newer version found, "0.3.4", or null when up to date: with one, the banner "Update available"
+ * shows at the top of You and the row reads "0.3.3 · 0.3.4 is ready".
+ * @param checksOn "Check for updates": off (and nothing found), the row reads "0.3.3 · Not checking for updates".
+ * @param checked false while no check has had an answer: the row reads "0.3.3 · Not checked yet", not "Up to date".
+ */
+@Immutable
+data class YouUpdate(val installedName: String, val newVersion: String?, val checksOn: Boolean, val checked: Boolean = true)
 
 /** The family as the FAMILY row on You says it. */
 @Immutable
@@ -102,6 +117,9 @@ sealed interface YouEvent {
 
     /** The "Categories" row under MORE was tapped: open Categories (v0.3.3 27). */
     data object OpenCategories : YouEvent
+
+    /** The update banner, its Update button or the "App version" row under MORE: open App update (v0.3.3 60). */
+    data object OpenAppUpdate : YouEvent
 
     /** The "Import from Splitwise" row under MORE was tapped: open Import from Splitwise (Sign in first if needed). */
     data object OpenImport : YouEvent

@@ -30,6 +30,15 @@ object YouSamples {
     /** v0.3.3 34-you-long-name: a name that wraps to two lines next to the theme button. */
     val longName: YouUiState = default.copy(profile = default.profile.copy(name = "Aishwarya Krishnan"))
 
+    /** v0.3.3 57 and 58: 0.3.4 is known, so the banner tops You and the App version row says "0.3.3 · 0.3.4 is ready". */
+    val updateAvailable: YouUiState = default.copy(update = YouUpdate(installedName = "0.3.3", newVersion = "0.3.4", checksOn = true))
+
+    /** v0.3.3 59: "App version" / "0.3.3 · Up to date". */
+    val upToDate: YouUiState = default.copy(update = YouUpdate(installedName = "0.3.3", newVersion = null, checksOn = true))
+
+    /** Not drawn: "Check for updates" off, "0.3.3 · Not checking for updates". */
+    val notChecking: YouUiState = default.copy(update = YouUpdate(installedName = "0.3.3", newVersion = null, checksOn = false))
+
     /** Not drawn as a frame: the FAMILY row while an invite is out ("Home · waiting for your partner"). */
     val familyWaiting: YouUiState = default.copy(family = YouFamily.Waiting("Home"))
 

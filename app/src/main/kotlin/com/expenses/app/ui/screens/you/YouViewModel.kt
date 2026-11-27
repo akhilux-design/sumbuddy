@@ -13,6 +13,7 @@ import com.expenses.app.groups.auth.AuthState
 import com.expenses.app.groups.data.FamilyInfo
 import com.expenses.app.groups.data.FamilyState
 import com.expenses.app.ui.components.SelfAvatarColor
+import com.expenses.app.update.UpdateOverview
 import java.time.Clock
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
@@ -36,6 +37,7 @@ import kotlinx.coroutines.launch
  * @param family the family on this phone (`FamilyRepository.observeFamily()`), for the FAMILY row.
  * @param customCategories the person's own categories (`CustomCategoryRepository.observeAll`), counted on the
  * Categories row.
+ * @param update the app's update (`AppUpdates.overview`), for the banner and the App version row; null leaves both out.
  */
 class YouViewModel(
     private val settings: SettingsRepository,
@@ -45,6 +47,7 @@ class YouViewModel(
     auth: Flow<AuthState>,
     family: Flow<FamilyInfo?> = flowOf(null),
     customCategories: Flow<List<CustomCategory>> = flowOf(emptyList()),
+    update: Flow<UpdateOverview?> = flowOf(null),
 ) : ViewModel() {
     /** What the tab shows; null until the first read of the settings, the session and the database. */
     val state: StateFlow<YouUiState?> = combine(
@@ -52,8 +55,8 @@ class YouViewModel(
         accounts.observeAll(),
         readSms.observeCounts(),
         auth.filter { it != AuthState.Loading },
-        family.combine(customCategories) { familyInfo, own -> familyInfo to own.size },
-    ) { appSettings, allAccounts, counts, session, (familyInfo, ownCategories) ->
+        combine(family, customCategories, update) { familyInfo, own, updates -> Triple(familyInfo, own.size, updates) },
+    ) { appSettings, allAccounts, counts, session, (familyInfo, ownCategories, updates) ->
         val signedIn = session as? AuthState.SignedIn
         YouUiState(
             // The name used on Home; saving the profile sets it too. Signed in without one, the account's name.
@@ -71,6 +74,14 @@ class YouViewModel(
             messagesSent = 0,
             family = familyInfo.toYouFamily(),
             customCategoryCount = ownCategories,
+            update = updates?.takeIf { it.enabled }?.let {
+                YouUpdate(
+                    installedName = it.installedName,
+                    newVersion = it.release?.versionName,
+                    checksOn = it.checksOn,
+                    checked = it.lastCheckAt != null,
+                )
+            },
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), null)
 
@@ -88,7 +99,7 @@ class YouViewModel(
             }
             YouEvent.OpenAccountsAndCards, YouEvent.OpenTrackingStartDate, YouEvent.OpenWhatWeRead,
             YouEvent.OpenAccount, YouEvent.SignIn, YouEvent.OpenImport, YouEvent.OpenFamily, YouEvent.OpenSourceCode,
-            YouEvent.OpenCategories,
+            YouEvent.OpenCategories, YouEvent.OpenAppUpdate,
             -> Unit
         }
     }

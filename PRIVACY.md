@@ -7,9 +7,10 @@ phone, and lets you split shared expenses with friends and family. It is made an
 (<https://github.com/akhilux-design>, akhilu.design@gmail.com). This policy says what the app and its server do with your information. The
 code that does all of this is public in this repository, so every statement here can be checked.
 
-**In short:** your SMS never leave your phone. Nothing about you is sent anywhere unless you sign in to split. No ads
-and no analytics. Push messages for groups use Google's Firebase Cloud Messaging, only after you sign in. Your data is
-never sold.
+**In short:** your SMS never leave your phone. Nothing about you is sent anywhere unless you sign in to split. Unless
+you turn it off, the app asks GitHub once a day whether a new version exists; that request carries nothing about you
+beyond what any web request does (your IP address). No ads and no analytics. Push messages for groups use Google's
+Firebase Cloud Messaging, only after you sign in. Your data is never sold.
 
 ## 1. On your phone
 
@@ -27,8 +28,14 @@ never sold.
   are deleted when you sign out.
 - **Backups.** Android backup is switched off for SumBuddy, so this data is not copied to Google Drive or another
   phone. Uninstalling the app, or "Delete account and data", deletes it from the phone.
-- **Notifications.** If you allow them, the app shows a notification when it finds a payment, and when something
-  changes in your groups. The notification text is written on the phone.
+- **Notifications.** If you allow them, the app shows a notification when it finds a payment, when something
+  changes in your groups, and when a new version of the app is ready. The notification text is written on the phone.
+- **Update check.** Once a day, while "Check for updates" is on (You > App version), the app downloads two small public
+  files from the newest SumBuddy release on GitHub (`latest.json` and `SHA256SUMS`) to see whether a newer version
+  exists. Nothing about you, your payments or your phone is sent with that request: no account, no installation id, no
+  SMS. The new version is downloaded only when you tap "Download and install", checked against `SHA256SUMS`, and then
+  installed by Android after it asks you. The switch starts off when another app store (such as Obtainium or Orion)
+  installed SumBuddy, and you can turn it off at any time. Debug builds never ask GitHub.
 
 ## 2. When you sign in (optional)
 
@@ -82,6 +89,11 @@ The server stores only what you put in a shared place:
   not included in the app. To show your profile picture, the phone downloads it from Google's servers once after you
   sign in with Google; Google sees that request, as it sees any request from your phone, and nothing of your SumBuddy
   session is sent with it. Google's privacy policy: <https://policies.google.com/privacy>.
+
+- **GitHub** hosts the app's releases. The daily update check (section 1) and a download you ask for are requests to
+  GitHub's servers, which see your IP address as they see any request from your phone; nothing else about you is sent
+  with them. GitHub's privacy statement:
+  <https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement>.
 
 Nobody else receives your data. We do not sell or rent it, and we do not use it for advertising.
 

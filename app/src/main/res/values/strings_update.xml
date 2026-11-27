@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- App update (v0.3.3 group 09, screens 54 to 68; ui/screens/update and com.expenses.app.update). The app's name is
+         never typed here: %1$s is app_name wherever a string names the app. Version names look like "0.3.4". -->
+
+    <!-- The App update screen. -->
+    <string name="update_title">App update</string>
+    <!-- The update card's title: %1$s is app_name, %2$s the version ("SumBuddy 0.3.4"). Also the You banner's line. -->
+    <string name="update_app_version">%1$s %2$s</string>
+    <!-- %1$s is the download's size ("4.2 MB"), %2$s the installed version ("0.3.3"). -->
+    <string name="update_size_and_installed">%1$s · You have %2$s</string>
+    <!-- Not in the design: the release did not say its size. %1$s is the installed version. -->
+    <string name="update_installed_only">You have %1$s</string>
+    <!-- A size in megabytes: %1$s is the number with one decimal ("4.2"). -->
+    <string name="update_megabytes">%1$s MB</string>
+    <string name="update_up_to_date">Up to date</string>
+    <string name="update_not_checking">Not checking for updates</string>
+    <string name="update_downloading">Downloading</string>
+    <!-- Under the bar: %1$s is what arrived ("2.6"), %2$s the size ("4.2"), %3$d the percent ("62"). -->
+    <string name="update_progress">%1$s of %2$s MB · %3$d%%</string>
+    <string name="update_downloading_hint">You can leave this screen. The download carries on.</string>
+    <string name="update_ready">Downloaded and checked</string>
+    <!-- %1$s is app_name, %2$s the new version. -->
+    <string name="update_ready_hint">Android asks once more before it installs. %1$s then opens again on %2$s.</string>
+    <string name="update_whats_new">What\'s new</string>
+    <string name="update_check_title">Check for updates</string>
+    <!-- When the last check got an answer: %1$s is the time in the phone's style ("9:12 am"). -->
+    <string name="update_checked_today">Checked today, %1$s</string>
+    <string name="update_checked_yesterday">Checked yesterday, %1$s</string>
+    <!-- %1$s is the day ("25 Nov"), %2$s the time. -->
+    <string name="update_checked_on">Checked %1$s, %2$s</string>
+    <!-- Not in the design: the switch is on and no check has had an answer yet (the card says "Not checked yet"). -->
+    <string name="update_check_on">On</string>
+    <string name="update_check_off">Off</string>
+    <!-- Not in the design: the card while no check has had an answer yet. -->
+    <string name="update_not_checked_yet">Not checked yet</string>
+    <string name="update_fine_print_sent">Once a day the app asks GitHub for the newest version. Nothing about you is sent.</string>
+    <string name="update_fine_print_stores">Installed with Obtainium or Orion? Updates still come there too.</string>
+    <!-- Checking is off because another app store installed the app. %1$s is app_name. -->
+    <string name="update_fine_print_other_store">You installed %1$s from another app store, so it updates there. Turn this on to hear about updates here too.</string>
+
+    <string name="update_download_and_install">Download and install</string>
+    <string name="update_install">Install</string>
+    <string name="update_try_again">Try again</string>
+    <string name="update_not_now">Not now</string>
+    <string name="update_cancel">Cancel</string>
+    <string name="update_check_now">Check now</string>
+    <!-- Not in the design: the label of "Check now" while the check runs. -->
+    <string name="update_checking">Checking…</string>
+
+    <!-- The problem banner at the top of App update (64, 65, 66). -->
+    <string name="update_problem_download_title">Could not download</string>
+    <string name="update_problem_download_body">Nothing on your phone was changed.</string>
+    <string name="update_problem_mismatch_title">The download did not match</string>
+    <string name="update_problem_mismatch_body">It was deleted and nothing was installed.</string>
+    <string name="update_problem_offline_title">You\'re offline</string>
+    <string name="update_problem_offline_body">Connect to the internet, then try again.</string>
+    <!-- Not in the design: Android's installer refused the update (it follows "Could not download"). -->
+    <string name="update_problem_install_title">Could not install</string>
+    <string name="update_problem_install_body">Nothing on your phone was changed.</string>
+    <!-- Not in the design: "Check now" got no answer from GitHub. -->
+    <string name="update_problem_check_title">Could not check</string>
+    <string name="update_problem_check_body">GitHub did not answer. Try again later.</string>
+
+    <!-- The one-time Android step (63). %1$s is app_name. -->
+    <string name="update_allow_title">Allow %1$s to install updates</string>
+    <string name="update_allow_body">Android asks this once for any app that installs something. %1$s only installs the %1$s update you chose.</string>
+    <string name="update_allow_settings_title">Open settings</string>
+    <string name="update_allow_settings_body">Android shows \"Install unknown apps\" for %1$s.</string>
+    <string name="update_allow_source_title">Allow from this source</string>
+    <string name="update_allow_source_body">Turn it on, then come back. The update installs.</string>
+    <string name="update_allow_checked_title">Checked first</string>
+    <string name="update_allow_checked_body">The file must match the one published on GitHub.</string>
+    <string name="update_open_settings">Open settings</string>
+
+    <!-- You (57 to 59). -->
+    <string name="update_banner_title">Update available</string>
+    <string name="update_banner_action">Update</string>
+    <string name="update_you_version_title">App version</string>
+    <!-- %1$s is the installed version, %2$s the new one ("0.3.3 · 0.3.4 is ready"). -->
+    <string name="update_you_version_ready">%1$s · %2$s is ready</string>
+    <string name="update_you_version_up_to_date">%1$s · Up to date</string>
+    <!-- Not in the design: "Check for updates" is off. -->
+    <string name="update_you_version_not_checking">%1$s · Not checking for updates</string>
+    <!-- Not in the design: on, but no check has had an answer yet. -->
+    <string name="update_you_version_not_checked">%1$s · Not checked yet</string>
+
+    <!-- Notifications (54 to 56). %1$s is app_name, %2$s the new version. -->
+    <string name="update_channel">App updates</string>
+    <string name="update_channel_description">A new version of %1$s is ready, and its download.</string>
+    <string name="update_notify_available_title">%1$s %2$s is ready</string>
+    <string name="update_notify_available_text">Tap to see what\'s new and update.</string>
+    <string name="update_notify_downloading_title">Downloading %1$s %2$s</string>
+    <string name="update_notify_ready_title">%1$s %2$s is ready to install</string>
+    <string name="update_notify_ready_text">Tap to install. Android asks you first.</string>
+</resources>

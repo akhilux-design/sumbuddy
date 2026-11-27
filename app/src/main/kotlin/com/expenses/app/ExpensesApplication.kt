@@ -23,7 +23,8 @@ import kotlinx.coroutines.launch
  * starts push and, while someone is signed in, the 12-hour group sync and the push token's registration,
  * removes a payment's notification once the payment stops waiting, wherever it was added or ignored, catches up
  * on SMS that arrived while nothing read them: when the app starts with SMS tracking on, and each time tracking
- * begins (onboarding done, or tracking turned on again), and plans the card bill reminders (docs/card-bills.md 2.7).
+ * begins (onboarding done, or tracking turned on again), plans the card bill reminders (docs/card-bills.md 2.7) and
+ * the daily update check (v0.3.3, App update).
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class ExpensesApplication : Application() {
@@ -85,6 +86,24 @@ class ExpensesApplication : Application() {
                     }
                 }
                 .collectLatest { container.cardBillReminders.syncQuietly() }
+        }
+        container.appScope.launch {
+            // The in-app update (v0.3.3): once onboarding is done (nothing is asked of GitHub before the person has
+            // seen the app), forget a release that is now installed and plan the daily check while "Check for
+            // updates" is on. Nothing is asked of GitHub here; the check runs from WorkManager.
+            container.settings.settings
+                .map { it.onboardingDone }
+                .distinctUntilChanged()
+                .filter { it }
+                .collect {
+                    try {
+                        container.appUpdates.onAppStart()
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        // A broken update store must not stop the app; the next start tries again. Nothing is logged.
+                    }
+                }
         }
         container.appScope.launch {
             container.settings.settings

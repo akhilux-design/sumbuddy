@@ -271,6 +271,27 @@ Bar Chart), lane 08 of `design/spec/v0.3.3/flow.md`.
   today. Percentages use largest remainder, so they add up to 100. Every bar has its amount in words for screen
   readers, and the chosen one is labelled.
 
+## App update (decided 2026-11-27, 0.3.3)
+
+Design: `design/spec/v0.3.3` group 09 (`54` to `68`, icon `download`), lane 09 of `design/spec/v0.3.3/flow.md`.
+How releases carry it: `docs/releasing.md`, "In-app updates".
+
+- **Where it shows.** A notification "SumBuddy 0.3.4 is ready" (once per version), a banner at the top of You
+  ("Update available", Update) and the App version row under More, all opening App update. Not on Home.
+- **The check.** Once a day (WorkManager every 12 hours, a 24-hour rule from the last try, plus one at each start), with
+  any connection, while "Check for updates" is on. It reads `latest.json` from the newest GitHub release; nothing about
+  the person is sent. The switch is on unless another app store installed the app (Obtainium, Orion, F-Droid: any
+  installer other than Android's package installer, `adb` or the app itself). Turning it off hides the banner and stops
+  a download. "Check now" works whatever the switch.
+- **Who is offered it.** A newer version code for this app id, to an app signed with the release key. Debug builds
+  read a local folder on the Mac and never the release app (their own id); a build signed with another key is never
+  offered one. A build that sets `app.updateReleasesUrl` empty has no check at all.
+- **Download and install.** Only on the person's tap; it carries on when the screen closes (a quiet notification
+  with the bar and Cancel). The file must match `SHA256SUMS` and be this app's offered version, signed like it, or it
+  is deleted ("The download did not match"). The first time, the screen explains Android's "Install unknown apps" and
+  opens it; back with it allowed, the step carries on by itself. Android's own dialog then asks; the app opens again
+  on the new version. 0.3.2 has no check, so 0.3.4 is the first version offered in the app.
+
 ## Distribution and privacy (2026-11-20)
 
 - SumBuddy is not on Google Play. It is open source (GPL-3.0-or-later) and ships as a signed APK on GitHub Releases

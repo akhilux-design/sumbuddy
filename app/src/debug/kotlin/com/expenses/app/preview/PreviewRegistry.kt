@@ -37,6 +37,7 @@ import com.expenses.app.preview.screens.signInScreenPreviews
 import com.expenses.app.preview.screens.splitScreenPreviews
 import com.expenses.app.preview.screens.splitwiseScreenPreviews
 import com.expenses.app.preview.screens.statsScreenPreviews
+import com.expenses.app.preview.screens.updateScreenPreviews
 import com.expenses.app.preview.screens.youScreenPreviews
 
 /**
@@ -91,6 +92,7 @@ object PreviewRegistry {
             splitScreenPreviews,
             splitwiseScreenPreviews,
             statsScreenPreviews,
+            updateScreenPreviews,
             youScreenPreviews,
         ).flatten().sortedBy { it.name }
     }

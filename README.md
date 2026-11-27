@@ -38,7 +38,9 @@ The screenshots use the app's made-up sample data.
 - **F-Droid:** later. F-Droid's main repository does not allow Google Play services or Firebase, which SumBuddy uses
   for sign-in and push, so it needs a separate build without them (`docs/publishing.md`).
 
-SumBuddy is not on Google Play.
+SumBuddy is not on Google Play. From 0.3.3 the app tells you when a new version is out and can download and install it
+itself (You > App version), after checking the file against `SHA256SUMS`; Android asks you before it installs. If
+Obtainium or Orion installed it, they bring the updates and the app's own check starts off.
 
 ### Installing an APK safely
 
@@ -62,7 +64,8 @@ SumBuddy is not on Google Play.
 | A Splitwise export file | Read once, never saved | Only the group it holds (names, expenses, amounts, dates), as for any group |
 
 - **Permissions:** read and receive SMS (to find payments; you can say no and add payments by hand), notifications
-  (to tell you about a new payment), and internet (only for sign-in, splitting, Family and Import from Splitwise).
+  (to tell you about a new payment), internet (for sign-in, splitting, Family and Import from Splitwise, and a daily
+  check for a new version on GitHub) and installing an update you chose to download.
   The full list, with the ones the libraries add, is under [Permissions](#permissions).
 - **Without signing in** SumBuddy is a tracker that works fully offline, and nothing about you is stored on the
   server.
@@ -81,12 +84,13 @@ Every permission in the release APK's merged manifest:
 |---|---|---|
 | `READ_SMS` | the app | Reads the bank and UPI SMS already on the phone to find payments, on the phone only. Optional: say no and add payments by hand. |
 | `RECEIVE_SMS` | the app | Reads a new bank SMS when it arrives, to show "Payment detected". Optional, as above. |
-| `POST_NOTIFICATIONS` | the app | Notifications for a payment found and for changes in your groups (asked for on Android 13 and later). |
-| `INTERNET` | the app | Only for sign-in, splitting, Family and Import from Splitwise: the SumBuddy server, Google sign-in and push. |
+| `POST_NOTIFICATIONS` | the app | Notifications for a payment found, for changes in your groups and for a new version (asked for on Android 13 and later). |
+| `INTERNET` | the app | For sign-in, splitting, Family and Import from Splitwise (the SumBuddy server, Google sign-in and push), and a daily check for a new version on GitHub that sends nothing about you (turn it off in You > App version). |
+| `REQUEST_INSTALL_PACKAGES` | the app | Installs a SumBuddy update you chose to download, after it matches `SHA256SUMS`; Android asks you first, and asks once to allow it in "Install unknown apps". |
 | `ACCESS_NETWORK_STATE` | the app (also WorkManager, Firebase Messaging) | Syncs groups only when there is a network, and shows when you are offline. |
 | `WAKE_LOCK` | WorkManager, Firebase Messaging | Keeps the phone awake for the moment background work runs: reading a new SMS, a group sync, a push message. |
 | `RECEIVE_BOOT_COMPLETED` | WorkManager | Puts waiting background work (an SMS still to read, the 12-hour group sync) back in the queue after a restart. |
-| `FOREGROUND_SERVICE` | WorkManager | On Android 11 and older, urgent background work (reading SMS) runs as a short foreground service with a quiet "reading" notification that shows no message content. |
+| `FOREGROUND_SERVICE` | WorkManager | On Android 11 and older, urgent background work (reading SMS, an update you chose to download) runs as a short foreground service with a quiet notification that shows no message content. |
 | `com.google.android.c2dm.permission.RECEIVE` | Firebase Cloud Messaging | Receives push messages ("group X changed") through Google Play services, only after you sign in. |
 | `com.akhilux.xpense.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` | AndroidX Core | The app's own signature permission, which keeps its internal broadcast receivers private on older Android versions. No other app can hold it. |
 
