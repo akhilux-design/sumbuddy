@@ -196,6 +196,40 @@ class WaitingPaymentsTest {
         assertEquals(Category.FUN, repo.guessCategory("Swiggy"))
     }
 
+    @Test fun doThisEveryTimeOnAPayeeKnownOnlyByItsUpiIdIsKeptForThatUpiId() = runTest {
+        // The sheet shows "abc@ybl" in Paid to and "abc@ybl is always Food"; the person leaves Paid to as it is.
+        val upiOnly = repo.insert(sms(20_000).copy(counterparty = null, counterpartyVpa = "abc@ybl"))
+
+        assertTrue(repo.editWaiting(upiOnly, payee = null, Category.FUN, ExpenseScope.FAMILY, note = null, alwaysThisCategory = true))
+
+        // The payee stays a UPI ID, not a name, and the rule is kept for that UPI ID.
+        assertNull(repo.get(upiOnly)!!.counterparty)
+        // A new payment known only by that UPI ID gets the category and waits as Family.
+        assertEquals(Category.FUN, repo.guessCategory(null, "abc@ybl"))
+        assertEquals(ExpenseScope.FAMILY, repo.guessScope(null, "abc@ybl"))
+        // So does one whose SMS also prints a name the person has no rule for.
+        assertEquals(Category.FUN, repo.guessCategory("ABC Stores", "abc@ybl"))
+        assertEquals(ExpenseScope.FAMILY, repo.guessScope("ABC Stores", "abc@ybl"))
+        // A rule for the name comes first.
+        repo.rememberCategory("ABC Stores", Category.GROCERIES, ExpenseScope.ME)
+        assertEquals(Category.GROCERIES, repo.guessCategory("ABC Stores", "abc@ybl"))
+        assertEquals(ExpenseScope.ME, repo.guessScope("ABC Stores", "abc@ybl"))
+        // Another UPI ID is not touched.
+        assertEquals(Category.OTHER, repo.guessCategory(null, "xyz@ybl"))
+        assertEquals(ExpenseScope.ME, repo.guessScope(null, "xyz@ybl"))
+    }
+
+    @Test fun doThisEveryTimeAfterClearingTheNameIsKeptForTheUpiIdThePaymentShows() = runTest {
+        val named = repo.insert(sms(20_000).copy(counterpartyVpa = "swiggy.food@icici"))
+
+        assertTrue(repo.editWaiting(named, payee = " ", Category.FUN, ExpenseScope.ME, note = null, alwaysThisCategory = true))
+
+        assertNull(repo.get(named)!!.counterparty)
+        assertEquals(Category.FUN, repo.guessCategory(null, "swiggy.food@icici"))
+        // Nothing was kept for the name that was cleared.
+        assertEquals(Category.FOOD, repo.guessCategory("Swiggy"))
+    }
+
     @Test fun editWaitingLeavesAPaymentDecidedElsewhereAlone() = runTest {
         val added = repo.insert(sms(45_000))
         repo.add(added, Category.FOOD)

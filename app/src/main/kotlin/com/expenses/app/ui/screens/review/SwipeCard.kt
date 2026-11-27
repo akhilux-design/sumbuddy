@@ -396,10 +396,11 @@ private fun CardActions(onEditDetails: () -> Unit, onSplit: () -> Unit) {
         val splitPlaced = split.measure(constraints.copy(minWidth = splitWidth, maxWidth = splitWidth))
         val linePlaced = line.measure(constraints.copy(minWidth = 0))
         val height = maxOf(editPlaced.height, splitPlaced.height)
+        // Relative, so in a right-to-left language Edit details sits at the right, as the rest of the card mirrors.
         layout(constraints.maxWidth, height) {
-            editPlaced.place(0, 0)
-            linePlaced.place(editWidth, 0)
-            splitPlaced.place(editWidth + lineWidth, 0)
+            editPlaced.placeRelative(0, 0)
+            linePlaced.placeRelative(editWidth, 0)
+            splitPlaced.placeRelative(editWidth + lineWidth, 0)
         }
     }
 }

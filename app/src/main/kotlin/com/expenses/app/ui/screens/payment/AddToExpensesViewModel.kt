@@ -132,7 +132,8 @@ class AddToExpensesViewModel(
             category = expense.category,
             scope = choices.scope ?: expense.scope,
             note = (choices.note ?: expense.note)?.trim()?.ifEmpty { null },
-            alwaysThisCategory = choices.alwaysThisCategory && payee != null,
+            // The rule is kept for the payee the screen shows: the name, else the UPI ID of a payee known only by it.
+            alwaysThisCategory = choices.alwaysThisCategory && (payee ?: expense.counterpartyVpa) != null,
         )
         edits.update { it.copy(saving = false, added = true) }
     }

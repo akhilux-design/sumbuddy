@@ -202,6 +202,17 @@ class ExpenseRepositoryTest {
         assertEquals(Category.OTHER, repo.guessCategory("Rahul"))
     }
 
+    @Test fun addWithDoThisEveryTimeOnAPayeeKnownOnlyByItsUpiIdIsKeptForThatUpiId() = runTest {
+        // Add to expenses shows "rahul@okaxis is always Rent & bills"; the payee is left as it is.
+        val id = repo.insert(sms(45_000, counterparty = null).copy(counterpartyVpa = "rahul@okaxis"))
+
+        repo.add(id, Category.RENT_AND_BILLS, ExpenseScope.FAMILY, alwaysThisCategory = true)
+
+        assertNull(repo.get(id)!!.counterparty)
+        assertEquals(Category.RENT_AND_BILLS, repo.guessCategory(null, "rahul@okaxis"))
+        assertEquals(ExpenseScope.FAMILY, repo.guessScope(null, "rahul@okaxis"))
+    }
+
     @Test fun updateAndDelete() = runTest {
         val id = repo.insert(sms(45_000, status = ExpenseStatus.ADDED))
         repo.update(repo.get(id)!!.copy(note = "Friday dinner"))

@@ -2,7 +2,12 @@ package com.expenses.app.ui.screens.review
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -11,6 +16,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.expenses.app.data.category.Category
 import com.expenses.app.data.model.ExpenseScope
@@ -133,6 +139,33 @@ class ReviewEditSheetScreenTest {
         val withActions = compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.CustomActions)).fetchSemanticsNodes()
         assertTrue(withActions.isEmpty())
         compose.onNodeWithText("Swipe right to add, left to ignore.").assertDoesNotExist()
+    }
+
+    @Test
+    fun theCardButtonsFollowTheReadingDirection() {
+        var direction by mutableStateOf(LayoutDirection.Ltr)
+        compose.setContent {
+            AppTheme(dark = false) {
+                CompositionLocalProvider(LocalLayoutDirection provides direction) {
+                    Box(Modifier.width(328.dp)) {
+                        SwipeCard(
+                            card = ReviewPaymentsSamples.reviewing.card,
+                            stamp = SwipeStamp.None,
+                            onChangeCategory = {},
+                            onEditDetails = {},
+                            onSplit = {},
+                        )
+                    }
+                }
+            }
+        }
+        fun left(label: String) = compose.onNodeWithText(label).fetchSemanticsNode().boundsInRoot.left
+        assertTrue("Edit details comes first", left("Edit details") < left("Split it instead"))
+
+        // Right to left (Urdu, Arabic): the row mirrors with the rest of the card.
+        direction = LayoutDirection.Rtl
+        compose.waitForIdle()
+        assertTrue("Edit details comes first, at the right", left("Edit details") > left("Split it instead"))
     }
 
     @Test

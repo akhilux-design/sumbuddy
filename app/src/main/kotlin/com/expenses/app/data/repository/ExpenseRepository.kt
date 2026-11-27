@@ -13,6 +13,7 @@ import com.expenses.app.data.model.ExpenseSource
 import com.expenses.app.data.model.ExpenseStatus
 import com.expenses.app.data.model.ExpenseWithAccount
 import com.expenses.app.data.model.PaidWith
+import com.expenses.app.data.model.payee
 import com.expenses.parser.Direction
 import com.expenses.parser.Duplicates
 import java.time.Clock
@@ -185,8 +186,9 @@ class ExpenseRepository(
 
     /**
      * Adds a detected payment to the person's expenses with their choices from Add to expenses. When
-     * [alwaysThisCategory] is true and the payment names a merchant, later payments to that merchant get [category]
-     * and wait with [scope] pre-selected ("Swiggy is always Food · Family", docs/family.md 8.5).
+     * [alwaysThisCategory] is true and the payment names a payee (a name, or else its UPI ID, as the screen shows it),
+     * later payments to that payee get [category] and wait with [scope] pre-selected ("Swiggy is always Food · Family",
+     * docs/family.md 8.5).
      */
     suspend fun add(
         id: Long,
@@ -198,7 +200,7 @@ class ExpenseRepository(
         transactions.run {
             expenses.add(id, category, scope, note?.takeIf { it.isNotBlank() })
             if (alwaysThisCategory) {
-                expenses.get(id)?.counterparty?.let { rememberCategory(it, category, scope) }
+                expenses.get(id)?.payee?.let { rememberCategory(it, category, scope) }
             }
             changed(listOf(id))
         }
@@ -222,10 +224,12 @@ class ExpenseRepository(
     /**
      * Edit details on Review payments: changes a payment that still waits without deciding it. It stays DETECTED, and
      * its amount, date and account stay as the SMS gave them. With [alwaysThisCategory] and a payee, later payments to
-     * that merchant get [category] and wait with [scope], as "Do this every time" on Add to expenses does.
+     * that merchant get [category] and wait with [scope], as "Do this every time" on Add to expenses does. The rule is
+     * kept for the payee the payment shows after the edit: its name, else its UPI ID.
      *
      * @param payee the payee typed, or null to keep the one the payment has. A blank one clears the name, so the
-     * payment shows its UPI ID again, as on Add to expenses.
+     * payment shows its UPI ID again, as on Add to expenses. An untouched payee known only by its UPI ID stays so: it
+     * is not turned into a name.
      * @param note the note, or null or blank for none.
      * @return true when the payment was edited; false when it no longer waits (added, ignored or deleted elsewhere).
      */
@@ -242,7 +246,8 @@ class ExpenseRepository(
         val edited = row != null &&
             expenses.editWaiting(id, counterparty, category, scope, note?.trim()?.ifEmpty { null }) > 0
         if (edited) {
-            if (alwaysThisCategory && counterparty != null) rememberCategory(counterparty, category, scope)
+            val shownPayee = counterparty ?: row?.counterpartyVpa
+            if (alwaysThisCategory && shownPayee != null) rememberCategory(shownPayee, category, scope)
             changed(listOf(id))
         }
         edited
@@ -340,16 +345,15 @@ class ExpenseRepository(
 
     /**
      * The category for a payment to [counterparty] (UPI address [vpa]): the person's "always this category" choice
-     * for that merchant when there is one, otherwise [CategoryGuesser]'s guess.
+     * for that merchant when there is one ([ruleFor]), otherwise [CategoryGuesser]'s guess.
      */
-    suspend fun guessCategory(counterparty: String?, vpa: String? = null): Category {
-        val key = counterparty?.let(CategoryGuesser::merchantKey)?.takeIf { it.isNotEmpty() }
-        return key?.let { rules.get(it)?.category } ?: CategoryGuesser.guess(counterparty, vpa)
-    }
+    suspend fun guessCategory(counterparty: String?, vpa: String? = null): Category =
+        ruleFor(counterparty, vpa)?.category ?: CategoryGuesser.guess(counterparty, vpa)
 
     /**
      * Remembers that payments to [counterparty] always get [category] and, when [scope] is given, wait with that scope
      * pre-selected ("Do this every time", docs/family.md 8.5). With no [scope], a scope the rule already had stays.
+     * [counterparty] is the payee as the app shows it: a name, or a UPI ID when the SMS gave no name.
      */
     suspend fun rememberCategory(counterparty: String, category: Category, scope: ExpenseScope? = null) {
         val key = CategoryGuesser.merchantKey(counterparty)
@@ -358,14 +362,21 @@ class ExpenseRepository(
     }
 
     /**
-     * Who a new payment to [counterparty] counts for while it waits: the scope of the person's "Do this every time"
-     * rule for that merchant, else [ExpenseScope.ME] (docs/family.md 8.5). It is only pre-selected: a payment is never
-     * added without a tap.
+     * Who a new payment to [counterparty] (UPI address [vpa]) counts for while it waits: the scope of the person's "Do
+     * this every time" rule for that merchant ([ruleFor]), else [ExpenseScope.ME] (docs/family.md 8.5). It is only
+     * pre-selected: a payment is never added without a tap.
      */
-    suspend fun guessScope(counterparty: String?): ExpenseScope {
-        val key = counterparty?.let(CategoryGuesser::merchantKey)?.takeIf { it.isNotEmpty() } ?: return ExpenseScope.ME
-        return rules.get(key)?.scope ?: ExpenseScope.ME
-    }
+    suspend fun guessScope(counterparty: String?, vpa: String? = null): ExpenseScope =
+        ruleFor(counterparty, vpa)?.scope ?: ExpenseScope.ME
+
+    /**
+     * The person's "Do this every time" rule for a payment to [counterparty] at UPI address [vpa]: the rule kept for
+     * the name, else the one kept for the UPI ID (made on a payment the SMS named only by its UPI ID), else null.
+     */
+    private suspend fun ruleFor(counterparty: String?, vpa: String?): CategoryRule? =
+        listOf(counterparty, vpa).firstNotNullOfOrNull { payee ->
+            payee?.let(CategoryGuesser::merchantKey)?.takeIf { it.isNotEmpty() }?.let { rules.get(it) }
+        }
 
     /** Tells the listener that rows [ids] changed (inside the caller's transaction). */
     private suspend fun changed(ids: Collection<Long>) {

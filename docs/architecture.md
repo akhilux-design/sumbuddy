@@ -135,7 +135,8 @@ new ids after an SMS restore, so the id alone is not enough. `ReadCounts(byOutco
 (version 6; null: the rule says nothing about Just me or Family). Made by "Do this every time" on Add to expenses,
 which remembers the scope chosen there ("Swiggy is always Food · Family"); a new payment to that merchant waits with
 the scope pre-selected (`SmsIngestPipeline` sets it from `guessScope`), and is never added without a tap
-(docs/family.md 8.5).
+(docs/family.md 8.5). The key is the payee as the app shows it: the name, else the UPI ID of a payee the SMS named
+only by it (0.3.3). `guessCategory` and `guessScope` look up the name's rule first, then the UPI ID's.
 
 ### `Category`
 

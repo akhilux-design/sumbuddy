@@ -178,7 +178,7 @@ class SmsIngestPipeline(
             category = if (paysCard != null) Category.CARD_BILL else expenses.guessCategory(payment.counterparty, payment.vpa),
             occurredAt = occurredAt(payment, message),
             // "Do this every time" with Family: the payment waits with Family pre-selected; Add still needs a tap.
-            scope = if (payment.direction == Direction.DEBIT) expenses.guessScope(payment.counterparty) else ExpenseScope.ME,
+            scope = if (payment.direction == Direction.DEBIT) expenses.guessScope(payment.counterparty, payment.vpa) else ExpenseScope.ME,
             source = ExpenseSource.SMS,
             status = if (payment.direction == Direction.DEBIT) ExpenseStatus.DETECTED else ExpenseStatus.ADDED,
             paidWith = PaidWith.from(payment.channel),

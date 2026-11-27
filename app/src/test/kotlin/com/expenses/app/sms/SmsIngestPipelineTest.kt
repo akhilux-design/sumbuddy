@@ -62,6 +62,18 @@ class SmsIngestPipelineTest {
         assertEquals(ExpenseScope.ME, other.detected.single().scope)
     }
 
+    @Test fun aRuleKeptForAUpiIdGivesANewPaymentToThatUpiIdItsCategoryAndScope() = runTest {
+        // "Do this every time" on an earlier payment that showed only "chai@ybl".
+        test.expenses.rememberCategory("chai@ybl", Category.FOOD, ExpenseScope.FAMILY)
+
+        val debit = pipeline.ingest(listOf(sms(1, ICICI, CHAI_UPI_ONLY, nov(16, 13, 2)))).detected.single()
+
+        assertNull(debit.counterparty)
+        assertEquals("chai@ybl", debit.counterpartyVpa)
+        assertEquals(Category.FOOD, debit.category)
+        assertEquals(ExpenseScope.FAMILY, debit.scope)
+    }
+
     @Test fun printedDateOfAnEarlierDayIsKept() = runTest {
         val debit = pipeline.ingest(listOf(sms(1, HDFC, SWIGGY_BANK, nov(17, 8, 30)))).detected.single()
 
@@ -439,6 +451,8 @@ class SmsIngestPipelineTest {
         val NOVEMBER: YearMonth = YearMonth.of(2026, 11)
 
         const val HDFC = "VM-HDFCBK"
+        const val ICICI = "VM-ICICIB"
+        const val CHAI_UPI_ONLY = "Rs.120.00 debited from A/c XX7788 on 16-11-26 to VPA chai@ybl (UPI Ref No 632000000054). -ICICI Bank"
         const val HDFC_OTHER_HEADER = "JD-HDFCBK-S"
         const val APP = "VM-GPAYIN"
         const val PAYTM = "VM-PAYTMB"
