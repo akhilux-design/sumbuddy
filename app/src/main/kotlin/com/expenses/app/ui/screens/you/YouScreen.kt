@@ -25,6 +25,7 @@ import com.expenses.app.data.category.Category
 import com.expenses.app.ui.components.AppSwitch
 import com.expenses.app.ui.components.Avatar
 import com.expenses.app.ui.components.InfoRow
+import com.expenses.app.ui.components.LocalSelfPhoto
 import com.expenses.app.ui.components.SectionLabel
 import com.expenses.app.ui.components.SettingRow
 import com.expenses.app.ui.components.SurfaceCard
@@ -174,7 +175,13 @@ private fun Profile(
         ) {
             val name = profile.name
             if (name != null) {
-                Avatar(initial = name.take(1).uppercase(), color = profile.avatarColor, size = ProfileAvatarSize)
+                Avatar(
+                    initial = name.take(1).uppercase(),
+                    color = profile.avatarColor,
+                    size = ProfileAvatarSize,
+                    // The Google picture while signed in (35-you-picture); the initial otherwise (33, 38).
+                    photo = if (signedIn) LocalSelfPhoto.current else null,
+                )
             }
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.s0)) {
                 AppText(

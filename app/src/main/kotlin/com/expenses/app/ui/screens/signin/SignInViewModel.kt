@@ -59,10 +59,10 @@ class SignInViewModel(
     /** "Continue with Google". */
     fun continueWithGoogle(activity: Activity) = run { auth.signInWithGoogle(activity, auto = false) }
 
-    /** Debug builds: "Dev sign-in" as [name]. */
-    fun devSignIn(name: String) {
+    /** Debug builds: "Dev sign-in" as [name], with the made-up Google picture when [withPicture] is true. */
+    fun devSignIn(name: String, withPicture: Boolean = false) {
         val devUser = name.lowercase().filter { it in 'a'..'z' || it in '0'..'9' }.take(MAX_DEV_USER).ifEmpty { "dev" }
-        run { auth.signInDev(devUser, name) }
+        run { auth.signInDev(devUser, name, withPicture) }
     }
 
     /** "Not now", or Back. */

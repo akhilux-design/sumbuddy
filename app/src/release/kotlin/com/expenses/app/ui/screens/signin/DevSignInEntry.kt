@@ -5,4 +5,4 @@ import androidx.compose.runtime.Composable
 /** Release builds have no development sign-in: nothing is drawn. */
 @Suppress("UNUSED_PARAMETER")
 @Composable
-fun DevSignInEntry(onSignIn: (String) -> Unit) = Unit
+fun DevSignInEntry(onSignIn: (name: String, withPicture: Boolean) -> Unit) = Unit

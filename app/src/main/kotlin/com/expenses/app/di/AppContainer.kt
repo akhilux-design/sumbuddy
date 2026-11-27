@@ -28,7 +28,9 @@ import com.expenses.app.groups.auth.AuthState
 import com.expenses.app.groups.auth.GoogleSignIn
 import com.expenses.app.groups.auth.KeystoreCipher
 import com.expenses.app.groups.auth.TokenStore
+import com.expenses.app.groups.auth.ProfilePhotoStore
 import com.expenses.app.groups.auth.devSignIn
+import com.expenses.app.groups.auth.profilePhotoSource
 import com.expenses.app.groups.data.FamilyLinker
 import com.expenses.app.groups.data.FamilyRepository
 import com.expenses.app.groups.data.GroupsRepository
@@ -55,6 +57,7 @@ import com.expenses.app.sms.ParserRulesCleanup
 import com.expenses.app.sms.SmsIngestPipeline
 import com.expenses.app.ui.screens.home.HomeView
 import com.expenses.parser.SmsParser
+import java.io.File
 import java.time.Clock
 import java.time.ZoneId
 import kotlinx.coroutines.CoroutineDispatcher
@@ -196,6 +199,20 @@ class AppContainer(context: Context) {
             settings = settings,
             hooks = authHooks,
             clock = clock,
+            scope = appScope,
+        )
+    }
+
+    /**
+     * The signed-in person's Google profile picture, kept in the app's private files and shown only on this phone
+     * (v0.3.3, 07). Downloaded with the plain [httpClient], never with the signed-in one.
+     */
+    val profilePhoto: ProfilePhotoStore by lazy {
+        ProfilePhotoStore(
+            urls = auth.pictureUrl,
+            dir = File(appContext.filesDir, PROFILE_PHOTO_DIR),
+            source = profilePhotoSource(appContext, httpClient),
+            io = dispatchers.io,
             scope = appScope,
         )
     }
@@ -410,6 +427,7 @@ class AppContainer(context: Context) {
 
         private const val SETTINGS_FILE = "settings"
         private const val AUTH_FILE = "auth"
+        private const val PROFILE_PHOTO_DIR = "profile"
         private const val REVIEW_SESSION_FILE = "review_session"
         private const val FOREGROUND_SYNC_GAP_MS = 30_000L
     }

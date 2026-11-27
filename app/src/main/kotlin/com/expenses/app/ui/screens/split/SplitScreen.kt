@@ -55,6 +55,7 @@ import com.expenses.app.ui.components.EmptyState
 import com.expenses.app.ui.components.ExpenseRow
 import com.expenses.app.ui.components.ExpenseRowKind
 import com.expenses.app.ui.components.FlatRow
+import com.expenses.app.ui.components.LocalSelfPhoto
 import com.expenses.app.ui.components.PageFrame
 import com.expenses.app.ui.components.SectionLabel
 import com.expenses.app.ui.components.SettingRow
@@ -214,6 +215,7 @@ private fun People(state: SplitUiState.Form, onEvent: (SplitEvent) -> Unit) {
                             initial = person.initial,
                             direction = look.direction,
                             avatarColor = person.avatar,
+                            photo = if (person.isMe) LocalSelfPhoto.current else null,
                         )
                     } else {
                         PartRow(
@@ -296,7 +298,9 @@ private fun PartRow(
     FlatRow(
         title = name,
         subtitle = detail,
-        leading = { Avatar(initial = person.initial, color = person.avatar) },
+        leading = {
+            Avatar(initial = person.initial, color = person.avatar, photo = if (person.isMe) LocalSelfPhoto.current else null)
+        },
         modifier = Modifier
             .flatRowSurface(colors.bgSurface)
             // A tap anywhere on the row puts the cursor in the part, so the touch area is the whole row.

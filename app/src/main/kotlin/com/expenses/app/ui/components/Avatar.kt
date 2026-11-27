@@ -1,16 +1,26 @@
 package com.expenses.app.ui.components
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.TextStyle
@@ -19,6 +29,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.expenses.app.ui.components.core.AppText
 import com.expenses.app.ui.theme.AppTheme
+import com.expenses.app.ui.theme.LocalReducedMotion
+import com.expenses.app.ui.theme.Motion
 import com.expenses.app.ui.theme.Radius
 
 /** Colour of the circle behind the initial in an [Avatar]. The names are the options of the Figma property `Color`. */
@@ -172,6 +184,17 @@ class AvatarColors private constructor(
 /** Diameter of the avatar as drawn in the component. The initial is in the Title text style at this size. */
 private val AvatarDesignSize = 40.dp
 
+/** The `color/border/subtle` ring on a picture (Avatar Photo), so a dark picture does not melt into the canvas. */
+private val PhotoRingWidth = 1.5.dp
+
+/**
+ * The person's own Google profile picture (v0.3.3, 07 Profile picture), or null while there is none: signed out, an
+ * account with no picture, a dev sign-in, or a picture that could not load. [com.expenses.app.ui.shell.AppRoot]
+ * provides it. Only the person's own avatars read it (Home's greeting, You, Account, their row in Family month and in
+ * Split); everyone else keeps their initial, on this phone and on others'.
+ */
+val LocalSelfPhoto = compositionLocalOf<ImageBitmap?> { null }
+
 /**
  * A round avatar: one initial letter centred on a coloured circle. It has no border and no raised edge.
  *
@@ -186,6 +209,10 @@ private val AvatarDesignSize = 40.dp
  * below the Title size.
  * @param contentDescription what screen readers say for the avatar, for example the person's name, or null when
  * the name is already written next to it.
+ * @param photo the person's own profile picture ([LocalSelfPhoto]), or null for the initial. The picture fills the
+ * circle (cropped to it, over the [color] fill) with a 1.5dp `color/border/subtle` ring on top (design v0.3.3, Avatar
+ * Photo). When it arrives while the initial shows, it fades in over `motion/duration/short` (at once with Remove
+ * animations on); when it goes, the initial is back at once. Screen readers hear the same as with the initial.
  */
 @Composable
 fun Avatar(
@@ -194,26 +221,55 @@ fun Avatar(
     color: AvatarColor = AvatarColor.Green,
     size: Dp = AvatarDesignSize,
     contentDescription: String? = null,
+    photo: ImageBitmap? = null,
 ) {
+    val shape = RoundedCornerShape(Radius.full)
+    // Drawn at once when the avatar first shows with its picture; faded in when the picture comes later.
+    val shown = remember { Animatable(if (photo != null) 1f else 0f) }
+    val reduced = LocalReducedMotion.current
+    LaunchedEffect(photo != null) {
+        when {
+            photo == null -> shown.snapTo(0f)
+            reduced -> shown.snapTo(1f)
+            else -> shown.animateTo(1f, Motion.fade(Motion.Duration.Short))
+        }
+    }
     Box(
         modifier = modifier
             .size(size)
-            .background(fillOf(color), RoundedCornerShape(Radius.full))
+            .background(fillOf(color), shape)
             .clearAndSetSemantics {
                 if (contentDescription != null) this.contentDescription = contentDescription
             },
         contentAlignment = Alignment.Center,
     ) {
-        // Unbounded and not clipped: at a very large font setting the line of text is taller than the circle,
-        // and the letter must stay whole and centred instead of being cut off.
-        AppText(
-            text = initial,
-            style = initialStyle(size),
-            modifier = Modifier.wrapContentSize(unbounded = true),
-            color = AppTheme.colors.textOnBrand,
-            maxLines = 1,
-            overflow = TextOverflow.Visible,
-        )
+        if (photo == null || shown.value < 1f) {
+            // Unbounded and not clipped: at a very large font setting the line of text is taller than the circle,
+            // and the letter must stay whole and centred instead of being cut off.
+            AppText(
+                text = initial,
+                style = initialStyle(size),
+                modifier = Modifier
+                    .wrapContentSize(unbounded = true)
+                    .graphicsLayer { alpha = if (photo == null) 1f else 1f - shown.value },
+                color = AppTheme.colors.textOnBrand,
+                maxLines = 1,
+                overflow = TextOverflow.Visible,
+            )
+        }
+        if (photo != null) {
+            val ring = AppTheme.colors.borderSubtle
+            Image(
+                bitmap = photo,
+                contentDescription = null,
+                modifier = Modifier
+                    .matchParentSize()
+                    .graphicsLayer { alpha = shown.value }
+                    .clip(shape)
+                    .border(PhotoRingWidth, ring, shape),
+                contentScale = ContentScale.Crop,
+            )
+        }
     }
 }
 

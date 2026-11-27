@@ -14,6 +14,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
@@ -22,6 +23,7 @@ import androidx.compose.ui.window.Dialog
 import com.expenses.app.R
 import com.expenses.app.ui.components.AppButton
 import com.expenses.app.ui.components.AppInput
+import com.expenses.app.ui.components.AppSwitch
 import com.expenses.app.ui.components.ButtonSize
 import com.expenses.app.ui.components.ButtonStyle
 import com.expenses.app.ui.components.core.AppText
@@ -31,14 +33,17 @@ import com.expenses.app.ui.theme.Space
 
 /**
  * Debug builds only (not in the design): "Dev sign-in" under Not now. It asks for a name and signs in against the
- * local server as the test user of that name, so two test users can take turns on one emulator.
+ * local server as the test user of that name, so two test users can take turns on one emulator. "Fake Google picture"
+ * (on by default) gives the session a made-up profile picture drawn on the phone, as a Google account with a picture
+ * would have (v0.3.3, 07); off, the account has none.
  *
- * @param onSignIn called with the name typed.
+ * @param onSignIn called with the name typed and whether to give the session the made-up picture.
  */
 @Composable
-fun DevSignInEntry(onSignIn: (String) -> Unit) {
+fun DevSignInEntry(onSignIn: (name: String, withPicture: Boolean) -> Unit) {
     var open by rememberSaveable { mutableStateOf(false) }
     var name by rememberSaveable { mutableStateOf("") }
+    var withPicture by rememberSaveable { mutableStateOf(true) }
     AppButton(
         label = stringResource(R.string.signin_dev),
         onClick = { open = true },
@@ -50,7 +55,7 @@ fun DevSignInEntry(onSignIn: (String) -> Unit) {
     val submit = {
         if (name.isNotBlank()) {
             open = false
-            onSignIn(name.trim())
+            onSignIn(name.trim(), withPicture)
         }
     }
     Dialog(onDismissRequest = { open = false }) {
@@ -71,6 +76,15 @@ fun DevSignInEntry(onSignIn: (String) -> Unit) {
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { submit() }),
             )
+            val pictureLabel = stringResource(R.string.signin_dev_picture)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(Space.s12),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                AppText(text = pictureLabel, style = AppTheme.type.bodyM, modifier = Modifier.weight(1f))
+                AppSwitch(checked = withPicture, onCheckedChange = { withPicture = it }, contentDescription = pictureLabel)
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(Space.s12)) {
                 AppButton(
                     label = stringResource(R.string.signin_dev_cancel),

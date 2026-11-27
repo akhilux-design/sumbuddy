@@ -1,13 +1,19 @@
 package com.expenses.app.ui.screens.you
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import com.expenses.app.R
 import com.expenses.app.ui.motion.RevealValue
@@ -16,20 +22,27 @@ import com.expenses.app.ui.motion.shakeOn
 import com.expenses.app.ui.components.AppButton
 import com.expenses.app.ui.components.AppInput
 import com.expenses.app.ui.components.AppInputState
+import com.expenses.app.ui.components.Avatar
 import com.expenses.app.ui.components.ChoiceDialog
 import com.expenses.app.ui.components.InfoRow
+import com.expenses.app.ui.components.LocalSelfPhoto
 import com.expenses.app.ui.components.PageFrame
+import com.expenses.app.ui.components.SelfAvatarColor
 import com.expenses.app.ui.components.SurfaceCard
+import com.expenses.app.ui.components.core.AppText
 import com.expenses.app.ui.icons.AppIcon
 import com.expenses.app.ui.screens.signin.ActionProblemBanner
 import com.expenses.app.ui.screens.signin.ProfileRefusals
 import com.expenses.app.ui.screens.signin.UpiIdField
+import com.expenses.app.ui.theme.AppTheme
+import com.expenses.app.ui.theme.Space
 
 /**
  * Account (design 04-you/02-account), opened from the name on You while signed in: Name, "Phone number (optional)",
  * "UPI ID (optional)" with its note, then Sign out and "Delete account and data" in a list card, and Save at the
  * bottom. The UPI ID field shows its error (07) when the text is not a UPI ID. Over it, the delete dialog (03) or the
- * unsent changes dialog (08).
+ * unsent changes dialog (08). While the Google picture shows ([LocalSelfPhoto]), a first row says where it comes
+ * from (v0.3.3, 37-account-picture); with no picture there is no such row, as before.
  *
  * @param state what to show.
  * @param onEvent called with what the person did.
@@ -65,6 +78,7 @@ fun YouAccountScreen(
                 failedBody = stringResource(R.string.you_account_failed_body),
             )
         }
+        LocalSelfPhoto.current?.let { photo -> PictureRow(photo = photo, name = state.name) }
         AppInput(
             value = state.name,
             onValueChange = { onEvent(YouAccountEvent.NameChanged(it)) },
@@ -139,6 +153,33 @@ fun YouAccountScreen(
                     overlay = this,
                 )
             }
+        }
+    }
+}
+
+/**
+ * "Profile picture" / "From Google · only on this phone" next to the 40dp picture, 12dp apart (v0.3.3,
+ * 37-account-picture). It only says where the picture comes from and that it stays on this phone: it is not a button.
+ */
+@Composable
+private fun PictureRow(photo: ImageBitmap, name: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
+        horizontalArrangement = Arrangement.spacedBy(Space.s12),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Avatar(initial = name.trim().take(1).uppercase(), color = SelfAvatarColor, photo = photo)
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.s2)) {
+            AppText(
+                text = stringResource(R.string.you_account_picture_title),
+                style = AppTheme.type.bodyMStrong,
+                color = AppTheme.colors.textPrimary,
+            )
+            AppText(
+                text = stringResource(R.string.you_account_picture_body),
+                style = AppTheme.type.caption,
+                color = AppTheme.colors.textSecondary,
+            )
         }
     }
 }

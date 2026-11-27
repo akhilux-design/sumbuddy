@@ -60,7 +60,7 @@ private fun SignInRoute(navController: NavController, entry: NavBackStackEntry) 
             when (event) {
                 SignInEvent.ContinueWithGoogle -> activity?.let(viewModel::continueWithGoogle)
                 SignInEvent.NotNow -> viewModel.notNow()
-                is SignInEvent.DevSignIn -> viewModel.devSignIn(event.name)
+                is SignInEvent.DevSignIn -> viewModel.devSignIn(event.name, event.withPicture)
             }
         },
     )

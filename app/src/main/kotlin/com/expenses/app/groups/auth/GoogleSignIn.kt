@@ -12,18 +12,28 @@ import androidx.credentials.exceptions.ClearCredentialException
 import androidx.credentials.exceptions.GetCredentialCancellationException
 import androidx.credentials.exceptions.GetCredentialException
 import androidx.credentials.exceptions.NoCredentialException
+import com.expenses.app.groups.api.ApiJson
 import com.expenses.app.groups.api.ApiResult
 import com.expenses.app.groups.api.AuthResponse
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.google.android.libraries.identity.googleid.GoogleIdTokenParsingException
+import java.util.Base64
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonPrimitive
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 /** What asking Google for an ID token gave. */
 sealed interface GoogleResult {
-    /** The person chose an account; [idToken] goes to `/v1/auth/google`. */
-    data class Token(val idToken: String) : GoogleResult
+    /**
+     * The person chose an account; [idToken] goes to `/v1/auth/google`. [pictureUrl] is the account's profile picture
+     * (an https address, or null when the account has none): it is kept on this phone only and never sent to the
+     * server (v0.3.3, 07 Profile picture).
+     */
+    data class Token(val idToken: String, val pictureUrl: String? = null) : GoogleResult
 
     /** The person closed the sheet, or (for the automatic sheet) the phone has no account to offer. */
     data object Cancelled : GoogleResult
@@ -118,7 +128,9 @@ class GoogleSignIn(private val webClientId: String, private val credentials: Cre
         return try {
             val credential = credentials.get(activity, request)
             if (credential is CustomCredential && credential.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
-                GoogleResult.Token(GoogleIdTokenCredential.createFrom(credential.data).idToken)
+                val google = GoogleIdTokenCredential.createFrom(credential.data)
+                val picture = pictureClaim(google.idToken) ?: safePictureUrl(google.profilePictureUri?.toString())
+                GoogleResult.Token(google.idToken, picture)
             } else {
                 GoogleResult.Failed
             }
@@ -140,12 +152,42 @@ class GoogleSignIn(private val webClientId: String, private val credentials: Cre
 }
 
 /**
+ * The `picture` claim of a Google ID token: the address of the account's profile picture, or null when the token has
+ * none or it is not an https address. The token is not checked here (the server checks it for the sign-in); the address
+ * is only used to show the picture on this phone.
+ */
+internal fun pictureClaim(idToken: String): String? {
+    val payload = idToken.split('.').getOrNull(1) ?: return null
+    val claims = runCatching {
+        ApiJson.parseToJsonElement(String(Base64.getUrlDecoder().decode(payload), Charsets.UTF_8)) as? JsonObject
+    }.getOrNull() ?: return null
+    val picture = runCatching { claims["picture"]?.jsonPrimitive?.contentOrNull }.getOrNull()
+    return safePictureUrl(picture)
+}
+
+/** [url] when it is an https address of a sensible length, else null: nothing else is ever asked for. */
+internal fun safePictureUrl(url: String?): String? {
+    if (url == null || url.length > MAX_PICTURE_URL_CHARS) return null
+    val parsed = url.toHttpUrlOrNull() ?: return null
+    return if (parsed.isHttps) parsed.toString() else null
+}
+
+/** A longer picture address is not taken. Google's are about 100 characters. */
+private const val MAX_PICTURE_URL_CHARS = 2_048
+
+/**
  * Sign-in against the local development server without Google (docs/server.md 4.4 `/v1/auth/dev`). The real one
  * lives in `src/debug`; release builds get one that is never [available] and contain no code that calls the route.
  */
 interface DevSignIn {
     /** True in debug builds. */
     val available: Boolean
+
+    /**
+     * Debug builds: the address of a made-up profile picture that the debug build draws itself (never fetched), so the
+     * picture can be tried without Google (v0.3.3, 07). Null in release builds.
+     */
+    val fakePictureUrl: String?
 
     /** Signs in as the development user [devUser] (`^[a-z0-9]{1,20}$`), made with [name] the first time. */
     suspend fun signIn(devUser: String, name: String, installationId: String): ApiResult<AuthResponse>

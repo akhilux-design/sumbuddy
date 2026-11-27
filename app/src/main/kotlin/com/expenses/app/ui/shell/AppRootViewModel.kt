@@ -1,8 +1,10 @@
 package com.expenses.app.ui.shell
 
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.expenses.app.data.settings.SettingsRepository
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -22,8 +24,15 @@ data class AppRootUiState(
     val onboardingDone: Boolean = false,
 )
 
-/** Decides where the app starts. */
-class AppRootViewModel(settings: SettingsRepository) : ViewModel() {
+/**
+ * Decides where the app starts, and hands out the person's own profile picture.
+ *
+ * @param selfPhoto the signed-in person's Google picture, or null ([com.expenses.app.groups.auth.ProfilePhotoStore]).
+ */
+class AppRootViewModel(
+    settings: SettingsRepository,
+    val selfPhoto: StateFlow<ImageBitmap?> = MutableStateFlow(null),
+) : ViewModel() {
     /** The current [AppRootUiState]. */
     val state: StateFlow<AppRootUiState> = settings.settings
         .map { it.onboardingDone }

@@ -1,6 +1,6 @@
 # SumBuddy privacy policy
 
-Last updated: 22 November 2026
+Last updated: 27 November 2026
 
 SumBuddy is a free, open-source Android app that tracks your monthly spending from the bank and UPI SMS on your
 phone, and lets you split shared expenses with friends and family. It is made and run by its maintainer, akhilux
@@ -21,6 +21,10 @@ never sold.
   card bills, and your rules (for example "Swiggy is always Food"). It also keeps the text and sender of each SMS a
   payment came from, so you can see the original message, and of each SMS it could not read, so you can fix it in
   Needs review. All of this is stored in the app's private storage on the phone only.
+- **Your Google profile picture.** If you sign in with Google and your account has a profile picture, the phone keeps
+  the picture's address (from the sign-in) and a copy of the picture, to show it in your own avatar on this phone.
+  They are never sent to the SumBuddy server or to anyone else: other people see the first letter of your name. Both
+  are deleted when you sign out.
 - **Backups.** Android backup is switched off for SumBuddy, so this data is not copied to Google Drive or another
   phone. Uninstalling the app, or "Delete account and data", deletes it from the phone.
 - **Notifications.** If you allow them, the app shows a notification when it finds a payment, and when something
@@ -35,7 +39,7 @@ You sign in with your Google account through Android's Credential Manager. The s
 and keeps:
 
 - your **Google account id** (a number that identifies the account) and your **name**. Your email address and
-  profile picture are never stored;
+  profile picture are never stored on the server (the picture stays on your phone, see section 1);
 - the **phone number** and **UPI ID** you choose to add, if any. Your phone number is shown only to people in your
   groups and is never shown on the friends' web page. Your UPI ID is shown to people in your groups and, on the
   friends' web page, to someone who owes you, so they can pay you. It is not checked by us;
@@ -75,7 +79,9 @@ The server stores only what you put in a shared place:
   with Firebase's automatic start-up and automatic push token switched off, and asks for a push token only while you are
   signed in. The phone then registers a Firebase installation id (Firebase's own, not the app's installation id above)
   with Google and gets the push token through Google Play services. Signing out deletes the token. Firebase Analytics is
-  not included in the app. Google's privacy policy: <https://policies.google.com/privacy>.
+  not included in the app. To show your profile picture, the phone downloads it from Google's servers once after you
+  sign in with Google; Google sees that request, as it sees any request from your phone, and nothing of your SumBuddy
+  session is sent with it. Google's privacy policy: <https://policies.google.com/privacy>.
 
 Nobody else receives your data. We do not sell or rent it, and we do not use it for advertising.
 

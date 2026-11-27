@@ -16,7 +16,9 @@ import java.util.UUID
 import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -128,6 +130,15 @@ class AuthRepository(
         }
         .stateIn(scope, SharingStarted.Eagerly, AuthState.Loading)
 
+    /**
+     * The address of the signed-in person's Google profile picture, or null while signed out or when there is none
+     * (v0.3.3, 07). It comes with a Google sign-in, so people signed in before 0.3.3 get it at their next sign-in; it is
+     * kept on this phone only and goes at once on sign-out.
+     */
+    val pictureUrl: Flow<String?> = store.session
+        .map { stored -> stored.pictureUrl.takeIf { stored.signedIn } }
+        .distinctUntilChanged()
+
     /** True when Google sign-in can work in this build (a web client id is set). */
     val googleConfigured: Boolean get() = google.configured
 
@@ -155,25 +166,32 @@ class AuthRepository(
         val failed = if (auto) SignInResult.Cancelled else SignInResult.Failed
         val nonce = (api.nonce() as? ApiResult.Ok)?.value?.nonce ?: return failed
         val autoSelect = auto && !store.current().signedOutByUser
-        val idToken = when (val result = google.idToken(activity, nonce, auto, autoSelect)) {
-            is GoogleResult.Token -> result.idToken
+        val token = when (val result = google.idToken(activity, nonce, auto, autoSelect)) {
+            is GoogleResult.Token -> result
             GoogleResult.Cancelled -> return SignInResult.Cancelled
             GoogleResult.Failed -> return failed
         }
-        val answer = api.signInWithGoogle(GoogleSignInRequest(idToken, nonce, store.installationId()))
+        // Only the ID token goes to the server; the picture's address stays on this phone.
+        val answer = api.signInWithGoogle(GoogleSignInRequest(token.idToken, nonce, store.installationId()))
         val response = (answer as? ApiResult.Ok)?.value ?: return failed
-        complete(response)
+        complete(response, token.pictureUrl)
     }
 
-    /** Debug builds only: signs in against the local server as [devUser], made with [name] the first time. */
-    suspend fun signInDev(devUser: String, name: String): SignInResult = signInLock.withLock {
+    /**
+     * Debug builds only: signs in against the local server as [devUser], made with [name] the first time.
+     *
+     * @param withPicture true to give the session the debug build's made-up profile picture ([DevSignIn.fakePictureUrl]),
+     * as a Google account with a picture would have; false for an account with none.
+     */
+    suspend fun signInDev(devUser: String, name: String, withPicture: Boolean = false): SignInResult = signInLock.withLock {
         if (!dev.available) return SignInResult.Failed
         val answer = dev.signIn(devUser, name, store.installationId())
         val response = (answer as? ApiResult.Ok)?.value ?: return SignInResult.Failed
-        complete(response)
+        complete(response, pictureUrl = if (withPicture) dev.fakePictureUrl else null)
     }
 
-    private suspend fun complete(response: AuthResponse): SignInResult {
+    /** Stores the session a sign-in gave, with [pictureUrl], the account's profile picture (null for none). */
+    private suspend fun complete(response: AuthResponse, pictureUrl: String?): SignInResult {
         val user = response.user
         val last = store.current().lastUserId
         // A different account on this phone: the old account's groups, outbox and mirrors must not mix with it.
@@ -188,6 +206,7 @@ class AuthRepository(
                     user.id, user.name, user.phone, user.upiId,
                     Tokens(response.accessToken, response.accessExpiresAt, response.refreshToken, response.refreshExpiresAt),
                     profileCheckedAt = clock.millis(),
+                    pictureUrl = pictureUrl,
                 )
             }
         }

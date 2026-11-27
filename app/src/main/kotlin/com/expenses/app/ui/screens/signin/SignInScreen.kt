@@ -67,8 +67,8 @@ sealed interface SignInEvent {
     /** "Not now", or Back. */
     data object NotNow : SignInEvent
 
-    /** Debug builds: "Dev sign-in" with [name]. */
-    data class DevSignIn(val name: String) : SignInEvent
+    /** Debug builds: "Dev sign-in" with [name], and the made-up Google picture when [withPicture] is true. */
+    data class DevSignIn(val name: String, val withPicture: Boolean = false) : SignInEvent
 }
 
 /** Stroke of the "Could not sign in" note: red, so the state also reads from the alert icon and title. */
@@ -100,7 +100,7 @@ fun SignInScreen(state: SignInUiState, onEvent: (SignInEvent) -> Unit, modifier:
                 style = ButtonStyle.Ghost,
                 size = ButtonSize.Medium,
             )
-            if (state.devSignIn) DevSignInEntry(onSignIn = { onEvent(SignInEvent.DevSignIn(it)) })
+            if (state.devSignIn) DevSignInEntry(onSignIn = { name, picture -> onEvent(SignInEvent.DevSignIn(name, picture)) })
         },
     ) {
         val copy = when {

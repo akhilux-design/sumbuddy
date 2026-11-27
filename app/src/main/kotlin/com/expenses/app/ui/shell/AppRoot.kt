@@ -19,6 +19,7 @@ import androidx.navigation.NavController
 import androidx.navigation.compose.rememberNavController
 import com.expenses.app.di.appViewModel
 import com.expenses.app.groups.auth.AuthState
+import com.expenses.app.ui.components.LocalSelfPhoto
 import com.expenses.app.ui.nav.AppLink
 import com.expenses.app.ui.nav.AppNavHost
 import com.expenses.app.ui.nav.Home
@@ -45,15 +46,17 @@ import kotlinx.coroutines.flow.first
  *
  * Provides [LocalAppHaptics]: [ViewHaptics] on the activity's root view, so a confirm played as a dialog closes is
  * not lost with the dialog's window. Provides [LocalTabMemory], the tab shown last, so a tab reached from another tab
- * slides its pill from there; it is cleared whenever a screen that is not a tab shows.
+ * slides its pill from there; it is cleared whenever a screen that is not a tab shows. Provides [LocalSelfPhoto], the
+ * signed-in person's Google picture for their own avatars (v0.3.3, 07), or null.
  *
  * The first screen fades in over 250 ms when the settings arrive (`docs/motion.md` 2.1, cold start); the window
  * behind it is already the canvas colour (`colors_window.xml` in `res/values` and `res/values-night`).
  */
 @Composable
 fun AppRoot(openLink: AppLink?, onOpenLinkHandled: () -> Unit) {
-    val viewModel = appViewModel { app -> AppRootViewModel(app.settings) }
+    val viewModel = appViewModel { app -> AppRootViewModel(app.settings, app.profilePhoto.photo) }
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val selfPhoto by viewModel.selfPhoto.collectAsStateWithLifecycle()
     val start = state.startAtOnboarding
     val view = LocalView.current
     val context = LocalContext.current
@@ -69,7 +72,11 @@ fun AppRoot(openLink: AppLink?, onOpenLinkHandled: () -> Unit) {
             if (reduced) firstScreen.snapTo(1f) else firstScreen.animateTo(1f, Motion.fade(Motion.Duration.Medium))
         }
     }
-    CompositionLocalProvider(LocalAppHaptics provides haptics, LocalTabMemory provides tabMemory) {
+    CompositionLocalProvider(
+        LocalAppHaptics provides haptics,
+        LocalTabMemory provides tabMemory,
+        LocalSelfPhoto provides selfPhoto,
+    ) {
         Box(modifier = Modifier.fillMaxSize().background(AppTheme.colors.bgCanvas)) {
             if (start != null) {
                 val navController = rememberNavController()

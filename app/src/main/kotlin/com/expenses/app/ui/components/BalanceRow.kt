@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import com.expenses.app.ui.components.core.AppText
 import com.expenses.app.ui.theme.AppTheme
 import com.expenses.app.ui.theme.Space
@@ -44,6 +45,7 @@ enum class BalanceRowDirection {
  * @param direction who owes whom; see [BalanceRowDirection].
  * @param avatarColor colour of the avatar circle; see [AvatarColor].
  * @param onClick called when the row is tapped. Leave null for a row that cannot be tapped.
+ * @param photo the person's own profile picture ([LocalSelfPhoto]) for their own row, or null for the initial.
  */
 @Composable
 fun BalanceRow(
@@ -55,11 +57,12 @@ fun BalanceRow(
     direction: BalanceRowDirection = BalanceRowDirection.OwesYou,
     avatarColor: AvatarColor = AvatarColor.Green,
     onClick: (() -> Unit)? = null,
+    photo: ImageBitmap? = null,
 ) {
     FlatRow(
         title = name,
         subtitle = detail,
-        leading = { Avatar(initial = initial, color = avatarColor) },
+        leading = { Avatar(initial = initial, color = avatarColor, photo = photo) },
         modifier = modifier
             .flatRowSurface(AppTheme.colors.bgSurface)
             .rowClick(onClick)

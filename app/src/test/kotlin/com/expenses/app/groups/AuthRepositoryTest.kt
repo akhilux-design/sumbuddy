@@ -14,6 +14,7 @@ import com.expenses.app.groups.api.UserDto
 import com.expenses.app.groups.auth.AuthHooks
 import com.expenses.app.groups.auth.AuthRepository
 import com.expenses.app.groups.auth.AuthState
+import com.expenses.app.groups.auth.DEV_PICTURE_URL
 import com.expenses.app.groups.auth.GoogleIdTokens
 import com.expenses.app.groups.auth.GoogleResult
 import com.expenses.app.groups.auth.SentPushToken
@@ -624,5 +625,85 @@ class AuthRepositoryTest {
         val first = auth.installationId()
         assertEquals(first, auth.installationId())
         assertNotEquals("", first)
+    }
+
+    // ---- v0.3.3, 07 Profile picture: the address is kept on this phone only. ----
+
+    @Test fun aGoogleSignInKeepsThePictureOnThePhoneOnly() = runTest {
+        val picture = "https://lh3.googleusercontent.com/a/photo-1=s96-c"
+        val auth = auth(FakeGoogle(result = GoogleResult.Token("google-id-token", picture)))
+        env.fake.on("POST", "/v1/auth/nonce", json(200, """{"nonce":"n-1"}"""))
+        env.fake.on("POST", "/v1/auth/google", signedIn("alice"))
+        val activity = Robolectric.buildActivity(Activity::class.java).get()
+
+        assertTrue(auth.signInWithGoogle(activity, auto = false) is SignInResult.Success)
+
+        assertEquals(picture, auth.pictureUrl.first { it != null })
+        assertEquals(picture, store.current().pictureUrl)
+        // The server gets the ID token, the nonce and the install id: never the picture.
+        val body = env.fake.requestsTo("POST", "/v1/auth/google").single().body.readUtf8()
+        assertEquals(setOf("idToken", "nonce", "installationId"), ApiJson.parseToJsonElement(body).jsonObject.keys)
+        assertFalse(body.contains("googleusercontent"))
+        // Stored encrypted, like the rest of the session.
+        assertFalse(File(folder, "auth.preferences_pb").readText(Charsets.ISO_8859_1).contains("googleusercontent"))
+    }
+
+    @Test fun signOutForgetsThePictureAtOnce() = runTest {
+        val auth = auth(FakeGoogle(result = GoogleResult.Token("google-id-token", "https://lh3.googleusercontent.com/a/p")))
+        env.fake.on("POST", "/v1/auth/nonce", json(200, """{"nonce":"n-1"}"""))
+        env.fake.on("POST", "/v1/auth/google", signedIn("alice"))
+        env.fake.on("POST", "/v1/auth/signout", MockResponse().setResponseCode(204))
+        val activity = Robolectric.buildActivity(Activity::class.java).get()
+        auth.signInWithGoogle(activity, auto = false)
+        auth.pictureUrl.first { it != null }
+
+        assertEquals(SignOutResult.DONE, auth.signOut())
+
+        assertNull(auth.pictureUrl.first())
+        assertNull(store.current().pictureUrl)
+    }
+
+    @Test fun anAccountWithNoPictureReplacesThePictureOfTheOneBefore() = runTest {
+        val google = FakeGoogle(result = GoogleResult.Token("google-id-token", "https://lh3.googleusercontent.com/a/alice"))
+        val auth = auth(google)
+        env.fake.on("POST", "/v1/auth/nonce", json(200, """{"nonce":"n-1"}"""))
+        env.fake.on("POST", "/v1/auth/google", signedIn("alice"), signedIn("bob"))
+        val activity = Robolectric.buildActivity(Activity::class.java).get()
+        auth.signInWithGoogle(activity, auto = false)
+        assertEquals("https://lh3.googleusercontent.com/a/alice", store.current().pictureUrl)
+
+        // Bob signs in on the same phone (without signing Alice out first) with an account that has no picture.
+        newProcess(FakeGoogle(result = GoogleResult.Token("google-id-token"))).signInWithGoogle(activity, auto = false)
+
+        assertEquals("bob", store.current().userId)
+        assertNull(store.current().pictureUrl)
+        assertNull(auth.pictureUrl.first())
+    }
+
+    @Test fun aRefusedRefreshTokenHidesThePicture() = runTest {
+        val auth = auth(FakeGoogle(result = GoogleResult.Token("google-id-token", "https://lh3.googleusercontent.com/a/p")))
+        env.fake.on("POST", "/v1/auth/nonce", json(200, """{"nonce":"n-1"}"""))
+        env.fake.on("POST", "/v1/auth/google", signedIn("alice", accessLife = 0))
+        env.fake.on("POST", "/v1/auth/refresh", error(401, "refresh_invalid"))
+        val activity = Robolectric.buildActivity(Activity::class.java).get()
+        auth.signInWithGoogle(activity, auto = false)
+        auth.pictureUrl.first { it != null }
+
+        assertNull(auth.accessToken())
+
+        assertNull(auth.pictureUrl.first { it == null })
+    }
+
+    @Test fun devSignInHasNoPictureUnlessItAsksForTheMadeUpOne() = runTest {
+        val auth = auth()
+        env.fake.on("POST", "/v1/auth/dev", signedIn("alice"), signedIn("alice", isNew = false))
+
+        auth.signInDev("alice", "Alice")
+        assertNull(auth.pictureUrl.first())
+
+        auth.signInDev("alice", "Alice", withPicture = true)
+        assertEquals(DEV_PICTURE_URL, auth.pictureUrl.first { it != null })
+        // The made-up address is never sent either.
+        assertFalse(env.fake.requests.any { it.body.readUtf8().contains("invalid") })
     }
 }

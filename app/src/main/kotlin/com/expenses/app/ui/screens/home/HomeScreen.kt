@@ -50,6 +50,7 @@ import com.expenses.app.ui.components.ButtonSize
 import com.expenses.app.ui.components.ButtonStyle
 import com.expenses.app.ui.components.EmptyState
 import com.expenses.app.ui.components.InfoRow
+import com.expenses.app.ui.components.LocalSelfPhoto
 import com.expenses.app.ui.components.OnRaisedSurface
 import com.expenses.app.ui.components.PlaceholderCard
 import com.expenses.app.ui.components.SectionLabel
@@ -290,7 +291,7 @@ private fun Greeting(user: HomeUser, today: LocalDate, view: HomeView, onViewCha
     ) {
         val name = user.firstName
         if (name != null) {
-            Avatar(initial = name.take(1).uppercase(), color = user.avatarColor)
+            Avatar(initial = name.take(1).uppercase(), color = user.avatarColor, photo = LocalSelfPhoto.current)
         }
         Column(modifier = Modifier.weight(1f)) {
             AppText(

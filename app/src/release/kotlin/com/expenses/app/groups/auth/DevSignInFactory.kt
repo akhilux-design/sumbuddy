@@ -13,6 +13,8 @@ fun devSignIn(api: GroupsApi): DevSignIn = NoDevSignIn
 object NoDevSignIn : DevSignIn {
     override val available: Boolean = false
 
+    override val fakePictureUrl: String? = null
+
     override suspend fun signIn(devUser: String, name: String, installationId: String): ApiResult<AuthResponse> =
         ApiResult.Error(ApiError(status = 404, code = "not_found"))
 }

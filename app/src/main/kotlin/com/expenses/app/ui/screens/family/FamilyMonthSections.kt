@@ -16,6 +16,7 @@ import com.expenses.app.ui.components.BalanceRowDirection
 import com.expenses.app.ui.components.EmptyState
 import com.expenses.app.ui.components.ExpenseRow
 import com.expenses.app.ui.components.ExpenseRowKind
+import com.expenses.app.ui.components.LocalSelfPhoto
 import com.expenses.app.ui.components.PlaceholderRow
 import com.expenses.app.ui.components.PlaceholderTile
 import com.expenses.app.ui.components.StatTile
@@ -57,6 +58,8 @@ private fun FamilyPersonRow(person: FamilyPersonTotal) {
         initial = member.shortName.take(1).uppercase(),
         direction = BalanceRowDirection.Plain,
         avatarColor = member.avatar,
+        // The person's own picture on their own row (v0.3.3, 39); the partner keeps the initial.
+        photo = if (person.isMe) LocalSelfPhoto.current else null,
     )
 }
 

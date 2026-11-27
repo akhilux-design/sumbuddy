@@ -89,6 +89,9 @@ class KeystoreCipher : ValueCipher {
  * sheet then waits for a tap. A refused refresh token does not set it.
  * @param profileCheckedAt when the profile was last asked of the server or given by it (a sign-in, a save), epoch
  * millis, or null when never: the app's start reads it again only 10 minutes after that.
+ * @param pictureUrl the address of the Google account's profile picture, read from the ID token at the last Google
+ * sign-in, or null (no picture, a dev sign-in, or signed in before 0.3.3). Kept on this phone only, never sent to the
+ * server (v0.3.3, 07).
  */
 data class StoredSession(
     val userId: String?,
@@ -102,6 +105,7 @@ data class StoredSession(
     val accessExpiresAt: Long? = null,
     val signedOutByUser: Boolean = false,
     val profileCheckedAt: Long? = null,
+    val pictureUrl: String? = null,
 ) {
     /** True while a refresh token is kept. */
     val signedIn: Boolean get() = userId != null && refreshToken != null
@@ -137,6 +141,7 @@ class TokenStore(private val store: DataStore<Preferences>, private val cipher: 
             accessExpiresAt = prefs.read(ACCESS_EXPIRES_AT)?.toLongOrNull(),
             signedOutByUser = prefs.read(SIGNED_OUT_BY_USER) != null,
             profileCheckedAt = prefs.read(PROFILE_CHECKED_AT)?.toLongOrNull(),
+            pictureUrl = prefs.read(PICTURE_URL),
         )
     }.distinctUntilChanged()
 
@@ -155,6 +160,8 @@ class TokenStore(private val store: DataStore<Preferences>, private val cipher: 
      * Stores a new session after a sign-in.
      *
      * @param profileCheckedAt when the server gave this profile, or null to leave the time as it is.
+     * @param pictureUrl the account's profile picture from this sign-in, or null for none: it replaces the one stored
+     * before (another account's, or an older address).
      */
     suspend fun saveSignIn(
         userId: String,
@@ -163,6 +170,7 @@ class TokenStore(private val store: DataStore<Preferences>, private val cipher: 
         upiId: String?,
         tokens: Tokens,
         profileCheckedAt: Long? = null,
+        pictureUrl: String? = null,
     ) {
         store.edit { prefs ->
             prefs.write(USER_ID, userId)
@@ -170,6 +178,7 @@ class TokenStore(private val store: DataStore<Preferences>, private val cipher: 
             prefs.write(NAME, name)
             prefs.write(PHONE, phone)
             prefs.write(UPI_ID, upiId)
+            prefs.write(PICTURE_URL, pictureUrl)
             prefs.writeTokens(tokens)
             prefs.remove(SIGNED_OUT_BY_USER)
             if (profileCheckedAt != null) prefs.write(PROFILE_CHECKED_AT, profileCheckedAt.toString())
@@ -215,13 +224,13 @@ class TokenStore(private val store: DataStore<Preferences>, private val cipher: 
     }
 
     /**
-     * Forgets the session and profile (the person signed out or deleted the account), and the push token the server
-     * had: it drops this install's device row on sign-out. The install id and the last user id stay, and the sign-out
-     * is remembered ([StoredSession.signedOutByUser]).
+     * Forgets the session and profile (the person signed out or deleted the account), the profile picture's address,
+     * and the push token the server had: it drops this install's device row on sign-out. The install id and the last
+     * user id stay, and the sign-out is remembered ([StoredSession.signedOutByUser]).
      */
     suspend fun clearSession() {
         store.edit { prefs ->
-            (listOf(USER_ID, NAME, PHONE, UPI_ID, PROFILE_CHECKED_AT) + TOKEN_KEYS + PUSH_KEYS).forEach(prefs::remove)
+            (listOf(USER_ID, NAME, PHONE, UPI_ID, PROFILE_CHECKED_AT, PICTURE_URL) + TOKEN_KEYS + PUSH_KEYS).forEach(prefs::remove)
             prefs.write(SIGNED_OUT_BY_USER, "1")
         }
     }
@@ -275,6 +284,7 @@ class TokenStore(private val store: DataStore<Preferences>, private val cipher: 
         val ACCESS_EXPIRES_AT = stringPreferencesKey("access_expires_at")
         val SIGNED_OUT_BY_USER = stringPreferencesKey("signed_out_by_user")
         val PROFILE_CHECKED_AT = stringPreferencesKey("profile_checked_at")
+        val PICTURE_URL = stringPreferencesKey("picture_url")
         val PUSH_USER_ID = stringPreferencesKey("push_user_id")
         val PUSH_TOKEN = stringPreferencesKey("push_token")
         val PUSH_SENT_AT = stringPreferencesKey("push_sent_at")

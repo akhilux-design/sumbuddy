@@ -127,6 +127,9 @@
     <!-- Account (design 04-you/02-account, 03-delete-account-confirm, 07-account-upi-id-not-valid,
          08-sign-out-changes-not-sent). The UPI ID field and its note are shared with Your name (strings_signin.xml). -->
     <string name="you_account_title">Account</string>
+    <!-- v0.3.3 37-account-picture: the first row, only while the Google picture shows. -->
+    <string name="you_account_picture_title">Profile picture</string>
+    <string name="you_account_picture_body">From Google · only on this phone</string>
     <string name="you_account_name_label">Name</string>
     <string name="you_account_phone_label">Phone number (optional)</string>
     <!-- Under the name or phone field when it is not right (the design's Input helper). -->
