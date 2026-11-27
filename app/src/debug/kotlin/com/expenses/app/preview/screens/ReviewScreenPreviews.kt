@@ -45,6 +45,10 @@ val reviewScreenPreviews: List<PreviewEntry> = listOf(
     PreviewEntry(name = "review-payments-edit-payment", fullScreen = true) {
         ReviewPaymentsScreen(state = ReviewPaymentsSamples.editPayment, onEvent = {}, reduceMotion = false)
     },
+    // Not drawn: the sheet for a card bill payment (97's card): no Count it in, chips on one line.
+    PreviewEntry(name = "review-payments-edit-payment-card-bill", fullScreen = true) {
+        ReviewPaymentsScreen(state = ReviewPaymentsSamples.editCardBillPayment, onEvent = {}, reduceMotion = false)
+    },
     PreviewEntry(name = "review-payments-details-saved", fullScreen = true) {
         ReviewPaymentsScreen(state = ReviewPaymentsSamples.detailsSaved, onEvent = {}, reduceMotion = false)
     },

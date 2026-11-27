@@ -45,6 +45,35 @@ object ReviewPaymentsSamples {
         ),
     )
 
+    /**
+     * Not drawn: the Edit payment sheet for the card bill payment of v0.3.3 97 (₹24,300 from HDFC Bank ••4521 to the
+     * HDFC Millennia card): Card bill, Food and More on one line, no Count it in, and "Do this every time" without
+     * Family although the payment waited as Family.
+     */
+    val editCardBillPayment: ReviewPaymentsUiState.Reviewing = run {
+        val card = swiggy.copy(
+            id = 4,
+            amountMinor = 2_430_000,
+            payee = "HDFC Millennia ••2217",
+            time = PaymentTime(at = LocalDateTime.of(2026, 11, 18, 10, 5), today = LocalDate.of(2026, 11, 18)),
+            account = PaymentAccount(name = "HDFC", type = AccountType.BANK_ACCOUNT, last4 = "4521", upiId = null),
+            paidWith = PaidWith.BANK_TRANSFER,
+            category = Category.CARD_BILL,
+            scope = ExpenseScope.FAMILY,
+        )
+        reviewing.copy(
+            card = card,
+            edit = ReviewEdit(
+                card = card,
+                payee = "HDFC Millennia ••2217",
+                category = Category.CARD_BILL,
+                scope = ExpenseScope.FAMILY,
+                note = "",
+                alwaysThisCategory = true,
+            ),
+        )
+    }
+
     /** v0.3.3 design 10: the card after Save, with the Count it in and Note rows. */
     val detailsSaved: ReviewPaymentsUiState.Reviewing = reviewing.copy(
         card = swiggy.copy(scope = ExpenseScope.FAMILY, note = "Friday dinner"),

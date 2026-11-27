@@ -89,6 +89,7 @@ import com.expenses.app.ui.motion.OverlayScope
 import com.expenses.app.ui.screens.payment.CategoryPicker
 import com.expenses.app.ui.screens.payment.PaymentPage
 import com.expenses.app.ui.screens.payment.ScopePicker
+import com.expenses.app.ui.screens.payment.countedScope
 import com.expenses.app.ui.screens.payment.label
 import com.expenses.app.ui.screens.payment.monthName
 import com.expenses.app.ui.screens.payment.whenAndSourceText
@@ -665,8 +666,9 @@ private fun AddAllSheet(summary: AddAllSummary, onConfirm: () -> Unit, onCancel:
 
 /**
  * The Edit payment sheet (v0.3.3 design 09), a [BottomSheet] shown in [overlay]: the payment in one read-only line
- * (amount, when and account never change here), then "Paid to", the category chips with "More", Just me or Family,
- * the note and "Do this every time", as on Add to expenses; "Save" and "Cancel". Save keeps the payment waiting on the
+ * (amount, when and account never change here), then "Paid to", the category chips with "More", Just me or Family
+ * (not for a card bill payment, which counts for nobody), the note and "Do this every time", as on Add to expenses;
+ * "Save" and "Cancel". Save keeps the payment waiting on the
  * stack with the new details. A tap on the scrim, a drag down or Back cancels.
  */
 @Composable
@@ -700,7 +702,10 @@ private fun EditSheet(edit: ReviewEdit, onEvent: (ReviewPaymentsEvent) -> Unit, 
                 onMore = { onEvent(ReviewPaymentsEvent.EditMoreCategories) },
                 customCategories = listOfNotNull(edit.custom),
             )
-            ScopePicker(selected = edit.scope, onSelect = { onEvent(ReviewPaymentsEvent.EditScope(it)) })
+            // A card bill payment counts for nobody: no Count it in, as on Add to expenses and Expense detail's edit.
+            if (edit.category.countsAsSpending) {
+                ScopePicker(selected = edit.scope, onSelect = { onEvent(ReviewPaymentsEvent.EditScope(it)) })
+            }
             AppInput(
                 value = edit.note,
                 onValueChange = { onEvent(ReviewPaymentsEvent.EditNote(it)) },
@@ -719,7 +724,7 @@ private fun EditSheet(edit: ReviewEdit, onEvent: (ReviewPaymentsEvent) -> Unit, 
                 } else {
                     // What it will do, Family included: "Swiggy is always Food · Family", as on Add to expenses.
                     stringResource(
-                        if (edit.scope == ExpenseScope.FAMILY) {
+                        if (countedScope(edit.category, edit.scope) == ExpenseScope.FAMILY) {
                             R.string.payment_add_always_subtitle_family
                         } else {
                             R.string.payment_add_always_subtitle

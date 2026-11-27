@@ -19,6 +19,7 @@ import com.expenses.app.data.settings.ReviewSessionDecision
 import com.expenses.app.data.settings.ReviewSessionStore
 import com.expenses.app.ui.screens.payment.PaymentAccount
 import com.expenses.app.ui.screens.payment.PaymentTime
+import com.expenses.app.ui.screens.payment.countedScope
 import com.expenses.app.ui.state.keepForm
 import com.expenses.parser.Direction
 import java.time.Clock
@@ -202,7 +203,8 @@ class ReviewPaymentsViewModel(
                     id = draft.id,
                     payee = draft.payee,
                     category = draft.category,
-                    scope = draft.scope,
+                    // The sheet offers no Count it in for a card bill payment: it is kept Just me, and so is its rule.
+                    scope = countedScope(draft.category, draft.scope),
                     note = draft.note,
                     alwaysThisCategory = draft.alwaysThisCategory,
                     customCategoryId = draft.customCategoryId,

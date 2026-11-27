@@ -208,7 +208,8 @@ fun SwipeCard(
                 DetailRow(label = stringResource(R.string.review_when), value = whenText(card.time))
                 DetailRow(label = stringResource(R.string.review_account), value = cardAccountText(card))
                 // Shown only when they say something: a Family payment is shared once added, so it never goes unseen.
-                if (card.scope == ExpenseScope.FAMILY) {
+                // A card bill payment counts for nobody, so it never says Family.
+                if (card.scope == ExpenseScope.FAMILY && card.category.countsAsSpending) {
                     DetailRow(label = stringResource(R.string.review_count_it_in), value = stringResource(card.scope.label))
                 }
                 card.note?.let { DetailRow(label = stringResource(R.string.review_note), value = it) }
