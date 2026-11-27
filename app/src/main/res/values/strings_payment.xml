@@ -40,6 +40,8 @@
     <string name="payment_error_amount">That does not look right.</string>
     <!-- Primary button that counts a payment in its month, for example "Add to November". -->
     <string name="payment_add_to_month">Add to %1$s</string>
+    <!-- The same button for a card bill payment (v0.3.3 102), which is not counted in any month's spending. -->
+    <string name="payment_add_not_counted">Add</string>
     <string name="payment_gone_title">This payment is not here any more</string>
     <string name="payment_gone_body">It may have been removed. Your other expenses are unchanged.</string>
     <string name="payment_go_back">Go back</string>

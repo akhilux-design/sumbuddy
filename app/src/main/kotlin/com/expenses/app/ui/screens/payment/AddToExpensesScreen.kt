@@ -30,7 +30,8 @@ import com.expenses.app.ui.theme.Space
  * Add to expenses (design 02-everyday/05-add-to-expenses): the person confirms a payment read from SMS. The amount,
  * when and from which account are shown; "Paid to", the category (guessed) and the note can be changed, and Just me
  * or Family chosen. "Add to <month>" counts it in its month; "Split it instead" opens Split it for the payment
- * (signed out, Sign in first).
+ * (signed out, Sign in first). A card bill payment (v0.3.3 102) counts for nobody and is never split: it has no Count
+ * it in, no "Split it instead", and its button says "Add".
  *
  * @param state what to show; see [AddToExpensesUiState]. [AddToExpensesUiState.Added] keeps the last form drawn, with
  * its taps ignored, so it fades out under Expense added as the caller moves on ("Result arrival").
@@ -70,19 +71,25 @@ private fun AddToExpensesForm(
     modifier: Modifier,
 ) {
     val category = categoryName(state.category, state.custom)
+    // A card bill payment is not spending: it is not counted in the month, for anyone, and never split.
+    val counted = state.category.countsAsSpending
     PaymentPage(
         title = stringResource(R.string.payment_add_title),
         onBack = { onEvent(AddToExpensesEvent.Back) },
         modifier = modifier,
         footer = {
             AppButton(
-                label = stringResource(R.string.payment_add_to_month, monthName(state.month)),
+                label = if (counted) {
+                    stringResource(R.string.payment_add_to_month, monthName(state.month))
+                } else {
+                    stringResource(R.string.payment_add_not_counted)
+                },
                 onClick = { onEvent(AddToExpensesEvent.Add) },
                 modifier = Modifier.fillMaxWidth(),
                 enabled = !state.saving,
             )
             // A card bill payment is never split: what the card bought is.
-            if (state.category.countsAsSpending) {
+            if (counted) {
                 AppButton(
                     label = stringResource(R.string.payment_add_split_instead),
                     onClick = { onEvent(AddToExpensesEvent.Split) },
@@ -115,7 +122,9 @@ private fun AddToExpensesForm(
             onMore = { onEvent(AddToExpensesEvent.MoreCategories) },
             customCategories = listOfNotNull(state.custom),
         )
-        ScopePicker(selected = state.scope, onSelect = { onEvent(AddToExpensesEvent.ScopeChosen(it)) })
+        if (counted) {
+            ScopePicker(selected = state.scope, onSelect = { onEvent(AddToExpensesEvent.ScopeChosen(it)) })
+        }
         AppInput(
             value = state.note,
             onValueChange = { onEvent(AddToExpensesEvent.NoteChanged(it)) },
@@ -133,9 +142,14 @@ private fun AddToExpensesForm(
                 stringResource(R.string.payment_add_always_subtitle_no_merchant)
             } else {
                 // A payee known only by its UPI ID breaks only after its "@" (the row reads it without the marks). With
-                // Family chosen the rule remembers that too: "Swiggy is always Food · Family" (06-family/25).
+                // Family chosen the rule remembers that too: "Swiggy is always Food · Family" (06-family/25); a card
+                // bill payment is kept Just me ([countedScope]).
                 stringResource(
-                    if (state.scope == ExpenseScope.FAMILY) R.string.payment_add_always_subtitle_family else R.string.payment_add_always_subtitle,
+                    if (countedScope(state.category, state.scope) == ExpenseScope.FAMILY) {
+                        R.string.payment_add_always_subtitle_family
+                    } else {
+                        R.string.payment_add_always_subtitle
+                    },
                     upiIdLineBreaks(payee),
                     category,
                 )

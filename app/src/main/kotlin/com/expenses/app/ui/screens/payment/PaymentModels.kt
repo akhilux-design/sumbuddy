@@ -1,8 +1,10 @@
 package com.expenses.app.ui.screens.payment
 
 import androidx.compose.runtime.Immutable
+import com.expenses.app.data.category.Category
 import com.expenses.app.data.model.Account
 import com.expenses.app.data.model.AccountType
+import com.expenses.app.data.model.ExpenseScope
 import java.math.BigDecimal
 import java.time.Clock
 import java.time.Instant
@@ -113,3 +115,12 @@ fun isMoneyInMessage(body: String): Boolean {
 
 private val MoneyInWords = listOf("credited", "received")
 private val MoneyOutWords = listOf("debited", "spent", "paid", "sent", "withdrawn")
+
+/**
+ * Who a payment in [category] is added for: [scope] while it is spending; Just me for a card bill payment, which counts
+ * for nobody (it is not spending and never goes to the family month). Add to expenses and the Edit payment sheet hide
+ * Count it in for one (as Expense detail's edit does, v0.3.3 103), so they never keep a Family they no longer show, in
+ * the payment or in the "Do this every time" rule.
+ */
+fun countedScope(category: Category, scope: ExpenseScope): ExpenseScope =
+    if (category.countsAsSpending) scope else ExpenseScope.ME

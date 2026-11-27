@@ -16,12 +16,16 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.constrainHeight
+import androidx.compose.ui.unit.constrainWidth
 import com.expenses.app.R
 import com.expenses.app.data.category.Category
 import com.expenses.app.data.category.CategoryChoice
@@ -135,8 +139,9 @@ internal fun AmountHeader(tag: String, tagTone: TagTone, amount: String, caption
 
 /**
  * The CATEGORY label and its chips. With [onMore] the first three categories are shown (the chosen one first when it
- * is not among them, one of the person's own included) followed by "More", as on Add to expenses; without it every
- * category is shown, the person's own after the built-in ones, wrapping onto more lines.
+ * is not among them, one of the person's own included) followed by "More", as on Add to expenses, on one line: a quick
+ * chip that does not fit is left out ([QuickChipLine]); without it every category is shown, the person's own after the
+ * built-in ones, wrapping onto more lines.
  *
  * @param selected the chosen category.
  * @param onSelect called with the category the person tapped.
@@ -170,13 +175,13 @@ internal fun CategoryPicker(
     } else {
         val quick = Category.entries.take(QuickCategoryCount).map { CategoryChoice(it) }
         val shown = if (shownSelected in quick) quick else listOf(shownSelected) + quick.take(QuickCategoryCount - 1)
-        // Wraps onto a second line when a large font size makes the chips wider than the screen.
-        FlowRow(
+        // One line: the chosen chip and "More" always show, the other quick chips only while they fit (Card bill
+        // chosen on a 360dp phone leaves Groceries out). Only a very large font size wraps them.
+        QuickChipLine(
+            kept = setOf(shown.indexOf(shownSelected), shown.size),
             modifier = Modifier
                 .fillMaxWidth()
                 .selectableGroup(),
-            horizontalArrangement = Arrangement.spacedBy(Space.s4),
-            verticalArrangement = Arrangement.spacedBy(Space.s8),
         ) {
             shown.forEach { choice ->
                 CategoryChip(choice, customCategories, selected = choice == shownSelected, onSelect = onSelect)
@@ -189,6 +194,70 @@ internal fun CategoryPicker(
             )
         }
     }
+}
+
+/**
+ * The quick category chips and "More" on one line, 4 apart: every chip is measured, and the ones not in [kept] are
+ * left out from the end while the line is wider than the row ([quickChipsOnOneLine]); a chip left out is not placed,
+ * so it is neither drawn, touched nor read out. Only when the [kept] chips alone are wider than the row (a very large
+ * font size) do they wrap, 8 between lines, as a flow row would.
+ *
+ * @param kept indexes of the chips that always show, in the order [content] emits them.
+ * @param modifier layout changes from the caller; the line takes the row's full width.
+ * @param content the chips, in order.
+ */
+@Composable
+private fun QuickChipLine(kept: Set<Int>, modifier: Modifier, content: @Composable () -> Unit) {
+    Layout(content = content, modifier = modifier) { measurables, constraints ->
+        val gap = Space.s4.roundToPx()
+        val lineGap = Space.s8.roundToPx()
+        val chips = measurables.map { it.measure(constraints.copy(minWidth = 0, minHeight = 0)) }
+        val shown = quickChipsOnOneLine(chips.map { it.width }, kept, gap, constraints.maxWidth)
+        val lines = mutableListOf<MutableList<Placeable>>()
+        var lineWidth = 0
+        shown.forEach { index ->
+            val chip = chips[index]
+            if (lines.isEmpty() || lineWidth + gap + chip.width > constraints.maxWidth) {
+                lines += mutableListOf(chip)
+                lineWidth = chip.width
+            } else {
+                lines.last() += chip
+                lineWidth += gap + chip.width
+            }
+        }
+        val widest = lines.maxOfOrNull { line -> line.sumOf { it.width } + gap * (line.size - 1) } ?: 0
+        val height = lines.sumOf { line -> line.maxOf { it.height } } + lineGap * (lines.size - 1).coerceAtLeast(0)
+        layout(constraints.constrainWidth(widest), constraints.constrainHeight(height)) {
+            var y = 0
+            lines.forEach { line ->
+                val lineHeight = line.maxOf { it.height }
+                var x = 0
+                line.forEach { chip ->
+                    chip.placeRelative(x, y + (lineHeight - chip.height) / 2)
+                    x += chip.width + gap
+                }
+                y += lineHeight + lineGap
+            }
+        }
+    }
+}
+
+/**
+ * Which quick chips fit on one line [maxWidth] wide, as indexes into [widths], in order. The chips in [kept] (the
+ * chosen one and "More") always stay; the others are left out from the end, one at a time, while the chips with
+ * [gap] between them are wider than [maxWidth]. When the kept ones alone are still too wide, only they are left.
+ *
+ * Add to expenses with Card bill chosen on a 360dp phone (v0.3.3 102: Card bill 89, Food 66, Groceries 99, More 67,
+ * 4 apart, in 328) leaves out Groceries: Card bill, Food, More.
+ */
+internal fun quickChipsOnOneLine(widths: List<Int>, kept: Set<Int>, gap: Int, maxWidth: Int): List<Int> {
+    val shown = widths.indices.toMutableList()
+    while (shown.sumOf { widths[it] } + gap * (shown.size - 1).coerceAtLeast(0) > maxWidth) {
+        val last = shown.indexOfLast { it !in kept }
+        if (last < 0) break
+        shown.removeAt(last)
+    }
+    return shown
 }
 
 /** One category as a chip: the built-in's name, or the person's own category's. */

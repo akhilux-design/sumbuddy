@@ -22,6 +22,8 @@
 
     <!-- Categories of your own (v0.3.3 group 05, 20 to 31). They stay on this phone; others see Other. -->
     <string name="category_your_own">Your own</string>
+    <!-- Under YOUR OWN on Choose category for a split: the group expense says Other for one of these. -->
+    <string name="category_your_own_split_note">Only you see these. The others in this split see Other.</string>
     <string name="category_new_row_title">New category</string>
     <string name="category_new_row_subtitle">Name it and pick an icon</string>
     <string name="category_new_title">New category</string>

@@ -36,6 +36,10 @@ val paymentScreenPreviews: List<PreviewEntry> = listOf(
     PreviewEntry(name = "payment-choose-category-own", fullScreen = true) {
         ChooseCategoryScreen(state = PaymentSamples.chooseCategoryOwn, onEvent = {})
     },
+    // v0.3.3 102: Card bill chosen, on one line with Food and More; no Count it in, no Split it instead, "Add".
+    PreviewEntry(name = "payment-add-to-expenses-card-bill", fullScreen = true) {
+        AddToExpensesScreen(state = PaymentSamples.addToExpensesCardBill, onEvent = {})
+    },
     PreviewEntry(name = "payment-choose-category-split", fullScreen = true) {
         ChooseCategoryScreen(state = PaymentSamples.chooseCategorySplit, onEvent = {})
     },
@@ -68,6 +72,10 @@ val paymentScreenPreviews: List<PreviewEntry> = listOf(
     },
     PreviewEntry(name = "payment-expense-detail-edit", fullScreen = true) {
         ExpenseDetailScreen(state = PaymentSamples.expenseDetailEdit, onEvent = {})
+    },
+    // v0.3.3 103: editing a Card bill payment, chips on one line, no Count it in.
+    PreviewEntry(name = "payment-expense-detail-edit-card-bill", fullScreen = true) {
+        ExpenseDetailScreen(state = PaymentSamples.expenseDetailEditCardBill, onEvent = {})
     },
     PreviewEntry(name = "payment-add-expense", fullScreen = true) {
         AddExpenseScreen(state = PaymentSamples.addExpense, onEvent = {}, focusAmount = false)

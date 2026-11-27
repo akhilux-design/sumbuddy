@@ -131,7 +131,8 @@ class AddToExpensesViewModel(
         expenses.add(
             id = expenseId,
             category = expense.category,
-            scope = choices.scope ?: expense.scope,
+            // Count it in is not offered for a card bill payment: it is added Just me, and so is its rule.
+            scope = countedScope(expense.category, choices.scope ?: expense.scope),
             note = (choices.note ?: expense.note)?.trim()?.ifEmpty { null },
             // The rule is kept for the payee the screen shows: the name, else the UPI ID of a payee known only by it.
             alwaysThisCategory = choices.alwaysThisCategory && (payee ?: expense.counterpartyVpa) != null,

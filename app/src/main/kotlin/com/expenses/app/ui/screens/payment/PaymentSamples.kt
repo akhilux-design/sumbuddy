@@ -49,11 +49,15 @@ object PaymentSamples {
         custom = SampleOwnCategories,
     )
 
-    /** v0.3.3 101 "Choose category (split expense)": Card bill left out, the person's own still offered. */
+    /**
+     * v0.3.3 101 "Choose category (split expense)": Card bill left out, the person's own still offered, with the line
+     * that the others in the split see Other for them.
+     */
     val chooseCategorySplit: ChooseCategoryUiState = ChooseCategoryUiState(
         current = CategoryChoice(Category.FOOD),
         choices = Category.entries.filter { it.countsAsSpending },
-        custom = listOf(SamplePets),
+        custom = SampleOwnCategories,
+        split = true,
     )
 
     /** Design 07 "Expense added": ₹450 at Swiggy, November at ₹18,690. */
@@ -208,6 +212,20 @@ object PaymentSamples {
         cardBill = PaysCardBill.NotMatched,
     )
 
+    /**
+     * v0.3.3 102 "Add to expenses (Card bill payment)": ₹24,300 from HDFC Bank ••4521 to the HDFC Millennia card; Card
+     * bill, Food and More on one line, no Count it in and no Split it instead, and the button says "Add".
+     */
+    val addToExpensesCardBill: AddToExpensesUiState = (addToExpenses as AddToExpensesUiState.Form).copy(
+        amountMinor = 2_430_000,
+        time = PaymentTime(at = LocalDateTime.of(2026, 11, 18, 10, 5), today = LocalDate.of(2026, 11, 27)),
+        account = PaymentAccount(name = "HDFC Bank", type = AccountType.BANK_ACCOUNT, last4 = "4521", upiId = null),
+        paidWith = PaidWith.BANK_TRANSFER,
+        payee = "HDFC Millennia ••2217",
+        category = Category.CARD_BILL,
+        note = "",
+    )
+
     /** v0.3.3 20 "Choose category": the nine built-in categories, Card bill chosen. */
     val chooseCategoryCardBill: ChooseCategoryUiState = ChooseCategoryUiState(current = CategoryChoice(Category.CARD_BILL))
 
@@ -224,6 +242,22 @@ object PaymentSamples {
             saving = false,
         ),
         confirmingDelete = false,
+    )
+
+    /**
+     * v0.3.3 103 "Expense detail (edit, Card bill)": the payment of 18 editing, Card bill, Food and More on one line and no
+     * Count it in.
+     */
+    val expenseDetailEditCardBill: ExpenseDetailUiState = (expenseDetailCardBill as ExpenseDetailUiState.Shown).copy(
+        edit = ExpenseEdit(
+            amountText = null,
+            amountError = false,
+            payee = "HDFC Millennia ••2217",
+            note = "",
+            scope = ExpenseScope.ME,
+            category = Category.CARD_BILL,
+            saving = false,
+        ),
     )
 
     /** Add expense with "Split this" off (not designed): ₹600 for dinner, paid in cash today. */

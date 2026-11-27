@@ -21,6 +21,7 @@ import com.expenses.app.data.model.ExpenseSource
 import com.expenses.app.data.repository.ExpenseRepository
 import com.expenses.app.ui.components.SectionLabel
 import com.expenses.app.ui.components.SettingRow
+import com.expenses.app.ui.components.core.AppText
 import com.expenses.app.ui.icons.AppIcon
 import com.expenses.app.ui.icons.LineIcon
 import com.expenses.app.ui.screens.category.NewCategoryRow
@@ -46,6 +47,8 @@ import kotlinx.coroutines.launch
  * @param choices the built-in rows, in order: every category, or for a split (a group expense) every one but Card
  * bill, since a card bill payment is never split ([Category.forGroups]).
  * @param custom the person's own categories, oldest first, listed under YOUR OWN before "New category".
+ * @param split true for a split (a group expense): the person's own category stays on their own row while the others
+ * in the split see Other, so a line under YOUR OWN says so.
  */
 data class ChooseCategoryUiState(
     val current: CategoryChoice? = null,
@@ -53,6 +56,7 @@ data class ChooseCategoryUiState(
     val chosen: CategoryChoice? = null,
     val choices: List<Category> = Category.entries,
     val custom: List<CustomCategory> = emptyList(),
+    val split: Boolean = false,
 )
 
 /** Everything the person can do on Choose category. */
@@ -102,6 +106,7 @@ class ChooseCategoryViewModel(
                 chosen = chosen,
                 choices = if (split) Category.entries.filter { it.countsAsSpending } else Category.entries,
                 custom = custom,
+                split = split,
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), ChooseCategoryUiState())
 
@@ -123,8 +128,9 @@ class ChooseCategoryViewModel(
 
 /**
  * Choose category (design 02-everyday/06-choose-category, v0.3.3 20 and 21): every built-in category as a row with
- * its examples, then YOUR OWN: the person's own categories (name only) and "New category". The current one has a tick
- * at the end, so it does not show by colour alone. A row shows the flat pressed overlay while pressed, and choosing
+ * its examples, then YOUR OWN: the person's own categories (name only) and "New category". For a split (101) Card bill
+ * is left out, and a line under YOUR OWN says that the others in the split see Other for these. The current one has a
+ * tick at the end, so it does not show by colour alone. A row shows the flat pressed overlay while pressed, and choosing
  * another category plays `haptic/selection`.
  *
  * @param state what to show; see [ChooseCategoryUiState].
@@ -161,6 +167,15 @@ fun ChooseCategoryScreen(
                 }
             }
             SectionLabel(text = stringResource(R.string.category_your_own))
+            // The person's own category stays on their row of a split; the group expense says Other.
+            if (state.split) {
+                AppText(
+                    text = stringResource(R.string.category_your_own_split_note),
+                    style = AppTheme.type.caption,
+                    modifier = Modifier.fillMaxWidth(),
+                    color = AppTheme.colors.textSecondary,
+                )
+            }
             Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.s8)) {
                 state.custom.forEach { custom ->
                     ChoiceRow(

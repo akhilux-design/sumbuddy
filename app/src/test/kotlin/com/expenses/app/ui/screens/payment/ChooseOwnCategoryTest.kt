@@ -24,6 +24,8 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -78,6 +80,25 @@ class ChooseOwnCategoryTest {
         assertEquals(CategoryChoice.custom(pets.id), vm.state.first { it.done }.chosen)
         assertEquals(CategoryChoice.custom(pets.id), env.expenses.get(id)!!.categoryChoice)
         assertEquals(CategoryChoice.custom(pets.id), vm.state.first { it.current?.isCustom == true }.current)
+    }
+
+    @Test fun aSplitLeavesOutCardBillAndSaysWhoSeesYourOwn() = runTest {
+        val pets = own("Pets")
+        val split = env.expenses.insert(
+            Expense(
+                amountMinor = 54_000, direction = Direction.DEBIT, counterparty = "Supertails", category = Category.FOOD,
+                occurredAt = nov(10), source = ExpenseSource.GROUP, status = ExpenseStatus.ADDED,
+            ),
+        )
+        val state = choose(split).state.first { it.current != null && it.custom.isNotEmpty() }
+        assertTrue(state.split)
+        assertFalse(Category.CARD_BILL in state.choices)
+        // Your own are still offered (app follow-up 6): your row keeps one, the others in the split see Other.
+        assertEquals(listOf(pets), state.custom)
+
+        val own = choose(waiting()).state.first { it.current != null && it.custom.isNotEmpty() }
+        assertFalse(own.split)
+        assertTrue(Category.CARD_BILL in own.choices)
     }
 
     @Test fun aDraftIsHandedBackNotStored() = runTest {
