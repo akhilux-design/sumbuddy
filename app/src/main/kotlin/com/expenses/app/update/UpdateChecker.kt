@@ -1,6 +1,7 @@
 package com.expenses.app.update
 
 import java.time.Clock
+import java.time.Instant
 
 /** What a check found. */
 sealed interface CheckResult {
@@ -52,15 +53,19 @@ class UpdateChecker(
     /** "Check for updates" as it is now: the person's choice, else the installer's default. */
     suspend fun checksOn(): Boolean = effectiveChecksOn(store.read(), app())
 
-    /** The daily check: runs only when it is on and due. */
+    /**
+     * The daily check: runs only when it is on and due. Whether it is due and the note of the try are one step
+     * ([UpdateStore.claimTry]), so two checks that start together (the periodic job and the start job) ask GitHub once.
+     */
     suspend fun checkIfDue(): CheckResult {
         if (!config.enabled) return CheckResult.Skipped
-        val prefs = store.read()
         val installed = app()
-        if (!effectiveChecksOn(prefs, installed)) return CheckResult.Skipped
-        if (!UpdateRules.isCheckDue(prefs.lastTryAt, clock.instant())) return CheckResult.Skipped
-        val result = check(installed)
-        if (result is CheckResult.Available && result.release.versionCode > prefs.notifiedCode) {
+        if (!effectiveChecksOn(store.read(), installed)) return CheckResult.Skipped
+        val now = clock.instant()
+        if (!store.claimTry(now)) return CheckResult.Skipped
+        val result = check(installed, now)
+        // Read after the answer: a check that ended meanwhile may have announced this version already.
+        if (result is CheckResult.Available && result.release.versionCode > store.read().notifiedCode) {
             announcer.announce(result.release)
             store.setNotified(result.release.versionCode)
         }
@@ -70,14 +75,15 @@ class UpdateChecker(
     /** "Check now": runs at once. A release found here is not announced later, the person has seen it. */
     suspend fun checkNow(): CheckResult {
         if (!config.enabled) return CheckResult.Skipped
-        val result = check(app())
+        val now = clock.instant()
+        store.setTried(now)
+        val result = check(app(), now)
         if (result is CheckResult.Available) store.setNotified(result.release.versionCode)
         return result
     }
 
-    private suspend fun check(installed: InstalledApp): CheckResult {
-        val now = clock.instant()
-        store.setTried(now)
+    /** Asks for `latest.json` and keeps what came back; the try at [now] is already noted. */
+    private suspend fun check(installed: InstalledApp, now: Instant): CheckResult {
         return when (val latest = source.latest()) {
             Fetched.Offline -> CheckResult.Offline
             Fetched.Failed -> CheckResult.Failed

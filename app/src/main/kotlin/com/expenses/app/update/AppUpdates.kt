@@ -2,6 +2,7 @@ package com.expenses.app.update
 
 import android.content.Context
 import android.content.Intent
+import android.os.SystemClock
 import androidx.work.Constraints
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
@@ -116,7 +117,7 @@ interface UpdateActions {
  *   either asks GitHub. A new version is announced once.
  * - Nothing downloads until the person taps "Download and install". The download ([UpdateDownloader]) runs in an
  *   expedited job, so it carries on when the screen closes; a quiet notification shows its bar while App update is
- *   not open, and "ready to install" when it ends there.
+ *   not open (moved at most once a second, [DownloadNoticePacer]), and "ready to install" when it ends there.
  * - [install] writes the APK into a `PackageInstaller` session; [UpdateInstallReceiver] gets Android's answer. Android
  *   asks the person in its own dialog, started from App update while it is open ([confirmations]), else by tapping
  *   the "ready to install" notification.
@@ -165,6 +166,7 @@ class AppUpdates(
     private val installFailed = MutableStateFlow(false)
     private val screens = MutableStateFlow(0)
     private val confirm = MutableStateFlow<Intent?>(null)
+    private val pacer = DownloadNoticePacer()
 
     /** Android's install dialog, waiting to be started by App update while it is open; [confirmStarted] clears it. */
     val confirmations: StateFlow<Intent?> = confirm.asStateFlow()
@@ -265,6 +267,7 @@ class AppUpdates(
             return
         }
         download.value = DownloadState.Running(0, 0)
+        pacer.reset()
         val request = OneTimeWorkRequestBuilder<UpdateDownloadWorker>()
             .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
             .build()
@@ -312,16 +315,20 @@ class AppUpdates(
         confirm.value = null
     }
 
-    /** The download worker's progress: the bar in the app and, while App update is closed, in the notification. */
+    /**
+     * The download worker's progress: the bar in the app at every step and, while App update is closed, in the
+     * notification at most once a second ([pacer]), so Android never drops the posts that follow.
+     */
     internal fun onDownloadProgress(release: ReleaseInfo, done: Long, total: Long, cancel: android.app.PendingIntent?) {
         download.value = DownloadState.Running(done, total)
-        if (screens.value == 0) {
+        if (screens.value == 0 && pacer.allow(SystemClock.elapsedRealtime(), done, total)) {
             UpdateNotifications.postDownloading(context, UpdateNotifications.downloading(context, release, done, total, cancel))
         }
     }
 
     /** The download worker ended with [outcome]. */
     internal fun onDownloadEnded(outcome: DownloadOutcome) {
+        pacer.reset()
         when (outcome) {
             is DownloadOutcome.Ready -> {
                 download.value = DownloadState.Idle
@@ -336,6 +343,7 @@ class AppUpdates(
 
     /** The download worker was stopped (Cancel, or the switch turned off). */
     internal fun onDownloadStopped() {
+        pacer.reset()
         if (download.value is DownloadState.Running) download.value = DownloadState.Idle
         UpdateNotifications.cancel(context)
     }

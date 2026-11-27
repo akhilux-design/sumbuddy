@@ -62,6 +62,20 @@ class UpdateStore(private val store: DataStore<Preferences>) {
         store.edit { it[LAST_TRY_AT] = at.toEpochMilli() }
     }
 
+    /**
+     * The daily check's claim on a try at [at]: when it is due ([UpdateRules.isCheckDue] from the last try) the try is
+     * noted and true comes back, otherwise nothing changes and false comes back. One edit does both, and edits run one
+     * after another, so of two checks started together (the periodic job and the start job) only one may ask.
+     */
+    suspend fun claimTry(at: Instant): Boolean {
+        var claimed = false
+        store.edit {
+            claimed = UpdateRules.isCheckDue(it[LAST_TRY_AT]?.let(Instant::ofEpochMilli), at)
+            if (claimed) it[LAST_TRY_AT] = at.toEpochMilli()
+        }
+        return claimed
+    }
+
     /** Notes that a check got an answer at [at] and keeps the newer [release] it found, or none. */
     suspend fun setChecked(at: Instant, release: ReleaseInfo?) {
         store.edit {

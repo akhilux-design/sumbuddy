@@ -8,7 +8,9 @@ import java.time.Clock
 import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.async
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -28,17 +30,19 @@ private class HandClock(var now: Instant) : Clock() {
     override fun instant(): Instant = now
 }
 
-/** A source that answers what the test sets and counts what it was asked. */
+/** A source that answers what the test sets and counts what it was asked; with a [gate], answers once it opens. */
 private class FakeSource(
     var latest: Fetched<ReleaseInfo> = Fetched.Failed,
     var sums: Fetched<String> = Fetched.Failed,
     var apk: ByteArray? = null,
+    val gate: CompletableDeferred<Unit>? = null,
 ) : UpdateSource {
     var latestAsked = 0
     var downloads = 0
 
     override suspend fun latest(): Fetched<ReleaseInfo> {
         latestAsked++
+        gate?.await()
         return latest
     }
 
@@ -130,6 +134,25 @@ class UpdateCheckerTest {
         source.latest = Fetched.Ok(release)
         assertEquals(CheckResult.Available(release), checker.checkNow())
         assertEquals(3, source.latestAsked)
+    }
+
+    @Test fun twoChecksStartedTogetherAskOnce() = runTest {
+        // The periodic job and the start job, queued together after onboarding, run side by side.
+        val store = backgroundScope.store()
+        val gate = CompletableDeferred<Unit>()
+        val source = FakeSource(latest = Fetched.Ok(release), gate = gate)
+        val first = checker(store, source)
+        val second = checker(store, source)
+
+        val runs = listOf(async { first.checkIfDue() }, async { second.checkIfDue() })
+        testScheduler.advanceUntilIdle()
+        gate.complete(Unit)
+        val results = runs.map { it.await() }
+
+        assertEquals(1, source.latestAsked)
+        assertEquals(setOf(CheckResult.Available(release), CheckResult.Skipped), results.toSet())
+        assertEquals(listOf(release), announced)
+        assertEquals(clock.now, store.read().lastTryAt)
     }
 
     @Test fun failuresAreSilentAndKeepWhatWasFound() = runTest {

@@ -20,7 +20,10 @@ import com.expenses.app.ui.theme.appLook
  * The "App updates" notifications (v0.3.3 54 to 56): "SumBuddy 0.3.4 is ready" with Update (once per version),
  * "Downloading SumBuddy 0.3.4" with the bar, "2.6 of 4.2 MB · 62%" and Cancel, and "SumBuddy 0.3.4 is ready to install"
  * when the download ends while App update is not open. Each opens App update; "ready to install" opens it and asks
- * Android to install at once. All three share one id, so a newer one replaces the one before.
+ * Android to install at once. "is ready" and "Downloading" share one key, so the newer replaces the one before; "ready
+ * to install" has its own tag and is posted only after the other is cancelled, so Android treats it as a new notification:
+ * it never drops a new one, while it drops updates of an existing one posted more than about five times a second (the
+ * download's bar moves often, see [DownloadNoticePacer]).
  */
 object UpdateNotifications {
     /** The id of the "App updates" channel. */
@@ -29,7 +32,12 @@ object UpdateNotifications {
     /** The one notification id of the channel. */
     const val NOTIFICATION_ID: Int = 0x55_50_44
 
-    private const val TAG = "app_update"
+    /** The tag of "SumBuddy 0.3.4 is ready" (a new version) and "Downloading". */
+    const val TAG: String = "app_update"
+
+    /** The tag of "ready to install". */
+    const val READY_TAG: String = "app_update_ready"
+
     private const val REQUEST_OPEN = 0
     private const val REQUEST_INSTALL = 1
     private const val NO_ICON = 0
@@ -50,6 +58,7 @@ object UpdateNotifications {
         val open = open(context, install = false)
         post(
             context,
+            TAG,
             builder(context)
                 .setContentTitle(context.getString(R.string.update_notify_available_title, appName(context), release.versionName))
                 .setContentText(context.getString(R.string.update_notify_available_text))
@@ -81,12 +90,17 @@ object UpdateNotifications {
     }
 
     /** Shows (or moves) the download's bar. */
-    fun postDownloading(context: Context, notification: Notification) = post(context, notification)
+    fun postDownloading(context: Context, notification: Notification) = post(context, TAG, notification)
 
-    /** "SumBuddy 0.3.4 is ready to install" / "Tap to install. Android asks you first." */
+    /**
+     * "SumBuddy 0.3.4 is ready to install" / "Tap to install. Android asks you first." The download's bar is cancelled
+     * first and this one has its own tag, so it is a new notification that Android always shows, never an update of the
+     * bar that it could drop.
+     */
     fun postReady(context: Context, release: ReleaseInfo) {
         post(
             context,
+            READY_TAG,
             builder(context)
                 .setContentTitle(context.getString(R.string.update_notify_ready_title, appName(context), release.versionName))
                 .setContentText(context.getString(R.string.update_notify_ready_text))
@@ -98,7 +112,9 @@ object UpdateNotifications {
 
     /** Removes whichever update notification shows. */
     fun cancel(context: Context) {
-        NotificationManagerCompat.from(context).cancel(TAG, NOTIFICATION_ID)
+        val manager = NotificationManagerCompat.from(context)
+        manager.cancel(TAG, NOTIFICATION_ID)
+        manager.cancel(READY_TAG, NOTIFICATION_ID)
     }
 
     /** Creates the "App updates" channel; safe to call again. */
@@ -129,10 +145,13 @@ object UpdateNotifications {
             .setShowWhen(true)
     }
 
-    private fun post(context: Context, notification: Notification) {
+    /** Posts [notification] under [tag], after taking away the one under the other tag: one update notification shows. */
+    private fun post(context: Context, tag: String, notification: Notification) {
+        val manager = NotificationManagerCompat.from(context)
+        manager.cancel(if (tag == TAG) READY_TAG else TAG, NOTIFICATION_ID)
         if (!enabled(context)) return
         try {
-            NotificationManagerCompat.from(context).notify(TAG, NOTIFICATION_ID, notification)
+            manager.notify(tag, NOTIFICATION_ID, notification)
         } catch (_: SecurityException) {
             // Notifications were turned off between the check and the post: the banner on You still says it.
         }
