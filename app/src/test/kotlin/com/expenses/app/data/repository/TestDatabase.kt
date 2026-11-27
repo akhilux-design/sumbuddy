@@ -26,6 +26,11 @@ class TestDatabase(val clock: Clock = TestClock) {
     /** Expenses. */
     val expenses = ExpenseRepository(db.expenseDao(), db.categoryRuleDao(), transactions, clock)
 
+    /** The person's own categories; the built-in names are the English ones. */
+    val customCategories = CustomCategoryRepository(db.customCategoryDao(), db.categoryRuleDao(), transactions) {
+        BuiltInNames
+    }
+
     /** Accounts. */
     val accounts = AccountRepository(db.accountDao(), transactions, clock)
 
@@ -41,6 +46,10 @@ class TestDatabase(val clock: Clock = TestClock) {
     /** Closes the database. */
     fun close() = db.close()
 }
+
+/** The built-in categories' names in English, as `strings_category.xml` has them. */
+val BuiltInNames: List<String> =
+    listOf("Food", "Groceries", "Travel", "Rent and bills", "Shopping", "Fun", "Medical", "Card bill", "Other")
 
 /** The instant of [day] of November 2026 at [hour]:[minute] in India. */
 fun nov(day: Int, hour: Int = 12, minute: Int = 0): Instant =

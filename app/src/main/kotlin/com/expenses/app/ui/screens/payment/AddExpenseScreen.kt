@@ -164,9 +164,10 @@ fun AddExpenseScreen(
         )
         // Not designed: below what the design draws, the category, the day and who it counts for.
         CategoryPicker(
-            selected = state.category,
-            onSelect = { onEvent(AddExpenseEvent.CategoryChosen(it)) },
+            selected = state.choice,
+            onSelect = { onEvent(AddExpenseEvent.CategoryChosen(it.category, it.customId)) },
             onMore = null,
+            customCategories = state.customCategories,
         )
         SectionLabel(text = stringResource(R.string.payment_manual_date))
         SettingRow(

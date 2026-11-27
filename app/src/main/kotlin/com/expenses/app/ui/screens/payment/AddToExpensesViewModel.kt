@@ -86,6 +86,7 @@ class AddToExpensesViewModel(
                 paidWith = expense.paidWith,
                 payee = edits.payee ?: expense.payee.orEmpty(),
                 category = expense.category,
+                custom = row.customCategory,
                 scope = edits.scope ?: expense.scope,
                 note = edits.note ?: expense.note.orEmpty(),
                 alwaysThisCategory = edits.alwaysThisCategory,
@@ -100,7 +101,7 @@ class AddToExpensesViewModel(
         when (event) {
             is AddToExpensesEvent.PayeeChanged -> edits.update { it.copy(payee = event.text) }
             is AddToExpensesEvent.CategoryChosen -> viewModelScope.launch {
-                writes.withLock { expenses.setCategory(expenseId, event.category) }
+                writes.withLock { expenses.setCategory(expenseId, event.category, event.customId) }
             }
             is AddToExpensesEvent.ScopeChosen -> edits.update { it.copy(scope = event.scope) }
             is AddToExpensesEvent.NoteChanged -> edits.update { it.copy(note = event.text) }
@@ -134,6 +135,7 @@ class AddToExpensesViewModel(
             note = (choices.note ?: expense.note)?.trim()?.ifEmpty { null },
             // The rule is kept for the payee the screen shows: the name, else the UPI ID of a payee known only by it.
             alwaysThisCategory = choices.alwaysThisCategory && (payee ?: expense.counterpartyVpa) != null,
+            customCategoryId = expense.customCategoryId,
         )
         edits.update { it.copy(saving = false, added = true) }
     }

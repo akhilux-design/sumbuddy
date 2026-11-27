@@ -313,20 +313,22 @@ class FamilyLinker(
         expenses.findByFamilyExpense(groupExpenseId)?.let { expenses.update(it.copy(familyExpenseId = null, scope = ExpenseScope.ME)) }
     }
 
-    /** A linked row follows the person's own family expense [stored] (changed on another phone of theirs). */
+    /**
+     * A linked row follows the person's own family expense [stored] (changed on another phone of theirs). The family
+     * expense holds a built-in category only: a row in one of the person's own keeps it while the family expense says
+     * its fallback, Other, and takes the built-in one when it says another ([Expense.withCategory]).
+     */
     private suspend fun follow(row: Expense, stored: GroupExpenseEntity) {
         val next = when (row.source) {
-            ExpenseSource.SMS -> row.copy(category = stored.category)
-            ExpenseSource.MANUAL -> row.copy(
+            ExpenseSource.SMS -> row.withCategory(stored.category)
+            ExpenseSource.MANUAL -> row.withCategory(stored.category).copy(
                 counterparty = if (descriptionOf(row) == stored.description) row.counterparty else stored.description,
-                category = stored.category,
                 amountMinor = stored.amountMinor,
                 myShareMinor = stored.amountMinor,
                 occurredAt = if (dateOf(row) == stored.occurredOn) row.occurredAt else stored.occurredOn.atStartOfDay(zone).toInstant(),
             )
-            ExpenseSource.GROUP -> row.copy(
+            ExpenseSource.GROUP -> row.withCategory(stored.category).copy(
                 counterparty = stored.description,
-                category = stored.category,
                 amountMinor = stored.amountMinor,
                 myShareMinor = stored.amountMinor,
                 occurredAt = if (dateOf(row) == stored.occurredOn) row.occurredAt else stored.occurredOn.atStartOfDay(zone).toInstant(),

@@ -1,5 +1,6 @@
 package com.expenses.app.data.db
 
+import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
@@ -8,6 +9,7 @@ import androidx.room.Transaction
 import androidx.room.Update
 import androidx.room.Upsert
 import com.expenses.app.data.category.Category
+import com.expenses.app.data.category.CustomCategory
 import com.expenses.app.data.model.Account
 import com.expenses.app.data.model.AccountType
 import com.expenses.app.data.model.CardBill
@@ -126,23 +128,36 @@ interface ExpenseDao {
     @Query("UPDATE expenses SET status = 'IGNORED', originalMessage = NULL WHERE id = :id")
     suspend fun ignore(id: Long)
 
-    /** Sets the category of one expense. */
-    @Query("UPDATE expenses SET category = :category WHERE id = :id")
-    suspend fun setCategory(id: Long, category: Category)
+    /**
+     * Sets the category of one expense: a built-in [category], or the person's own [customCategoryId] with the fallback
+     * [Category.OTHER].
+     */
+    @Query("UPDATE expenses SET category = :category, customCategoryId = :customCategoryId WHERE id = :id")
+    suspend fun setCategory(id: Long, category: Category, customCategoryId: Long?)
 
     /** Adds an expense: sets its status to ADDED with the person's choices. */
-    @Query("UPDATE expenses SET status = 'ADDED', category = :category, scope = :scope, note = :note WHERE id = :id")
-    suspend fun add(id: Long, category: Category, scope: ExpenseScope, note: String?)
+    @Query(
+        "UPDATE expenses SET status = 'ADDED', category = :category, customCategoryId = :customCategoryId, " +
+            "scope = :scope, note = :note WHERE id = :id",
+    )
+    suspend fun add(id: Long, category: Category, customCategoryId: Long?, scope: ExpenseScope, note: String?)
 
     /**
      * Edits a payment that still waits for a decision (a DETECTED debit), leaving its status alone. Returns 1 when it
      * was edited, 0 when it no longer waits.
      */
     @Query(
-        "UPDATE expenses SET counterparty = :counterparty, category = :category, scope = :scope, note = :note " +
-            "WHERE id = :id AND status = 'DETECTED' AND direction = 'DEBIT'",
+        "UPDATE expenses SET counterparty = :counterparty, category = :category, customCategoryId = :customCategoryId, " +
+            "scope = :scope, note = :note WHERE id = :id AND status = 'DETECTED' AND direction = 'DEBIT'",
     )
-    suspend fun editWaiting(id: Long, counterparty: String?, category: Category, scope: ExpenseScope, note: String?): Int
+    suspend fun editWaiting(
+        id: Long,
+        counterparty: String?,
+        category: Category,
+        customCategoryId: Long?,
+        scope: ExpenseScope,
+        note: String?,
+    ): Int
 
     /**
      * The person's share of ADDED debits in [currency] between [from] (included) and [to] (excluded), leaving out card
@@ -218,21 +233,26 @@ interface ExpenseDao {
 
     /**
      * Per category, the count and the person's share of ADDED debits in [currency] between [from] and [to], leaving out
-     * card bill payments ([observeNotCountedTotals]).
+     * card bill payments ([observeNotCountedTotals]). Each of the person's own categories is a total of its own, with
+     * its name and icon (an id whose category is gone counts as Other).
      */
     @Query(
-        "SELECT category, COUNT(*) AS count, SUM(myShareMinor) AS totalMinor FROM expenses " +
-            "WHERE status = 'ADDED' AND direction = 'DEBIT' AND category != 'CARD_BILL' AND currency = :currency " +
-            "AND occurredAt >= :from AND occurredAt < :to GROUP BY category ORDER BY totalMinor DESC, category",
+        "SELECT e.category AS category, COUNT(*) AS count, SUM(e.myShareMinor) AS totalMinor, c.id AS custom_id, " +
+            "c.name AS custom_name, c.icon AS custom_icon FROM expenses e " +
+            "LEFT JOIN custom_categories c ON c.id = e.customCategoryId " +
+            "WHERE e.status = 'ADDED' AND e.direction = 'DEBIT' AND e.category != 'CARD_BILL' " +
+            "AND e.currency = :currency AND e.occurredAt >= :from AND e.occurredAt < :to " +
+            "GROUP BY e.category, c.id ORDER BY totalMinor DESC, e.category, c.id",
     )
     fun observeCategoryTotals(from: Instant, to: Instant, currency: String): Flow<List<CategoryTotal>>
 
     /**
      * Like [observeCategoryTotals] for the categories that are not spending (card bill payments): listed under "Not
-     * counted in spending" on Month view (v0.3.3 31).
+     * counted in spending" on Month view (v0.3.3 31). A card bill payment is never in one of the person's own.
      */
     @Query(
-        "SELECT category, COUNT(*) AS count, SUM(myShareMinor) AS totalMinor FROM expenses " +
+        "SELECT category, COUNT(*) AS count, SUM(myShareMinor) AS totalMinor, NULL AS custom_id, NULL AS custom_name, " +
+            "NULL AS custom_icon FROM expenses " +
             "WHERE status = 'ADDED' AND direction = 'DEBIT' AND category = 'CARD_BILL' AND currency = :currency " +
             "AND occurredAt >= :from AND occurredAt < :to GROUP BY category ORDER BY totalMinor DESC, category",
     )
@@ -478,4 +498,75 @@ interface CategoryRuleDao {
     /** The rule for this merchant key, or null. */
     @Query("SELECT * FROM category_rules WHERE merchantKey = :merchantKey")
     suspend fun get(merchantKey: String): CategoryRule?
+
+    /** Ends every rule that gives the person's own category [customCategoryId]. */
+    @Query("DELETE FROM category_rules WHERE customCategoryId = :customCategoryId")
+    suspend fun deleteForCustom(customCategoryId: Long)
 }
+
+/**
+ * Database access for the person's own categories ([CustomCategory]) and the expenses in them. Use
+ * [com.expenses.app.data.repository.CustomCategoryRepository] instead.
+ */
+@Dao
+interface CustomCategoryDao {
+    /** Every category of the person's own, oldest first; emits again on every change. */
+    @Query("SELECT * FROM custom_categories ORDER BY id")
+    fun observeAll(): Flow<List<CustomCategory>>
+
+    /** Every category of the person's own, oldest first. */
+    @Query("SELECT * FROM custom_categories ORDER BY id")
+    suspend fun all(): List<CustomCategory>
+
+    /** The category with this id, or null. */
+    @Query("SELECT * FROM custom_categories WHERE id = :id")
+    suspend fun get(id: Long): CustomCategory?
+
+    /** The category with this id, or null once it is deleted; emits again on every change. */
+    @Query("SELECT * FROM custom_categories WHERE id = :id")
+    fun observe(id: Long): Flow<CustomCategory?>
+
+    /** Stores a new category and returns its id. */
+    @Insert
+    suspend fun insert(category: CustomCategory): Long
+
+    /** Changes a category's name and icon. */
+    @Update
+    suspend fun update(category: CustomCategory)
+
+    /** Deletes the category with this id. */
+    @Query("DELETE FROM custom_categories WHERE id = :id")
+    suspend fun delete(id: Long)
+
+    /**
+     * Per category of the person's own, how many expenses are in it (added or waiting; ignored payments are not
+     * expenses), as (category id, count). Categories with none are left out. Emits again on every change.
+     */
+    @Query(
+        "SELECT customCategoryId AS id, COUNT(*) AS count FROM expenses " +
+            "WHERE customCategoryId IS NOT NULL AND status != 'IGNORED' GROUP BY customCategoryId",
+    )
+    fun observeExpenseCounts(): Flow<List<CustomCategoryCount>>
+
+    /** How many expenses are in [id] (added or waiting), as [observeExpenseCounts] counts them. */
+    @Query("SELECT COUNT(*) FROM expenses WHERE customCategoryId = :id AND status != 'IGNORED'")
+    suspend fun expenseCount(id: Long): Int
+
+    /**
+     * Moves every row in [id] to its fallback (Other, which `expenses.category` already holds): the own category is
+     * taken off them, ignored ones too.
+     */
+    @Query("UPDATE expenses SET customCategoryId = NULL WHERE customCategoryId = :id")
+    suspend fun clearFromExpenses(id: Long)
+}
+
+/**
+ * How many expenses one category of the person's own has ([CustomCategoryDao.observeExpenseCounts]).
+ *
+ * @param id the category.
+ * @param count its expenses.
+ */
+data class CustomCategoryCount(
+    @ColumnInfo(name = "id") val id: Long,
+    @ColumnInfo(name = "count") val count: Int,
+)

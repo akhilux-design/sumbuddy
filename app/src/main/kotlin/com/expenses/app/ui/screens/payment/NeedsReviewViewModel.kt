@@ -248,12 +248,14 @@ class NeedsReviewViewModel(
                 return@launch
             }
             val payee = form.payee.trim().ifEmpty { null }
-            val category = expenses.guessCategory(payee)
+            // The person's "always this category" may give one of their own categories (Other, with its id).
+            val category = expenses.guessChoice(payee)
             val expense = Expense(
                 amountMinor = amount,
                 direction = direction,
                 counterparty = payee,
-                category = category,
+                category = category.category,
+                customCategoryId = category.customId,
                 occurredAt = item.receivedAt,
                 source = ExpenseSource.SMS,
                 status = ExpenseStatus.ADDED,

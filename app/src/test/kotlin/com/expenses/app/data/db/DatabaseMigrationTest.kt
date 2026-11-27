@@ -4,6 +4,7 @@ import android.database.sqlite.SQLiteConstraintException
 import android.database.sqlite.SQLiteDatabase
 import androidx.room.Room
 import com.expenses.app.data.category.Category
+import com.expenses.app.data.category.CustomCategory
 import com.expenses.app.data.model.CategoryRule
 import com.expenses.app.data.model.ExpenseScope
 import com.expenses.app.data.model.ExpenseSource
@@ -33,9 +34,9 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 
 /**
- * Test installs have version 1 to 7 databases: the moves to version 2 (splitting), 3 (undo a join, owner label,
- * refused changes), 4 (link priors), 5 (Splitwise imports), 6 (Family), 7 (card bill reminders) and 8 (card bills
- * marked as paid) must keep every row as it was.
+ * Test installs have version 1 to 8 databases: the moves to version 2 (splitting), 3 (undo a join, owner label,
+ * refused changes), 4 (link priors), 5 (Splitwise imports), 6 (Family), 7 (card bill reminders), 8 (card bills
+ * marked as paid) and 9 (categories of the person's own) must keep every row as it was.
  *
  * The version 1 database is built from its exported schema (app/schemas, exactly what Room made for version 1), then
  * opened by the app's [AppDatabase]: Room runs the migrations and then checks every table, column, index and foreign
@@ -333,6 +334,37 @@ class DatabaseMigrationTest {
             val changed = db.expenseDao().get(7)!!
             assertEquals("4521", changed.paysCardLast4)
             assertEquals(true, changed.billMatchUndone)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test fun version8RowsStayInVersion9InTheirBuiltInCategories() = runTest {
+        createFromSchema(8) {
+            version1Rows()
+            execSQL("UPDATE card_bills SET markedPaidOn = 20410 WHERE id = 3")
+            execSQL("UPDATE expenses SET paysCardLast4 = '4521', billMatchUndone = 1 WHERE id = 7")
+            execSQL("UPDATE category_rules SET scope = 'FAMILY' WHERE merchantKey = 'swiggy'")
+        }
+        val db = open()
+        try {
+            val expense = db.expenseDao().get(7)!!
+            assertEquals(Category.FOOD, expense.category)
+            assertNull(expense.customCategoryId)
+            assertEquals("4521", expense.paysCardLast4)
+            assertEquals(true, expense.billMatchUndone)
+            assertEquals("team lunch", expense.note)
+            assertEquals(LocalDate.ofEpochDay(20_410), db.cardBillDao().get(3)!!.markedPaidOn)
+            assertEquals(CategoryRule("swiggy", Category.FOOD, ExpenseScope.FAMILY), db.categoryRuleDao().get("swiggy"))
+            assertEquals(0, db.customCategoryDao().all().size)
+
+            // The new table and columns take the person's own category, on rows and on rules.
+            val pets = db.customCategoryDao().insert(CustomCategory(name = "Pets", icon = "heart"))
+            db.expenseDao().setCategory(7, Category.OTHER, pets)
+            db.categoryRuleDao().upsert(CategoryRule("supertails", Category.OTHER, null, pets))
+            assertEquals(pets, db.expenseDao().get(7)!!.customCategoryId)
+            assertEquals(pets, db.categoryRuleDao().get("supertails")!!.customCategoryId)
+            assertEquals(1, db.customCategoryDao().expenseCount(pets))
         } finally {
             db.close()
         }

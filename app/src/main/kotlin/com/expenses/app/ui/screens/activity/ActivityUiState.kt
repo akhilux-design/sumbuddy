@@ -121,6 +121,8 @@ sealed interface ActivityItemId {
  * @param amountPaise the amount that counts for the user, in paise: their own share for a split. Null when the
  * amount could not be read.
  * @param detail what sort of payment it is and the facts the row shows about it; see [ActivityItemDetail].
+ * @param categoryName the name of the person's own category the payment is in ("Pets"), shown in place of the
+ * detail's built-in category (Other); null for a built-in one.
  */
 @Immutable
 data class ActivityItem(
@@ -129,6 +131,7 @@ data class ActivityItem(
     val icon: AppIcon,
     val amountPaise: Long?,
     val detail: ActivityItemDetail,
+    val categoryName: String? = null,
 )
 
 /** How a payment was made, as the second line of a row names it. */

@@ -50,6 +50,8 @@ import com.expenses.app.ui.components.TagTone
 import com.expenses.app.ui.components.core.AppText
 import com.expenses.app.ui.components.core.EdgeHeight
 import com.expenses.app.ui.components.core.RaisedSurface
+import com.expenses.app.ui.format.categoryIcon
+import com.expenses.app.ui.format.categoryName
 import com.expenses.app.ui.format.formatRupees
 import com.expenses.app.ui.format.readAs
 import com.expenses.app.ui.format.upiIdLineBreaks
@@ -443,7 +445,7 @@ private fun DetailRow(label: String, value: String) {
 @Composable
 private fun CategoryChip(card: ReviewCard, onClick: () -> Unit) {
     val shape = RoundedCornerShape(Radius.full)
-    val category = stringResource(card.category.label)
+    val category = categoryName(card.category, card.custom)
     val description = stringResource(R.string.review_change_category, category)
     Row(
         modifier = Modifier
@@ -457,7 +459,7 @@ private fun CategoryChip(card: ReviewCard, onClick: () -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(Space.s8),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        ArtIcon(icon = card.category.icon, size = ChipIconSize)
+        ArtIcon(icon = categoryIcon(card.category, card.custom), size = ChipIconSize)
         AppText(text = category, style = AppTheme.type.bodyMStrong)
         AppText(
             text = stringResource(R.string.review_change),

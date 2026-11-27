@@ -2,6 +2,8 @@ package com.expenses.app.ui.screens.payment
 
 import androidx.compose.runtime.Immutable
 import com.expenses.app.data.category.Category
+import com.expenses.app.data.category.CategoryChoice
+import com.expenses.app.data.category.CustomCategory
 import com.expenses.app.data.model.Expense
 import com.expenses.app.data.model.ExpenseScope
 import com.expenses.app.data.model.ExpenseSource
@@ -33,6 +35,7 @@ sealed interface ExpenseDetailUiState {
      * @param split the group expense this row is part of, or null when it is not split.
      * @param cardBill the card bill a Card bill payment pays, or that it pays none (v0.3.3 18, 19); null for every other
      * payment.
+     * @param customCategories the person's own categories, for the chip of one chosen in the edit form.
      */
     @Immutable
     data class Shown(
@@ -41,6 +44,7 @@ sealed interface ExpenseDetailUiState {
         val confirmingDelete: Boolean,
         val split: ExpenseSplit? = null,
         val cardBill: PaysCardBill? = null,
+        val customCategories: List<CustomCategory> = emptyList(),
     ) : ExpenseDetailUiState {
         /**
          * True when "Split this expense" shows: a counted rupee debit that is not part of a split and not a card bill
@@ -101,7 +105,7 @@ data class ExpenseSplit(
  * @param merchant who was paid, or who paid for a credit, or null.
  * @param amountMinor the whole amount, in minor units of [currency].
  * @param currency ISO code; only "INR" is shown with the rupee sign.
- * @param category its category.
+ * @param category its category; Other for one of the person's own.
  * @param scope Just me or Family.
  * @param note the person's note, or null.
  * @param time when it was paid.
@@ -113,6 +117,7 @@ data class ExpenseSplit(
  * phone: it cannot be split again.
  * @param inFamilyMonth true while it is shared in the family month (it has a family expense): the delete question says
  * it leaves the family month too (06-family/26).
+ * @param custom the person's own category it is in, shown in place of [category]; null for a built-in one.
  */
 @Immutable
 data class ExpenseDetails(
@@ -132,6 +137,7 @@ data class ExpenseDetails(
     val month: YearMonth,
     val linked: Boolean = false,
     val inFamilyMonth: Boolean = false,
+    val custom: CustomCategory? = null,
 ) {
     /**
      * True for a payment of a card bill that is added or waits (category Card bill, money out): it is listed but not
@@ -151,10 +157,11 @@ data class ExpenseDetails(
  * @param payee the "Paid to" field as typed.
  * @param note the note field as typed.
  * @param scope Just me or Family; not shown for a split.
- * @param category the category picked in the form; stored only by Save changes.
+ * @param category the category picked in the form; stored only by Save changes. Other for one of the person's own.
  * @param saving true while the changes are stored.
  * @param refusedSubmits how many times Save changes was refused for the amount in this edit; each one shakes the amount
  * and plays the reject haptic.
+ * @param customCategoryId the person's own category picked in the form, with [category] Other; null for a built-in one.
  */
 @Immutable
 data class ExpenseEdit(
@@ -166,7 +173,11 @@ data class ExpenseEdit(
     val category: Category,
     val saving: Boolean,
     val refusedSubmits: Int = 0,
-)
+    val customCategoryId: Long? = null,
+) {
+    /** The category picked, as one value. */
+    val choice: CategoryChoice get() = CategoryChoice(category, customCategoryId)
+}
 
 /** Everything the person can do on Expense detail. */
 sealed interface ExpenseDetailEvent {
@@ -191,8 +202,13 @@ sealed interface ExpenseDetailEvent {
     /** "Save changes". */
     data object SaveEdit : ExpenseDetailEvent
 
-    /** A category was picked while editing (a chip, or a row on Choose category); stored by Save changes. */
-    data class CategoryChosen(val category: Category) : ExpenseDetailEvent
+    /**
+     * A category was picked while editing (a chip, or a row on Choose category); stored by Save changes.
+     *
+     * @param category the built-in category; Other for one of the person's own.
+     * @param customId the person's own category, or null.
+     */
+    data class CategoryChosen(val category: Category, val customId: Long? = null) : ExpenseDetailEvent
 
     /** The category row or "More" was tapped: open Choose category. */
     data object ChangeCategory : ExpenseDetailEvent

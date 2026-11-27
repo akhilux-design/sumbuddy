@@ -5,12 +5,13 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.expenses.app.cardbill.CardBillDetail
 import com.expenses.app.data.category.Category
+import com.expenses.app.data.category.CategoryChoice
+import com.expenses.app.data.category.CustomCategory
 import com.expenses.app.data.model.Expense
 import com.expenses.app.data.model.ExpenseScope
 import com.expenses.app.data.model.ExpenseSource
 import com.expenses.app.data.model.payee
 import com.expenses.app.data.repository.ExpenseRepository
-import com.expenses.app.groups.data.GroupExpenseDraft
 import com.expenses.app.groups.data.GroupExpenseWithShares
 import com.expenses.app.groups.data.GroupText
 import com.expenses.app.groups.data.GroupsRepository
@@ -53,6 +54,7 @@ import kotlinx.coroutines.launch
  * @param clock for today's date and the time zone.
  * @param savedState where an unsaved edit is kept while Android stops the app in the background.
  * @param billPaidBy the card bill a Card bill payment pays (`CardBillReader.observeBillPaidBy`, D27), or null.
+ * @param customCategories the person's own categories (`CustomCategoryRepository.observeAll`).
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class ExpenseDetailViewModel(
@@ -62,6 +64,7 @@ class ExpenseDetailViewModel(
     private val clock: Clock,
     savedState: SavedStateHandle,
     billPaidBy: (expenseId: Long) -> Flow<CardBillDetail?> = { flowOf(null) },
+    private val customCategories: Flow<List<CustomCategory>> = flowOf(emptyList()),
 ) : ViewModel() {
     /** What the screen adds to the stored expense. */
     private data class Local(
@@ -84,7 +87,7 @@ class ExpenseDetailViewModel(
                 set(PAYEE_KEY, edit.payee)
                 set(NOTE_KEY, edit.note)
                 set(SCOPE_KEY, edit.scope.name)
-                set(CATEGORY_KEY, edit.category.name)
+                set(CATEGORY_KEY, edit.choice.encode())
             }
         }
     }
@@ -106,7 +109,7 @@ class ExpenseDetailViewModel(
     private val bill: Flow<CardBillDetail?> = billPaidBy(expenseId)
 
     /** The screen's state. */
-    val state: StateFlow<ExpenseDetailUiState> = combine(row, linked, local, bill) { row, linked, local, bill ->
+    val state: StateFlow<ExpenseDetailUiState> = combine(row, linked, local, bill, customCategories) { row, linked, local, bill, custom ->
         val expense = row?.expense
         when {
             local.removed -> ExpenseDetailUiState.Removed
@@ -129,11 +132,13 @@ class ExpenseDetailViewModel(
                     month = YearMonth.from(expense.occurredAt.atZone(clock.zone)),
                     linked = expense.groupExpenseId != null,
                     inFamilyMonth = expense.familyExpenseId != null,
+                    custom = row.customCategory,
                 ),
                 edit = local.edit,
                 confirmingDelete = local.confirmingDelete,
                 split = linked?.let { splitOf(it) },
                 cardBill = cardBillOf(expense, bill),
+                customCategories = custom,
             )
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), ExpenseDetailUiState.Loading)
@@ -163,10 +168,13 @@ class ExpenseDetailViewModel(
             is ExpenseDetailEvent.PayeeChanged -> updateEdit { it.copy(payee = event.text) }
             is ExpenseDetailEvent.NoteChanged -> updateEdit { it.copy(note = event.text) }
             is ExpenseDetailEvent.ScopeChosen -> updateEdit { it.copy(scope = event.scope) }
-            is ExpenseDetailEvent.CategoryChosen -> if (local.value.edit != null) {
-                updateEdit { it.copy(category = event.category) }
-            } else {
-                viewModelScope.launch { setCategory(event.category) }
+            is ExpenseDetailEvent.CategoryChosen -> {
+                val choice = CategoryChoice(event.category, event.customId)
+                if (local.value.edit != null) {
+                    updateEdit { it.copy(category = choice.category, customCategoryId = choice.customId) }
+                } else {
+                    viewModelScope.launch { CategoryWriter(expenses, groups).store(expenseId, choice) }
+                }
             }
             ExpenseDetailEvent.SaveEdit -> saveEdit()
             ExpenseDetailEvent.Delete -> local.update { it.copy(confirmingDelete = true) }
@@ -207,6 +215,7 @@ class ExpenseDetailViewModel(
                     scope = details.scope,
                     category = details.category,
                     saving = false,
+                    customCategoryId = details.custom?.id,
                 ),
             )
         }
@@ -232,13 +241,12 @@ class ExpenseDetailViewModel(
                     // A share equal to the whole amount means the expense is not split, so it follows the new amount.
                     val share = if (expense.myShareMinor == expense.amountMinor) amount else expense.myShareMinor
                     expenses.update(
-                        expense.copy(
+                        expense.withChoice(edit.choice).copy(
                             amountMinor = amount,
                             myShareMinor = share,
                             counterparty = edit.payee.trim().ifEmpty { null },
                             note = edit.note.trim().ifEmpty { null },
                             scope = edit.scope,
-                            category = edit.category,
                         ),
                     )
                 }
@@ -249,7 +257,8 @@ class ExpenseDetailViewModel(
 
     /**
      * Saves an edit of a split row: the category and what it was for go to the group expense (and come back to this
-     * row from it); the note, and for a payment of the person's own the "Paid to" they typed, stay on this row.
+     * row from it); the note, and for a payment of the person's own the "Paid to" they typed, stay on this row, and so
+     * does a category of their own (the group expense says its fallback, Other).
      */
     private suspend fun saveSplitEdit(expense: Expense, stored: GroupExpenseWithShares, edit: ExpenseEdit) {
         val group = stored.expense
@@ -269,56 +278,29 @@ class ExpenseDetailViewModel(
         val own = now.copy(
             note = edit.note.trim().ifEmpty { null },
             counterparty = if (payeeChanged && now.source == ExpenseSource.SMS) payee.ifEmpty { null } else now.counterparty,
+            // The person's own category sits on the group's Other; any built-in one is the group's, as it came back.
+            customCategoryId = edit.customCategoryId.takeIf { now.category == edit.category },
         )
         if (own != now) expenses.update(own)
     }
 
-    /** Changes the category at once (Choose category outside an edit); a split's goes through its group expense. */
-    private suspend fun setCategory(category: Category) {
-        val stored = expenses.get(expenseId)?.groupExpenseId?.let { storedSplit(it) }
-        if (stored == null) {
-            expenses.setCategory(expenseId, category)
-            return
-        }
-        if (stored.expense.category == category) return
-        try {
-            groups.updateGroupExpense(stored.expense.id, draftOf(stored).copy(category = category))
-        } catch (_: IllegalArgumentException) {
-            expenses.setCategory(expenseId, category)
-        }
-    }
-
     /** The group expense [groupExpenseId] with its shares, or null when it is not on this phone. */
-    private suspend fun storedSplit(groupExpenseId: String): GroupExpenseWithShares? {
-        val label = groups.observeSplitLabel(groupExpenseId).first() ?: return null
-        return groups.observeGroup(label.groupId).first()?.expenses?.firstOrNull { it.expense.id == groupExpenseId }
-    }
-
-    /** [stored] as it is, as the draft an edit of it starts from. */
-    private fun draftOf(stored: GroupExpenseWithShares): GroupExpenseDraft = GroupExpenseDraft(
-        description = stored.expense.description,
-        category = stored.expense.category,
-        amountMinor = stored.expense.amountMinor,
-        occurredOn = stored.expense.occurredOn,
-        paidByMemberId = stored.expense.paidByMemberId,
-        method = stored.expense.splitMethod,
-        inputs = stored.shares.associate { it.memberId to it.input },
-        auto = stored.expense.auto,
-    )
+    private suspend fun storedSplit(groupExpenseId: String): GroupExpenseWithShares? = groups.storedSplit(groupExpenseId)
 
     /** The edit that was open when Android stopped the app, or null. */
     private fun restoreEdit(savedState: SavedStateHandle): ExpenseEdit? {
         if (savedState.get<Boolean>(EDITING_KEY) != true) return null
         val scope = savedState.get<String>(SCOPE_KEY)?.let(ExpenseScope::valueOf) ?: return null
-        val category = savedState.get<String>(CATEGORY_KEY)?.let(Category::valueOf) ?: return null
+        val choice = CategoryChoice.decode(savedState.get<String>(CATEGORY_KEY)) ?: return null
         return ExpenseEdit(
             amountText = savedState[AMOUNT_KEY],
             amountError = false,
             payee = savedState[PAYEE_KEY] ?: "",
             note = savedState[NOTE_KEY] ?: "",
             scope = scope,
-            category = category,
+            category = choice.category,
             saving = false,
+            customCategoryId = choice.customId,
         )
     }
 
@@ -340,7 +322,13 @@ class ExpenseDetailViewModel(
     private fun countAgain() {
         viewModelScope.launch {
             val expense = expenses.get(expenseId) ?: return@launch
-            expenses.add(id = expenseId, category = expense.category, scope = expense.scope, note = expense.note)
+            expenses.add(
+                id = expenseId,
+                category = expense.category,
+                scope = expense.scope,
+                note = expense.note,
+                customCategoryId = expense.customCategoryId,
+            )
         }
     }
 

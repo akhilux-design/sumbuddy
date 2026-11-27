@@ -10,7 +10,7 @@ import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
-import com.expenses.app.data.category.Category
+import com.expenses.app.data.category.CategoryChoice
 import com.expenses.app.di.appViewModel
 import com.expenses.app.ui.nav.CHOSEN_CATEGORY_KEY
 import com.expenses.app.ui.nav.AddExpense
@@ -20,6 +20,8 @@ import com.expenses.app.ui.nav.ChooseCategory
 import com.expenses.app.ui.nav.ExpenseAdded
 import com.expenses.app.ui.nav.ExpenseDetail
 import com.expenses.app.ui.nav.Home
+import com.expenses.app.ui.nav.NEW_CATEGORY_KEY
+import com.expenses.app.ui.nav.NewCategory
 import com.expenses.app.ui.nav.RecurringSplitOffer
 import com.expenses.app.ui.nav.SplitPayment
 import com.expenses.app.ui.nav.SplitTyped
@@ -108,21 +110,39 @@ private fun AddToExpensesRoute(navController: NavController, entry: NavBackStack
 private fun ChooseCategoryRoute(navController: NavController, entry: NavBackStackEntry) {
     val viewModel = appViewModel { app ->
         val route = createSavedStateHandle().toRoute<ChooseCategory>()
-        ChooseCategoryViewModel(route.expenseId, route.draft?.let(Category::valueOf), app.expenses)
+        val writer = CategoryWriter(app.expenses, app.groups)
+        ChooseCategoryViewModel(
+            expenseId = route.expenseId,
+            draft = CategoryChoice.decode(route.draft),
+            expenses = app.expenses,
+            customCategories = app.customCategories.observeAll(),
+            store = writer::store,
+        )
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val once = rememberNavigateOnce()
     val isDraft = entry.toRoute<ChooseCategory>().draft != null
     LaunchedEffect(state.done) {
         val chosen = state.chosen
         if (!state.done || chosen == null || !navController.isCurrent(entry)) return@LaunchedEffect
-        if (isDraft) navController.previousBackStackEntry?.savedStateHandle?.set(CHOSEN_CATEGORY_KEY, chosen.name)
+        if (isDraft) navController.previousBackStackEntry?.savedStateHandle?.set(CHOSEN_CATEGORY_KEY, chosen.encode())
         navController.leave(entry)
+    }
+    // New category saved from here comes back with its id: it is picked for the payment, as if its row was tapped.
+    val created by entry.savedStateHandle.getStateFlow<Long?>(NEW_CATEGORY_KEY, null).collectAsStateWithLifecycle()
+    LaunchedEffect(created) {
+        val id = created ?: return@LaunchedEffect
+        entry.savedStateHandle[NEW_CATEGORY_KEY] = null
+        viewModel.onEvent(ChooseCategoryEvent.Chosen(CategoryChoice.custom(id)))
     }
     ChooseCategoryScreen(
         state = state,
         onEvent = { event ->
             when (event) {
                 ChooseCategoryEvent.Back -> navController.leave(entry)
+                ChooseCategoryEvent.NewCategory -> once {
+                    navController.navigate(NewCategory(pick = true)) { launchSingleTop = true }
+                }
                 is ChooseCategoryEvent.Chosen -> viewModel.onEvent(event)
             }
         },
@@ -172,6 +192,7 @@ private fun ExpenseDetailRoute(navController: NavController, entry: NavBackStack
         ExpenseDetailViewModel(
             savedState.toRoute<ExpenseDetail>().expenseId, app.expenses, app.groups, app.clock, savedState,
             billPaidBy = { id -> app.cardBillReader.observeBillPaidBy(id) },
+            customCategories = app.customCategories.observeAll(),
         )
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -190,8 +211,8 @@ private fun ExpenseDetailRoute(navController: NavController, entry: NavBackStack
     val draftCategory by entry.savedStateHandle.getStateFlow<String?>(CHOSEN_CATEGORY_KEY, null)
         .collectAsStateWithLifecycle()
     LaunchedEffect(draftCategory) {
-        val name = draftCategory ?: return@LaunchedEffect
-        viewModel.onEvent(ExpenseDetailEvent.CategoryChosen(Category.valueOf(name)))
+        val text = draftCategory ?: return@LaunchedEffect
+        CategoryChoice.decode(text)?.let { viewModel.onEvent(ExpenseDetailEvent.CategoryChosen(it.category, it.customId)) }
         entry.savedStateHandle[CHOSEN_CATEGORY_KEY] = null
     }
     ExpenseDetailScreen(
@@ -200,7 +221,7 @@ private fun ExpenseDetailRoute(navController: NavController, entry: NavBackStack
             when (event) {
                 ExpenseDetailEvent.Back -> navController.leave(entry)
                 ExpenseDetailEvent.ChangeCategory -> once {
-                    val draft = ((state as? ExpenseDetailUiState.Shown)?.edit)?.category?.name
+                    val draft = ((state as? ExpenseDetailUiState.Shown)?.edit)?.choice?.encode()
                     navController.navigate(ChooseCategory(expenseId, draft)) { launchSingleTop = true }
                 }
                 ExpenseDetailEvent.Split -> once {
@@ -229,7 +250,10 @@ private fun ExpenseDetailRoute(navController: NavController, entry: NavBackStack
 private fun AddExpenseRoute(navController: NavController, entry: NavBackStackEntry) {
     val viewModel = appViewModel { app ->
         val savedState = createSavedStateHandle()
-        AddExpenseViewModel(savedState.toRoute<AddExpense>().groupId, app.expenses, app.groups, app.clock, savedState)
+        AddExpenseViewModel(
+            savedState.toRoute<AddExpense>().groupId, app.expenses, app.groups, app.clock, savedState,
+            customCategories = app.customCategories.observeAll(),
+        )
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val once = rememberNavigateOnce()

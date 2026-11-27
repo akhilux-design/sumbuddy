@@ -1,5 +1,6 @@
 package com.expenses.app.sms
 
+import com.expenses.app.data.category.CategoryChoice
 import com.expenses.app.data.category.CategoryGuesser
 import com.expenses.app.data.db.AccountDao
 import com.expenses.app.data.db.ExpenseDao
@@ -123,8 +124,8 @@ class ParserRulesCleanup(
      * that payee another category.
      */
     private suspend fun hasGuessedCategory(row: Expense): Boolean {
-        val guess = CategoryGuesser.guess(row.counterparty, row.counterpartyVpa)
-        return row.category == guess && expenses.guessCategory(row.counterparty, row.counterpartyVpa) == guess
+        val guess = CategoryChoice(CategoryGuesser.guess(row.counterparty, row.counterpartyVpa))
+        return row.categoryChoice == guess && expenses.guessChoice(row.counterparty, row.counterpartyVpa) == guess
     }
 
     private fun Expense.receivedAt(): Instant = smsReceivedAt ?: occurredAt

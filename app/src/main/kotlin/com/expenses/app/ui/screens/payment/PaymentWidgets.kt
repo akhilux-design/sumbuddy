@@ -24,6 +24,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import com.expenses.app.R
 import com.expenses.app.data.category.Category
+import com.expenses.app.data.category.CategoryChoice
+import com.expenses.app.data.category.CustomCategory
 import com.expenses.app.data.model.ExpenseScope
 import com.expenses.app.ui.components.AppButton
 import com.expenses.app.ui.components.AppChip
@@ -37,6 +39,7 @@ import com.expenses.app.ui.components.Tag
 import com.expenses.app.ui.components.TagTone
 import com.expenses.app.ui.components.TopBar
 import com.expenses.app.ui.components.core.AppText
+import com.expenses.app.ui.format.categoryName
 import com.expenses.app.ui.icons.AppIcon
 import com.expenses.app.ui.theme.AppTheme
 import com.expenses.app.ui.theme.Space
@@ -132,15 +135,24 @@ internal fun AmountHeader(tag: String, tagTone: TagTone, amount: String, caption
 
 /**
  * The CATEGORY label and its chips. With [onMore] the first three categories are shown (the chosen one first when it
- * is not among them) followed by "More", as on Add to expenses; without it every category is shown, wrapping onto
- * more lines.
+ * is not among them, one of the person's own included) followed by "More", as on Add to expenses; without it every
+ * category is shown, the person's own after the built-in ones, wrapping onto more lines.
  *
  * @param selected the chosen category.
  * @param onSelect called with the category the person tapped.
  * @param onMore opens the full list (Choose category), or null to show every category here.
+ * @param customCategories the person's own categories: every one is a chip without [onMore], and the chosen one's name
+ * is read from here. One chosen that is not here (deleted meanwhile) shows as Other.
  */
 @Composable
-internal fun CategoryPicker(selected: Category, onSelect: (Category) -> Unit, onMore: (() -> Unit)?) {
+internal fun CategoryPicker(
+    selected: CategoryChoice,
+    onSelect: (CategoryChoice) -> Unit,
+    onMore: (() -> Unit)?,
+    customCategories: List<CustomCategory> = emptyList(),
+) {
+    val shownSelected = selected.takeIf { c -> c.customId == null || customCategories.any { it.id == c.customId } }
+        ?: CategoryChoice(selected.category)
     SectionLabel(text = stringResource(R.string.payment_label_category))
     if (onMore == null) {
         FlowRow(
@@ -150,13 +162,14 @@ internal fun CategoryPicker(selected: Category, onSelect: (Category) -> Unit, on
             horizontalArrangement = Arrangement.spacedBy(Space.s8),
             verticalArrangement = Arrangement.spacedBy(Space.s12),
         ) {
-            Category.entries.forEach { category ->
-                CategoryChip(category = category, selected = category == selected, onSelect = onSelect)
+            val all = Category.entries.map { CategoryChoice(it) } + customCategories.map { CategoryChoice.custom(it.id) }
+            all.forEach { choice ->
+                CategoryChip(choice, customCategories, selected = choice == shownSelected, onSelect = onSelect)
             }
         }
     } else {
-        val quick = Category.entries.take(QuickCategoryCount)
-        val shown = if (selected in quick) quick else listOf(selected) + quick.take(QuickCategoryCount - 1)
+        val quick = Category.entries.take(QuickCategoryCount).map { CategoryChoice(it) }
+        val shown = if (shownSelected in quick) quick else listOf(shownSelected) + quick.take(QuickCategoryCount - 1)
         // Wraps onto a second line when a large font size makes the chips wider than the screen.
         FlowRow(
             modifier = Modifier
@@ -165,8 +178,8 @@ internal fun CategoryPicker(selected: Category, onSelect: (Category) -> Unit, on
             horizontalArrangement = Arrangement.spacedBy(Space.s4),
             verticalArrangement = Arrangement.spacedBy(Space.s8),
         ) {
-            shown.forEach { category ->
-                CategoryChip(category = category, selected = category == selected, onSelect = onSelect)
+            shown.forEach { choice ->
+                CategoryChip(choice, customCategories, selected = choice == shownSelected, onSelect = onSelect)
             }
             AppChip(
                 label = stringResource(R.string.payment_category_more),
@@ -178,10 +191,16 @@ internal fun CategoryPicker(selected: Category, onSelect: (Category) -> Unit, on
     }
 }
 
-/** One category as a chip. */
+/** One category as a chip: the built-in's name, or the person's own category's. */
 @Composable
-private fun CategoryChip(category: Category, selected: Boolean, onSelect: (Category) -> Unit) {
-    AppChip(label = stringResource(category.label), selected = selected, onClick = { onSelect(category) })
+private fun CategoryChip(
+    choice: CategoryChoice,
+    customCategories: List<CustomCategory>,
+    selected: Boolean,
+    onSelect: (CategoryChoice) -> Unit,
+) {
+    val custom = choice.customId?.let { id -> customCategories.firstOrNull { it.id == id } }
+    AppChip(label = categoryName(choice.category, custom), selected = selected, onClick = { onSelect(choice) })
 }
 
 /**

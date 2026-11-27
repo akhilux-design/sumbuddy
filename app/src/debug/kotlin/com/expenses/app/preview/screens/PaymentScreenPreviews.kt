@@ -32,6 +32,13 @@ val paymentScreenPreviews: List<PreviewEntry> = listOf(
     PreviewEntry(name = "payment-choose-category", fullScreen = true) {
         ChooseCategoryScreen(state = PaymentSamples.chooseCategory, onEvent = {})
     },
+    // v0.3.3 21 (scroll to the end of the list) and 101.
+    PreviewEntry(name = "payment-choose-category-own", fullScreen = true) {
+        ChooseCategoryScreen(state = PaymentSamples.chooseCategoryOwn, onEvent = {})
+    },
+    PreviewEntry(name = "payment-choose-category-split", fullScreen = true) {
+        ChooseCategoryScreen(state = PaymentSamples.chooseCategorySplit, onEvent = {})
+    },
     PreviewEntry(name = "payment-expense-added", fullScreen = true) {
         ExpenseAddedScreen(state = PaymentSamples.expenseAdded, onEvent = {})
     },

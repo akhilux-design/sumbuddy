@@ -4,6 +4,8 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.expenses.app.data.category.Category
+import com.expenses.app.data.category.CategoryChoice
+import com.expenses.app.data.category.CustomCategory
 import com.expenses.app.data.model.CategoryTotal
 import com.expenses.app.data.model.Expense
 import com.expenses.app.data.model.ExpenseScope
@@ -24,12 +26,14 @@ import java.time.Instant
 import java.time.YearMonth
 import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
@@ -77,6 +81,7 @@ class ReviewPaymentsViewModel(
     private val session: ReviewSessionStore,
     private val writeScope: CoroutineScope,
     savedState: SavedStateHandle = SavedStateHandle(),
+    customCategories: Flow<List<CustomCategory>> = flowOf(emptyList()),
 ) : ViewModel() {
     private val local = MutableStateFlow(LocalState(edit = savedState.editDraft()))
     private val nextToken = AtomicLong()
@@ -107,7 +112,8 @@ class ReviewPaymentsViewModel(
         waiting,
         expenses.observeMonthTotal(month),
         local,
-    ) { waiting, monthTotal, local -> uiState(waiting, monthTotal, local) }
+        customCategories,
+    ) { waiting, monthTotal, local, custom -> uiState(waiting, monthTotal, local, custom) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), ReviewPaymentsUiState.Loading)
 
     /** The payments on the stack now, oldest first, as last read; Add all takes these. */
@@ -118,7 +124,7 @@ class ReviewPaymentsViewModel(
         savedState.keepForm(viewModelScope, local.map { it.edit }.distinctUntilChanged()) { draft ->
             set(EDIT_ID_KEY, draft?.id)
             set(EDIT_PAYEE_KEY, draft?.payee)
-            set(EDIT_CATEGORY_KEY, draft?.category?.name)
+            set(EDIT_CATEGORY_KEY, draft?.let { CategoryChoice(it.category, it.customCategoryId).encode() })
             set(EDIT_SCOPE_KEY, draft?.scope?.name)
             set(EDIT_NOTE_KEY, draft?.note)
             set(EDIT_ALWAYS_KEY, draft?.alwaysThisCategory)
@@ -140,7 +146,10 @@ class ReviewPaymentsViewModel(
             ReviewPaymentsEvent.Done -> end()
             is ReviewPaymentsEvent.OpenEdit -> openEdit(event.paymentId)
             is ReviewPaymentsEvent.EditPayee -> changeDraft { copy(payee = event.text) }
-            is ReviewPaymentsEvent.EditCategory -> changeDraft { copy(category = event.category) }
+            is ReviewPaymentsEvent.EditCategory -> {
+                val choice = CategoryChoice(event.category, event.customId)
+                changeDraft { copy(category = choice.category, customCategoryId = choice.customId) }
+            }
             is ReviewPaymentsEvent.EditScope -> changeDraft { copy(scope = event.scope) }
             is ReviewPaymentsEvent.EditNote -> changeDraft { copy(note = event.text) }
             is ReviewPaymentsEvent.EditAlways -> changeDraft { copy(alwaysThisCategory = event.on) }
@@ -165,6 +174,7 @@ class ReviewPaymentsViewModel(
             scope = row.expense.scope,
             note = row.expense.note.orEmpty(),
             alwaysThisCategory = false,
+            customCategoryId = row.customCategory?.id,
         )
         local.update { it.copy(edit = draft) }
     }
@@ -195,6 +205,7 @@ class ReviewPaymentsViewModel(
                     scope = draft.scope,
                     note = draft.note,
                     alwaysThisCategory = draft.alwaysThisCategory,
+                    customCategoryId = draft.customCategoryId,
                 )
             } finally {
                 local.update { if (it.edit?.id == draft.id) it.copy(edit = null) else it }
@@ -416,6 +427,7 @@ class ReviewPaymentsViewModel(
         waiting: List<ExpenseWithAccount>,
         monthTotal: Long,
         local: LocalState,
+        custom: List<CustomCategory>,
     ): ReviewPaymentsUiState {
         if (!local.restored) return ReviewPaymentsUiState.Loading
         val hidden = local.hiddenIds
@@ -430,7 +442,7 @@ class ReviewPaymentsViewModel(
         val nothingStands = local.decisions.isEmpty() && local.splitDone.isEmpty()
         val top = visible.firstOrNull()
         val editing = local.edit?.let { draft ->
-            visible.firstOrNull { it.expense.id == draft.id }?.let { draft.toEdit(it.toCard()) }
+            visible.firstOrNull { it.expense.id == draft.id }?.let { draft.toEdit(it.toCard(), custom) }
         }
         val screen = when {
             top != null -> ReviewPaymentsUiState.Reviewing(
@@ -484,7 +496,10 @@ class ReviewPaymentsViewModel(
     }
 
     private fun addAllSummary(payments: List<ExpenseWithAccount>): AddAllSummary {
-        val byCategory = payments.groupBy { it.expense.category }
+        // The person's own categories are each a line of their own, after the built-in ones (a gone one is Other).
+        val (own, builtIn) = payments.partition { it.customCategory != null }
+        val byCategory = builtIn.groupBy { it.expense.category }
+        val byOwn = own.groupBy { it.customCategory!! }.entries.sortedBy { it.key.id }
         return AddAllSummary(
             count = payments.size,
             totalMinor = payments.sumOf { it.expense.amountMinor },
@@ -492,6 +507,8 @@ class ReviewPaymentsViewModel(
                 byCategory[category]?.let { list ->
                     CategoryTotal(category, list.size, list.sumOf { it.expense.amountMinor })
                 }
+            } + byOwn.map { (custom, list) ->
+                CategoryTotal(Category.OTHER, list.size, list.sumOf { it.expense.amountMinor }, custom)
             },
         )
     }
@@ -506,10 +523,14 @@ class ReviewPaymentsViewModel(
         category = expense.category,
         scope = expense.scope,
         note = expense.note?.takeIf { it.isNotBlank() },
+        custom = customCategory,
     )
 
-    /** The sheet for this draft, over [card]. A payee not typed yet is the payment's own. */
-    private fun EditDraft.toEdit(card: ReviewCard): ReviewEdit = ReviewEdit(
+    /**
+     * The sheet for this draft, over [card]. A payee not typed yet is the payment's own. A category of the person's own
+     * that is gone is its fallback, Other.
+     */
+    private fun EditDraft.toEdit(card: ReviewCard, custom: List<CustomCategory>): ReviewEdit = ReviewEdit(
         card = card,
         payee = payee ?: card.payee.orEmpty(),
         category = category,
@@ -517,6 +538,7 @@ class ReviewPaymentsViewModel(
         note = note,
         alwaysThisCategory = alwaysThisCategory,
         saving = saving,
+        custom = customCategoryId?.let { id -> custom.firstOrNull { it.id == id } },
     )
 
     /** The payment as this screen keeps it: without the SMS text (an ignored payment's text is gone for good). */
@@ -561,17 +583,19 @@ class ReviewPaymentsViewModel(
         val note: String,
         val alwaysThisCategory: Boolean,
         val saving: Boolean = false,
+        val customCategoryId: Long? = null,
     )
 
     /** The draft kept in [SavedStateHandle] by [init], or null when no sheet was open. */
     private fun SavedStateHandle.editDraft(): EditDraft? {
         val id = get<Long>(EDIT_ID_KEY) ?: return null
-        val category = Category.entries.firstOrNull { it.name == get<String>(EDIT_CATEGORY_KEY) } ?: return null
+        val choice = CategoryChoice.decode(get<String>(EDIT_CATEGORY_KEY)) ?: return null
         val scope = ExpenseScope.entries.firstOrNull { it.name == get<String>(EDIT_SCOPE_KEY) } ?: return null
         return EditDraft(
             id = id,
             payee = get<String>(EDIT_PAYEE_KEY),
-            category = category,
+            category = choice.category,
+            customCategoryId = choice.customId,
             scope = scope,
             note = get<String>(EDIT_NOTE_KEY).orEmpty(),
             alwaysThisCategory = get<Boolean>(EDIT_ALWAYS_KEY) ?: false,

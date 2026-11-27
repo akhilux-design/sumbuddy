@@ -9,7 +9,7 @@ import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
-import com.expenses.app.data.category.Category
+import com.expenses.app.data.category.CategoryChoice
 import com.expenses.app.di.appViewModel
 import com.expenses.app.ui.nav.CHOSEN_CATEGORY_KEY
 import com.expenses.app.ui.nav.ChooseCategory
@@ -36,7 +36,10 @@ fun NavGraphBuilder.reviewDestinations(navController: NavController) {
 @Composable
 private fun ReviewPaymentsRoute(navController: NavController, entry: NavBackStackEntry) {
     val viewModel = appViewModel { app ->
-        ReviewPaymentsViewModel(app.expenses, app.clock, app.reviewSession, app.appScope, createSavedStateHandle())
+        ReviewPaymentsViewModel(
+            app.expenses, app.clock, app.reviewSession, app.appScope, createSavedStateHandle(),
+            customCategories = app.customCategories.observeAll(),
+        )
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val once = rememberNavigateOnce()
@@ -47,9 +50,8 @@ private fun ReviewPaymentsRoute(navController: NavController, entry: NavBackStac
     val chosenCategory by entry.savedStateHandle.getStateFlow<String?>(CHOSEN_CATEGORY_KEY, null)
         .collectAsStateWithLifecycle()
     LaunchedEffect(chosenCategory) {
-        val name = chosenCategory ?: return@LaunchedEffect
-        val category = Category.entries.firstOrNull { it.name == name }
-        if (category != null) viewModel.onEvent(ReviewPaymentsEvent.EditCategory(category))
+        val text = chosenCategory ?: return@LaunchedEffect
+        CategoryChoice.decode(text)?.let { viewModel.onEvent(ReviewPaymentsEvent.EditCategory(it.category, it.customId)) }
         entry.savedStateHandle[CHOSEN_CATEGORY_KEY] = null
     }
     ReviewPaymentsScreen(
@@ -68,7 +70,7 @@ private fun ReviewPaymentsRoute(navController: NavController, entry: NavBackStac
                     val edit = (state as? ReviewPaymentsUiState.Reviewing)?.edit
                     if (edit != null) {
                         once {
-                            navController.navigate(ChooseCategory(edit.card.id, edit.category.name)) { launchSingleTop = true }
+                            navController.navigate(ChooseCategory(edit.card.id, edit.choice.encode())) { launchSingleTop = true }
                         }
                     }
                 }

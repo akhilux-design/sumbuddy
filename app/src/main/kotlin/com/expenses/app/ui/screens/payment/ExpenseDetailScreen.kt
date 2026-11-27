@@ -12,6 +12,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import com.expenses.app.R
+import com.expenses.app.data.category.CustomCategory
 import com.expenses.app.data.model.Expense
 import com.expenses.app.data.model.ExpenseScope
 import com.expenses.app.data.model.ExpenseSource
@@ -28,6 +29,8 @@ import com.expenses.app.ui.components.SurfaceCard
 import com.expenses.app.ui.components.SurfaceCardStyle
 import com.expenses.app.ui.components.TagTone
 import com.expenses.app.ui.components.core.AppText
+import com.expenses.app.ui.format.categoryIcon
+import com.expenses.app.ui.format.categoryName
 import com.expenses.app.ui.format.formatRupees
 import com.expenses.app.ui.icons.AppIcon
 import com.expenses.app.ui.motion.AnimatedOverlay
@@ -74,7 +77,7 @@ fun ExpenseDetailScreen(
                 DetailView(shown, events, modifier)
             } else {
                 val current = transition.targetState == EnterExitState.Visible
-                DetailEdit(shown.details, shown.split, edit, events, modifier, backEnabled = current)
+                DetailEdit(shown.details, shown.split, edit, events, modifier, backEnabled = current, shown.customCategories)
             }
         }
     }
@@ -101,19 +104,20 @@ private fun DetailView(
         footer = { DetailActions(state, onEvent) },
     ) {
         DetailHeader(details, state.split)
-        val category = stringResource(details.category.label)
+        val category = categoryName(details.category, details.custom)
+        val icon = categoryIcon(details.category, details.custom)
         SurfaceCard {
             InfoRow(
                 title = merchantText(details.merchant),
                 subtitle = stringResource(
                     if (details.direction == Direction.CREDIT) R.string.payment_detail_from else R.string.payment_detail_paid_to,
                 ),
-                icon = details.category.icon,
+                icon = icon,
             )
             InfoRow(
                 title = category,
                 subtitle = stringResource(R.string.payment_detail_category),
-                icon = details.category.icon,
+                icon = icon,
                 onClick = { onEvent(ExpenseDetailEvent.ChangeCategory) },
             )
             val split = state.split
@@ -296,6 +300,7 @@ private fun DetailEdit(
     onEvent: (ExpenseDetailEvent) -> Unit,
     modifier: Modifier,
     backEnabled: Boolean = true,
+    customCategories: List<CustomCategory> = emptyList(),
 ) {
     // Back while editing leaves the edit, not the screen, so typed changes are never dropped silently with the page.
     // Not while this edit is leaving (fading out after Save or Cancel).
@@ -343,9 +348,10 @@ private fun DetailEdit(
             ),
         )
         CategoryPicker(
-            selected = edit.category,
-            onSelect = { onEvent(ExpenseDetailEvent.CategoryChosen(it)) },
+            selected = edit.choice,
+            onSelect = { onEvent(ExpenseDetailEvent.CategoryChosen(it.category, it.customId)) },
             onMore = { onEvent(ExpenseDetailEvent.ChangeCategory) },
+            customCategories = customCategories,
         )
         // A split counts the person's share in their own month; who it counts for is not chosen here. A card bill
         // payment counts for nobody: it is not spending, and never goes to the family month.

@@ -21,6 +21,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.expenses.app.R
+import com.expenses.app.data.category.Category
 import com.expenses.app.ui.components.AppSwitch
 import com.expenses.app.ui.components.Avatar
 import com.expenses.app.ui.components.InfoRow
@@ -124,6 +125,16 @@ fun YouScreen(
         }
         SectionLabel(text = stringResource(R.string.you_section_more))
         SurfaceCard {
+            InfoRow(
+                title = stringResource(R.string.you_categories_title),
+                subtitle = if (state.customCategoryCount == 0) {
+                    stringResource(R.string.you_categories_body_none, Category.entries.size)
+                } else {
+                    stringResource(R.string.you_categories_body, Category.entries.size, state.customCategoryCount)
+                },
+                icon = AppIcon.Folder,
+                onClick = { onEvent(YouEvent.OpenCategories) },
+            )
             InfoRow(
                 title = stringResource(R.string.you_import_title),
                 subtitle = stringResource(R.string.you_import_body),

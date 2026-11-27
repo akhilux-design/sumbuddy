@@ -19,4 +19,62 @@
     <string name="category_card_bill_examples">Credit card payments, CRED</string>
     <string name="category_other">Other</string>
     <string name="category_other_examples">Anything else</string>
+
+    <!-- Categories of your own (v0.3.3 group 05, 20 to 31). They stay on this phone; others see Other. -->
+    <string name="category_your_own">Your own</string>
+    <string name="category_new_row_title">New category</string>
+    <string name="category_new_row_subtitle">Name it and pick an icon</string>
+    <string name="category_new_title">New category</string>
+    <string name="category_edit_title">Edit category</string>
+    <string name="category_name_label">Name</string>
+    <string name="category_name_hint">Pets, gym, school</string>
+    <string name="category_icon_label">Icon</string>
+    <string name="category_save">Save category</string>
+    <string name="category_delete">Delete category</string>
+    <string name="category_error_blank">Give the category a name.</string>
+    <string name="category_error_used">There is already a category called %1$s.</string>
+    <string name="category_delete_title">Delete %1$s?</string>
+    <plurals name="category_delete_body">
+        <item quantity="one">%1$d expense moves to Other.\nThis cannot be undone.</item>
+        <item quantity="other">%1$d expenses move to Other.\nThis cannot be undone.</item>
+    </plurals>
+    <string name="category_delete_body_none">No expenses are in it.\nThis cannot be undone.</string>
+    <string name="category_delete_keep">Keep it</string>
+    <string name="category_list_title">Categories</string>
+    <string name="category_list_none_yet">Nothing here yet. Add one when the built-in ones do not fit.</string>
+    <string name="category_list_built_in">Built in</string>
+    <string name="category_list_built_in_note">These come with the app and cannot be changed.</string>
+    <string name="category_list_edit">Edit</string>
+    <plurals name="category_list_expense_count">
+        <item quantity="one">%1$d expense</item>
+        <item quantity="other">%1$d expenses</item>
+    </plurals>
+    <string name="category_list_no_expenses">No expenses yet</string>
+
+    <!-- What each icon of the New category grid is called, for screen readers. -->
+    <string name="category_icon_sparkle">Sparkle</string>
+    <string name="category_icon_heart">Heart</string>
+    <string name="category_icon_sprout">Plant</string>
+    <string name="category_icon_box">Box</string>
+    <string name="category_icon_phone">Phone</string>
+    <string name="category_icon_calendar">Calendar</string>
+    <string name="category_icon_target">Target</string>
+    <string name="category_icon_bank">Bank</string>
+    <string name="category_icon_cash">Cash</string>
+    <string name="category_icon_receipt">Receipt</string>
+    <string name="category_icon_chart">Chart</string>
+    <string name="category_icon_file">Document</string>
+    <string name="category_icon_folder">Folder</string>
+    <string name="category_icon_mail">Mail</string>
+    <string name="category_icon_message">Message</string>
+    <string name="category_icon_calculator">Calculator</string>
+    <string name="category_icon_plane">Plane</string>
+    <string name="category_icon_car">Car</string>
+    <string name="category_icon_home">Home</string>
+    <string name="category_icon_food">Food</string>
+    <string name="category_icon_cart">Cart</string>
+    <string name="category_icon_bag">Bag</string>
+    <string name="category_icon_film">Film</string>
+    <string name="category_icon_card">Card</string>
+    <string name="category_icon_medical">First aid</string>
 </resources>

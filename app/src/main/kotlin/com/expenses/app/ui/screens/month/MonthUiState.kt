@@ -2,6 +2,7 @@ package com.expenses.app.ui.screens.month
 
 import androidx.compose.runtime.Immutable
 import com.expenses.app.data.category.Category
+import com.expenses.app.data.category.CustomCategory
 import com.expenses.app.ui.screens.activity.ActivityDay
 import com.expenses.app.ui.screens.activity.ActivityItemId
 import java.time.YearMonth
@@ -46,6 +47,8 @@ data class MonthUiState(
  * @param count how many counted expenses it has.
  * @param totalMinor what they add up to, in paise.
  * @param percent its share of the month's spending, rounded to a whole percent; 0 for a category that is not spending.
+ * @param custom the person's own category these are in ("Pets", v0.3.3 31), ranked with the others; null for the
+ * built-in [category] (Other for one of the person's own).
  */
 @Immutable
 data class MonthCategory(
@@ -53,6 +56,7 @@ data class MonthCategory(
     val count: Int,
     val totalMinor: Long,
     val percent: Int,
+    val custom: CustomCategory? = null,
 )
 
 /** Everything the person can tap on Month view. */

@@ -1,11 +1,14 @@
 package com.expenses.app.ui.screens.payment
 
 import com.expenses.app.data.category.Category
+import com.expenses.app.data.category.CategoryChoice
 import com.expenses.app.data.model.AccountType
 import com.expenses.app.data.model.ExpenseScope
 import com.expenses.app.data.model.ExpenseSource
 import com.expenses.app.data.model.ExpenseStatus
 import com.expenses.app.data.model.PaidWith
+import com.expenses.app.ui.screens.category.SampleOwnCategories
+import com.expenses.app.ui.screens.category.SamplePets
 import com.expenses.parser.Direction
 import com.expenses.splits.SplitMethod
 import java.time.LocalDate
@@ -34,8 +37,24 @@ object PaymentSamples {
         saving = false,
     )
 
-    /** Design 06 "Choose category" with Food chosen. */
-    val chooseCategory: ChooseCategoryUiState = ChooseCategoryUiState(current = Category.FOOD)
+    /** v0.3.3 20 "Choose category" with Food chosen, and two categories of the person's own (Pets, Gym). */
+    val chooseCategory: ChooseCategoryUiState = ChooseCategoryUiState(
+        current = CategoryChoice(Category.FOOD),
+        custom = SampleOwnCategories,
+    )
+
+    /** v0.3.3 21 "Choose category (end of the list)": Pets, the person's own, chosen. */
+    val chooseCategoryOwn: ChooseCategoryUiState = ChooseCategoryUiState(
+        current = CategoryChoice.custom(SamplePets.id),
+        custom = SampleOwnCategories,
+    )
+
+    /** v0.3.3 101 "Choose category (split expense)": Card bill left out, the person's own still offered. */
+    val chooseCategorySplit: ChooseCategoryUiState = ChooseCategoryUiState(
+        current = CategoryChoice(Category.FOOD),
+        choices = Category.entries.filter { it.countsAsSpending },
+        custom = listOf(SamplePets),
+    )
 
     /** Design 07 "Expense added": ₹450 at Swiggy, November at ₹18,690. */
     val expenseAdded: ExpenseAddedUiState = ExpenseAddedUiState.Shown(
@@ -190,7 +209,7 @@ object PaymentSamples {
     )
 
     /** v0.3.3 20 "Choose category": the nine built-in categories, Card bill chosen. */
-    val chooseCategoryCardBill: ChooseCategoryUiState = ChooseCategoryUiState(current = Category.CARD_BILL)
+    val chooseCategoryCardBill: ChooseCategoryUiState = ChooseCategoryUiState(current = CategoryChoice(Category.CARD_BILL))
 
     /** Expense detail while editing. */
     val expenseDetailEdit: ExpenseDetailUiState = ExpenseDetailUiState.Shown(

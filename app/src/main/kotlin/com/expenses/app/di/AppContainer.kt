@@ -7,9 +7,11 @@ import androidx.datastore.preferences.preferencesDataStoreFile
 import com.expenses.app.BuildConfig
 import com.expenses.app.cardbill.CardBillReader
 import com.expenses.app.cardbill.CardBillReminders
+import com.expenses.app.data.category.Category
 import com.expenses.app.data.db.AppDatabase
 import com.expenses.app.data.repository.AccountRepository
 import com.expenses.app.data.repository.CardBillRepository
+import com.expenses.app.data.repository.CustomCategoryRepository
 import com.expenses.app.data.repository.ExpenseRepository
 import com.expenses.app.data.repository.ReadSmsRepository
 import com.expenses.app.data.repository.ReviewRepository
@@ -112,6 +114,13 @@ class AppContainer(context: Context) {
     /** Expenses and payments. Writes tell [familyLinker], so the family month follows them (docs/family.md 7.4). */
     val expenses: ExpenseRepository by lazy {
         ExpenseRepository(database.expenseDao(), database.categoryRuleDao(), transactions, clock, personalChanges = { familyLinker })
+    }
+
+    /** The person's own categories (v0.3.3 group 05); they never leave this phone. */
+    val customCategories: CustomCategoryRepository by lazy {
+        CustomCategoryRepository(database.customCategoryDao(), database.categoryRuleDao(), transactions) {
+            Category.entries.map { appContext.getString(it.label) }
+        }
     }
 
     /** Accounts and cards. */

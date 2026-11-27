@@ -22,6 +22,7 @@ import com.expenses.app.preview.components.tagPreviews
 import com.expenses.app.preview.components.topBarPreviews
 import com.expenses.app.preview.screens.activityScreenPreviews
 import com.expenses.app.preview.screens.cardBillScreenPreviews
+import com.expenses.app.preview.screens.categoryScreenPreviews
 import com.expenses.app.preview.screens.familyScreenPreviews
 import com.expenses.app.preview.screens.groupPageScreenPreviews
 import com.expenses.app.preview.screens.groupsScreenPreviews
@@ -73,6 +74,7 @@ object PreviewRegistry {
             // Screens
             activityScreenPreviews,
             cardBillScreenPreviews,
+            categoryScreenPreviews,
             familyScreenPreviews,
             groupPageScreenPreviews,
             groupsScreenPreviews,

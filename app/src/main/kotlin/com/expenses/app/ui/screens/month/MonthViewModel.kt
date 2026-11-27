@@ -108,6 +108,7 @@ class MonthViewModel(
         count = count,
         totalMinor = totalMinor,
         percent = if (spent > 0) (totalMinor * PERCENT / spent.toDouble()).roundToInt() else 0,
+        custom = custom,
     )
 
     private companion object {

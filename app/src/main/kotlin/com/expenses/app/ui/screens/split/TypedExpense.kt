@@ -18,6 +18,8 @@ import kotlinx.serialization.json.Json
  * @param paidByMemberId who paid: a member of [groupId], or null for the person.
  * @param paidWith how the person paid (kept on the person's own row; never sent).
  * @param groupId the group it is for when Add expense knew one (opened from a Group page), else null.
+ * @param customCategoryId the person's own category, with [category] Other: kept on the person's own row only (the
+ * group gets Other); null for a built-in one.
  */
 @Serializable
 data class TypedExpense(
@@ -28,6 +30,7 @@ data class TypedExpense(
     val paidByMemberId: String? = null,
     val paidWith: PaidWith = PaidWith.CASH,
     val groupId: String? = null,
+    val customCategoryId: Long? = null,
 ) {
     /** The day it was paid. */
     val date: LocalDate get() = LocalDate.ofEpochDay(epochDay)

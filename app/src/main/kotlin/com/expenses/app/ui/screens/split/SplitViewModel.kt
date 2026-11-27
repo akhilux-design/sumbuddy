@@ -3,6 +3,7 @@ package com.expenses.app.ui.screens.split
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.expenses.app.data.category.Category
 import com.expenses.app.data.category.CategoryGuesser
 import com.expenses.app.data.model.Expense
 import com.expenses.app.data.model.ExpenseWithAccount
@@ -362,6 +363,12 @@ class SplitViewModel(
             expenses.findByGroupExpense(id)?.let { row ->
                 if (row.paidWith != draft.paidWith) expenses.update(row.copy(paidWith = draft.paidWith))
             }
+        }
+        // A category of the person's own stays on their row (the payment, or their share of a friend's); the group
+        // expense says its fallback, Other.
+        val custom = draft.customCategoryId
+        if (custom != null && draft.category == Category.OTHER) {
+            expenses.findByGroupExpense(id)?.let { row -> expenses.setCategory(row.id, Category.OTHER, custom) }
         }
         return SplitDone(id, sameSplitOffer = false, expenseId = null)
     }

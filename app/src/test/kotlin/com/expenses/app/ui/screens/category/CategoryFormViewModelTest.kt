@@ -1,0 +1,182 @@
+package com.expenses.app.ui.screens.category
+
+import androidx.lifecycle.SavedStateHandle
+import com.expenses.app.data.category.Category
+import com.expenses.app.data.category.CustomCategory
+import com.expenses.app.data.model.Expense
+import com.expenses.app.data.model.ExpenseSource
+import com.expenses.app.data.model.ExpenseStatus
+import com.expenses.app.data.repository.CustomCategorySave
+import com.expenses.app.data.repository.TestDatabase
+import com.expenses.app.data.repository.nov
+import com.expenses.parser.Direction
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+/** New category and Edit category (v0.3.3 22 to 25, 29, 30) and Categories (27, 28). */
+@OptIn(ExperimentalCoroutinesApi::class)
+@RunWith(RobolectricTestRunner::class)
+class CategoryFormViewModelTest {
+    private val test = TestDatabase()
+    private val categories = test.customCategories
+
+    @Before fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
+
+    @After fun tearDown() {
+        Dispatchers.resetMain()
+        test.close()
+    }
+
+    private fun TestScope.form(id: Long? = null, saved: SavedStateHandle = SavedStateHandle()): CategoryFormViewModel {
+        val vm = CategoryFormViewModel(id, categories, saved)
+        backgroundScope.launch { vm.state.collect {} }
+        return vm
+    }
+
+    private suspend fun pets(): Long = (categories.save(null, "Pets", "heart") as CustomCategorySave.Saved).id
+
+    @Test fun aNewCategoryStartsWithTheFirstIconAndSaves() = runTest {
+        val vm = form()
+        assertEquals(CategoryFormUiState(editing = false, name = "", icon = "sparkle"), vm.state.value)
+
+        vm.onEvent(CategoryFormEvent.NameChanged("Pets"))
+        vm.onEvent(CategoryFormEvent.IconChosen("heart"))
+        vm.onEvent(CategoryFormEvent.Save)
+
+        val result = vm.state.first { it.result != null }.result as CategoryFormResult.Saved
+        assertEquals(CustomCategory(result.id, "Pets", "heart"), categories.get(result.id))
+    }
+
+    @Test fun aBlankOrUsedNameSaysSoAndShakesUntilTypedAgain() = runTest {
+        pets()
+        val vm = form()
+
+        vm.onEvent(CategoryFormEvent.Save)
+        var state = vm.state.first { it.error != null }
+        assertEquals(CategoryNameError.Blank, state.error)
+        assertEquals(1, state.refusedSaves)
+
+        vm.onEvent(CategoryFormEvent.NameChanged("food"))
+        assertNull(vm.state.first { it.name == "food" }.error)
+        vm.onEvent(CategoryFormEvent.Save)
+        state = vm.state.first { it.error != null }
+        assertEquals(CategoryNameError.Used("Food"), state.error)
+        assertEquals(2, state.refusedSaves)
+
+        vm.onEvent(CategoryFormEvent.NameChanged("pets "))
+        vm.onEvent(CategoryFormEvent.Save)
+        assertEquals(CategoryNameError.Used("Pets"), vm.state.first { it.error != null }.error)
+        assertNull(vm.state.value.result)
+        assertEquals(1, categories.observeAll().first().size)
+    }
+
+    @Test fun theNameStopsAtTheLongestKept() = runTest {
+        val vm = form()
+        vm.onEvent(CategoryFormEvent.NameChanged("x".repeat(40)))
+        assertEquals(24, vm.state.first { it.name.isNotEmpty() }.name.length)
+    }
+
+    @Test fun anUnknownIconIsNotChosen() = runTest {
+        val vm = form()
+        vm.onEvent(CategoryFormEvent.IconChosen("unicorn"))
+        vm.onEvent(CategoryFormEvent.NameChanged("Pets"))
+        assertEquals("sparkle", vm.state.first { it.name == "Pets" }.icon)
+    }
+
+    @Test fun editLoadsTheCategoryAndSavesTheChange() = runTest {
+        val id = pets()
+        val vm = form(id)
+        val loaded = vm.state.first { it.name == "Pets" }
+        assertTrue(loaded.editing)
+        assertEquals("heart", loaded.icon)
+
+        vm.onEvent(CategoryFormEvent.NameChanged("Pet care"))
+        vm.onEvent(CategoryFormEvent.IconChosen("sprout"))
+        vm.onEvent(CategoryFormEvent.Save)
+
+        assertEquals(CategoryFormResult.Saved(id), vm.state.first { it.result != null }.result)
+        assertEquals(CustomCategory(id, "Pet care", "sprout"), categories.get(id))
+    }
+
+    @Test fun deleteAsksWithTheCountThenMovesTheExpensesToOther() = runTest {
+        val id = pets()
+        val expense = test.expenses.insert(
+            Expense(
+                amountMinor = 54_000, direction = Direction.DEBIT, counterparty = "Supertails", category = Category.OTHER,
+                occurredAt = nov(10), source = ExpenseSource.MANUAL, status = ExpenseStatus.ADDED, customCategoryId = id,
+            ),
+        )
+        val vm = form(id)
+        vm.state.first { it.name == "Pets" }
+
+        vm.onEvent(CategoryFormEvent.Delete)
+        assertEquals(CategoryDeleteQuestion("Pets", 1), vm.state.first { it.deleting != null }.deleting)
+        vm.onEvent(CategoryFormEvent.DismissDelete)
+        assertNull(vm.state.first { it.deleting == null }.deleting)
+        assertEquals(id, categories.get(id)?.id)
+
+        vm.onEvent(CategoryFormEvent.Delete)
+        vm.state.first { it.deleting != null }
+        vm.onEvent(CategoryFormEvent.ConfirmDelete)
+
+        assertEquals(CategoryFormResult.Deleted, vm.state.first { it.result != null }.result)
+        assertNull(categories.get(id))
+        assertNull(test.expenses.get(expense)!!.customCategoryId)
+    }
+
+    @Test fun anEditedCategoryDeletedElsewhereClosesTheForm() = runTest {
+        val id = pets()
+        val vm = form(id)
+        vm.state.first { it.name == "Pets" }
+
+        categories.delete(id)
+
+        assertEquals(CategoryFormResult.Gone, vm.state.first { it.result != null }.result)
+    }
+
+    @Test fun whatWasTypedSurvivesTheAppBeingStopped() = runTest {
+        val id = pets()
+        val saved = SavedStateHandle()
+        val vm = form(id, saved)
+        vm.state.first { it.name == "Pets" }
+        vm.onEvent(CategoryFormEvent.NameChanged("Pet c"))
+        vm.onEvent(CategoryFormEvent.IconChosen("box"))
+
+        // A new ViewModel on the same saved state keeps the typing, not the stored name.
+        val again = form(id, saved)
+        val state = again.state.first { it.name.isNotEmpty() }
+        assertEquals("Pet c", state.name)
+        assertEquals("box", state.icon)
+    }
+
+    @Test fun categoriesListsOwnWithTheirCountsThenTheBuiltIns() = runTest {
+        val id = pets()
+        test.expenses.insert(
+            Expense(
+                amountMinor = 54_000, direction = Direction.DEBIT, counterparty = "Supertails", category = Category.OTHER,
+                occurredAt = nov(10), source = ExpenseSource.MANUAL, status = ExpenseStatus.ADDED, customCategoryId = id,
+            ),
+        )
+        val vm = CategoriesViewModel(categories)
+        backgroundScope.launch { vm.state.collect {} }
+
+        val state = vm.state.first { it != null }!!
+        assertEquals(listOf(OwnCategoryRow(CustomCategory(id, "Pets", "heart"), 1)), state.own)
+        assertEquals(Category.entries, state.builtIn)
+    }
+}

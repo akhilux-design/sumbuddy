@@ -61,6 +61,9 @@ class ScreenTransitionsTest {
         SetUpFamily::class to Push,
         FamilySettings::class to Push,
         FamilyMonthView::class to Push,
+        Categories::class to Push,
+        NewCategory::class to Push,
+        EditCategory::class to Push,
     )
 
     @Test fun everyRouteMapsToItsKind() {

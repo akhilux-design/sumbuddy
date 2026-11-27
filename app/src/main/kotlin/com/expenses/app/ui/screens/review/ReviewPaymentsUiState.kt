@@ -2,6 +2,8 @@ package com.expenses.app.ui.screens.review
 
 import androidx.compose.runtime.Immutable
 import com.expenses.app.data.category.Category
+import com.expenses.app.data.category.CategoryChoice
+import com.expenses.app.data.category.CustomCategory
 import com.expenses.app.data.model.CategoryTotal
 import com.expenses.app.data.model.ExpenseScope
 import com.expenses.app.data.model.PaidWith
@@ -86,6 +88,7 @@ sealed interface ReviewPaymentsUiState {
  * @param scope who it will count for once added: Family shows as a "Count it in" row, so a payment is never shared
  * with the family without the person seeing it (a "Do this every time" rule can make it wait as Family).
  * @param note the person's note, or null; shown as a "Note" row when set.
+ * @param custom the person's own category, shown in place of [category] (Other); null for a built-in one.
  */
 @Immutable
 data class ReviewCard(
@@ -98,6 +101,7 @@ data class ReviewCard(
     val category: Category,
     val scope: ExpenseScope = ExpenseScope.ME,
     val note: String? = null,
+    val custom: CustomCategory? = null,
 )
 
 /**
@@ -111,6 +115,7 @@ data class ReviewCard(
  * @param note the note field.
  * @param alwaysThisCategory "Do this every time".
  * @param saving true while Save is written; Save does nothing more meanwhile.
+ * @param custom the person's own category chosen in the sheet, with [category] Other; null for a built-in one.
  */
 @Immutable
 data class ReviewEdit(
@@ -121,14 +126,19 @@ data class ReviewEdit(
     val note: String,
     val alwaysThisCategory: Boolean,
     val saving: Boolean = false,
-)
+    val custom: CustomCategory? = null,
+) {
+    /** The category chosen in the sheet, as one value. */
+    val choice: CategoryChoice get() = CategoryChoice(category, custom?.id)
+}
 
 /**
  * What the Add all sheet shows.
  *
  * @param count how many payments it adds.
  * @param totalMinor their amounts together, in paise.
- * @param byCategory per category in Choose category order, how many payments and how much.
+ * @param byCategory per category in Choose category order, how many payments and how much; the person's own
+ * categories after the built-in ones.
  */
 @Immutable
 data class AddAllSummary(val count: Int, val totalMinor: Long, val byCategory: List<CategoryTotal>)
@@ -168,8 +178,12 @@ sealed interface ReviewPaymentsEvent {
     /** The sheet's "Paid to" field changed to [text]. */
     data class EditPayee(val text: String) : ReviewPaymentsEvent
 
-    /** A category chip in the sheet, or the category chosen on Choose category from its "More". */
-    data class EditCategory(val category: Category) : ReviewPaymentsEvent
+    /**
+     * A category chip in the sheet, or the category chosen on Choose category from its "More".
+     *
+     * @param customId the person's own category, with [category] Other; null for a built-in one.
+     */
+    data class EditCategory(val category: Category, val customId: Long? = null) : ReviewPaymentsEvent
 
     /** "More" in the sheet: opens Choose category for the sheet's choice. Handled by the caller. */
     data object EditMoreCategories : ReviewPaymentsEvent

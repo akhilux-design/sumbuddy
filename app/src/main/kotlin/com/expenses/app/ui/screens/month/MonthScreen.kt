@@ -30,6 +30,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
+import com.expenses.app.ui.format.categoryIcon
+import com.expenses.app.ui.format.categoryName
 import com.expenses.app.ui.theme.LocalReducedMotion
 import com.expenses.app.ui.theme.Motion
 import com.expenses.app.ui.motion.AnimatedItem
@@ -128,7 +130,8 @@ fun MonthScreen(
                             )
                         }
                     }
-                    items(shown.categories, key = { "category-${it.category}" }) { category ->
+                    // Every own category is Other underneath, so its id keeps the keys apart.
+                    items(shown.categories, key = { "category-${it.category}-${it.custom?.id}" }) { category ->
                         AnimatedItem {
                             CategoryRow(category)
                         }
@@ -195,15 +198,18 @@ internal fun monthCount(count: Int, nothingListed: Boolean): String =
         pluralStringResource(R.plurals.month_category_count, count, count)
     }
 
-/** One category: its icon and name, how many expenses, the total and its share of the month. Also Month view (Family)'s. */
+/**
+ * One category: its icon and name, how many expenses, the total and its share of the month. A category of the
+ * person's own shows its own name and icon. Also Month view (Family)'s.
+ */
 @Composable
 internal fun CategoryRow(category: MonthCategory) {
     ExpenseRow(
-        title = stringResource(category.category.label),
+        title = categoryName(category.category, category.custom),
         subtitle = pluralStringResource(R.plurals.month_category_count, category.count, category.count),
         amount = formatRupees(category.totalMinor),
         meta = stringResource(R.string.month_category_percent, category.percent),
-        icon = category.category.icon,
+        icon = categoryIcon(category.category, category.custom),
         kind = ExpenseRowKind.Personal,
     )
 }

@@ -33,9 +33,10 @@ import com.expenses.app.ui.theme.Space
  *
  * @param title main line, in `Title` and `color/text/primary`. Wraps when it is long; a UPI ID
  * ("rahul.kumar@okaxis") breaks only after its "@" ([upiIdLineBreaks]), never in the middle, and is never cut off.
- * @param subtitle second line, in [subtitleStyle] and `color/text/secondary`. Wraps when it is long. A sentence that
- * names a payee by its UPI ID is passed with the ID through [upiIdLineBreaks] ("rahul.kumar@okaxis is always Food"),
- * so the ID breaks only after its "@"; screen readers read the sentence without the marks.
+ * @param subtitle second line, in [subtitleStyle] and `color/text/secondary`, or empty for none. Wraps when it is
+ * long. A sentence that names a payee by its UPI ID is passed with the ID through [upiIdLineBreaks]
+ * ("rahul.kumar@okaxis is always Food"), so the ID breaks only after its "@"; screen readers read the sentence without
+ * the marks.
  * @param leading what sits at the start: an icon bubble or an avatar.
  * @param modifier the row's background, touch handling and padding.
  * @param subtitleStyle text style of the second line: `Caption` in most rows, `Body/M` in Info Row.
@@ -67,13 +68,17 @@ internal fun FlatRow(
                 color = AppTheme.colors.textPrimary,
             )
             // A sentence that holds a UPI ID comes with the ID's line break marks; screen readers read it without.
-            val spokenSubtitle = withoutUpiIdLineBreaks(subtitle)
-            AppText(
-                text = subtitle,
-                style = subtitleStyle,
-                modifier = if (spokenSubtitle != subtitle) Modifier.readAs(spokenSubtitle) else Modifier,
-                color = AppTheme.colors.textSecondary,
-            )
+            // No second line at all when there is none (a category of your own on Choose category, v0.3.3 21): the
+            // title then sits in the middle of the row.
+            if (subtitle.isNotEmpty()) {
+                val spokenSubtitle = withoutUpiIdLineBreaks(subtitle)
+                AppText(
+                    text = subtitle,
+                    style = subtitleStyle,
+                    modifier = if (spokenSubtitle != subtitle) Modifier.readAs(spokenSubtitle) else Modifier,
+                    color = AppTheme.colors.textSecondary,
+                )
+            }
         }
         if (trailing != null) trailing()
     }

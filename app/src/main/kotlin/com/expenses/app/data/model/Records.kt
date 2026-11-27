@@ -176,10 +176,13 @@ data class OutcomeCount(
  * @param category the category it always gets.
  * @param scope the scope a new payment to the merchant waits with (pre-selected on Add; never added without a tap),
  * or null when the rule says nothing about Just me or Family (rules made before version 6).
+ * @param customCategoryId the person's own category it always gets (version 9), with [category] its fallback
+ * [Category.OTHER]; null for a built-in one. Deleting that category ends the rule.
  */
 @Entity(tableName = "category_rules")
 data class CategoryRule(
     @PrimaryKey val merchantKey: String,
     val category: Category,
     val scope: ExpenseScope? = null,
+    val customCategoryId: Long? = null,
 )

@@ -1,0 +1,80 @@
+package com.expenses.app.data.category
+
+import com.expenses.app.data.model.Expense
+import com.expenses.app.data.model.ExpenseSource
+import com.expenses.app.data.model.ExpenseStatus
+import com.expenses.app.ui.icons.AppIcon
+import com.expenses.parser.Direction
+import java.time.Instant
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** Categories of the person's own (v0.3.3 group 05): how a choice is kept, names compared and icons found. */
+class CustomCategoryModelTest {
+    @Test fun aChoiceComesBackFromItsText() {
+        listOf(CategoryChoice(Category.FOOD), CategoryChoice(Category.CARD_BILL), CategoryChoice.custom(12)).forEach {
+            assertEquals(it, CategoryChoice.decode(it.encode()))
+        }
+        assertEquals("FOOD", CategoryChoice(Category.FOOD).encode())
+        assertEquals("custom:12", CategoryChoice.custom(12).encode())
+        assertEquals(Category.OTHER, CategoryChoice.custom(12).category)
+        assertTrue(CategoryChoice.custom(12).isCustom)
+    }
+
+    @Test fun textItNeverWroteIsNoChoice() {
+        // An older build's name that is gone, a broken id or nothing: dropped, never a crash.
+        assertNull(CategoryChoice.decode("PETS"))
+        assertNull(CategoryChoice.decode("custom:x"))
+        assertNull(CategoryChoice.decode(""))
+        assertNull(CategoryChoice.decode(null))
+    }
+
+    @Test fun anOwnCategoryAlwaysFallsBackToOther() {
+        val refused = runCatching { CategoryChoice(Category.FOOD, customId = 3) }.exceptionOrNull()
+        assertTrue(refused is IllegalArgumentException)
+    }
+
+    @Test fun namesAreComparedWithoutCaseOrSpaces() {
+        assertEquals("Card bill", CustomCategoryNames.clean("  Card   bill "))
+        assertEquals(CustomCategoryNames.key("Card bill"), CustomCategoryNames.key("cardbill"))
+        assertEquals(CustomCategoryNames.key("PETS"), CustomCategoryNames.key(" pets "))
+        assertFalse(CustomCategoryNames.key("Pet") == CustomCategoryNames.key("Pets"))
+    }
+
+    @Test fun iconsAreFoundByKeyAndAnUnknownOneIsOthers() {
+        assertEquals(25, CustomCategoryIcons.all.size)
+        assertEquals("sparkle", CustomCategoryIcons.defaultKey)
+        assertEquals(AppIcon.Heart, CustomCategory(name = "Pets", icon = "heart").appIcon)
+        assertEquals(Category.OTHER.icon, CustomCategory(name = "Old", icon = "unicorn").appIcon)
+        assertEquals(CustomCategoryIcons.all.size, CustomCategoryIcons.all.map { it.key }.toSet().size)
+        // Icons that already mean something in the app are not offered.
+        val offered = CustomCategoryIcons.all.map { it.icon }.toSet()
+        listOf(AppIcon.Users, AppIcon.User, AppIcon.Split, AppIcon.Repeat, AppIcon.Trash, AppIcon.Alert).forEach {
+            assertFalse("$it", it in offered)
+        }
+    }
+
+    @Test fun aBuiltInCategoryFromGroupDataKeepsTheOwnCategoryOnlyWhenItIsTheSame() {
+        val pets = expense().withChoice(CategoryChoice.custom(7))
+        assertSame(pets, pets.withCategory(Category.OTHER))
+        val changed = pets.withCategory(Category.FOOD)
+        assertEquals(Category.FOOD, changed.category)
+        assertNull(changed.customCategoryId)
+        assertEquals(CategoryChoice.custom(7), pets.categoryChoice)
+        assertEquals(CategoryChoice(Category.FOOD), changed.categoryChoice)
+    }
+
+    private fun expense() = Expense(
+        amountMinor = 54_000,
+        direction = Direction.DEBIT,
+        counterparty = "Supertails",
+        category = Category.FOOD,
+        occurredAt = Instant.parse("2026-11-16T06:30:00Z"),
+        source = ExpenseSource.MANUAL,
+        status = ExpenseStatus.ADDED,
+    )
+}

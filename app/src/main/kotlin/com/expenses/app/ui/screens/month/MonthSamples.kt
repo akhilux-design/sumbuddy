@@ -9,6 +9,7 @@ import com.expenses.app.ui.screens.activity.ActivityItem
 import com.expenses.app.ui.screens.activity.ActivityItemDetail
 import com.expenses.app.ui.screens.activity.ActivityItemId
 import com.expenses.app.ui.screens.activity.PaidWithLabel
+import com.expenses.app.ui.screens.category.SamplePets
 import java.time.LocalDate
 import java.time.YearMonth
 
@@ -84,9 +85,9 @@ object MonthSamples {
     )
 
     /**
-     * v0.3.3 31 "Month view (your own category and Card bill)" with built-in categories only (Shopping in place of the
-     * person's own Pets, which comes with custom categories): Medical among the categories, and Card bill's ₹24,300
-     * under "Not counted in spending", left out of the ₹18,240 and the percentages.
+     * v0.3.3 31 "Month view (your own category and Card bill)": the person's own Pets ranked with the built-in
+     * categories, Medical among them, and Card bill's ₹24,300 under "Not counted in spending", left out of the ₹18,240
+     * and the percentages.
      */
     val cardBill: MonthUiState = MonthUiState(
         month = YearMonth.of(2026, 11),
@@ -96,11 +97,11 @@ object MonthSamples {
             MonthCategory(Category.FOOD, count = 14, totalMinor = 426_000, percent = 23),
             MonthCategory(Category.GROCERIES, count = 9, totalMinor = 312_000, percent = 17),
             MonthCategory(Category.TRAVEL, count = 11, totalMinor = 186_000, percent = 10),
-            MonthCategory(Category.SHOPPING, count = 3, totalMinor = 54_000, percent = 3),
+            MonthCategory(Category.OTHER, count = 3, totalMinor = 54_000, percent = 3, custom = SamplePets),
             MonthCategory(Category.MEDICAL, count = 3, totalMinor = 46_000, percent = 3),
         ),
         notCounted = listOf(MonthCategory(Category.CARD_BILL, count = 1, totalMinor = 2_430_000, percent = 0)),
-        days = emptyList(),
+        days = listOf(ActivityDay(ActivityDate.Today, lastDayRows)),
         canGoPrevious = true,
         canGoNext = false,
         hint = MonthHint.ThisMonth,

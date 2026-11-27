@@ -10,6 +10,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import com.expenses.app.R
+import com.expenses.app.data.category.CategoryChoice
 import com.expenses.app.data.model.ExpenseScope
 import com.expenses.app.ui.components.AppButton
 import com.expenses.app.ui.components.AppInput
@@ -19,6 +20,7 @@ import com.expenses.app.ui.components.ButtonStyle
 import com.expenses.app.ui.components.EmptyState
 import com.expenses.app.ui.components.SettingRow
 import com.expenses.app.ui.components.TagTone
+import com.expenses.app.ui.format.categoryName
 import com.expenses.app.ui.format.formatRupees
 import com.expenses.app.ui.format.upiIdLineBreaks
 import com.expenses.app.ui.icons.AppIcon
@@ -67,7 +69,7 @@ private fun AddToExpensesForm(
     onEvent: (AddToExpensesEvent) -> Unit,
     modifier: Modifier,
 ) {
-    val category = stringResource(state.category.label)
+    val category = categoryName(state.category, state.custom)
     PaymentPage(
         title = stringResource(R.string.payment_add_title),
         onBack = { onEvent(AddToExpensesEvent.Back) },
@@ -108,9 +110,10 @@ private fun AddToExpensesForm(
             ),
         )
         CategoryPicker(
-            selected = state.category,
-            onSelect = { onEvent(AddToExpensesEvent.CategoryChosen(it)) },
+            selected = CategoryChoice(state.category, state.custom?.id),
+            onSelect = { onEvent(AddToExpensesEvent.CategoryChosen(it.category, it.customId)) },
             onMore = { onEvent(AddToExpensesEvent.MoreCategories) },
+            customCategories = listOfNotNull(state.custom),
         )
         ScopePicker(selected = state.scope, onSelect = { onEvent(AddToExpensesEvent.ScopeChosen(it)) })
         AppInput(

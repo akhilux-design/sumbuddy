@@ -218,6 +218,17 @@ Design: `design/spec/v0.3.3` (`20`, `21`, `18`, `31`), lane 05 of `design/spec/v
   added and says "Not counted: 1 pays a card bill." The state is said in words, never by colour alone.
 - **Other people:** groups, Family and the friends' page know both names; a phone or page that does not yet shows
   Other. A server not yet deployed with them gets Other from the app (docs/server.md, "Build notes, categories").
+- **Categories of your own** (`22` to `31`): a name (unique, without case or spaces: not a built-in name nor another
+  own one; at most 24 characters; never blank) and one of 25 3D icons; no colour and no "counts as". Made from the
+  "New category" row that ends Choose category (the new one is then picked for the payment) or from You > Categories,
+  where each one opens Edit category (the whole row; "Edit" says so). Built-in categories cannot be renamed, hidden
+  or moved. Deleting one asks first ("12 expenses move to Other") and moves its expenses to Other; "Do this every
+  time" rules that gave it end. They are ranked with the built-in ones on Month view and named on every row, Choose
+  category, the chips and Review payments. They live in the table `custom_categories` and never leave the phone:
+  an expense in one stores the fallback Other, which is all that groups, Family, the friends' page and the server see
+  (and what an older app shows). A split or family expense of the person's own keeps its own category on their row
+  while the shared one says Other, and takes the shared one when someone changes it. Family month shows Other for
+  everyone, so both partners see the same totals. Splitwise import never makes one.
 
 ## Theme switch (decided 2026-11-27, 0.3.3)
 

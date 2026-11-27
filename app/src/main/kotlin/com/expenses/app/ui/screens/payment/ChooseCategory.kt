@@ -2,7 +2,9 @@ package com.expenses.app.ui.screens.payment
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -13,41 +15,53 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.expenses.app.R
 import com.expenses.app.data.category.Category
+import com.expenses.app.data.category.CategoryChoice
+import com.expenses.app.data.category.CustomCategory
 import com.expenses.app.data.model.ExpenseSource
 import com.expenses.app.data.repository.ExpenseRepository
+import com.expenses.app.ui.components.SectionLabel
 import com.expenses.app.ui.components.SettingRow
 import com.expenses.app.ui.icons.AppIcon
 import com.expenses.app.ui.icons.LineIcon
+import com.expenses.app.ui.screens.category.NewCategoryRow
 import com.expenses.app.ui.theme.AppTheme
 import com.expenses.app.ui.theme.LocalAppHaptics
 import com.expenses.app.ui.theme.Space
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 /**
- * What Choose category (design 02-everyday/06-choose-category, v0.3.3 20-choose-category) shows.
+ * What Choose category (design 02-everyday/06-choose-category, v0.3.3 20, 21 and 101) shows.
  *
  * @param current the expense's category now, marked in the list, or null while it is read or when the expense is gone.
+ * One of the person's own that was deleted meanwhile is Other.
  * @param done true once a category was chosen (and stored, unless it is a draft); the caller then goes back.
  * @param chosen the category chosen, once [done].
- * @param choices the rows, in order: every category, or for a split (a group expense) every one but Card bill, since a
- * card bill payment is never split ([Category.forGroups]).
+ * @param choices the built-in rows, in order: every category, or for a split (a group expense) every one but Card
+ * bill, since a card bill payment is never split ([Category.forGroups]).
+ * @param custom the person's own categories, oldest first, listed under YOUR OWN before "New category".
  */
 data class ChooseCategoryUiState(
-    val current: Category? = null,
+    val current: CategoryChoice? = null,
     val done: Boolean = false,
-    val chosen: Category? = null,
+    val chosen: CategoryChoice? = null,
     val choices: List<Category> = Category.entries,
+    val custom: List<CustomCategory> = emptyList(),
 )
 
 /** Everything the person can do on Choose category. */
 sealed interface ChooseCategoryEvent {
-    /** The row of [category] was tapped. */
-    data class Chosen(val category: Category) : ChooseCategoryEvent
+    /** The row of [choice] was tapped. */
+    data class Chosen(val choice: CategoryChoice) : ChooseCategoryEvent
+
+    /** "New category" was tapped: open New category, which hands the new one back. Handled by the caller. */
+    data object NewCategory : ChooseCategoryEvent
 
     /** The back button was tapped. */
     data object Back : ChooseCategoryEvent
@@ -60,34 +74,45 @@ sealed interface ChooseCategoryEvent {
  *
  * @param expenseId the expense whose category is chosen.
  * @param draft the category picked so far in an unsaved edit, or null.
- * @param expenses where the category is stored.
+ * @param expenses where the expense is read.
+ * @param customCategories the person's own categories (`CustomCategoryRepository.observeAll`).
+ * @param store stores a choice that is not a draft ([CategoryWriter.store]: a split's goes through its group expense).
  */
 class ChooseCategoryViewModel(
     private val expenseId: Long,
-    private val draft: Category?,
-    private val expenses: ExpenseRepository,
+    private val draft: CategoryChoice?,
+    expenses: ExpenseRepository,
+    customCategories: Flow<List<CustomCategory>> = flowOf(emptyList()),
+    private val store: suspend (expenseId: Long, choice: CategoryChoice) -> Unit = { id, choice ->
+        expenses.setCategory(id, choice.category, choice.customId)
+    },
 ) : ViewModel() {
-    private val chosen = MutableStateFlow<Category?>(null)
+    private val chosen = MutableStateFlow<CategoryChoice?>(null)
 
     /** The screen's state. */
-    val state: StateFlow<ChooseCategoryUiState> = combine(expenses.observe(expenseId), chosen) { row, chosen ->
-        val split = row != null && (row.expense.groupExpenseId != null || row.expense.source == ExpenseSource.GROUP)
-        ChooseCategoryUiState(
-            current = draft ?: row?.expense?.category,
-            done = chosen != null,
-            chosen = chosen,
-            choices = if (split) Category.entries.filter { it.countsAsSpending } else Category.entries,
-        )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), ChooseCategoryUiState())
+    val state: StateFlow<ChooseCategoryUiState> =
+        combine(expenses.observe(expenseId), customCategories, chosen) { row, custom, chosen ->
+            val split = row != null && (row.expense.groupExpenseId != null || row.expense.source == ExpenseSource.GROUP)
+            val current = draft ?: row?.expense?.categoryChoice
+            ChooseCategoryUiState(
+                // One of the person's own that is gone shows as its fallback, Other.
+                current = current?.takeIf { c -> c.customId == null || custom.any { it.id == c.customId } }
+                    ?: current?.let { CategoryChoice(it.category) },
+                done = chosen != null,
+                chosen = chosen,
+                choices = if (split) Category.entries.filter { it.countsAsSpending } else Category.entries,
+                custom = custom,
+            )
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), ChooseCategoryUiState())
 
-    /** Handles what the person did. Back is handled by the caller and ignored here. */
+    /** Handles what the person did. Back and New category are handled by the caller and ignored here. */
     fun onEvent(event: ChooseCategoryEvent) {
         when (event) {
             is ChooseCategoryEvent.Chosen -> viewModelScope.launch {
-                if (draft == null) expenses.setCategory(expenseId, event.category)
-                chosen.value = event.category
+                if (draft == null) store(expenseId, event.choice)
+                chosen.value = event.choice
             }
-            ChooseCategoryEvent.Back -> Unit
+            ChooseCategoryEvent.NewCategory, ChooseCategoryEvent.Back -> Unit
         }
     }
 
@@ -97,9 +122,10 @@ class ChooseCategoryViewModel(
 }
 
 /**
- * Choose category (design 02-everyday/06-choose-category): every category as a row with its examples. The current
- * one has a tick at the end, so it does not show by colour alone. A row shows the flat pressed overlay while
- * pressed, and choosing another category plays `haptic/selection`.
+ * Choose category (design 02-everyday/06-choose-category, v0.3.3 20 and 21): every built-in category as a row with
+ * its examples, then YOUR OWN: the person's own categories (name only) and "New category". The current one has a tick
+ * at the end, so it does not show by colour alone. A row shows the flat pressed overlay while pressed, and choosing
+ * another category plays `haptic/selection`.
  *
  * @param state what to show; see [ChooseCategoryUiState].
  * @param onEvent called with what the person did; see [ChooseCategoryEvent].
@@ -120,35 +146,67 @@ fun ChooseCategoryScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .selectableGroup(),
-            verticalArrangement = Arrangement.spacedBy(Space.s8),
+            verticalArrangement = Arrangement.spacedBy(Space.s12),
         ) {
-            val currentLabel = stringResource(R.string.payment_category_current)
-            val haptics = LocalAppHaptics.current
-            state.choices.forEach { category ->
-                val isCurrent = category == state.current
-                SettingRow(
-                    title = stringResource(category.label),
-                    subtitle = stringResource(category.examples),
-                    modifier = Modifier.semantics { selected = isCurrent },
-                    icon = category.icon,
-                    onClick = {
-                        // A tick when the category changes; picking the current one again is not a change.
-                        if (!isCurrent) haptics.selection()
-                        onEvent(ChooseCategoryEvent.Chosen(category))
-                    },
-                    trailing = if (isCurrent) {
-                        {
-                            LineIcon(
-                                icon = AppIcon.Check,
-                                tint = AppTheme.colors.textBrand,
-                                contentDescription = currentLabel,
-                            )
-                        }
-                    } else {
-                        null
-                    },
-                )
+            Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.s8)) {
+                state.choices.forEach { category ->
+                    ChoiceRow(
+                        choice = CategoryChoice(category),
+                        title = stringResource(category.label),
+                        subtitle = stringResource(category.examples),
+                        icon = category.icon,
+                        state = state,
+                        onEvent = onEvent,
+                    )
+                }
             }
+            SectionLabel(text = stringResource(R.string.category_your_own))
+            Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.s8)) {
+                state.custom.forEach { custom ->
+                    ChoiceRow(
+                        choice = CategoryChoice.custom(custom.id),
+                        title = custom.name,
+                        subtitle = "",
+                        icon = custom.appIcon,
+                        state = state,
+                        onEvent = onEvent,
+                    )
+                }
+                NewCategoryRow(onClick = { onEvent(ChooseCategoryEvent.NewCategory) })
+            }
+            // Scrolled to the end, the last row stays 28 above the gesture bar, as v0.3.3 21 draws it (8 + 12 + 8).
+            Spacer(modifier = Modifier.height(Space.s8))
         }
     }
+}
+
+/** One category row, with the tick when it is the current one. */
+@Composable
+private fun ChoiceRow(
+    choice: CategoryChoice,
+    title: String,
+    subtitle: String,
+    icon: AppIcon,
+    state: ChooseCategoryUiState,
+    onEvent: (ChooseCategoryEvent) -> Unit,
+) {
+    val isCurrent = choice == state.current
+    val haptics = LocalAppHaptics.current
+    val currentLabel = stringResource(R.string.payment_category_current)
+    SettingRow(
+        title = title,
+        subtitle = subtitle,
+        modifier = Modifier.semantics { selected = isCurrent },
+        icon = icon,
+        onClick = {
+            // A tick when the category changes; picking the current one again is not a change.
+            if (!isCurrent) haptics.selection()
+            onEvent(ChooseCategoryEvent.Chosen(choice))
+        },
+        trailing = if (isCurrent) {
+            { LineIcon(icon = AppIcon.Check, tint = AppTheme.colors.textBrand, contentDescription = currentLabel) }
+        } else {
+            null
+        },
+    )
 }

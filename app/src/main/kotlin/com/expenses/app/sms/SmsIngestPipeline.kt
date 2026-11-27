@@ -1,6 +1,7 @@
 package com.expenses.app.sms
 
 import com.expenses.app.data.category.Category
+import com.expenses.app.data.category.CategoryChoice
 import com.expenses.app.data.model.Account
 import com.expenses.app.data.model.AccountType
 import com.expenses.app.data.model.CardBill
@@ -169,13 +170,16 @@ class SmsIngestPipeline(
         // A debit that names the credit card it pays is a Card bill payment: not spending, and it may close that card's
         // bill (docs/card-bills.md D27). With no payee printed, it is named after the card when the card is known.
         val paysCard = payment.paysCardLast4.takeIf { payment.direction == Direction.DEBIT }
+        // The person's "always this category" may give one of their own categories (Other, with its id).
+        val guess = if (paysCard != null) CategoryChoice(Category.CARD_BILL) else expenses.guessChoice(payment.counterparty, payment.vpa)
         val expense = Expense(
             amountMinor = payment.amountMinor,
             currency = payment.currency,
             direction = payment.direction,
             counterparty = payment.counterparty ?: paysCard?.let { cardPayee(it) },
             counterpartyVpa = payment.vpa,
-            category = if (paysCard != null) Category.CARD_BILL else expenses.guessCategory(payment.counterparty, payment.vpa),
+            category = guess.category,
+            customCategoryId = guess.customId,
             occurredAt = occurredAt(payment, message),
             // "Do this every time" with Family: the payment waits with Family pre-selected; Add still needs a tap.
             scope = if (payment.direction == Direction.DEBIT) expenses.guessScope(payment.counterparty, payment.vpa) else ExpenseScope.ME,
@@ -217,11 +221,10 @@ class SmsIngestPipeline(
         val paysCard = payment.paysCardLast4.takeIf { payment.direction == Direction.DEBIT }
         val becomesCardBill = paysCard != null && stored.category != Category.CARD_BILL &&
             stored.status != ExpenseStatus.ADDED &&
-            stored.category == expenses.guessCategory(stored.counterparty, stored.counterpartyVpa)
-        return stored.copy(
+            stored.categoryChoice == expenses.guessChoice(stored.counterparty, stored.counterpartyVpa)
+        return (if (becomesCardBill) stored.withChoice(CategoryChoice(Category.CARD_BILL)) else stored).copy(
             counterparty = payment.counterparty ?: stored.counterparty ?: paysCard?.let { cardPayee(it) },
             counterpartyVpa = payment.vpa ?: stored.counterpartyVpa,
-            category = if (becomesCardBill) Category.CARD_BILL else stored.category,
             occurredAt = occurredAt(payment, sms.message),
             paidWith = PaidWith.from(payment.channel),
             accountId = account?.id ?: stored.accountId,

@@ -8,6 +8,8 @@ import androidx.room.Index
 import androidx.room.PrimaryKey
 import androidx.room.Relation
 import com.expenses.app.data.category.Category
+import com.expenses.app.data.category.CategoryChoice
+import com.expenses.app.data.category.CustomCategory
 import com.expenses.parser.Channel
 import com.expenses.parser.Direction
 import java.time.Instant
@@ -55,6 +57,9 @@ import java.time.LocalDate
  * text is not: a Card bill payment closes its bill whatever the person decided about it.
  * @param billMatchUndone true once the person said this payment did not pay the bill it was matched to ("Undo" on
  * Home's "Bill marked as paid", version 8, D29): it is then matched to no bill.
+ * @param customCategoryId the person's own category it is in ([CustomCategory], version 9), or null for a built-in one.
+ * [category] is then the fallback [Category.OTHER], which is all that ever leaves the phone. Change both together
+ * ([withCategory], [CategoryChoice]).
  */
 @Entity(
     tableName = "expenses",
@@ -76,6 +81,7 @@ import java.time.LocalDate
         Index(value = ["smsReceivedAt"]),
         Index(value = ["groupExpenseId"], unique = true),
         Index(value = ["familyExpenseId"], unique = true),
+        Index(value = ["customCategoryId"]),
     ],
 )
 data class Expense(
@@ -104,7 +110,23 @@ data class Expense(
     val familyExpenseId: String? = null,
     val paysCardLast4: String? = null,
     @ColumnInfo(defaultValue = "0") val billMatchUndone: Boolean = false,
+    val customCategoryId: Long? = null,
 ) {
+    /** The category as one value: the built-in one, or the person's own with its fallback. */
+    val categoryChoice: CategoryChoice
+        get() = if (customCategoryId != null) CategoryChoice.custom(customCategoryId) else CategoryChoice(category)
+
+    /** This expense in [choice]: its built-in category and its own category (none for a built-in one). */
+    fun withChoice(choice: CategoryChoice): Expense = copy(category = choice.category, customCategoryId = choice.customId)
+
+    /**
+     * This expense with the built-in [category] that group or family data brings (a sync, a partner's edit). The same
+     * category keeps the person's own category on top of it; a different one means someone changed it, so the own
+     * category goes and the row shows [category].
+     */
+    fun withCategory(category: Category): Expense =
+        if (category == this.category) this else copy(category = category, customCategoryId = null)
+
     /** Constants for expenses. */
     companion object {
         /** The currency code of Indian rupees, the only currency counted in month totals. */
@@ -188,14 +210,17 @@ enum class PaidWith {
 }
 
 /**
- * An [Expense] with the [Account] it was paid from, for screens that show "HDFC card ••4521".
+ * An [Expense] with the [Account] it was paid from, for screens that show "HDFC card ••4521", and the person's own
+ * category it is in, for screens that show its name and icon.
  *
  * @param expense the expense.
  * @param account its account, or null when it has none.
+ * @param customCategory the person's own category ([Expense.customCategoryId]), or null for a built-in one.
  */
 data class ExpenseWithAccount(
     @Embedded val expense: Expense,
     @Relation(parentColumn = "accountId", entityColumn = "id") val account: Account?,
+    @Relation(parentColumn = "customCategoryId", entityColumn = "id") val customCategory: CustomCategory? = null,
 )
 
 /**
@@ -214,14 +239,17 @@ data class DayExpenses(
 /**
  * What one category adds up to in a month.
  *
- * @param category the category.
+ * @param category the category; [Category.OTHER] for one of the person's own.
  * @param count how many counted expenses it has.
  * @param totalMinor the person's share of them, in paise.
+ * @param custom the person's own category these are in, or null for the built-in [category]. Each own category is a
+ * total of its own, apart from Other.
  */
 data class CategoryTotal(
     val category: Category,
     val count: Int,
     val totalMinor: Long,
+    @Embedded(prefix = "custom_") val custom: CustomCategory? = null,
 )
 
 /**

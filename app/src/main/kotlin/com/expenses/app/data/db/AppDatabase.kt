@@ -7,6 +7,7 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverter
 import androidx.room.TypeConverters
+import com.expenses.app.data.category.CustomCategory
 import com.expenses.app.data.model.Account
 import com.expenses.app.data.model.CardBill
 import com.expenses.app.data.model.CategoryRule
@@ -54,6 +55,10 @@ import java.time.LocalDate
  * - 8: card bills marked as paid (docs/card-bills.md D27 to D29): `card_bills.markedPaidOn`, `expenses.paysCardLast4`
  *   and `expenses.billMatchUndone` (default 0). Automatic migration: no bill marked, no payment tied to a card, none
  *   undone.
+ * - 9: the person's own categories (v0.3.3 group 05): the table `custom_categories`, `expenses.customCategoryId` (with
+ *   an index) and `category_rules.customCategoryId`. A new table, nullable columns and an index: automatic migration,
+ *   every row in its built-in category as before. No foreign key, so `expenses` is not rebuilt: deleting a category
+ *   clears the column itself ([com.expenses.app.data.repository.CustomCategoryRepository.delete]).
  */
 @Database(
     entities = [
@@ -61,13 +66,14 @@ import java.time.LocalDate
         GroupEntity::class, MemberEntity::class, GroupExpenseEntity::class, ExpenseShareEntity::class,
         SettlementEntity::class, OutboxEntry::class, LinkEntity::class, SplitRuleEntity::class,
         PendingUpiEntity::class, RejectedChangeEntity::class, LinkPriorEntity::class, ImportEntity::class,
+        CustomCategory::class,
     ],
-    version = 8,
+    version = 9,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4),
         AutoMigration(from = 4, to = 5), AutoMigration(from = 5, to = 6),
-        AutoMigration(from = 6, to = 7), AutoMigration(from = 7, to = 8),
+        AutoMigration(from = 6, to = 7), AutoMigration(from = 7, to = 8), AutoMigration(from = 8, to = 9),
     ],
 )
 @TypeConverters(TimeConverters::class)
@@ -89,6 +95,9 @@ abstract class AppDatabase : RoomDatabase() {
 
     /** The person's "always this category" rules. */
     abstract fun categoryRuleDao(): CategoryRuleDao
+
+    /** The person's own categories. */
+    abstract fun customCategoryDao(): CustomCategoryDao
 
     /** Groups, members, group expenses and settlements. */
     abstract fun groupDao(): GroupDao

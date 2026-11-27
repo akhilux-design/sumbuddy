@@ -5,6 +5,10 @@
     <string name="you_section_tracking">Tracking</string>
     <string name="you_section_privacy">Privacy</string>
     <string name="you_section_more">More</string>
+    <string name="you_categories_title">Categories</string>
+    <!-- "9 built in · 2 of your own" (v0.3.3 26-you-more). -->
+    <string name="you_categories_body">%1$d built in · %2$d of your own</string>
+    <string name="you_categories_body_none">%1$d built in · none of your own</string>
     <string name="you_import_title">Import from Splitwise</string>
     <string name="you_import_body">Bring groups and balances</string>
 

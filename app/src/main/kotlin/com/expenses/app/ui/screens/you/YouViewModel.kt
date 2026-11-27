@@ -3,6 +3,7 @@ package com.expenses.app.ui.screens.you
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.expenses.app.cardbill.CardBillReminders
+import com.expenses.app.data.category.CustomCategory
 import com.expenses.app.data.repository.AccountRepository
 import com.expenses.app.data.repository.ReadSmsRepository
 import com.expenses.app.data.settings.SettingsRepository
@@ -33,6 +34,8 @@ import kotlinx.coroutines.launch
  * @param clock gives the time zone that turns the tracking start into a day.
  * @param auth who is signed in (`AuthRepository.state`).
  * @param family the family on this phone (`FamilyRepository.observeFamily()`), for the FAMILY row.
+ * @param customCategories the person's own categories (`CustomCategoryRepository.observeAll`), counted on the
+ * Categories row.
  */
 class YouViewModel(
     private val settings: SettingsRepository,
@@ -41,6 +44,7 @@ class YouViewModel(
     private val clock: Clock,
     auth: Flow<AuthState>,
     family: Flow<FamilyInfo?> = flowOf(null),
+    customCategories: Flow<List<CustomCategory>> = flowOf(emptyList()),
 ) : ViewModel() {
     /** What the tab shows; null until the first read of the settings, the session and the database. */
     val state: StateFlow<YouUiState?> = combine(
@@ -48,8 +52,8 @@ class YouViewModel(
         accounts.observeAll(),
         readSms.observeCounts(),
         auth.filter { it != AuthState.Loading },
-        family,
-    ) { appSettings, allAccounts, counts, session, familyInfo ->
+        family.combine(customCategories) { familyInfo, own -> familyInfo to own.size },
+    ) { appSettings, allAccounts, counts, session, (familyInfo, ownCategories) ->
         val signedIn = session as? AuthState.SignedIn
         YouUiState(
             // The name used on Home; saving the profile sets it too. Signed in without one, the account's name.
@@ -66,6 +70,7 @@ class YouViewModel(
             messagesRead = counts.used,
             messagesSent = 0,
             family = familyInfo.toYouFamily(),
+            customCategoryCount = ownCategories,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), null)
 
@@ -83,6 +88,7 @@ class YouViewModel(
             }
             YouEvent.OpenAccountsAndCards, YouEvent.OpenTrackingStartDate, YouEvent.OpenWhatWeRead,
             YouEvent.OpenAccount, YouEvent.SignIn, YouEvent.OpenImport, YouEvent.OpenFamily, YouEvent.OpenSourceCode,
+            YouEvent.OpenCategories,
             -> Unit
         }
     }

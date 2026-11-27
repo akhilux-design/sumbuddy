@@ -18,6 +18,8 @@ import com.expenses.app.ui.components.StatTile
 import com.expenses.app.ui.components.StickerTile
 import com.expenses.app.ui.components.StickerTone
 import com.expenses.app.ui.components.core.AppText
+import com.expenses.app.ui.format.categoryIcon
+import com.expenses.app.ui.format.categoryName
 import com.expenses.app.ui.format.formatRupees
 import com.expenses.app.ui.format.readAs
 import com.expenses.app.ui.format.upiIdLineBreaks
@@ -58,7 +60,7 @@ private fun ExpenseAddedContent(
     val month = monthName(state.month)
     val amount = formatRupees(state.amountMinor)
     val merchant = state.merchant?.takeIf(String::isNotBlank)
-    val category = stringResource(state.category.label)
+    val category = categoryName(state.category, state.custom)
     PaymentPage(
         title = null,
         onBack = null,
@@ -115,7 +117,7 @@ private fun ExpenseAddedContent(
                     else -> R.string.payment_added_meta_me
                 },
             ),
-            icon = state.category.icon,
+            icon = categoryIcon(state.category, state.custom),
             onClick = { onEvent(ExpenseAddedEvent.OpenExpense) },
         )
     }

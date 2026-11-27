@@ -19,7 +19,7 @@ change this file in the same commit.
 | `com.expenses.app.data.model` | Room entities and read models: `Account`, `Expense`, `CardBill`, `ReviewItem`, `ReadSms`, `CategoryRule`, enums, `ExpenseWithAccount`, `DayExpenses`, `CategoryTotal`, `ReadCounts`, `FoundAccount`. |
 | `com.expenses.app.data.category` | `Category` enum and `CategoryGuesser`. |
 | `com.expenses.app.data.db` | `AppDatabase`, `TimeConverters`, DAOs (`Daos.kt`). Only repositories use DAOs. |
-| `com.expenses.app.data.repository` | `ExpenseRepository`, `AccountRepository`, `CardBillRepository`, `ReviewRepository`, `ReadSmsRepository`, `TransactionRunner`. |
+| `com.expenses.app.data.repository` | `ExpenseRepository`, `CustomCategoryRepository` (the person's own categories, 0.3.3), `AccountRepository`, `CardBillRepository`, `ReviewRepository`, `ReadSmsRepository`, `TransactionRunner`. |
 | `com.expenses.app.data.settings` | `SettingsRepository`, `AppSettings`, `TrackingMode` (DataStore Preferences); `ReviewSessionStore` (the current run of Review payments, ids only: see "Review payments and bulk Add"). |
 | `com.expenses.app.ingest` | Ingestion interfaces only: `SmsInbox`, `InboxSms`, `IngestPipeline`, `IngestResult`, `NewPaymentsHook` (what runs after new SMS were read, before "Payment detected" notifications) and `runNewPaymentsHooks` (in order; each hook sees only what earlier hooks did not handle, so a repayment the matcher took is never also split). Implementations go here too. |
 | `com.expenses.app.sms` | The Android side of ingestion; SMS text passes through here and is never logged or sent. `AndroidSmsInbox` (the phone's inbox, read page by page), `SmsIngestPipeline` (the `IngestPipeline`: parse, de-duplicate, store), `SmsScanner` and `ScanWorker` (the onboarding scan and "add older payments"), `SmsReceivedReceiver` and `IncomingSmsWorker` (a new SMS, and catching up from the last scan), `SmsWork` (the quiet notification the two workers show while reading, where expedited work runs as a foreground service), `PaymentNotifications` and `PaymentActionReceiver` ("Payment detected" with Add, Split and Ignore), `ParserRulesCleanup` (once per version of the parser's rules, removes untouched rows read from SMS that the current rules no longer count; see its KDoc). |
@@ -100,13 +100,22 @@ which is stored by name and so changes no column; version 5 to 6 (Family, docs/f
 `expenses.familyExpenseId` with its unique index, `category_rules.scope`, and the group kind `FAMILY` (stored by
 name); version 6 to 7 (card bill reminders, docs/card-bills.md D8) adds `card_bills.remindedAt`; version 7 to 8
 (card bills marked as paid, docs/card-bills.md D27 to D29) adds `card_bills.markedPaidOn`, `expenses.paysCardLast4` and
-`expenses.billMatchUndone` (default 0). All seven are `AutoMigration`s (`AutoMigration(from = 7, to = 8)` is the
-newest), tested by `DatabaseMigrationTest` from the exported schemas (`app/schemas/.../1.json` to `8.json`). The
-database is at version 8.
+`expenses.billMatchUndone` (default 0); version 8 to 9 (categories of the person's own, 0.3.3) adds the table
+`custom_categories`, `expenses.customCategoryId` with an index and `category_rules.customCategoryId`. All eight are
+`AutoMigration`s (`AutoMigration(from = 8, to = 9)` is the newest), tested by `DatabaseMigrationTest` from the exported
+schemas (`app/schemas/.../1.json` to `9.json`). The database is at version 9.
 
-Read models: `ExpenseWithAccount(expense: Expense, account: Account?)`,
+Read models: `ExpenseWithAccount(expense: Expense, account: Account?, customCategory: CustomCategory? = null)`,
 `DayExpenses(date: LocalDate, expenses: List<ExpenseWithAccount>, spentMinor: Long)`,
-`CategoryTotal(category: Category, count: Int, totalMinor: Long)`, `FamilyLink(id: Long, familyExpenseId: String)`.
+`CategoryTotal(category: Category, count: Int, totalMinor: Long, custom: CustomCategory? = null)`,
+`FamilyLink(id: Long, familyExpenseId: String)`.
+
+Categories of the person's own (0.3.3): `data.category.CustomCategory(id, name, icon)` (table `custom_categories`;
+`icon` is a key of `CustomCategoryIcons`), and `CategoryChoice(category: Category, customId: Long? = null)`, one value
+for "a built-in category, or one of the person's own with the fallback Other" (`encode()` "FOOD" or "custom:12" for
+routes and saved state, `decode`). An expense or rule in one of the person's own stores `category = OTHER` and its
+`customCategoryId`; only `category` ever leaves the phone. `Expense.withCategory(category)` is how group and family
+data put a built-in category on a row: the same category keeps the own one, another takes it off.
 
 ### `CardBill` (table `card_bills`)
 
@@ -180,21 +189,25 @@ fun observeWaiting(): Flow<List<ExpenseWithAccount>>                        // D
 fun observe(id: Long): Flow<ExpenseWithAccount?>
 suspend fun get(id: Long): Expense?
 suspend fun insert(expense: Expense): Long                                  // throws SQLiteConstraintException on a repeated smsId
-suspend fun add(id: Long, category: Category, scope: ExpenseScope = ME, note: String? = null, alwaysThisCategory: Boolean = false)
+suspend fun add(id: Long, category: Category, scope: ExpenseScope = ME, note: String? = null, alwaysThisCategory: Boolean = false,
+                customCategoryId: Long? = null)
 suspend fun ignore(id: Long)                                                // IGNORED, and originalMessage cleared
 suspend fun undoAdd(id: Long)                                               // back to DETECTED
 suspend fun addWaiting(ids: Collection<Long>): List<Long>                   // one transaction; each keeps its category; only rows still DETECTED debits; returns ids added
 suspend fun ignoreWaiting(ids: Collection<Long>): List<Long>                // one transaction; IGNORED and originalMessage cleared; returns ids ignored
 suspend fun backToWaiting(ids: Collection<Long>): List<Long>                // Undo on Review payments: decided SMS payments back to DETECTED; returns ids restored
-suspend fun setCategory(id: Long, category: Category)
+suspend fun setCategory(id: Long, category: Category, customCategoryId: Long? = null)   // a built-in one clears the own one
 suspend fun update(expense: Expense)
 suspend fun delete(id: Long)
 suspend fun addManual(amountMinor: Long, counterparty: String?, category: Category, occurredAt: Instant = now,
-                      paidWith: PaidWith = CASH, note: String? = null, scope: ExpenseScope = ME): Long
+                      paidWith: PaidWith = CASH, note: String? = null, scope: ExpenseScope = ME,
+                      customCategoryId: Long? = null): Long
 suspend fun findPossibleCopies(direction: Direction, amountMinor: Long, currency: String, receivedAt: Instant,
                                referenceId: String?, window: Duration = 15 min): List<Expense>
-suspend fun guessCategory(counterparty: String?, vpa: String? = null): Category   // rules first, then CategoryGuesser
+suspend fun guessCategory(counterparty: String?, vpa: String? = null): Category   // rules first, then CategoryGuesser; Other for an own one
+suspend fun guessChoice(counterparty: String?, vpa: String? = null): CategoryChoice   // the same, with the rule's own category
 suspend fun rememberCategory(counterparty: String, category: Category, scope: ExpenseScope? = null)  // null keeps the rule's scope
+suspend fun rememberCategory(counterparty: String, choice: CategoryChoice, scope: ExpenseScope? = null)
 suspend fun guessScope(counterparty: String?): ExpenseScope                 // the rule's scope, else ME (pre-selected only)
 suspend fun deleteSmsBefore(before: Instant)                                // onboarding scan restarted from a later day
 ```
@@ -449,6 +462,7 @@ registers its destinations from one file via an extension on `NavGraphBuilder` t
 | `ui/screens/signin/SignInNav.kt` | `signInDestinations(navController)` | `SignIn(fromWelcome: Boolean = false, forJoin: Boolean = false, forFamily: Boolean = false)`, `SignInName(fromWelcome: Boolean = false)` |
 | `ui/screens/family/FamilyNav.kt` | `familyDestinations(navController)` | `SetUpFamily` and `FamilySettings(sendLink: Boolean = false)` (signed in only, through `SignInGate` with `SignIn(forFamily = true)`), `FamilyMonthView(yearMonth: String)` (docs/family.md 8.3) |
 | `ui/screens/cardbill/CardBillNav.kt` | `cardBillDestinations(navController)` | `CardBillView(billId: Long, remind: Boolean = false)` (docs/card-bills.md 2.5; from Home's CARD BILLS rows and the card bill reminder) |
+| `ui/screens/category/CategoryNav.kt` | `categoryDestinations(navController)` | `Categories` (from You > More), `NewCategory(pick: Boolean = false)` (from Categories, and from Choose category with `pick`: the new id goes back under `NEW_CATEGORY_KEY` and is picked), `EditCategory(categoryId: Long)` |
 
 The four tabs sit in graph `MainGraph` (start `Home`). Register a tab with
 `mainTab<Route>(MainTab.X, navController) { padding -> XRoute(contentPadding = padding) }`: it draws `MainScaffold`
@@ -475,7 +489,7 @@ destinations that a double tap could stack use `launchSingleTop`; Back from a sc
 `TurnOnSmsTracking` is the Privacy promise shown again before Android's SMS dialog when SMS tracking is turned on
 from the Home tip or the You switch (Play's prominent disclosure). `ChooseCategory` with a `draft` stores nothing:
 it hands the choice back under `CHOSEN_CATEGORY_KEY` in the previous entry's saved state, for Expense detail's
-unsaved edit.
+unsaved edit. The draft and the choice are `CategoryChoice.encode()` texts ("FOOD", "custom:12").
 
 Read route arguments in the ViewModel with `createSavedStateHandle().toRoute<Route>()` (inside `appViewModel { }`)
 or in the destination with `entry.toRoute<Route>()`.

@@ -4,6 +4,7 @@ import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.expenses.app.data.category.Category
+import com.expenses.app.data.category.CustomCategory
 import com.expenses.app.data.model.ExpenseScope
 import com.expenses.app.data.model.ExpenseSource
 import com.expenses.app.data.model.ExpenseStatus
@@ -55,6 +56,7 @@ sealed interface ExpenseAddedUiState {
      * @param scope Just me or Family.
      * @param month the month it counts in.
      * @param monthTotalMinor what is spent in that month so far, this expense included, in paise.
+     * @param custom the person's own category it is in, shown in place of [category]; null for a built-in one.
      */
     @Immutable
     data class Shown(
@@ -68,6 +70,7 @@ sealed interface ExpenseAddedUiState {
         val scope: ExpenseScope,
         val month: YearMonth,
         val monthTotalMinor: Long,
+        val custom: CustomCategory? = null,
     ) : ExpenseAddedUiState
 }
 
@@ -122,6 +125,7 @@ class ExpenseAddedViewModel(
                     scope = expense.scope,
                     month = month,
                     monthTotalMinor = total,
+                    custom = row.customCategory,
                 )
             }
         }

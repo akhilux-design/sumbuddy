@@ -171,28 +171,29 @@ class MirrorWriter(
         groupExpenseId = expense.id,
     )
 
-    private fun updatedMirror(row: Expense, expense: GroupExpenseEntity, myShare: Long): Expense = row.copy(
-        amountMinor = expense.amountMinor,
-        myShareMinor = myShare,
-        counterparty = expense.description,
-        category = expense.category,
-        occurredAt = expense.occurredOn.atStartOfDay(zone).toInstant(),
-        status = ExpenseStatus.ADDED,
-    )
+    // The group expense holds a built-in category only: a row in one of the person's own keeps it while the group says
+    // its fallback, Other, and takes the group's category when someone changed it to another (Expense.withCategory).
+    private fun updatedMirror(row: Expense, expense: GroupExpenseEntity, myShare: Long): Expense =
+        row.withCategory(expense.category).copy(
+            amountMinor = expense.amountMinor,
+            myShareMinor = myShare,
+            counterparty = expense.description,
+            occurredAt = expense.occurredOn.atStartOfDay(zone).toInstant(),
+            status = ExpenseStatus.ADDED,
+        )
 
     private fun updatedPayment(row: Expense, expense: GroupExpenseEntity, myShare: Long): Expense =
         if (row.source == ExpenseSource.MANUAL) {
-            row.copy(
+            row.withCategory(expense.category).copy(
                 amountMinor = expense.amountMinor,
                 myShareMinor = myShare,
                 counterparty = expense.description,
-                category = expense.category,
                 occurredAt = sameDayOr(row, expense.occurredOn),
                 status = ExpenseStatus.ADDED,
             )
         } else {
             // An SMS payment keeps what the bank said (amount, payee, time); the split sets its share and category.
-            row.copy(myShareMinor = myShare, category = expense.category, status = ExpenseStatus.ADDED)
+            row.withCategory(expense.category).copy(myShareMinor = myShare, status = ExpenseStatus.ADDED)
         }
 
     /** The row's time when it is on [date] already, else [date] at 00:00. */

@@ -5,6 +5,8 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.expenses.app.data.category.Category
+import com.expenses.app.data.category.CategoryChoice
+import com.expenses.app.data.category.CustomCategory
 import com.expenses.app.data.model.ExpenseScope
 import com.expenses.app.data.model.PaidWith
 import com.expenses.app.data.repository.ExpenseRepository
@@ -51,6 +53,8 @@ import kotlinx.coroutines.launch
  * known (opened from a Group page) and "Split this" is on; empty otherwise (not designed: Paid by then shows only
  * You).
  * @param paidBy who paid: one of [payers], by member id, or null for the person.
+ * @param customCategoryId the person's own category chosen, with [category] Other; null for a built-in one.
+ * @param customCategories the person's own categories, chips after the built-in ones.
  */
 @Immutable
 data class AddExpenseUiState(
@@ -69,7 +73,12 @@ data class AddExpenseUiState(
     val payers: List<Payer> = emptyList(),
     val paidBy: String? = null,
     val refusedSubmits: Int = 0,
+    val customCategoryId: Long? = null,
+    val customCategories: List<CustomCategory> = emptyList(),
 ) {
+    /** The category chosen, as one value. */
+    val choice: CategoryChoice get() = CategoryChoice(category, customCategoryId)
+
     /** The month the expense counts in, for "Add to November". */
     val month: YearMonth get() = YearMonth.from(date)
 
@@ -112,8 +121,12 @@ sealed interface AddExpenseEvent {
     /** "What was it for?" changed to [text]. */
     data class WhatForChanged(val text: String) : AddExpenseEvent
 
-    /** A category chip was tapped. */
-    data class CategoryChosen(val category: Category) : AddExpenseEvent
+    /**
+     * A category chip was tapped.
+     *
+     * @param customId the person's own category, with [category] Other; null for a built-in one.
+     */
+    data class CategoryChosen(val category: Category, val customId: Long? = null) : AddExpenseEvent
 
     /** A "Paid by" chip was tapped: [memberId], or null for "You". */
     data class PaidByChosen(val memberId: String?) : AddExpenseEvent
@@ -168,6 +181,7 @@ private const val MAX_AMOUNT_TEXT = 16
  * @param groups the group's people for "Paid by".
  * @param clock for today's date, the time of day and the time zone.
  * @param savedState where the form is kept while Android stops the app in the background.
+ * @param customCategories the person's own categories (`CustomCategoryRepository.observeAll`).
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class AddExpenseViewModel(
@@ -176,14 +190,18 @@ class AddExpenseViewModel(
     groups: GroupsRepository,
     private val clock: Clock,
     savedState: SavedStateHandle,
+    customCategories: Flow<List<CustomCategory>> = flowOf(emptyList()),
 ) : ViewModel() {
     private val form = MutableStateFlow(restore(savedState, LocalDate.now(clock)))
 
     private val group: Flow<GroupDetail?> = if (groupId == null) flowOf(null) else groups.observeGroup(groupId)
 
     /** The screen's state. */
-    val state: StateFlow<AddExpenseUiState> = combine(form, group) { form, group -> withPayers(form, group) }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), form.value)
+    val state: StateFlow<AddExpenseUiState> = combine(form, group, customCategories) { form, group, custom ->
+        // One of the person's own deleted meanwhile is its fallback, Other.
+        val known = form.customCategoryId?.let { id -> custom.any { it.id == id } } != false
+        withPayers(form, group).copy(customCategories = custom, customCategoryId = form.customCategoryId.takeIf { known })
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), form.value)
 
     /** True once the person picked a category; the guess from "What was it for?" then stops. */
     private var categoryChosenByHand = savedState[BY_HAND_KEY] ?: false
@@ -192,7 +210,7 @@ class AddExpenseViewModel(
         savedState.keepForm(viewModelScope, form) {
             set(AMOUNT_KEY, it.amountText)
             set(WHAT_FOR_KEY, it.whatFor)
-            set(CATEGORY_KEY, it.category.name)
+            set(CATEGORY_KEY, it.choice.encode())
             set(PAID_WITH_KEY, it.paidWith.name)
             set(DAY_KEY, it.date.toEpochDay())
             set(SCOPE_KEY, it.scope.name)
@@ -215,7 +233,8 @@ class AddExpenseViewModel(
             is AddExpenseEvent.CategoryChosen -> {
                 categoryChosenByHand = true
                 guess?.cancel()
-                form.update { it.copy(category = event.category) }
+                val choice = CategoryChoice(event.category, event.customId)
+                form.update { it.copy(category = choice.category, customCategoryId = choice.customId) }
             }
             is AddExpenseEvent.PaidByChosen -> form.update { f -> f.copy(paidBy = if (f.splitThis) event.memberId else null) }
             is AddExpenseEvent.PaidWithChosen -> form.update { it.copy(paidWith = event.paidWith) }
@@ -253,6 +272,7 @@ class AddExpenseViewModel(
             whatFor = current.whatFor.trim(),
             category = current.category,
             epochDay = current.date.toEpochDay(),
+            customCategoryId = state.value.customCategoryId,
             paidByMemberId = paidBy,
             paidWith = current.paidWith,
             groupId = groupId,
@@ -275,8 +295,8 @@ class AddExpenseViewModel(
         if (categoryChosenByHand) return
         guess?.cancel()
         guess = viewModelScope.launch {
-            val category = if (text.isBlank()) Category.OTHER else expenses.guessCategory(text)
-            form.update { if (it.whatFor == text) it.copy(category = category) else it }
+            val guessed = if (text.isBlank()) CategoryChoice(Category.OTHER) else expenses.guessChoice(text)
+            form.update { if (it.whatFor == text) it.copy(category = guessed.category, customCategoryId = guessed.customId) else it }
         }
     }
 
@@ -299,6 +319,7 @@ class AddExpenseViewModel(
                 occurredAt = occurredAt,
                 paidWith = current.paidWith,
                 scope = current.scope,
+                customCategoryId = state.value.customCategoryId,
             )
             form.update { it.copy(saving = false, addedId = id) }
         }
@@ -310,7 +331,8 @@ class AddExpenseViewModel(
         return empty.copy(
             amountText = savedState[AMOUNT_KEY] ?: empty.amountText,
             whatFor = savedState[WHAT_FOR_KEY] ?: empty.whatFor,
-            category = savedState.get<String>(CATEGORY_KEY)?.let(Category::valueOf) ?: empty.category,
+            category = CategoryChoice.decode(savedState[CATEGORY_KEY])?.category ?: empty.category,
+            customCategoryId = CategoryChoice.decode(savedState[CATEGORY_KEY])?.customId,
             paidWith = savedState.get<String>(PAID_WITH_KEY)?.let(PaidWith::valueOf) ?: empty.paidWith,
             date = savedState.get<Long>(DAY_KEY)?.let(LocalDate::ofEpochDay)?.let { minOf(it, today) } ?: empty.date,
             scope = savedState.get<String>(SCOPE_KEY)?.let(ExpenseScope::valueOf) ?: empty.scope,

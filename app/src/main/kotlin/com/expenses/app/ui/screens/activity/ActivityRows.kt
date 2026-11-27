@@ -11,6 +11,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import com.expenses.app.R
+import com.expenses.app.data.category.Category
+import com.expenses.app.ui.format.categoryIcon
 import com.expenses.app.ui.motion.AnimatedItem
 import com.expenses.app.data.model.AccountType
 import com.expenses.app.data.model.ExpenseScope
@@ -61,9 +63,10 @@ internal fun ExpenseWithAccount.toActivityItem(splitLabels: Map<String, SplitLab
     return ActivityItem(
         id = ActivityItemId.Expense(expense.id),
         title = expense.payee,
-        icon = expense.category.icon,
+        icon = categoryIcon(expense.category, customCategory),
         amountPaise = if (expense.direction == Direction.CREDIT) expense.amountMinor else expense.myShareMinor,
         detail = detail,
+        categoryName = customCategory?.name,
     )
 }
 
@@ -134,7 +137,7 @@ internal fun LazyListScope.activityDays(days: List<ActivityDay>, onItemClick: (A
 @Composable
 internal fun ActivityItemRow(item: ActivityItem, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val detail = item.detail
-    val text = detail.rowText()
+    val text = detail.rowText(item.categoryName)
     val amount = item.amountPaise?.let { formatRupees(it) } ?: stringResource(R.string.activity_row_amount_unknown)
     ExpenseRow(
         title = item.title ?: stringResource(detail.untitled()),
@@ -156,10 +159,15 @@ internal fun ActivityItemRow(item: ActivityItem, onClick: () -> Unit, modifier: 
 @Immutable
 private class ActivityRowText(val subtitle: String, val meta: String, val kind: ExpenseRowKind)
 
+/** The name of [category] in a row: [ownCategory], the person's own category's name, in place of the built-in one. */
 @Composable
-private fun ActivityItemDetail.rowText(): ActivityRowText = when (this) {
+private fun categoryText(category: Category, ownCategory: String?): String = ownCategory ?: stringResource(category.label)
+
+/** The row's texts; [ownCategory] is the name of the person's own category, said in place of the built-in one. */
+@Composable
+private fun ActivityItemDetail.rowText(ownCategory: String?): ActivityRowText = when (this) {
     is ActivityItemDetail.Personal -> ActivityRowText(
-        subtitle = stringResource(R.string.activity_row_paid_with, stringResource(category.label), paidWith.text()),
+        subtitle = stringResource(R.string.activity_row_paid_with, categoryText(category, ownCategory), paidWith.text()),
         meta = stringResource(R.string.activity_row_just_you),
         kind = ExpenseRowKind.Personal,
     )
@@ -167,7 +175,7 @@ private fun ActivityItemDetail.rowText(): ActivityRowText = when (this) {
     is ActivityItemDetail.Split -> ActivityRowText(
         subtitle = stringResource(
             R.string.activity_row_your_share,
-            stringResource(category.label),
+            categoryText(category, ownCategory),
             formatRupees(totalPaise),
         ),
         meta = groupName,
@@ -175,7 +183,7 @@ private fun ActivityItemDetail.rowText(): ActivityRowText = when (this) {
     )
 
     is ActivityItemDetail.Pooled -> ActivityRowText(
-        subtitle = stringResource(R.string.activity_row_paid_with, stringResource(category.label), paidWith.text()),
+        subtitle = stringResource(R.string.activity_row_paid_with, categoryText(category, ownCategory), paidWith.text()),
         meta = groupName ?: stringResource(R.string.activity_row_family),
         kind = ExpenseRowKind.Shared,
     )
@@ -191,13 +199,13 @@ private fun ActivityItemDetail.rowText(): ActivityRowText = when (this) {
     )
 
     is ActivityItemDetail.CardBill -> ActivityRowText(
-        subtitle = stringResource(R.string.activity_row_paid_with, stringResource(category.label), paidWith.text()),
+        subtitle = stringResource(R.string.activity_row_paid_with, categoryText(category, ownCategory), paidWith.text()),
         meta = stringResource(R.string.activity_row_not_counted),
         kind = ExpenseRowKind.Personal,
     )
 
     is ActivityItemDetail.Ignored -> ActivityRowText(
-        subtitle = stringResource(R.string.activity_row_paid_with, stringResource(category.label), paidWith.text()),
+        subtitle = stringResource(R.string.activity_row_paid_with, categoryText(category, ownCategory), paidWith.text()),
         meta = stringResource(R.string.activity_row_ignored),
         kind = ExpenseRowKind.Personal,
     )

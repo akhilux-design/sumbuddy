@@ -119,6 +119,30 @@ data class ChooseCategory(val expenseId: Long, val draft: String? = null)
 /** The saved state key under which Choose category hands a draft choice back to the screen below it. */
 const val CHOSEN_CATEGORY_KEY: String = "chosen_category"
 
+/** Categories (v0.3.3 27): the person's own categories and the built-in ones, from You. */
+@Serializable
+data object Categories
+
+/**
+ * New category (v0.3.3 22).
+ *
+ * @param pick true when Choose category opened it: once saved, the new category's id goes back to Choose category
+ * under [NEW_CATEGORY_KEY], which picks it for the payment ("Back where they were, with the new category picked").
+ */
+@Serializable
+data class NewCategory(val pick: Boolean = false)
+
+/**
+ * Edit category (v0.3.3 29).
+ *
+ * @param categoryId the person's own category edited.
+ */
+@Serializable
+data class EditCategory(val categoryId: Long)
+
+/** The saved state key under which New category hands the id of the category it saved back to Choose category. */
+const val NEW_CATEGORY_KEY: String = "new_category"
+
 /**
  * Expense added (design 02-everyday/07-expense-added).
  *

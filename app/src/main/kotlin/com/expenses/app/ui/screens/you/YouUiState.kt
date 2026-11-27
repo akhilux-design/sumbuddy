@@ -20,6 +20,8 @@ import java.time.LocalDate
  * @param messagesRead how many bank messages have been used on this phone, for example 214.
  * @param messagesSent how many of them were sent off this phone. Always 0; shown so the person can see it.
  * @param family the family on this phone, for the row under FAMILY (docs/family.md 1.1).
+ * @param customCategoryCount how many categories of their own the person made, for the Categories row under MORE
+ * ("9 built in · 2 of your own", v0.3.3 26).
  */
 @Immutable
 data class YouUiState(
@@ -33,6 +35,7 @@ data class YouUiState(
     val messagesRead: Int,
     val messagesSent: Int,
     val family: YouFamily = YouFamily.None,
+    val customCategoryCount: Int = 0,
 )
 
 /** The family as the FAMILY row on You says it. */
@@ -96,6 +99,9 @@ sealed interface YouEvent {
 
     /** The "See the code" row under PRIVACY was tapped: open the public repository in the browser. */
     data object OpenSourceCode : YouEvent
+
+    /** The "Categories" row under MORE was tapped: open Categories (v0.3.3 27). */
+    data object OpenCategories : YouEvent
 
     /** The "Import from Splitwise" row under MORE was tapped: open Import from Splitwise (Sign in first if needed). */
     data object OpenImport : YouEvent

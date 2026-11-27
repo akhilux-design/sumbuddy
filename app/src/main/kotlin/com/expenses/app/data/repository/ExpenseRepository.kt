@@ -1,6 +1,7 @@
 package com.expenses.app.data.repository
 
 import com.expenses.app.data.category.Category
+import com.expenses.app.data.category.CategoryChoice
 import com.expenses.app.data.category.CategoryGuesser
 import com.expenses.app.data.db.CategoryRuleDao
 import com.expenses.app.data.db.ExpenseDao
@@ -197,6 +198,8 @@ class ExpenseRepository(
      * [alwaysThisCategory] is true and the payment names a payee (a name, or else its UPI ID, as the screen shows it),
      * later payments to that payee get [category] and wait with [scope] pre-selected ("Swiggy is always Food · Family",
      * docs/family.md 8.5).
+     *
+     * @param customCategoryId the person's own category, with [category] its fallback Other; null for a built-in one.
      */
     suspend fun add(
         id: Long,
@@ -204,11 +207,13 @@ class ExpenseRepository(
         scope: ExpenseScope = ExpenseScope.ME,
         note: String? = null,
         alwaysThisCategory: Boolean = false,
+        customCategoryId: Long? = null,
     ) {
+        val choice = CategoryChoice(category, customCategoryId)
         transactions.run {
-            expenses.add(id, category, scope, note?.takeIf { it.isNotBlank() })
+            expenses.add(id, choice.category, choice.customId, scope, note?.takeIf { it.isNotBlank() })
             if (alwaysThisCategory) {
-                expenses.get(id)?.payee?.let { rememberCategory(it, category, scope) }
+                expenses.get(id)?.payee?.let { rememberCategory(it, choice, scope) }
             }
             changed(listOf(id))
         }
@@ -239,6 +244,7 @@ class ExpenseRepository(
      * payment shows its UPI ID again, as on Add to expenses. An untouched payee known only by its UPI ID stays so: it
      * is not turned into a name.
      * @param note the note, or null or blank for none.
+     * @param customCategoryId the person's own category, with [category] its fallback Other; null for a built-in one.
      * @return true when the payment was edited; false when it no longer waits (added, ignored or deleted elsewhere).
      */
     suspend fun editWaiting(
@@ -248,23 +254,31 @@ class ExpenseRepository(
         scope: ExpenseScope,
         note: String?,
         alwaysThisCategory: Boolean,
+        customCategoryId: Long? = null,
     ): Boolean = transactions.run {
+        val choice = CategoryChoice(category, customCategoryId)
         val row = expenses.get(id)
         val counterparty = if (payee == null) row?.counterparty else payee.trim().ifEmpty { null }
         val edited = row != null &&
-            expenses.editWaiting(id, counterparty, category, scope, note?.trim()?.ifEmpty { null }) > 0
+            expenses.editWaiting(id, counterparty, choice.category, choice.customId, scope, note?.trim()?.ifEmpty { null }) > 0
         if (edited) {
             val shownPayee = counterparty ?: row?.counterpartyVpa
-            if (alwaysThisCategory && shownPayee != null) rememberCategory(shownPayee, category, scope)
+            if (alwaysThisCategory && shownPayee != null) rememberCategory(shownPayee, choice, scope)
             changed(listOf(id))
         }
         edited
     }
 
-    /** Changes the category of one expense. */
-    suspend fun setCategory(id: Long, category: Category) = transactions.run {
-        expenses.setCategory(id, category)
-        changed(listOf(id))
+    /**
+     * Changes the category of one expense: a built-in [category], or the person's own [customCategoryId] with the
+     * fallback Other in [category].
+     */
+    suspend fun setCategory(id: Long, category: Category, customCategoryId: Long? = null) {
+        val choice = CategoryChoice(category, customCategoryId)
+        transactions.run {
+            expenses.setCategory(id, choice.category, choice.customId)
+            changed(listOf(id))
+        }
     }
 
     /** Replaces an expense with an edited copy (same id). */
@@ -289,6 +303,7 @@ class ExpenseRepository(
      * @param paidWith how it was paid.
      * @param note the person's note, or null.
      * @param scope who it counts for.
+     * @param customCategoryId the person's own category, with [category] its fallback Other; null for a built-in one.
      */
     suspend fun addManual(
         amountMinor: Long,
@@ -298,7 +313,9 @@ class ExpenseRepository(
         paidWith: PaidWith = PaidWith.CASH,
         note: String? = null,
         scope: ExpenseScope = ExpenseScope.ME,
+        customCategoryId: Long? = null,
     ): Long {
+        val choice = CategoryChoice(category, customCategoryId)
         require(amountMinor > 0) { "amountMinor must be more than 0" }
         return transactions.run {
             val id = expenses.insert(
@@ -306,7 +323,8 @@ class ExpenseRepository(
                     amountMinor = amountMinor,
                     direction = Direction.DEBIT,
                     counterparty = counterparty?.trim()?.takeIf { it.isNotEmpty() },
-                    category = category,
+                    category = choice.category,
+                    customCategoryId = choice.customId,
                     occurredAt = occurredAt,
                     source = ExpenseSource.MANUAL,
                     status = ExpenseStatus.ADDED,
@@ -352,21 +370,33 @@ class ExpenseRepository(
     }
 
     /**
-     * The category for a payment to [counterparty] (UPI address [vpa]): the person's "always this category" choice
-     * for that merchant when there is one ([ruleFor]), otherwise [CategoryGuesser]'s guess.
+     * The built-in category for a payment to [counterparty] (UPI address [vpa]): the person's "always this category"
+     * choice for that merchant when there is one ([ruleFor]; Other for one of their own), otherwise
+     * [CategoryGuesser]'s guess. [guessChoice] gives their own category too.
      */
-    suspend fun guessCategory(counterparty: String?, vpa: String? = null): Category =
-        ruleFor(counterparty, vpa)?.category ?: CategoryGuesser.guess(counterparty, vpa)
+    suspend fun guessCategory(counterparty: String?, vpa: String? = null): Category = guessChoice(counterparty, vpa).category
+
+    /**
+     * The category for a payment to [counterparty] (UPI address [vpa]): the person's "always this category" choice
+     * for that merchant when there is one ([ruleFor]), one of their own included, otherwise [CategoryGuesser]'s guess.
+     */
+    suspend fun guessChoice(counterparty: String?, vpa: String? = null): CategoryChoice =
+        ruleFor(counterparty, vpa)?.let { CategoryChoice(it.category, it.customCategoryId) }
+            ?: CategoryChoice(CategoryGuesser.guess(counterparty, vpa))
 
     /**
      * Remembers that payments to [counterparty] always get [category] and, when [scope] is given, wait with that scope
      * pre-selected ("Do this every time", docs/family.md 8.5). With no [scope], a scope the rule already had stays.
      * [counterparty] is the payee as the app shows it: a name, or a UPI ID when the SMS gave no name.
      */
-    suspend fun rememberCategory(counterparty: String, category: Category, scope: ExpenseScope? = null) {
+    suspend fun rememberCategory(counterparty: String, category: Category, scope: ExpenseScope? = null) =
+        rememberCategory(counterparty, CategoryChoice(category), scope)
+
+    /** Like the other [rememberCategory], for a [choice] that may be one of the person's own categories. */
+    suspend fun rememberCategory(counterparty: String, choice: CategoryChoice, scope: ExpenseScope? = null) {
         val key = CategoryGuesser.merchantKey(counterparty)
         if (key.isEmpty()) return
-        rules.upsert(CategoryRule(key, category, scope ?: rules.get(key)?.scope))
+        rules.upsert(CategoryRule(key, choice.category, scope ?: rules.get(key)?.scope, choice.customId))
     }
 
     /**

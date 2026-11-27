@@ -21,6 +21,7 @@ object YouSamples {
         messagesRead = 214,
         messagesSent = 0,
         family = YouFamily.Together(name = "Home", me = "Arjun", partner = "Meera"),
+        customCategoryCount = 2,
     )
 
     /** design/spec/screens/04-you/06-you-not-signed-in: the same, not signed in, so no family on this phone. */

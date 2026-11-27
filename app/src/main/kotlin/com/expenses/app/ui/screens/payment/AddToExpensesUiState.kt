@@ -2,6 +2,7 @@ package com.expenses.app.ui.screens.payment
 
 import androidx.compose.runtime.Immutable
 import com.expenses.app.data.category.Category
+import com.expenses.app.data.category.CustomCategory
 import com.expenses.app.data.model.ExpenseScope
 import com.expenses.app.data.model.PaidWith
 import java.time.YearMonth
@@ -43,6 +44,7 @@ sealed interface AddToExpensesUiState {
      * @param alwaysThisCategory whether "Do this every time" is on.
      * @param month the month the payment counts in, for "Add to November".
      * @param saving true while the payment is being added; the button ignores more taps.
+     * @param custom the person's own category the payment is in, shown in place of [category]; null for a built-in one.
      */
     @Immutable
     data class Form(
@@ -57,6 +59,7 @@ sealed interface AddToExpensesUiState {
         val alwaysThisCategory: Boolean,
         val month: YearMonth,
         val saving: Boolean,
+        val custom: CustomCategory? = null,
     ) : AddToExpensesUiState
 }
 
@@ -65,8 +68,12 @@ sealed interface AddToExpensesEvent {
     /** The "Paid to" field changed to [text]. */
     data class PayeeChanged(val text: String) : AddToExpensesEvent
 
-    /** The category chip [category] was tapped. */
-    data class CategoryChosen(val category: Category) : AddToExpensesEvent
+    /**
+     * The category chip [category] was tapped.
+     *
+     * @param customId the person's own category, with [category] Other; null for a built-in one.
+     */
+    data class CategoryChosen(val category: Category, val customId: Long? = null) : AddToExpensesEvent
 
     /** "More" was tapped: open Choose category. */
     data object MoreCategories : AddToExpensesEvent

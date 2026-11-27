@@ -77,6 +77,8 @@ import com.expenses.app.ui.components.StickerTile
 import com.expenses.app.ui.components.StickerTone
 import com.expenses.app.ui.components.core.AppText
 import com.expenses.app.ui.components.core.EdgeHeight
+import com.expenses.app.ui.format.categoryIcon
+import com.expenses.app.ui.format.categoryName
 import com.expenses.app.ui.format.formatRupees
 import com.expenses.app.ui.format.upiIdLineBreaks
 import com.expenses.app.ui.icons.AppIcon
@@ -670,7 +672,7 @@ private fun AddAllSheet(summary: AddAllSummary, onConfirm: () -> Unit, onCancel:
 @Composable
 private fun EditSheet(edit: ReviewEdit, onEvent: (ReviewPaymentsEvent) -> Unit, overlay: OverlayScope) {
     val card = edit.card
-    val category = stringResource(edit.category.label)
+    val category = categoryName(edit.category, edit.custom)
     BottomSheet(
         title = stringResource(R.string.review_edit_title),
         onDismiss = { onEvent(ReviewPaymentsEvent.CancelEdit) },
@@ -693,9 +695,10 @@ private fun EditSheet(edit: ReviewEdit, onEvent: (ReviewPaymentsEvent) -> Unit, 
                 ),
             )
             CategoryPicker(
-                selected = edit.category,
-                onSelect = { onEvent(ReviewPaymentsEvent.EditCategory(it)) },
+                selected = edit.choice,
+                onSelect = { onEvent(ReviewPaymentsEvent.EditCategory(it.category, it.customId)) },
                 onMore = { onEvent(ReviewPaymentsEvent.EditMoreCategories) },
+                customCategories = listOfNotNull(edit.custom),
             )
             ScopePicker(selected = edit.scope, onSelect = { onEvent(ReviewPaymentsEvent.EditScope(it)) })
             AppInput(
@@ -759,9 +762,9 @@ private fun BreakdownRow(total: CategoryTotal) {
         horizontalArrangement = Arrangement.spacedBy(Space.s12),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        ArtIcon(icon = total.category.icon, size = BreakdownIconSize)
+        ArtIcon(icon = categoryIcon(total.category, total.custom), size = BreakdownIconSize)
         Column(modifier = Modifier.weight(1f)) {
-            AppText(text = stringResource(total.category.label), style = AppTheme.type.bodyMStrong)
+            AppText(text = categoryName(total.category, total.custom), style = AppTheme.type.bodyMStrong)
             AppText(
                 text = pluralStringResource(R.plurals.review_add_all_count, total.count, total.count),
                 style = AppTheme.type.caption,
