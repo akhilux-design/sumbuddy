@@ -431,8 +431,9 @@ Home's payment card offers "Review all N", which opens Review payments (swipe re
   sorted another way, by a link or notification, still offers Undo while nothing new waits). Only the person's own
   action (a decision, Undo, "Split it instead") reopens a sorted run, not a payment that arrives while All sorted
   shows.
-- Privacy choice for Undo of Ignore: the SMS text is dropped the moment a payment is ignored, as everywhere else, and
-  Undo brings the payment back to waiting without it (Expense detail then shows no original message). The text is
+- Privacy choice for Undo of Ignore (here, and on Home's "Payment ignored" since 0.3.3): the SMS text is dropped the
+  moment a payment is ignored, as everywhere else, and Undo brings the payment back to waiting without it (Expense
+  detail then shows no original message). The text is
   not kept, on disk or in memory, in case of an Undo: the ViewModel's undo snapshots are copies with
   `originalMessage = null`. A payment Undo brings back is also missing its notification: it is not posted again.
 - Notifications: nothing extra. `ExpensesApplication` already cancels the notification of every payment that leaves

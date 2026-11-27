@@ -27,6 +27,11 @@ Nothing from the SMS inbox leaves the phone. Only expense entries the user choos
 - A detected payment asks the user to **Add**, **Split** or **Ignore**. It is never added silently.
 - When more than one payment is waiting, Home's payment card shows **Review all N**. With exactly one waiting, Home
   is unchanged. Notifications are unchanged.
+- **Ignore on Home** (0.3.3) puts "Payment ignored" with the payment ("₹450 at Swiggy") and **Undo** in the card's
+  place; with more waiting, the next one takes the card under it. Undo puts the payment back on Home, still waiting.
+  The bar goes after about 6 seconds (longer with Android's "Time to take action", no time limit with TalkBack on),
+  when Home is left, or when the next one is ignored: it then names that one, and Undo brings back only the last one
+  ignored, as on Review payments.
 - **Review payments** shows the waiting payments one card at a time. Only debits waiting for a decision are in it;
   money in never is. Swipe right adds to spending, swipe left ignores.
 - The Add and Ignore buttons under the card do the same as a swipe, so swiping is never the only way. TalkBack

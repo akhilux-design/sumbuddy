@@ -180,6 +180,52 @@ object HomeSamples {
         ),
     )
 
+    private val blinkitAndUber = listOf(
+        ActivityItem(
+            id = ActivityItemId.Expense(31),
+            title = "Blinkit",
+            icon = AppIcon.Cart,
+            amountPaise = 31_200,
+            detail = ActivityItemDetail.Personal(Category.GROCERIES, PaidWithLabel.Method(PaidWith.UPI)),
+        ),
+        ActivityItem(
+            id = ActivityItemId.Expense(32),
+            title = "Uber",
+            icon = AppIcon.Car,
+            amountPaise = 18_600,
+            detail = ActivityItemDetail.Personal(Category.TRAVEL, PaidWithLabel.Method(PaidWith.UPI)),
+        ),
+    )
+
+    /**
+     * v0.3.3 70 "Home (undo after Ignore)": the ₹450 at Swiggy payment was ignored and nothing else waits, so "Payment
+     * ignored" with Undo is in the card's place; no split tiles, and Blinkit and Uber in Latest.
+     */
+    val ignored: HomeUiState = default.copy(
+        content = tracking.copy(detected = null, splitTotals = null, latest = blinkitAndUber),
+        ignored = IgnoredPayment(paymentId = 2, merchant = "Swiggy", amountMinor = 45_000),
+    )
+
+    /**
+     * v0.3.3 71 "Home (undo after Ignore, more waiting)": 13 more wait, so the next one, ₹312 at Blinkit, takes the
+     * card's place under the bar and offers "Review all 13".
+     */
+    val ignoredMoreWaiting: HomeUiState = ignored.copy(
+        content = tracking.copy(
+            detected = DetectedPayment(
+                id = 3,
+                merchant = "Blinkit",
+                amountMinor = 31_200,
+                accountLast4 = "4521",
+                seenAt = SeenAt.Now,
+                lastSplitWith = null,
+                othersWaiting = 12,
+            ),
+            splitTotals = null,
+            latest = blinkitAndUber,
+        ),
+    )
+
     /** Design "Home (several waiting)": 14 payments wait, so the card offers "Review all 14". */
     val severalWaiting: HomeUiState = default.copy(
         content = tracking.copy(detected = tracking.detected?.copy(othersWaiting = 13)),

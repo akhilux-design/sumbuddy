@@ -24,6 +24,7 @@ import com.expenses.app.ui.components.SelfAvatarColor
 import com.expenses.app.ui.format.payeeWording
 import com.expenses.app.ui.screens.activity.toActivityItem
 import com.expenses.app.ui.screens.you.turnSmsTrackingOn
+import com.expenses.app.ui.time.UNDO_BAR_MILLIS
 import com.expenses.app.ui.time.minuteTicks
 import com.expenses.app.ui.time.months
 import com.expenses.parser.Direction
@@ -33,6 +34,8 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -46,6 +49,8 @@ import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
  * Holds the Home tab: the greeting with the person's name and today's date, this month's spending, the oldest
@@ -77,6 +82,17 @@ import kotlinx.coroutines.launch
  * the split totals and Latest (docs/card-bills.md 2.4); empty in manual mode.
  * @param paidNotices the "Bill marked as paid" messages on each day (`CardBillReader.observePaidNotices`, D30), shown on
  * the Me side under the greeting; empty in manual mode.
+ * @param undoTimeout how long "Payment ignored" offers Undo, in milliseconds, read at each Ignore; null for no time
+ * limit (TalkBack on: `undoBarMillis`).
+ * @param sleep waits that long; tests replace it.
+ *
+ * Ignore on the payment card puts "Payment ignored" / "₹450 at Swiggy" with Undo in the card's place (v0.3.3 70; flow
+ * lane 10). With more payments waiting the next one takes the card's place under the bar (71). The bar goes when its
+ * time is up, when another payment is ignored (it then names that one: Undo brings back only the last one ignored, as
+ * on Review payments) and when Home is left ([onHomeLeft]). Undo puts the payment back to waiting, so it is the card
+ * again; as on Review payments its SMS text is not kept for an Undo (docs/architecture.md). The card leaves at the tap
+ * and comes back at Undo's tap without waiting for the database, so Home never shows the bar and the card together,
+ * nor neither of them, in between.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class HomeViewModel(
@@ -90,8 +106,16 @@ class HomeViewModel(
     private val homeView: MutableStateFlow<HomeView> = MutableStateFlow(HomeView.Me),
     cardBills: (today: Flow<LocalDate>) -> Flow<List<CardBillSummary>> = { flowOf(emptyList()) },
     paidNotices: (today: Flow<LocalDate>) -> Flow<List<BillPaidNotice>> = { flowOf(emptyList()) },
+    private val undoTimeout: () -> Long? = { UNDO_BAR_MILLIS },
+    private val sleep: suspend (Long) -> Unit = { delay(it) },
 ) : ViewModel() {
     private val local = MutableStateFlow(LocalState())
+
+    /** Ignore and Undo write one after the other, so a quick Undo always follows the Ignore it takes back. */
+    private val writes = Mutex()
+
+    /** Ends "Payment ignored" when its time is up; null while no bar is timed. */
+    private var undoTimer: Job? = null
 
     /** "Now", every minute, so the month, today's date and "5 min ago" stay right while Home stays open. */
     private val now = minuteTicks(clock).shareIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), 1)
@@ -173,21 +197,95 @@ class HomeViewModel(
         side,
         splits,
     ) { appSettings, (instant, thisMonth), shown, side, split ->
+        endUndoneBar(side.local.ignored, shown.detected)
         uiState(appSettings, instant, thisMonth, shown, side, split)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), null)
 
     /**
-     * Handles the events that change data or what the tab shows: the Me or Family toggle, Ignore, "Not now" on
-     * the tip and Undo on "Bill marked as paid". Navigation (Add, Split, rows, the spent card, the split tiles) is handled by the caller.
+     * Handles the events that change data or what the tab shows: the Me or Family toggle, Ignore and its Undo, "Not
+     * now" on the tip and Undo on "Bill marked as paid". Navigation (Add, Split, rows, the spent card, the split tiles)
+     * is handled by the caller.
      */
     fun onEvent(event: HomeEvent) {
         when (event) {
             is HomeEvent.ViewChanged -> homeView.value = event.view
-            is HomeEvent.IgnoreDetectedPayment -> viewModelScope.launch { expenses.ignore(event.paymentId) }
+            is HomeEvent.IgnoreDetectedPayment -> ignore(event.paymentId)
+            is HomeEvent.UndoIgnore -> undoIgnore(event.paymentId)
             HomeEvent.DismissTrackingTip -> local.update { it.copy(tipDismissed = true) }
             is HomeEvent.UndoBillPaid -> viewModelScope.launch { expenses.undoBillMatch(event.paymentIds) }
             else -> Unit
         }
+    }
+
+    /**
+     * Home left the screen (another tab or screen opened, or the phone was locked): "Payment ignored" goes, also when
+     * it has no time limit. The payment stays ignored.
+     */
+    fun onHomeLeft() {
+        undoTimer?.cancel()
+        local.update { it.copy(ignored = null) }
+    }
+
+    /**
+     * Ignore on the payment card: the bar names the payment at once and the card leaves, then the payment is ignored. A
+     * bar already shown for another payment is replaced, and that payment stays ignored.
+     */
+    private fun ignore(paymentId: Long) {
+        val payment = (state.value?.content as? HomeContent.Tracking)?.detected?.takeIf { it.id == paymentId }
+        local.update {
+            it.copy(
+                // Without the card's details there is nothing to name; the payment is still ignored.
+                ignored = payment?.let { shown -> IgnoredBar(shown.toIgnored()) },
+                ignoring = it.ignoring + paymentId,
+            )
+        }
+        undoTimer?.cancel()
+        undoTimer = if (payment == null) null else undoTimeout()?.let { millis -> endBarAfter(millis, paymentId) }
+        viewModelScope.launch {
+            val ignored = writes.withLock { expenses.ignoreWaiting(listOf(paymentId)) }
+            local.update {
+                val written = it.copy(ignoring = it.ignoring - paymentId)
+                // Added or ignored elsewhere meanwhile: nothing was ignored here, so there is nothing to undo.
+                if (ignored.isEmpty() && it.ignored?.payment?.paymentId == paymentId) written.copy(ignored = null) else written
+            }
+        }
+    }
+
+    /** Ends the bar of [paymentId] after [millis], unless Undo was tapped or another payment was ignored. */
+    private fun endBarAfter(millis: Long, paymentId: Long): Job = viewModelScope.launch {
+        sleep(millis)
+        local.update { state ->
+            val bar = state.ignored
+            if (bar != null && bar.payment.paymentId == paymentId && !bar.undoing) state.copy(ignored = null) else state
+        }
+    }
+
+    /**
+     * Undo on "Payment ignored": the payment waits again, so it is the card again. The bar stays (Undo does nothing
+     * more) until the waiting list has the payment back, so the two swap in one step.
+     */
+    private fun undoIgnore(paymentId: Long) {
+        val bar = local.value.ignored
+        if (bar == null || bar.payment.paymentId != paymentId || bar.undoing) return
+        undoTimer?.cancel()
+        local.update { it.copy(ignored = it.ignored?.takeIf { shown -> shown.payment.paymentId == paymentId }?.copy(undoing = true)) }
+        viewModelScope.launch {
+            val back = writes.withLock { expenses.backToWaiting(listOf(paymentId)) }
+            local.update {
+                val shown = it.ignored?.takeIf { now -> now.payment.paymentId == paymentId && now.undoing } ?: return@update it
+                // Added or deleted elsewhere meanwhile: it does not come back, and the bar goes.
+                it.copy(ignored = if (back.isEmpty()) null else shown.copy(undoWritten = true))
+            }
+        }
+    }
+
+    /**
+     * Once Undo's write ended and the waiting list has the payment again, the bar is done: [uiState] already shows the
+     * card instead, so this only forgets the bar before the payment can leave the list again.
+     */
+    private fun endUndoneBar(bar: IgnoredBar?, waiting: List<ExpenseWithAccount>) {
+        if (bar == null || !bar.backOnList(waiting)) return
+        local.update { if (it.ignored == bar) it.copy(ignored = null) else it }
     }
 
     /** Turns automatic tracking on from the tip when SMS access is already allowed. */
@@ -213,7 +311,11 @@ class HomeViewModel(
             return familyMonthState(user, today, thisMonth.month, info, side.family.month, split.offline)
         }
         val local = side.local
-        val detected = lists.detected
+        // The payment just ignored is off the card from the tap, before the database says so, and stays off until
+        // Undo's write ended and the waiting list has it again: then the card replaces the bar in one step.
+        val bar = local.ignored?.takeUnless { it.backOnList(lists.detected) }
+        val hidden = if (bar != null && !bar.undoWritten) local.ignoring + bar.payment.paymentId else local.ignoring
+        val detected = lists.detected.filterNot { it.expense.id in hidden }
         val latest = lists.latest
         val family = side.view == HomeView.Family
         val familyMonth = thisMonth.added.filter { it.expense.scope == ExpenseScope.FAMILY }
@@ -247,6 +349,8 @@ class HomeViewModel(
             // Card bills are the person's own, on the Me side only (D16 hides them in manual mode, in the reader).
             cardBills = if (family) emptyList() else lists.cardBills,
             billPaidNotices = if (family) emptyList() else lists.paidNotices,
+            // Manual mode has no payment card, so nothing to have ignored there.
+            ignored = bar?.payment?.takeUnless { content is HomeContent.Manual },
         )
     }
 
@@ -356,8 +460,33 @@ class HomeViewModel(
      */
     private data class SplitData(val totals: SplitTotals? = null, val lastSplitWith: String? = null, val offline: Boolean = false)
 
-    /** What only this screen decides: whether the tip was put away this session. */
-    private data class LocalState(val tipDismissed: Boolean = false)
+    /**
+     * What only this screen decides.
+     *
+     * @param tipDismissed whether the tip was put away this session.
+     * @param ignored "Payment ignored" with Undo, or null for none.
+     * @param ignoring the payments ignored here whose write has not ended yet, kept off the card meanwhile.
+     */
+    private data class LocalState(
+        val tipDismissed: Boolean = false,
+        val ignored: IgnoredBar? = null,
+        val ignoring: Set<Long> = emptySet(),
+    )
+
+    /**
+     * "Payment ignored" for [payment].
+     *
+     * @param undoing Undo was tapped: the bar stays, doing nothing more, until the payment is back on the card.
+     * @param undoWritten Undo's write ended with the payment waiting again.
+     */
+    private data class IgnoredBar(val payment: IgnoredPayment, val undoing: Boolean = false, val undoWritten: Boolean = false) {
+        /** Undo is done: the waiting list has the payment again, so the card shows instead of the bar. */
+        fun backOnList(waiting: List<ExpenseWithAccount>): Boolean =
+            undoWritten && waiting.any { it.expense.id == payment.paymentId }
+    }
+
+    private fun DetectedPayment.toIgnored() =
+        IgnoredPayment(paymentId = id, merchant = merchant, payeeWording = payeeWording, amountMinor = amountMinor)
 
     /** The family on this phone ([info]) and its month this month; both null without a family. */
     private data class FamilyData(val info: FamilyInfo?, val month: FamilyMonth?)

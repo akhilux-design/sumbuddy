@@ -163,6 +163,13 @@ fun HomeScreen(
         state.familyCard?.let { card ->
             item(key = "family-card") { AnimatedItem { FamilyCardView(card = card, onEvent = onEvent) } }
         }
+        state.ignored?.let { ignored ->
+            // In the payment card's place, above the next payment when more wait (v0.3.3 70, 71). Keyed by the payment,
+            // so a bar that names the next one ignored comes in as new and is read out again.
+            item(key = "ignored-${ignored.paymentId}") {
+                AnimatedItem { IgnoredBanner(ignored, onUndo = { onEvent(HomeEvent.UndoIgnore(ignored.paymentId)) }) }
+            }
+        }
         when (val content = state.content) {
             is HomeContent.FamilyMonth -> familyMonthItems(content, onEvent)
             is HomeContent.Tracking -> trackingItems(content, state.cardBills, onEvent)
@@ -345,6 +352,27 @@ private fun BillPaidBanner(notice: BillPaidNotice, onUndo: () -> Unit) {
     ) {
         AppButton(
             label = stringResource(R.string.cardbill_paid_notice_undo),
+            onClick = onUndo,
+            style = ButtonStyle.Secondary,
+            size = ButtonSize.Medium,
+        )
+    }
+}
+
+/**
+ * "Payment ignored" / "₹450 at Swiggy" with a Secondary Medium "Undo" (v0.3.3 70, 71): the Banner with the 3D eye-off
+ * icon on `color/accent/yellow-soft`. Screen readers read it out when it appears.
+ */
+@Composable
+private fun IgnoredBanner(payment: IgnoredPayment, onUndo: () -> Unit) {
+    val merchant = payment.merchant ?: stringResource(R.string.home_detected_no_merchant)
+    Banner(
+        title = stringResource(R.string.home_ignored_title),
+        subtitle = stringResource(payment.payeeWording.amountAndPayee, formatRupees(payment.amountMinor), merchant),
+        icon = AppIcon.EyeOff,
+    ) {
+        AppButton(
+            label = stringResource(R.string.home_ignored_undo),
             onClick = onUndo,
             style = ButtonStyle.Secondary,
             size = ButtonSize.Medium,

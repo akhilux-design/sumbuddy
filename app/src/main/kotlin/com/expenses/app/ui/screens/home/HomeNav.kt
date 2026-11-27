@@ -1,9 +1,11 @@
 package com.expenses.app.ui.screens.home
 
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
@@ -28,6 +30,7 @@ import com.expenses.app.ui.nav.rememberNavigateOnce
 import com.expenses.app.ui.screens.activity.ActivityItemId
 import com.expenses.app.ui.screens.onboarding.hasSmsAccess
 import com.expenses.app.ui.theme.LocalAppHaptics
+import com.expenses.app.ui.time.undoBarMillis
 
 /** Registers the Home tab. Owned by the home feature. */
 fun NavGraphBuilder.homeDestinations(navController: NavController) {
@@ -43,23 +46,32 @@ fun NavGraphBuilder.homeDestinations(navController: NavController) {
  * which asks for SMS access right after it; when access is already allowed, tracking turns on at once. On the Family
  * side, "Set up Family" opens Set up Family, "Send link again" and "Invite partner" open Family settings, which shares
  * the link at once, and the spent card opens Month view (Family) when there is a family. Each navigation runs once,
- * however fast the person taps.
+ * however fast the person taps. "Payment ignored" offers Undo for about 6 seconds (longer with Android's "Time to take
+ * action", no limit with TalkBack on) and goes when Home leaves the screen; Undo plays `haptic/confirm`.
  *
  * @param contentPadding the space to keep clear of the status bar and the bottom navigation.
  * @param navController moves to the screens Home opens.
  */
 @Composable
 private fun HomeRoute(contentPadding: PaddingValues, navController: NavController) {
+    val context = LocalContext.current
+    val appContext = context.applicationContext
     val viewModel = appViewModel { app ->
         HomeViewModel(
             app.expenses, app.settings, app.clock, app.groups, app.auth.state, app.network.online, app.family, app.homeView,
             cardBills = { today -> app.cardBillReader.observeHomeBills(today) },
             paidNotices = { today -> app.cardBillReader.observePaidNotices(today) },
+            undoTimeout = { undoBarMillis(appContext) },
         )
     }
     val haptics = LocalAppHaptics.current
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val context = LocalContext.current
+    val activity = LocalActivity.current
+    // Another tab or screen opened, or the app went to the background: "Payment ignored" goes. Turning the phone
+    // stops the screen too, but Home comes straight back, so the bar stays.
+    LifecycleStartEffect(viewModel) {
+        onStopOrDispose { if (activity?.isChangingConfigurations != true) viewModel.onHomeLeft() }
+    }
     val once = rememberNavigateOnce()
     state?.let { shown ->
         HomeScreen(
@@ -102,8 +114,10 @@ private fun HomeRoute(contentPadding: PaddingValues, navController: NavControlle
                     } else {
                         once { navController.navigate(TurnOnSmsTracking) { launchSingleTop = true } }
                     }
-                    // The bill is open again: the person's undo is done (`haptic/confirm`).
-                    is HomeEvent.UndoBillPaid -> {
+                    // The bill is open again, or the payment waits again: the person's undo is done (`haptic/confirm`).
+                    is HomeEvent.UndoBillPaid,
+                    is HomeEvent.UndoIgnore,
+                    -> {
                         haptics.confirm()
                         viewModel.onEvent(event)
                     }

@@ -34,6 +34,9 @@ import java.time.YearMonth
  * @param billPaidNotices "Bill marked as paid" / "HDFC Millennia" with Undo under the greeting (v0.3.3 17), one per
  * bill a Card bill payment closed in the last three days (docs/card-bills.md D30). Empty on the Family side and in
  * manual mode.
+ * @param ignored "Payment ignored" / "₹450 at Swiggy" with Undo in the payment card's place (v0.3.3 70, 71): the
+ * payment the person just ignored on Home, for a few seconds; null for none. Never on the Family side with a family
+ * or in manual mode, which have no payment card.
  */
 @Immutable
 data class HomeUiState(
@@ -48,6 +51,23 @@ data class HomeUiState(
     val familyCaption: FamilyCaption? = null,
     val cardBills: List<CardBillSummary> = emptyList(),
     val billPaidNotices: List<BillPaidNotice> = emptyList(),
+    val ignored: IgnoredPayment? = null,
+)
+
+/**
+ * The payment Home's "Payment ignored" bar names (v0.3.3 70, 71), as the payment card showed it.
+ *
+ * @param paymentId the expense id of the payment, sent back with Undo.
+ * @param merchant who was paid, or null when the SMS names nobody.
+ * @param payeeWording how the amount and [merchant] read together ("₹450 at Swiggy", "₹350 to Ramesh").
+ * @param amountMinor the amount paid, in paise.
+ */
+@Immutable
+data class IgnoredPayment(
+    val paymentId: Long,
+    val merchant: String?,
+    val payeeWording: PayeeWording = PayeeWording.AT,
+    val amountMinor: Long,
 )
 
 /** The Family card on Home's Family side (docs/family.md 1.5): a raised card with a Tag, a title, a line and a button. */
@@ -249,8 +269,11 @@ sealed interface HomeEvent {
     /** "Split" on the detected payment [paymentId]: share it with others. */
     data class SplitDetectedPayment(val paymentId: Long) : HomeEvent
 
-    /** "Ignore" on the detected payment [paymentId]: do not count it. */
+    /** "Ignore" on the detected payment [paymentId]: do not count it. "Payment ignored" with Undo takes the card's place. */
     data class IgnoreDetectedPayment(val paymentId: Long) : HomeEvent
+
+    /** "Undo" on "Payment ignored": the payment [paymentId] waits on Home again. */
+    data class UndoIgnore(val paymentId: Long) : HomeEvent
 
     /** "Review all N" on the payment card: open Review payments with every waiting payment. */
     data object ReviewAll : HomeEvent

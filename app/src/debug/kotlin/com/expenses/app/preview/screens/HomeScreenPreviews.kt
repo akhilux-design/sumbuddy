@@ -31,6 +31,10 @@ val homeScreenPreviews: List<PreviewEntry> = listOf(
     homePreview(name = "screen-home-upi-payees", state = HomeSamples.upiPayees),
     // Not drawn: a card bill payment waits, so the card has Add and Ignore only.
     homePreview(name = "screen-home-card-bill-waiting", state = HomeSamples.cardBillWaiting),
+    // v0.3.3 70: "Payment ignored" with Undo in the card's place.
+    homePreview(name = "screen-home-undo-after-ignore", state = HomeSamples.ignored),
+    // v0.3.3 71: the same with the next payment under it ("Review all 13").
+    homePreview(name = "screen-home-undo-after-ignore-more-waiting", state = HomeSamples.ignoredMoreWaiting),
 )
 
 /** A full-screen preview of [state] inside the main scaffold with the Home tab active. */
