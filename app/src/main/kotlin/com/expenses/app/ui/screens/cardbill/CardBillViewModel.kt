@@ -17,6 +17,7 @@ import com.expenses.app.ui.time.minuteTicks
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -39,6 +40,7 @@ import kotlinx.coroutines.launch
  * most. Opened from the reminder's "Remind friends" ([remindOnOpen]), it runs once by itself; the saved state keeps
  * it from running again after a rotation or after Android stopped the app.
  *
+ * @param billId the bill this view shows (the route's).
  * @param remindOnOpen true from "Remind friends" (D21).
  * @param detail the bill (`CardBillReader.observeBill`); null once it is gone.
  * @param remind reminds members of a group by push (`GroupsRepository.remind`).
@@ -48,8 +50,11 @@ import kotlinx.coroutines.launch
  * @param ticks "now", again every minute, so "due in 3 days" turns into "due in 2 days" at midnight.
  * @param setMarkedPaid stores the day the person marked a bill paid, or clears it with null
  * (`CardBillRepository.setMarkedPaid`, D28).
+ * @param writeScope where Mark as paid and Not paid yet are written: the app's scope, so leaving the view right after
+ * the confirm haptic never cuts the write. Null runs them in the view's own scope (tests).
  */
 class CardBillViewModel(
+    private val billId: Long,
     private val remindOnOpen: Boolean,
     private val detail: Flow<CardBillDetail?>,
     private val remind: suspend (groupId: String, memberIds: List<String>) -> ApiResult<RemindResult>,
@@ -58,6 +63,7 @@ class CardBillViewModel(
     private val saved: SavedStateHandle,
     ticks: Flow<Instant> = minuteTicks(clock),
     private val setMarkedPaid: suspend (billId: Long, on: LocalDate?) -> Unit = { _, _ -> },
+    private val writeScope: CoroutineScope? = null,
 ) : ViewModel() {
     /**
      * What the view adds to the stored data: the result banner, whether Remind everyone runs and whether "Mark this
@@ -113,12 +119,14 @@ class CardBillViewModel(
         }
     }
 
-    /** Marks the bill paid on [on], or opens it again with null (D28). Nothing while it is gone. */
+    /**
+     * Marks the bill paid on [on], or opens it again with null (D28). Nothing unless the bill is shown: it is gone, or
+     * not read yet. The write runs in [writeScope] at once, without reading the bill again, so Back right after the
+     * confirm haptic still stores it.
+     */
     private fun mark(on: LocalDate?) {
-        viewModelScope.launch {
-            val bill = detail.first() ?: return@launch
-            setMarkedPaid(bill.bill.id, on)
-        }
+        if (state.value !is CardBillUiState.Shown) return
+        (writeScope ?: viewModelScope).launch { setMarkedPaid(billId, on) }
     }
 
     /**

@@ -29,6 +29,7 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.util.concurrent.CopyOnWriteArrayList
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -38,6 +39,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
@@ -97,6 +99,7 @@ class CardBillMarkPaidTest {
     private fun TestScope.viewModel(): CardBillViewModel {
         val vm = viewModels.keep {
             CardBillViewModel(
+                billId = 7,
                 remindOnOpen = false,
                 detail = bills,
                 remind = { _, ids -> ApiResult.Ok(RemindResult(ids, emptyMap()), 200) },
@@ -130,6 +133,41 @@ class CardBillMarkPaidTest {
         vm.onEvent(CardBillEvent.MarkPaid)
         vm.onEvent(CardBillEvent.ConfirmMarkPaid)
         assertFalse(vm.shown().confirmingMarkPaid)
+        assertEquals(listOf(7L to LocalDate.of(2026, 11, 18)), marks.toList())
+    }
+
+    @Test fun leavingRightAfterConfirmingStillStoresTheMark() = runTest {
+        // The confirm haptic plays, then Back at once: the view's ViewModel is cleared while the write is still on its
+        // way. The write runs in the app's scope, so it is not cut.
+        val gate = CompletableDeferred<Unit>()
+        val leaving = ClearedViewModels()
+        val vm = leaving.keep {
+            CardBillViewModel(
+                billId = 7,
+                remindOnOpen = false,
+                detail = bills,
+                remind = { _, ids -> ApiResult.Ok(RemindResult(ids, emptyMap()), 200) },
+                online = MutableStateFlow(true),
+                clock = clock,
+                saved = SavedStateHandle(),
+                ticks = flowOf(now),
+                setMarkedPaid = { id, on ->
+                    gate.await()
+                    marks += id to on
+                },
+                writeScope = backgroundScope,
+            )
+        }
+        backgroundScope.launch { vm.state.collect {} }
+        vm.shown()
+
+        vm.onEvent(CardBillEvent.MarkPaid)
+        vm.onEvent(CardBillEvent.ConfirmMarkPaid)
+        runCurrent()
+        leaving.clear()
+        gate.complete(Unit)
+        runCurrent()
+
         assertEquals(listOf(7L to LocalDate.of(2026, 11, 18)), marks.toList())
     }
 

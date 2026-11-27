@@ -41,6 +41,7 @@ private fun CardBillRoute(navController: NavController, entry: NavBackStackEntry
         val saved = createSavedStateHandle()
         val route = saved.toRoute<CardBillView>()
         CardBillViewModel(
+            billId = route.billId,
             remindOnOpen = route.remind,
             detail = app.cardBillReader.observeBill(route.billId),
             remind = { groupId, memberIds -> app.groups.remind(groupId, memberIds) },
@@ -48,6 +49,8 @@ private fun CardBillRoute(navController: NavController, entry: NavBackStackEntry
             clock = app.clock,
             saved = saved,
             setMarkedPaid = { billId, on -> app.cardBills.setMarkedPaid(billId, on) },
+            // Mark as paid and Not paid yet play the confirm haptic before the write: Back right after must not cut it.
+            writeScope = app.appScope,
         )
     }
     val haptics = LocalAppHaptics.current

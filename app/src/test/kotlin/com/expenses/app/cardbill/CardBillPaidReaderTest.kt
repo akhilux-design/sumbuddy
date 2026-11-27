@@ -95,6 +95,38 @@ class CardBillPaidReaderTest {
         )
     }
 
+    @Test fun aSpendOnTheCardItselfInCardBillPaysNoBill() = runTest {
+        // Rent through CRED RentPay with the HDFC card, guessed Card bill: inside the window and more than the bill.
+        val hdfc = card("2217", "HDFC Millennia")
+        val icici = card("5566", "ICICI Amazon Pay")
+        val hdfcBill = bill(hdfc, "2217")
+        val iciciBill = bill(icici, "5566", total = 648_000)
+        val rent = payment(hdfc, amount = 3_000_000, day = 10)
+
+        assertNull(reader.observeBill(hdfcBill).first()!!.paidOn)
+        assertNull(reader.observeBill(iciciBill).first()!!.paidOn)
+        assertNull(reader.observeBillPaidBy(rent).first())
+        assertTrue(reader.observePaidNotices(today).first().isEmpty())
+        assertEquals(setOf(hdfcBill, iciciBill), reader.observeHomeBills(today).first().map { it.billId }.toSet())
+    }
+
+    @Test fun aSwitchedOffCardsBillTakesNoPayment() = runTest {
+        val hdfc = card("2217", "HDFC Millennia")
+        val icici = card("5566", "ICICI Amazon Pay")
+        bill(hdfc, "2217")
+        val iciciBill = bill(icici, "5566", total = 648_000)
+        test.accounts.setTracked(hdfc, false)
+        val bankId = bankAccount()
+        // HDFC's exact amount and its digits: the bill is hidden, so neither pays it (Expense detail: "Not matched").
+        val exactlyHdfc = payment(bankId, amount = 2_430_000, day = 16)
+        val withDigits = payment(bankId, amount = 1_000_000, day = 17, digits = "2217")
+        val exactlyIcici = payment(bankId, amount = 648_000, day = 18)
+
+        assertNull(reader.observeBillPaidBy(exactlyHdfc).first())
+        assertNull(reader.observeBillPaidBy(withDigits).first())
+        assertEquals(iciciBill, reader.observeBillPaidBy(exactlyIcici).first()?.bill?.id)
+    }
+
     @Test fun aCategoryChangedAwayOpensTheBillAgain() = runTest {
         val hdfc = card("2217", "HDFC Millennia")
         val id = bill(hdfc, "2217")

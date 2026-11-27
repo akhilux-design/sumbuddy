@@ -201,28 +201,39 @@ class SmsIngestPipeline(
 
     /**
      * The stored copy [stored] (from a sender that is not a bank) rewritten with the fields of the bank's SMS. The id,
-     * the person's decision (status), category, note, scope and share stay as they were.
+     * the person's decision (status), note, scope and share stay as they were, and so does the category, with one
+     * exception: when the bank's SMS says the debit pays a credit card and the copy, not added yet, still has the
+     * category the app guessed for it (not one the person chose), it becomes a Card bill payment, as a new row from
+     * that SMS would (docs/card-bills.md D27). With no payee from either SMS, it is named after the card, as a new row
+     * is.
      */
-    private fun bankVersionOf(
+    private suspend fun bankVersionOf(
         stored: Expense,
         sms: InboxSms,
         payment: ParsedPayment,
         receivedAt: Instant,
         account: Account?,
-    ): Expense = stored.copy(
-        counterparty = payment.counterparty ?: stored.counterparty,
-        counterpartyVpa = payment.vpa ?: stored.counterpartyVpa,
-        occurredAt = occurredAt(payment, sms.message),
-        paidWith = PaidWith.from(payment.channel),
-        accountId = account?.id ?: stored.accountId,
-        referenceId = payment.referenceId ?: stored.referenceId,
-        smsId = sms.providerId,
-        smsSender = sms.message.sender,
-        smsReceivedAt = receivedAt,
-        originalMessage = sms.message.body.takeIf { stored.status != ExpenseStatus.IGNORED && account?.tracked != false },
-        lowConfidence = payment.confidence == Confidence.LOW,
-        paysCardLast4 = payment.paysCardLast4.takeIf { payment.direction == Direction.DEBIT } ?: stored.paysCardLast4,
-    )
+    ): Expense {
+        val paysCard = payment.paysCardLast4.takeIf { payment.direction == Direction.DEBIT }
+        val becomesCardBill = paysCard != null && stored.category != Category.CARD_BILL &&
+            stored.status != ExpenseStatus.ADDED &&
+            stored.category == expenses.guessCategory(stored.counterparty, stored.counterpartyVpa)
+        return stored.copy(
+            counterparty = payment.counterparty ?: stored.counterparty ?: paysCard?.let { cardPayee(it) },
+            counterpartyVpa = payment.vpa ?: stored.counterpartyVpa,
+            category = if (becomesCardBill) Category.CARD_BILL else stored.category,
+            occurredAt = occurredAt(payment, sms.message),
+            paidWith = PaidWith.from(payment.channel),
+            accountId = account?.id ?: stored.accountId,
+            referenceId = payment.referenceId ?: stored.referenceId,
+            smsId = sms.providerId,
+            smsSender = sms.message.sender,
+            smsReceivedAt = receivedAt,
+            originalMessage = sms.message.body.takeIf { stored.status != ExpenseStatus.IGNORED && account?.tracked != false },
+            lowConfidence = payment.confidence == Confidence.LOW,
+            paysCardLast4 = paysCard ?: stored.paysCardLast4,
+        )
+    }
 
     /** "HDFC Millennia ••2217": the known credit card with these digits, by the person's name for it or its bank. */
     private suspend fun cardPayee(last4: String): String? =

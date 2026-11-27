@@ -201,14 +201,16 @@ class CardBillReader(
         }
 
     /**
-     * Which bill each Card bill payment pays ([CardBillMath.matchPayments]), over every stored bill that names a card:
-     * read again when a bill, a card or a Card bill payment changes.
+     * Which bill each Card bill payment pays ([CardBillMath.matchPayments]), over every stored bill that names a card
+     * (a switched-off card's bill only makes the rules unclear, it never takes a payment; an undated reminder of a
+     * dated bill is no bill there): read again when a bill, a card or a Card bill payment changes.
      */
     private val matches: Flow<Matches> = combine(bills.observeAll(), accounts.observeAll()) { all, cards ->
         val byId = cards.associateBy { it.id }
         all.mapNotNull { bill ->
             val accountId = bill.accountId ?: return@mapNotNull null
-            MatchableBill(bill, byId[accountId]?.last4 ?: bill.cardLast4)
+            val card = byId[accountId]
+            MatchableBill(bill, card?.last4 ?: bill.cardLast4, shown = card?.tracked == true)
         }
     }
         .distinctUntilChanged()
@@ -283,7 +285,7 @@ class CardBillReader(
     ) {
         companion object {
             fun of(bills: List<MatchableBill>, rows: List<ExpenseWithAccount>, zone: ZoneId): Matches {
-                val billOf = CardBillMath.matchPayments(bills, rows.map { it.expense }, zone)
+                val billOf = CardBillMath.matchPayments(bills, rows, zone)
                 val byBill = rows.filter { it.expense.id in billOf }
                     .groupBy { billOf.getValue(it.expense.id) }
                 return Matches(byBill, billOf)

@@ -85,6 +85,7 @@ class CardBillViewModelTest {
     private fun TestScope.viewModel(remindOnOpen: Boolean = false, saved: SavedStateHandle = SavedStateHandle()): CardBillViewModel {
         val vm = viewModels.keep {
             CardBillViewModel(
+                billId = bill.id,
                 remindOnOpen = remindOnOpen,
                 detail = bills,
                 remind = { groupId, ids ->

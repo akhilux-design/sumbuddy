@@ -187,13 +187,16 @@ interface ExpenseDao {
 
     /**
      * Every Card bill payment from [from] (included) to [to] (excluded), oldest first, with its account: rupee debits in
-     * the Card bill category of every status, the person's own (not a friend's mirrored expense). The rules decide
-     * which bill each one pays (docs/card-bills.md 2.2, Card bill payments).
+     * the Card bill category of every status, the person's own (not a friend's mirrored expense), not made on a credit
+     * card (a card's own spend never pays a card). The rules decide which bill each one pays (docs/card-bills.md 2.2,
+     * Card bill payments).
      */
     @Transaction
     @Query(
         "SELECT * FROM expenses WHERE direction = 'DEBIT' AND category = 'CARD_BILL' AND currency = 'INR' " +
-            "AND source != 'GROUP' AND occurredAt >= :from AND occurredAt < :to ORDER BY occurredAt, id",
+            "AND source != 'GROUP' AND occurredAt >= :from AND occurredAt < :to " +
+            "AND (accountId IS NULL OR accountId NOT IN (SELECT id FROM accounts WHERE type = 'CREDIT_CARD')) " +
+            "ORDER BY occurredAt, id",
     )
     fun observeCardBillPayments(from: Instant, to: Instant): Flow<List<ExpenseWithAccount>>
 
