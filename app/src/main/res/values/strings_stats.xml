@@ -108,6 +108,45 @@
     <string name="stats_dates_show">Show</string>
     <string name="stats_dates_cancel">Cancel</string>
 
+    <!-- Export as CSV (suggestion 8; 87 to 90): a Secondary button that ends every view, its sheet and its bars. -->
+    <string name="stats_export_button">Export as CSV</string>
+    <!-- Under the button (87). %1$d is how many expenses, %2$s the dates as "1 to 27 Nov 2026". -->
+    <plurals name="stats_export_caption">
+        <item quantity="one">%1$d expense from %2$s, as a file to save or share.</item>
+        <item quantity="other">%1$d expenses from %2$s, as a file to save or share.</item>
+    </plurals>
+    <string name="stats_export_sheet_title">Export as CSV</string>
+    <!-- The second lines of the sheet's three rows (88): the dates, whose and "42 expenses". -->
+    <string name="stats_export_dates">Dates</string>
+    <string name="stats_export_whose">Whose expenses</string>
+    <string name="stats_export_rows">One row each</string>
+    <!-- What the file holds (88: Me). Family and groups have no account or note, and Family no shares (not drawn). -->
+    <string name="stats_export_what_me">Each row has the date, payee, category, amount, your share, account and note. Bank messages are never in the file.</string>
+    <string name="stats_export_what_family">Each row has the date, payee, category, amount and who paid. Bank messages are never in the file.</string>
+    <string name="stats_export_what_group">Each row has the date, payee, category, amount, who paid and your share. Bank messages are never in the file.</string>
+    <string name="stats_export_share">Share</string>
+    <string name="stats_export_save">Save to Downloads</string>
+    <!-- The bar after saving (89); its second line is the file's name. On Android 8 and 9 the person chose the place
+         in Android's "Save to" screen, so it says "File saved" (not drawn). -->
+    <string name="stats_export_saved_title">Saved to Downloads</string>
+    <string name="stats_export_saved_elsewhere_title">File saved</string>
+    <string name="stats_export_open">Open</string>
+    <!-- The bar when the file could not be written (90). "Could not share" and "Try again in a moment." are not drawn. -->
+    <string name="stats_export_failed_save_title">Could not save</string>
+    <string name="stats_export_failed_share_title">Could not share</string>
+    <string name="stats_export_failed_full">The phone\'s storage is full.</string>
+    <string name="stats_export_failed_other">Try again in a moment.</string>
+    <string name="stats_export_try_again">Try again</string>
+    <!-- The file's header line, one cell each. Amounts are in rupees. -->
+    <string name="stats_export_column_date">Date</string>
+    <string name="stats_export_column_payee">Payee</string>
+    <string name="stats_export_column_category">Category</string>
+    <string name="stats_export_column_amount">Amount</string>
+    <string name="stats_export_column_share">Your share</string>
+    <string name="stats_export_column_account">Account</string>
+    <string name="stats_export_column_whose">Whose</string>
+    <string name="stats_export_column_note">Note</string>
+
     <!-- The Group page row (53). -->
     <string name="stats_group_row_title">Statistics</string>
     <string name="stats_group_row_body">Who spent what, and when</string>

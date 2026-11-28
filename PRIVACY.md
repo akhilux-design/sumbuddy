@@ -1,6 +1,6 @@
 # SumBuddy privacy policy
 
-Last updated: 27 November 2026
+Last updated: 28 November 2026
 
 SumBuddy is a free, open-source Android app that tracks your monthly spending from the bank and UPI SMS on your
 phone, and lets you split shared expenses with friends and family. It is made and run by its maintainer, akhilux
@@ -27,6 +27,10 @@ Firebase Cloud Messaging, only after you sign in. Your data is never sold.
   They are never stored or used by the SumBuddy server, and never shared with anyone else: the sign-in token Google
   gives, which the server checks, carries the address, but the server reads only your account id and name. Other
   people see the first letter of your name. Both are deleted when you sign out.
+- **Export as CSV.** From Statistics you can save the expenses shown as a CSV file in your phone's Downloads, or hand
+  it to an app you pick in Android's share sheet. The file is made on the phone and holds each expense's date, payee,
+  category, amount, your share, account, whose it is and your note, never the text or sender of an SMS. It leaves the
+  phone only if you share it; we never receive it.
 - **Backups.** Android backup is switched off for SumBuddy, so this data is not copied to Google Drive or another
   phone. Uninstalling the app, or "Delete account and data", deletes it from the phone.
 - **Notifications.** If you allow them, the app shows a notification when it finds a payment, when something

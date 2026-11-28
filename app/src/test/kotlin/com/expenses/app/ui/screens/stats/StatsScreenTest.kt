@@ -167,6 +167,75 @@ class StatsScreenTest {
         assertEquals(listOf(StatsEvent.ScopeChosen(StatsScope.Group("goa-trip"))), events)
     }
 
+    @Test fun exportAsCsvEndsEveryViewAndIsLeftOutWithNothingInTheDates87() {
+        var shown by mutableStateOf(StatsSamples.export)
+        compose.setContent { AppTheme(dark = dark) { StatsScreen(state = shown, onEvent = { events += it }) } }
+        val caption = "42 expenses from 1 to 27 Nov 2026, as a file to save or share."
+        inBothThemes { exists("Export as CSV", caption) }
+        compose.onNode(hasText("Export as CSV") and hasClickAction()).assertHeightIsAtLeast(48.dp).performClick()
+        assertEquals(listOf(StatsEvent.OpenExport), events)
+        for (view in listOf(StatsSamples.time, StatsSamples.peopleMe, StatsSamples.peopleFamily, StatsSamples.nobody)) {
+            shown = view
+            compose.waitForIdle()
+            exists("Export as CSV")
+        }
+        shown = StatsSamples.nothing
+        compose.waitForIdle()
+        absent("Export as CSV")
+    }
+
+    @Test fun theExportSheetSaysWhatTheFileHoldsAndNeverTheBankMessages88() {
+        show(StatsSamples.exportSheet)
+        inBothThemes {
+            exists("1 to 27 Nov 2026", "Dates", "Whose expenses", "42 expenses", "One row each", "Share", "Save to Downloads")
+            exists("Each row has the date, payee, category, amount, your share, account and note. Bank messages are never in the file.")
+        }
+        // The sheet's title and the button under it.
+        compose.onAllNodesWithText("Export as CSV").assertCountEquals(2)
+        compose.onNodeWithText("Share").assertHeightIsAtLeast(48.dp).performClick()
+        compose.onNodeWithText("Save to Downloads").assertHeightIsAtLeast(48.dp).performClick()
+        assertEquals(listOf(StatsEvent.ShareExport, StatsEvent.SaveExport), events)
+    }
+
+    @Test fun theExportSheetOfFamilySaysWhoPaid() {
+        show(StatsSamples.peopleFamily.copy(sheet = StatsSheet.Export))
+        exists("Family", "Whose expenses", "64 expenses")
+        exists("Each row has the date, payee, category, amount and who paid. Bank messages are never in the file.")
+    }
+
+    @Test fun savedToDownloadsNamesTheFileWithOpen89() {
+        show(StatsSamples.exportSaved)
+        inBothThemes { exists("Saved to Downloads", "sumbuddy-2026-11.csv", "Open", "Export as CSV") }
+        assertTouchAtLeast48("Open")
+        compose.onNodeWithText("Open").performClick()
+        assertEquals(listOf(StatsEvent.OpenSaved), events)
+    }
+
+    @Test fun savedWithNoAppForCsvFilesHasNoOpen() {
+        show(
+            StatsSamples.exportSaved.copy(
+                exportMessage = StatsExportMessage.Saved("sumbuddy-2026-11 (1).csv", "content://x", inDownloads = true, canOpen = false),
+            ),
+        )
+        exists("Saved to Downloads", "sumbuddy-2026-11 (1).csv")
+        absent("Open")
+    }
+
+    @Test fun couldNotSaveSaysWhyWithTryAgain90() {
+        show(StatsSamples.exportCouldNotSave)
+        inBothThemes { exists("Could not save", "The phone's storage is full.", "Try again") }
+        assertTouchAtLeast48("Try again")
+        compose.onNodeWithText("Try again").performClick()
+        assertEquals(listOf(StatsEvent.RetryExport), events)
+    }
+
+    /** The Medium button [label]'s face is 44 high; Compose widens where it reacts to touch to 48 around it. */
+    private fun assertTouchAtLeast48(label: String) {
+        val bounds = compose.onNode(hasText(label) and hasClickAction()).fetchSemanticsNode().touchBoundsInRoot
+        val density = compose.density.density
+        assertTrue("$label is ${bounds.width / density} x ${bounds.height / density} dp", bounds.height / density >= 48f && bounds.width / density >= 48f)
+    }
+
     private companion object {
         const val MIN_TEXT_SP = 14f
     }

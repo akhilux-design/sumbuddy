@@ -144,7 +144,33 @@ internal object StatsBuilder {
                 nobodyToCompare = !hasFamily && groups.isEmpty(),
             ),
             time = timeOf(range, total, days, counted.map { dayOf(it) to it.expense.myShareMinor }, biggest),
+            rows = counted
+                .sortedWith(compareBy<ExpenseWithAccount> { it.expense.occurredAt }.thenBy { it.expense.id })
+                .map { row ->
+                    val expense = row.expense
+                    StatsExportRow(
+                        date = dayOf(row),
+                        payee = expense.payee,
+                        category = expense.category,
+                        custom = row.customCategory,
+                        amountMinor = expense.amountMinor,
+                        shareMinor = expense.myShareMinor,
+                        account = (expense.accountId?.let(accountsById::get) ?: row.account)?.let(AccountItem::from),
+                        whose = whoseOf(expense, labels, groupsById),
+                        note = expense.note?.takeIf { it.isNotBlank() },
+                    )
+                },
         )
+    }
+
+    /** Where one of Me's expenses counts, as By group says it: Family, the group's or friend's name, or Just you. */
+    private fun whoseOf(expense: Expense, labels: Map<String, SplitLabel>, groupsById: Map<String, StatsGroup>): BiggestMeta {
+        val label = expense.groupExpenseId?.let(labels::get)
+        return when {
+            expense.scope == ExpenseScope.FAMILY -> BiggestMeta.Family
+            label != null -> BiggestMeta.Group(groupsById[label.groupId]?.name ?: label.groupName)
+            else -> BiggestMeta.JustYou
+        }
     }
 
     /**
@@ -204,6 +230,23 @@ internal object StatsBuilder {
                 }.filter { it.isMe || it.memberId == data.info.partner?.memberId || it.amountMinor > 0 },
             ),
             time = timeOf(range, total, days, rows.map { it.row.occurredOn to it.row.amountMinor }, biggest),
+            rows = rows
+                .sortedWith(compareBy<FamilyRangeRow> { it.row.occurredOn }.thenBy { it.row.groupExpenseId })
+                .map { ranged ->
+                    val row = ranged.row
+                    StatsExportRow(
+                        date = row.occurredOn,
+                        payee = row.title.takeIf { it.isNotBlank() },
+                        category = row.category,
+                        custom = null,
+                        amountMinor = row.amountMinor,
+                        // A family has no shares: an expense counts for the person who paid it.
+                        shareMinor = null,
+                        account = null,
+                        whose = if (row.paidByMe) BiggestMeta.YouPaid else BiggestMeta.Paid(row.paidByName),
+                        note = null,
+                    )
+                },
         )
     }
 
@@ -273,6 +316,26 @@ internal object StatsBuilder {
                 },
             ),
             time = timeOf(range, total, days, rows.map { it.expense.occurredOn to it.expense.amountMinor }, biggest),
+            rows = rows
+                .sortedWith(compareBy<GroupExpenseWithShares> { it.expense.occurredOn }.thenBy { it.expense.id })
+                .map { row ->
+                    val expense = row.expense
+                    StatsExportRow(
+                        date = expense.occurredOn,
+                        payee = expense.description.takeIf { it.isNotBlank() },
+                        category = expense.category,
+                        custom = null,
+                        amountMinor = expense.amountMinor,
+                        shareMinor = row.shares.firstOrNull { it.memberId == me }?.shareMinor ?: 0L,
+                        account = null,
+                        whose = if (expense.paidByMemberId == me) {
+                            BiggestMeta.YouPaid
+                        } else {
+                            BiggestMeta.Paid(namesById[expense.paidByMemberId].orEmpty())
+                        },
+                        note = null,
+                    )
+                },
         )
     }
 

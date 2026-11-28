@@ -47,6 +47,11 @@
         </intent>
         <package android:name="com.whatsapp" />
         <package android:name="com.whatsapp.w4b" />
+        <!-- Statistics' Export as CSV shows Open on "Saved to Downloads" only when an app opens CSV files. -->
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:mimeType="text/csv" />
+        </intent>
     </queries>
 
     <application
@@ -125,6 +130,18 @@
         <receiver
             android:name=".groups.sync.GroupActionReceiver"
             android:exported="false" />
+
+        <!-- Statistics' Export as CSV, Share: the one CSV file in the app's cache (res/xml/export_paths.xml), readable
+             only by the app the person picks in Android's share sheet. Not exported. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.exports"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/export_paths" />
+        </provider>
 
         <!-- Push (docs/server.md 9.6). There is no google-services.json: Firebase starts only from PushSetup, and only
              when all four app.fcm.* values are set. Its automatic start-up provider and token are switched off. -->

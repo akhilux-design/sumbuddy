@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,7 +29,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -69,6 +72,7 @@ import com.expenses.app.ui.screens.onboarding.accountDetail
 import com.expenses.app.ui.screens.onboarding.accountName
 import com.expenses.app.ui.screens.onboarding.icon
 import com.expenses.app.ui.theme.AppTheme
+import com.expenses.app.ui.theme.LocalReducedMotion
 import com.expenses.app.ui.theme.Radius
 import com.expenses.app.ui.theme.Space
 import java.time.LocalDate
@@ -85,6 +89,10 @@ private val LegendDash = 4.dp
  * With nothing in the dates only the chips and "Nothing in these dates" show (51). "Show statistics for" (69) and
  * "Choose dates" (48, 49) are bottom sheets over it. The top bar stays; everything under it scrolls (44).
  *
+ * Every view ends in "Export as CSV" (suggestion 8, 87), whose sheet is "Export as CSV" (88). After Save to Downloads
+ * the bar "Saved to Downloads" or "Could not save" comes in above the button (89, 90) and the list scrolls to its end
+ * so the bar shows; the person's next drag of the list takes the bar away.
+ *
  * @param state what to show; see [StatsUiState].
  * @param modifier outer modifier. The screen fills the space it is given.
  * @param onEvent called with what the person tapped.
@@ -97,6 +105,7 @@ fun StatsScreen(
     onEvent: (StatsEvent) -> Unit = {},
     listState: LazyListState = rememberLazyListState(),
 ) {
+    ExportMessageEffects(state.exportMessage, listState, onEvent)
     Box(modifier = modifier.fillMaxSize().background(AppTheme.colors.bgCanvas)) {
         Column(modifier = Modifier.fillMaxSize().safeDrawingPadding()) {
             TopBar(
@@ -146,6 +155,30 @@ fun StatsScreen(
         if (sheet != null) BackHandler { onEvent(StatsEvent.CloseSheet) }
         AnimatedOverlay(sheet as? StatsSheet.Scope) { ScopeSheet(state, onEvent, overlay = this) }
         AnimatedOverlay(sheet as? StatsSheet.Dates) { dates -> DatesSheet(dates, state, onEvent, overlay = this) }
+        AnimatedOverlay(sheet as? StatsSheet.Export) { ExportSheet(state, onEvent, overlay = this) }
+    }
+}
+
+/**
+ * The bar above "Export as CSV" (89, 90): when one comes, the list scrolls to its end so the bar, the button and the
+ * caption show; while it shows, the person's own drag of the list (not that scroll) takes it away.
+ */
+@Composable
+private fun ExportMessageEffects(message: StatsExportMessage?, listState: LazyListState, onEvent: (StatsEvent) -> Unit) {
+    val reduced = LocalReducedMotion.current
+    val event by rememberUpdatedState(onEvent)
+    LaunchedEffect(message) {
+        if (message == null) return@LaunchedEffect
+        // After the frame that places the bar, so the end is where the button now is.
+        withFrameNanos { }
+        val last = listState.layoutInfo.totalItemsCount - 1
+        if (last < 0) return@LaunchedEffect
+        if (reduced) listState.scrollToItem(last) else listState.animateScrollToItem(last)
+    }
+    val shown = message != null
+    LaunchedEffect(shown, listState) {
+        if (!shown) return@LaunchedEffect
+        listState.interactionSource.interactions.collect { if (it is DragInteraction.Start) event(StatsEvent.ExportMessageGone) }
     }
 }
 
@@ -272,6 +305,34 @@ private fun LazyListScope.statsItems(state: StatsUiState, content: StatsContent,
         StatsView.CATEGORY -> categoryItems(content, onEvent)
         StatsView.PEOPLE -> peopleItems(content)
         StatsView.TIME -> timeItems(state, content, onEvent)
+    }
+    exportItems(state, content, onEvent)
+}
+
+/**
+ * The end of every view (87): 12 after the last part, the bar after Share or Save when there is one (89, 90), then
+ * "Export as CSV" with its caption, 16 above the end of the list.
+ */
+private fun LazyListScope.exportItems(state: StatsUiState, content: StatsContent, onEvent: (StatsEvent) -> Unit) {
+    val message = state.exportMessage
+    if (message != null) {
+        item(key = "export-message") {
+            AnimatedItem {
+                ExportMessageBar(message, onEvent, modifier = Modifier.padding(horizontal = Space.s16).padding(top = SectionExtraGap))
+            }
+        }
+    }
+    item(key = "export") {
+        AnimatedItem {
+            ExportBlock(
+                state = state,
+                content = content,
+                onEvent = onEvent,
+                modifier = Modifier
+                    .padding(horizontal = Space.s16)
+                    .padding(top = if (message == null) SectionExtraGap else Space.s0, bottom = Space.s8),
+            )
+        }
     }
 }
 

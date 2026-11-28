@@ -17,6 +17,7 @@ import java.time.YearMonth
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -31,6 +32,7 @@ import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Where Statistics reads from: the repositories' flows, given one by one so tests can hand in their own.
@@ -70,6 +72,28 @@ sealed interface StatsEffect {
      * @param expenseId the person's own payment.
      */
     data class OpenExpense(val expenseId: Long) : StatsEffect
+
+    /**
+     * Open Android's share sheet with the CSV file (Export as CSV, Share).
+     *
+     * @param uri the file, readable by the app the person picks.
+     */
+    data class Share(val uri: String) : StatsEffect
+
+    /**
+     * Open Android's "Save to" screen for a new CSV file (Save to Downloads on Android 8 and 9); the answer comes back as
+     * [StatsEvent.PlacePicked].
+     *
+     * @param name the file's name, as offered there.
+     */
+    data class PickPlace(val name: String) : StatsEffect
+
+    /**
+     * Open the saved file in an app that shows CSV files ("Saved to Downloads", Open).
+     *
+     * @param uri the file.
+     */
+    data class Open(val uri: String) : StatsEffect
 }
 
 /**
@@ -78,13 +102,18 @@ sealed interface StatsEffect {
  * the screen is left (it always opens on the scope and month it came from). A scope that goes away (the family left,
  * the group deleted) falls back to Me.
  *
+ * Export as CSV (suggestion 8) writes the expenses shown ([StatsContent.rows]) for the scope and days shown: Share hands
+ * the file to Android's share sheet, Save to Downloads saves it and shows "Saved to Downloads" or "Could not save" above
+ * the button until the person scrolls, changes what is shown or leaves. One file is written at a time.
+ *
  * @param savedState keeps whose, the days and the view.
  * @param openedScope the scope the screen was opened on.
  * @param openedMonth the month it was opened from (Month view), or null for This month.
  * @param sources where the figures come from.
  * @param clock the time zone that decides days.
  * @param today the current day, emitted again when it changes.
- * @param compute where the figures are worked out.
+ * @param files where Export as CSV writes, and the words of its file.
+ * @param compute where the figures and the CSV text are worked out.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class StatsViewModel(
@@ -94,7 +123,8 @@ class StatsViewModel(
     private val sources: StatsSources,
     private val clock: Clock,
     today: Flow<LocalDate>,
-    compute: CoroutineDispatcher = Dispatchers.Default,
+    private val files: StatsExportFiles,
+    private val compute: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
     init {
         if (!savedState.contains(KEY_SCOPE)) {
@@ -109,6 +139,8 @@ class StatsViewModel(
     }
 
     private val sheet = MutableStateFlow<StatsSheet?>(null)
+    private val exportMessage = MutableStateFlow<StatsExportMessage?>(null)
+    private var exportJob: Job? = null
     private val effects = Channel<StatsEffect>(Channel.BUFFERED)
 
     /** One-off requests for the screen around it. */
@@ -155,7 +187,13 @@ class StatsViewModel(
     }.flowOn(compute)
 
     /** What the screen shows; null until the scope and the days are read. */
-    val state: StateFlow<StatsUiState?> = combine(scope, range, view, sheet, content) { (shown, all), r, v, open, (c, earliest) ->
+    val state: StateFlow<StatsUiState?> = combine(
+        scope,
+        range,
+        view,
+        combine(sheet, exportMessage) { open, message -> open to message },
+        content,
+    ) { (shown, all), r, v, (open, message), (c, earliest) ->
         val group = (shown as? StatsScope.Group)?.let { g -> all?.firstOrNull { it.scope == g } }
         StatsUiState(
             scope = shown,
@@ -167,10 +205,11 @@ class StatsViewModel(
             content = c,
             sheet = open,
             earliest = earliest,
+            exportMessage = message,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), null)
 
-    /** Handles the toggle, the chips, the sheets and the rows that open Expense detail through a lookup. */
+    /** Handles the toggle, the chips, the sheets, Export as CSV and the rows that open Expense detail through a lookup. */
     fun onEvent(event: StatsEvent) {
         when (event) {
             StatsEvent.OpenScopes -> sheet.value = StatsSheet.Scope
@@ -178,6 +217,7 @@ class StatsViewModel(
                 savedState[KEY_SCOPE] = event.scope.key
                 savedState[KEY_GROUP] = event.scope.groupId
                 sheet.value = null
+                exportMessage.value = null
             }
             StatsEvent.CloseSheet -> sheet.value = null
             is StatsEvent.PresetChosen -> if (event.preset == StatsPreset.CUSTOM) {
@@ -186,6 +226,7 @@ class StatsViewModel(
                 sheet.value = StatsSheet.Dates(from = minOf(shown.from, today), to = minOf(shown.to, today))
             } else {
                 savedState[KEY_PRESET] = event.preset.name
+                exportMessage.value = null
             }
             is StatsEvent.FromPicked -> (sheet.value as? StatsSheet.Dates)?.let { sheet.value = it.copy(from = event.date, wrongOrder = false) }
             is StatsEvent.ToPicked -> (sheet.value as? StatsSheet.Dates)?.let { sheet.value = it.copy(to = event.date, wrongOrder = false) }
@@ -197,16 +238,85 @@ class StatsViewModel(
                     savedState[KEY_FROM] = dates.from.toString()
                     savedState[KEY_TO] = dates.to.toString()
                     sheet.value = null
+                    exportMessage.value = null
                 }
             }
-            is StatsEvent.ViewChosen -> savedState[KEY_VIEW] = event.view.name
-            is StatsEvent.RowTapped -> when (val target = event.target) {
-                is StatsTarget.Expense -> effects.trySend(StatsEffect.OpenExpense(target.expenseId))
-                is StatsTarget.GroupExpense -> viewModelScope.launch {
-                    sources.findGroupExpenseRow(target.groupExpenseId)?.let { effects.send(StatsEffect.OpenExpense(it)) }
+            is StatsEvent.ViewChosen -> {
+                savedState[KEY_VIEW] = event.view.name
+                exportMessage.value = null
+            }
+            is StatsEvent.RowTapped -> {
+                exportMessage.value = null
+                when (val target = event.target) {
+                    is StatsTarget.Expense -> effects.trySend(StatsEffect.OpenExpense(target.expenseId))
+                    is StatsTarget.GroupExpense -> viewModelScope.launch {
+                        sources.findGroupExpenseRow(target.groupExpenseId)?.let { effects.send(StatsEffect.OpenExpense(it)) }
+                    }
                 }
             }
-            StatsEvent.Back, is StatsEvent.CategoryTapped -> Unit
+            // The screen around it opens the category's list.
+            is StatsEvent.CategoryTapped -> exportMessage.value = null
+            StatsEvent.OpenExport -> if (state.value?.content?.isEmpty == false) sheet.value = StatsSheet.Export
+            StatsEvent.ShareExport -> {
+                sheet.value = null
+                share()
+            }
+            StatsEvent.SaveExport -> {
+                sheet.value = null
+                save()
+            }
+            is StatsEvent.PlacePicked -> event.uri?.let { uri ->
+                write(StatsExportAction.SAVE) { _, bytes -> files.saveTo(uri, bytes) }
+            }
+            StatsEvent.RetryExport -> when ((exportMessage.value as? StatsExportMessage.Failed)?.action) {
+                StatsExportAction.SHARE -> share()
+                StatsExportAction.SAVE -> save()
+                null -> Unit
+            }
+            StatsEvent.OpenSaved -> (exportMessage.value as? StatsExportMessage.Saved)?.let { effects.trySend(StatsEffect.Open(it.uri)) }
+            StatsEvent.ExportMessageGone -> exportMessage.value = null
+            StatsEvent.Back -> Unit
+        }
+    }
+
+    /** Share: the file for Android's share sheet. */
+    private fun share() = write(StatsExportAction.SHARE) { name, bytes -> files.forSharing(name, bytes) }
+
+    /** Save to Downloads: straight there, or through Android's "Save to" screen on older phones. */
+    private fun save() {
+        if (files.savesStraightToDownloads) {
+            write(StatsExportAction.SAVE) { name, bytes -> files.saveToDownloads(name, bytes) }
+        } else {
+            val shown = exportable() ?: return
+            exportMessage.value = null
+            effects.trySend(StatsEffect.PickPlace(StatsCsv.fileName(files.filePrefix, shown.range, shown.today)))
+        }
+    }
+
+    /** What is on screen, when it holds expenses to export. */
+    private fun exportable(): StatsUiState? = state.value?.takeIf { it.content?.isEmpty == false }
+
+    /**
+     * Writes the CSV file of what is on screen with [to] (its name and bytes), unless a file is being written already,
+     * then shows how it went: Share opens the share sheet, Save the bar "Saved to Downloads"; a failure "Could not save".
+     */
+    private fun write(action: StatsExportAction, to: suspend (String, ByteArray) -> StatsExportResult) {
+        if (exportJob?.isActive == true) return
+        val shown = exportable() ?: return
+        val rows = shown.content?.rows ?: return
+        val name = StatsCsv.fileName(files.filePrefix, shown.range, shown.today)
+        exportMessage.value = null
+        exportJob = viewModelScope.launch {
+            val bytes = withContext(compute) { StatsCsv.bytes(rows, files.words()) }
+            exportMessage.value = when (val result = to(name, bytes)) {
+                is StatsExportResult.Written -> if (action == StatsExportAction.SHARE) {
+                    effects.send(StatsEffect.Share(result.uri))
+                    null
+                } else {
+                    StatsExportMessage.Saved(result.name, result.uri, inDownloads = files.savesStraightToDownloads, canOpen = result.canOpen)
+                }
+                is StatsExportResult.Failed -> StatsExportMessage.Failed(action, result.storageFull)
+            }
         }
     }
 

@@ -1,5 +1,6 @@
 package com.expenses.app.ui.screens.onboarding
 
+import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.res.stringResource
@@ -53,18 +54,21 @@ internal val AccountType.icon: AppIcon
         AccountType.UPI_ID -> AppIcon.Phone
     }
 
-/** The name of an account kind, for example "Credit card". */
-@Composable
-internal fun accountKind(type: AccountType): String = stringResource(
-    when (type) {
+/** The string of an account kind's name, for example "Credit card". */
+@get:StringRes
+internal val AccountType.kindLabel: Int
+    get() = when (this) {
         AccountType.BANK_ACCOUNT -> R.string.onboarding_account_bank_account
         AccountType.CREDIT_CARD -> R.string.onboarding_account_credit_card
         AccountType.DEBIT_CARD -> R.string.onboarding_account_debit_card
         AccountType.WALLET -> R.string.onboarding_account_wallet
         AccountType.UPI_ID -> R.string.onboarding_account_upi
         AccountType.OTHER -> R.string.onboarding_account_other
-    },
-)
+    }
+
+/** The name of an account kind, for example "Credit card". */
+@Composable
+internal fun accountKind(type: AccountType): String = stringResource(type.kindLabel)
 
 /** The account's name: the person's name for it, else the bank's name, else its kind ("UPI"). */
 @Composable

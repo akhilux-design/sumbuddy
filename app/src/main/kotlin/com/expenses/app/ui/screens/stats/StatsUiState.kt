@@ -153,6 +153,9 @@ sealed interface StatsSheet {
      * @param wrongOrder true once Show was tapped with [to] before [from]: To shows "The last day is before the first day."
      */
     data class Dates(val from: LocalDate, val to: LocalDate, val wrongOrder: Boolean = false) : StatsSheet
+
+    /** "Export as CSV" (v0.3.3 88): the dates, whose expenses and the row count, Share and Save to Downloads. */
+    data object Export : StatsSheet
 }
 
 /**
@@ -170,6 +173,7 @@ sealed interface StatsSheet {
  * @param sheet the bottom sheet that is open, or null.
  * @param earliest the first day Choose dates offers (the first expense of the scope, or the tracking start), or null
  * for no limit.
+ * @param exportMessage the bar above "Export as CSV" after Share or Save to Downloads (v0.3.3 89, 90), or null.
  */
 @Immutable
 data class StatsUiState(
@@ -182,6 +186,7 @@ data class StatsUiState(
     val content: StatsContent?,
     val sheet: StatsSheet? = null,
     val earliest: LocalDate? = null,
+    val exportMessage: StatsExportMessage? = null,
 ) {
     /** True when the top bar shows the picker: there is more than Me to choose. */
     val showsPicker: Boolean get() = choices.size > 1
@@ -201,6 +206,7 @@ data class StatsUiState(
  * person's own is its own row for Me; Family and groups see Other.
  * @param people the People view.
  * @param time the Time view.
+ * @param rows the [count] expenses as Export as CSV writes them, oldest first.
  */
 @Immutable
 data class StatsContent(
@@ -211,6 +217,7 @@ data class StatsContent(
     val categories: List<MonthCategory>,
     val people: StatsPeople,
     val time: StatsTime,
+    val rows: List<StatsExportRow> = emptyList(),
 ) {
     /** True when nothing was spent in the range: "Nothing in these dates" (v0.3.3 51). */
     val isEmpty: Boolean get() = count == 0
@@ -466,4 +473,29 @@ sealed interface StatsEvent {
      * @param target what it opens.
      */
     data class RowTapped(val target: StatsTarget) : StatsEvent
+
+    /** "Export as CSV" at the end of a view: open its sheet (v0.3.3 88). */
+    data object OpenExport : StatsEvent
+
+    /** Share in the Export sheet: Android's share sheet with the file. */
+    data object ShareExport : StatsEvent
+
+    /** Save to Downloads in the Export sheet. */
+    data object SaveExport : StatsEvent
+
+    /**
+     * The place the person chose in Android's "Save to" screen (Android 8 and 9).
+     *
+     * @param uri the new document, or null when they backed out.
+     */
+    data class PlacePicked(val uri: String?) : StatsEvent
+
+    /** Try again on "Could not save" (v0.3.3 90): the same again, without the sheet. */
+    data object RetryExport : StatsEvent
+
+    /** Open on "Saved to Downloads" (v0.3.3 89): the file in an app that shows CSV files. */
+    data object OpenSaved : StatsEvent
+
+    /** The person scrolled the list: the bar above "Export as CSV" goes. */
+    data object ExportMessageGone : StatsEvent
 }

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Export as CSV (Statistics, v0.3.3 suggestion 8): Share hands on the one file in the app's cache, exports/. Nothing
+     else of the app is ever offered through this FileProvider. -->
+<paths>
+    <cache-path
+        name="exports"
+        path="exports/" />
+</paths>

@@ -290,6 +290,12 @@ Bar Chart), lane 08 of `design/spec/v0.3.3/flow.md`.
   divides by the days from the later of the range's start and the tracking start (Me only) to the earlier of its end and
   today. Percentages use largest remainder, so they add up to 100. Every bar has its amount in words for screen
   readers, and the chosen one is labelled.
+- **Export as CSV** (suggestion 8, `87` to `90`). "Export as CSV" ends every view (not when the dates hold nothing) and
+  opens a sheet with the dates, whose and the row count; Share hands the file to Android's share sheet, Save to
+  Downloads saves it with no permission (Android 8 and 9: Android's "Save to" screen). One row per counted expense,
+  oldest first: Date, Payee, Category, Amount, Your share, Account, Whose, Note; the person's own categories by their
+  own name for Me only. Never the SMS text or sender. The file is made on the phone and leaves it only when the person
+  shares it.
 
 ## App update (decided 2026-11-27, 0.3.3)
 

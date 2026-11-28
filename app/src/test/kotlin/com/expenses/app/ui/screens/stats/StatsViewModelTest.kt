@@ -58,6 +58,7 @@ class StatsViewModelTest {
     private val november = YearMonth.of(2026, 11)
     private val groups = MutableStateFlow<List<StatsGroup>>(emptyList())
     private val groupDetail = MutableStateFlow<GroupDetail?>(null)
+    private val files = FakeExportFiles()
 
     @Before fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
 
@@ -87,7 +88,7 @@ class StatsViewModelTest {
         findRow: suspend (String) -> Long? = { null },
         days: Flow<LocalDate> = flowOf(today),
     ): StatsViewModel {
-        val vm = StatsViewModel(saved, scope, month, sources(findRow), TestClock, days, compute = Dispatchers.Main)
+        val vm = StatsViewModel(saved, scope, month, sources(findRow), TestClock, days, files, compute = Dispatchers.Main)
         backgroundScope.launch { vm.state.collect {} }
         return vm
     }
@@ -234,5 +235,129 @@ class StatsViewModelTest {
         assertNull(state.sheet)
         assertEquals(StatsPreset.LAST_MONTH, state.range.preset)
         assertEquals(StatsView.TIME, state.view)
+    }
+
+    @Test fun exportSavesWhatIsShownToDownloadsAndSaysWhereUntilTheViewChanges() = runTest {
+        seed()
+        val vm = viewModel()
+        vm.state.first { it?.content?.count == 2 }
+        vm.onEvent(StatsEvent.OpenExport)
+        assertEquals(StatsSheet.Export, vm.state.first { it?.sheet != null }!!.sheet)
+        vm.onEvent(StatsEvent.SaveExport)
+        val saved = vm.state.first { it?.exportMessage != null }!!
+        assertNull(saved.sheet)
+        assertEquals(
+            StatsExportMessage.Saved("sumbuddy-2026-11.csv", "content://downloads/sumbuddy-2026-11.csv", inDownloads = true, canOpen = true),
+            saved.exportMessage,
+        )
+        // The file holds what Statistics counts: November's two expenses, not the card bill payment or October.
+        val (place, name, text) = files.written.single()
+        assertEquals("downloads", place)
+        assertEquals("sumbuddy-2026-11.csv", name)
+        val lines = text.removePrefix("\uFEFF").split("\r\n").filter { it.isNotEmpty() }
+        assertEquals(3, lines.size)
+        assertEquals("Date,Payee,Category,Amount,Your share,Account,Whose,Note", lines[0])
+        assertTrue(lines[1], lines[1].startsWith("2026-11-01,BigBasket,GROCERIES,500.00,500.00,"))
+        assertTrue(lines[2], lines[2].startsWith("2026-11-12,Swiggy,FOOD,1000.00,1000.00,"))
+        vm.onEvent(StatsEvent.OpenSaved)
+        assertEquals(StatsEffect.Open("content://downloads/sumbuddy-2026-11.csv"), vm.effect.first())
+        // Another view takes the bar away; so does the person's own scroll.
+        vm.onEvent(StatsEvent.ViewChosen(StatsView.TIME))
+        assertNull(vm.state.first { it?.view == StatsView.TIME }!!.exportMessage)
+    }
+
+    @Test fun couldNotSaveOffersTryAgainWhichSavesAgainWithoutTheSheet() = runTest {
+        seed()
+        val vm = viewModel()
+        vm.state.first { it?.content?.count == 2 }
+        files.next = StatsExportResult.Failed(storageFull = true)
+        vm.onEvent(StatsEvent.OpenExport)
+        vm.onEvent(StatsEvent.SaveExport)
+        val failed = vm.state.first { it?.exportMessage != null }!!
+        assertEquals(StatsExportMessage.Failed(StatsExportAction.SAVE, storageFull = true), failed.exportMessage)
+        files.next = null
+        vm.onEvent(StatsEvent.RetryExport)
+        val saved = vm.state.first { it?.exportMessage is StatsExportMessage.Saved }!!
+        assertNull(saved.sheet)
+        // The failed write kept nothing; Try again wrote the file once.
+        assertEquals("downloads", files.written.single().first)
+        vm.onEvent(StatsEvent.ExportMessageGone)
+        assertNull(vm.state.first { it?.exportMessage == null }!!.exportMessage)
+    }
+
+    @Test fun shareHandsTheFileToTheShareSheetAndShowsNoBar() = runTest {
+        seed()
+        val vm = viewModel()
+        vm.state.first { it?.content?.count == 2 }
+        vm.onEvent(StatsEvent.OpenExport)
+        vm.onEvent(StatsEvent.ShareExport)
+        assertEquals(StatsEffect.Share("content://cache/sumbuddy-2026-11.csv"), vm.effect.first())
+        val state = vm.state.first { it?.sheet == null }!!
+        assertNull(state.exportMessage)
+        assertEquals("cache", files.written.single().first)
+        // A failed share says so and Try again shares again.
+        files.next = StatsExportResult.Failed(storageFull = false)
+        vm.onEvent(StatsEvent.ShareExport)
+        assertEquals(StatsExportMessage.Failed(StatsExportAction.SHARE, storageFull = false), vm.state.first { it?.exportMessage != null }!!.exportMessage)
+        files.next = null
+        vm.onEvent(StatsEvent.RetryExport)
+        assertEquals(StatsEffect.Share("content://cache/sumbuddy-2026-11.csv"), vm.effect.first())
+    }
+
+    @Test fun onAndroid8And9ThePersonPicksThePlaceFirst() = runTest {
+        seed()
+        files.straight = false
+        val vm = viewModel()
+        vm.state.first { it?.content?.count == 2 }
+        vm.onEvent(StatsEvent.OpenExport)
+        vm.onEvent(StatsEvent.SaveExport)
+        assertEquals(StatsEffect.PickPlace("sumbuddy-2026-11.csv"), vm.effect.first())
+        // Backing out of Android's "Save to" screen saves nothing.
+        vm.onEvent(StatsEvent.PlacePicked(null))
+        assertTrue(files.written.isEmpty())
+        vm.onEvent(StatsEvent.PlacePicked("content://documents/7"))
+        val saved = vm.state.first { it?.exportMessage != null }!!.exportMessage as StatsExportMessage.Saved
+        assertEquals("content://documents/7", files.written.single().first)
+        assertFalse(saved.inDownloads)
+    }
+
+    @Test fun nothingInTheDatesHasNothingToExport() = runTest {
+        val vm = viewModel()
+        vm.state.first { it?.content?.isEmpty == true }
+        vm.onEvent(StatsEvent.OpenExport)
+        vm.onEvent(StatsEvent.SaveExport)
+        val state = vm.state.first { it != null }!!
+        assertNull(state.sheet)
+        assertNull(state.exportMessage)
+        assertTrue(files.written.isEmpty())
+    }
+
+    /** Files that are written in memory: where, the name and the text. [next] fails a write when set. */
+    private class FakeExportFiles : StatsExportFiles {
+        val written = mutableListOf<Triple<String, String, String>>()
+        var next: StatsExportResult? = null
+        var straight = true
+
+        override val filePrefix: String = "sumbuddy"
+        override val savesStraightToDownloads: Boolean get() = straight
+
+        override fun words(): StatsCsvWords = object : StatsCsvWords {
+            override val header = listOf("Date", "Payee", "Category", "Amount", "Your share", "Account", "Whose", "Note")
+            override fun category(category: Category): String = category.name
+            override fun account(account: com.expenses.app.ui.screens.onboarding.AccountItem): String = account.bank.orEmpty()
+            override fun whose(whose: BiggestMeta): String = whose.toString()
+        }
+
+        override suspend fun saveToDownloads(name: String, bytes: ByteArray) = record("downloads", name, bytes)
+
+        override suspend fun saveTo(uri: String, bytes: ByteArray) = record(uri, uri.substringAfterLast('/'), bytes)
+
+        override suspend fun forSharing(name: String, bytes: ByteArray) = record("cache", name, bytes)
+
+        private fun record(place: String, name: String, bytes: ByteArray): StatsExportResult {
+            next?.let { return it }
+            written += Triple(place, name, bytes.toString(Charsets.UTF_8))
+            return StatsExportResult.Written("content://$place/$name", name, canOpen = true)
+        }
     }
 }

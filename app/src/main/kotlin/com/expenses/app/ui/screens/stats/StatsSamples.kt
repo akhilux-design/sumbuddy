@@ -120,7 +120,8 @@ object StatsSamples {
         view: StatsView = StatsView.CATEGORY,
         sheet: StatsSheet? = null,
         choices: List<ScopeChoice> = StatsSamples.choices,
-    ) = StatsUiState(scope, scopeName, choices, range, today, view, content, sheet)
+        exportMessage: StatsExportMessage? = null,
+    ) = StatsUiState(scope, scopeName, choices, range, today, view, content, sheet, exportMessage = exportMessage)
 
     /** v0.3.3 40 "Statistics": Me, This month, By category. */
     val default: StatsUiState = state(meContent)
@@ -230,6 +231,24 @@ object StatsSamples {
         meContent.copy(people = StatsPeople.Me(emptyList(), accounts, friendsInNoAccount = false, nobodyToCompare = true)),
         view = StatsView.PEOPLE,
         choices = listOf(ScopeChoice(StatsScope.Me)),
+    )
+
+    /** v0.3.3 87 "Statistics (export)": 40 scrolled to its end, where "Export as CSV" is. */
+    val export: StatsUiState = default
+
+    /** v0.3.3 88 "Statistics (Export as CSV)": the sheet over 87. */
+    val exportSheet: StatsUiState = state(meContent, sheet = StatsSheet.Export)
+
+    /** v0.3.3 89 "Statistics (export saved)": "Saved to Downloads" / "sumbuddy-2026-11.csv" with Open. */
+    val exportSaved: StatsUiState = state(
+        meContent,
+        exportMessage = StatsExportMessage.Saved("sumbuddy-2026-11.csv", "content://media/external/downloads/42", inDownloads = true, canOpen = true),
+    )
+
+    /** v0.3.3 90 "Statistics (export could not save)": "Could not save" / "The phone's storage is full." with Try again. */
+    val exportCouldNotSave: StatsUiState = state(
+        meContent,
+        exportMessage = StatsExportMessage.Failed(StatsExportAction.SAVE, storageFull = true),
     )
 
     /** v0.3.3 41 "Statistics (one category)": Food, Me, 1 to 27 Nov. */
