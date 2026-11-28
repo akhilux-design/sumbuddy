@@ -14,9 +14,8 @@
 
 **Light or dark**
 
-- A round button on You switches between light and dark at once, and the app remembers it.
-- "Match the phone" on You follows the phone's own setting. It is on until you tap the round button; turn it on again
-  to follow the phone.
+- A round button on You opens Theme: Light, Dark or Match the phone. Your choice applies at once and the app remembers
+  it. After the update the app matches the phone, so nothing changes until you choose.
 
 **Card bills**
 

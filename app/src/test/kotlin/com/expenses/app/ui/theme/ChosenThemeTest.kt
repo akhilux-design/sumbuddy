@@ -125,7 +125,7 @@ class ChosenThemeTest {
         assertEquals(listOf(false), looks)
     }
 
-    /** v0.3.3 84 (suggestion 7): Match the phone turned on again shows the phone's theme at once, in place. */
+    /** v0.3.3 85 (Theme sheet): Match the phone chosen again shows the phone's theme at once, in place. */
     @Config(qualifiers = "night")
     @Test fun matchingThePhoneAgainShowsThePhonesThemeAtOnce() {
         val stored = MutableStateFlow(ThemeChoice.LIGHT)

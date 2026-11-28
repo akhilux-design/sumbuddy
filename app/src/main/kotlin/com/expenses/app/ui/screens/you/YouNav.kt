@@ -163,7 +163,7 @@ private fun YouRoute(
                         context.hasSmsAccess() -> viewModel.onSmsAccessGranted()
                         else -> onTurnOnTracking()
                     }
-                    is YouEvent.SetReminders, is YouEvent.SetTheme, is YouEvent.SetMatchPhone ->
+                    is YouEvent.SetReminders, YouEvent.OpenTheme, is YouEvent.ChooseTheme, YouEvent.CloseTheme ->
                         viewModel.onEvent(event)
                 }
             },

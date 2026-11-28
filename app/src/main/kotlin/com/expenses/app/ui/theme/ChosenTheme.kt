@@ -12,8 +12,8 @@ import com.expenses.app.data.settings.ThemeChoice
 import kotlinx.coroutines.flow.Flow
 
 /**
- * [AppTheme] in the theme the person chose (v0.3.3, Theme switch): the phone's dark mode setting until the first tap on
- * You's round theme button, then Light or Dark, and the phone's again when "Match the phone" is turned on. A change of [stored] recomposes [content] in the new token set in place:
+ * [AppTheme] in the theme the person chose in the Theme sheet on You (v0.3.3): Light, Dark or the phone's dark mode
+ * setting ("Match the phone", the default). A change of [stored] recomposes [content] in the new token set in place:
  * nothing is recreated, so an open sheet, a form being filled in or a Review run stay as they are.
  *
  * @param stored the choice as the settings store it; emits again when it changes.

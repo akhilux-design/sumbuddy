@@ -10,9 +10,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
-import androidx.compose.ui.test.assertIsOff
-import androidx.compose.ui.test.assertIsOn
-import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertWidthIsEqualTo
@@ -26,6 +23,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import com.expenses.app.R
+import com.expenses.app.data.settings.ThemeChoice
 import com.expenses.app.ui.nav.openSourceCode
 import com.expenses.app.ui.theme.AppTheme
 import org.junit.Assert.assertEquals
@@ -72,82 +70,60 @@ class YouScreenTest {
     }
 
     /**
-     * v0.3.3 Theme switch (32-you): the round button at the end of the profile row shows the theme a tap switches to,
-     * read by its accessible name, and a tap on it never opens Account.
+     * v0.3.3 32-you and 85: the round button at the end of the profile row opens the Theme sheet. It is read as "Theme"
+     * with the chosen choice, has a 48dp touch area, and a tap on it never opens Account.
      */
-    @Test fun theThemeButtonSwitchesToLightFromDark() {
+    @Test fun theThemeButtonOpensTheThemeSheet() {
         compose.setContent { AppTheme(dark = true) { YouScreen(state = YouSamples.default, onEvent = { events += it }) } }
-        compose.onNodeWithContentDescription("Switch to dark theme").assertDoesNotExist()
-        compose.onNodeWithContentDescription("Switch to light theme")
+        compose.onNodeWithContentDescription("Theme, Match the phone")
             .assertHasClickAction()
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
             .assertWidthIsEqualTo(48.dp)
             .assertHeightIsEqualTo(48.dp)
             .performClick()
-        assertEquals(listOf<YouEvent>(YouEvent.SetTheme(dark = false)), events)
-    }
-
-    @Test fun theThemeButtonSwitchesToDarkFromLight() {
-        show(YouSamples.default)
-        compose.onNodeWithContentDescription("Switch to light theme").assertDoesNotExist()
-        compose.onNodeWithContentDescription("Switch to dark theme").performClick()
-        assertEquals(listOf<YouEvent>(YouEvent.SetTheme(dark = true)), events)
+        assertEquals(listOf<YouEvent>(YouEvent.OpenTheme), events)
         // The name still opens Account on its own.
         compose.onNode(hasText("Arjun") and hasClickAction()).performClick()
-        assertEquals(listOf(YouEvent.SetTheme(dark = true), YouEvent.OpenAccount), events)
+        assertEquals(listOf(YouEvent.OpenTheme, YouEvent.OpenAccount), events)
+    }
+
+    /** The button names the choice made in the sheet, so its state is said in words, not by the icon alone. */
+    @Test fun theThemeButtonIsReadWithTheChosenChoice() {
+        var shown by mutableStateOf(YouSamples.default.copy(theme = ThemeChoice.LIGHT))
+        compose.setContent { AppTheme(dark = false) { YouScreen(state = shown, onEvent = { events += it }) } }
+        compose.onNodeWithContentDescription("Theme, Light").assertExists()
+        shown = YouSamples.default.copy(theme = ThemeChoice.DARK)
+        compose.onNodeWithContentDescription("Theme, Dark").assertExists()
+        compose.onNodeWithContentDescription("Theme, Light").assertDoesNotExist()
     }
 
     /** 33-you-not-signed-in and 34-you-long-name: the button is there signed out and next to a name on two lines. */
     @Test fun theThemeButtonShowsSignedOutAndBesideALongName() {
         var shown by mutableStateOf(YouSamples.signedOut)
         compose.setContent { AppTheme(dark = false) { YouScreen(state = shown, onEvent = { events += it }) } }
-        compose.onNodeWithContentDescription("Switch to dark theme").assertExists()
+        compose.onNodeWithContentDescription("Theme, Match the phone").assertExists()
         shown = YouSamples.longName
-        compose.onNodeWithContentDescription("Switch to dark theme").assertWidthIsEqualTo(48.dp)
+        compose.onNodeWithContentDescription("Theme, Match the phone").assertWidthIsEqualTo(48.dp)
         compose.onNodeWithText("Aishwarya Krishnan", useUnmergedTree = true).assertExists()
     }
 
     /**
-     * v0.3.3 84 (suggestion 7): "Match the phone" under THEME, right under the profile row and before TRACKING, on by
-     * default. The whole row is the switch; turning it off keeps the theme on screen.
+     * v0.3.3 84 and 33 (owner round two): You has no THEME section and no Match the phone row. TRACKING follows the
+     * profile row, or the "Sign in with Google" card when signed out.
      */
-    @Test fun matchThePhoneIsOnByDefaultAndTurnsOffKeepingTheThemeOnScreen() {
-        compose.setContent { AppTheme(dark = true) { YouScreen(state = YouSamples.default, onEvent = { events += it }) } }
-        val theme = compose.onNodeWithText("THEME", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
-        val profile = compose.onNodeWithText("Signed in with Google", useUnmergedTree = true)
-            .fetchSemanticsNode().boundsInRoot
-        val tracking = compose.onNodeWithText("TRACKING", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
-        assertTrue(profile.bottom < theme.top && theme.bottom < tracking.top)
-
-        compose.onNodeWithText("Light or dark, as the phone is set", useUnmergedTree = true).assertExists()
-        compose.onNode(hasText("Match the phone") and isToggleable())
-            .assertIsOn()
-            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Switch))
-            .performClick()
-
-        assertEquals(listOf<YouEvent>(YouEvent.SetMatchPhone(on = false, darkNow = true)), events)
-    }
-
-    /** v0.3.3 85: after a tap on the round button the switch is off and the line names the theme kept, in words. */
-    @Test fun matchThePhoneOffSaysWhichThemeStaysAndTurnsOnAgain() {
-        var shown by mutableStateOf(YouSamples.matchPhoneOff(dark = true))
+    @Test fun youHasNoThemeSection() {
+        var shown by mutableStateOf(YouSamples.default)
         compose.setContent { AppTheme(dark = false) { YouScreen(state = shown, onEvent = { events += it }) } }
-        compose.onNodeWithText("Off: the app stays dark, as you chose", useUnmergedTree = true).assertExists()
-        compose.onNodeWithText("Light or dark, as the phone is set", useUnmergedTree = true).assertDoesNotExist()
-        shown = YouSamples.matchPhoneOff(dark = false)
-        compose.onNodeWithText("Off: the app stays light, as you chose", useUnmergedTree = true).assertExists()
-
-        compose.onNode(hasText("Match the phone") and isToggleable()).assertIsOff().performClick()
-
-        assertEquals(listOf<YouEvent>(YouEvent.SetMatchPhone(on = true, darkNow = false)), events)
-    }
-
-    /** Not drawn: signed out, THEME comes after the "Sign in with Google" card, which belongs to the profile row. */
-    @Test fun signedOutMatchThePhoneFollowsTheSignInCard() {
-        show(YouSamples.signedOut)
+        for (state in listOf(YouSamples.default, YouSamples.signedOut)) {
+            shown = state
+            compose.onNodeWithText("THEME", ignoreCase = true, useUnmergedTree = true).assertDoesNotExist()
+            compose.onNodeWithText("Match the phone", useUnmergedTree = true).assertDoesNotExist()
+            compose.onNodeWithText("TRACKING", ignoreCase = true, useUnmergedTree = true).assertExists()
+        }
         val card = compose.onNodeWithText("Sign in with Google").fetchSemanticsNode().boundsInRoot
-        val theme = compose.onNodeWithText("THEME", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
-        assertTrue(card.bottom < theme.top)
-        compose.onNode(hasText("Match the phone") and isToggleable()).assertIsOn()
+        val tracking = compose.onNodeWithText("TRACKING", ignoreCase = true, useUnmergedTree = true)
+            .fetchSemanticsNode().boundsInRoot
+        assertTrue(card.bottom < tracking.top)
     }
 
     @Test fun plusStaysOut() {

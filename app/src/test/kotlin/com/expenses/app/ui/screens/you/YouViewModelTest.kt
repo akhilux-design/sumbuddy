@@ -103,42 +103,35 @@ class YouViewModelTest {
         assertEquals(YouFamily.Together("Home", "Arjun", "Meera"), vm.state.filterNotNull().first { it.family is YouFamily.Together }.family)
     }
 
-    /** v0.3.3 Theme switch: the round button keeps Light or Dark in the settings; until then the app follows the phone. */
-    @Test fun theThemeButtonKeepsTheChoice() = runTest {
-        val settings = SettingsRepository(PreferenceDataStoreFactory.create(scope = backgroundScope) { File(folder, "settings.preferences_pb") })
-        val vm = viewModels.keep { YouViewModel(settings, test.accounts, test.readSms, TestClock, MutableStateFlow(AuthState.SignedOut)) }
-        assertEquals(ThemeChoice.SYSTEM, settings.settings.first().theme)
-
-        vm.onEvent(YouEvent.SetTheme(dark = false))
-        assertEquals(ThemeChoice.LIGHT, settings.settings.first { it.theme != ThemeChoice.SYSTEM }.theme)
-
-        vm.onEvent(YouEvent.SetTheme(dark = true))
-        assertEquals(ThemeChoice.DARK, settings.settings.first { it.theme == ThemeChoice.DARK }.theme)
-    }
-
     /**
-     * v0.3.3 84 to 86 (suggestion 7): Match the phone is on until the round button is tapped, which turns it off; on
-     * again follows the phone, and off from the switch keeps the theme that was on screen.
+     * v0.3.3 85, 86, 157 (owner round two): the round button opens the Theme sheet; a choice is kept in the settings
+     * and closes the sheet, and closing it without one changes nothing. Until a choice the app matches the phone.
      */
-    @Test fun matchThePhoneFollowsTheStoredChoice() = runTest {
+    @Test fun theThemeSheetKeepsTheChoiceAndCloses() = runTest {
         val settings = SettingsRepository(PreferenceDataStoreFactory.create(scope = backgroundScope) { File(folder, "settings.preferences_pb") })
         val vm = viewModels.keep { YouViewModel(settings, test.accounts, test.readSms, TestClock, MutableStateFlow(AuthState.SignedOut)) }
         backgroundScope.launch { vm.state.collect {} }
-        assertEquals(ThemeChoice.SYSTEM, vm.state.filterNotNull().first().theme)
+        val first = vm.state.filterNotNull().first()
+        assertEquals(ThemeChoice.SYSTEM, first.theme)
+        assertEquals(false, first.themeSheetOpen)
 
-        vm.onEvent(YouEvent.SetTheme(dark = true))
-        assertEquals(ThemeChoice.DARK, vm.state.filterNotNull().first { it.theme != ThemeChoice.SYSTEM }.theme)
+        vm.onEvent(YouEvent.OpenTheme)
+        vm.state.filterNotNull().first { it.themeSheetOpen }
+        vm.onEvent(YouEvent.ChooseTheme(ThemeChoice.DARK))
+        assertEquals(ThemeChoice.DARK, vm.state.filterNotNull().first { !it.themeSheetOpen && it.theme == ThemeChoice.DARK }.theme)
+        assertEquals(ThemeChoice.DARK, settings.settings.first().theme)
 
-        vm.onEvent(YouEvent.SetMatchPhone(on = true, darkNow = true))
-        assertEquals(ThemeChoice.SYSTEM, vm.state.filterNotNull().first { it.theme == ThemeChoice.SYSTEM }.theme)
+        vm.onEvent(YouEvent.OpenTheme)
+        vm.state.filterNotNull().first { it.themeSheetOpen }
+        vm.onEvent(YouEvent.CloseTheme)
+        assertEquals(ThemeChoice.DARK, vm.state.filterNotNull().first { !it.themeSheetOpen }.theme)
+
+        vm.onEvent(YouEvent.OpenTheme)
+        vm.onEvent(YouEvent.ChooseTheme(ThemeChoice.SYSTEM))
+        vm.state.filterNotNull().first { !it.themeSheetOpen && it.theme == ThemeChoice.SYSTEM }
         assertEquals(ThemeChoice.SYSTEM, settings.settings.first().theme)
 
-        vm.onEvent(YouEvent.SetMatchPhone(on = false, darkNow = false))
-        assertEquals(ThemeChoice.LIGHT, vm.state.filterNotNull().first { it.theme != ThemeChoice.SYSTEM }.theme)
-
-        vm.onEvent(YouEvent.SetMatchPhone(on = true, darkNow = false))
-        vm.state.filterNotNull().first { it.theme == ThemeChoice.SYSTEM }
-        vm.onEvent(YouEvent.SetMatchPhone(on = false, darkNow = true))
-        assertEquals(ThemeChoice.DARK, settings.settings.first { it.theme != ThemeChoice.SYSTEM }.theme)
+        vm.onEvent(YouEvent.ChooseTheme(ThemeChoice.LIGHT))
+        assertEquals(ThemeChoice.LIGHT, settings.settings.first { it.theme != ThemeChoice.SYSTEM }.theme)
     }
 }

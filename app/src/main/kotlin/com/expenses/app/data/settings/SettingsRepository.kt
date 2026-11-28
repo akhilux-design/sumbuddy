@@ -27,8 +27,8 @@ enum class TrackingMode {
  */
 enum class ThemeChoice {
     /**
-     * Light or dark as the phone is set: the default, until the person first taps the theme button on You, and again
-     * whenever they turn "Match the phone" on (v0.3.3 84, suggestion 7).
+     * Light or dark as the phone is set: "Match the phone" in the Theme sheet (v0.3.3 85). The default, so after the
+     * update from 0.3.2 and on a new install nobody's look changes.
      */
     SYSTEM,
 
@@ -56,8 +56,8 @@ enum class ThemeChoice {
  * @param trackingStartAt SMS received before this moment are never read, or null before it was chosen.
  * "Start fresh" stores the moment it was chosen; "This month" the start of the month's first day.
  * @param lastScanAt when the inbox was last read up to, or null before the first scan.
- * @param theme the theme the person chose with the round button on You; [ThemeChoice.SYSTEM] (follow the phone) until
- * the first tap.
+ * @param theme the theme the person chose in the Theme sheet on You; [ThemeChoice.SYSTEM] (Match the phone) until they
+ * choose Light or Dark.
  * @param remindersOn true while the person wants the card bill reminder, a notification 3 days before a bill is due
  * (docs/card-bills.md 2.7).
  * @param smsAskedBefore true once the person said no to Android's SMS dialog at least once, so the app can tell

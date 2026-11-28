@@ -1,5 +1,6 @@
 package com.expenses.app.ui.screens.you
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -40,6 +41,8 @@ import com.expenses.app.ui.components.ThemeButton
 import com.expenses.app.ui.components.core.AppText
 import com.expenses.app.ui.format.formatCount
 import com.expenses.app.ui.icons.AppIcon
+import com.expenses.app.ui.motion.AnimatedOverlay
+import com.expenses.app.ui.shell.TabOverlay
 import com.expenses.app.ui.theme.AppTheme
 import com.expenses.app.ui.theme.Radius
 import com.expenses.app.ui.theme.Space
@@ -50,14 +53,15 @@ import java.time.format.DateTimeFormatter
 private val ProfileAvatarSize = 56.dp
 
 /**
- * The You tab (design 04-you/00-you; 06-you-not-signed-in; v0.3.3 32-you, 33, 34, 84 to 86): the person's name and
- * whether they are signed in with the round theme button at the end of that row, "Match the phone" under THEME (84),
- * then the tracking settings and what was read on this phone. Signed in, the name opens Account; signed out, the
- * "Sign in with Google" card under it opens Sign in, and THEME follows that card. Under PRIVACY, "See the code" opens
- * the public repository in the browser; under MORE, "Import from Splitwise" opens the import (04-you/00) and "App
- * version" opens App update (v0.3.3 58, 59). While a newer version is known, a banner
- * above the profile row says so (57). Plus is left out (docs/product.md).
- * It draws only what is between the status bar and the bottom navigation, and scrolls.
+ * The You tab (design 04-you/00-you; 06-you-not-signed-in; v0.3.3 32-you, 33, 34): the person's name and whether they
+ * are signed in with the round theme button at the end of that row, then the tracking settings and what was read on
+ * this phone. Signed in, the name opens Account; signed out, the "Sign in with Google" card under it opens Sign in.
+ * Under PRIVACY, "See the code" opens the public repository in the browser; under MORE, "Import from Splitwise" opens
+ * the import (04-you/00) and "App version" opens App update (v0.3.3 58, 59). While a newer version is known, a banner
+ * above the profile row says so (57). You has no THEME section: the round button opens the Theme sheet (85, 86, 157).
+ * Plus is left out (docs/product.md).
+ * The page draws only what is between the status bar and the bottom navigation, and scrolls; the Theme sheet and its
+ * scrim cover the whole tab, the dock included ([TabOverlay]), and Back closes the sheet.
  *
  * @param state what to show; see [YouUiState].
  * @param modifier layout changes from the caller, applied to the scrolling column.
@@ -90,8 +94,9 @@ fun YouScreen(
         Profile(
             profile = state.profile,
             signedIn = state.signedIn,
+            theme = state.theme,
             onOpenAccount = { onEvent(YouEvent.OpenAccount) },
-            onSwitchTheme = { toDark -> onEvent(YouEvent.SetTheme(dark = toDark)) },
+            onOpenTheme = { onEvent(YouEvent.OpenTheme) },
         )
         if (!state.signedIn) {
             SurfaceCard {
@@ -103,8 +108,6 @@ fun YouScreen(
                 )
             }
         }
-        SectionLabel(text = stringResource(R.string.you_section_theme))
-        MatchThePhone(theme = state.theme, onEvent = onEvent)
         SectionLabel(text = stringResource(R.string.you_section_tracking))
         TrackingSection(state = state, onEvent = onEvent)
         SectionLabel(text = stringResource(R.string.you_section_privacy))
@@ -173,6 +176,13 @@ fun YouScreen(
             }
         }
     }
+    BackHandler(enabled = state.themeSheetOpen) { onEvent(YouEvent.CloseTheme) }
+    TabOverlay(modal = state.themeSheetOpen) {
+        // The tick reads the settings as they are now, so while the sheet leaves it moves to the choice just made.
+        AnimatedOverlay(Unit.takeIf { state.themeSheetOpen }) {
+            ThemeSheet(chosen = state.theme, onEvent = onEvent, overlay = this)
+        }
+    }
 }
 
 /**
@@ -206,14 +216,16 @@ private fun UpdateBanner(version: String, onOpen: () -> Unit) {
  * Without a name the avatar is left out and the name reads "You". A long name wraps to two lines (34-you-long-name) and
  * the button keeps its size, centred on the row.
  *
- * The button shows the theme in effect ([AppTheme]'s colours): the sun while Dark is on, the moon while Light is on.
+ * The button shows the theme in effect ([AppTheme]'s colours): the sun while Dark is on, the moon while Light is on. It
+ * opens the Theme sheet and is read as "Theme" with the [theme] chosen there.
  */
 @Composable
 private fun Profile(
     profile: YouProfile,
     signedIn: Boolean,
+    theme: ThemeChoice,
     onOpenAccount: () -> Unit,
-    onSwitchTheme: (toDark: Boolean) -> Unit,
+    onOpenTheme: () -> Unit,
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -252,42 +264,12 @@ private fun Profile(
                 )
             }
         }
-        ThemeButton(darkOn = AppTheme.colors.isDark, onSwitch = onSwitchTheme)
+        ThemeButton(darkOn = AppTheme.colors.isDark, chosen = stringResource(theme.label), onClick = onOpenTheme)
     }
 }
 
 /** At most this many lines of the name; a longer one ends in an ellipsis, so the button and the row keep their place. */
 private const val PROFILE_NAME_LINES = 2
-
-/**
- * The "Match the phone" row under THEME (v0.3.3 84 to 86, suggestion 7): the moon in its bubble, the title and a line
- * that says what the app does now, with a switch. The whole row is the switch, as Automatic reminders is.
- *
- * - On (84, 86; [ThemeChoice.SYSTEM], the default): "Light or dark, as the phone is set". The app follows the phone.
- * - Off (85; Light or Dark, chosen with the round button, whose tap turns this off): "Off: the app stays dark, as you
- *   chose", naming the theme kept, so the state is said in words as well as by the switch.
- *
- * Turning it on follows the phone at once; turning it off here keeps the theme on screen now ([AppTheme]'s colours).
- */
-@Composable
-private fun MatchThePhone(theme: ThemeChoice, onEvent: (YouEvent) -> Unit) {
-    val on = theme == ThemeChoice.SYSTEM
-    val darkNow = AppTheme.colors.isDark
-    SettingRow(
-        title = stringResource(R.string.you_match_phone_title),
-        subtitle = stringResource(
-            when (theme) {
-                ThemeChoice.SYSTEM -> R.string.you_match_phone_on
-                ThemeChoice.DARK -> R.string.you_match_phone_off_dark
-                ThemeChoice.LIGHT -> R.string.you_match_phone_off_light
-            },
-        ),
-        icon = AppIcon.Moon,
-        checked = on,
-        onCheckedChange = { onEvent(YouEvent.SetMatchPhone(on = it, darkNow = darkNow)) },
-        trailing = { AppSwitch(checked = on, onCheckedChange = null) },
-    )
-}
 
 /**
  * The three rows under TRACKING, 8dp apart: SMS auto-tracking (the row opens Accounts and cards, its switch turns

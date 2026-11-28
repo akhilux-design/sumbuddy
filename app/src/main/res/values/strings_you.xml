@@ -18,16 +18,14 @@
     <string name="you_profile_signed_in">Signed in with Google</string>
     <string name="you_profile_signed_out">Not signed in</string>
     <!-- The round theme button at the end of the profile row (v0.3.3, Theme Button): no text on screen, so screen
-         readers read what a tap does. The sun shows while Dark is on, the moon while Light is on. -->
-    <string name="you_theme_to_light">Switch to light theme</string>
-    <string name="you_theme_to_dark">Switch to dark theme</string>
-    <!-- THEME, under the profile row (v0.3.3 84 to 86, suggestion 7): a switch row. On (the default) the app follows
-         the phone; a tap on the round button turns it off, and the line under the title then names the theme kept. -->
-    <string name="you_section_theme">Theme</string>
-    <string name="you_match_phone_title">Match the phone</string>
-    <string name="you_match_phone_on">Light or dark, as the phone is set</string>
-    <string name="you_match_phone_off_dark">Off: the app stays dark, as you chose</string>
-    <string name="you_match_phone_off_light">Off: the app stays light, as you chose</string>
+         readers read "Theme" with the chosen choice, "Theme, Match the phone". %1$s is you_theme_light,
+         you_theme_dark or you_theme_match_phone. A tap opens the Theme sheet. -->
+    <string name="you_theme_button_description">Theme, %1$s</string>
+    <!-- The Theme sheet (v0.3.3 85, 86, 157): three choices with a tick on the chosen one. -->
+    <string name="you_theme_sheet_title">Theme</string>
+    <string name="you_theme_light">Light</string>
+    <string name="you_theme_dark">Dark</string>
+    <string name="you_theme_match_phone">Match the phone</string>
     <!-- The card under the name when signed out (06): it opens Sign in. -->
     <string name="you_sign_in_title">Sign in with Google</string>
     <string name="you_sign_in_body">To split with friends. Your SMS stay on this phone.</string>

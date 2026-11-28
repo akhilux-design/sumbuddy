@@ -35,10 +35,10 @@ import kotlinx.serialization.json.Json
  * The app's only activity. It draws edge to edge with transparent system bars whose icons are light on the Dark
  * theme and dark on the Light theme.
  *
- * The theme is the person's choice ([ChosenTheme]; the round button on You, v0.3.3): the phone's dark mode setting until
- * the first tap, then Light or Dark, and the phone's again when "Match the phone" is turned on (84). A change applies at once, without recreating the activity: the Compose theme, the
- * bar icons and the window behind the app follow it in the same frame (v0.3.3 flow, "After a theme switch"). The
- * activity handles uiMode changes itself (manifest `configChanges`), so neither a change of the phone's setting nor the
+ * The theme is the person's choice ([ChosenTheme]; the Theme sheet the round button on You opens, v0.3.3): Light, Dark
+ * or the phone's dark mode setting ("Match the phone", the default). A change applies at once, without recreating the
+ * activity: the Compose theme, the bar icons and the window behind the app follow it in the same frame (v0.3.3 flow,
+ * "After a theme switch"). The activity handles uiMode changes itself (manifest `configChanges`), so neither a change of the phone's setting nor the
  * app night mode [ThemeMirror] sets on Android 12 and later restarts it; Compose reads the new night mode from its
  * configuration. The first frame uses the choice kept by [ThemeMirror], as the settings are not loaded yet.
  *

@@ -252,17 +252,22 @@ Design: `design/spec/v0.3.3` (`20`, `21`, `18`, `31`), lane 05 of `design/spec/v
   while the shared one says Other, and takes the shared one when someone changes it. Family month shows Other for
   everyone, so both partners see the same totals. Splitwise import never makes one.
 
-## Theme switch (decided 2026-11-27, 0.3.3)
+## Theme switch (decided 2026-11-27, 0.3.3; Theme sheet 2026-11-28)
 
-Design: `design/spec/v0.3.3` (`32`, `33`, `34`, component Theme Button), lane 06 of `design/spec/v0.3.3/flow.md`.
+Design: `design/spec/v0.3.3` (`32`, `33`, `34`, `84` to `86`, `157`, component Theme Button), lane 06 of
+`design/spec/v0.3.3/flow.md`.
 
-- **One round button at the end of the You profile row**, on every You screen, signed in or not. It shows the theme a
-  tap switches to: the sun while Dark is on ("Switch to light theme"), the moon while Light is on ("Switch to dark
-  theme"). The theme changes at once, the activity is not restarted, and the status and navigation bar icons follow
-  the app's theme, not the phone's.
-- **Until the first tap the app follows the phone**, so nobody's look changes on update. After it the choice is kept
-  (setting `theme`: `SYSTEM`, `LIGHT` or `DARK`) and a change on the phone no longer changes the app. A way back to
-  following the phone is suggestion 7, "Match the phone"; the stored value can already say `SYSTEM`.
+- **One round button at the end of the You profile row**, on every You screen, signed in or not. Its icon shows the
+  theme on screen: the sun while Dark is on, the moon while Light is on. A tap opens the **Theme sheet** (owner, round
+  two, 28 Nov): Light, Dark and Match the phone, each with its 3D icon (sun, moon, phone) and a tick on the chosen one.
+  A tap on a choice applies it at once and closes the sheet; the activity is not restarted, and the status and
+  navigation bar icons follow the app's theme, not the phone's. Screen readers hear the button as "Theme" with the
+  choice ("Theme, Match the phone") and each line of the sheet as selected or not. The button plays no haptic (it
+  opens a sheet); choosing another line plays the selection tick.
+- **Match the phone is the default** (setting `theme`: `SYSTEM`, `LIGHT` or `DARK`), after the update from 0.3.2 and
+  on a new install, so nobody's look changes. Light or Dark is kept until another choice; a change on the phone then no
+  longer changes the app. You has no THEME section and no switch row: suggestion 7's "Match the phone" switch was
+  replaced by the sheet before release.
 - **The first frame is already right.** A copy of the choice is kept for the start (`ThemeMirror`), and on Android 12
   and later the app's own night mode is set too, so Android's launch screen is drawn in the chosen theme. Before
   Android 12 the launch screen follows the phone. Notifications are drawn by the phone in its own theme.

@@ -23,7 +23,6 @@ import com.expenses.app.ui.icons.AppIcon
 import com.expenses.app.ui.icons.LineIcon
 import com.expenses.app.ui.motion.FadeThroughContent
 import com.expenses.app.ui.theme.AppTheme
-import com.expenses.app.ui.theme.LocalAppHaptics
 
 /** The button's touch area and place in the layout, as the component's frame. */
 private val ThemeButtonTouchTarget = 48.dp
@@ -37,28 +36,26 @@ private val ThemeButtonIcon = 20.dp
 /**
  * The round theme button at the end of the You profile row (v0.3.3, component Theme Button): a 40dp circle on
  * `color/bg/surface-raised` with a 20dp line icon in `color/text/primary`, centred in a 48dp touch area that is also
- * its place in the layout. It shows the theme a tap switches to: the sun while the Dark theme is on (Showing=Dark,
- * "Switch to light theme"), the moon while the Light theme is on (Showing=Light, "Switch to dark theme"). The icon's
- * shape and the spoken name tell the state, never the colour. A press shows the flat pressed overlay on the circle,
- * a tap plays `haptic/selection` (the theme is a choice, like Me | Family), and the new icon fades through
- * (`design/spec/motion.md`, "Fade-through").
+ * its place in the layout. The icon shows the theme on screen: the sun while the Dark theme is on (Showing=Dark), the
+ * moon while the Light theme is on (Showing=Light). A tap opens the Theme sheet (v0.3.3 85, owner round two), so
+ * screen readers hear "Theme" with the chosen choice ([chosen]: "Theme, Match the phone"); the colour never tells the
+ * state. A press shows the flat pressed overlay on the circle (124). Like the other flat round buttons it plays no
+ * haptic (`design/spec/motion.md`): the choice in the sheet plays `haptic/selection`. When the theme changes the new
+ * icon fades through (`design/spec/motion.md`, "Fade-through").
  *
  * @param darkOn true while the Dark theme is on.
- * @param onSwitch called with the theme to switch to: true for Dark, false for Light.
+ * @param chosen the chosen choice as the sheet names it: "Light", "Dark" or "Match the phone".
+ * @param onClick called on a tap: open the Theme sheet.
  * @param modifier outer modifier.
  */
 @Composable
-fun ThemeButton(darkOn: Boolean, onSwitch: (toDark: Boolean) -> Unit, modifier: Modifier = Modifier) {
+fun ThemeButton(darkOn: Boolean, chosen: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val interactionSource = remember { MutableInteractionSource() }
-    val haptics = LocalAppHaptics.current
-    val description = stringResource(if (darkOn) R.string.you_theme_to_light else R.string.you_theme_to_dark)
+    val description = stringResource(R.string.you_theme_button_description, chosen)
     Box(
         modifier = modifier
             .size(ThemeButtonTouchTarget)
-            .clickable(interactionSource = interactionSource, indication = null, role = Role.Button) {
-                haptics.selection()
-                onSwitch(!darkOn)
-            }
+            .clickable(interactionSource = interactionSource, indication = null, role = Role.Button, onClick = onClick)
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
     ) {

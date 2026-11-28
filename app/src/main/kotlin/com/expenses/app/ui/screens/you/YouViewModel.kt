@@ -7,7 +7,6 @@ import com.expenses.app.data.category.CustomCategory
 import com.expenses.app.data.repository.AccountRepository
 import com.expenses.app.data.repository.ReadSmsRepository
 import com.expenses.app.data.settings.SettingsRepository
-import com.expenses.app.data.settings.ThemeChoice
 import com.expenses.app.data.settings.TrackingMode
 import com.expenses.app.groups.auth.AuthState
 import com.expenses.app.groups.data.FamilyInfo
@@ -16,6 +15,7 @@ import com.expenses.app.ui.components.SelfAvatarColor
 import com.expenses.app.update.UpdateOverview
 import java.time.Clock
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -49,14 +49,19 @@ class YouViewModel(
     customCategories: Flow<List<CustomCategory>> = flowOf(emptyList()),
     update: Flow<UpdateOverview?> = flowOf(null),
 ) : ViewModel() {
+    /** Whether the Theme sheet is open (v0.3.3 85). It lives as long as this ViewModel, so a rotation keeps it open. */
+    private val themeSheetOpen = MutableStateFlow(false)
+
     /** What the tab shows; null until the first read of the settings, the session and the database. */
     val state: StateFlow<YouUiState?> = combine(
         settings.settings,
         accounts.observeAll(),
         readSms.observeCounts(),
         auth.filter { it != AuthState.Loading },
-        combine(family, customCategories, update) { familyInfo, own, updates -> Triple(familyInfo, own.size, updates) },
-    ) { appSettings, allAccounts, counts, session, (familyInfo, ownCategories, updates) ->
+        combine(family, customCategories, update, themeSheetOpen) { familyInfo, own, updates, sheet ->
+            YouExtras(familyInfo, own.size, updates, sheet)
+        },
+    ) { appSettings, allAccounts, counts, session, (familyInfo, ownCategories, updates, sheetOpen) ->
         val signedIn = session as? AuthState.SignedIn
         YouUiState(
             // The name used on Home; saving the profile sets it too. Signed in without one, the account's name.
@@ -83,12 +88,12 @@ class YouViewModel(
                 )
             },
             theme = appSettings.theme,
+            themeSheetOpen = sheetOpen,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), null)
 
     /**
-     * Handles the switches, the theme button and Match the phone (the choice is kept in the settings; `MainActivity`
-     * applies it).
+     * Handles the switches and the Theme sheet (the choice is kept in the settings; `MainActivity` applies it).
      * Turning SMS tracking on is done with [onSmsAccessGranted] when SMS access is already allowed, otherwise through
      * the Privacy promise; the rows that open other screens are handled by the caller.
      */
@@ -96,18 +101,12 @@ class YouViewModel(
         when (event) {
             is YouEvent.SetSmsTracking -> if (!event.on) viewModelScope.launch { settings.turnSmsTrackingOff() }
             is YouEvent.SetReminders -> viewModelScope.launch { settings.setRemindersOn(event.on) }
-            is YouEvent.SetTheme -> viewModelScope.launch {
-                settings.setTheme(if (event.dark) ThemeChoice.DARK else ThemeChoice.LIGHT)
-            }
-            // On follows the phone again; off keeps the theme on screen, so nothing changes until the next tap.
-            is YouEvent.SetMatchPhone -> viewModelScope.launch {
-                settings.setTheme(
-                    when {
-                        event.on -> ThemeChoice.SYSTEM
-                        event.darkNow -> ThemeChoice.DARK
-                        else -> ThemeChoice.LIGHT
-                    },
-                )
+            YouEvent.OpenTheme -> themeSheetOpen.value = true
+            YouEvent.CloseTheme -> themeSheetOpen.value = false
+            // The sheet closes at once; the choice follows as soon as the settings have it (the tick moves with it).
+            is YouEvent.ChooseTheme -> {
+                themeSheetOpen.value = false
+                viewModelScope.launch { settings.setTheme(event.choice) }
             }
             YouEvent.OpenAccountsAndCards, YouEvent.OpenTrackingStartDate, YouEvent.OpenWhatWeRead,
             YouEvent.OpenAccount, YouEvent.SignIn, YouEvent.OpenImport, YouEvent.OpenFamily, YouEvent.OpenSourceCode,
@@ -120,6 +119,14 @@ class YouViewModel(
     fun onSmsAccessGranted() {
         viewModelScope.launch { settings.turnSmsTrackingOn(clock) }
     }
+
+    /** The parts of [state] read from the family, the own categories, the update and the Theme sheet. */
+    private data class YouExtras(
+        val family: FamilyInfo?,
+        val ownCategories: Int,
+        val update: UpdateOverview?,
+        val themeSheetOpen: Boolean,
+    )
 
     /** What the FAMILY row says about [this] family. */
     private fun FamilyInfo?.toYouFamily(): YouFamily {

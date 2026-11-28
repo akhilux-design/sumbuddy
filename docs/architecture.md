@@ -317,8 +317,8 @@ suspend fun completeOnboarding()
 ```
 
 `AppSettings(userName: String?, onboardingDone: Boolean, trackingMode: TrackingMode?, trackingStartAt: Instant?,
-lastScanAt: Instant?, theme: ThemeChoice, remindersOn: Boolean, smsAskedBefore: Boolean)`. `theme` (default `SYSTEM`, set by the
-round button on You) is applied by `MainActivity` through `ChosenTheme`; `ThemeMirror` keeps a copy that the first
+lastScanAt: Instant?, theme: ThemeChoice, remindersOn: Boolean, smsAskedBefore: Boolean)`. `theme` (default `SYSTEM`, set in the
+Theme sheet the round button on You opens) is applied by `MainActivity` through `ChosenTheme`; `ThemeMirror` keeps a copy that the first
 frame reads, and on Android 12 and later sets the app's own night mode for the launch screen. `remindersOn` (default true, set with
 `setRemindersOn(on)`) turns the card bill reminder on and off (`CardBillReminders`, below). Tracking start: "Start fresh" = the moment chosen; "This
 month" = first day of the month 00:00 local; "Last 3 months" = first day of the month two months back; "From a
