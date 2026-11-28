@@ -199,7 +199,7 @@ Spec: `docs/family.md` (rules, server, phone, screens, decisions). Design: `desi
 ## Card bills (decided 2026-11-21)
 
 Spec: `docs/card-bills.md`. Design: `03-getting-paid-back/04` and `20` to `26`, `02-everyday/145` and `146`; for
-0.3.3 `design/spec/v0.3.3/screens/12` to `19`.
+0.3.3 also `03-getting-paid-back/27` to `32` and `02-everyday/153`, `160`, `163` to `167`, `189` and `190`.
 
 - **Reminders go to the person only.** The automatic reminder is a notification on the phone at 09:00 three days
   before a card bill is due (never between 21:00 and 09:00). Friends get something only when the person taps Remind
@@ -223,7 +223,8 @@ Spec: `docs/card-bills.md`. Design: `03-getting-paid-back/04` and `20` to `26`, 
 
 ## Categories (decided 2026-11-27, 0.3.3)
 
-Design: `design/spec/v0.3.3` (`20`, `21`, `18`, `31`), lane 05 of `design/spec/v0.3.3/flow.md`.
+Design: `design/spec/screens` (`02-everyday/06`, `183` to `185`, `189`, `202`; `04-you/33` to `46`), lane 02B of
+`design/spec/flow.md`.
 
 - **Two more built-in categories, short names:** "Medical" (`MEDICAL`, new icon `medical`, "Pharmacy, doctor, tests")
   and "Card bill" (`CARD_BILL`, the `card` icon, "Credit card payments, CRED"), just before Other: …, Fun, Medical,
@@ -254,8 +255,8 @@ Design: `design/spec/v0.3.3` (`20`, `21`, `18`, `31`), lane 05 of `design/spec/v
 
 ## Theme switch (decided 2026-11-27, 0.3.3; Theme sheet 2026-11-28)
 
-Design: `design/spec/v0.3.3` (`32`, `33`, `34`, `84` to `86`, `157`, component Theme Button), lane 06 of
-`design/spec/v0.3.3/flow.md`.
+Design: `design/spec/screens/04-you` (`00`, `06`, `17` to `21`, `31`; component Theme Button), lane 09B of
+`design/spec/flow.md`.
 
 - **One round button at the end of the You profile row**, on every You screen, signed in or not. Its icon shows the
   theme on screen: the sun while Dark is on, the moon while Light is on. A tap opens the **Theme sheet** (owner, round
@@ -275,8 +276,8 @@ Design: `design/spec/v0.3.3` (`32`, `33`, `34`, `84` to `86`, `157`, component T
 
 ## Statistics (decided 2026-11-27, 0.3.3)
 
-Design: `design/spec/v0.3.3` group 08 (`40` to `53`, `69`; components Scope Picker, Segmented Toggle (three), Share Row,
-Bar Chart), lane 08 of `design/spec/v0.3.3/flow.md`.
+Design: `design/spec/screens/02-everyday` (`211` to `242`, `243`; components Scope Picker, Segmented Toggle (three),
+Share Row, Bar Chart), lane 02C of `design/spec/flow.md`.
 
 - **Free, for everyone, on the phone only.** Every figure comes from data already on the phone; nothing new is sent
   and the server and the friends' page show no statistics. Plus is not involved.
@@ -316,7 +317,8 @@ Bar Chart), lane 08 of `design/spec/v0.3.3/flow.md`.
 
 ## App update (decided 2026-11-27, 0.3.3)
 
-Design: `design/spec/v0.3.3` group 09 (`54` to `68`, icon `download`), lane 09 of `design/spec/v0.3.3/flow.md`.
+Design: `design/spec/screens` (`02-everyday/168` to `170`, `04-you/26` to `30` and `47` to `61`; icon `download`),
+lane 09C of `design/spec/flow.md`.
 How releases carry it: `docs/releasing.md`, "In-app updates".
 
 - **Where it shows.** A notification "SumBuddy 0.3.4 is ready" (once per version), a banner at the top of You

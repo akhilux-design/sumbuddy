@@ -12,15 +12,76 @@ Everything needed to build the SumBuddy Android app without opening Figma. Expor
 | `components/` | One `<Name>.json` (structure) and `<Name>.png` per component on the Design System page. |
 | `screens/<group>/` | One folder per group (`01-onboarding` to `06-family`). Per screen: `NN-name.json`, `NN-name.dark.png`, `NN-name.light.png`. |
 | `screens/07-website/` | The public website (Figma page "Website"): Home and Privacy at 1440 and 360 wide, and the skip link's focus state. Both PNGs per frame (desktop at half size); the JSON is a compact outline (ids, sections, sizes), because the built site (`index.html`, `assets/site/site.css`) is the detailed reference. |
-| `flow.md` | How the screens connect (from the Flow page). |
+| `flow.md` | How the screens connect (from the Flow page, frame `3:2`). |
 | `motion.md` | Motion and haptics: spring, duration-target, distance and haptic tokens, rules and the 18 patterns (from `Section/Motion` on the Design System page). |
 | `../icons/` | Icon assets exported from the Design System page (the `Icon/*` components). |
 
 A screen `.json` holds `name`, `group`, `index`, `darkId` and `lightId` (Figma node ids of the two themes) and `tree`,
 the dump of the screen frame. Both themes share one tree: colours are token names, resolved per theme in `tokens.json`.
 
-There are 244 screens per theme. File numbers never change: a screen added later gets the next number in its folder,
-so the numbers do not follow the order on the Figma board.
+There are 392 screens per theme (244 before 0.3.3 was merged). File numbers never change: a screen added later gets
+the next number in its folder, so the numbers do not follow the order on the Figma board.
+
+## 0.3.3 merged, 2026-11-28
+
+The Figma page `v0.3.3` (`607:36085`) was merged into the main design on 28 Nov (the owner: "Start the release
+steps", "Yes, start"): the Screens boards (Dark `23:3`, Light `80:1257`), the Design System page, the Flow frame `3:2`
+and the Website page. The page `v0.3.3` stays in the file as the record, with its decision frames, group 11 (options
+not chosen) and the frame "SumBuddy: app flow v0.3.3" (`613:2`, beside `3:2`). Its export, which was
+`design/spec/v0.3.3`, now lives outside git in `build/keep/v0.3.3/spec-export-v0.3.3`: build from this folder. Plan
+and ids: `build/keep/v0.3.3/merge-plan.md`, `merge-dark-ids.json`, `merge-light-ids.json`.
+
+- **New screens (148), 392 per theme.** Numbered after the last file of each folder: `02-everyday/148` to `243` (96),
+  `03-getting-paid-back/27` to `32` (6), `04-you/17` to `61` (45) and `06-family/31` (1). New sections on both
+  boards, titled "Name · count": in 02 Everyday "Home messages" (after Home) and "Search in Activity", "Statistics",
+  "Statistics: dates and empty states", "Export as CSV" (after Activity and month); in 04 You "Categories", "New
+  category" and "App update" (after Your data). New screens sit right after the screen they vary.
+- **Replaced (15).** The v0.3.3 screen took the main screen's place; the file keeps its number and name, with a new
+  tree, new ids and both PNGs: `02-everyday/06` Choose category, `16` Activity, `18` Month view, `34` Review payments,
+  `52` Home (nothing waiting), `82` Month view (nothing added), `88` Group page (direct split), `146` Notification
+  (card bill); `03-getting-paid-back/04` Card bill view, `20` Card bill view (nothing owed); `04-you/00` You, `06` You
+  (not signed in); `06-family/02` Home (family month), `27` Month view (Family), `29` Month view (Family, nothing yet).
+- **Changed in place (47, same Dark ids).** The month ring on Home (`02-everyday/00`, `02`, `03`, `33`, `125`, `126`,
+  `145`; `06-family/03`, `04`, `07`, `30`); Medical and Card bill among the category chips of Add expense
+  (`02-everyday/15`, `76` to `78`, `109`); the round search button beside + Add (`79` to `81`); Edit details on the
+  Swipe Card (`35` to `37`, `127`); the Statistics row on the Group page (`24`, `40` to `43`, `86`, `87`, `90`, `91`,
+  `99`, `102`, `110`, `114` to `118`); Mark as paid on the card bill views (`03-getting-paid-back/21`, `22`, `24` to
+  `26`); the Amount gap of Mark as paid (friend not on the app) bound to `space/8` (`03-getting-paid-back/10`); the
+  Theme Button and the More card on You (manual mode) (`04-you/09`). Every You screen's More card shows Categories,
+  Import from Splitwise and App version; the "SumBuddy Plus" row the app never shows is gone.
+- **Folded components, tree only.** `Avatar` gained `Type=Initial|Photo`, so every avatar's `variant` now ends in
+  `Type=Initial`; `Top Bar Action` gained `Show icon` and `Icon`, so every Top Bar's nested Action lists them in
+  `props` (`Show icon: false` except on Your month and Family month). 130 files changed only this way; their pictures
+  did not change and were not rewritten. 43 of the changed files also have a new `lightId`: the Light frame was made
+  again from the merged Dark frame.
+- **Not merged:** v0.3.3 `38`, `84` and `92` (duplicates of `04-you/00` and `02-everyday/01`), the "Before, 0.3.2"
+  crop, the helper "You (Light chosen)", group 11 and `Segmented Toggle (icons)`.
+- **Light frames.** Each dumps the same as its Dark frame apart from the root's x and y, with two meant differences:
+  the Theme Button shows `Showing=Light` (moon) on the Light board on `04-you/00`, `06`, `09`, `17` to `19` and `21`
+  to `30`; `04-you/20` (Light chosen in the Theme sheet) is a Light frame and `04-you/31` (Dark chosen) a Dark frame on
+  both boards, so each has one tree and two PNGs of the same picture.
+- **components/.** New `Month-Card`, `Bar-Chart`, `Share-Row`, `Segmented-Toggle-three`, `Scope-Picker`,
+  `Theme-Button`, `Icon-Tile` (`.json`, `.png`, `.md`). Rewritten: `Avatar` (Type=Photo; JSON, PNG, `.md`),
+  `Swipe-Card` (the 0.3.3 card: Count it in and Note rows, Edit details, Show split; JSON, PNG, `.md`),
+  `Top-Bar-Action` (Show icon, Icon; JSON, `.md`), `Top-Bar` (its nested Action; JSON, `.md`), `Balance-Row` (its
+  nested Avatar; JSON). The PNGs of Top Bar Action and Top Bar did not change. On the Design System page the Theme
+  Button's description now says a tap opens the Theme sheet (it still described the old switch).
+- **07-website.** Both PNGs of all four pages: the screens on Home are the site's pictures of the app (Statistics
+  replaces Card bills among the screenshots), and the Privacy pages follow `PRIVACY.md` at 0.3.3. Privacy · Desktop is
+  now 1440 x 4971 and Privacy · Phone 360 x 9401 (sections re-measured in their JSON). `04` did not change.
+- **Unchanged:** `tokens.json`, `typography.json` (checked against the file: 51 primitives, 41 colours, 18 sizes, 14
+  text styles, 6 effect styles), `motion.md`, and the icon SVGs (`../icons/svg`): the 16 files of `medical`, `sun`,
+  `moon`, `download`, `pet`, `gift`, `fuel` and `school` match a fresh export of the Design System sets (same shapes
+  and gradient ids; the plugin writes attributes in another order), so they were kept.
+- **flow.md** follows `3:2` (lanes 02B, 02C, 09B and 09C new; the badge `0.3.3`); checked lane by lane against the
+  frame (FNV-1a over each lane's text) and the header and legend.
+- **Checked:** after the files were written, all 392 screen JSON files equal a fresh `dump.js` dump of their Dark
+  frame (FNV-1a over the tree text), and every Light frame dumps the same apart from the differences above. New and
+  replaced screens have both PNGs (the plugin's PNG export at scale 1, 360 x 800, transparent corners). Of the
+  existing pictures, 57 (29 files) differed from a fresh export by 100 pixels or more outside the rounded corners and
+  were rewritten; this includes `02-everyday/01` Light, whose old picture was drawn 4 px higher than its frame. The
+  rest differ by anti-aliasing only (at most 52 pixels, each at most 30 of 255 off) or by the filled corners of an
+  older export, and were kept.
 
 ## Link address: sumbuddy.pages.dev, 2026-11-27
 

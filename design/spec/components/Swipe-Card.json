@@ -24,7 +24,28 @@
     },
     "Category icon#151:20": {
       "type": "INSTANCE_SWAP",
-      "defaultValue": "106:91"
+      "defaultValue": "106:91",
+      "defaultName": "Icon/food / Style=3D"
+    },
+    "Count it in#902:0": {
+      "type": "TEXT",
+      "defaultValue": "Family"
+    },
+    "Note#902:4": {
+      "type": "TEXT",
+      "defaultValue": "Friday dinner"
+    },
+    "Show count it in#902:8": {
+      "type": "BOOLEAN",
+      "defaultValue": false
+    },
+    "Show note#902:12": {
+      "type": "BOOLEAN",
+      "defaultValue": false
+    },
+    "Show split#902:16": {
+      "type": "BOOLEAN",
+      "defaultValue": true
     },
     "Stamp": {
       "type": "VARIANT",
@@ -881,81 +902,227 @@
             ]
           },
           {
-            "t": "INSTANCE",
-            "n": "Split button",
-            "x": 91,
+            "t": "FRAME",
+            "n": "Actions",
+            "x": 22,
             "y": 343,
-            "w": 146,
+            "w": 285,
             "h": 49,
-            "lay": "col",
+            "lay": "row",
             "gap": 0,
             "pad": [
               0,
               0,
-              5,
+              0,
               0
             ],
             "main": "MIN",
             "cross": "MIN",
             "size": [
-              "HUG",
+              "FILL",
               "HUG"
             ],
-            "comp": "Button",
-            "variant": "Style=Ghost, Size=Medium, State=Default",
-            "props": {
-              "Label": "Split it instead"
-            },
-            "texts": [
-              {
-                "n": "Label",
-                "text": "Split it instead",
-                "style": "Button",
-                "fill": [
-                  "color/text/brand"
-                ]
-              }
-            ],
+            "clip": true,
             "c": [
               {
-                "t": "FRAME",
-                "n": "Face",
+                "t": "INSTANCE",
+                "n": "Edit button",
                 "x": 0,
                 "y": 0,
-                "w": 146,
-                "h": 44,
-                "lay": "row",
+                "w": 142,
+                "h": 49,
+                "lay": "col",
                 "gap": 0,
                 "pad": [
-                  12,
-                  16,
-                  12,
-                  16
+                  0,
+                  0,
+                  5,
+                  0
                 ],
-                "main": "CENTER",
-                "cross": "CENTER",
+                "main": "MIN",
+                "cross": "MIN",
                 "size": [
                   "FILL",
                   "HUG"
                 ],
-                "r": 16,
-                "c": [
+                "comp": "Button",
+                "variant": "Style=Ghost, Size=Medium, State=Default",
+                "props": {
+                  "Label": "Edit details"
+                },
+                "texts": [
                   {
-                    "t": "TEXT",
                     "n": "Label",
-                    "x": 16,
-                    "y": 12,
-                    "w": 114,
-                    "h": 20,
-                    "size": [
-                      "HUG",
-                      "HUG"
-                    ],
+                    "text": "Edit details",
+                    "style": "Button",
                     "fill": [
                       "color/text/brand"
+                    ]
+                  }
+                ],
+                "c": [
+                  {
+                    "t": "FRAME",
+                    "n": "Face",
+                    "x": 0,
+                    "y": 0,
+                    "w": 142,
+                    "h": 44,
+                    "lay": "row",
+                    "gap": 0,
+                    "pad": [
+                      12,
+                      16,
+                      12,
+                      16
                     ],
+                    "main": "CENTER",
+                    "cross": "CENTER",
+                    "size": [
+                      "FILL",
+                      "HUG"
+                    ],
+                    "r": 16,
+                    "c": [
+                      {
+                        "t": "TEXT",
+                        "n": "Label",
+                        "x": 27,
+                        "y": 12,
+                        "w": 89,
+                        "h": 20,
+                        "size": [
+                          "HUG",
+                          "HUG"
+                        ],
+                        "fill": [
+                          "color/text/brand"
+                        ],
+                        "text": "Edit details",
+                        "style": "Button"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "t": "FRAME",
+                "n": "Divider",
+                "x": 142,
+                "y": 0,
+                "w": 1,
+                "h": 44,
+                "lay": "col",
+                "gap": 0,
+                "pad": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "main": "CENTER",
+                "cross": "CENTER",
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "clip": true,
+                "c": [
+                  {
+                    "t": "RECTANGLE",
+                    "n": "Divider line",
+                    "x": 0,
+                    "y": 12,
+                    "w": 1,
+                    "h": 20,
+                    "size": [
+                      "FIXED",
+                      "FIXED"
+                    ],
+                    "fill": [
+                      "color/border/subtle"
+                    ]
+                  }
+                ]
+              },
+              {
+                "t": "INSTANCE",
+                "n": "Split button",
+                "x": 143,
+                "y": 0,
+                "w": 142,
+                "h": 49,
+                "lay": "col",
+                "gap": 0,
+                "pad": [
+                  0,
+                  0,
+                  5,
+                  0
+                ],
+                "main": "MIN",
+                "cross": "MIN",
+                "size": [
+                  "FILL",
+                  "HUG"
+                ],
+                "comp": "Button",
+                "variant": "Style=Ghost, Size=Medium, State=Default",
+                "props": {
+                  "Label": "Split it instead"
+                },
+                "texts": [
+                  {
+                    "n": "Label",
                     "text": "Split it instead",
-                    "style": "Button"
+                    "style": "Button",
+                    "fill": [
+                      "color/text/brand"
+                    ]
+                  }
+                ],
+                "c": [
+                  {
+                    "t": "FRAME",
+                    "n": "Face",
+                    "x": 0,
+                    "y": 0,
+                    "w": 142,
+                    "h": 44,
+                    "lay": "row",
+                    "gap": 0,
+                    "pad": [
+                      12,
+                      16,
+                      12,
+                      16
+                    ],
+                    "main": "CENTER",
+                    "cross": "CENTER",
+                    "size": [
+                      "FILL",
+                      "HUG"
+                    ],
+                    "r": 16,
+                    "c": [
+                      {
+                        "t": "TEXT",
+                        "n": "Label",
+                        "x": 14,
+                        "y": 12,
+                        "w": 114,
+                        "h": 20,
+                        "size": [
+                          "HUG",
+                          "HUG"
+                        ],
+                        "fill": [
+                          "color/text/brand"
+                        ],
+                        "text": "Split it instead",
+                        "style": "Button"
+                      }
+                    ]
                   }
                 ]
               }
@@ -1796,81 +1963,227 @@
             ]
           },
           {
-            "t": "INSTANCE",
-            "n": "Split button",
-            "x": 91,
+            "t": "FRAME",
+            "n": "Actions",
+            "x": 22,
             "y": 343,
-            "w": 146,
+            "w": 284,
             "h": 49,
-            "lay": "col",
+            "lay": "row",
             "gap": 0,
             "pad": [
               0,
               0,
-              5,
+              0,
               0
             ],
             "main": "MIN",
             "cross": "MIN",
             "size": [
-              "HUG",
+              "FILL",
               "HUG"
             ],
-            "comp": "Button",
-            "variant": "Style=Ghost, Size=Medium, State=Default",
-            "props": {
-              "Label": "Split it instead"
-            },
-            "texts": [
-              {
-                "n": "Label",
-                "text": "Split it instead",
-                "style": "Button",
-                "fill": [
-                  "color/text/brand"
-                ]
-              }
-            ],
+            "clip": true,
             "c": [
               {
-                "t": "FRAME",
-                "n": "Face",
+                "t": "INSTANCE",
+                "n": "Edit button",
                 "x": 0,
                 "y": 0,
-                "w": 146,
-                "h": 44,
-                "lay": "row",
+                "w": 141.5,
+                "h": 49,
+                "lay": "col",
                 "gap": 0,
                 "pad": [
-                  12,
-                  16,
-                  12,
-                  16
+                  0,
+                  0,
+                  5,
+                  0
                 ],
-                "main": "CENTER",
-                "cross": "CENTER",
+                "main": "MIN",
+                "cross": "MIN",
                 "size": [
                   "FILL",
                   "HUG"
                 ],
-                "r": 16,
-                "c": [
+                "comp": "Button",
+                "variant": "Style=Ghost, Size=Medium, State=Default",
+                "props": {
+                  "Label": "Edit details"
+                },
+                "texts": [
                   {
-                    "t": "TEXT",
                     "n": "Label",
-                    "x": 16,
-                    "y": 12,
-                    "w": 114,
-                    "h": 20,
-                    "size": [
-                      "HUG",
-                      "HUG"
-                    ],
+                    "text": "Edit details",
+                    "style": "Button",
                     "fill": [
                       "color/text/brand"
+                    ]
+                  }
+                ],
+                "c": [
+                  {
+                    "t": "FRAME",
+                    "n": "Face",
+                    "x": 0,
+                    "y": 0,
+                    "w": 141.5,
+                    "h": 44,
+                    "lay": "row",
+                    "gap": 0,
+                    "pad": [
+                      12,
+                      16,
+                      12,
+                      16
                     ],
+                    "main": "CENTER",
+                    "cross": "CENTER",
+                    "size": [
+                      "FILL",
+                      "HUG"
+                    ],
+                    "r": 16,
+                    "c": [
+                      {
+                        "t": "TEXT",
+                        "n": "Label",
+                        "x": 26,
+                        "y": 12,
+                        "w": 89,
+                        "h": 20,
+                        "size": [
+                          "HUG",
+                          "HUG"
+                        ],
+                        "fill": [
+                          "color/text/brand"
+                        ],
+                        "text": "Edit details",
+                        "style": "Button"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "t": "FRAME",
+                "n": "Divider",
+                "x": 142,
+                "y": 0,
+                "w": 1,
+                "h": 44,
+                "lay": "col",
+                "gap": 0,
+                "pad": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "main": "CENTER",
+                "cross": "CENTER",
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "clip": true,
+                "c": [
+                  {
+                    "t": "RECTANGLE",
+                    "n": "Divider line",
+                    "x": 0,
+                    "y": 12,
+                    "w": 1,
+                    "h": 20,
+                    "size": [
+                      "FIXED",
+                      "FIXED"
+                    ],
+                    "fill": [
+                      "color/border/subtle"
+                    ]
+                  }
+                ]
+              },
+              {
+                "t": "INSTANCE",
+                "n": "Split button",
+                "x": 143,
+                "y": 0,
+                "w": 141.5,
+                "h": 49,
+                "lay": "col",
+                "gap": 0,
+                "pad": [
+                  0,
+                  0,
+                  5,
+                  0
+                ],
+                "main": "MIN",
+                "cross": "MIN",
+                "size": [
+                  "FILL",
+                  "HUG"
+                ],
+                "comp": "Button",
+                "variant": "Style=Ghost, Size=Medium, State=Default",
+                "props": {
+                  "Label": "Split it instead"
+                },
+                "texts": [
+                  {
+                    "n": "Label",
                     "text": "Split it instead",
-                    "style": "Button"
+                    "style": "Button",
+                    "fill": [
+                      "color/text/brand"
+                    ]
+                  }
+                ],
+                "c": [
+                  {
+                    "t": "FRAME",
+                    "n": "Face",
+                    "x": 0,
+                    "y": 0,
+                    "w": 141.5,
+                    "h": 44,
+                    "lay": "row",
+                    "gap": 0,
+                    "pad": [
+                      12,
+                      16,
+                      12,
+                      16
+                    ],
+                    "main": "CENTER",
+                    "cross": "CENTER",
+                    "size": [
+                      "FILL",
+                      "HUG"
+                    ],
+                    "r": 16,
+                    "c": [
+                      {
+                        "t": "TEXT",
+                        "n": "Label",
+                        "x": 14,
+                        "y": 12,
+                        "w": 114,
+                        "h": 20,
+                        "size": [
+                          "HUG",
+                          "HUG"
+                        ],
+                        "fill": [
+                          "color/text/brand"
+                        ],
+                        "text": "Split it instead",
+                        "style": "Button"
+                      }
+                    ]
                   }
                 ]
               }
@@ -2727,81 +3040,227 @@
             ]
           },
           {
-            "t": "INSTANCE",
-            "n": "Split button",
-            "x": 91,
+            "t": "FRAME",
+            "n": "Actions",
+            "x": 22,
             "y": 343,
-            "w": 146,
+            "w": 284,
             "h": 49,
-            "lay": "col",
+            "lay": "row",
             "gap": 0,
             "pad": [
               0,
               0,
-              5,
+              0,
               0
             ],
             "main": "MIN",
             "cross": "MIN",
             "size": [
-              "HUG",
+              "FILL",
               "HUG"
             ],
-            "comp": "Button",
-            "variant": "Style=Ghost, Size=Medium, State=Default",
-            "props": {
-              "Label": "Split it instead"
-            },
-            "texts": [
-              {
-                "n": "Label",
-                "text": "Split it instead",
-                "style": "Button",
-                "fill": [
-                  "color/text/brand"
-                ]
-              }
-            ],
+            "clip": true,
             "c": [
               {
-                "t": "FRAME",
-                "n": "Face",
+                "t": "INSTANCE",
+                "n": "Edit button",
                 "x": 0,
                 "y": 0,
-                "w": 146,
-                "h": 44,
-                "lay": "row",
+                "w": 141.5,
+                "h": 49,
+                "lay": "col",
                 "gap": 0,
                 "pad": [
-                  12,
-                  16,
-                  12,
-                  16
+                  0,
+                  0,
+                  5,
+                  0
                 ],
-                "main": "CENTER",
-                "cross": "CENTER",
+                "main": "MIN",
+                "cross": "MIN",
                 "size": [
                   "FILL",
                   "HUG"
                 ],
-                "r": 16,
-                "c": [
+                "comp": "Button",
+                "variant": "Style=Ghost, Size=Medium, State=Default",
+                "props": {
+                  "Label": "Edit details"
+                },
+                "texts": [
                   {
-                    "t": "TEXT",
                     "n": "Label",
-                    "x": 16,
-                    "y": 12,
-                    "w": 114,
-                    "h": 20,
-                    "size": [
-                      "HUG",
-                      "HUG"
-                    ],
+                    "text": "Edit details",
+                    "style": "Button",
                     "fill": [
                       "color/text/brand"
+                    ]
+                  }
+                ],
+                "c": [
+                  {
+                    "t": "FRAME",
+                    "n": "Face",
+                    "x": 0,
+                    "y": 0,
+                    "w": 141.5,
+                    "h": 44,
+                    "lay": "row",
+                    "gap": 0,
+                    "pad": [
+                      12,
+                      16,
+                      12,
+                      16
                     ],
+                    "main": "CENTER",
+                    "cross": "CENTER",
+                    "size": [
+                      "FILL",
+                      "HUG"
+                    ],
+                    "r": 16,
+                    "c": [
+                      {
+                        "t": "TEXT",
+                        "n": "Label",
+                        "x": 26,
+                        "y": 12,
+                        "w": 89,
+                        "h": 20,
+                        "size": [
+                          "HUG",
+                          "HUG"
+                        ],
+                        "fill": [
+                          "color/text/brand"
+                        ],
+                        "text": "Edit details",
+                        "style": "Button"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "t": "FRAME",
+                "n": "Divider",
+                "x": 142,
+                "y": 0,
+                "w": 1,
+                "h": 44,
+                "lay": "col",
+                "gap": 0,
+                "pad": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "main": "CENTER",
+                "cross": "CENTER",
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "clip": true,
+                "c": [
+                  {
+                    "t": "RECTANGLE",
+                    "n": "Divider line",
+                    "x": 0,
+                    "y": 12,
+                    "w": 1,
+                    "h": 20,
+                    "size": [
+                      "FIXED",
+                      "FIXED"
+                    ],
+                    "fill": [
+                      "color/border/subtle"
+                    ]
+                  }
+                ]
+              },
+              {
+                "t": "INSTANCE",
+                "n": "Split button",
+                "x": 143,
+                "y": 0,
+                "w": 141.5,
+                "h": 49,
+                "lay": "col",
+                "gap": 0,
+                "pad": [
+                  0,
+                  0,
+                  5,
+                  0
+                ],
+                "main": "MIN",
+                "cross": "MIN",
+                "size": [
+                  "FILL",
+                  "HUG"
+                ],
+                "comp": "Button",
+                "variant": "Style=Ghost, Size=Medium, State=Default",
+                "props": {
+                  "Label": "Split it instead"
+                },
+                "texts": [
+                  {
+                    "n": "Label",
                     "text": "Split it instead",
-                    "style": "Button"
+                    "style": "Button",
+                    "fill": [
+                      "color/text/brand"
+                    ]
+                  }
+                ],
+                "c": [
+                  {
+                    "t": "FRAME",
+                    "n": "Face",
+                    "x": 0,
+                    "y": 0,
+                    "w": 141.5,
+                    "h": 44,
+                    "lay": "row",
+                    "gap": 0,
+                    "pad": [
+                      12,
+                      16,
+                      12,
+                      16
+                    ],
+                    "main": "CENTER",
+                    "cross": "CENTER",
+                    "size": [
+                      "FILL",
+                      "HUG"
+                    ],
+                    "r": 16,
+                    "c": [
+                      {
+                        "t": "TEXT",
+                        "n": "Label",
+                        "x": 14,
+                        "y": 12,
+                        "w": 114,
+                        "h": 20,
+                        "size": [
+                          "HUG",
+                          "HUG"
+                        ],
+                        "fill": [
+                          "color/text/brand"
+                        ],
+                        "text": "Split it instead",
+                        "style": "Button"
+                      }
+                    ]
                   }
                 ]
               }

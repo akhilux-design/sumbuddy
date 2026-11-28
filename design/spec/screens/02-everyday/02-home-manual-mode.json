@@ -3,7 +3,7 @@
   "group": "Group/02 Everyday",
   "index": 2,
   "darkId": "42:1227",
-  "lightId": "80:1559",
+  "lightId": "914:69648",
   "tree": {
     "t": "FRAME",
     "n": "Home (manual mode)",
@@ -137,7 +137,7 @@
                   "color/accent/purple"
                 ],
                 "comp": "Avatar",
-                "variant": "Color=Purple",
+                "variant": "Color=Purple, Type=Initial",
                 "props": {
                   "Initial": "A"
                 },
@@ -716,6 +716,36 @@
                 "n": "Label",
                 "text": "Add expense",
                 "style": "Button",
+                "fill": [
+                  "color/text/on-brand"
+                ]
+              }
+            ]
+          },
+          {
+            "t": "FRAME",
+            "n": "Month ring",
+            "x": 260,
+            "y": 86,
+            "w": 64,
+            "h": 64,
+            "size": [
+              "FIXED",
+              "FIXED"
+            ],
+            "abs": true,
+            "c": [
+              {
+                "t": "ELLIPSE",
+                "n": "Share 100%",
+                "x": 0,
+                "y": 0,
+                "w": 64,
+                "h": 64,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
                 "fill": [
                   "color/text/on-brand"
                 ]

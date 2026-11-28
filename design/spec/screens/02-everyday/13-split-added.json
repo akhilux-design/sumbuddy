@@ -293,7 +293,7 @@
                     "w": 40,
                     "h": 40,
                     "comp": "Avatar",
-                    "variant": "Color=Green",
+                    "variant": "Color=Green, Type=Initial",
                     "props": {
                       "Initial": "R"
                     }
@@ -373,7 +373,7 @@
                     "w": 40,
                     "h": 40,
                     "comp": "Avatar",
-                    "variant": "Color=Pink",
+                    "variant": "Color=Pink, Type=Initial",
                     "props": {
                       "Initial": "P"
                     }

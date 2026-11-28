@@ -1,0 +1,798 @@
+{
+  "name": "Share Row",
+  "id": "642:7455",
+  "properties": {
+    "Title#642:12": {
+      "type": "TEXT",
+      "defaultValue": "Rent and bills"
+    },
+    "Subtitle#642:15": {
+      "type": "TEXT",
+      "defaultValue": "2 expenses"
+    },
+    "Amount#642:18": {
+      "type": "TEXT",
+      "defaultValue": "₹8,000"
+    },
+    "Percent#642:21": {
+      "type": "TEXT",
+      "defaultValue": "44%"
+    },
+    "Icon#642:24": {
+      "type": "INSTANCE_SWAP",
+      "defaultValue": "106:81",
+      "defaultName": "Icon/home / Style=3D"
+    },
+    "Leading": {
+      "type": "VARIANT",
+      "defaultValue": "Icon",
+      "variantOptions": [
+        "Icon",
+        "Avatar"
+      ]
+    }
+  },
+  "tree": {
+    "t": "COMPONENT_SET",
+    "n": "Share Row",
+    "x": 0,
+    "y": 36,
+    "w": 730,
+    "h": 134,
+    "lay": "row",
+    "gap": 24,
+    "pad": [
+      24,
+      24,
+      24,
+      24
+    ],
+    "main": "MIN",
+    "cross": "MIN",
+    "size": [
+      "HUG",
+      "HUG"
+    ],
+    "r": 16,
+    "stroke": [
+      "color/border/subtle"
+    ],
+    "sw": 1,
+    "dash": [
+      6,
+      6
+    ],
+    "clip": true,
+    "c": [
+      {
+        "t": "COMPONENT",
+        "n": "Leading=Icon",
+        "x": 25,
+        "y": 25,
+        "w": 328,
+        "h": 84,
+        "lay": "col",
+        "gap": 8,
+        "pad": [
+          12,
+          12,
+          12,
+          12
+        ],
+        "main": "MIN",
+        "cross": "MIN",
+        "gapVar": "space/8",
+        "size": [
+          "FIXED",
+          "HUG"
+        ],
+        "r": 16,
+        "fill": [
+          "color/bg/surface"
+        ],
+        "c": [
+          {
+            "t": "FRAME",
+            "n": "Top",
+            "x": 12,
+            "y": 12,
+            "w": 304,
+            "h": 44,
+            "lay": "row",
+            "gap": 12,
+            "pad": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "main": "MIN",
+            "cross": "CENTER",
+            "gapVar": "space/12",
+            "size": [
+              "FILL",
+              "HUG"
+            ],
+            "c": [
+              {
+                "t": "FRAME",
+                "n": "Icon bubble",
+                "x": 0,
+                "y": 0,
+                "w": 44,
+                "h": 44,
+                "lay": "row",
+                "gap": 0,
+                "pad": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "main": "CENTER",
+                "cross": "CENTER",
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "r": 12,
+                "fill": [
+                  "color/bg/surface-raised"
+                ],
+                "clip": true,
+                "c": [
+                  {
+                    "t": "INSTANCE",
+                    "n": "Icon",
+                    "x": 7,
+                    "y": 7,
+                    "w": 30,
+                    "h": 30,
+                    "size": [
+                      "FIXED",
+                      "FIXED"
+                    ],
+                    "comp": "Icon/home",
+                    "variant": "Style=3D",
+                    "c": [
+                      {
+                        "t": "FRAME",
+                        "n": "Art",
+                        "x": 0,
+                        "y": 0,
+                        "w": 30,
+                        "h": 30,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "c": [
+                          {
+                            "t": "VECTOR",
+                            "n": "Vector",
+                            "x": 20,
+                            "y": 4,
+                            "w": 3.5,
+                            "h": 6.6,
+                            "size": [
+                              "FIXED",
+                              "FIXED"
+                            ],
+                            "fill": [
+                              "GRADIENT_LINEAR(#DC5761,#BB3D48)"
+                            ]
+                          },
+                          {
+                            "t": "VECTOR",
+                            "n": "Vector",
+                            "x": 5,
+                            "y": 13,
+                            "w": 20.6,
+                            "h": 15.2,
+                            "size": [
+                              "FIXED",
+                              "FIXED"
+                            ],
+                            "fill": [
+                              "GRADIENT_LINEAR(#FFF8E8,#F5E6C8,#DEC9A2)"
+                            ]
+                          },
+                          {
+                            "t": "VECTOR",
+                            "n": "Vector",
+                            "x": 5,
+                            "y": 14,
+                            "w": 19.7,
+                            "h": 2.3,
+                            "op": 0.5,
+                            "size": [
+                              "FIXED",
+                              "FIXED"
+                            ],
+                            "fill": [
+                              "#BFA77C"
+                            ]
+                          },
+                          {
+                            "t": "VECTOR",
+                            "n": "cr2.2_0",
+                            "x": 1,
+                            "y": 2,
+                            "w": 27.2,
+                            "h": 13.5,
+                            "size": [
+                              "FIXED",
+                              "FIXED"
+                            ],
+                            "r": 1.100000023841858,
+                            "fill": [
+                              "GRADIENT_LINEAR(#F6909A,#DC5761,#BB3D48)"
+                            ]
+                          },
+                          {
+                            "t": "VECTOR",
+                            "n": "Vector (Stroke)",
+                            "x": 3,
+                            "y": 3,
+                            "w": 12.4,
+                            "h": 10.7,
+                            "op": 0.45,
+                            "size": [
+                              "FIXED",
+                              "FIXED"
+                            ],
+                            "fill": [
+                              "#FFFFFF"
+                            ]
+                          },
+                          {
+                            "t": "VECTOR",
+                            "n": "Vector",
+                            "x": 13,
+                            "y": 19,
+                            "w": 4.9,
+                            "h": 8.7,
+                            "size": [
+                              "FIXED",
+                              "FIXED"
+                            ],
+                            "fill": [
+                              "GRADIENT_LINEAR(#C2946C,#946848,#724D33)"
+                            ]
+                          },
+                          {
+                            "t": "VECTOR",
+                            "n": "Vector",
+                            "x": 16,
+                            "y": 23,
+                            "w": 1,
+                            "h": 1,
+                            "size": [
+                              "FIXED",
+                              "FIXED"
+                            ],
+                            "fill": [
+                              "#F7E9A0"
+                            ]
+                          },
+                          {
+                            "t": "VECTOR",
+                            "n": "Vector",
+                            "x": 7,
+                            "y": 18,
+                            "w": 4,
+                            "h": 4,
+                            "size": [
+                              "FIXED",
+                              "FIXED"
+                            ],
+                            "fill": [
+                              "GRADIENT_LINEAR(#A6E0FC,#55B6F0,#3396DE)"
+                            ]
+                          },
+                          {
+                            "t": "VECTOR",
+                            "n": "Vector",
+                            "x": 19,
+                            "y": 18,
+                            "w": 4,
+                            "h": 4,
+                            "size": [
+                              "FIXED",
+                              "FIXED"
+                            ],
+                            "fill": [
+                              "GRADIENT_LINEAR(#A6E0FC,#55B6F0,#3396DE)"
+                            ]
+                          },
+                          {
+                            "t": "VECTOR",
+                            "n": "Vector",
+                            "x": 7,
+                            "y": 18,
+                            "w": 3.1,
+                            "h": 0.5,
+                            "op": 0.5,
+                            "size": [
+                              "FIXED",
+                              "FIXED"
+                            ],
+                            "fill": [
+                              "#FFFFFF"
+                            ]
+                          },
+                          {
+                            "t": "VECTOR",
+                            "n": "Vector",
+                            "x": 20,
+                            "y": 18,
+                            "w": 3.1,
+                            "h": 0.5,
+                            "op": 0.5,
+                            "size": [
+                              "FIXED",
+                              "FIXED"
+                            ],
+                            "fill": [
+                              "#FFFFFF"
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "t": "FRAME",
+                "n": "Text",
+                "x": 56,
+                "y": 1,
+                "w": 174,
+                "h": 42,
+                "lay": "col",
+                "gap": 2,
+                "pad": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "main": "MIN",
+                "cross": "MIN",
+                "gapVar": "space/2",
+                "size": [
+                  "FILL",
+                  "HUG"
+                ],
+                "clip": true,
+                "c": [
+                  {
+                    "t": "TEXT",
+                    "n": "Title",
+                    "x": 0,
+                    "y": 0,
+                    "w": 174,
+                    "h": 22,
+                    "size": [
+                      "FILL",
+                      "HUG"
+                    ],
+                    "fill": [
+                      "color/text/primary"
+                    ],
+                    "text": "Rent and bills",
+                    "style": "Title"
+                  },
+                  {
+                    "t": "TEXT",
+                    "n": "Subtitle",
+                    "x": 0,
+                    "y": 24,
+                    "w": 174,
+                    "h": 18,
+                    "size": [
+                      "FILL",
+                      "HUG"
+                    ],
+                    "fill": [
+                      "color/text/secondary"
+                    ],
+                    "text": "2 expenses",
+                    "style": "Caption"
+                  }
+                ]
+              },
+              {
+                "t": "FRAME",
+                "n": "Amount",
+                "x": 242,
+                "y": 1,
+                "w": 62,
+                "h": 42,
+                "lay": "col",
+                "gap": 2,
+                "pad": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "main": "MIN",
+                "cross": "MAX",
+                "gapVar": "space/2",
+                "size": [
+                  "HUG",
+                  "HUG"
+                ],
+                "clip": true,
+                "c": [
+                  {
+                    "t": "TEXT",
+                    "n": "Amount",
+                    "x": 0,
+                    "y": 0,
+                    "w": 62,
+                    "h": 22,
+                    "size": [
+                      "HUG",
+                      "HUG"
+                    ],
+                    "fill": [
+                      "color/text/primary"
+                    ],
+                    "text": "₹8,000",
+                    "style": "Amount/M"
+                  },
+                  {
+                    "t": "TEXT",
+                    "n": "Percent",
+                    "x": 33,
+                    "y": 24,
+                    "w": 29,
+                    "h": 18,
+                    "size": [
+                      "HUG",
+                      "HUG"
+                    ],
+                    "fill": [
+                      "color/text/secondary"
+                    ],
+                    "text": "44%",
+                    "style": "Caption"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "t": "FRAME",
+            "n": "Bar",
+            "x": 12,
+            "y": 64,
+            "w": 304,
+            "h": 8,
+            "lay": "row",
+            "gap": 0,
+            "pad": [
+              0,
+              170,
+              0,
+              0
+            ],
+            "main": "MIN",
+            "cross": "MIN",
+            "size": [
+              "FILL",
+              "FIXED"
+            ],
+            "r": 999,
+            "fill": [
+              "color/bg/surface-raised"
+            ],
+            "clip": true,
+            "c": [
+              {
+                "t": "FRAME",
+                "n": "Fill",
+                "x": 0,
+                "y": 0,
+                "w": 134,
+                "h": 8,
+                "size": [
+                  "FILL",
+                  "FILL"
+                ],
+                "r": 999,
+                "fill": [
+                  "color/brand/primary"
+                ],
+                "clip": true
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "t": "COMPONENT",
+        "n": "Leading=Avatar",
+        "x": 377,
+        "y": 25,
+        "w": 328,
+        "h": 84,
+        "lay": "col",
+        "gap": 8,
+        "pad": [
+          12,
+          12,
+          12,
+          12
+        ],
+        "main": "MIN",
+        "cross": "MIN",
+        "gapVar": "space/8",
+        "size": [
+          "FIXED",
+          "HUG"
+        ],
+        "r": 16,
+        "fill": [
+          "color/bg/surface"
+        ],
+        "c": [
+          {
+            "t": "FRAME",
+            "n": "Top",
+            "x": 12,
+            "y": 12,
+            "w": 304,
+            "h": 44,
+            "lay": "row",
+            "gap": 12,
+            "pad": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "main": "MIN",
+            "cross": "CENTER",
+            "gapVar": "space/12",
+            "size": [
+              "FILL",
+              "HUG"
+            ],
+            "c": [
+              {
+                "t": "INSTANCE",
+                "n": "Avatar",
+                "x": 0,
+                "y": 0,
+                "w": 44,
+                "h": 44,
+                "lay": "row",
+                "gap": 0,
+                "pad": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "main": "CENTER",
+                "cross": "CENTER",
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "r": 999,
+                "fill": [
+                  "color/brand/primary"
+                ],
+                "comp": "Avatar",
+                "variant": "Color=Green, Type=Initial",
+                "props": {
+                  "Initial": "R"
+                },
+                "texts": [
+                  {
+                    "n": "Initial",
+                    "text": "R",
+                    "style": "Title",
+                    "fill": [
+                      "color/text/on-brand"
+                    ]
+                  }
+                ],
+                "c": [
+                  {
+                    "t": "TEXT",
+                    "n": "Initial",
+                    "x": 17,
+                    "y": 11,
+                    "w": 10,
+                    "h": 22,
+                    "size": [
+                      "HUG",
+                      "HUG"
+                    ],
+                    "fill": [
+                      "color/text/on-brand"
+                    ],
+                    "text": "R",
+                    "style": "Title"
+                  }
+                ]
+              },
+              {
+                "t": "FRAME",
+                "n": "Text",
+                "x": 56,
+                "y": 1,
+                "w": 174,
+                "h": 42,
+                "lay": "col",
+                "gap": 2,
+                "pad": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "main": "MIN",
+                "cross": "MIN",
+                "gapVar": "space/2",
+                "size": [
+                  "FILL",
+                  "HUG"
+                ],
+                "clip": true,
+                "c": [
+                  {
+                    "t": "TEXT",
+                    "n": "Title",
+                    "x": 0,
+                    "y": 0,
+                    "w": 174,
+                    "h": 22,
+                    "size": [
+                      "FILL",
+                      "HUG"
+                    ],
+                    "fill": [
+                      "color/text/primary"
+                    ],
+                    "text": "Rent and bills",
+                    "style": "Title"
+                  },
+                  {
+                    "t": "TEXT",
+                    "n": "Subtitle",
+                    "x": 0,
+                    "y": 24,
+                    "w": 174,
+                    "h": 18,
+                    "size": [
+                      "FILL",
+                      "HUG"
+                    ],
+                    "fill": [
+                      "color/text/secondary"
+                    ],
+                    "text": "2 expenses",
+                    "style": "Caption"
+                  }
+                ]
+              },
+              {
+                "t": "FRAME",
+                "n": "Amount",
+                "x": 242,
+                "y": 1,
+                "w": 62,
+                "h": 42,
+                "lay": "col",
+                "gap": 2,
+                "pad": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "main": "MIN",
+                "cross": "MAX",
+                "gapVar": "space/2",
+                "size": [
+                  "HUG",
+                  "HUG"
+                ],
+                "clip": true,
+                "c": [
+                  {
+                    "t": "TEXT",
+                    "n": "Amount",
+                    "x": 0,
+                    "y": 0,
+                    "w": 62,
+                    "h": 22,
+                    "size": [
+                      "HUG",
+                      "HUG"
+                    ],
+                    "fill": [
+                      "color/text/primary"
+                    ],
+                    "text": "₹8,000",
+                    "style": "Amount/M"
+                  },
+                  {
+                    "t": "TEXT",
+                    "n": "Percent",
+                    "x": 33,
+                    "y": 24,
+                    "w": 29,
+                    "h": 18,
+                    "size": [
+                      "HUG",
+                      "HUG"
+                    ],
+                    "fill": [
+                      "color/text/secondary"
+                    ],
+                    "text": "44%",
+                    "style": "Caption"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "t": "FRAME",
+            "n": "Bar",
+            "x": 12,
+            "y": 64,
+            "w": 304,
+            "h": 8,
+            "lay": "row",
+            "gap": 0,
+            "pad": [
+              0,
+              170,
+              0,
+              0
+            ],
+            "main": "MIN",
+            "cross": "MIN",
+            "size": [
+              "FILL",
+              "FIXED"
+            ],
+            "r": 999,
+            "fill": [
+              "color/bg/surface-raised"
+            ],
+            "clip": true,
+            "c": [
+              {
+                "t": "FRAME",
+                "n": "Fill",
+                "x": 0,
+                "y": 0,
+                "w": 134,
+                "h": 8,
+                "size": [
+                  "FILL",
+                  "FILL"
+                ],
+                "r": 999,
+                "fill": [
+                  "color/brand/primary"
+                ],
+                "clip": true
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

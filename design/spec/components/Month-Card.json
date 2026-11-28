@@ -1,0 +1,1497 @@
+{
+  "name": "Month Card",
+  "id": "682:25627",
+  "properties": {
+    "Month#682:0": {
+      "type": "TEXT",
+      "defaultValue": "November 2026"
+    },
+    "Hint#682:5": {
+      "type": "TEXT",
+      "defaultValue": "This month"
+    },
+    "Show hint#682:10": {
+      "type": "BOOLEAN",
+      "defaultValue": true
+    },
+    "Label#682:15": {
+      "type": "TEXT",
+      "defaultValue": "Spent"
+    },
+    "Amount#682:20": {
+      "type": "TEXT",
+      "defaultValue": "₹18,240"
+    },
+    "Count#682:25": {
+      "type": "TEXT",
+      "defaultValue": "42 expenses"
+    },
+    "State": {
+      "type": "VARIANT",
+      "defaultValue": "Default",
+      "variantOptions": [
+        "Default",
+        "Newest month",
+        "First month",
+        "Only month"
+      ]
+    }
+  },
+  "tree": {
+    "t": "COMPONENT_SET",
+    "n": "Month Card",
+    "x": 0,
+    "y": 36,
+    "w": 1434,
+    "h": 243,
+    "lay": "row",
+    "gap": 24,
+    "pad": [
+      24,
+      24,
+      24,
+      24
+    ],
+    "main": "MIN",
+    "cross": "MIN",
+    "size": [
+      "HUG",
+      "HUG"
+    ],
+    "r": 16,
+    "stroke": [
+      "color/border/subtle"
+    ],
+    "sw": 1,
+    "dash": [
+      6,
+      6
+    ],
+    "c": [
+      {
+        "t": "COMPONENT",
+        "n": "State=Default",
+        "x": 25,
+        "y": 25,
+        "w": 328,
+        "h": 193,
+        "lay": "col",
+        "gap": 16,
+        "pad": [
+          16,
+          16,
+          20,
+          16
+        ],
+        "main": "MIN",
+        "cross": "MIN",
+        "size": [
+          "FIXED",
+          "HUG"
+        ],
+        "r": 24,
+        "fill": [
+          "color/bg/surface"
+        ],
+        "clip": true,
+        "c": [
+          {
+            "t": "FRAME",
+            "n": "Month stepper",
+            "x": 16,
+            "y": 16,
+            "w": 296,
+            "h": 44,
+            "lay": "row",
+            "gap": 12,
+            "pad": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "main": "SPACE_BETWEEN",
+            "cross": "CENTER",
+            "size": [
+              "FILL",
+              "HUG"
+            ],
+            "clip": true,
+            "c": [
+              {
+                "t": "INSTANCE",
+                "n": "Previous month",
+                "x": 0,
+                "y": 2,
+                "w": 40,
+                "h": 40,
+                "lay": "row",
+                "gap": 0,
+                "pad": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "main": "CENTER",
+                "cross": "CENTER",
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "r": 999,
+                "fill": [
+                  "color/bg/surface-raised"
+                ],
+                "clip": true,
+                "comp": "Top Bar Back",
+                "variant": "State=Default",
+                "c": [
+                  {
+                    "t": "FRAME",
+                    "n": "Icon",
+                    "x": 10,
+                    "y": 10,
+                    "w": 20,
+                    "h": 20,
+                    "size": [
+                      "FIXED",
+                      "FIXED"
+                    ],
+                    "clip": true,
+                    "c": [
+                      {
+                        "t": "GROUP",
+                        "n": "Group",
+                        "x": 7,
+                        "y": 4,
+                        "w": 5.8,
+                        "h": 11.7,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "c": [
+                          {
+                            "t": "VECTOR",
+                            "n": "Vector",
+                            "x": 7,
+                            "y": 4,
+                            "w": 5.8,
+                            "h": 11.7,
+                            "size": [
+                              "FIXED",
+                              "FIXED"
+                            ],
+                            "stroke": [
+                              "color/text/primary"
+                            ],
+                            "sw": 2
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "t": "FRAME",
+                "n": "Month",
+                "x": 71,
+                "y": 0,
+                "w": 155,
+                "h": 44,
+                "lay": "col",
+                "gap": 2,
+                "pad": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "main": "MIN",
+                "cross": "CENTER",
+                "size": [
+                  "HUG",
+                  "HUG"
+                ],
+                "clip": true,
+                "c": [
+                  {
+                    "t": "TEXT",
+                    "n": "Month name",
+                    "x": 0,
+                    "y": 0,
+                    "w": 155,
+                    "h": 24,
+                    "size": [
+                      "HUG",
+                      "HUG"
+                    ],
+                    "fill": [
+                      "color/text/primary"
+                    ],
+                    "text": "November 2026",
+                    "style": "Heading/M"
+                  },
+                  {
+                    "t": "TEXT",
+                    "n": "Month hint",
+                    "x": 41,
+                    "y": 26,
+                    "w": 74,
+                    "h": 18,
+                    "size": [
+                      "HUG",
+                      "HUG"
+                    ],
+                    "fill": [
+                      "color/text/secondary"
+                    ],
+                    "text": "This month",
+                    "style": "Caption"
+                  }
+                ]
+              },
+              {
+                "t": "FRAME",
+                "n": "Next month",
+                "x": 256,
+                "y": 2,
+                "w": 40,
+                "h": 40,
+                "lay": "row",
+                "gap": 0,
+                "pad": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "main": "CENTER",
+                "cross": "CENTER",
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "r": 999,
+                "fill": [
+                  "color/bg/surface-raised"
+                ],
+                "clip": true,
+                "c": [
+                  {
+                    "t": "FRAME",
+                    "n": "Icon",
+                    "x": 30,
+                    "y": 30,
+                    "w": 20,
+                    "h": 20,
+                    "rot": 180,
+                    "size": [
+                      "FIXED",
+                      "FIXED"
+                    ],
+                    "clip": true,
+                    "c": [
+                      {
+                        "t": "GROUP",
+                        "n": "Chevron",
+                        "x": 7,
+                        "y": 4,
+                        "w": 5.8,
+                        "h": 11.7,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "c": [
+                          {
+                            "t": "VECTOR",
+                            "n": "Chevron line",
+                            "x": 7,
+                            "y": 4,
+                            "w": 5.8,
+                            "h": 11.7,
+                            "size": [
+                              "FIXED",
+                              "FIXED"
+                            ],
+                            "stroke": [
+                              "color/text/primary"
+                            ],
+                            "sw": 2
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "t": "RECTANGLE",
+            "n": "Divider",
+            "x": 16,
+            "y": 76,
+            "w": 296,
+            "h": 1,
+            "size": [
+              "FILL",
+              "FIXED"
+            ],
+            "fill": [
+              "color/border/subtle"
+            ]
+          },
+          {
+            "t": "FRAME",
+            "n": "Spent",
+            "x": 16,
+            "y": 93,
+            "w": 296,
+            "h": 80,
+            "lay": "col",
+            "gap": 4,
+            "pad": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "main": "MIN",
+            "cross": "CENTER",
+            "size": [
+              "FILL",
+              "HUG"
+            ],
+            "clip": true,
+            "c": [
+              {
+                "t": "TEXT",
+                "n": "Label",
+                "x": 124,
+                "y": 0,
+                "w": 48,
+                "h": 16,
+                "size": [
+                  "HUG",
+                  "HUG"
+                ],
+                "fill": [
+                  "color/text/secondary"
+                ],
+                "text": "Spent",
+                "style": "Label",
+                "textCase": "UPPER"
+              },
+              {
+                "t": "TEXT",
+                "n": "Amount",
+                "x": 90,
+                "y": 20,
+                "w": 116,
+                "h": 36,
+                "size": [
+                  "HUG",
+                  "HUG"
+                ],
+                "fill": [
+                  "color/text/primary"
+                ],
+                "text": "₹18,240",
+                "style": "Amount/L"
+              },
+              {
+                "t": "TEXT",
+                "n": "Count",
+                "x": 107,
+                "y": 60,
+                "w": 82,
+                "h": 20,
+                "size": [
+                  "HUG",
+                  "HUG"
+                ],
+                "fill": [
+                  "color/text/secondary"
+                ],
+                "text": "42 expenses",
+                "style": "Body/M"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "t": "COMPONENT",
+        "n": "State=Newest month",
+        "x": 377,
+        "y": 25,
+        "w": 328,
+        "h": 193,
+        "lay": "col",
+        "gap": 16,
+        "pad": [
+          16,
+          16,
+          20,
+          16
+        ],
+        "main": "MIN",
+        "cross": "MIN",
+        "size": [
+          "FIXED",
+          "HUG"
+        ],
+        "r": 24,
+        "fill": [
+          "color/bg/surface"
+        ],
+        "clip": true,
+        "c": [
+          {
+            "t": "FRAME",
+            "n": "Month stepper",
+            "x": 16,
+            "y": 16,
+            "w": 296,
+            "h": 44,
+            "lay": "row",
+            "gap": 12,
+            "pad": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "main": "SPACE_BETWEEN",
+            "cross": "CENTER",
+            "size": [
+              "FILL",
+              "HUG"
+            ],
+            "clip": true,
+            "c": [
+              {
+                "t": "INSTANCE",
+                "n": "Previous month",
+                "x": 0,
+                "y": 2,
+                "w": 40,
+                "h": 40,
+                "lay": "row",
+                "gap": 0,
+                "pad": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "main": "CENTER",
+                "cross": "CENTER",
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "r": 999,
+                "fill": [
+                  "color/bg/surface-raised"
+                ],
+                "clip": true,
+                "comp": "Top Bar Back",
+                "variant": "State=Default",
+                "c": [
+                  {
+                    "t": "FRAME",
+                    "n": "Icon",
+                    "x": 10,
+                    "y": 10,
+                    "w": 20,
+                    "h": 20,
+                    "size": [
+                      "FIXED",
+                      "FIXED"
+                    ],
+                    "clip": true,
+                    "c": [
+                      {
+                        "t": "GROUP",
+                        "n": "Group",
+                        "x": 7,
+                        "y": 4,
+                        "w": 5.8,
+                        "h": 11.7,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "c": [
+                          {
+                            "t": "VECTOR",
+                            "n": "Vector",
+                            "x": 7,
+                            "y": 4,
+                            "w": 5.8,
+                            "h": 11.7,
+                            "size": [
+                              "FIXED",
+                              "FIXED"
+                            ],
+                            "stroke": [
+                              "color/text/primary"
+                            ],
+                            "sw": 2
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "t": "FRAME",
+                "n": "Month",
+                "x": 71,
+                "y": 0,
+                "w": 155,
+                "h": 44,
+                "lay": "col",
+                "gap": 2,
+                "pad": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "main": "MIN",
+                "cross": "CENTER",
+                "size": [
+                  "HUG",
+                  "HUG"
+                ],
+                "clip": true,
+                "c": [
+                  {
+                    "t": "TEXT",
+                    "n": "Month name",
+                    "x": 0,
+                    "y": 0,
+                    "w": 155,
+                    "h": 24,
+                    "size": [
+                      "HUG",
+                      "HUG"
+                    ],
+                    "fill": [
+                      "color/text/primary"
+                    ],
+                    "text": "November 2026",
+                    "style": "Heading/M"
+                  },
+                  {
+                    "t": "TEXT",
+                    "n": "Month hint",
+                    "x": 41,
+                    "y": 26,
+                    "w": 74,
+                    "h": 18,
+                    "size": [
+                      "HUG",
+                      "HUG"
+                    ],
+                    "fill": [
+                      "color/text/secondary"
+                    ],
+                    "text": "This month",
+                    "style": "Caption"
+                  }
+                ]
+              },
+              {
+                "t": "FRAME",
+                "n": "Next month (not available)",
+                "x": 256,
+                "y": 2,
+                "w": 40,
+                "h": 40,
+                "lay": "row",
+                "gap": 0,
+                "pad": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "main": "CENTER",
+                "cross": "CENTER",
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "r": 999,
+                "stroke": [
+                  "color/edge/neutral"
+                ],
+                "sw": 1.5,
+                "clip": true,
+                "c": [
+                  {
+                    "t": "FRAME",
+                    "n": "Icon",
+                    "x": 30,
+                    "y": 30,
+                    "w": 20,
+                    "h": 20,
+                    "rot": 180,
+                    "size": [
+                      "FIXED",
+                      "FIXED"
+                    ],
+                    "clip": true,
+                    "c": [
+                      {
+                        "t": "GROUP",
+                        "n": "Chevron",
+                        "x": 7,
+                        "y": 4,
+                        "w": 5.8,
+                        "h": 11.7,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "c": [
+                          {
+                            "t": "VECTOR",
+                            "n": "Chevron line",
+                            "x": 7,
+                            "y": 4,
+                            "w": 5.8,
+                            "h": 11.7,
+                            "size": [
+                              "FIXED",
+                              "FIXED"
+                            ],
+                            "stroke": [
+                              "color/text/tertiary"
+                            ],
+                            "sw": 2
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "t": "RECTANGLE",
+            "n": "Divider",
+            "x": 16,
+            "y": 76,
+            "w": 296,
+            "h": 1,
+            "size": [
+              "FILL",
+              "FIXED"
+            ],
+            "fill": [
+              "color/border/subtle"
+            ]
+          },
+          {
+            "t": "FRAME",
+            "n": "Spent",
+            "x": 16,
+            "y": 93,
+            "w": 296,
+            "h": 80,
+            "lay": "col",
+            "gap": 4,
+            "pad": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "main": "MIN",
+            "cross": "CENTER",
+            "size": [
+              "FILL",
+              "HUG"
+            ],
+            "clip": true,
+            "c": [
+              {
+                "t": "TEXT",
+                "n": "Label",
+                "x": 124,
+                "y": 0,
+                "w": 48,
+                "h": 16,
+                "size": [
+                  "HUG",
+                  "HUG"
+                ],
+                "fill": [
+                  "color/text/secondary"
+                ],
+                "text": "Spent",
+                "style": "Label",
+                "textCase": "UPPER"
+              },
+              {
+                "t": "TEXT",
+                "n": "Amount",
+                "x": 90,
+                "y": 20,
+                "w": 116,
+                "h": 36,
+                "size": [
+                  "HUG",
+                  "HUG"
+                ],
+                "fill": [
+                  "color/text/primary"
+                ],
+                "text": "₹18,240",
+                "style": "Amount/L"
+              },
+              {
+                "t": "TEXT",
+                "n": "Count",
+                "x": 107,
+                "y": 60,
+                "w": 82,
+                "h": 20,
+                "size": [
+                  "HUG",
+                  "HUG"
+                ],
+                "fill": [
+                  "color/text/secondary"
+                ],
+                "text": "42 expenses",
+                "style": "Body/M"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "t": "COMPONENT",
+        "n": "State=First month",
+        "x": 729,
+        "y": 25,
+        "w": 328,
+        "h": 193,
+        "lay": "col",
+        "gap": 16,
+        "pad": [
+          16,
+          16,
+          20,
+          16
+        ],
+        "main": "MIN",
+        "cross": "MIN",
+        "size": [
+          "FIXED",
+          "HUG"
+        ],
+        "r": 24,
+        "fill": [
+          "color/bg/surface"
+        ],
+        "clip": true,
+        "c": [
+          {
+            "t": "FRAME",
+            "n": "Month stepper",
+            "x": 16,
+            "y": 16,
+            "w": 296,
+            "h": 44,
+            "lay": "row",
+            "gap": 12,
+            "pad": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "main": "SPACE_BETWEEN",
+            "cross": "CENTER",
+            "size": [
+              "FILL",
+              "HUG"
+            ],
+            "clip": true,
+            "c": [
+              {
+                "t": "FRAME",
+                "n": "Previous month (not available)",
+                "x": 0,
+                "y": 2,
+                "w": 40,
+                "h": 40,
+                "lay": "row",
+                "gap": 0,
+                "pad": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "main": "CENTER",
+                "cross": "CENTER",
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "r": 999,
+                "stroke": [
+                  "color/edge/neutral"
+                ],
+                "sw": 1.5,
+                "clip": true,
+                "c": [
+                  {
+                    "t": "FRAME",
+                    "n": "Icon",
+                    "x": 10,
+                    "y": 10,
+                    "w": 20,
+                    "h": 20,
+                    "size": [
+                      "FIXED",
+                      "FIXED"
+                    ],
+                    "clip": true,
+                    "c": [
+                      {
+                        "t": "GROUP",
+                        "n": "Chevron",
+                        "x": 7,
+                        "y": 4,
+                        "w": 5.8,
+                        "h": 11.7,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "c": [
+                          {
+                            "t": "VECTOR",
+                            "n": "Chevron line",
+                            "x": 7,
+                            "y": 4,
+                            "w": 5.8,
+                            "h": 11.7,
+                            "size": [
+                              "FIXED",
+                              "FIXED"
+                            ],
+                            "stroke": [
+                              "color/text/tertiary"
+                            ],
+                            "sw": 2
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "t": "FRAME",
+                "n": "Month",
+                "x": 71,
+                "y": 0,
+                "w": 155,
+                "h": 44,
+                "lay": "col",
+                "gap": 2,
+                "pad": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "main": "MIN",
+                "cross": "CENTER",
+                "size": [
+                  "HUG",
+                  "HUG"
+                ],
+                "clip": true,
+                "c": [
+                  {
+                    "t": "TEXT",
+                    "n": "Month name",
+                    "x": 0,
+                    "y": 0,
+                    "w": 155,
+                    "h": 24,
+                    "size": [
+                      "HUG",
+                      "HUG"
+                    ],
+                    "fill": [
+                      "color/text/primary"
+                    ],
+                    "text": "November 2026",
+                    "style": "Heading/M"
+                  },
+                  {
+                    "t": "TEXT",
+                    "n": "Month hint",
+                    "x": 41,
+                    "y": 26,
+                    "w": 74,
+                    "h": 18,
+                    "size": [
+                      "HUG",
+                      "HUG"
+                    ],
+                    "fill": [
+                      "color/text/secondary"
+                    ],
+                    "text": "This month",
+                    "style": "Caption"
+                  }
+                ]
+              },
+              {
+                "t": "FRAME",
+                "n": "Next month",
+                "x": 256,
+                "y": 2,
+                "w": 40,
+                "h": 40,
+                "lay": "row",
+                "gap": 0,
+                "pad": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "main": "CENTER",
+                "cross": "CENTER",
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "r": 999,
+                "fill": [
+                  "color/bg/surface-raised"
+                ],
+                "clip": true,
+                "c": [
+                  {
+                    "t": "FRAME",
+                    "n": "Icon",
+                    "x": 30,
+                    "y": 30,
+                    "w": 20,
+                    "h": 20,
+                    "rot": 180,
+                    "size": [
+                      "FIXED",
+                      "FIXED"
+                    ],
+                    "clip": true,
+                    "c": [
+                      {
+                        "t": "GROUP",
+                        "n": "Chevron",
+                        "x": 7,
+                        "y": 4,
+                        "w": 5.8,
+                        "h": 11.7,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "c": [
+                          {
+                            "t": "VECTOR",
+                            "n": "Chevron line",
+                            "x": 7,
+                            "y": 4,
+                            "w": 5.8,
+                            "h": 11.7,
+                            "size": [
+                              "FIXED",
+                              "FIXED"
+                            ],
+                            "stroke": [
+                              "color/text/primary"
+                            ],
+                            "sw": 2
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "t": "RECTANGLE",
+            "n": "Divider",
+            "x": 16,
+            "y": 76,
+            "w": 296,
+            "h": 1,
+            "size": [
+              "FILL",
+              "FIXED"
+            ],
+            "fill": [
+              "color/border/subtle"
+            ]
+          },
+          {
+            "t": "FRAME",
+            "n": "Spent",
+            "x": 16,
+            "y": 93,
+            "w": 296,
+            "h": 80,
+            "lay": "col",
+            "gap": 4,
+            "pad": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "main": "MIN",
+            "cross": "CENTER",
+            "size": [
+              "FILL",
+              "HUG"
+            ],
+            "clip": true,
+            "c": [
+              {
+                "t": "TEXT",
+                "n": "Label",
+                "x": 124,
+                "y": 0,
+                "w": 48,
+                "h": 16,
+                "size": [
+                  "HUG",
+                  "HUG"
+                ],
+                "fill": [
+                  "color/text/secondary"
+                ],
+                "text": "Spent",
+                "style": "Label",
+                "textCase": "UPPER"
+              },
+              {
+                "t": "TEXT",
+                "n": "Amount",
+                "x": 90,
+                "y": 20,
+                "w": 116,
+                "h": 36,
+                "size": [
+                  "HUG",
+                  "HUG"
+                ],
+                "fill": [
+                  "color/text/primary"
+                ],
+                "text": "₹18,240",
+                "style": "Amount/L"
+              },
+              {
+                "t": "TEXT",
+                "n": "Count",
+                "x": 107,
+                "y": 60,
+                "w": 82,
+                "h": 20,
+                "size": [
+                  "HUG",
+                  "HUG"
+                ],
+                "fill": [
+                  "color/text/secondary"
+                ],
+                "text": "42 expenses",
+                "style": "Body/M"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "t": "COMPONENT",
+        "n": "State=Only month",
+        "x": 1081,
+        "y": 25,
+        "w": 328,
+        "h": 193,
+        "lay": "col",
+        "gap": 16,
+        "pad": [
+          16,
+          16,
+          20,
+          16
+        ],
+        "main": "MIN",
+        "cross": "MIN",
+        "size": [
+          "FIXED",
+          "HUG"
+        ],
+        "r": 24,
+        "fill": [
+          "color/bg/surface"
+        ],
+        "clip": true,
+        "c": [
+          {
+            "t": "FRAME",
+            "n": "Month stepper",
+            "x": 16,
+            "y": 16,
+            "w": 296,
+            "h": 44,
+            "lay": "row",
+            "gap": 12,
+            "pad": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "main": "SPACE_BETWEEN",
+            "cross": "CENTER",
+            "size": [
+              "FILL",
+              "HUG"
+            ],
+            "clip": true,
+            "c": [
+              {
+                "t": "FRAME",
+                "n": "Previous month (not available)",
+                "x": 0,
+                "y": 2,
+                "w": 40,
+                "h": 40,
+                "lay": "row",
+                "gap": 0,
+                "pad": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "main": "CENTER",
+                "cross": "CENTER",
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "r": 999,
+                "stroke": [
+                  "color/edge/neutral"
+                ],
+                "sw": 1.5,
+                "clip": true,
+                "c": [
+                  {
+                    "t": "FRAME",
+                    "n": "Icon",
+                    "x": 10,
+                    "y": 10,
+                    "w": 20,
+                    "h": 20,
+                    "size": [
+                      "FIXED",
+                      "FIXED"
+                    ],
+                    "clip": true,
+                    "c": [
+                      {
+                        "t": "GROUP",
+                        "n": "Chevron",
+                        "x": 7,
+                        "y": 4,
+                        "w": 5.8,
+                        "h": 11.7,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "c": [
+                          {
+                            "t": "VECTOR",
+                            "n": "Chevron line",
+                            "x": 7,
+                            "y": 4,
+                            "w": 5.8,
+                            "h": 11.7,
+                            "size": [
+                              "FIXED",
+                              "FIXED"
+                            ],
+                            "stroke": [
+                              "color/text/tertiary"
+                            ],
+                            "sw": 2
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "t": "FRAME",
+                "n": "Month",
+                "x": 71,
+                "y": 0,
+                "w": 155,
+                "h": 44,
+                "lay": "col",
+                "gap": 2,
+                "pad": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "main": "MIN",
+                "cross": "CENTER",
+                "size": [
+                  "HUG",
+                  "HUG"
+                ],
+                "clip": true,
+                "c": [
+                  {
+                    "t": "TEXT",
+                    "n": "Month name",
+                    "x": 0,
+                    "y": 0,
+                    "w": 155,
+                    "h": 24,
+                    "size": [
+                      "HUG",
+                      "HUG"
+                    ],
+                    "fill": [
+                      "color/text/primary"
+                    ],
+                    "text": "November 2026",
+                    "style": "Heading/M"
+                  },
+                  {
+                    "t": "TEXT",
+                    "n": "Month hint",
+                    "x": 41,
+                    "y": 26,
+                    "w": 74,
+                    "h": 18,
+                    "size": [
+                      "HUG",
+                      "HUG"
+                    ],
+                    "fill": [
+                      "color/text/secondary"
+                    ],
+                    "text": "This month",
+                    "style": "Caption"
+                  }
+                ]
+              },
+              {
+                "t": "FRAME",
+                "n": "Next month (not available)",
+                "x": 256,
+                "y": 2,
+                "w": 40,
+                "h": 40,
+                "lay": "row",
+                "gap": 0,
+                "pad": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "main": "CENTER",
+                "cross": "CENTER",
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "r": 999,
+                "stroke": [
+                  "color/edge/neutral"
+                ],
+                "sw": 1.5,
+                "clip": true,
+                "c": [
+                  {
+                    "t": "FRAME",
+                    "n": "Icon",
+                    "x": 30,
+                    "y": 30,
+                    "w": 20,
+                    "h": 20,
+                    "rot": 180,
+                    "size": [
+                      "FIXED",
+                      "FIXED"
+                    ],
+                    "clip": true,
+                    "c": [
+                      {
+                        "t": "GROUP",
+                        "n": "Chevron",
+                        "x": 7,
+                        "y": 4,
+                        "w": 5.8,
+                        "h": 11.7,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "c": [
+                          {
+                            "t": "VECTOR",
+                            "n": "Chevron line",
+                            "x": 7,
+                            "y": 4,
+                            "w": 5.8,
+                            "h": 11.7,
+                            "size": [
+                              "FIXED",
+                              "FIXED"
+                            ],
+                            "stroke": [
+                              "color/text/tertiary"
+                            ],
+                            "sw": 2
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "t": "RECTANGLE",
+            "n": "Divider",
+            "x": 16,
+            "y": 76,
+            "w": 296,
+            "h": 1,
+            "size": [
+              "FILL",
+              "FIXED"
+            ],
+            "fill": [
+              "color/border/subtle"
+            ]
+          },
+          {
+            "t": "FRAME",
+            "n": "Spent",
+            "x": 16,
+            "y": 93,
+            "w": 296,
+            "h": 80,
+            "lay": "col",
+            "gap": 4,
+            "pad": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "main": "MIN",
+            "cross": "CENTER",
+            "size": [
+              "FILL",
+              "HUG"
+            ],
+            "clip": true,
+            "c": [
+              {
+                "t": "TEXT",
+                "n": "Label",
+                "x": 124,
+                "y": 0,
+                "w": 48,
+                "h": 16,
+                "size": [
+                  "HUG",
+                  "HUG"
+                ],
+                "fill": [
+                  "color/text/secondary"
+                ],
+                "text": "Spent",
+                "style": "Label",
+                "textCase": "UPPER"
+              },
+              {
+                "t": "TEXT",
+                "n": "Amount",
+                "x": 90,
+                "y": 20,
+                "w": 116,
+                "h": 36,
+                "size": [
+                  "HUG",
+                  "HUG"
+                ],
+                "fill": [
+                  "color/text/primary"
+                ],
+                "text": "₹18,240",
+                "style": "Amount/L"
+              },
+              {
+                "t": "TEXT",
+                "n": "Count",
+                "x": 107,
+                "y": 60,
+                "w": 82,
+                "h": 20,
+                "size": [
+                  "HUG",
+                  "HUG"
+                ],
+                "fill": [
+                  "color/text/secondary"
+                ],
+                "text": "42 expenses",
+                "style": "Body/M"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

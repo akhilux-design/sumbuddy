@@ -16,10 +16,10 @@ import com.expenses.app.ui.shell.MainScaffold
  * (01) with "screen-accounts-rename", "you-join-account" (02), "you-join-account-delete" (03),
  * "you-join-account-upi-not-valid" (07), "you-join-account-unsent" (08), "screen-what-we-read" (04), and
  * "screen-tracking-start" (05) with "screen-tracking-start-scanning". Not in the design: "you-join-account-offline".
- * The You tab in v0.3.3 (design/spec/v0.3.3, 32-you, 33-you-not-signed-in, 34-you-long-name): "screen-you",
- * "you-join-you-not-signed-in" and "you-long-name", with the round theme button; 84 (no THEME row) is "screen-you".
- * The Theme sheet (owner round two): 85 "you-theme-sheet", 86 "you-theme-sheet-light-chosen" (capture it light) and
- * 157 "you-theme-sheet-dark-chosen-signed-out" (capture it dark).
+ * The You tab since 0.3.3 (design/spec/screens/04-you: 00-you, 06-you-not-signed-in, 21-you-long-name): "screen-you",
+ * "you-join-you-not-signed-in" and "you-long-name", with the round theme button. The Theme sheet (owner round two):
+ * 18 "you-theme-sheet", 20 "you-theme-sheet-light-chosen" (capture it light) and 31
+ * "you-theme-sheet-dark-chosen-signed-out" (capture it dark).
  */
 val youScreenPreviews: List<PreviewEntry> = listOf(
     PreviewEntry(name = "screen-you", fullScreen = true) {

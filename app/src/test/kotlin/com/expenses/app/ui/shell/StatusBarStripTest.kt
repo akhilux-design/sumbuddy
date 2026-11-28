@@ -31,9 +31,9 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * Device check (0.3.3, item 8): on the four tabs, rows scrolled up showed through behind the clock and the status icons.
- * The design (`design/spec/v0.3.3/screens/06-home-scrolled`) keeps the status bar on `color/bg/canvas` and cuts the rows
- * off at its lower edge. [MainScaffold] draws a canvas strip the status bar's height over the page; the content keeps
- * the status bar as its top padding, so at rest nothing moves.
+ * The design (`design/spec/screens/02-everyday/149-home-scrolled`) keeps the status bar on `color/bg/canvas` and cuts
+ * the rows off at its lower edge. [MainScaffold] draws a canvas strip the status bar's height over the page; the
+ * content keeps the status bar as its top padding, so at rest nothing moves.
  *
  * Each case stands for a list scrolled up: a solid row from the very top of the screen. At mdpi one px is one dp.
  */

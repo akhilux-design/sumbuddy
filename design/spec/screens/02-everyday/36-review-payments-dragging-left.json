@@ -123,6 +123,8 @@
             "comp": "Top Bar Action",
             "variant": "State=Default",
             "props": {
+              "Icon": "Icon/chart / Style=Line",
+              "Show icon": false,
               "Label": "Add all"
             }
           }
@@ -320,7 +322,12 @@
                 "comp": "Swipe Card",
                 "variant": "Stamp=Ignore",
                 "props": {
+                  "Note": "Friday dinner",
+                  "Count it in": "Family",
+                  "Show split": true,
+                  "Show note": false,
                   "Category icon": "Icon/food / Style=3D",
+                  "Show count it in": false,
                   "Payee": "Swiggy",
                   "When": "Today, 9:12 pm",
                   "Category": "Food",
@@ -411,6 +418,14 @@
                   },
                   {
                     "n": "Label",
+                    "text": "Edit details",
+                    "style": "Button",
+                    "fill": [
+                      "color/text/brand"
+                    ]
+                  },
+                  {
+                    "n": "Label",
                     "text": "Split it instead",
                     "style": "Button",
                     "fill": [
@@ -434,8 +449,18 @@
                     "variant": "Style=3D"
                   },
                   {
+                    "n": "Edit button",
+                    "w": 142,
+                    "h": 49,
+                    "comp": "Button",
+                    "variant": "Style=Ghost, Size=Medium, State=Default",
+                    "props": {
+                      "Label": "Edit details"
+                    }
+                  },
+                  {
                     "n": "Split button",
-                    "w": 146,
+                    "w": 142,
                     "h": 49,
                     "comp": "Button",
                     "variant": "Style=Ghost, Size=Medium, State=Default",

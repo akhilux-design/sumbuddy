@@ -13,6 +13,8 @@ spending, left to ignore it. `Stamp=Add` and `Stamp=Ignore` are the dragging sta
 - `Category` (text, default "Food"), the suggested category
 - `Category icon` (instance swap, default `Icon/food`, Style=3D)
 - `Stamp`: None (default, resting), Add (dragged right), Ignore (dragged left)
+- Since 0.3.3: `Count it in` (text, default "Family"), `Note` (text, default "Friday dinner"), `Show count it in`
+  (on/off, default off), `Show note` (on/off, default off), `Show split` (on/off, default on). See "0.3.3" below.
 
 **Structure:** one column, 328 wide, hugging its height (413 to 414; 437 with a two-line payee), children centred. From
 the top:
@@ -29,7 +31,7 @@ the top:
    button that opens Choose category: a pill (radius 999), fill `color/bg/surface`, stroke `color/border/subtle` 1.5,
    padding 8 top/bottom, 8 left, 16 right, gap 8 (`space/8`), 51 high: the 3D category icon (32), the category name
    (`Body/M Strong`, `color/text/primary`) and "Change" (`Body/M Strong`, `color/text/brand`).
-7. `Split button`: Button Style=Ghost, Size=Medium, "Split it instead", hugging its width. Opens Add to expenses.
+7. `Actions` (since 0.3.3; before, the `Split button` alone): see "0.3.3" below.
 
 **Copy exactly**
 - Padding 20 on every side (`space/20`), gap 16 (`space/16`). Corner radius 24 (`radius/xl`).
@@ -59,3 +61,15 @@ tilted; the next card simply takes its place.
   the line) plays `haptic/threshold-out`. The stamp first fades in at 24 dp of drag (alpha 0 to 1 over 100 ms, no scale).
 - Once armed, the stamp rests at scale 1, so it looks exactly like `Stamp=Add` or `Stamp=Ignore`. There is no separate
   look to draw, so no variant was added. The pop is described on the Review swipe fling pattern card in `../motion.md`.
+
+## 0.3.3 (merged 28 Nov)
+The 0.3.3 card (`Swipe Card (0.3.3)` on the v0.3.3 page) was folded into this set: each Stamp variant has its anatomy.
+- `Details` gains two optional rows after Account, built like When and Account: "Count it in" (`Show count it in`, when
+  the payment will count in Family; value `Count it in`) and "Note" (`Show note`, when a note is set; one line, cut
+  with an ellipsis; value `Note`). With both rows the swipe hint under the stack is left out so the card keeps its size.
+- `Actions` (row, 285 wide): "Edit details" (Button Ghost Medium, 142, opens the Edit payment sheet), a 1 wide divider
+  and "Split it instead" (Button Ghost Medium, 142, opens Add to expenses).
+- `Show split` off (a Card bill payment, which is never split) hides "Split it instead" and the divider, so "Edit
+  details" fills the width.
+- The category chip still opens Choose category. Screens: `02-everyday/34` (Review payments) and `171` to `180`; `35`
+  to `37` and `127` show the same card while dragging, under the Add all sheet and with a UPI ID payee.

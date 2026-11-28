@@ -123,6 +123,8 @@
             "comp": "Top Bar Action",
             "variant": "State=Default",
             "props": {
+              "Icon": "Icon/chart / Style=Line",
+              "Show icon": false,
               "Label": ""
             }
           }
@@ -200,7 +202,7 @@
                   "color/brand/primary"
                 ],
                 "comp": "Avatar",
-                "variant": "Color=Green",
+                "variant": "Color=Green, Type=Initial",
                 "props": {
                   "Initial": "R"
                 },

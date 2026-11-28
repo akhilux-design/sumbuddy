@@ -3,7 +3,7 @@
   "group": "Group/02 Everyday",
   "index": 33,
   "darkId": "153:9913",
-  "lightId": "153:10093",
+  "lightId": "914:69898",
   "tree": {
     "t": "FRAME",
     "n": "Home (several waiting)",
@@ -138,7 +138,7 @@
                   "color/accent/purple"
                 ],
                 "comp": "Avatar",
-                "variant": "Color=Purple",
+                "variant": "Color=Purple, Type=Initial",
                 "props": {
                   "Initial": "A"
                 },
@@ -1005,6 +1005,96 @@
                 "h": 30,
                 "comp": "Icon/car",
                 "variant": "Style=3D"
+              }
+            ]
+          },
+          {
+            "t": "FRAME",
+            "n": "Month ring",
+            "x": 260,
+            "y": 82,
+            "w": 64,
+            "h": 64,
+            "size": [
+              "FIXED",
+              "FIXED"
+            ],
+            "abs": true,
+            "c": [
+              {
+                "t": "ELLIPSE",
+                "n": "Share 44%",
+                "x": 0,
+                "y": 0,
+                "w": 64,
+                "h": 64,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "fill": [
+                  "color/text/on-brand"
+                ]
+              },
+              {
+                "t": "ELLIPSE",
+                "n": "Share 23%",
+                "x": 0,
+                "y": 0,
+                "w": 64,
+                "h": 64,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "fill": [
+                  "color/text/on-brand"
+                ]
+              },
+              {
+                "t": "ELLIPSE",
+                "n": "Share 17%",
+                "x": 0,
+                "y": 0,
+                "w": 64,
+                "h": 64,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "fill": [
+                  "color/text/on-brand"
+                ]
+              },
+              {
+                "t": "ELLIPSE",
+                "n": "Share 10%",
+                "x": 0,
+                "y": 0,
+                "w": 64,
+                "h": 64,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "fill": [
+                  "color/text/on-brand"
+                ]
+              },
+              {
+                "t": "ELLIPSE",
+                "n": "Share 6%",
+                "x": 0,
+                "y": 0,
+                "w": 64,
+                "h": 64,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "fill": [
+                  "color/text/on-brand"
+                ]
               }
             ]
           }

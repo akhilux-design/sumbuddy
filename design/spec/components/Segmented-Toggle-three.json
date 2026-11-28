@@ -1,0 +1,637 @@
+{
+  "name": "Segmented Toggle (three)",
+  "id": "642:7377",
+  "properties": {
+    "First#642:0": {
+      "type": "TEXT",
+      "defaultValue": "Category"
+    },
+    "Second#642:4": {
+      "type": "TEXT",
+      "defaultValue": "People"
+    },
+    "Third#642:8": {
+      "type": "TEXT",
+      "defaultValue": "Time"
+    },
+    "Selected": {
+      "type": "VARIANT",
+      "defaultValue": "First",
+      "variantOptions": [
+        "First",
+        "Second",
+        "Third"
+      ]
+    }
+  },
+  "tree": {
+    "t": "COMPONENT_SET",
+    "n": "Segmented Toggle (three)",
+    "x": 0,
+    "y": 210,
+    "w": 378,
+    "h": 230,
+    "lay": "col",
+    "gap": 24,
+    "pad": [
+      24,
+      24,
+      24,
+      24
+    ],
+    "main": "MIN",
+    "cross": "MIN",
+    "size": [
+      "HUG",
+      "HUG"
+    ],
+    "r": 16,
+    "stroke": [
+      "color/border/subtle"
+    ],
+    "sw": 1,
+    "dash": [
+      6,
+      6
+    ],
+    "clip": true,
+    "c": [
+      {
+        "t": "COMPONENT",
+        "n": "Selected=First",
+        "x": 25,
+        "y": 25,
+        "w": 328,
+        "h": 44,
+        "lay": "row",
+        "gap": 0,
+        "pad": [
+          4,
+          4,
+          4,
+          4
+        ],
+        "main": "MIN",
+        "cross": "CENTER",
+        "size": [
+          "FIXED",
+          "HUG"
+        ],
+        "r": 999,
+        "fill": [
+          "color/bg/surface-raised"
+        ],
+        "stroke": [
+          "color/border/subtle"
+        ],
+        "sw": 1.5,
+        "c": [
+          {
+            "t": "FRAME",
+            "n": "Selected",
+            "x": 6,
+            "y": 6,
+            "w": 105.7,
+            "h": 33,
+            "lay": "col",
+            "gap": 0,
+            "pad": [
+              0,
+              0,
+              5,
+              0
+            ],
+            "main": "MIN",
+            "cross": "MIN",
+            "size": [
+              "FILL",
+              "HUG"
+            ],
+            "clip": true,
+            "c": [
+              {
+                "t": "FRAME",
+                "n": "Pill",
+                "x": 0,
+                "y": 0,
+                "w": 105.7,
+                "h": 28,
+                "lay": "row",
+                "gap": 0,
+                "pad": [
+                  4,
+                  12,
+                  4,
+                  12
+                ],
+                "main": "CENTER",
+                "cross": "CENTER",
+                "size": [
+                  "FILL",
+                  "HUG"
+                ],
+                "r": 999,
+                "fill": [
+                  "color/brand/primary"
+                ],
+                "fx": [
+                  "DROP_SHADOW(0,5,0,color/brand/edge)"
+                ],
+                "clip": true,
+                "c": [
+                  {
+                    "t": "TEXT",
+                    "n": "First label",
+                    "x": 21,
+                    "y": 4,
+                    "w": 63,
+                    "h": 20,
+                    "size": [
+                      "HUG",
+                      "HUG"
+                    ],
+                    "fill": [
+                      "color/text/on-brand"
+                    ],
+                    "text": "Category",
+                    "style": "Body/M Strong"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "t": "FRAME",
+            "n": "Segment",
+            "x": 111,
+            "y": 8,
+            "w": 105.7,
+            "h": 28,
+            "lay": "row",
+            "gap": 0,
+            "pad": [
+              4,
+              0,
+              4,
+              0
+            ],
+            "main": "CENTER",
+            "cross": "CENTER",
+            "size": [
+              "FILL",
+              "HUG"
+            ],
+            "r": 999,
+            "clip": true,
+            "c": [
+              {
+                "t": "TEXT",
+                "n": "Second label",
+                "x": 30,
+                "y": 4,
+                "w": 46,
+                "h": 20,
+                "size": [
+                  "HUG",
+                  "HUG"
+                ],
+                "fill": [
+                  "color/text/secondary"
+                ],
+                "text": "People",
+                "style": "Body/M Strong"
+              }
+            ]
+          },
+          {
+            "t": "FRAME",
+            "n": "Segment",
+            "x": 217,
+            "y": 8,
+            "w": 105.7,
+            "h": 28,
+            "lay": "row",
+            "gap": 0,
+            "pad": [
+              4,
+              0,
+              4,
+              0
+            ],
+            "main": "CENTER",
+            "cross": "CENTER",
+            "size": [
+              "FILL",
+              "HUG"
+            ],
+            "r": 999,
+            "clip": true,
+            "c": [
+              {
+                "t": "TEXT",
+                "n": "Third label",
+                "x": 36,
+                "y": 4,
+                "w": 34,
+                "h": 20,
+                "size": [
+                  "HUG",
+                  "HUG"
+                ],
+                "fill": [
+                  "color/text/secondary"
+                ],
+                "text": "Time",
+                "style": "Body/M Strong"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "t": "COMPONENT",
+        "n": "Selected=Second",
+        "x": 25,
+        "y": 93,
+        "w": 328,
+        "h": 44,
+        "lay": "row",
+        "gap": 0,
+        "pad": [
+          4,
+          4,
+          4,
+          4
+        ],
+        "main": "MIN",
+        "cross": "CENTER",
+        "size": [
+          "FIXED",
+          "HUG"
+        ],
+        "r": 999,
+        "fill": [
+          "color/bg/surface-raised"
+        ],
+        "stroke": [
+          "color/border/subtle"
+        ],
+        "sw": 1.5,
+        "c": [
+          {
+            "t": "FRAME",
+            "n": "Segment",
+            "x": 6,
+            "y": 8,
+            "w": 105.7,
+            "h": 28,
+            "lay": "row",
+            "gap": 0,
+            "pad": [
+              4,
+              0,
+              4,
+              0
+            ],
+            "main": "CENTER",
+            "cross": "CENTER",
+            "size": [
+              "FILL",
+              "HUG"
+            ],
+            "r": 999,
+            "clip": true,
+            "c": [
+              {
+                "t": "TEXT",
+                "n": "First label",
+                "x": 21,
+                "y": 4,
+                "w": 63,
+                "h": 20,
+                "size": [
+                  "HUG",
+                  "HUG"
+                ],
+                "fill": [
+                  "color/text/secondary"
+                ],
+                "text": "Category",
+                "style": "Body/M Strong"
+              }
+            ]
+          },
+          {
+            "t": "FRAME",
+            "n": "Selected",
+            "x": 111,
+            "y": 6,
+            "w": 105.7,
+            "h": 33,
+            "lay": "col",
+            "gap": 0,
+            "pad": [
+              0,
+              0,
+              5,
+              0
+            ],
+            "main": "MIN",
+            "cross": "MIN",
+            "size": [
+              "FILL",
+              "HUG"
+            ],
+            "clip": true,
+            "c": [
+              {
+                "t": "FRAME",
+                "n": "Pill",
+                "x": 0,
+                "y": 0,
+                "w": 105.7,
+                "h": 28,
+                "lay": "row",
+                "gap": 0,
+                "pad": [
+                  4,
+                  12,
+                  4,
+                  12
+                ],
+                "main": "CENTER",
+                "cross": "CENTER",
+                "size": [
+                  "FILL",
+                  "HUG"
+                ],
+                "r": 999,
+                "fill": [
+                  "color/brand/primary"
+                ],
+                "fx": [
+                  "DROP_SHADOW(0,5,0,color/brand/edge)"
+                ],
+                "clip": true,
+                "c": [
+                  {
+                    "t": "TEXT",
+                    "n": "Second label",
+                    "x": 30,
+                    "y": 4,
+                    "w": 46,
+                    "h": 20,
+                    "size": [
+                      "HUG",
+                      "HUG"
+                    ],
+                    "fill": [
+                      "color/text/on-brand"
+                    ],
+                    "text": "People",
+                    "style": "Body/M Strong"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "t": "FRAME",
+            "n": "Segment",
+            "x": 217,
+            "y": 8,
+            "w": 105.7,
+            "h": 28,
+            "lay": "row",
+            "gap": 0,
+            "pad": [
+              4,
+              0,
+              4,
+              0
+            ],
+            "main": "CENTER",
+            "cross": "CENTER",
+            "size": [
+              "FILL",
+              "HUG"
+            ],
+            "r": 999,
+            "clip": true,
+            "c": [
+              {
+                "t": "TEXT",
+                "n": "Third label",
+                "x": 36,
+                "y": 4,
+                "w": 34,
+                "h": 20,
+                "size": [
+                  "HUG",
+                  "HUG"
+                ],
+                "fill": [
+                  "color/text/secondary"
+                ],
+                "text": "Time",
+                "style": "Body/M Strong"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "t": "COMPONENT",
+        "n": "Selected=Third",
+        "x": 25,
+        "y": 161,
+        "w": 328,
+        "h": 44,
+        "lay": "row",
+        "gap": 0,
+        "pad": [
+          4,
+          4,
+          4,
+          4
+        ],
+        "main": "MIN",
+        "cross": "CENTER",
+        "size": [
+          "FIXED",
+          "HUG"
+        ],
+        "r": 999,
+        "fill": [
+          "color/bg/surface-raised"
+        ],
+        "stroke": [
+          "color/border/subtle"
+        ],
+        "sw": 1.5,
+        "c": [
+          {
+            "t": "FRAME",
+            "n": "Segment",
+            "x": 6,
+            "y": 8,
+            "w": 105.7,
+            "h": 28,
+            "lay": "row",
+            "gap": 0,
+            "pad": [
+              4,
+              0,
+              4,
+              0
+            ],
+            "main": "CENTER",
+            "cross": "CENTER",
+            "size": [
+              "FILL",
+              "HUG"
+            ],
+            "r": 999,
+            "clip": true,
+            "c": [
+              {
+                "t": "TEXT",
+                "n": "First label",
+                "x": 21,
+                "y": 4,
+                "w": 63,
+                "h": 20,
+                "size": [
+                  "HUG",
+                  "HUG"
+                ],
+                "fill": [
+                  "color/text/secondary"
+                ],
+                "text": "Category",
+                "style": "Body/M Strong"
+              }
+            ]
+          },
+          {
+            "t": "FRAME",
+            "n": "Segment",
+            "x": 111,
+            "y": 8,
+            "w": 105.7,
+            "h": 28,
+            "lay": "row",
+            "gap": 0,
+            "pad": [
+              4,
+              0,
+              4,
+              0
+            ],
+            "main": "CENTER",
+            "cross": "CENTER",
+            "size": [
+              "FILL",
+              "HUG"
+            ],
+            "r": 999,
+            "clip": true,
+            "c": [
+              {
+                "t": "TEXT",
+                "n": "Second label",
+                "x": 30,
+                "y": 4,
+                "w": 46,
+                "h": 20,
+                "size": [
+                  "HUG",
+                  "HUG"
+                ],
+                "fill": [
+                  "color/text/secondary"
+                ],
+                "text": "People",
+                "style": "Body/M Strong"
+              }
+            ]
+          },
+          {
+            "t": "FRAME",
+            "n": "Selected",
+            "x": 217,
+            "y": 6,
+            "w": 105.7,
+            "h": 33,
+            "lay": "col",
+            "gap": 0,
+            "pad": [
+              0,
+              0,
+              5,
+              0
+            ],
+            "main": "MIN",
+            "cross": "MIN",
+            "size": [
+              "FILL",
+              "HUG"
+            ],
+            "clip": true,
+            "c": [
+              {
+                "t": "FRAME",
+                "n": "Pill",
+                "x": 0,
+                "y": 0,
+                "w": 105.7,
+                "h": 28,
+                "lay": "row",
+                "gap": 0,
+                "pad": [
+                  4,
+                  12,
+                  4,
+                  12
+                ],
+                "main": "CENTER",
+                "cross": "CENTER",
+                "size": [
+                  "FILL",
+                  "HUG"
+                ],
+                "r": 999,
+                "fill": [
+                  "color/brand/primary"
+                ],
+                "fx": [
+                  "DROP_SHADOW(0,5,0,color/brand/edge)"
+                ],
+                "clip": true,
+                "c": [
+                  {
+                    "t": "TEXT",
+                    "n": "Third label",
+                    "x": 36,
+                    "y": 4,
+                    "w": 34,
+                    "h": 20,
+                    "size": [
+                      "HUG",
+                      "HUG"
+                    ],
+                    "fill": [
+                      "color/text/on-brand"
+                    ],
+                    "text": "Time",
+                    "style": "Body/M Strong"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

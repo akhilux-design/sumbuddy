@@ -52,8 +52,8 @@
     <string name="home_detected_add">Add</string>
     <string name="home_detected_split">Split</string>
     <string name="home_detected_ignore">Ignore</string>
-    <!-- In the card's place after Ignore, for a few seconds (design/spec/v0.3.3 70, 71). The line under it is the card's
-         "₹450 at Swiggy" (format_amount_at, _to or _for). -->
+    <!-- In the card's place after Ignore, for a few seconds (design/spec/screens/02-everyday 155, 156). The line under
+         it is the card's "₹450 at Swiggy" (format_amount_at, _to or _for). -->
     <string name="home_ignored_title">Payment ignored</string>
     <!-- Puts the payment back on Home, still waiting. -->
     <string name="home_ignored_undo">Undo</string>

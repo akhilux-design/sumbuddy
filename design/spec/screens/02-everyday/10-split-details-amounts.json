@@ -123,6 +123,8 @@
             "comp": "Top Bar Action",
             "variant": "State=Default",
             "props": {
+              "Icon": "Icon/chart / Style=Line",
+              "Show icon": false,
               "Label": ""
             }
           }
@@ -722,7 +724,7 @@
                     "w": 40,
                     "h": 40,
                     "comp": "Avatar",
-                    "variant": "Color=Purple",
+                    "variant": "Color=Purple, Type=Initial",
                     "props": {
                       "Initial": "A"
                     }
@@ -802,7 +804,7 @@
                     "w": 40,
                     "h": 40,
                     "comp": "Avatar",
-                    "variant": "Color=Green",
+                    "variant": "Color=Green, Type=Initial",
                     "props": {
                       "Initial": "R"
                     }
@@ -882,7 +884,7 @@
                     "w": 40,
                     "h": 40,
                     "comp": "Avatar",
-                    "variant": "Color=Pink",
+                    "variant": "Color=Pink, Type=Initial",
                     "props": {
                       "Initial": "P"
                     }

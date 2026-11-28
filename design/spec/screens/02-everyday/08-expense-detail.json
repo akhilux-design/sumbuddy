@@ -123,6 +123,8 @@
             "comp": "Top Bar Action",
             "variant": "State=Default",
             "props": {
+              "Icon": "Icon/chart / Style=Line",
+              "Show icon": false,
               "Label": "Edit"
             }
           }

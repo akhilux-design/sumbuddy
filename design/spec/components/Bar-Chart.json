@@ -1,0 +1,2335 @@
+{
+  "name": "Bar Chart",
+  "id": "642:7596",
+  "properties": {
+    "Buckets": {
+      "type": "VARIANT",
+      "defaultValue": "Days",
+      "variantOptions": [
+        "Days",
+        "Weeks",
+        "Months"
+      ]
+    }
+  },
+  "tree": {
+    "t": "COMPONENT_SET",
+    "n": "Bar Chart",
+    "x": 0,
+    "y": 36,
+    "w": 1034,
+    "h": 222,
+    "lay": "row",
+    "gap": 48,
+    "pad": [
+      24,
+      24,
+      24,
+      24
+    ],
+    "main": "MIN",
+    "cross": "MIN",
+    "size": [
+      "HUG",
+      "HUG"
+    ],
+    "r": 16,
+    "fill": [
+      "color/bg/surface"
+    ],
+    "stroke": [
+      "color/border/subtle"
+    ],
+    "sw": 1,
+    "dash": [
+      6,
+      6
+    ],
+    "clip": true,
+    "c": [
+      {
+        "t": "COMPONENT",
+        "n": "Buckets=Days",
+        "x": 25,
+        "y": 25,
+        "w": 296,
+        "h": 172,
+        "lay": "col",
+        "gap": 6,
+        "pad": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "main": "MIN",
+        "cross": "MIN",
+        "size": [
+          "FIXED",
+          "HUG"
+        ],
+        "c": [
+          {
+            "t": "FRAME",
+            "n": "Plot",
+            "x": 0,
+            "y": 0,
+            "w": 296,
+            "h": 148,
+            "size": [
+              "FIXED",
+              "FIXED"
+            ],
+            "c": [
+              {
+                "t": "RECTANGLE",
+                "n": "Track 1 Nov",
+                "x": 0,
+                "y": 38,
+                "w": 6,
+                "h": 110,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "r": 3,
+                "fill": [
+                  "color/bg/surface-raised"
+                ]
+              },
+              {
+                "t": "RECTANGLE",
+                "n": "Track 2 Nov",
+                "x": 10,
+                "y": 38,
+                "w": 6,
+                "h": 110,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "r": 3,
+                "fill": [
+                  "color/bg/surface-raised"
+                ]
+              },
+              {
+                "t": "RECTANGLE",
+                "n": "Track 3 Nov",
+                "x": 20,
+                "y": 38,
+                "w": 6,
+                "h": 110,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "r": 3,
+                "fill": [
+                  "color/bg/surface-raised"
+                ]
+              },
+              {
+                "t": "RECTANGLE",
+                "n": "Track 4 Nov",
+                "x": 30,
+                "y": 38,
+                "w": 6,
+                "h": 110,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "r": 3,
+                "fill": [
+                  "color/bg/surface-raised"
+                ]
+              },
+              {
+                "t": "RECTANGLE",
+                "n": "Track 5 Nov",
+                "x": 40,
+                "y": 38,
+                "w": 6,
+                "h": 110,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "r": 3,
+                "fill": [
+                  "color/bg/surface-raised"
+                ]
+              },
+              {
+                "t": "RECTANGLE",
+                "n": "Track 6 Nov",
+                "x": 50,
+                "y": 38,
+                "w": 6,
+                "h": 110,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "r": 3,
+                "fill": [
+                  "color/bg/surface-raised"
+                ]
+              },
+              {
+                "t": "RECTANGLE",
+                "n": "Track 7 Nov",
+                "x": 60,
+                "y": 38,
+                "w": 6,
+                "h": 110,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "r": 3,
+                "fill": [
+                  "color/bg/surface-raised"
+                ]
+              },
+              {
+                "t": "RECTANGLE",
+                "n": "Track 8 Nov",
+                "x": 70,
+                "y": 38,
+                "w": 6,
+                "h": 110,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "r": 3,
+                "fill": [
+                  "color/bg/surface-raised"
+                ]
+              },
+              {
+                "t": "RECTANGLE",
+                "n": "Track 9 Nov",
+                "x": 80,
+                "y": 38,
+                "w": 6,
+                "h": 110,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "r": 3,
+                "fill": [
+                  "color/bg/surface-raised"
+                ]
+              },
+              {
+                "t": "RECTANGLE",
+                "n": "Track 10 Nov",
+                "x": 90,
+                "y": 38,
+                "w": 6,
+                "h": 110,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "r": 3,
+                "fill": [
+                  "color/bg/surface-raised"
+                ]
+              },
+              {
+                "t": "RECTANGLE",
+                "n": "Track 11 Nov",
+                "x": 100,
+                "y": 38,
+                "w": 6,
+                "h": 110,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "r": 3,
+                "fill": [
+                  "color/bg/surface-raised"
+                ]
+              },
+              {
+                "t": "RECTANGLE",
+                "n": "Track 12 Nov",
+                "x": 110,
+                "y": 38,
+                "w": 6,
+                "h": 110,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "r": 3,
+                "fill": [
+                  "color/bg/surface-raised"
+                ]
+              },
+              {
+                "t": "RECTANGLE",
+                "n": "Track 13 Nov",
+                "x": 120,
+                "y": 38,
+                "w": 6,
+                "h": 110,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "r": 3,
+                "fill": [
+                  "color/bg/surface-raised"
+                ]
+              },
+              {
+                "t": "RECTANGLE",
+                "n": "Track 14 Nov",
+                "x": 130,
+                "y": 38,
+                "w": 6,
+                "h": 110,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "r": 3,
+                "fill": [
+                  "color/bg/surface-raised"
+                ]
+              },
+              {
+                "t": "RECTANGLE",
+                "n": "Track 15 Nov",
+                "x": 140,
+                "y": 38,
+                "w": 6,
+                "h": 110,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "r": 3,
+                "fill": [
+                  "color/bg/surface-raised"
+                ]
+              },
+              {
+                "t": "RECTANGLE",
+                "n": "Track 16 Nov",
+                "x": 150,
+                "y": 38,
+                "w": 6,
+                "h": 110,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "r": 3,
+                "fill": [
+                  "color/bg/surface-raised"
+                ]
+              },
+              {
+                "t": "RECTANGLE",
+                "n": "Track 17 Nov",
+                "x": 160,
+                "y": 38,
+                "w": 6,
+                "h": 110,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "r": 3,
+                "fill": [
+                  "color/bg/surface-raised"
+                ]
+              },
+              {
+                "t": "RECTANGLE",
+                "n": "Track 18 Nov",
+                "x": 170,
+                "y": 38,
+                "w": 6,
+                "h": 110,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "r": 3,
+                "fill": [
+                  "color/bg/surface-raised"
+                ]
+              },
+              {
+                "t": "RECTANGLE",
+                "n": "Track 19 Nov",
+                "x": 180,
+                "y": 38,
+                "w": 6,
+                "h": 110,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "r": 3,
+                "fill": [
+                  "color/bg/surface-raised"
+                ]
+              },
+              {
+                "t": "RECTANGLE",
+                "n": "Track 20 Nov",
+                "x": 190,
+                "y": 38,
+                "w": 6,
+                "h": 110,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "r": 3,
+                "fill": [
+                  "color/bg/surface-raised"
+                ]
+              },
+              {
+                "t": "RECTANGLE",
+                "n": "Track 21 Nov",
+                "x": 200,
+                "y": 38,
+                "w": 6,
+                "h": 110,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "r": 3,
+                "fill": [
+                  "color/bg/surface-raised"
+                ]
+              },
+              {
+                "t": "RECTANGLE",
+                "n": "Track 22 Nov",
+                "x": 210,
+                "y": 38,
+                "w": 6,
+                "h": 110,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "r": 3,
+                "fill": [
+                  "color/bg/surface-raised"
+                ]
+              },
+              {
+                "t": "RECTANGLE",
+                "n": "Track 23 Nov",
+                "x": 220,
+                "y": 38,
+                "w": 6,
+                "h": 110,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "r": 3,
+                "fill": [
+                  "color/bg/surface-raised"
+                ]
+              },
+              {
+                "t": "RECTANGLE",
+                "n": "Track 24 Nov",
+                "x": 230,
+                "y": 38,
+                "w": 6,
+                "h": 110,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "r": 3,
+                "fill": [
+                  "color/bg/surface-raised"
+                ]
+              },
+              {
+                "t": "RECTANGLE",
+                "n": "Track 25 Nov",
+                "x": 240,
+                "y": 38,
+                "w": 6,
+                "h": 110,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "r": 3,
+                "fill": [
+                  "color/bg/surface-raised"
+                ]
+              },
+              {
+                "t": "RECTANGLE",
+                "n": "Track 26 Nov",
+                "x": 250,
+                "y": 38,
+                "w": 6,
+                "h": 110,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "r": 3,
+                "fill": [
+                  "color/bg/surface-raised"
+                ]
+              },
+              {
+                "t": "RECTANGLE",
+                "n": "Track 27 Nov",
+                "x": 260,
+                "y": 38,
+                "w": 6,
+                "h": 110,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "r": 3,
+                "fill": [
+                  "color/bg/surface-raised"
+                ]
+              },
+              {
+                "t": "RECTANGLE",
+                "n": "Track 28 Nov",
+                "x": 270,
+                "y": 38,
+                "w": 6,
+                "h": 110,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "r": 3,
+                "fill": [
+                  "color/bg/surface-raised"
+                ]
+              },
+              {
+                "t": "RECTANGLE",
+                "n": "Track 29 Nov",
+                "x": 280,
+                "y": 38,
+                "w": 6,
+                "h": 110,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "r": 3,
+                "fill": [
+                  "color/bg/surface-raised"
+                ]
+              },
+              {
+                "t": "RECTANGLE",
+                "n": "Track 30 Nov",
+                "x": 290,
+                "y": 38,
+                "w": 6,
+                "h": 110,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "r": 3,
+                "fill": [
+                  "color/bg/surface-raised"
+                ]
+              },
+              {
+                "t": "RECTANGLE",
+                "n": "Bar 1 Nov ₹6240",
+                "x": 0,
+                "y": 38,
+                "w": 6,
+                "h": 110,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "r": 3,
+                "fill": [
+                  "color/brand/primary"
+                ]
+              },
+              {
+                "t": "RECTANGLE",
+                "n": "Bar 2 Nov ₹320",
+                "x": 10,
+                "y": 142,
+                "w": 6,
+                "h": 6,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "r": 3,
+                "fill": [
+                  "color/brand/primary"
+                ]
+              },
+              {
+                "t": "RECTANGLE",
+                "n": "Bar 4 Nov ₹180",
+                "x": 30,
+                "y": 142,
+                "w": 6,
+                "h": 6,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "r": 3,
+                "fill": [
+                  "color/brand/primary"
+                ]
+              },
+              {
+                "t": "RECTANGLE",
+                "n": "Bar 5 Nov ₹2150",
+                "x": 40,
+                "y": 110,
+                "w": 6,
+                "h": 38,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "r": 3,
+                "fill": [
+                  "color/brand/primary"
+                ]
+              },
+              {
+                "t": "RECTANGLE",
+                "n": "Bar 6 Nov ₹240",
+                "x": 50,
+                "y": 142,
+                "w": 6,
+                "h": 6,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "r": 3,
+                "fill": [
+                  "color/brand/primary"
+                ]
+              },
+              {
+                "t": "RECTANGLE",
+                "n": "Bar 7 Nov ₹460",
+                "x": 60,
+                "y": 140,
+                "w": 6,
+                "h": 8,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "r": 3,
+                "fill": [
+                  "color/brand/primary"
+                ]
+              },
+              {
+                "t": "RECTANGLE",
+                "n": "Bar 8 Nov ₹700",
+                "x": 70,
+                "y": 136,
+                "w": 6,
+                "h": 12,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "r": 3,
+                "fill": [
+                  "color/brand/primary"
+                ]
+              },
+              {
+                "t": "RECTANGLE",
+                "n": "Bar 9 Nov ₹150",
+                "x": 80,
+                "y": 142,
+                "w": 6,
+                "h": 6,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "r": 3,
+                "fill": [
+                  "color/brand/primary"
+                ]
+              },
+              {
+                "t": "RECTANGLE",
+                "n": "Bar 11 Nov ₹210",
+                "x": 100,
+                "y": 142,
+                "w": 6,
+                "h": 6,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "r": 3,
+                "fill": [
+                  "color/brand/primary"
+                ]
+              },
+              {
+                "t": "RECTANGLE",
+                "n": "Bar 12 Nov ₹330",
+                "x": 110,
+                "y": 142,
+                "w": 6,
+                "h": 6,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "r": 3,
+                "fill": [
+                  "color/brand/primary"
+                ]
+              },
+              {
+                "t": "RECTANGLE",
+                "n": "Bar 13 Nov ₹190",
+                "x": 120,
+                "y": 142,
+                "w": 6,
+                "h": 6,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "r": 3,
+                "fill": [
+                  "color/brand/primary"
+                ]
+              },
+              {
+                "t": "RECTANGLE",
+                "n": "Bar 14 Nov ₹640",
+                "x": 130,
+                "y": 137,
+                "w": 6,
+                "h": 11,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "r": 3,
+                "fill": [
+                  "color/brand/primary"
+                ]
+              },
+              {
+                "t": "RECTANGLE",
+                "n": "Bar 15 Nov ₹520",
+                "x": 140,
+                "y": 139,
+                "w": 6,
+                "h": 9,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "r": 3,
+                "fill": [
+                  "color/brand/primary"
+                ]
+              },
+              {
+                "t": "RECTANGLE",
+                "n": "Bar 16 Nov ₹120",
+                "x": 150,
+                "y": 142,
+                "w": 6,
+                "h": 6,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "r": 3,
+                "fill": [
+                  "color/brand/primary"
+                ]
+              },
+              {
+                "t": "RECTANGLE",
+                "n": "Bar 18 Nov ₹260",
+                "x": 170,
+                "y": 142,
+                "w": 6,
+                "h": 6,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "r": 3,
+                "fill": [
+                  "color/brand/primary"
+                ]
+              },
+              {
+                "t": "RECTANGLE",
+                "n": "Bar 19 Nov ₹310",
+                "x": 180,
+                "y": 142,
+                "w": 6,
+                "h": 6,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "r": 3,
+                "fill": [
+                  "color/brand/primary"
+                ]
+              },
+              {
+                "t": "RECTANGLE",
+                "n": "Bar 20 Nov ₹180",
+                "x": 190,
+                "y": 142,
+                "w": 6,
+                "h": 6,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "r": 3,
+                "fill": [
+                  "color/brand/primary"
+                ]
+              },
+              {
+                "t": "RECTANGLE",
+                "n": "Bar 21 Nov ₹720",
+                "x": 200,
+                "y": 135,
+                "w": 6,
+                "h": 13,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "r": 3,
+                "fill": [
+                  "color/brand/primary"
+                ]
+              },
+              {
+                "t": "RECTANGLE",
+                "n": "Bar 22 Nov ₹552",
+                "x": 210,
+                "y": 138,
+                "w": 6,
+                "h": 10,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "r": 3,
+                "fill": [
+                  "color/brand/primary"
+                ]
+              },
+              {
+                "t": "RECTANGLE",
+                "n": "Bar 23 Nov ₹160",
+                "x": 220,
+                "y": 142,
+                "w": 6,
+                "h": 6,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "r": 3,
+                "fill": [
+                  "color/brand/primary"
+                ]
+              },
+              {
+                "t": "RECTANGLE",
+                "n": "Bar 24 Nov ₹90",
+                "x": 230,
+                "y": 142,
+                "w": 6,
+                "h": 6,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "r": 3,
+                "fill": [
+                  "color/brand/primary"
+                ]
+              },
+              {
+                "t": "RECTANGLE",
+                "n": "Bar 25 Nov ₹230",
+                "x": 240,
+                "y": 142,
+                "w": 6,
+                "h": 6,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "r": 3,
+                "fill": [
+                  "color/brand/primary"
+                ]
+              },
+              {
+                "t": "RECTANGLE",
+                "n": "Bar 26 Nov ₹2640",
+                "x": 250,
+                "y": 101,
+                "w": 6,
+                "h": 47,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "r": 3,
+                "fill": [
+                  "color/brand/primary"
+                ]
+              },
+              {
+                "t": "RECTANGLE",
+                "n": "Bar 27 Nov ₹648",
+                "x": 260,
+                "y": 137,
+                "w": 6,
+                "h": 11,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "r": 3,
+                "fill": [
+                  "color/brand/primary"
+                ]
+              },
+              {
+                "t": "LINE",
+                "n": "Average line",
+                "x": 0,
+                "y": 136,
+                "w": 296,
+                "h": 0,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "stroke": [
+                  "color/text/primary"
+                ],
+                "sw": 1.5,
+                "dash": [
+                  4,
+                  4
+                ]
+              },
+              {
+                "t": "FRAME",
+                "n": "Chosen bar label",
+                "x": 0,
+                "y": 0,
+                "w": 116,
+                "h": 20,
+                "lay": "row",
+                "gap": 6,
+                "pad": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "main": "MIN",
+                "cross": "CENTER",
+                "size": [
+                  "HUG",
+                  "HUG"
+                ],
+                "clip": true,
+                "c": [
+                  {
+                    "t": "TEXT",
+                    "n": "Amount",
+                    "x": 0,
+                    "y": 0,
+                    "w": 48,
+                    "h": 20,
+                    "size": [
+                      "HUG",
+                      "HUG"
+                    ],
+                    "fill": [
+                      "color/text/primary"
+                    ],
+                    "text": "₹6,240",
+                    "style": "Body/M Strong"
+                  },
+                  {
+                    "t": "TEXT",
+                    "n": "When",
+                    "x": 54,
+                    "y": 1,
+                    "w": 62,
+                    "h": 18,
+                    "size": [
+                      "HUG",
+                      "HUG"
+                    ],
+                    "fill": [
+                      "color/text/secondary"
+                    ],
+                    "text": "Sun 1 Nov",
+                    "style": "Caption"
+                  }
+                ]
+              },
+              {
+                "t": "RECTANGLE",
+                "n": "Leader",
+                "x": 2,
+                "y": 23,
+                "w": 1.5,
+                "h": 12,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "r": 1,
+                "fill": [
+                  "color/border/strong"
+                ]
+              }
+            ]
+          },
+          {
+            "t": "FRAME",
+            "n": "Axis",
+            "x": 0,
+            "y": 154,
+            "w": 296,
+            "h": 18,
+            "size": [
+              "FIXED",
+              "FIXED"
+            ],
+            "c": [
+              {
+                "t": "TEXT",
+                "n": "Axis 1 Nov",
+                "x": 0,
+                "y": 0,
+                "w": 34,
+                "h": 18,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "fill": [
+                  "color/text/secondary"
+                ],
+                "text": "1 Nov",
+                "style": "Caption"
+              },
+              {
+                "t": "TEXT",
+                "n": "Axis 15 Nov",
+                "x": 122,
+                "y": 0,
+                "w": 43,
+                "h": 18,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "fill": [
+                  "color/text/secondary"
+                ],
+                "text": "15 Nov",
+                "style": "Caption"
+              },
+              {
+                "t": "TEXT",
+                "n": "Axis 30 Nov",
+                "x": 249,
+                "y": 0,
+                "w": 47,
+                "h": 18,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "fill": [
+                  "color/text/secondary"
+                ],
+                "text": "30 Nov",
+                "style": "Caption"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "t": "COMPONENT",
+        "n": "Buckets=Weeks",
+        "x": 369,
+        "y": 25,
+        "w": 296,
+        "h": 172,
+        "lay": "col",
+        "gap": 6,
+        "pad": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "main": "MIN",
+        "cross": "MIN",
+        "size": [
+          "FIXED",
+          "HUG"
+        ],
+        "c": [
+          {
+            "t": "FRAME",
+            "n": "Plot",
+            "x": 0,
+            "y": 0,
+            "w": 296,
+            "h": 148,
+            "size": [
+              "FIXED",
+              "FIXED"
+            ],
+            "c": [
+              {
+                "t": "RECTANGLE",
+                "n": "Track week of 1 Sep",
+                "x": 0,
+                "y": 38,
+                "w": 16,
+                "h": 110,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "r": 8,
+                "fill": [
+                  "color/bg/surface-raised"
+                ]
+              },
+              {
+                "t": "RECTANGLE",
+                "n": "Track week of 7 Sep",
+                "x": 23,
+                "y": 38,
+                "w": 16,
+                "h": 110,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "r": 8,
+                "fill": [
+                  "color/bg/surface-raised"
+                ]
+              },
+              {
+                "t": "RECTANGLE",
+                "n": "Track week of 14 Sep",
+                "x": 47,
+                "y": 38,
+                "w": 16,
+                "h": 110,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "r": 8,
+                "fill": [
+                  "color/bg/surface-raised"
+                ]
+              },
+              {
+                "t": "RECTANGLE",
+                "n": "Track week of 21 Sep",
+                "x": 70,
+                "y": 38,
+                "w": 16,
+                "h": 110,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "r": 8,
+                "fill": [
+                  "color/bg/surface-raised"
+                ]
+              },
+              {
+                "t": "RECTANGLE",
+                "n": "Track week of 28 Sep",
+                "x": 93,
+                "y": 38,
+                "w": 16,
+                "h": 110,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "r": 8,
+                "fill": [
+                  "color/bg/surface-raised"
+                ]
+              },
+              {
+                "t": "RECTANGLE",
+                "n": "Track week of 5 Oct",
+                "x": 117,
+                "y": 38,
+                "w": 16,
+                "h": 110,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "r": 8,
+                "fill": [
+                  "color/bg/surface-raised"
+                ]
+              },
+              {
+                "t": "RECTANGLE",
+                "n": "Track week of 12 Oct",
+                "x": 140,
+                "y": 38,
+                "w": 16,
+                "h": 110,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "r": 8,
+                "fill": [
+                  "color/bg/surface-raised"
+                ]
+              },
+              {
+                "t": "RECTANGLE",
+                "n": "Track week of 19 Oct",
+                "x": 163,
+                "y": 38,
+                "w": 16,
+                "h": 110,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "r": 8,
+                "fill": [
+                  "color/bg/surface-raised"
+                ]
+              },
+              {
+                "t": "RECTANGLE",
+                "n": "Track week of 26 Oct",
+                "x": 187,
+                "y": 38,
+                "w": 16,
+                "h": 110,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "r": 8,
+                "fill": [
+                  "color/bg/surface-raised"
+                ]
+              },
+              {
+                "t": "RECTANGLE",
+                "n": "Track week of 2 Nov",
+                "x": 210,
+                "y": 38,
+                "w": 16,
+                "h": 110,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "r": 8,
+                "fill": [
+                  "color/bg/surface-raised"
+                ]
+              },
+              {
+                "t": "RECTANGLE",
+                "n": "Track week of 9 Nov",
+                "x": 233,
+                "y": 38,
+                "w": 16,
+                "h": 110,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "r": 8,
+                "fill": [
+                  "color/bg/surface-raised"
+                ]
+              },
+              {
+                "t": "RECTANGLE",
+                "n": "Track week of 16 Nov",
+                "x": 257,
+                "y": 38,
+                "w": 16,
+                "h": 110,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "r": 8,
+                "fill": [
+                  "color/bg/surface-raised"
+                ]
+              },
+              {
+                "t": "RECTANGLE",
+                "n": "Track week of 23 Nov",
+                "x": 280,
+                "y": 38,
+                "w": 16,
+                "h": 110,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "r": 8,
+                "fill": [
+                  "color/bg/surface-raised"
+                ]
+              },
+              {
+                "t": "RECTANGLE",
+                "n": "Bar week of 1 Sep ₹7020",
+                "x": 0,
+                "y": 68,
+                "w": 16,
+                "h": 80,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "r": 8,
+                "fill": [
+                  "color/brand/primary"
+                ]
+              },
+              {
+                "t": "RECTANGLE",
+                "n": "Bar week of 7 Sep ₹2310",
+                "x": 23,
+                "y": 122,
+                "w": 16,
+                "h": 26,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "r": 8,
+                "fill": [
+                  "color/brand/primary"
+                ]
+              },
+              {
+                "t": "RECTANGLE",
+                "n": "Bar week of 14 Sep ₹2870",
+                "x": 47,
+                "y": 115,
+                "w": 16,
+                "h": 33,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "r": 8,
+                "fill": [
+                  "color/brand/primary"
+                ]
+              },
+              {
+                "t": "RECTANGLE",
+                "n": "Bar week of 21 Sep ₹2640",
+                "x": 70,
+                "y": 118,
+                "w": 16,
+                "h": 30,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "r": 8,
+                "fill": [
+                  "color/brand/primary"
+                ]
+              },
+              {
+                "t": "RECTANGLE",
+                "n": "Bar week of 28 Sep ₹8790",
+                "x": 93,
+                "y": 48,
+                "w": 16,
+                "h": 100,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "r": 8,
+                "fill": [
+                  "color/brand/primary"
+                ]
+              },
+              {
+                "t": "RECTANGLE",
+                "n": "Bar week of 5 Oct ₹3480",
+                "x": 117,
+                "y": 108,
+                "w": 16,
+                "h": 40,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "r": 8,
+                "fill": [
+                  "color/brand/primary"
+                ]
+              },
+              {
+                "t": "RECTANGLE",
+                "n": "Bar week of 12 Oct ₹2960",
+                "x": 140,
+                "y": 114,
+                "w": 16,
+                "h": 34,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "r": 8,
+                "fill": [
+                  "color/brand/primary"
+                ]
+              },
+              {
+                "t": "RECTANGLE",
+                "n": "Bar week of 19 Oct ₹4890",
+                "x": 163,
+                "y": 92,
+                "w": 16,
+                "h": 56,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "r": 8,
+                "fill": [
+                  "color/brand/primary"
+                ]
+              },
+              {
+                "t": "RECTANGLE",
+                "n": "Bar week of 26 Oct ₹9660",
+                "x": 187,
+                "y": 38,
+                "w": 16,
+                "h": 110,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "r": 8,
+                "fill": [
+                  "color/brand/primary"
+                ]
+              },
+              {
+                "t": "RECTANGLE",
+                "n": "Bar week of 2 Nov ₹4050",
+                "x": 210,
+                "y": 102,
+                "w": 16,
+                "h": 46,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "r": 8,
+                "fill": [
+                  "color/brand/primary"
+                ]
+              },
+              {
+                "t": "RECTANGLE",
+                "n": "Bar week of 9 Nov ₹2040",
+                "x": 233,
+                "y": 125,
+                "w": 16,
+                "h": 23,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "r": 8,
+                "fill": [
+                  "color/brand/primary"
+                ]
+              },
+              {
+                "t": "RECTANGLE",
+                "n": "Bar week of 16 Nov ₹2142",
+                "x": 257,
+                "y": 124,
+                "w": 16,
+                "h": 24,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "r": 8,
+                "fill": [
+                  "color/brand/primary"
+                ]
+              },
+              {
+                "t": "RECTANGLE",
+                "n": "Bar week of 23 Nov ₹3768",
+                "x": 280,
+                "y": 105,
+                "w": 16,
+                "h": 43,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "r": 8,
+                "fill": [
+                  "color/brand/primary"
+                ]
+              },
+              {
+                "t": "LINE",
+                "n": "Average line",
+                "x": 0,
+                "y": 97,
+                "w": 296,
+                "h": 0,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "stroke": [
+                  "color/text/primary"
+                ],
+                "sw": 1.5,
+                "dash": [
+                  4,
+                  4
+                ]
+              },
+              {
+                "t": "FRAME",
+                "n": "Chosen bar label",
+                "x": 117,
+                "y": 0,
+                "w": 155,
+                "h": 20,
+                "lay": "row",
+                "gap": 6,
+                "pad": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "main": "MIN",
+                "cross": "CENTER",
+                "size": [
+                  "HUG",
+                  "HUG"
+                ],
+                "clip": true,
+                "c": [
+                  {
+                    "t": "TEXT",
+                    "n": "Amount",
+                    "x": 0,
+                    "y": 0,
+                    "w": 49,
+                    "h": 20,
+                    "size": [
+                      "HUG",
+                      "HUG"
+                    ],
+                    "fill": [
+                      "color/text/primary"
+                    ],
+                    "text": "₹9,660",
+                    "style": "Body/M Strong"
+                  },
+                  {
+                    "t": "TEXT",
+                    "n": "When",
+                    "x": 55,
+                    "y": 1,
+                    "w": 100,
+                    "h": 18,
+                    "size": [
+                      "HUG",
+                      "HUG"
+                    ],
+                    "fill": [
+                      "color/text/secondary"
+                    ],
+                    "text": "26 Oct to 1 Nov",
+                    "style": "Caption"
+                  }
+                ]
+              },
+              {
+                "t": "RECTANGLE",
+                "n": "Leader",
+                "x": 194,
+                "y": 23,
+                "w": 1.5,
+                "h": 12,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "r": 1,
+                "fill": [
+                  "color/border/strong"
+                ]
+              }
+            ]
+          },
+          {
+            "t": "FRAME",
+            "n": "Axis",
+            "x": 0,
+            "y": 154,
+            "w": 296,
+            "h": 18,
+            "size": [
+              "FIXED",
+              "FIXED"
+            ],
+            "c": [
+              {
+                "t": "TEXT",
+                "n": "Axis 1 Sep",
+                "x": 0,
+                "y": 0,
+                "w": 34,
+                "h": 18,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "fill": [
+                  "color/text/secondary"
+                ],
+                "text": "1 Sep",
+                "style": "Caption"
+              },
+              {
+                "t": "TEXT",
+                "n": "Axis 12 Oct",
+                "x": 128,
+                "y": 0,
+                "w": 41,
+                "h": 18,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "fill": [
+                  "color/text/secondary"
+                ],
+                "text": "12 Oct",
+                "style": "Caption"
+              },
+              {
+                "t": "TEXT",
+                "n": "Axis 23 Nov",
+                "x": 250,
+                "y": 0,
+                "w": 46,
+                "h": 18,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "fill": [
+                  "color/text/secondary"
+                ],
+                "text": "23 Nov",
+                "style": "Caption"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "t": "COMPONENT",
+        "n": "Buckets=Months",
+        "x": 713,
+        "y": 25,
+        "w": 296,
+        "h": 172,
+        "lay": "col",
+        "gap": 6,
+        "pad": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "main": "MIN",
+        "cross": "MIN",
+        "size": [
+          "FIXED",
+          "HUG"
+        ],
+        "c": [
+          {
+            "t": "FRAME",
+            "n": "Plot",
+            "x": 0,
+            "y": 0,
+            "w": 296,
+            "h": 148,
+            "size": [
+              "FIXED",
+              "FIXED"
+            ],
+            "c": [
+              {
+                "t": "RECTANGLE",
+                "n": "Track Jan",
+                "x": 0,
+                "y": 38,
+                "w": 16,
+                "h": 110,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "r": 8,
+                "fill": [
+                  "color/bg/surface-raised"
+                ]
+              },
+              {
+                "t": "RECTANGLE",
+                "n": "Track Feb",
+                "x": 25,
+                "y": 38,
+                "w": 16,
+                "h": 110,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "r": 8,
+                "fill": [
+                  "color/bg/surface-raised"
+                ]
+              },
+              {
+                "t": "RECTANGLE",
+                "n": "Track Mar",
+                "x": 51,
+                "y": 38,
+                "w": 16,
+                "h": 110,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "r": 8,
+                "fill": [
+                  "color/bg/surface-raised"
+                ]
+              },
+              {
+                "t": "RECTANGLE",
+                "n": "Track Apr",
+                "x": 76,
+                "y": 38,
+                "w": 16,
+                "h": 110,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "r": 8,
+                "fill": [
+                  "color/bg/surface-raised"
+                ]
+              },
+              {
+                "t": "RECTANGLE",
+                "n": "Track May",
+                "x": 102,
+                "y": 38,
+                "w": 16,
+                "h": 110,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "r": 8,
+                "fill": [
+                  "color/bg/surface-raised"
+                ]
+              },
+              {
+                "t": "RECTANGLE",
+                "n": "Track Jun",
+                "x": 127,
+                "y": 38,
+                "w": 16,
+                "h": 110,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "r": 8,
+                "fill": [
+                  "color/bg/surface-raised"
+                ]
+              },
+              {
+                "t": "RECTANGLE",
+                "n": "Track Jul",
+                "x": 153,
+                "y": 38,
+                "w": 16,
+                "h": 110,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "r": 8,
+                "fill": [
+                  "color/bg/surface-raised"
+                ]
+              },
+              {
+                "t": "RECTANGLE",
+                "n": "Track Aug",
+                "x": 178,
+                "y": 38,
+                "w": 16,
+                "h": 110,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "r": 8,
+                "fill": [
+                  "color/bg/surface-raised"
+                ]
+              },
+              {
+                "t": "RECTANGLE",
+                "n": "Track Sep",
+                "x": 204,
+                "y": 38,
+                "w": 16,
+                "h": 110,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "r": 8,
+                "fill": [
+                  "color/bg/surface-raised"
+                ]
+              },
+              {
+                "t": "RECTANGLE",
+                "n": "Track Oct",
+                "x": 229,
+                "y": 38,
+                "w": 16,
+                "h": 110,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "r": 8,
+                "fill": [
+                  "color/bg/surface-raised"
+                ]
+              },
+              {
+                "t": "RECTANGLE",
+                "n": "Track Nov",
+                "x": 255,
+                "y": 38,
+                "w": 16,
+                "h": 110,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "r": 8,
+                "fill": [
+                  "color/bg/surface-raised"
+                ]
+              },
+              {
+                "t": "RECTANGLE",
+                "n": "Track Dec",
+                "x": 280,
+                "y": 38,
+                "w": 16,
+                "h": 110,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "r": 8,
+                "fill": [
+                  "color/bg/surface-raised"
+                ]
+              },
+              {
+                "t": "RECTANGLE",
+                "n": "Bar Aug ₹12460",
+                "x": 178,
+                "y": 85,
+                "w": 16,
+                "h": 63,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "r": 8,
+                "fill": [
+                  "color/brand/primary"
+                ]
+              },
+              {
+                "t": "RECTANGLE",
+                "n": "Bar Sep ₹16480",
+                "x": 204,
+                "y": 65,
+                "w": 16,
+                "h": 83,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "r": 8,
+                "fill": [
+                  "color/brand/primary"
+                ]
+              },
+              {
+                "t": "RECTANGLE",
+                "n": "Bar Oct ₹21900",
+                "x": 229,
+                "y": 38,
+                "w": 16,
+                "h": 110,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "r": 8,
+                "fill": [
+                  "color/brand/primary"
+                ]
+              },
+              {
+                "t": "RECTANGLE",
+                "n": "Bar Nov ₹18240",
+                "x": 255,
+                "y": 56,
+                "w": 16,
+                "h": 92,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "r": 8,
+                "fill": [
+                  "color/brand/primary"
+                ]
+              },
+              {
+                "t": "LINE",
+                "n": "Average line",
+                "x": 0,
+                "y": 61,
+                "w": 296,
+                "h": 0,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "stroke": [
+                  "color/text/primary"
+                ],
+                "sw": 1.5,
+                "dash": [
+                  4,
+                  4
+                ]
+              },
+              {
+                "t": "FRAME",
+                "n": "Chosen bar label",
+                "x": 179,
+                "y": 0,
+                "w": 116,
+                "h": 20,
+                "lay": "row",
+                "gap": 6,
+                "pad": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "main": "MIN",
+                "cross": "CENTER",
+                "size": [
+                  "HUG",
+                  "HUG"
+                ],
+                "clip": true,
+                "c": [
+                  {
+                    "t": "TEXT",
+                    "n": "Amount",
+                    "x": 0,
+                    "y": 0,
+                    "w": 54,
+                    "h": 20,
+                    "size": [
+                      "HUG",
+                      "HUG"
+                    ],
+                    "fill": [
+                      "color/text/primary"
+                    ],
+                    "text": "₹21,900",
+                    "style": "Body/M Strong"
+                  },
+                  {
+                    "t": "TEXT",
+                    "n": "When",
+                    "x": 60,
+                    "y": 1,
+                    "w": 56,
+                    "h": 18,
+                    "size": [
+                      "HUG",
+                      "HUG"
+                    ],
+                    "fill": [
+                      "color/text/secondary"
+                    ],
+                    "text": "October",
+                    "style": "Caption"
+                  }
+                ]
+              },
+              {
+                "t": "RECTANGLE",
+                "n": "Leader",
+                "x": 236,
+                "y": 23,
+                "w": 1.5,
+                "h": 12,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "r": 1,
+                "fill": [
+                  "color/border/strong"
+                ]
+              }
+            ]
+          },
+          {
+            "t": "FRAME",
+            "n": "Axis",
+            "x": 0,
+            "y": 154,
+            "w": 296,
+            "h": 18,
+            "size": [
+              "FIXED",
+              "FIXED"
+            ],
+            "c": [
+              {
+                "t": "TEXT",
+                "n": "Axis J",
+                "x": 4,
+                "y": 0,
+                "w": 8,
+                "h": 18,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "fill": [
+                  "color/text/secondary"
+                ],
+                "text": "J",
+                "style": "Caption"
+              },
+              {
+                "t": "TEXT",
+                "n": "Axis F",
+                "x": 29,
+                "y": 0,
+                "w": 8,
+                "h": 18,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "fill": [
+                  "color/text/secondary"
+                ],
+                "text": "F",
+                "style": "Caption"
+              },
+              {
+                "t": "TEXT",
+                "n": "Axis M",
+                "x": 53,
+                "y": 0,
+                "w": 12,
+                "h": 18,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "fill": [
+                  "color/text/secondary"
+                ],
+                "text": "M",
+                "style": "Caption"
+              },
+              {
+                "t": "TEXT",
+                "n": "Axis A",
+                "x": 79,
+                "y": 0,
+                "w": 10,
+                "h": 18,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "fill": [
+                  "color/text/secondary"
+                ],
+                "text": "A",
+                "style": "Caption"
+              },
+              {
+                "t": "TEXT",
+                "n": "Axis M",
+                "x": 104,
+                "y": 0,
+                "w": 12,
+                "h": 18,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "fill": [
+                  "color/text/secondary"
+                ],
+                "text": "M",
+                "style": "Caption"
+              },
+              {
+                "t": "TEXT",
+                "n": "Axis J",
+                "x": 131,
+                "y": 0,
+                "w": 8,
+                "h": 18,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "fill": [
+                  "color/text/secondary"
+                ],
+                "text": "J",
+                "style": "Caption"
+              },
+              {
+                "t": "TEXT",
+                "n": "Axis J",
+                "x": 157,
+                "y": 0,
+                "w": 8,
+                "h": 18,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "fill": [
+                  "color/text/secondary"
+                ],
+                "text": "J",
+                "style": "Caption"
+              },
+              {
+                "t": "TEXT",
+                "n": "Axis A",
+                "x": 181,
+                "y": 0,
+                "w": 10,
+                "h": 18,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "fill": [
+                  "color/text/secondary"
+                ],
+                "text": "A",
+                "style": "Caption"
+              },
+              {
+                "t": "TEXT",
+                "n": "Axis S",
+                "x": 207,
+                "y": 0,
+                "w": 9,
+                "h": 18,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "fill": [
+                  "color/text/secondary"
+                ],
+                "text": "S",
+                "style": "Caption"
+              },
+              {
+                "t": "TEXT",
+                "n": "Axis O",
+                "x": 232,
+                "y": 0,
+                "w": 11,
+                "h": 18,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "fill": [
+                  "color/text/secondary"
+                ],
+                "text": "O",
+                "style": "Caption"
+              },
+              {
+                "t": "TEXT",
+                "n": "Axis N",
+                "x": 258,
+                "y": 0,
+                "w": 10,
+                "h": 18,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "fill": [
+                  "color/text/secondary"
+                ],
+                "text": "N",
+                "style": "Caption"
+              },
+              {
+                "t": "TEXT",
+                "n": "Axis D",
+                "x": 283,
+                "y": 0,
+                "w": 10,
+                "h": 18,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "fill": [
+                  "color/text/secondary"
+                ],
+                "text": "D",
+                "style": "Caption"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

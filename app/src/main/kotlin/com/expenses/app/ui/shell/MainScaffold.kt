@@ -182,9 +182,10 @@ fun TabOverlay(modal: Boolean, content: @Composable () -> Unit) {
  * status bar, and the bottom navigation floating at the bottom, just above the system navigation bar.
  *
  * The content is drawn edge to edge, under the bottom navigation, so lists scroll underneath the dock as the design
- * shows. It does not show under the status bar (`design/spec/v0.3.3`, 02 Status bar): a strip of `color/bg/canvas` the
- * status bar's height (the phone's own inset, never a fixed height) lies over the page, so rows scrolled up are cut off
- * at its lower edge. It has no fade and no divider, and it stays whole while the page fades and grows in a tab change.
+ * shows. It does not show under the status bar (`design/spec/screens/02-everyday/149-home-scrolled`): a strip of
+ * `color/bg/canvas` the status bar's height (the phone's own inset, never a fixed height) lies over the page, so rows
+ * scrolled up are cut off at its lower edge. It has no fade and no divider, and it stays whole while the page fades
+ * and grows in a tab change.
  * The content receives the space it must keep clear as [PaddingValues]: the top is the status bar, the bottom is the
  * full height the bottom navigation covers (including the system navigation bar under it). Apply it as content padding
  * of a list, or as padding of a screen that does not scroll, so at rest nothing lies under the strip.

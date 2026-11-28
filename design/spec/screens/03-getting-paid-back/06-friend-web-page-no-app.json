@@ -208,7 +208,7 @@
                   "color/accent/purple"
                 ],
                 "comp": "Avatar",
-                "variant": "Color=Purple",
+                "variant": "Color=Purple, Type=Initial",
                 "props": {
                   "Initial": "A"
                 },

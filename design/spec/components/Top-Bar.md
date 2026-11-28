@@ -33,3 +33,8 @@ The header of a screen: a round back button on the left, the screen title, and a
   inside the element's own clip) and 1.4 (`state/pressed` is `color/text/primary` at 10%).
 - Motion: the overlay fades in over 50 ms, stays until 100 ms after the touch and fades out over 150 ms; a cancelled
   press fades out over 100 ms. No movement, no scale, no ripple and no haptic (Back never plays a haptic).
+
+## Action with an icon (added in 0.3.3)
+- The nested `Action` has `Show icon` and `Icon` (`Top-Bar-Action.md`). Off on every screen except Your month and
+  Family month, where the chart icon comes before "Statistics".
+- On Statistics the Action slot holds a `Scope Picker` instead (`Scope-Picker.md`).

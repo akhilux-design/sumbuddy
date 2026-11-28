@@ -1,0 +1,342 @@
+{
+  "name": "Scope Picker",
+  "id": "715:26955",
+  "properties": {
+    "Label#715:0": {
+      "type": "TEXT",
+      "defaultValue": "Me"
+    },
+    "Scope": {
+      "type": "VARIANT",
+      "defaultValue": "Me",
+      "variantOptions": [
+        "Me",
+        "Shared"
+      ]
+    }
+  },
+  "tree": {
+    "t": "COMPONENT_SET",
+    "n": "Scope Picker",
+    "x": 0,
+    "y": 418,
+    "w": 276,
+    "h": 90,
+    "lay": "row",
+    "gap": 24,
+    "pad": [
+      24,
+      24,
+      24,
+      24
+    ],
+    "main": "MIN",
+    "cross": "CENTER",
+    "size": [
+      "HUG",
+      "HUG"
+    ],
+    "r": 16,
+    "stroke": [
+      "color/border/subtle"
+    ],
+    "sw": 1,
+    "dash": [
+      10,
+      5
+    ],
+    "clip": true,
+    "c": [
+      {
+        "t": "COMPONENT",
+        "n": "Scope=Me",
+        "x": 25,
+        "y": 25,
+        "w": 101,
+        "h": 40,
+        "lay": "row",
+        "gap": 8,
+        "pad": [
+          8,
+          8,
+          8,
+          12
+        ],
+        "main": "MIN",
+        "cross": "CENTER",
+        "size": [
+          "HUG",
+          "HUG"
+        ],
+        "r": 999,
+        "fill": [
+          "color/bg/surface-raised"
+        ],
+        "stroke": [
+          "color/border/subtle"
+        ],
+        "sw": 1.5,
+        "clip": true,
+        "c": [
+          {
+            "t": "INSTANCE",
+            "n": "Icon",
+            "x": 12,
+            "y": 10,
+            "w": 20,
+            "h": 20,
+            "size": [
+              "FIXED",
+              "FIXED"
+            ],
+            "comp": "Icon/user",
+            "variant": "Style=Line",
+            "c": [
+              {
+                "t": "VECTOR",
+                "n": "Vector",
+                "x": 7,
+                "y": 3,
+                "w": 6.7,
+                "h": 6.7,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "stroke": [
+                  "color/text/primary"
+                ],
+                "sw": 2
+              },
+              {
+                "t": "VECTOR",
+                "n": "Vector",
+                "x": 3,
+                "y": 12,
+                "w": 13.3,
+                "h": 5.8,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "stroke": [
+                  "color/text/primary"
+                ],
+                "sw": 2
+              }
+            ]
+          },
+          {
+            "t": "TEXT",
+            "n": "Label",
+            "x": 40,
+            "y": 10,
+            "w": 21,
+            "h": 20,
+            "size": [
+              "HUG",
+              "HUG"
+            ],
+            "fill": [
+              "color/text/primary"
+            ],
+            "text": "Me",
+            "style": "Body/M Strong"
+          },
+          {
+            "t": "FRAME",
+            "n": "Chevron down",
+            "x": 69,
+            "y": 8,
+            "w": 24,
+            "h": 24,
+            "size": [
+              "FIXED",
+              "FIXED"
+            ],
+            "clip": true,
+            "c": [
+              {
+                "t": "VECTOR",
+                "n": "Vector",
+                "x": 6,
+                "y": 9,
+                "w": 12,
+                "h": 6,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "stroke": [
+                  "color/text/secondary"
+                ],
+                "sw": 2
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "t": "COMPONENT",
+        "n": "Scope=Shared",
+        "x": 150,
+        "y": 25,
+        "w": 101,
+        "h": 40,
+        "lay": "row",
+        "gap": 8,
+        "pad": [
+          8,
+          8,
+          8,
+          12
+        ],
+        "main": "MIN",
+        "cross": "CENTER",
+        "size": [
+          "HUG",
+          "HUG"
+        ],
+        "r": 999,
+        "fill": [
+          "color/bg/surface-raised"
+        ],
+        "stroke": [
+          "color/border/subtle"
+        ],
+        "sw": 1.5,
+        "clip": true,
+        "c": [
+          {
+            "t": "INSTANCE",
+            "n": "Icon",
+            "x": 12,
+            "y": 10,
+            "w": 20,
+            "h": 20,
+            "size": [
+              "FIXED",
+              "FIXED"
+            ],
+            "comp": "Icon/users",
+            "variant": "Style=Line",
+            "c": [
+              {
+                "t": "VECTOR",
+                "n": "Vector",
+                "x": 5,
+                "y": 4,
+                "w": 5.8,
+                "h": 5.8,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "stroke": [
+                  "color/text/primary"
+                ],
+                "sw": 2
+              },
+              {
+                "t": "VECTOR",
+                "n": "Vector",
+                "x": 2,
+                "y": 12,
+                "w": 10.8,
+                "h": 5,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "stroke": [
+                  "color/text/primary"
+                ],
+                "sw": 2
+              },
+              {
+                "t": "VECTOR",
+                "n": "Vector",
+                "x": 13,
+                "y": 4,
+                "w": 2.7,
+                "h": 5.3,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "stroke": [
+                  "color/text/primary"
+                ],
+                "sw": 2
+              },
+              {
+                "t": "VECTOR",
+                "n": "Vector",
+                "x": 15,
+                "y": 12,
+                "w": 2.9,
+                "h": 4.7,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "stroke": [
+                  "color/text/primary"
+                ],
+                "sw": 2
+              }
+            ]
+          },
+          {
+            "t": "TEXT",
+            "n": "Label",
+            "x": 40,
+            "y": 10,
+            "w": 21,
+            "h": 20,
+            "size": [
+              "HUG",
+              "HUG"
+            ],
+            "fill": [
+              "color/text/primary"
+            ],
+            "text": "Me",
+            "style": "Body/M Strong"
+          },
+          {
+            "t": "FRAME",
+            "n": "Chevron down",
+            "x": 69,
+            "y": 8,
+            "w": 24,
+            "h": 24,
+            "size": [
+              "FIXED",
+              "FIXED"
+            ],
+            "clip": true,
+            "c": [
+              {
+                "t": "VECTOR",
+                "n": "Vector",
+                "x": 6,
+                "y": 9,
+                "w": 12,
+                "h": 6,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "stroke": [
+                  "color/text/secondary"
+                ],
+                "sw": 2
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

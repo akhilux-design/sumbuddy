@@ -5,8 +5,8 @@
   "darkId": "523:5278",
   "lightId": "532:6184",
   "w": 360,
-  "h": 7793,
-  "note": "Website page (Figma page \"Website\", boards \"Website · Dark\" and \"Website · Light\"). Compact outline only: the built site (index.html, _layouts/policy.html, _includes/, assets/site/site.css) is the detailed reference, and \"screen\" blocks are copies of the app screens of that name. Sizes in CSS px.",
+  "h": 9401,
+  "note": "Website page (Figma page \"Website\", boards \"Website · Dark\" and \"Website · Light\"). Compact outline only: the built site (index.html, _layouts/policy.html, _includes/, assets/site/site.css) is the detailed reference, and \"screen\" blocks hold the site's pictures of the app (assets/site/screens/<name>-<theme>.webp, since 0.3.3). Sizes in CSS px.",
   "sections": [
     {
       "n": "Nav",
@@ -22,7 +22,7 @@
     {
       "n": "Header",
       "y": 82,
-      "h": 770,
+      "h": 890,
       "pad": [
         32,
         0,
@@ -32,8 +32,8 @@
     },
     {
       "n": "Policy",
-      "y": 852,
-      "h": 6508,
+      "y": 972,
+      "h": 7996,
       "pad": [
         16,
         0,
@@ -43,7 +43,7 @@
     },
     {
       "n": "Footer",
-      "y": 7360,
+      "y": 8968,
       "h": 433,
       "pad": [
         32,

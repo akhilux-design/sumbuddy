@@ -1,8 +1,7 @@
 # Icons
 
 57 icons from the Figma design system (Design System page, block "Icons"; `medical`, `sun`, `moon`, `download`,
-`pet`, `gift`, `fuel` and `school` are drawn on the page `v0.3.3` until 0.3.3 is merged into the Design System), each
-in two styles:
+`pet`, `gift`, `fuel` and `school` came with 0.3.3), each in two styles:
 
 | Style | SVG source | Android drawable | Size | Colour |
 |---|---|---|---|---|

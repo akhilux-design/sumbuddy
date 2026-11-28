@@ -20,11 +20,11 @@ import com.expenses.app.ui.screens.you.YouScreen
 import com.expenses.app.ui.shell.MainScaffold
 
 /**
- * The Google profile picture (design/spec/v0.3.3, group 07), with the debug build's made-up portrait standing in for
- * the picture, as the design's Avatar Photo does: "picture-you" (35-you-picture), "picture-home" (36-home-picture),
- * "picture-account" (37-account-picture) and "picture-home-family-month" (39-home-family-month-picture). 38
- * (you-no-picture) is "screen-you": no picture, the initial. Not drawn: "picture-split", the person's own rows in Split
- * with the picture.
+ * The Google profile picture (design/spec/screens), with the debug build's made-up portrait standing in for the
+ * picture, as the design's Avatar Type=Photo does: "picture-you" (04-you/23-you-picture), "picture-home"
+ * (02-everyday/148-home-picture), "picture-account" (04-you/32-account-picture) and "picture-home-family-month"
+ * (06-family/31-home-family-month-picture). 04-you/00-you is "screen-you": no picture, the initial. Not drawn:
+ * "picture-split", the person's own rows in Split with the picture.
  */
 val profilePictureScreenPreviews: List<PreviewEntry> = listOf(
     PreviewEntry(name = "picture-you", fullScreen = true) {

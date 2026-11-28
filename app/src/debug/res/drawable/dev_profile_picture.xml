@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Debug builds only: a made-up portrait standing in for a Google profile picture (v0.3.3, 07), drawn after the
-  illustration in the design's Avatar Photo (design/spec/v0.3.3/components/Avatar-Photo.json). Square, like Google's
+  Debug builds only: a made-up portrait standing in for a Google profile picture, drawn after the illustration in
+  the design's Avatar Type=Photo (design/spec/components/Avatar.json, Avatar.md). Square, like Google's
   pictures; the avatar crops it to a circle. Not a real person. Used by Dev sign-in's picture and by the previews.
 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"

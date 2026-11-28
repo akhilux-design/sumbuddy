@@ -17,6 +17,14 @@
         "Blue",
         "Orange"
       ]
+    },
+    "Type": {
+      "type": "VARIANT",
+      "defaultValue": "Initial",
+      "variantOptions": [
+        "Initial",
+        "Photo"
+      ]
     }
   },
   "tree": {
@@ -24,7 +32,7 @@
     "n": "Avatar",
     "x": 0,
     "y": 36,
-    "w": 410,
+    "w": 474,
     "h": 90,
     "lay": "row",
     "gap": 24,
@@ -53,7 +61,7 @@
     "c": [
       {
         "t": "COMPONENT",
-        "n": "Color=Green",
+        "n": "Color=Green, Type=Initial",
         "x": 25,
         "y": 25,
         "w": 40,
@@ -98,7 +106,7 @@
       },
       {
         "t": "COMPONENT",
-        "n": "Color=Yellow",
+        "n": "Color=Yellow, Type=Initial",
         "x": 89,
         "y": 25,
         "w": 40,
@@ -143,7 +151,7 @@
       },
       {
         "t": "COMPONENT",
-        "n": "Color=Pink",
+        "n": "Color=Pink, Type=Initial",
         "x": 153,
         "y": 25,
         "w": 40,
@@ -188,7 +196,7 @@
       },
       {
         "t": "COMPONENT",
-        "n": "Color=Purple",
+        "n": "Color=Purple, Type=Initial",
         "x": 217,
         "y": 25,
         "w": 40,
@@ -233,7 +241,7 @@
       },
       {
         "t": "COMPONENT",
-        "n": "Color=Blue",
+        "n": "Color=Blue, Type=Initial",
         "x": 281,
         "y": 25,
         "w": 40,
@@ -278,7 +286,7 @@
       },
       {
         "t": "COMPONENT",
-        "n": "Color=Orange",
+        "n": "Color=Orange, Type=Initial",
         "x": 345,
         "y": 25,
         "w": 40,
@@ -318,6 +326,291 @@
             ],
             "text": "R",
             "style": "Title"
+          }
+        ]
+      },
+      {
+        "t": "COMPONENT",
+        "n": "Color=Purple, Type=Photo",
+        "x": 409,
+        "y": 25,
+        "w": 40,
+        "h": 40,
+        "size": [
+          "FIXED",
+          "FIXED"
+        ],
+        "r": 999,
+        "fill": [
+          "color/accent/purple"
+        ],
+        "stroke": [
+          "color/border/subtle"
+        ],
+        "sw": 1.5,
+        "clip": true,
+        "c": [
+          {
+            "t": "FRAME",
+            "n": "Portrait (illustration, stands in for the Google picture)",
+            "x": 0,
+            "y": 0,
+            "w": 40,
+            "h": 40,
+            "size": [
+              "FIXED",
+              "FIXED"
+            ],
+            "clip": true,
+            "c": [
+              {
+                "t": "VECTOR",
+                "n": "Vector",
+                "x": 0,
+                "y": 0,
+                "w": 40,
+                "h": 40,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "fill": [
+                  "GRADIENT_LINEAR(#9AD8F2,#5FA9DC)"
+                ]
+              },
+              {
+                "t": "VECTOR",
+                "n": "Vector",
+                "x": 22,
+                "y": 0,
+                "w": 18,
+                "h": 18,
+                "op": 0.55,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "fill": [
+                  "#FFE6A8"
+                ]
+              },
+              {
+                "t": "VECTOR",
+                "n": "Vector",
+                "x": 3,
+                "y": 28,
+                "w": 34,
+                "h": 13,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "fill": [
+                  "GRADIENT_LINEAR(#2E9C7A,#1F7359)"
+                ]
+              },
+              {
+                "t": "VECTOR",
+                "n": "Vector",
+                "x": 16,
+                "y": 28,
+                "w": 8.8,
+                "h": 4.9,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "fill": [
+                  "#F4F6F8"
+                ]
+              },
+              {
+                "t": "VECTOR",
+                "n": "Vector",
+                "x": 17,
+                "y": 23,
+                "w": 6.8,
+                "h": 8.7,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "fill": [
+                  "#B67448"
+                ]
+              },
+              {
+                "t": "VECTOR",
+                "n": "Vector",
+                "x": 17,
+                "y": 23,
+                "w": 6.8,
+                "h": 3.7,
+                "op": 0.5,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "fill": [
+                  "#8F5330"
+                ]
+              },
+              {
+                "t": "VECTOR",
+                "n": "Vector",
+                "x": 11,
+                "y": 16,
+                "w": 3.4,
+                "h": 3.4,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "fill": [
+                  "#C4855A"
+                ]
+              },
+              {
+                "t": "VECTOR",
+                "n": "Vector",
+                "x": 26,
+                "y": 16,
+                "w": 3.4,
+                "h": 3.4,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "fill": [
+                  "#C4855A"
+                ]
+              },
+              {
+                "t": "VECTOR",
+                "n": "Vector",
+                "x": 13,
+                "y": 8,
+                "w": 14.4,
+                "h": 16.8,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "fill": [
+                  "GRADIENT_LINEAR(#D9A074,#C08052)"
+                ]
+              },
+              {
+                "t": "VECTOR",
+                "n": "Vector",
+                "x": 12,
+                "y": 6,
+                "w": 15.8,
+                "h": 10,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "fill": [
+                  "#2B1C16"
+                ]
+              },
+              {
+                "t": "VECTOR",
+                "n": "Vector",
+                "x": 15,
+                "y": 7,
+                "w": 5.4,
+                "h": 1.9,
+                "op": 0.35,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "stroke": [
+                  "#6B4A3A"
+                ],
+                "sw": 0.800000011920929
+              },
+              {
+                "t": "VECTOR",
+                "n": "Vector",
+                "x": 16,
+                "y": 16,
+                "w": 1.7,
+                "h": 1.9,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "fill": [
+                  "#2B1C16"
+                ]
+              },
+              {
+                "t": "VECTOR",
+                "n": "Vector",
+                "x": 22,
+                "y": 16,
+                "w": 1.7,
+                "h": 1.9,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "fill": [
+                  "#2B1C16"
+                ]
+              },
+              {
+                "t": "VECTOR",
+                "n": "Vector",
+                "x": 16,
+                "y": 15,
+                "w": 2.8,
+                "h": 0.4,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "stroke": [
+                  "#2B1C16"
+                ],
+                "sw": 0.699999988079071
+              },
+              {
+                "t": "VECTOR",
+                "n": "Vector",
+                "x": 22,
+                "y": 15,
+                "w": 2.8,
+                "h": 0.4,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "stroke": [
+                  "#2B1C16"
+                ],
+                "sw": 0.699999988079071
+              },
+              {
+                "t": "VECTOR",
+                "n": "Vector",
+                "x": 17,
+                "y": 21,
+                "w": 5.2,
+                "h": 1,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "stroke": [
+                  "#7A3E22"
+                ],
+                "sw": 0.8999999761581421
+              }
+            ]
           }
         ]
       }

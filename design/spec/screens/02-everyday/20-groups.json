@@ -319,7 +319,7 @@
                     "w": 40,
                     "h": 40,
                     "comp": "Avatar",
-                    "variant": "Color=Green",
+                    "variant": "Color=Green, Type=Initial",
                     "props": {
                       "Initial": "F"
                     }
@@ -399,7 +399,7 @@
                     "w": 40,
                     "h": 40,
                     "comp": "Avatar",
-                    "variant": "Color=Yellow",
+                    "variant": "Color=Yellow, Type=Initial",
                     "props": {
                       "Initial": "G"
                     }
@@ -479,7 +479,7 @@
                     "w": 40,
                     "h": 40,
                     "comp": "Avatar",
-                    "variant": "Color=Blue",
+                    "variant": "Color=Blue, Type=Initial",
                     "props": {
                       "Initial": "O"
                     }
@@ -603,7 +603,7 @@
                     "w": 40,
                     "h": 40,
                     "comp": "Avatar",
-                    "variant": "Color=Green",
+                    "variant": "Color=Green, Type=Initial",
                     "props": {
                       "Initial": "R"
                     }
@@ -683,7 +683,7 @@
                     "w": 40,
                     "h": 40,
                     "comp": "Avatar",
-                    "variant": "Color=Pink",
+                    "variant": "Color=Pink, Type=Initial",
                     "props": {
                       "Initial": "P"
                     }

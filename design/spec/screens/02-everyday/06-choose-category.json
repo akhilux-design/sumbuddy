@@ -2,8 +2,8 @@
   "name": "Choose category",
   "group": "Group/02 Everyday",
   "index": 6,
-  "darkId": "95:3420",
-  "lightId": "98:4753",
+  "darkId": "906:65806",
+  "lightId": "914:74138",
   "tree": {
     "t": "FRAME",
     "n": "Choose category",
@@ -123,6 +123,8 @@
             "comp": "Top Bar Action",
             "variant": "State=Default",
             "props": {
+              "Icon": "Icon/chart / Style=Line",
+              "Show icon": false,
               "Label": ""
             }
           }
@@ -157,7 +159,7 @@
             "x": 16,
             "y": 8,
             "w": 328,
-            "h": 524,
+            "h": 676,
             "lay": "col",
             "gap": 8,
             "pad": [
@@ -569,6 +571,128 @@
                 "comp": "Setting Row",
                 "variant": "State=Default",
                 "props": {
+                  "Icon": "Icon/medical / Style=3D",
+                  "Subtitle": "Pharmacy, doctor, tests",
+                  "Title": "Medical"
+                },
+                "texts": [
+                  {
+                    "n": "Title",
+                    "text": "Medical",
+                    "style": "Title",
+                    "fill": [
+                      "color/text/primary"
+                    ]
+                  },
+                  {
+                    "n": "Subtitle",
+                    "text": "Pharmacy, doctor, tests",
+                    "style": "Caption",
+                    "fill": [
+                      "color/text/secondary"
+                    ]
+                  }
+                ],
+                "nested": [
+                  {
+                    "n": "Icon",
+                    "w": 30,
+                    "h": 30,
+                    "comp": "Icon/medical",
+                    "variant": "Style=3D"
+                  }
+                ]
+              },
+              {
+                "t": "INSTANCE",
+                "n": "Setting Row",
+                "x": 0,
+                "y": 532,
+                "w": 328,
+                "h": 68,
+                "lay": "row",
+                "gap": 12,
+                "pad": [
+                  12,
+                  12,
+                  12,
+                  12
+                ],
+                "main": "MIN",
+                "cross": "CENTER",
+                "gapVar": "space/12",
+                "size": [
+                  "FILL",
+                  "HUG"
+                ],
+                "r": 16,
+                "fill": [
+                  "color/bg/surface"
+                ],
+                "comp": "Setting Row",
+                "variant": "State=Default",
+                "props": {
+                  "Icon": "Icon/card / Style=3D",
+                  "Subtitle": "Credit card payments, CRED",
+                  "Title": "Card bill"
+                },
+                "texts": [
+                  {
+                    "n": "Title",
+                    "text": "Card bill",
+                    "style": "Title",
+                    "fill": [
+                      "color/text/primary"
+                    ]
+                  },
+                  {
+                    "n": "Subtitle",
+                    "text": "Credit card payments, CRED",
+                    "style": "Caption",
+                    "fill": [
+                      "color/text/secondary"
+                    ]
+                  }
+                ],
+                "nested": [
+                  {
+                    "n": "Icon",
+                    "w": 30,
+                    "h": 30,
+                    "comp": "Icon/card",
+                    "variant": "Style=3D"
+                  }
+                ]
+              },
+              {
+                "t": "INSTANCE",
+                "n": "Setting Row",
+                "x": 0,
+                "y": 608,
+                "w": 328,
+                "h": 68,
+                "lay": "row",
+                "gap": 12,
+                "pad": [
+                  12,
+                  12,
+                  12,
+                  12
+                ],
+                "main": "MIN",
+                "cross": "CENTER",
+                "gapVar": "space/12",
+                "size": [
+                  "FILL",
+                  "HUG"
+                ],
+                "r": 16,
+                "fill": [
+                  "color/bg/surface"
+                ],
+                "comp": "Setting Row",
+                "variant": "State=Default",
+                "props": {
                   "Icon": "Icon/plus / Style=3D",
                   "Subtitle": "Anything else",
                   "Title": "Other"
@@ -615,6 +739,215 @@
                 "abs": true,
                 "comp": "Icon/check",
                 "variant": "Style=Line"
+              }
+            ]
+          },
+          {
+            "t": "TEXT",
+            "n": "Your own label",
+            "x": 16,
+            "y": 696,
+            "w": 82,
+            "h": 16,
+            "size": [
+              "HUG",
+              "HUG"
+            ],
+            "fill": [
+              "color/text/secondary"
+            ],
+            "text": "Your own",
+            "style": "Label",
+            "textCase": "UPPER"
+          },
+          {
+            "t": "FRAME",
+            "n": "Your own",
+            "x": 16,
+            "y": 724,
+            "w": 328,
+            "h": 220,
+            "lay": "col",
+            "gap": 8,
+            "pad": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "main": "MIN",
+            "cross": "MIN",
+            "size": [
+              "FILL",
+              "HUG"
+            ],
+            "c": [
+              {
+                "t": "INSTANCE",
+                "n": "Setting Row",
+                "x": 0,
+                "y": 0,
+                "w": 328,
+                "h": 68,
+                "lay": "row",
+                "gap": 12,
+                "pad": [
+                  12,
+                  12,
+                  12,
+                  12
+                ],
+                "main": "MIN",
+                "cross": "CENTER",
+                "gapVar": "space/12",
+                "size": [
+                  "FILL",
+                  "HUG"
+                ],
+                "r": 16,
+                "fill": [
+                  "color/bg/surface"
+                ],
+                "comp": "Setting Row",
+                "variant": "State=Default",
+                "props": {
+                  "Icon": "Icon/heart / Style=3D",
+                  "Subtitle": "",
+                  "Title": "Pets"
+                },
+                "texts": [
+                  {
+                    "n": "Title",
+                    "text": "Pets",
+                    "style": "Title",
+                    "fill": [
+                      "color/text/primary"
+                    ]
+                  }
+                ],
+                "nested": [
+                  {
+                    "n": "Icon",
+                    "w": 30,
+                    "h": 30,
+                    "comp": "Icon/heart",
+                    "variant": "Style=3D"
+                  }
+                ]
+              },
+              {
+                "t": "INSTANCE",
+                "n": "Setting Row",
+                "x": 0,
+                "y": 76,
+                "w": 328,
+                "h": 68,
+                "lay": "row",
+                "gap": 12,
+                "pad": [
+                  12,
+                  12,
+                  12,
+                  12
+                ],
+                "main": "MIN",
+                "cross": "CENTER",
+                "gapVar": "space/12",
+                "size": [
+                  "FILL",
+                  "HUG"
+                ],
+                "r": 16,
+                "fill": [
+                  "color/bg/surface"
+                ],
+                "comp": "Setting Row",
+                "variant": "State=Default",
+                "props": {
+                  "Icon": "Icon/target / Style=3D",
+                  "Subtitle": "",
+                  "Title": "Gym"
+                },
+                "texts": [
+                  {
+                    "n": "Title",
+                    "text": "Gym",
+                    "style": "Title",
+                    "fill": [
+                      "color/text/primary"
+                    ]
+                  }
+                ],
+                "nested": [
+                  {
+                    "n": "Icon",
+                    "w": 30,
+                    "h": 30,
+                    "comp": "Icon/target",
+                    "variant": "Style=3D"
+                  }
+                ]
+              },
+              {
+                "t": "INSTANCE",
+                "n": "New category row",
+                "x": 0,
+                "y": 152,
+                "w": 328,
+                "h": 68,
+                "lay": "row",
+                "gap": 12,
+                "pad": [
+                  12,
+                  12,
+                  12,
+                  12
+                ],
+                "main": "MIN",
+                "cross": "CENTER",
+                "gapVar": "space/12",
+                "size": [
+                  "FILL",
+                  "HUG"
+                ],
+                "r": 16,
+                "fill": [
+                  "color/bg/surface"
+                ],
+                "comp": "Setting Row",
+                "variant": "State=Default",
+                "props": {
+                  "Icon": "Icon/plus / Style=3D",
+                  "Subtitle": "Name it and pick an icon",
+                  "Title": "New category"
+                },
+                "texts": [
+                  {
+                    "n": "Title",
+                    "text": "New category",
+                    "style": "Title",
+                    "fill": [
+                      "color/text/primary"
+                    ]
+                  },
+                  {
+                    "n": "Subtitle",
+                    "text": "Name it and pick an icon",
+                    "style": "Caption",
+                    "fill": [
+                      "color/text/secondary"
+                    ]
+                  }
+                ],
+                "nested": [
+                  {
+                    "n": "Icon",
+                    "w": 30,
+                    "h": 30,
+                    "comp": "Icon/plus",
+                    "variant": "Style=3D"
+                  }
+                ]
               }
             ]
           }

@@ -115,7 +115,7 @@ enum class SwipeStamp {
 }
 
 /**
- * The Swipe Card (v0.3.3 design component "Swipe Card (0.3.3)", `design/spec/v0.3.3/components/Swipe-Card-0.3.3.json`):
+ * The Swipe Card (design component "Swipe Card", `design/spec/components/Swipe-Card.json` and `Swipe-Card.md`):
  * one waiting payment with its amount, payee, when, account, a "Count it in" row when it counts for Family and a
  * "Note" row when it has one, the category chip, and "Edit details" and "Split it instead" side by side ("Edit details"
  * alone for a card bill payment, which is never split). The stamp is

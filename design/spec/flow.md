@@ -3,9 +3,12 @@
 Android first  ·  Bank SMS read on the phone  ·  Monthly expenses first, splitting second  ·  Friends don't need the app  ·  Everything here is free
 
 > Text export of the Figma Flow page (frame 3:2). The wording of every card is unchanged.
-> Each step is written as: `KIND` **Title** - Description. `NEW` and `V3` are the badges shown on a card (see Legend).
+> Each step is written as: `KIND` **Title** - Description. `NEW`, `V3` and `0.3.3` are the badges shown on a card (see Legend).
 > Numbered steps are joined by arrows in Figma and happen in that order. Bulleted cards sit side by side without arrows.
 > A bulleted card after numbered steps sits at the end of the same row, without an arrow: an alternative to those steps.
+> Version 0.3.3 was merged in on 28 Nov 2026 from the frame "SumBuddy: app flow v0.3.3" (node 613:2, kept beside
+> this one as the record): lanes 02B, 02C, 09B and 09C are new, and cards with the `0.3.3` badge were added or
+> changed in 0.3.3.
 
 ## Legend
 
@@ -18,6 +21,7 @@ Android first  ·  Bank SMS read on the phone  ·  Monthly expenses first, split
 - Later version
 - `NEW` Added in v2
 - `V3` Changed in v3
+- `0.3.3` Added or changed in 0.3.3
 
 ## 01 Onboarding
 
@@ -123,7 +127,8 @@ A payment is read from SMS and the user decides what it is.
 - `SCREEN` `NEW` **Group notifications (bundled)** - Several show under one header: the app name and a count. Tapping one opens its group and removes only that one. Sound, no pop-up.
 - `SCREEN` `NEW` **Paid back notifications** - Balance cleared, directly or in several groups. You paid Rahul. 'Was this Rahul paying you back?' when unsure.
 - `SCREEN` `NEW` **Reminders and background** - 'Rahul reminded you'. On Android 11 and older, quiet notes while SMS are read or groups sync.
-- `SCREEN` `NEW` **Card bill reminder** - 3 days before a card bill is due. Remind friends shows when friends owe part of it. Nothing goes to friends by itself.
+- `SCREEN` `0.3.3` **Card bill reminder** - 3 days before a card bill is due. Remind friends shows when friends owe part of it. Nothing goes to friends by itself. Mark as paid closes the bill from the notification.
+- `SCREEN` `0.3.3` **App update** - SumBuddy 0.3.4 is ready; downloading; ready to install. Lane 09C.
 
 ### Branch: If Add
 
@@ -145,9 +150,37 @@ A payment is read from SMS and the user decides what it is.
 
 ### Branch: If Ignore
 
-1. `OUTCOME` `V3` **Ignored** - Not counted. Listed under Ignored in Activity. Count it again on Expense detail brings it back.
+1. `OUTCOME` `0.3.3` **Ignored** - Not counted. Listed under Ignored in Activity. Count it again on Expense detail brings it back. Home offers Undo for a few seconds.
 2. `SCREEN` `NEW` **Activity: Ignored** - The Ignored filter lists them with 'Ignored'.
 3. `SCREEN` `NEW` **Expense detail (ignored)** - Tag Not counted. Count it again brings it back.
+
+### Branch: Undo after Ignore
+
+1. `SCREEN` **Home** - A payment waits on Home with Add and Ignore.
+2. `DECISION` **Ignore?** - The person taps Ignore on the card.
+3. `SCREEN` `0.3.3` **Payment ignored** - A bar in the card's place: "Payment ignored", "₹450 at Swiggy", with Undo.
+4. `OUTCOME` `0.3.3` **Back where it was** - Undo puts the payment back on Home, still waiting.
+
+### Branch: If Undo is not tapped
+
+1. `OUTCOME` `0.3.3` **Stays ignored** - The bar goes after about 6 seconds. With TalkBack on there is no time limit.
+
+### Branch: If more payments wait
+
+1. `SCREEN` `0.3.3` **The next one takes its place** - The bar stays above the next card until it times out.
+2. `OUTCOME` `0.3.3` **Undo brings back the last one** - Ignore the next one too and the bar names it. Undo brings back only the last one ignored, as on Review payments.
+
+### Branch: On the Family side
+
+1. `SCREEN` `0.3.3` **In the payment card's place** - The Family side without a family: the bar sits under the Set up Family card, where the payment card was.
+
+### Branch: If nothing else is on Home
+
+1. `SCREEN` `0.3.3` **Above Fresh start** - No Latest and no card bills: the bar sits above the Fresh start card until it goes.
+
+### Branch: If the payee is a UPI ID
+
+1. `SCREEN` `0.3.3` **The second line wraps** - "₹1,250 to" over "rahul.verma88@okaxis", as the card's title wraps. The bar grows to fit.
 
 ### Branch: If the notification is not answered
 
@@ -163,13 +196,61 @@ A payment is read from SMS and the user decides what it is.
 
 ### Branch: If several are waiting
 
-1. `SCREEN` `NEW` **Review payments** - From Review all on Home. One payment at a time: swipe right to add, left to ignore, or tap Add or Ignore.
+1. `SCREEN` `0.3.3` **Review payments** - From Review all on Home. One payment at a time: swipe right to add, left to ignore, or tap Add or Ignore. Edit details opens the Edit payment sheet; Count it in and Note rows when set.
 2. `OUTCOME` `NEW` **All sorted** - How many were added and ignored, and the total. Undo brings back the last choice.
 
 ### Branch: To add them all at once
 
 1. `SCREEN` `NEW` **Add all** - From Review payments. Shows the total and a breakdown by category before adding.
 2. `OUTCOME` `NEW` **All added** - Each gets the category shown. Undo puts them all back to waiting.
+
+### Branch: To edit the details
+
+1. `SCREEN` `0.3.3` **Edit payment sheet** - Over the stack: Paid to, Category (chips and More), Count it in (Just me or Family, only with Family), Note, Do this every time. Amount, date and account are read-only.
+2. `DECISION` **Save or Cancel?** - Swiping is paused while the sheet is open.
+3. `OUTCOME` `0.3.3` **Card shows the new details** - Save does not add it. Swipe right to add, left to ignore, as before.
+
+### Branch: To change only the category
+
+1. `SCREEN` **Category chip** - Tap the chip on the card: one tap, as today.
+2. `SCREEN` **Choose category** - Pick one; back on the same card.
+
+### Branch: More, in the sheet
+
+1. `SCREEN` **Choose category** - The full list, with Medical, Card bill and the person's own.
+2. `OUTCOME` **Back in the sheet** - With the new category chosen.
+
+### Branch: If Do this every time is on
+
+1. `AUTOMATIC` **Rule saved on Save** - The switch says what it will do, for example "Swiggy is always Food · Family". Later payments wait with it.
+
+### Branch: If Cancel, or the sheet is swiped down
+
+1. `OUTCOME` **Nothing changes** - The card is as it was.
+
+### Branch: If the keyboard opens
+
+1. `SCREEN` `0.3.3` **Sheet above the keyboard** - The sheet sits on the keyboard and scrolls, so the field being typed in stays in view. Save and Cancel wait below until the keyboard closes.
+
+### Branch: If it was added elsewhere
+
+1. `AUTOMATIC` **Added from its notification** - While the sheet is open.
+2. `OUTCOME` `0.3.3` **Sheet closes** - The card leaves the stack; nothing is lost.
+
+### Branch: If it pays a card bill
+
+1. `SCREEN` `0.3.3` **Card bill payment** - Category Card bill. No "Split it instead": "Edit details" is the only button, across the card.
+2. `OUTCOME` `0.3.3` **Not counted** - Swipe to add or ignore, as before. All sorted ends with "Not counted: 1 pays a card bill." It can close its bill (lane 06).
+
+### Branch: To edit a card bill payment
+
+1. `SCREEN` `0.3.3` **Edit payment, Card bill** - No Count it in. Chips Card bill, Food and More on one line. Do this every time: "HDFC Millennia ••2217 is always Card bill".
+2. `OUTCOME` `0.3.3` **Never in Family** - The card shows no "Count it in · Family" row, even when a rule said Family.
+
+### Branch: When the last card is decided
+
+- `SCREEN` `0.3.3` **All sorted, with a card bill** - "₹450 is in your November expenses. Not counted: 1 pays a card bill." The amount leaves card bills out.
+- `SCREEN` `0.3.3` **All sorted, only card bills** - No amount: only "Not counted: 1 pays a card bill."
 
 ### Branch: If the message cannot be read confidently
 
@@ -207,13 +288,52 @@ A payment is read from SMS and the user decides what it is.
 
 ### Branch: To see the month
 
-1. `SCREEN` `NEW` **Month view** - Total, last month and spending by category.
-2. `SCREEN` `V3` **Change month** - Previous month and Next month buttons look back at earlier months.
-3. `SCREEN` `NEW` **Nothing added** - A month with no payments.
+1. `SCREEN` `0.3.3` **Month view** - Your month: the month card (Previous, the month and its hint, Next; SPENT, amount, count) and the green Statistics button (chart icon and word) in the top bar.
+2. `SCREEN` `0.3.3` **Change month** - Round Previous and Next in the month card, 48 dp, or a swipe on the card; flat rings at the newest and the first month.
+3. `SCREEN` `0.3.3` **Nothing added** - The month card stays; no Statistics button.
+
+### Branch: At the newest month
+
+1. `SCREEN` `0.3.3` **Next is a flat ring** - The current month says "This month". Next becomes a flat ring with a grey chevron, and screen readers hear it as not available.
+
+### Branch: At the first month with data
+
+1. `SCREEN` `0.3.3` **Previous is a flat ring** - The earlier of the first added expense and the tracking start. No endless empty months behind it.
+
+### Branch: If nothing was ever added
+
+1. `SCREEN` `0.3.3` **Nothing added at all** - A new person: this month is the only month, so Previous and Next are both flat rings. ₹0, "Nothing added yet" and the Nothing added card.
+
+### Branch: If it holds only card bills or money in
+
+1. `SCREEN` `0.3.3` **₹0 and 0 expenses** - The card says "0 expenses", not "Nothing added yet". The card bill payment and the money in are listed below it, marked Not counted and Not spending.
+
+### Branch: To see statistics
+
+1. `SCREEN` `0.3.3` **Statistics in the top bar** - One green button at the right of the top bar: a line chart icon and the word "Statistics", one 48 high touch target, read as "Statistics". Not a button under the month card. A month with nothing in it has none.
+2. `OUTCOME` `0.3.3` **Statistics** - Opens on this month and this scope (lane 02C).
+
+### Branch: What went away
+
+1. `AUTOMATIC` `0.3.3` **No last month figure** - Neither month screen shows last month's total. The website, README and store text are reworded to match.
+
+### Branch: Swipe between months
+
+1. `SCREEN` `0.3.3` **Swipe the month** - The page under the top bar follows the finger: the month card and its list. To the right for the month before, to the left for the next.
+2. `OUTCOME` `0.3.3` **Same as Previous and Next** - The month name and the list move to that month. No swipe past a flat ring: the newest month, or the first month with data.
+
+### Branch: Before the month beside is read
+
+1. `SCREEN` `0.3.3` **Empty page coming in** - Swiped just after opening, before the month beside is read: the page coming in is the empty canvas until its numbers arrive, a moment later.
+
+### Branch: Ideas, not drawn
+
+- `TO DECIDE` **Pin the month card** - It stays under the top bar while the list scrolls.
+- `TO DECIDE` **Tap a category row** - On Your month, it lists that category's expenses.
 
 ### Branch: If the category needs changing
 
-1. `SCREEN` `NEW` **Choose category** - Food, Groceries, Travel, Rent and bills, Shopping, Fun, Other.
+1. `SCREEN` `0.3.3` **Choose category** - Food, Groceries, Travel, Rent and bills, Shopping, Fun, Medical, Card bill, Other. Then YOUR OWN and New category (lane 02B).
 
 ### Branch: If there are no expenses yet
 
@@ -223,6 +343,38 @@ A payment is read from SMS and the user decides what it is.
 
 1. `SCREEN` `NEW` **Nothing here** - No payments match this filter yet.
 
+### Branch: Search in Activity
+
+1. `SCREEN` **Activity** - The Spent and From splits tiles, the chips and the list.
+2. `SCREEN` `0.3.3` **Search button** - Round, beside + Add, with the line search icon in a 48 target. Read as "Search payments".
+3. `SCREEN` `0.3.3` **Search field** - Takes the tiles' place, with the keyboard up. The chips stay and narrow the results.
+4. `AUTOMATIC` `0.3.3` **Matches as you type** - Payee, note, category or amount.
+5. `OUTCOME` `0.3.3` **3 expenses match · ₹750 in all** - Only the matches, with the total that counts for you.
+
+### Branch: Before anything is typed
+
+1. `SCREEN` `0.3.3` **Search just opened** - The field shows "Payee, note, category or amount" with the keyboard up. Every payment of the chip stays listed, with no count line.
+
+### Branch: By amount
+
+1. `OUTCOME` `0.3.3` **Whole payment or your share** - 450 finds a ₹450 split whose share is ₹150. ₹, commas and paise are ignored.
+
+### Branch: If one matches
+
+1. `OUTCOME` `0.3.3` **1 expense matches · ₹186 in all** - The words follow the count, and the total still says what it counts for you.
+
+### Branch: If the matches count for nothing
+
+1. `OUTCOME` `0.3.3` **2 expenses match** - Card bill payments, money in or the Ignored chip: the line has no total.
+
+### Branch: If nothing matches
+
+1. `SCREEN` `0.3.3` **No payments match** - The line names the chip: Nothing in All matches "Zomato". Clear search shows every payment again.
+
+### Branch: To leave search
+
+1. `OUTCOME` `0.3.3` **Tiles come back** - Back closes search and brings the tiles back.
+
 ### Branch: Rows in lists
 
 1. `SCREEN` `NEW` **More row kinds** - Money in, an untitled payment and an amount that could not be read.
@@ -230,6 +382,271 @@ A payment is read from SMS and the user decides what it is.
 ### Branch: Payee known only by its UPI ID
 
 1. `SCREEN` `NEW` **UPI ID as the name** - Kept whole and broken only after the @: Home, Review payments, Add to expenses, Expense added, Same split?, Split. Sorted., Money received.
+
+### Branch: When a list scrolls
+
+1. `SCREEN` **Home, Activity, Groups or You** - The person scrolls the list down.
+2. `AUTOMATIC` `0.3.3` **Canvas strip on top** - A strip the status bar's height, in the canvas colour, stays above the content. Rows are cut off under it. No fade, no divider.
+3. `OUTCOME` `0.3.3` **Clean top edge** - The status bar stays readable in both themes.
+
+### Branch: Screens with a top bar
+
+1. `OUTCOME` **Unchanged** - Pushed screens already start below the status bar; content is cut off under their top bar.
+
+### Branch: After a theme switch
+
+1. `AUTOMATIC` `0.3.3` **Bar icons follow the app** - Status and navigation bar icons switch with the app theme, not the phone's.
+
+### Branch: Taller status bars
+
+1. `AUTOMATIC` **Height from the phone** - The strip uses the real inset (cutouts 24 to 52 dp), never a fixed height.
+
+## 02B Categories
+
+Two new built-in categories, and categories of the person's own. Also: move a payee's older payments too, and four more icons.
+
+### Main path
+
+1. `SCREEN` `0.3.3` **Choose category** - …, Fun, Medical, Card bill, Other. Then YOUR OWN: the person's categories and a last row "New category": "Name it and pick an icon".
+2. `SCREEN` `0.3.3` **New category** - Name (hint "Pets, gym, school") and a grid of 3D icons, 5 a row. The chosen one has a ring and a check.
+3. `DECISION` **Save category** - Is the name filled in and new?
+4. `OUTCOME` `0.3.3` **Chosen for this payment** - Back where they were, with the new category picked. Their own categories list after the built-ins.
+
+### Branch: With none of their own yet
+
+- `SCREEN` `0.3.3` **Choose category** - The YOUR OWN label with only the New category row under it.
+- `SCREEN` `0.3.3` **Categories row on You** - "9 built in · none of your own" in the More card.
+
+### Branch: If the name is blank
+
+1. `SCREEN` `0.3.3` **Name needed** - The Name field says so in text. Nothing is saved.
+
+### Branch: If the name is taken
+
+1. `SCREEN` `0.3.3` **Name already used** - Same as a built-in or one of their own, ignoring case and spaces.
+
+### Branch: While the name is typed
+
+1. `SCREEN` `0.3.3` **Save on the keyboard** - With the keyboard up, Save category sits on top of it and the page scrolls under Save.
+
+### Branch: To manage them
+
+1. `SCREEN` `0.3.3` **You** - A "Categories" row in the More card.
+2. `SCREEN` `0.3.3` **Categories** - Their own first, each with Edit; then the built-in ones, not editable.
+3. `SCREEN` `0.3.3` **Edit category** - The same form, plus "Delete category".
+
+### Branch: One with no expenses
+
+1. `SCREEN` `0.3.3` **No expenses yet** - Categories says so under its name, where the others show a count. Edit still opens it.
+
+### Branch: To delete one
+
+1. `DECISION` `0.3.3` **Delete Pets?** - "12 expenses move to Other. This cannot be undone." "Delete category" or "Keep it".
+2. `OUTCOME` `0.3.3` **Moved to Other** - Nothing else is lost. "Do this every time" rules for it end.
+
+### Branch: To delete one with one or none
+
+- `DECISION` `0.3.3` **Delete Pets?** - "1 expense moves to Other." Then "This cannot be undone." on a line of its own.
+- `DECISION` `0.3.3` **Delete Gym?** - "No expenses are in it." Then "This cannot be undone."
+
+### Branch: Shared with others
+
+1. `AUTOMATIC` `0.3.3` **Others see Other** - Their own categories never leave the phone. Groups, Family and the friends' page show the built-in fallback, Other.
+
+### Branch: Their own category in use
+
+- `SCREEN` `0.3.3` **First chip** - Add to expenses and the Edit payment sheet put the chosen one first: Gym, Food, Groceries, More.
+- `SCREEN` `0.3.3` **Add expense** - Its category chips list their own after the built-in ones: …, Card bill, Other, Pets, Gym.
+- `SCREEN` `0.3.3` **Payment rows** - Home, Activity and Your month show its icon and "Pets · UPI".
+- `SCREEN` `0.3.3` **Add all** - Review payments' Add all sheet gives it a line of its own after the built-in ones.
+
+### Branch: The new built-ins
+
+1. `AUTOMATIC` `0.3.3` **Medical and Card bill guessed** - Pharmacy, hospital or 1mg: Medical. CRED or credit card: Card bill. Splitwise "Medical expenses" imports as Medical.
+2. `OUTCOME` `0.3.3` **Card bill not counted** - In spending; see lane 06.
+
+### Branch: Where Card bill is chosen
+
+- `SCREEN` `0.3.3` **Add to expenses** - No Count it in and no "Split it instead"; the button reads "Add". Chips Card bill, Food and More on one line.
+- `SCREEN` `0.3.3` **Expense detail, editing** - No "Count it in" while Card bill is chosen: a card bill payment never counts in Family. Chips Card bill, Food and More on one line.
+
+### Branch: A card bill payment waiting
+
+- `SCREEN` `0.3.3` **Payment detected on Home** - Add and Ignore only: no Split, and no "Last time you split" line.
+- `SCREEN` `0.3.3` **Payment notification** - Add and Ignore; no Split action.
+- `SCREEN` `0.3.3` **Split it** - Opened for a card bill payment: "Nothing to split here", with Go back. Split what the card bought instead.
+
+### Branch: Choosing for a split
+
+1. `SCREEN` `0.3.3` **No Card bill to choose** - Choose category opened for a split expense leaves Card bill out: a card bill is never split. Under YOUR OWN: "Only you see these. The others in this split see Other."
+
+### Branch: Change the others too
+
+1. `SCREEN` **Expense detail** - The person changes the category of a payment, here Other to Medical.
+2. `SCREEN` `0.3.3` **Change the others too?** - "5 older payments to Apollo Pharmacy are still in Other." Only their own payments to this payee count; splits a friend paid are left out.
+3. `DECISION` `0.3.3` **Move all 5, or only this one?** - "Move all 5 to Medical" or "Only this one".
+4. `OUTCOME` `0.3.3` **5 payments moved** - A bar at the top: "Now in Medical", with Undo that puts each one back in its own old category.
+
+### Branch: Only this one
+
+1. `OUTCOME` `0.3.3` **Nothing else changes** - Only this payment moves. No bar.
+
+### Branch: One older payment
+
+1. `SCREEN` `0.3.3` **Change the other one too?** - The words follow the count: "1 older payment to Apollo Pharmacy is in Shopping." and "Move it to Medical".
+
+### Branch: Older ones in several categories
+
+1. `SCREEN` `0.3.3` **In other categories** - "3 older payments to Apollo Pharmacy are in other categories." Move all 3 to Medical takes them all to the new one.
+
+### Branch: No older payments
+
+1. `OUTCOME` **No question** - Nothing else to move: the change is saved, as in 0.3.2.
+
+### Branch: More category icons
+
+1. `SCREEN` `0.3.3` **New category** - Four more icons end the grid: pet, gift, fuel and school, in Line and 3D like the rest. Pets has the paw.
+2. `OUTCOME` `0.3.3` **Shown on this phone** - Categories, Choose category, Your month, Statistics and Activity show the icon. Groups, Family and the friends' page still see Other.
+
+### Branch: Ideas, not drawn
+
+1. `TO DECIDE` **Your top three chips** - The quick chips become the person's most-used categories.
+
+## 02C Statistics
+
+Spending by category, people and time, for any range of dates, for Me, Family, a group or a friend. Also: export as CSV, and a month ring on Home.
+
+### Main path
+
+1. `SCREEN` `0.3.3` **Your month** - The Statistics button at the right of the top bar: a chart icon and the word.
+2. `SCREEN` `0.3.3` **Statistics** - Opens on the scope it came from, shown by the picker in the top bar ("Me"). One row of date chips: This month, Last month, Last 3 months, This year, Custom. Tiles Spent and A day.
+3. `DECISION` `0.3.3` **Category, People or Time?** - A segmented toggle above the tiles.
+4. `SCREEN` `0.3.3` **By category** - Rows biggest first: icon, name, amount, percent and a bar. The percentages add up to 100.
+5. `OUTCOME` `0.3.3` **Its expenses** - Tapping a row lists them.
+
+### Branch: One category, on Family or a group
+
+- `SCREEN` `0.3.3` **Family** - "Family · 1 to 27 Nov 2026". Rows as Family month draws them: "Food · Meera paid".
+- `SCREEN` `0.3.3` **A group** - "Flat 302 · 1 to 27 Nov 2026". Rows say who paid, "Food · Rahul paid", with the group's name.
+
+### Branch: To change whose
+
+1. `SCREEN` `0.3.3` **Scope picker** - At the right of the top bar: "Me", "Family", or the group's or friend's name cut with "…", and a chevron.
+2. `SCREEN` `0.3.3` **Show statistics for** - A bottom sheet: Me, Family when it is set up, then each group and friend. A tick on the chosen one.
+3. `OUTCOME` `0.3.3` **Statistics for them** - The picker shows the new name. The dates and the view stay; People follows the choice.
+
+### Branch: People, in Family
+
+1. `SCREEN` `0.3.3` **What each of you paid** - Avatar, name, amount, percent and a bar per person.
+
+### Branch: People, in a group
+
+1. `SCREEN` `0.3.3` **Each member's share** - "Paid ₹X" as the second line. Settlements are never counted.
+
+### Branch: People, for a friend
+
+1. `SCREEN` `0.3.3` **A friend's statistics** - The picker shows the users icon and "Rahul". "Group spent", then each share with "Paid ₹X".
+
+### Branch: People, in Me
+
+1. `SCREEN` `0.3.3` **By group and By account** - Replace People: where the money went and which account paid.
+
+### Branch: Time
+
+1. `SCREEN` `0.3.3` **Over time** - Bars by day up to 31 days, by week up to about 4 months, by month beyond. One bar is chosen and shows its amount and date (the tallest at first); a dashed line for the average. Then "Biggest expenses".
+
+### Branch: Time, another bar chosen
+
+1. `SCREEN` `0.3.3` **A bar chosen** - Tap or drag: that bar shows its amount and date, "₹2,640 · Thu 26 Nov", and the label moves to it.
+
+### Branch: Time, a year or more
+
+- `SCREEN` `0.3.3` **This year** - "Spent each month", one letter a month under the bars, and "Average ₹17,415 a month".
+- `SCREEN` `0.3.3` **More than a year** - Only the first, middle and last bars are named: Nov 25, May 26 and Nov 26.
+
+### Branch: Custom range
+
+1. `SCREEN` `0.3.3` **Choose dates** - A sheet with From and To (the phone's date picker) and "Show". If To is before From: "The last day is before the first day."
+2. `OUTCOME` `0.3.3` **Range shown** - Not remembered: next time it opens on the month again.
+
+### Branch: If nothing is in the range
+
+1. `SCREEN` `0.3.3` **Nothing in these dates** - An empty state with the chart icon. The toggle, the tiles and Export as CSV are left out.
+
+### Branch: Nothing in the range, for Me or Family
+
+- `SCREEN` `0.3.3` **Me** - "You have no expenses from 1 to 27 Nov 2026. Try other dates."
+- `SCREEN` `0.3.3` **Family** - "The family has no expenses from 1 to 27 Nov 2026. Try other dates."
+
+### Branch: If there is nobody to compare
+
+1. `SCREEN` `0.3.3` **Nobody to compare yet** - "Add a group or set up Family to compare people." By account still shows under it. No picker: Me is the only choice.
+
+### Branch: While the figures are read
+
+1. `SCREEN` `0.3.3` **Top bar and chips only** - Until the first read answers, nothing else is drawn under the date chips.
+
+### Branch: Other ways in
+
+- `SCREEN` `0.3.3` **Family month** - The same Statistics button in its top bar opens on Family.
+- `SCREEN` `0.3.3` **Group page** - A "Statistics" row opens on that group.
+- `SCREEN` `0.3.3` **Friend page** - A "Statistics" row, "Who spent what, and when", opens on that friend.
+
+### Branch: How A day is counted
+
+1. `AUTOMATIC` `0.3.3` **A day** - Spent divided by the days from the later of range start and tracking start to the earlier of range end and today.
+
+### Branch: Export as CSV
+
+1. `SCREEN` `0.3.3` **Export as CSV** - A secondary button at the end of each view: "42 expenses from 1 to 27 Nov 2026, as a file to save or share."
+2. `SCREEN` `0.3.3` **Export sheet** - The dates, whose expenses and one row per expense. Bank messages are never in the file.
+3. `DECISION` `0.3.3` **Share, or Save to Downloads?** - Share opens Android's share sheet. Saving asks for no permission.
+4. `OUTCOME` `0.3.3` **Saved to Downloads** - A bar where they tapped names the file, sumbuddy-2026-11.csv, with Open.
+
+### Branch: On Family or a group
+
+1. `SCREEN` `0.3.3` **Family export sheet** - Whose shows the users icon and the family's or group's name. Each row has the date, payee, category, amount and who paid; a group's adds your share.
+
+### Branch: If no app opens CSV files
+
+1. `OUTCOME` `0.3.3` **Saved, with no Open** - "Saved to Downloads" and sumbuddy-2026-11.csv. Open is left out when no app on the phone opens CSV files.
+
+### Branch: If it cannot save
+
+1. `SCREEN` `0.3.3` **Could not save** - "The phone's storage is full." No half-written file is kept. Try again saves again.
+
+### Branch: If it fails another way
+
+1. `SCREEN` `0.3.3` **Try again in a moment** - "Could not save" for any reason but full storage, with Try again.
+
+### Branch: If it cannot share
+
+1. `SCREEN` `0.3.3` **Could not share** - The file for the share sheet could not be written. The same bar with Try again; nothing is shared.
+
+### Branch: Month ring on Home
+
+1. `SCREEN` `0.3.3` **Month ring** - A small ring on the Home Spent card shows the month by category. One button, read as "Statistics for your month".
+2. `OUTCOME` `0.3.3` **Statistics** - Opens on this month, for Me.
+
+### Branch: While the ring is held
+
+1. `SCREEN` `0.3.3` **Ring held** - A flat pressed overlay on the 64 circle. The Spent card under it stays up: only the ring presses.
+
+### Branch: On the Family side
+
+1. `SCREEN` `0.3.3` **Family month ring** - The family's categories. Opens Statistics on Family, read as "Statistics for the family month".
+
+### Branch: Nothing spent yet
+
+1. `OUTCOME` `0.3.3` **No ring** - The card is as in 0.3.2. The ring comes with the first expense.
+
+### Branch: More than five categories
+
+1. `SCREEN` `0.3.3` **Five slices** - The four largest, then the rest together as the last slice, largest first from 12 o'clock.
+
+### Branch: One category
+
+1. `SCREEN` `0.3.3` **A whole ring** - One category this month: the ring is whole, with no gap, so no slice looks missing.
 
 ## 03 Split a payment
 
@@ -346,12 +763,12 @@ A couple or family pools expenses into one monthly total. Nobody owes anybody.
 ### Branch: On Home
 
 1. `SCREEN` `V3` **Me or Family switch** - Flips the main card between my month and the family's month.
-2. `SCREEN` `NEW` **Home (Family)** - The card shows this phone's Family total. Latest lists only Family expenses.
+2. `SCREEN` `0.3.3` **Home (Family)** - The card shows this phone's Family total. Latest lists only Family expenses. The month ring opens Statistics on Family.
 
 ### Branch: Family month
 
 - `SCREEN` `NEW` **Nothing yet** - A new month, or a new family, starts at ₹0.
-- `SCREEN` `NEW` **Family month list** - Tap the card on Home's Family side. Every family expense by day.
+- `SCREEN` `0.3.3` **Family month list** - Tap the card on Home's Family side: Family month, the same month card and Statistics button; Previous stops at the first family expense.
 - `SCREEN` `NEW` **Nothing in the list yet** - A month with no family expense shows the empty card under By person.
 - `SCREEN` `NEW` **One category** - Top categories shows one tile at half width.
 
@@ -639,10 +1056,85 @@ For people who pay for the group on their credit card.
 - `SCREEN` `NEW` **Nobody owes part**
 - `SCREEN` `NEW` **Signed out**
 - `SCREEN` `NEW` **Past due**
-- `SCREEN` `NEW` **Paid** - The card's payment SMS closes it.
+- `SCREEN` `0.3.3` **Paid** - Closed by the card's SMS, a Card bill payment or Mark as paid; the card says which.
 - `SCREEN` `NEW` **Reminder sent**
 - `SCREEN` `NEW` **No reminder sent**
 - `SCREEN` `NEW` **Offline**
+
+### Branch: To mark it paid
+
+1. `SCREEN` `0.3.3` **Card bill view** - Unpaid. "Mark as paid", a secondary button under "Remind everyone" (alone when nobody owes).
+2. `DECISION` `0.3.3` **Mark this bill as paid?** - A dialog: "Mark as paid" or "Not yet".
+3. `OUTCOME` `0.3.3` **Paid** - The card says "Bill paid on 18 Nov". A row "Marked as paid by you". "Not paid yet" under "Remind everyone". The bill leaves Home.
+
+### Branch: Paid from the bank
+
+1. `AUTOMATIC` `0.3.3` **Card bill payment** - A bank debit in the Card bill category (guessed from CRED or "credit card", or chosen). Waiting, added or ignored all count.
+2. `AUTOMATIC` `0.3.3` **Match to a bill** - Card digits in the SMS, else the only unpaid bill whose dates hold the payment, else an exact amount.
+3. `SCREEN` `0.3.3` **Bill marked as paid** - A message on Home under the greeting: "Bill marked as paid", "HDFC Millennia", with "Undo".
+4. `OUTCOME` `0.3.3` **Paid from a bank payment** - Card bill view says "Paid from HDFC Bank ••4521": a row with a chevron that opens the payment.
+
+### Branch: From the payment
+
+1. `SCREEN` `0.3.3` **Pays the HDFC Millennia bill** - Expense detail of a Card bill payment: under "Not counted: pays a card bill", a row with a chevron.
+2. `OUTCOME` **Card bill view** - Opens that bill, paid by this payment.
+
+### Branch: If no bill matches
+
+1. `OUTCOME` `0.3.3` **Not matched to a card bill** - The expense says so in text. Mark as paid is the fallback.
+
+### Branch: If it is a part payment
+
+1. `OUTCOME` **Bill stays open** - Payments must add up to the total. The minimum due never closes it.
+
+### Branch: If several payments paid it
+
+1. `SCREEN` `0.3.3` **One row per payment** - Part payments that add up to the total: a "Paid from" row for each, with its amount and date. Each opens its payment.
+
+### Branch: If the payment has no account
+
+1. `SCREEN` `0.3.3` **Paid by a Card bill payment** - A payment typed in by hand names no bank account. The row still opens it.
+
+### Branch: Paid from the card's SMS
+
+1. `AUTOMATIC` **Issuer payment SMS** - As today.
+2. `OUTCOME` **Paid** - "Paid on 18 Nov".
+
+### Branch: On an older bill
+
+1. `SCREEN` `0.3.3` **No Mark as paid** - Only the card's newest unpaid bill offers it. An older one says "Bill was due 21 Oct" and keeps Remind everyone.
+
+### Branch: If it was a mistake
+
+1. `SCREEN` `0.3.3` **Undo or Not paid yet** - "Undo" on Home's message after a payment closed the bill, or "Not paid yet" on the paid bill later.
+2. `OUTCOME` **Bill open again** - Back on Home with its reminders.
+
+### Branch: In the month
+
+1. `SCREEN` `0.3.3` **Card bill expense** - Listed with "Not counted: pays a card bill". Left out of month and category totals, Family and splitting.
+
+### Branch: Mark as paid on the reminder
+
+1. `SCREEN` `0.3.3` **Card bill reminder** - The notification "HDFC Millennia bill due in 3 days" gets a second action: Remind friends and Mark as paid.
+2. `OUTCOME` `0.3.3` **Marked as paid in place** - No app opens. It now says "HDFC Millennia bill marked as paid", with Undo and Remind friends. The bill's other reminders are cancelled.
+
+### Branch: Then, on that notification
+
+- `OUTCOME` `0.3.3` **Undo** - The bill is open again and the reminder comes back.
+- `SCREEN` **Tap it** - Opens Card bill view: paid, marked by you.
+
+### Branch: If nobody owes part of it
+
+1. `SCREEN` `0.3.3` **Mark as paid alone** - Nobody owes part of the bill, or nobody is signed in: "Pay ₹24,300 by 19 Nov." with Mark as paid and nothing else.
+2. `OUTCOME` `0.3.3` **No more reminders** - "HDFC Millennia bill marked as paid" and "No more reminders for this ₹24,300 bill.", with Undo alone.
+
+### Branch: Undo after the due date
+
+1. `SCREEN` `0.3.3` **Was due 19 Nov** - The reminder comes back as "HDFC Millennia bill was due 19 Nov", with Remind friends and Mark as paid. Only Undo shows it: none is posted late.
+
+### Branch: Ideas, not drawn
+
+1. `TO DECIDE` **Paid bill stays a while** - "HDFC Millennia bill · paid 18 Nov" on Home for a few days.
 
 ## 07 Free and Plus
 
@@ -656,6 +1148,7 @@ Everything designed so far is free. Plus will be a set of niche extras, still to
 - `FREE` `NEW` **Splitwise import** - So a whole group can switch.
 - `FREE` `NEW` **Card bill view** - Bill amount, due date and what friends owe of it.
 - `FREE` `NEW` **Automatic reminders** - Before a card due date.
+- `FREE` `0.3.3` **Statistics** - Spending by category, people and time for any dates. Export as CSV.
 
 ### (blank label)
 
@@ -696,11 +1189,11 @@ Account Aggregator, for iPhone and full statement history.
 
 ## 09 Account and data
 
-Name, sign out, and deleting everything.
+Name, picture, sign out, and deleting everything.
 
 ### Main path
 
-1. `SCREEN` `V3` **Account** - Name, optional phone number (not checked) and optional UPI ID. Signed in with Google. Opened from You.
+1. `SCREEN` `0.3.3` **Account** - Name, optional phone number (not checked) and optional UPI ID. Signed in with Google. Opened from You. Your Google picture, on this phone only.
 2. `DECISION` **Sign out or delete?** - Two separate choices.
 3. `OUTCOME` `NEW` **Signed out** - Groups stay. Expenses on this phone are kept.
 
@@ -717,6 +1210,189 @@ Name, sign out, and deleting everything.
 ### Branch: If the UPI ID is not valid
 
 1. `SCREEN` `NEW` **UPI ID not valid** - Says so under the field. Nothing is saved until it is fixed.
+
+### Branch: Your Google picture
+
+1. `SCREEN` **Sign in with Google** - From Groups, Split or You.
+2. `AUTOMATIC` `0.3.3` **Picture fetched** - The picture address comes with the sign-in. The photo is downloaded once and kept in a file cache.
+3. `OUTCOME` `0.3.3` **Their avatar is the photo** - You (56), Home greeting (40), Account, and the "You" rows in Family month and Split. A thin ring around it.
+
+### Branch: In Split it and Statistics
+
+- `SCREEN` `0.3.3` **Split it** - Their own "You" row shows the picture, also with Amounts, % or Shares. Rahul and Priya keep their initials.
+- `SCREEN` `0.3.3` **Statistics, People** - In Family, "Arjun (you)" shows the picture at 44, its ring grown to 1.65.
+
+### Branch: If the account has no picture
+
+1. `OUTCOME` **Initial, as today** - The first letter of their name.
+
+### Branch: If the picture cannot load
+
+1. `OUTCOME` `0.3.3` **Initial shows** - The same as no picture; nothing else changes.
+
+### Branch: If it arrives while a screen is open
+
+1. `AUTOMATIC` `0.3.3` **Picture fades in** - The initial fades out and the picture fades in, in 150 ms.
+
+### Branch: Signed in before 0.3.3
+
+1. `AUTOMATIC` `0.3.3` **After the next sign-in** - No prompt to sign in again just for the picture.
+
+### Branch: On sign-out
+
+1. `OUTCOME` `0.3.3` **Picture removed** - At once. Home shows the initial again.
+
+### Branch: For other people
+
+1. `OUTCOME` **They see the initial** - No picture address is stored on the server.
+
+## 09B Theme
+
+One round button on You opens the Theme sheet: Light, Dark or Match the phone. Match the phone is chosen after the update.
+
+### Main path
+
+1. `SCREEN` `0.3.3` **You** - A round theme button at the end of the profile row, outside the part that opens Account: the sun while Dark is on, the moon while Light is on.
+2. `SCREEN` `0.3.3` **Theme sheet** - A tap on the round button opens it over You, behind a scrim: Light, Dark and Match the phone, each with its 3D icon, and a tick on the chosen one.
+3. `DECISION` `0.3.3` **Light, Dark or Match the phone?** - A tap on a choice applies it at once, is remembered and closes the sheet.
+4. `OUTCOME` `0.3.3` **Choice applied** - Screens, dialogs and the bar icons switch at once. The button shows the sun while Dark is on, the moon while Light is on. The next launch keeps the choice.
+
+### Branch: While the button is held
+
+1. `SCREEN` `0.3.3` **Pressed** - A flat overlay in the text colour at 10% covers the circle while the finger is down.
+
+### Branch: On the next launch
+
+1. `AUTOMATIC` `0.3.3` **Launch screen in the chosen theme** - On Android 12 and later the launch screen follows the app's choice, not the phone's.
+
+### Branch: After the update
+
+1. `AUTOMATIC` `0.3.3` **Follows the phone** - After the update Match the phone is chosen, so nobody's look changes.
+
+### Branch: Match the phone
+
+1. `SCREEN` `0.3.3` **Match the phone ticked** - The Theme sheet after the update: the tick is on Match the phone, the third choice, with the 3D phone icon.
+2. `DECISION` `0.3.3` **Tap Match the phone** - After Light or Dark was chosen, a tap on it follows the phone again at once and closes the sheet.
+3. `OUTCOME` `0.3.3` **Matches the phone** - Phone in light: the app is light and the button shows the moon. A change on the phone now changes the app.
+
+### Branch: After Light or Dark is chosen
+
+1. `SCREEN` `0.3.3` **Light chosen** - The sheet opened again: the tick is on Light and You behind it is light, so the button shows the moon. Light holds when the phone changes.
+
+### Branch: Signed out
+
+1. `SCREEN` `0.3.3` **Dark chosen, signed out** - The tick is on Dark and You behind it is dark, so the button shows the sun. The sheet is the same with or without an account.
+
+### Branch: While a choice is held
+
+1. `SCREEN` `0.3.3` **Dark held** - A flat overlay in the text colour at 10% covers the Dark line while the finger is down; the tick stays on Match the phone. Lifting applies Dark.
+
+### Branch: No switch row
+
+1. `SCREEN` `0.3.3` **No THEME row on You** - You has no THEME section and no Match the phone switch row: Match the phone is a choice in the Theme sheet.
+
+### Branch: Signed out, or a long name
+
+1. `SCREEN` `0.3.3` **Button shown too** - Same place on You. A long name wraps to two lines; the button keeps its size.
+
+### Branch: A name longer than two lines
+
+1. `SCREEN` `0.3.3` **Name cut with …** - After two lines the name ends in "…". The button keeps its size and place.
+
+### Branch: With a screen reader
+
+1. `SCREEN` `0.3.3` **Read as Theme** - The button is read as "Theme" with the chosen choice: "Theme, Match the phone". In the sheet each choice is read, with "selected" on the ticked one.
+
+### Branch: In the middle of a task
+
+1. `OUTCOME` **Nothing is lost** - An open sheet, a form being filled in or a Review run survive the switch.
+
+## 09C App update
+
+A new version is announced and installed from inside the app. Also: what's new, after it.
+
+### Main path
+
+1. `AUTOMATIC` `0.3.3` **Daily check** - Once a day the app reads latest.json from the newest GitHub release. Nothing about the person is sent.
+2. `DECISION` `0.3.3` **Newer version?** - Compared by version code.
+3. `SCREEN` `0.3.3` **Notification** - "SumBuddy 0.3.4 is ready" / "Tap to see what's new and update." Once per version.
+4. `SCREEN` `0.3.3` **App update** - What's new in three lines, the size, and "Download and install".
+5. `AUTOMATIC` `0.3.3` **Downloading** - A bar with the percent in text, and Cancel. Only after the tap.
+6. `AUTOMATIC` `0.3.3` **File checked** - Against SHA256SUMS before it is installed.
+7. `DECISION` **Android's install dialog** - A system screen: Install or Cancel.
+8. `OUTCOME` `0.3.3` **Updated** - The app restarts on 0.3.4.
+
+### Branch: Long notes, or no size
+
+1. `SCREEN` `0.3.3` **No size, long notes** - Without a size the line reads "You have 0.3.3" alone. Notes run to 8 lines, each wrapping under its dot.
+
+### Branch: From You
+
+- `SCREEN` `0.3.3` **Update banner** - At the top of You: "Update available", "SumBuddy 0.3.4" and an "Update" button.
+- `SCREEN` `0.3.3` **App version row** - "0.3.3 · 0.3.4 is ready" or "0.3.3 · Up to date". Opens App update.
+
+### Branch: Before any check has answered
+
+- `SCREEN` `0.3.3` **Not checked yet** - App update: "SumBuddy 0.3.3", "Not checked yet" and the download icon. The switch's line says "On".
+- `SCREEN` `0.3.3` **App version row** - "0.3.3 · Not checked yet".
+
+### Branch: The first time
+
+1. `SCREEN` `0.3.3` **Allow updates** - "Allow SumBuddy to install updates" explains Android's setting. "Open settings".
+2. `SCREEN` **Install unknown apps** - Android's settings page (system).
+3. `OUTCOME` `0.3.3` **Back to install** - The update carries on.
+
+### Branch: If the app is in the background
+
+1. `SCREEN` `0.3.3` **Ready to install** - While it downloads, a notification shows the bar, the percent and "Cancel". Then "SumBuddy 0.3.4 is ready to install": tapping it shows Android's dialog.
+
+### Branch: If the download fails
+
+- `SCREEN` `0.3.3` **Could not download** - "Try again".
+- `SCREEN` `0.3.3` **You're offline** - "Connect to the internet, then try again." With "Try again".
+
+### Branch: If the file does not match
+
+1. `SCREEN` `0.3.3` **The download did not match** - It is deleted and nothing is installed. "Try again".
+
+### Branch: If Android refuses the install
+
+1. `SCREEN` `0.3.3` **Could not install** - A banner over the Ready card: "Nothing on your phone was changed." Try again installs again; or Not now.
+
+### Branch: If it is the newest
+
+1. `SCREEN` `0.3.3` **Up to date** - "0.3.3 · Up to date".
+
+### Branch: To check now
+
+1. `SCREEN` `0.3.3` **Check now** - A secondary button at the foot of App update, under the switch's notes.
+2. `SCREEN` `0.3.3` **Checking…** - The button reads "Checking…" and cannot be tapped until GitHub answers.
+3. `OUTCOME` `0.3.3` **Answer shown** - "Up to date" with "Checked today, 9:12 am", or the newer version to download.
+
+### Branch: If the check gets no answer
+
+- `SCREEN` `0.3.3` **You're offline** - A banner above the up-to-date card: "Connect to the internet, then try again." Check now stays.
+- `SCREEN` `0.3.3` **Could not check** - "GitHub did not answer. Try again later." Check now stays.
+
+### Branch: To turn it off
+
+1. `SCREEN` `0.3.3` **Check for updates** - A switch, on by default. Off by default when another store installed the app; Obtainium and Orion users get updates there.
+2. `OUTCOME` `0.3.3` **Not checking** - The App version row on You says "0.3.3 · Not checking for updates".
+
+### Branch: Debug builds
+
+1. `OUTCOME` `0.3.3` **Never offered** - No check and no download.
+
+### Branch: What's new
+
+1. `AUTOMATIC` `0.3.3` **First open after an update** - Not after a fresh install. The notes ship inside the app, so no network is needed.
+2. `SCREEN` `0.3.3` **Updated to 0.3.3** - A bar on Home above the Spent card: "See what's new", with See.
+3. `SCREEN` `0.3.3` **What's new in 0.3.3** - A sheet: Statistics, Light or dark, Card bills marked as paid, and "Got it".
+4. `OUTCOME` `0.3.3` **Gone for this version** - Got it, Back or a swipe down closes it. The bar does not come back.
+
+### Branch: If See is not tapped
+
+1. `OUTCOME` `0.3.3` **Shown once** - Until See is tapped or Home is opened again. There is no error state.
 
 ## 10 When things go wrong
 
@@ -749,7 +1425,7 @@ No connection, slow loading and failed loading.
 
 ### Branch: If a field is not right
 
-1. `SCREEN` `NEW` **Field errors** - 'That does not look right.' under the field: Add friend, Group settings (blank name), Import from Splitwise (blank group name), Set up Family (blank name), Your name, Account, Needs review, Expense detail edit. Add expense shows it under the amount.
+1. `SCREEN` `0.3.3` **Field errors** - 'That does not look right.' under the field: Add friend, Group settings (blank name), Import from Splitwise (blank group name), Set up Family (blank name), Your name, Account, Needs review, Expense detail edit, New category and Edit category (blank or taken name), Statistics Choose dates (wrong order). Add expense shows it under the amount.
 
 ## 11 Website (sumbuddy.akhilux.design)
 

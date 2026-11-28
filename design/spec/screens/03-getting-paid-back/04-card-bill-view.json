@@ -2,8 +2,8 @@
   "name": "Card bill view",
   "group": "Group/03 Getting paid back",
   "index": 4,
-  "darkId": "25:320",
-  "lightId": "80:1987",
+  "darkId": "906:79246",
+  "lightId": "913:57641",
   "tree": {
     "t": "FRAME",
     "n": "Card bill view",
@@ -123,6 +123,8 @@
             "comp": "Top Bar Action",
             "variant": "State=Default",
             "props": {
+              "Icon": "Icon/chart / Style=Line",
+              "Show icon": false,
               "Label": ""
             }
           }
@@ -134,7 +136,7 @@
         "x": 0,
         "y": 110,
         "w": 360,
-        "h": 585,
+        "h": 516,
         "lay": "col",
         "gap": 12,
         "pad": [
@@ -590,7 +592,7 @@
                     "w": 40,
                     "h": 40,
                     "comp": "Avatar",
-                    "variant": "Color=Green",
+                    "variant": "Color=Green, Type=Initial",
                     "props": {
                       "Initial": "R"
                     }
@@ -670,7 +672,7 @@
                     "w": 40,
                     "h": 40,
                     "comp": "Avatar",
-                    "variant": "Color=Pink",
+                    "variant": "Color=Pink, Type=Initial",
                     "props": {
                       "Initial": "P"
                     }
@@ -750,7 +752,7 @@
                     "w": 40,
                     "h": 40,
                     "comp": "Avatar",
-                    "variant": "Color=Blue",
+                    "variant": "Color=Blue, Type=Initial",
                     "props": {
                       "Initial": "K"
                     }
@@ -765,9 +767,9 @@
         "t": "FRAME",
         "n": "Footer",
         "x": 0,
-        "y": 695,
+        "y": 626,
         "w": 360,
-        "h": 81,
+        "h": 150,
         "lay": "col",
         "gap": 12,
         "pad": [
@@ -821,6 +823,43 @@
                 "style": "Button",
                 "fill": [
                   "color/text/on-brand"
+                ]
+              }
+            ]
+          },
+          {
+            "t": "INSTANCE",
+            "n": "Mark as paid",
+            "x": 16,
+            "y": 85,
+            "w": 328,
+            "h": 57,
+            "lay": "col",
+            "gap": 0,
+            "pad": [
+              0,
+              0,
+              5,
+              0
+            ],
+            "main": "MIN",
+            "cross": "MIN",
+            "size": [
+              "FILL",
+              "HUG"
+            ],
+            "comp": "Button",
+            "variant": "Style=Secondary, Size=Large, State=Default",
+            "props": {
+              "Label": "Mark as paid"
+            },
+            "texts": [
+              {
+                "n": "Label",
+                "text": "Mark as paid",
+                "style": "Button",
+                "fill": [
+                  "color/text/primary"
                 ]
               }
             ]

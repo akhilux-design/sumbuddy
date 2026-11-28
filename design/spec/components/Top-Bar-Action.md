@@ -31,3 +31,13 @@ Bar (`Top-Bar.md`), as the nested instance `Action`.
   opacity, which is what the plan defines it as. Screens always use `State=Default`: Pressed is drawn only here.
 - The 176 x 98 frame with the dashed `color/border/subtle` outline is only the Figma variant container (padding 38 top
   and bottom, 36 left and right, gap 48, so the overlay fits inside). Do not build it.
+
+## Show icon (added in 0.3.3, 28 Nov)
+- Two more properties: `Show icon` (on/off, default off) and `Icon` (instance swap, default `Icon/chart`, Style=Line).
+- With the icon on, the 20 line icon comes before the word, gap 8; icon and word are both `color/text/brand`. It is one
+  action with one touch area, which grows with the icon: the row plus 12 on the left and right, 48 high (117 x 48 for
+  the chart and "Statistics"). Pressed covers that whole pill.
+- Screen readers say only the `Label`; the icon is decorative.
+- Used for "Statistics" in the Your month and Family month top bars. Every other top bar keeps `Show icon` off, so the
+  trees of all screens list `Show icon: false` and `Icon` in the nested Action's `props`.
+- The row's gap is 8 in both states; with the icon off it has one child, so nothing moves.

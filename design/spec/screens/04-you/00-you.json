@@ -2,8 +2,8 @@
   "name": "You",
   "group": "Group/04 You",
   "index": 0,
-  "darkId": "38:900",
-  "lightId": "91:3232",
+  "darkId": "907:106696",
+  "lightId": "914:58188",
   "tree": {
     "t": "FRAME",
     "n": "You",
@@ -96,7 +96,7 @@
             "w": 328,
             "h": 56,
             "lay": "row",
-            "gap": 16,
+            "gap": 12,
             "pad": [
               0,
               0,
@@ -105,20 +105,145 @@
             ],
             "main": "MIN",
             "cross": "CENTER",
-            "gapVar": "space/16",
+            "gapVar": "space/12",
             "size": [
               "FILL",
               "HUG"
             ],
-            "clip": true,
             "c": [
               {
-                "t": "INSTANCE",
-                "n": "Avatar",
+                "t": "FRAME",
+                "n": "Identity",
                 "x": 0,
                 "y": 0,
-                "w": 56,
+                "w": 268,
                 "h": 56,
+                "lay": "row",
+                "gap": 16,
+                "pad": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "main": "MIN",
+                "cross": "CENTER",
+                "gapVar": "space/16",
+                "size": [
+                  "FILL",
+                  "HUG"
+                ],
+                "c": [
+                  {
+                    "t": "INSTANCE",
+                    "n": "Avatar",
+                    "x": 0,
+                    "y": 0,
+                    "w": 56,
+                    "h": 56,
+                    "lay": "row",
+                    "gap": 0,
+                    "pad": [
+                      0,
+                      0,
+                      0,
+                      0
+                    ],
+                    "main": "CENTER",
+                    "cross": "CENTER",
+                    "size": [
+                      "FIXED",
+                      "FIXED"
+                    ],
+                    "r": 1398.5999755859375,
+                    "fill": [
+                      "color/accent/purple"
+                    ],
+                    "comp": "Avatar",
+                    "variant": "Color=Purple, Type=Initial",
+                    "props": {
+                      "Initial": "A"
+                    },
+                    "texts": [
+                      {
+                        "n": "Initial",
+                        "text": "A",
+                        "font": "DM Sans SemiBold 22.399999618530273",
+                        "fill": [
+                          "color/text/on-brand"
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "t": "FRAME",
+                    "n": "Text",
+                    "x": 72,
+                    "y": 5,
+                    "w": 196,
+                    "h": 46,
+                    "lay": "col",
+                    "gap": 0,
+                    "pad": [
+                      0,
+                      0,
+                      0,
+                      0
+                    ],
+                    "main": "MIN",
+                    "cross": "MIN",
+                    "gapVar": "space/0",
+                    "size": [
+                      "FILL",
+                      "HUG"
+                    ],
+                    "clip": true,
+                    "c": [
+                      {
+                        "t": "TEXT",
+                        "n": "Arjun",
+                        "x": 0,
+                        "y": 0,
+                        "w": 63,
+                        "h": 28,
+                        "size": [
+                          "HUG",
+                          "HUG"
+                        ],
+                        "fill": [
+                          "color/text/primary"
+                        ],
+                        "text": "Arjun",
+                        "style": "Heading/L"
+                      },
+                      {
+                        "t": "TEXT",
+                        "n": "Account",
+                        "x": 0,
+                        "y": 28,
+                        "w": 143,
+                        "h": 18,
+                        "size": [
+                          "HUG",
+                          "HUG"
+                        ],
+                        "fill": [
+                          "color/text/secondary"
+                        ],
+                        "text": "Signed in with Google",
+                        "style": "Caption"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "t": "INSTANCE",
+                "n": "Theme Button",
+                "x": 280,
+                "y": 4,
+                "w": 48,
+                "h": 48,
                 "lay": "row",
                 "gap": 0,
                 "pad": [
@@ -133,83 +258,15 @@
                   "FIXED",
                   "FIXED"
                 ],
-                "r": 1398.5999755859375,
-                "fill": [
-                  "color/accent/purple"
-                ],
-                "comp": "Avatar",
-                "variant": "Color=Purple",
-                "props": {
-                  "Initial": "A"
-                },
-                "texts": [
+                "comp": "Theme Button",
+                "variant": "Showing=Dark, State=Default",
+                "nested": [
                   {
-                    "n": "Initial",
-                    "text": "A",
-                    "font": "DM Sans SemiBold 22.399999618530273",
-                    "fill": [
-                      "color/text/on-brand"
-                    ]
-                  }
-                ]
-              },
-              {
-                "t": "FRAME",
-                "n": "Text",
-                "x": 72,
-                "y": 5,
-                "w": 256,
-                "h": 46,
-                "lay": "col",
-                "gap": 0,
-                "pad": [
-                  0,
-                  0,
-                  0,
-                  0
-                ],
-                "main": "MIN",
-                "cross": "MIN",
-                "gapVar": "space/0",
-                "size": [
-                  "FILL",
-                  "HUG"
-                ],
-                "clip": true,
-                "c": [
-                  {
-                    "t": "TEXT",
-                    "n": "Arjun",
-                    "x": 0,
-                    "y": 0,
-                    "w": 63,
-                    "h": 28,
-                    "size": [
-                      "HUG",
-                      "HUG"
-                    ],
-                    "fill": [
-                      "color/text/primary"
-                    ],
-                    "text": "Arjun",
-                    "style": "Heading/L"
-                  },
-                  {
-                    "t": "TEXT",
-                    "n": "Account",
-                    "x": 0,
-                    "y": 28,
-                    "w": 143,
-                    "h": 18,
-                    "size": [
-                      "HUG",
-                      "HUG"
-                    ],
-                    "fill": [
-                      "color/text/secondary"
-                    ],
-                    "text": "Signed in with Google",
-                    "style": "Caption"
+                    "n": "Icon",
+                    "w": 20,
+                    "h": 20,
+                    "comp": "Icon/sun",
+                    "variant": "Style=Line"
                   }
                 ]
               }
@@ -773,7 +830,7 @@
             "x": 16,
             "y": 652,
             "w": 328,
-            "h": 124,
+            "h": 180,
             "lay": "col",
             "gap": 12,
             "pad": [
@@ -797,9 +854,66 @@
             "c": [
               {
                 "t": "INSTANCE",
-                "n": "Info Row",
+                "n": "Categories row",
                 "x": 12,
                 "y": 12,
+                "w": 304,
+                "h": 44,
+                "lay": "row",
+                "gap": 12,
+                "pad": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "main": "MIN",
+                "cross": "CENTER",
+                "gapVar": "space/12",
+                "size": [
+                  "FILL",
+                  "HUG"
+                ],
+                "comp": "Info Row",
+                "variant": "State=Default",
+                "props": {
+                  "Icon": "Icon/folder / Style=3D",
+                  "Subtitle": "9 built in · 2 of your own",
+                  "Title": "Categories"
+                },
+                "texts": [
+                  {
+                    "n": "Title",
+                    "text": "Categories",
+                    "style": "Title",
+                    "fill": [
+                      "color/text/primary"
+                    ]
+                  },
+                  {
+                    "n": "Subtitle",
+                    "text": "9 built in · 2 of your own",
+                    "style": "Body/M",
+                    "fill": [
+                      "color/text/secondary"
+                    ]
+                  }
+                ],
+                "nested": [
+                  {
+                    "n": "Icon",
+                    "w": 30,
+                    "h": 30,
+                    "comp": "Icon/folder",
+                    "variant": "Style=3D"
+                  }
+                ]
+              },
+              {
+                "t": "INSTANCE",
+                "n": "Info Row",
+                "x": 12,
+                "y": 68,
                 "w": 304,
                 "h": 44,
                 "lay": "row",
@@ -854,9 +968,9 @@
               },
               {
                 "t": "INSTANCE",
-                "n": "Info Row",
+                "n": "App version row",
                 "x": 12,
-                "y": 68,
+                "y": 124,
                 "w": 304,
                 "h": 44,
                 "lay": "row",
@@ -877,14 +991,14 @@
                 "comp": "Info Row",
                 "variant": "State=Default",
                 "props": {
-                  "Icon": "Icon/heart / Style=3D",
-                  "Subtitle": "Extras for power users",
-                  "Title": "SumBuddy Plus"
+                  "Icon": "Icon/download / Style=3D",
+                  "Subtitle": "0.3.3 · Up to date",
+                  "Title": "App version"
                 },
                 "texts": [
                   {
                     "n": "Title",
-                    "text": "SumBuddy Plus",
+                    "text": "App version",
                     "style": "Title",
                     "fill": [
                       "color/text/primary"
@@ -892,7 +1006,7 @@
                   },
                   {
                     "n": "Subtitle",
-                    "text": "Extras for power users",
+                    "text": "0.3.3 · Up to date",
                     "style": "Body/M",
                     "fill": [
                       "color/text/secondary"
@@ -904,7 +1018,7 @@
                     "n": "Icon",
                     "w": 30,
                     "h": 30,
-                    "comp": "Icon/heart",
+                    "comp": "Icon/download",
                     "variant": "Style=3D"
                   }
                 ]

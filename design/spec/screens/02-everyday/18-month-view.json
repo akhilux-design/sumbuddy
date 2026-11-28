@@ -2,8 +2,8 @@
   "name": "Month view",
   "group": "Group/02 Everyday",
   "index": 18,
-  "darkId": "95:3570",
-  "lightId": "98:4850",
+  "darkId": "906:69117",
+  "lightId": "915:71601",
   "tree": {
     "t": "FRAME",
     "n": "Month view",
@@ -88,12 +88,12 @@
         ],
         "comp": "Top Bar",
         "props": {
-          "Title": "November 2026"
+          "Title": "Your month"
         },
         "texts": [
           {
             "n": "Title",
-            "text": "November 2026",
+            "text": "Your month",
             "style": "Heading/M",
             "fill": [
               "color/text/primary"
@@ -101,7 +101,7 @@
           },
           {
             "n": "Label",
-            "text": "",
+            "text": "Statistics",
             "style": "Body/M Strong",
             "fill": [
               "color/text/brand"
@@ -118,13 +118,22 @@
           },
           {
             "n": "Action",
-            "w": 0,
+            "w": 93,
             "h": 20,
             "comp": "Top Bar Action",
             "variant": "State=Default",
             "props": {
-              "Label": ""
+              "Icon": "Icon/chart / Style=Line",
+              "Show icon": true,
+              "Label": "Statistics"
             }
+          },
+          {
+            "n": "Icon",
+            "w": 20,
+            "h": 20,
+            "comp": "Icon/chart",
+            "variant": "Style=Line"
           }
         ]
       },
@@ -152,231 +161,91 @@
         ],
         "c": [
           {
-            "t": "FRAME",
-            "n": "Stats",
+            "t": "INSTANCE",
+            "n": "Month card",
             "x": 16,
             "y": 8,
             "w": 328,
-            "h": 70,
-            "lay": "row",
-            "gap": 12,
+            "h": 193,
+            "lay": "col",
+            "gap": 16,
             "pad": [
-              0,
-              0,
-              0,
-              0
+              16,
+              16,
+              20,
+              16
             ],
             "main": "MIN",
             "cross": "MIN",
-            "gapVar": "space/12",
             "size": [
               "FILL",
               "HUG"
             ],
-            "c": [
+            "r": 24,
+            "fill": [
+              "color/bg/surface"
+            ],
+            "clip": true,
+            "comp": "Month Card",
+            "variant": "State=Newest month",
+            "props": {
+              "Count": "42 expenses",
+              "Month": "November 2026",
+              "Amount": "₹18,240",
+              "Label": "Spent",
+              "Hint": "This month",
+              "Show hint": true
+            },
+            "texts": [
               {
-                "t": "INSTANCE",
-                "n": "Stat Tile",
-                "x": 0,
-                "y": 0,
-                "w": 158,
-                "h": 70,
-                "lay": "col",
-                "gap": 2,
-                "pad": [
-                  12,
-                  16,
-                  12,
-                  16
-                ],
-                "main": "MIN",
-                "cross": "MIN",
-                "gapVar": "space/2",
-                "size": [
-                  "FILL",
-                  "HUG"
-                ],
-                "r": 16,
+                "n": "Month name",
+                "text": "November 2026",
+                "style": "Heading/M",
                 "fill": [
-                  "color/bg/surface"
-                ],
-                "comp": "Stat Tile",
-                "variant": "Tone=Neutral, State=Default",
-                "props": {
-                  "Value": "₹18,240",
-                  "Label": "Spent"
-                },
-                "texts": [
-                  {
-                    "n": "Label",
-                    "text": "Spent",
-                    "style": "Label",
-                    "textCase": "UPPER",
-                    "fill": [
-                      "color/text/secondary"
-                    ]
-                  },
-                  {
-                    "n": "Value",
-                    "text": "₹18,240",
-                    "style": "Heading/L",
-                    "fill": [
-                      "color/text/primary"
-                    ]
-                  }
+                  "color/text/primary"
                 ]
               },
               {
-                "t": "INSTANCE",
-                "n": "Stat Tile",
-                "x": 170,
-                "y": 0,
-                "w": 158,
-                "h": 70,
-                "lay": "col",
-                "gap": 2,
-                "pad": [
-                  12,
-                  16,
-                  12,
-                  16
-                ],
-                "main": "MIN",
-                "cross": "MIN",
-                "gapVar": "space/2",
-                "size": [
-                  "FILL",
-                  "HUG"
-                ],
-                "r": 16,
+                "n": "Month hint",
+                "text": "This month",
+                "style": "Caption",
                 "fill": [
-                  "color/bg/surface"
-                ],
-                "comp": "Stat Tile",
-                "variant": "Tone=Neutral, State=Default",
-                "props": {
-                  "Value": "₹21,900",
-                  "Label": "Last month"
-                },
-                "texts": [
-                  {
-                    "n": "Label",
-                    "text": "Last month",
-                    "style": "Label",
-                    "textCase": "UPPER",
-                    "fill": [
-                      "color/text/secondary"
-                    ]
-                  },
-                  {
-                    "n": "Value",
-                    "text": "₹21,900",
-                    "style": "Heading/L",
-                    "fill": [
-                      "color/text/primary"
-                    ]
-                  }
+                  "color/text/secondary"
+                ]
+              },
+              {
+                "n": "Label",
+                "text": "Spent",
+                "style": "Label",
+                "textCase": "UPPER",
+                "fill": [
+                  "color/text/secondary"
+                ]
+              },
+              {
+                "n": "Amount",
+                "text": "₹18,240",
+                "style": "Amount/L",
+                "fill": [
+                  "color/text/primary"
+                ]
+              },
+              {
+                "n": "Count",
+                "text": "42 expenses",
+                "style": "Body/M",
+                "fill": [
+                  "color/text/secondary"
                 ]
               }
-            ]
-          },
-          {
-            "t": "FRAME",
-            "n": "Month buttons",
-            "x": 16,
-            "y": 90,
-            "w": 328,
-            "h": 49,
-            "lay": "row",
-            "gap": 12,
-            "pad": [
-              0,
-              0,
-              0,
-              0
             ],
-            "main": "MIN",
-            "cross": "MIN",
-            "gapVar": "space/12",
-            "size": [
-              "FILL",
-              "HUG"
-            ],
-            "c": [
+            "nested": [
               {
-                "t": "INSTANCE",
-                "n": "Button",
-                "x": 0,
-                "y": 0,
-                "w": 158,
-                "h": 49,
-                "lay": "col",
-                "gap": 0,
-                "pad": [
-                  0,
-                  0,
-                  5,
-                  0
-                ],
-                "main": "MIN",
-                "cross": "MIN",
-                "size": [
-                  "FILL",
-                  "HUG"
-                ],
-                "comp": "Button",
-                "variant": "Style=Secondary, Size=Medium, State=Default",
-                "props": {
-                  "Label": "Previous month"
-                },
-                "texts": [
-                  {
-                    "n": "Label",
-                    "text": "Previous month",
-                    "style": "Button",
-                    "fill": [
-                      "color/text/primary"
-                    ]
-                  }
-                ]
-              },
-              {
-                "t": "INSTANCE",
-                "n": "Button (disabled)",
-                "x": 170,
-                "y": 0,
-                "w": 158,
-                "h": 49,
-                "op": 0.4,
-                "lay": "col",
-                "gap": 0,
-                "pad": [
-                  0,
-                  0,
-                  5,
-                  0
-                ],
-                "main": "MIN",
-                "cross": "MIN",
-                "size": [
-                  "FILL",
-                  "HUG"
-                ],
-                "comp": "Button",
-                "variant": "Style=Secondary, Size=Medium, State=Default",
-                "props": {
-                  "Label": "Next month"
-                },
-                "texts": [
-                  {
-                    "n": "Label",
-                    "text": "Next month",
-                    "style": "Button",
-                    "fill": [
-                      "color/text/primary"
-                    ]
-                  }
-                ]
+                "n": "Previous month",
+                "w": 40,
+                "h": 40,
+                "comp": "Top Bar Back",
+                "variant": "State=Default"
               }
             ]
           },
@@ -384,7 +253,7 @@
             "t": "TEXT",
             "n": "By category",
             "x": 16,
-            "y": 151,
+            "y": 213,
             "w": 104,
             "h": 16,
             "size": [
@@ -395,14 +264,14 @@
               "color/text/secondary"
             ],
             "text": "By category",
-            "font": "DM Sans Bold 14",
+            "style": "Label",
             "textCase": "UPPER"
           },
           {
             "t": "FRAME",
             "n": "Categories",
             "x": 16,
-            "y": 179,
+            "y": 241,
             "w": 328,
             "h": 372,
             "lay": "col",
@@ -822,7 +691,7 @@
             "t": "TEXT",
             "n": "Today",
             "x": 16,
-            "y": 563,
+            "y": 625,
             "w": 50,
             "h": 16,
             "size": [
@@ -840,7 +709,7 @@
             "t": "FRAME",
             "n": "Today rows",
             "x": 16,
-            "y": 591,
+            "y": 653,
             "w": 328,
             "h": 144,
             "lay": "col",

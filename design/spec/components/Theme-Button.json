@@ -1,0 +1,686 @@
+{
+  "name": "Theme Button",
+  "id": "713:27001",
+  "properties": {
+    "Showing": {
+      "type": "VARIANT",
+      "defaultValue": "Dark",
+      "variantOptions": [
+        "Dark",
+        "Light"
+      ]
+    },
+    "State": {
+      "type": "VARIANT",
+      "defaultValue": "Default",
+      "variantOptions": [
+        "Default",
+        "Pressed"
+      ]
+    }
+  },
+  "tree": {
+    "t": "COMPONENT_SET",
+    "n": "Theme Button",
+    "x": 0,
+    "y": 36,
+    "w": 314,
+    "h": 98,
+    "lay": "row",
+    "gap": 24,
+    "pad": [
+      24,
+      24,
+      24,
+      24
+    ],
+    "main": "MIN",
+    "cross": "MIN",
+    "size": [
+      "HUG",
+      "HUG"
+    ],
+    "r": 16,
+    "stroke": [
+      "color/border/subtle"
+    ],
+    "sw": 1,
+    "dash": [
+      10,
+      5
+    ],
+    "clip": true,
+    "c": [
+      {
+        "t": "COMPONENT",
+        "n": "Showing=Dark, State=Default",
+        "x": 25,
+        "y": 25,
+        "w": 48,
+        "h": 48,
+        "lay": "row",
+        "gap": 0,
+        "pad": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "main": "CENTER",
+        "cross": "CENTER",
+        "size": [
+          "FIXED",
+          "FIXED"
+        ],
+        "c": [
+          {
+            "t": "FRAME",
+            "n": "Theme",
+            "x": 4,
+            "y": 4,
+            "w": 40,
+            "h": 40,
+            "lay": "row",
+            "gap": 0,
+            "pad": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "main": "CENTER",
+            "cross": "CENTER",
+            "size": [
+              "FIXED",
+              "FIXED"
+            ],
+            "r": 999,
+            "fill": [
+              "color/bg/surface-raised"
+            ],
+            "clip": true,
+            "c": [
+              {
+                "t": "INSTANCE",
+                "n": "Icon",
+                "x": 10,
+                "y": 10,
+                "w": 20,
+                "h": 20,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "comp": "Icon/sun",
+                "variant": "Style=Line",
+                "c": [
+                  {
+                    "t": "VECTOR",
+                    "n": "Vector",
+                    "x": 6,
+                    "y": 6,
+                    "w": 8.3,
+                    "h": 8.3,
+                    "size": [
+                      "FIXED",
+                      "FIXED"
+                    ],
+                    "stroke": [
+                      "color/text/primary"
+                    ],
+                    "sw": 2
+                  },
+                  {
+                    "t": "VECTOR",
+                    "n": "Vector",
+                    "x": 10,
+                    "y": 1,
+                    "w": 0,
+                    "h": 1.7,
+                    "size": [
+                      "FIXED",
+                      "FIXED"
+                    ],
+                    "stroke": [
+                      "color/text/primary"
+                    ],
+                    "sw": 2
+                  },
+                  {
+                    "t": "VECTOR",
+                    "n": "Vector",
+                    "x": 10,
+                    "y": 18,
+                    "w": 0,
+                    "h": 1.7,
+                    "size": [
+                      "FIXED",
+                      "FIXED"
+                    ],
+                    "stroke": [
+                      "color/text/primary"
+                    ],
+                    "sw": 2
+                  },
+                  {
+                    "t": "VECTOR",
+                    "n": "Vector",
+                    "x": 4,
+                    "y": 4,
+                    "w": 1.2,
+                    "h": 1.2,
+                    "size": [
+                      "FIXED",
+                      "FIXED"
+                    ],
+                    "stroke": [
+                      "color/text/primary"
+                    ],
+                    "sw": 2
+                  },
+                  {
+                    "t": "VECTOR",
+                    "n": "Vector",
+                    "x": 15,
+                    "y": 15,
+                    "w": 1.2,
+                    "h": 1.2,
+                    "size": [
+                      "FIXED",
+                      "FIXED"
+                    ],
+                    "stroke": [
+                      "color/text/primary"
+                    ],
+                    "sw": 2
+                  },
+                  {
+                    "t": "VECTOR",
+                    "n": "Vector",
+                    "x": 1,
+                    "y": 10,
+                    "w": 1.7,
+                    "h": 0,
+                    "size": [
+                      "FIXED",
+                      "FIXED"
+                    ],
+                    "stroke": [
+                      "color/text/primary"
+                    ],
+                    "sw": 2
+                  },
+                  {
+                    "t": "VECTOR",
+                    "n": "Vector",
+                    "x": 18,
+                    "y": 10,
+                    "w": 1.7,
+                    "h": 0,
+                    "size": [
+                      "FIXED",
+                      "FIXED"
+                    ],
+                    "stroke": [
+                      "color/text/primary"
+                    ],
+                    "sw": 2
+                  },
+                  {
+                    "t": "VECTOR",
+                    "n": "Vector",
+                    "x": 4,
+                    "y": 15,
+                    "w": 1.2,
+                    "h": 1.2,
+                    "size": [
+                      "FIXED",
+                      "FIXED"
+                    ],
+                    "stroke": [
+                      "color/text/primary"
+                    ],
+                    "sw": 2
+                  },
+                  {
+                    "t": "VECTOR",
+                    "n": "Vector",
+                    "x": 15,
+                    "y": 4,
+                    "w": 1.2,
+                    "h": 1.2,
+                    "size": [
+                      "FIXED",
+                      "FIXED"
+                    ],
+                    "stroke": [
+                      "color/text/primary"
+                    ],
+                    "sw": 2
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "t": "COMPONENT",
+        "n": "Showing=Light, State=Default",
+        "x": 97,
+        "y": 25,
+        "w": 48,
+        "h": 48,
+        "lay": "row",
+        "gap": 0,
+        "pad": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "main": "CENTER",
+        "cross": "CENTER",
+        "size": [
+          "FIXED",
+          "FIXED"
+        ],
+        "c": [
+          {
+            "t": "FRAME",
+            "n": "Theme",
+            "x": 4,
+            "y": 4,
+            "w": 40,
+            "h": 40,
+            "lay": "row",
+            "gap": 0,
+            "pad": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "main": "CENTER",
+            "cross": "CENTER",
+            "size": [
+              "FIXED",
+              "FIXED"
+            ],
+            "r": 999,
+            "fill": [
+              "color/bg/surface-raised"
+            ],
+            "clip": true,
+            "c": [
+              {
+                "t": "INSTANCE",
+                "n": "Icon",
+                "x": 10,
+                "y": 10,
+                "w": 20,
+                "h": 20,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "comp": "Icon/moon",
+                "variant": "Style=Line",
+                "c": [
+                  {
+                    "t": "VECTOR",
+                    "n": "Vector",
+                    "x": 3,
+                    "y": 3,
+                    "w": 15,
+                    "h": 15,
+                    "size": [
+                      "FIXED",
+                      "FIXED"
+                    ],
+                    "stroke": [
+                      "color/text/primary"
+                    ],
+                    "sw": 2
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "t": "COMPONENT",
+        "n": "Showing=Dark, State=Pressed",
+        "x": 169,
+        "y": 25,
+        "w": 48,
+        "h": 48,
+        "lay": "row",
+        "gap": 0,
+        "pad": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "main": "CENTER",
+        "cross": "CENTER",
+        "size": [
+          "FIXED",
+          "FIXED"
+        ],
+        "c": [
+          {
+            "t": "FRAME",
+            "n": "Theme",
+            "x": 4,
+            "y": 4,
+            "w": 40,
+            "h": 40,
+            "lay": "row",
+            "gap": 0,
+            "pad": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "main": "CENTER",
+            "cross": "CENTER",
+            "size": [
+              "FIXED",
+              "FIXED"
+            ],
+            "r": 999,
+            "fill": [
+              "color/bg/surface-raised"
+            ],
+            "clip": true,
+            "c": [
+              {
+                "t": "ELLIPSE",
+                "n": "Pressed overlay",
+                "x": 0,
+                "y": 0,
+                "w": 40,
+                "h": 40,
+                "op": 0.1,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "abs": true,
+                "fill": [
+                  "color/text/primary"
+                ]
+              },
+              {
+                "t": "INSTANCE",
+                "n": "Icon",
+                "x": 10,
+                "y": 10,
+                "w": 20,
+                "h": 20,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "comp": "Icon/sun",
+                "variant": "Style=Line",
+                "c": [
+                  {
+                    "t": "VECTOR",
+                    "n": "Vector",
+                    "x": 6,
+                    "y": 6,
+                    "w": 8.3,
+                    "h": 8.3,
+                    "size": [
+                      "FIXED",
+                      "FIXED"
+                    ],
+                    "stroke": [
+                      "color/text/primary"
+                    ],
+                    "sw": 2
+                  },
+                  {
+                    "t": "VECTOR",
+                    "n": "Vector",
+                    "x": 10,
+                    "y": 1,
+                    "w": 0,
+                    "h": 1.7,
+                    "size": [
+                      "FIXED",
+                      "FIXED"
+                    ],
+                    "stroke": [
+                      "color/text/primary"
+                    ],
+                    "sw": 2
+                  },
+                  {
+                    "t": "VECTOR",
+                    "n": "Vector",
+                    "x": 10,
+                    "y": 18,
+                    "w": 0,
+                    "h": 1.7,
+                    "size": [
+                      "FIXED",
+                      "FIXED"
+                    ],
+                    "stroke": [
+                      "color/text/primary"
+                    ],
+                    "sw": 2
+                  },
+                  {
+                    "t": "VECTOR",
+                    "n": "Vector",
+                    "x": 4,
+                    "y": 4,
+                    "w": 1.2,
+                    "h": 1.2,
+                    "size": [
+                      "FIXED",
+                      "FIXED"
+                    ],
+                    "stroke": [
+                      "color/text/primary"
+                    ],
+                    "sw": 2
+                  },
+                  {
+                    "t": "VECTOR",
+                    "n": "Vector",
+                    "x": 15,
+                    "y": 15,
+                    "w": 1.2,
+                    "h": 1.2,
+                    "size": [
+                      "FIXED",
+                      "FIXED"
+                    ],
+                    "stroke": [
+                      "color/text/primary"
+                    ],
+                    "sw": 2
+                  },
+                  {
+                    "t": "VECTOR",
+                    "n": "Vector",
+                    "x": 1,
+                    "y": 10,
+                    "w": 1.7,
+                    "h": 0,
+                    "size": [
+                      "FIXED",
+                      "FIXED"
+                    ],
+                    "stroke": [
+                      "color/text/primary"
+                    ],
+                    "sw": 2
+                  },
+                  {
+                    "t": "VECTOR",
+                    "n": "Vector",
+                    "x": 18,
+                    "y": 10,
+                    "w": 1.7,
+                    "h": 0,
+                    "size": [
+                      "FIXED",
+                      "FIXED"
+                    ],
+                    "stroke": [
+                      "color/text/primary"
+                    ],
+                    "sw": 2
+                  },
+                  {
+                    "t": "VECTOR",
+                    "n": "Vector",
+                    "x": 4,
+                    "y": 15,
+                    "w": 1.2,
+                    "h": 1.2,
+                    "size": [
+                      "FIXED",
+                      "FIXED"
+                    ],
+                    "stroke": [
+                      "color/text/primary"
+                    ],
+                    "sw": 2
+                  },
+                  {
+                    "t": "VECTOR",
+                    "n": "Vector",
+                    "x": 15,
+                    "y": 4,
+                    "w": 1.2,
+                    "h": 1.2,
+                    "size": [
+                      "FIXED",
+                      "FIXED"
+                    ],
+                    "stroke": [
+                      "color/text/primary"
+                    ],
+                    "sw": 2
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "t": "COMPONENT",
+        "n": "Showing=Light, State=Pressed",
+        "x": 241,
+        "y": 25,
+        "w": 48,
+        "h": 48,
+        "lay": "row",
+        "gap": 0,
+        "pad": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "main": "CENTER",
+        "cross": "CENTER",
+        "size": [
+          "FIXED",
+          "FIXED"
+        ],
+        "c": [
+          {
+            "t": "FRAME",
+            "n": "Theme",
+            "x": 4,
+            "y": 4,
+            "w": 40,
+            "h": 40,
+            "lay": "row",
+            "gap": 0,
+            "pad": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "main": "CENTER",
+            "cross": "CENTER",
+            "size": [
+              "FIXED",
+              "FIXED"
+            ],
+            "r": 999,
+            "fill": [
+              "color/bg/surface-raised"
+            ],
+            "clip": true,
+            "c": [
+              {
+                "t": "ELLIPSE",
+                "n": "Pressed overlay",
+                "x": 0,
+                "y": 0,
+                "w": 40,
+                "h": 40,
+                "op": 0.1,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "abs": true,
+                "fill": [
+                  "color/text/primary"
+                ]
+              },
+              {
+                "t": "INSTANCE",
+                "n": "Icon",
+                "x": 10,
+                "y": 10,
+                "w": 20,
+                "h": 20,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "comp": "Icon/moon",
+                "variant": "Style=Line",
+                "c": [
+                  {
+                    "t": "VECTOR",
+                    "n": "Vector",
+                    "x": 3,
+                    "y": 3,
+                    "w": 15,
+                    "h": 15,
+                    "size": [
+                      "FIXED",
+                      "FIXED"
+                    ],
+                    "stroke": [
+                      "color/text/primary"
+                    ],
+                    "sw": 2
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -3,7 +3,7 @@
   "group": "Group/02 Everyday",
   "index": 1,
   "darkId": "42:1170",
-  "lightId": "80:1535",
+  "lightId": "914:69567",
   "tree": {
     "t": "FRAME",
     "n": "Home (start fresh)",
@@ -137,7 +137,7 @@
                   "color/accent/purple"
                 ],
                 "comp": "Avatar",
-                "variant": "Color=Purple",
+                "variant": "Color=Purple, Type=Initial",
                 "props": {
                   "Initial": "A"
                 },

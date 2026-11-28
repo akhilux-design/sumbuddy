@@ -1,0 +1,389 @@
+{
+  "name": "Icon Tile",
+  "id": "629:2222",
+  "properties": {
+    "Icon#629:0": {
+      "type": "INSTANCE_SWAP",
+      "defaultValue": "106:361",
+      "defaultName": "Icon/heart / Style=3D"
+    },
+    "Selected": {
+      "type": "VARIANT",
+      "defaultValue": "False",
+      "variantOptions": [
+        "False",
+        "True"
+      ]
+    }
+  },
+  "tree": {
+    "t": "COMPONENT_SET",
+    "n": "Icon Tile",
+    "x": 0,
+    "y": 36,
+    "w": 186,
+    "h": 106,
+    "lay": "row",
+    "gap": 24,
+    "pad": [
+      24,
+      24,
+      24,
+      24
+    ],
+    "main": "MIN",
+    "cross": "CENTER",
+    "size": [
+      "HUG",
+      "HUG"
+    ],
+    "r": 16,
+    "stroke": [
+      "color/border/subtle"
+    ],
+    "sw": 1,
+    "dash": [
+      6,
+      6
+    ],
+    "c": [
+      {
+        "t": "COMPONENT",
+        "n": "Selected=False",
+        "x": 25,
+        "y": 25,
+        "w": 56,
+        "h": 56,
+        "lay": "row",
+        "gap": 0,
+        "pad": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "main": "CENTER",
+        "cross": "CENTER",
+        "size": [
+          "FIXED",
+          "FIXED"
+        ],
+        "r": 16,
+        "fill": [
+          "color/bg/surface"
+        ],
+        "c": [
+          {
+            "t": "INSTANCE",
+            "n": "Icon",
+            "x": 12,
+            "y": 12,
+            "w": 32,
+            "h": 32,
+            "size": [
+              "FIXED",
+              "FIXED"
+            ],
+            "comp": "Icon/heart",
+            "variant": "Style=3D",
+            "c": [
+              {
+                "t": "FRAME",
+                "n": "Art",
+                "x": 0,
+                "y": 0,
+                "w": 32,
+                "h": 32,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "c": [
+                  {
+                    "t": "GROUP",
+                    "n": "Group",
+                    "x": 2,
+                    "y": 5,
+                    "w": 27.5,
+                    "h": 24.8,
+                    "size": [
+                      "FIXED",
+                      "FIXED"
+                    ],
+                    "c": [
+                      {
+                        "t": "VECTOR",
+                        "n": "Vector",
+                        "x": 2,
+                        "y": 5,
+                        "w": 27.5,
+                        "h": 24.8,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "fill": [
+                          "GRADIENT_LINEAR(#BB3D48,#942E37)"
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "t": "VECTOR",
+                    "n": "Vector",
+                    "x": 2,
+                    "y": 3,
+                    "w": 27.5,
+                    "h": 24.8,
+                    "size": [
+                      "FIXED",
+                      "FIXED"
+                    ],
+                    "fill": [
+                      "GRADIENT_RADIAL(#F6909A,#DC5761,#BB3D48)"
+                    ]
+                  },
+                  {
+                    "t": "GROUP",
+                    "n": "Group",
+                    "x": 5,
+                    "y": 9,
+                    "w": 8.5,
+                    "h": 5.2,
+                    "rot": 32,
+                    "size": [
+                      "FIXED",
+                      "FIXED"
+                    ],
+                    "c": [
+                      {
+                        "t": "VECTOR",
+                        "n": "Vector",
+                        "x": 5,
+                        "y": 9,
+                        "w": 8.5,
+                        "h": 5.2,
+                        "op": 0.85,
+                        "rot": 32,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "fill": [
+                          "GRADIENT_RADIAL(#FFFFFF@70,#FFFFFF@0)"
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "t": "COMPONENT",
+        "n": "Selected=True",
+        "x": 105,
+        "y": 25,
+        "w": 56,
+        "h": 56,
+        "lay": "row",
+        "gap": 0,
+        "pad": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "main": "CENTER",
+        "cross": "CENTER",
+        "size": [
+          "FIXED",
+          "FIXED"
+        ],
+        "r": 16,
+        "fill": [
+          "color/bg/surface-raised"
+        ],
+        "stroke": [
+          "color/brand/primary"
+        ],
+        "sw": 2,
+        "c": [
+          {
+            "t": "INSTANCE",
+            "n": "Icon",
+            "x": 12,
+            "y": 12,
+            "w": 32,
+            "h": 32,
+            "size": [
+              "FIXED",
+              "FIXED"
+            ],
+            "comp": "Icon/heart",
+            "variant": "Style=3D",
+            "c": [
+              {
+                "t": "FRAME",
+                "n": "Art",
+                "x": 0,
+                "y": 0,
+                "w": 32,
+                "h": 32,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "c": [
+                  {
+                    "t": "GROUP",
+                    "n": "Group",
+                    "x": 2,
+                    "y": 5,
+                    "w": 27.5,
+                    "h": 24.8,
+                    "size": [
+                      "FIXED",
+                      "FIXED"
+                    ],
+                    "c": [
+                      {
+                        "t": "VECTOR",
+                        "n": "Vector",
+                        "x": 2,
+                        "y": 5,
+                        "w": 27.5,
+                        "h": 24.8,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "fill": [
+                          "GRADIENT_LINEAR(#BB3D48,#942E37)"
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "t": "VECTOR",
+                    "n": "Vector",
+                    "x": 2,
+                    "y": 3,
+                    "w": 27.5,
+                    "h": 24.8,
+                    "size": [
+                      "FIXED",
+                      "FIXED"
+                    ],
+                    "fill": [
+                      "GRADIENT_RADIAL(#F6909A,#DC5761,#BB3D48)"
+                    ]
+                  },
+                  {
+                    "t": "GROUP",
+                    "n": "Group",
+                    "x": 5,
+                    "y": 9,
+                    "w": 8.5,
+                    "h": 5.2,
+                    "rot": 32,
+                    "size": [
+                      "FIXED",
+                      "FIXED"
+                    ],
+                    "c": [
+                      {
+                        "t": "VECTOR",
+                        "n": "Vector",
+                        "x": 5,
+                        "y": 9,
+                        "w": 8.5,
+                        "h": 5.2,
+                        "op": 0.85,
+                        "rot": 32,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "fill": [
+                          "GRADIENT_RADIAL(#FFFFFF@70,#FFFFFF@0)"
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "t": "FRAME",
+            "n": "Check badge",
+            "x": 40,
+            "y": -4,
+            "w": 20,
+            "h": 20,
+            "lay": "row",
+            "gap": 0,
+            "pad": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "main": "CENTER",
+            "cross": "CENTER",
+            "size": [
+              "FIXED",
+              "FIXED"
+            ],
+            "abs": true,
+            "r": 999,
+            "fill": [
+              "color/brand/primary"
+            ],
+            "stroke": [
+              "color/bg/canvas"
+            ],
+            "sw": 2,
+            "c": [
+              {
+                "t": "INSTANCE",
+                "n": "Check",
+                "x": 3,
+                "y": 3,
+                "w": 14,
+                "h": 14,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "comp": "Icon/check",
+                "variant": "Style=Line",
+                "c": [
+                  {
+                    "t": "VECTOR",
+                    "n": "Vector",
+                    "x": 2,
+                    "y": 4,
+                    "w": 9.3,
+                    "h": 6.4,
+                    "size": [
+                      "FIXED",
+                      "FIXED"
+                    ],
+                    "stroke": [
+                      "color/text/on-brand"
+                    ],
+                    "sw": 1.75
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}
