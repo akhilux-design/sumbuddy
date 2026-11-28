@@ -26,7 +26,10 @@ enum class TrackingMode {
  * Which theme the app shows (v0.3.3, Theme switch). Stored as its name under the key "theme".
  */
 enum class ThemeChoice {
-    /** Light or dark as the phone is set: the default, until the person first taps the theme button on You. */
+    /**
+     * Light or dark as the phone is set: the default, until the person first taps the theme button on You, and again
+     * whenever they turn "Match the phone" on (v0.3.3 84, suggestion 7).
+     */
     SYSTEM,
 
     /** Always the Light theme, whatever the phone says. */

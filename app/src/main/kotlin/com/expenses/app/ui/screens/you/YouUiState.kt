@@ -1,6 +1,7 @@
 package com.expenses.app.ui.screens.you
 
 import androidx.compose.runtime.Immutable
+import com.expenses.app.data.settings.ThemeChoice
 import com.expenses.app.ui.components.AvatarColor
 import java.time.LocalDate
 
@@ -24,6 +25,9 @@ import java.time.LocalDate
  * ("9 built in · 2 of your own", v0.3.3 26).
  * @param update the App version row under MORE and the update banner at the top (v0.3.3 57 to 59), or null in a build
  * that does not check for updates (no row, no banner).
+ * @param theme the theme the person chose, for the "Match the phone" row under THEME (v0.3.3 84 to 86, suggestion 7):
+ * [ThemeChoice.SYSTEM] turns its switch on ("Light or dark, as the phone is set"); Light or Dark, chosen with the round
+ * button, turns it off and its line names that theme ("Off: the app stays dark, as you chose").
  */
 @Immutable
 data class YouUiState(
@@ -39,6 +43,7 @@ data class YouUiState(
     val family: YouFamily = YouFamily.None,
     val customCategoryCount: Int = 0,
     val update: YouUpdate? = null,
+    val theme: ThemeChoice = ThemeChoice.SYSTEM,
 )
 
 /**
@@ -131,7 +136,16 @@ sealed interface YouEvent {
      * The round theme button at the end of the profile row was tapped (v0.3.3, Theme switch).
      *
      * @param dark the theme to switch to: true for Dark, false for Light. It is kept from now on, instead of following
-     * the phone.
+     * the phone, so "Match the phone" turns off.
      */
     data class SetTheme(val dark: Boolean) : YouEvent
+
+    /**
+     * The "Match the phone" row under THEME was tapped, which flips its switch (v0.3.3 84 to 86, suggestion 7).
+     *
+     * @param on the new state: true follows the phone's light or dark setting from now on; false keeps the theme
+     * on screen now.
+     * @param darkNow whether the Dark theme is on screen at the tap: the theme kept when [on] is false.
+     */
+    data class SetMatchPhone(val on: Boolean, val darkNow: Boolean) : YouEvent
 }

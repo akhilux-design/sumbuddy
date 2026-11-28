@@ -9,6 +9,7 @@ import com.expenses.app.ui.screens.you.YouAccountScreen
 import com.expenses.app.ui.screens.you.YouSamples
 import com.expenses.app.ui.screens.you.YouScreen
 import com.expenses.app.ui.shell.MainScaffold
+import com.expenses.app.ui.theme.AppTheme
 
 /**
  * The You tab inside the main scaffold and the screens it opens, one entry per design state in
@@ -17,7 +18,8 @@ import com.expenses.app.ui.shell.MainScaffold
  * "you-join-account-upi-not-valid" (07), "you-join-account-unsent" (08), "screen-what-we-read" (04), and
  * "screen-tracking-start" (05) with "screen-tracking-start-scanning". Not in the design: "you-join-account-offline".
  * The You tab in v0.3.3 (design/spec/v0.3.3, 32-you, 33-you-not-signed-in, 34-you-long-name): "screen-you",
- * "you-join-you-not-signed-in" and "you-long-name", with the round theme button.
+ * "you-join-you-not-signed-in" and "you-long-name", with the round theme button. Suggestion 7, Match the phone: 84
+ * and 86 (the phone in light) are "screen-you"; 85 is "you-match-the-phone-off".
  */
 val youScreenPreviews: List<PreviewEntry> = listOf(
     PreviewEntry(name = "screen-you", fullScreen = true) {
@@ -33,6 +35,12 @@ val youScreenPreviews: List<PreviewEntry> = listOf(
     PreviewEntry(name = "you-long-name", fullScreen = true) {
         MainScaffold(active = MainTab.You, onSelect = {}) { padding ->
             YouScreen(state = YouSamples.longName, contentPadding = padding)
+        }
+    },
+    // 84 and 86 are "screen-you" (on; 86 is the phone in light, so capture it light). 85 keeps the theme on screen.
+    PreviewEntry(name = "you-match-the-phone-off", fullScreen = true) {
+        MainScaffold(active = MainTab.You, onSelect = {}) { padding ->
+            YouScreen(state = YouSamples.matchPhoneOff(dark = AppTheme.colors.isDark), contentPadding = padding)
         }
     },
     PreviewEntry(name = "you-join-account", fullScreen = true) { YouAccountScreen(state = YouSamples.account, onEvent = {}) },

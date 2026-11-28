@@ -1,6 +1,7 @@
 package com.expenses.app.ui.screens.you
 
 import com.expenses.app.data.model.AccountType
+import com.expenses.app.data.settings.ThemeChoice
 import com.expenses.app.ui.components.SelfAvatarColor
 import com.expenses.app.ui.screens.onboarding.AccountItem
 import com.expenses.app.ui.screens.signin.ActionProblem
@@ -9,7 +10,10 @@ import java.time.LocalDateTime
 
 /** Sample states of the You tab and its screens, one per design state, with the design's names and numbers. */
 object YouSamples {
-    /** design/spec/screens/04-you/00-you: Arjun, signed in, both switches on, tracking since 1 Nov 2026. */
+    /**
+     * design/spec/screens/04-you/00-you: Arjun, signed in, both switches on, tracking since 1 Nov 2026. The theme
+     * follows the phone, so Match the phone is on (v0.3.3 84; 86 with the phone in light).
+     */
     val default: YouUiState = YouUiState(
         profile = YouProfile(name = "Arjun", avatarColor = SelfAvatarColor),
         signedIn = true,
@@ -26,6 +30,13 @@ object YouSamples {
 
     /** design/spec/screens/04-you/06-you-not-signed-in: the same, not signed in, so no family on this phone. */
     val signedOut: YouUiState = default.copy(signedIn = false, family = YouFamily.None)
+
+    /**
+     * v0.3.3 85-you-match-the-phone-off: the round button was tapped, so Match the phone is off and its line names the
+     * theme kept ([dark]: "Off: the app stays dark, as you chose"; the Light board says "light"). 84 and 86 (on, the
+     * phone dark or light) are [default].
+     */
+    fun matchPhoneOff(dark: Boolean): YouUiState = default.copy(theme = if (dark) ThemeChoice.DARK else ThemeChoice.LIGHT)
 
     /** v0.3.3 34-you-long-name: a name that wraps to two lines next to the theme button. */
     val longName: YouUiState = default.copy(profile = default.profile.copy(name = "Aishwarya Krishnan"))

@@ -82,11 +82,13 @@ class YouViewModel(
                     checked = it.lastCheckAt != null,
                 )
             },
+            theme = appSettings.theme,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), null)
 
     /**
-     * Handles the switches and the theme button (the choice is kept in the settings; `MainActivity` applies it).
+     * Handles the switches, the theme button and Match the phone (the choice is kept in the settings; `MainActivity`
+     * applies it).
      * Turning SMS tracking on is done with [onSmsAccessGranted] when SMS access is already allowed, otherwise through
      * the Privacy promise; the rows that open other screens are handled by the caller.
      */
@@ -96,6 +98,16 @@ class YouViewModel(
             is YouEvent.SetReminders -> viewModelScope.launch { settings.setRemindersOn(event.on) }
             is YouEvent.SetTheme -> viewModelScope.launch {
                 settings.setTheme(if (event.dark) ThemeChoice.DARK else ThemeChoice.LIGHT)
+            }
+            // On follows the phone again; off keeps the theme on screen, so nothing changes until the next tap.
+            is YouEvent.SetMatchPhone -> viewModelScope.launch {
+                settings.setTheme(
+                    when {
+                        event.on -> ThemeChoice.SYSTEM
+                        event.darkNow -> ThemeChoice.DARK
+                        else -> ThemeChoice.LIGHT
+                    },
+                )
             }
             YouEvent.OpenAccountsAndCards, YouEvent.OpenTrackingStartDate, YouEvent.OpenWhatWeRead,
             YouEvent.OpenAccount, YouEvent.SignIn, YouEvent.OpenImport, YouEvent.OpenFamily, YouEvent.OpenSourceCode,

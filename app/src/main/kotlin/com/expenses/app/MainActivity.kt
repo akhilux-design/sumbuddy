@@ -36,7 +36,7 @@ import kotlinx.serialization.json.Json
  * theme and dark on the Light theme.
  *
  * The theme is the person's choice ([ChosenTheme]; the round button on You, v0.3.3): the phone's dark mode setting until
- * the first tap, then Light or Dark. A change applies at once, without recreating the activity: the Compose theme, the
+ * the first tap, then Light or Dark, and the phone's again when "Match the phone" is turned on (84). A change applies at once, without recreating the activity: the Compose theme, the
  * bar icons and the window behind the app follow it in the same frame (v0.3.3 flow, "After a theme switch"). The
  * activity handles uiMode changes itself (manifest `configChanges`), so neither a change of the phone's setting nor the
  * app night mode [ThemeMirror] sets on Android 12 and later restarts it; Compose reads the new night mode from its

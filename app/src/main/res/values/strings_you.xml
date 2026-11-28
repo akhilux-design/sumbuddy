@@ -21,6 +21,13 @@
          readers read what a tap does. The sun shows while Dark is on, the moon while Light is on. -->
     <string name="you_theme_to_light">Switch to light theme</string>
     <string name="you_theme_to_dark">Switch to dark theme</string>
+    <!-- THEME, under the profile row (v0.3.3 84 to 86, suggestion 7): a switch row. On (the default) the app follows
+         the phone; a tap on the round button turns it off, and the line under the title then names the theme kept. -->
+    <string name="you_section_theme">Theme</string>
+    <string name="you_match_phone_title">Match the phone</string>
+    <string name="you_match_phone_on">Light or dark, as the phone is set</string>
+    <string name="you_match_phone_off_dark">Off: the app stays dark, as you chose</string>
+    <string name="you_match_phone_off_light">Off: the app stays light, as you chose</string>
     <!-- The card under the name when signed out (06): it opens Sign in. -->
     <string name="you_sign_in_title">Sign in with Google</string>
     <string name="you_sign_in_body">To split with friends. Your SMS stay on this phone.</string>

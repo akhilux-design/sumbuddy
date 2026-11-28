@@ -24,6 +24,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.expenses.app.R
 import com.expenses.app.data.category.Category
+import com.expenses.app.data.settings.ThemeChoice
 import com.expenses.app.ui.components.AppButton
 import com.expenses.app.ui.components.AppSwitch
 import com.expenses.app.ui.components.Avatar
@@ -49,11 +50,12 @@ import java.time.format.DateTimeFormatter
 private val ProfileAvatarSize = 56.dp
 
 /**
- * The You tab (design 04-you/00-you; 06-you-not-signed-in; v0.3.3 32-you, 33, 34): the person's name and whether they
- * are signed in with the round theme button at the end of that row, then the tracking settings and what was read on
- * this phone. Signed in, the name opens Account; signed out, the "Sign in with Google" card under it opens Sign in.
- * Under PRIVACY, "See the code" opens the public repository in the browser; under MORE, "Import from Splitwise" opens
- * the import (04-you/00) and "App version" opens App update (v0.3.3 58, 59). While a newer version is known, a banner
+ * The You tab (design 04-you/00-you; 06-you-not-signed-in; v0.3.3 32-you, 33, 34, 84 to 86): the person's name and
+ * whether they are signed in with the round theme button at the end of that row, "Match the phone" under THEME (84),
+ * then the tracking settings and what was read on this phone. Signed in, the name opens Account; signed out, the
+ * "Sign in with Google" card under it opens Sign in, and THEME follows that card. Under PRIVACY, "See the code" opens
+ * the public repository in the browser; under MORE, "Import from Splitwise" opens the import (04-you/00) and "App
+ * version" opens App update (v0.3.3 58, 59). While a newer version is known, a banner
  * above the profile row says so (57). Plus is left out (docs/product.md).
  * It draws only what is between the status bar and the bottom navigation, and scrolls.
  *
@@ -101,6 +103,8 @@ fun YouScreen(
                 )
             }
         }
+        SectionLabel(text = stringResource(R.string.you_section_theme))
+        MatchThePhone(theme = state.theme, onEvent = onEvent)
         SectionLabel(text = stringResource(R.string.you_section_tracking))
         TrackingSection(state = state, onEvent = onEvent)
         SectionLabel(text = stringResource(R.string.you_section_privacy))
@@ -254,6 +258,36 @@ private fun Profile(
 
 /** At most this many lines of the name; a longer one ends in an ellipsis, so the button and the row keep their place. */
 private const val PROFILE_NAME_LINES = 2
+
+/**
+ * The "Match the phone" row under THEME (v0.3.3 84 to 86, suggestion 7): the moon in its bubble, the title and a line
+ * that says what the app does now, with a switch. The whole row is the switch, as Automatic reminders is.
+ *
+ * - On (84, 86; [ThemeChoice.SYSTEM], the default): "Light or dark, as the phone is set". The app follows the phone.
+ * - Off (85; Light or Dark, chosen with the round button, whose tap turns this off): "Off: the app stays dark, as you
+ *   chose", naming the theme kept, so the state is said in words as well as by the switch.
+ *
+ * Turning it on follows the phone at once; turning it off here keeps the theme on screen now ([AppTheme]'s colours).
+ */
+@Composable
+private fun MatchThePhone(theme: ThemeChoice, onEvent: (YouEvent) -> Unit) {
+    val on = theme == ThemeChoice.SYSTEM
+    val darkNow = AppTheme.colors.isDark
+    SettingRow(
+        title = stringResource(R.string.you_match_phone_title),
+        subtitle = stringResource(
+            when (theme) {
+                ThemeChoice.SYSTEM -> R.string.you_match_phone_on
+                ThemeChoice.DARK -> R.string.you_match_phone_off_dark
+                ThemeChoice.LIGHT -> R.string.you_match_phone_off_light
+            },
+        ),
+        icon = AppIcon.Moon,
+        checked = on,
+        onCheckedChange = { onEvent(YouEvent.SetMatchPhone(on = it, darkNow = darkNow)) },
+        trailing = { AppSwitch(checked = on, onCheckedChange = null) },
+    )
+}
 
 /**
  * The three rows under TRACKING, 8dp apart: SMS auto-tracking (the row opens Accounts and cards, its switch turns

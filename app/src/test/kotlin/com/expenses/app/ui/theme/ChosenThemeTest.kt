@@ -124,4 +124,21 @@ class ChosenThemeTest {
         compose.onNodeWithText("light").assertExists()
         assertEquals(listOf(false), looks)
     }
+
+    /** v0.3.3 84 (suggestion 7): Match the phone turned on again shows the phone's theme at once, in place. */
+    @Config(qualifiers = "night")
+    @Test fun matchingThePhoneAgainShowsThePhonesThemeAtOnce() {
+        val stored = MutableStateFlow(ThemeChoice.LIGHT)
+        show(stored = stored, keptAtStart = ThemeChoice.LIGHT)
+        compose.onNodeWithTag("taps").performClick()
+        compose.onNodeWithText("light").assertExists()
+
+        stored.value = ThemeChoice.SYSTEM
+        compose.waitForIdle()
+
+        compose.onNodeWithText("dark").assertExists()
+        compose.onNodeWithText("taps 1").assertExists()
+        assertEquals(listOf(false, true), looks)
+        assertEquals(listOf(ThemeChoice.LIGHT, ThemeChoice.SYSTEM), kept)
+    }
 }

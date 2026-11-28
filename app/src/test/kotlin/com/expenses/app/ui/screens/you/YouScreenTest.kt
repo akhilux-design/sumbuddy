@@ -6,6 +6,13 @@ import android.content.Intent
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertWidthIsEqualTo
@@ -97,6 +104,50 @@ class YouScreenTest {
         shown = YouSamples.longName
         compose.onNodeWithContentDescription("Switch to dark theme").assertWidthIsEqualTo(48.dp)
         compose.onNodeWithText("Aishwarya Krishnan", useUnmergedTree = true).assertExists()
+    }
+
+    /**
+     * v0.3.3 84 (suggestion 7): "Match the phone" under THEME, right under the profile row and before TRACKING, on by
+     * default. The whole row is the switch; turning it off keeps the theme on screen.
+     */
+    @Test fun matchThePhoneIsOnByDefaultAndTurnsOffKeepingTheThemeOnScreen() {
+        compose.setContent { AppTheme(dark = true) { YouScreen(state = YouSamples.default, onEvent = { events += it }) } }
+        val theme = compose.onNodeWithText("THEME", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val profile = compose.onNodeWithText("Signed in with Google", useUnmergedTree = true)
+            .fetchSemanticsNode().boundsInRoot
+        val tracking = compose.onNodeWithText("TRACKING", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        assertTrue(profile.bottom < theme.top && theme.bottom < tracking.top)
+
+        compose.onNodeWithText("Light or dark, as the phone is set", useUnmergedTree = true).assertExists()
+        compose.onNode(hasText("Match the phone") and isToggleable())
+            .assertIsOn()
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Switch))
+            .performClick()
+
+        assertEquals(listOf<YouEvent>(YouEvent.SetMatchPhone(on = false, darkNow = true)), events)
+    }
+
+    /** v0.3.3 85: after a tap on the round button the switch is off and the line names the theme kept, in words. */
+    @Test fun matchThePhoneOffSaysWhichThemeStaysAndTurnsOnAgain() {
+        var shown by mutableStateOf(YouSamples.matchPhoneOff(dark = true))
+        compose.setContent { AppTheme(dark = false) { YouScreen(state = shown, onEvent = { events += it }) } }
+        compose.onNodeWithText("Off: the app stays dark, as you chose", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("Light or dark, as the phone is set", useUnmergedTree = true).assertDoesNotExist()
+        shown = YouSamples.matchPhoneOff(dark = false)
+        compose.onNodeWithText("Off: the app stays light, as you chose", useUnmergedTree = true).assertExists()
+
+        compose.onNode(hasText("Match the phone") and isToggleable()).assertIsOff().performClick()
+
+        assertEquals(listOf<YouEvent>(YouEvent.SetMatchPhone(on = true, darkNow = false)), events)
+    }
+
+    /** Not drawn: signed out, THEME comes after the "Sign in with Google" card, which belongs to the profile row. */
+    @Test fun signedOutMatchThePhoneFollowsTheSignInCard() {
+        show(YouSamples.signedOut)
+        val card = compose.onNodeWithText("Sign in with Google").fetchSemanticsNode().boundsInRoot
+        val theme = compose.onNodeWithText("THEME", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        assertTrue(card.bottom < theme.top)
+        compose.onNode(hasText("Match the phone") and isToggleable()).assertIsOn()
     }
 
     @Test fun plusStaysOut() {
