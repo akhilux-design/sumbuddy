@@ -9,17 +9,20 @@ import com.expenses.app.groups.data.FamilyRepository
 import com.expenses.app.ui.screens.activity.activityDateOf
 import com.expenses.app.ui.screens.month.MonthCategory
 import com.expenses.app.ui.screens.month.MonthHint
+import com.expenses.app.ui.screens.month.MonthsBeside
 import com.expenses.app.ui.screens.month.firstMonthOf
 import java.time.Clock
 import java.time.LocalDate
 import java.time.YearMonth
 import kotlin.math.roundToInt
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
@@ -49,7 +52,7 @@ sealed interface FamilyMonthScreenState {
 class FamilyMonthViewModel(
     private val savedState: SavedStateHandle,
     openedMonth: YearMonth,
-    family: FamilyRepository,
+    private val family: FamilyRepository,
     private val clock: Clock,
 ) : ViewModel() {
     private val shownMonth = savedState.getStateFlow(KEY_MONTH, openedMonth.toString()).map(YearMonth::parse)
@@ -61,10 +64,25 @@ class FamilyMonthViewModel(
 
     /** What the screen shows. */
     val state: StateFlow<FamilyMonthScreenState> = shownMonth.flatMapLatest { month ->
-        combine(family.observeMonth(month), firstMonth.filterNotNull()) { data, first ->
-            if (data == null) FamilyMonthScreenState.Gone else FamilyMonthScreenState.Shown(uiState(data, first))
-        }
+        observe(month).map { shown -> if (shown == null) FamilyMonthScreenState.Gone else FamilyMonthScreenState.Shown(shown) }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), FamilyMonthScreenState.Loading)
+
+    /**
+     * The months on either side of the one shown, read ahead for a swipe (v0.3.3 83): the month before while Previous
+     * leads there, the month after while Next does.
+     */
+    val beside: StateFlow<MonthsBeside<FamilyMonthUiState>> = combine(shownMonth, firstMonth.filterNotNull(), ::Pair)
+        .flatMapLatest { (month, first) ->
+            combine(
+                if (month > first) observe(month.minusMonths(1)) else flowOf(null),
+                if (month < YearMonth.now(clock)) observe(month.plusMonths(1)) else flowOf(null),
+            ) { before, after -> MonthsBeside(before, after) }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), MonthsBeside())
+
+    /** One month as the screen shows it, or null when the family is no longer on this phone. */
+    private fun observe(month: YearMonth): Flow<FamilyMonthUiState?> =
+        combine(family.observeMonth(month), firstMonth.filterNotNull()) { data, first -> data?.let { uiState(it, first) } }
 
     /**
      * Handles Previous and Next: Previous does nothing at the month of the family's first expense (or while that is not

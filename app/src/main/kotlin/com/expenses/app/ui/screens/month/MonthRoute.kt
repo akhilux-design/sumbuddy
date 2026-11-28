@@ -33,9 +33,11 @@ fun MonthRoute(onBack: () -> Unit, onOpenExpense: (Long) -> Unit, onOpenStatisti
         )
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val beside by viewModel.beside.collectAsStateWithLifecycle()
     state?.let { shown ->
         MonthScreen(
             state = shown,
+            beside = beside,
             onEvent = { event ->
                 when (event) {
                     MonthEvent.Back -> onBack()

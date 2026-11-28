@@ -149,6 +149,34 @@ class MonthViewModelTest {
         assertEquals(november, vm.state.first { it != null }!!.month)
     }
 
+    /** Suggestion 6 (v0.3.3 83): the months beside the one shown are read ahead, so a swipe brings in their numbers. */
+    @Test fun theMonthsBesideAreReadAheadForASwipe() = runTest {
+        val vm = viewModel()
+        backgroundScope.launch { vm.beside.collect {} }
+        // November, the newest month: October beside it, nothing after.
+        val now = vm.beside.first { it.before != null }
+        assertEquals(october, now.before!!.month)
+        assertEquals(300_000L, now.before.spentMinor)
+        assertEquals(listOf(Category.TRAVEL), now.before.categories.map { it.category })
+        assertEquals(MonthHint.LastMonth, now.before.hint)
+        assertEquals(null, now.after)
+        // October, the first month: November after it, nothing before.
+        vm.onEvent(MonthEvent.PreviousMonth)
+        val first = vm.beside.first { it.after != null }
+        assertEquals(null, first.before)
+        assertEquals(november, first.after!!.month)
+        assertEquals(150_000L, first.after.spentMinor)
+        assertEquals(false, first.after.canGoNext)
+    }
+
+    @Test fun withNothingAddedNoMonthIsBeside() = runTest {
+        val vm = MonthViewModel(SavedStateHandle(), november, db.expenses, TestClock)
+        backgroundScope.launch { vm.state.collect {} }
+        backgroundScope.launch { vm.beside.collect {} }
+        vm.state.first { it != null }
+        assertEquals(MonthsBeside<MonthUiState>(), vm.beside.value)
+    }
+
     @Test fun theHintNamesOnlyThisMonthAndLastMonth() {
         assertEquals(MonthHint.ThisMonth, MonthHint.of(november, now = november))
         assertEquals(MonthHint.LastMonth, MonthHint.of(october, now = november))

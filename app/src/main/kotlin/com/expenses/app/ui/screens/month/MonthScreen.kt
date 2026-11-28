@@ -16,23 +16,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import com.expenses.app.R
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.AnimatedContentTransitionScope.SlideDirection
 import androidx.compose.animation.ContentTransform
-import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.hideFromAccessibility
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
 import com.expenses.app.ui.format.categoryIcon
 import com.expenses.app.ui.format.categoryName
-import com.expenses.app.ui.theme.LocalReducedMotion
 import com.expenses.app.ui.theme.Motion
 import com.expenses.app.ui.motion.AnimatedItem
 import com.expenses.app.ui.components.core.AppText
@@ -54,17 +48,21 @@ import com.expenses.app.ui.theme.Space
  * in it), then the month card (round Previous and Next around the
  * month's name and its hint, what was spent and how many expenses), the spending per category with each one's share,
  * card bill payments apart as not counted (v0.3.3 31), then the month's payments by day. The card scrolls with the list;
- * the month before's total is not shown (Previous shows that month). Draws the whole screen, keeping clear of the system
- * bars, and scrolls.
+ * the month before's total is not shown (Previous shows that month). The page under the top bar swipes sideways to the
+ * month before or after, as Previous and Next do ([MonthSwipe], v0.3.3 83). Draws the whole screen, keeping clear of
+ * the system bars, and scrolls.
  *
  * @param state what to show; see [MonthUiState].
  * @param modifier outer modifier. The screen fills the space it is given.
+ * @param beside the months on either side, read ahead for the swipe; without them a swipe brings in an empty page
+ * until the month is read.
  * @param onEvent called with what the person tapped; see [MonthEvent].
  */
 @Composable
 fun MonthScreen(
     state: MonthUiState,
     modifier: Modifier = Modifier,
+    beside: MonthsBeside<MonthUiState> = MonthsBeside(),
     onEvent: (MonthEvent) -> Unit = {},
 ) {
     Column(
@@ -81,72 +79,76 @@ fun MonthScreen(
             onAction = { onEvent(MonthEvent.OpenStatistics) },
         )
         // Previous and Next: the new month (its card and list) slides in 30 dp from the side it comes from as it fades in, the old one
-        // slides away the other way as it fades out (motion/spring/screen, fade-through).
-        val reduced = LocalReducedMotion.current
-        val axis = with(LocalDensity.current) { Motion.AxisDistance.roundToPx() }
-        AnimatedContent(
-            targetState = state,
-            modifier = Modifier.weight(1f).fillMaxWidth(),
-            transitionSpec = { if (reduced) noMonthMove() else monthMove(forward = targetState.month > initialState.month, axis) },
-            contentKey = { it.month },
+        // slides away the other way as it fades out (motion/spring/screen, fade-through). A swipe moves the page with the finger.
+        MonthSwipe(
+            shown = state,
+            beside = beside,
+            month = { it.month },
+            canGoPrevious = state.canGoPrevious,
+            canGoNext = state.canGoNext,
+            onPrevious = { onEvent(MonthEvent.PreviousMonth) },
+            onNext = { onEvent(MonthEvent.NextMonth) },
             label = "month",
-        ) { shown ->
-            // The month leaving is hidden from screen readers, so they read only the new one.
-            val leaving = transition.targetState != EnterExitState.Visible
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .then(if (leaving) Modifier.semantics { hideFromAccessibility() } else Modifier),
-                contentPadding = PaddingValues(horizontal = Space.s16, vertical = Space.s8),
-                verticalArrangement = Arrangement.spacedBy(Space.s8),
-            ) {
-                item(key = "month-card") {
-                    AnimatedItem {
-                        MonthCard(
-                            month = monthName(shown.month),
-                            hint = monthHintText(shown.hint),
-                            label = stringResource(R.string.month_spent),
-                            amount = formatRupees(shown.spentMinor),
-                            count = monthCount(shown.count, nothingListed = shown.days.isEmpty()),
-                            canGoPrevious = shown.canGoPrevious,
-                            canGoNext = shown.canGoNext,
-                            onPrevious = { onEvent(MonthEvent.PreviousMonth) },
-                            onNext = { onEvent(MonthEvent.NextMonth) },
-                        )
-                    }
-                }
-                if (shown.categories.isEmpty() && shown.days.isEmpty()) {
-                    item(key = "empty") {
-                        AnimatedItem {
-                            EmptyState(
-                                icon = AppIcon.Chart,
-                                title = stringResource(R.string.month_empty_title),
-                                body = stringResource(R.string.month_empty_body),
-                                modifier = Modifier.padding(top = SectionExtraGap),
-                            )
-                        }
-                    }
-                }
-                if (shown.categories.isNotEmpty()) {
-                    item(key = "by-category") {
-                        AnimatedItem {
-                            SectionLabel(
-                                text = stringResource(R.string.month_by_category),
-                                modifier = Modifier.padding(vertical = SectionExtraGap),
-                            )
-                        }
-                    }
-                    // Every own category is Other underneath, so its id keeps the keys apart.
-                    items(shown.categories, key = { "category-${it.category}-${it.custom?.id}" }) { category ->
-                        AnimatedItem {
-                            CategoryRow(category)
-                        }
-                    }
-                }
-                if (shown.notCounted.isNotEmpty()) notCountedRows(shown.notCounted)
-                activityDays(days = shown.days, onItemClick = { onEvent(MonthEvent.ItemClicked(it)) })
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+        ) { shown, active ->
+            MonthPage(shown, onEvent = if (active) onEvent else { _ -> })
+        }
+    }
+}
+
+/** One month's page under the top bar: the month card, By category, Not counted and the days. */
+@Composable
+private fun MonthPage(shown: MonthUiState, onEvent: (MonthEvent) -> Unit) {
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(horizontal = Space.s16, vertical = Space.s8),
+        verticalArrangement = Arrangement.spacedBy(Space.s8),
+    ) {
+        item(key = "month-card") {
+            AnimatedItem {
+                MonthCard(
+                    month = monthName(shown.month),
+                    hint = monthHintText(shown.hint),
+                    label = stringResource(R.string.month_spent),
+                    amount = formatRupees(shown.spentMinor),
+                    count = monthCount(shown.count, nothingListed = shown.days.isEmpty()),
+                    canGoPrevious = shown.canGoPrevious,
+                    canGoNext = shown.canGoNext,
+                    onPrevious = { onEvent(MonthEvent.PreviousMonth) },
+                    onNext = { onEvent(MonthEvent.NextMonth) },
+                )
             }
         }
+        if (shown.categories.isEmpty() && shown.days.isEmpty()) {
+            item(key = "empty") {
+                AnimatedItem {
+                    EmptyState(
+                        icon = AppIcon.Chart,
+                        title = stringResource(R.string.month_empty_title),
+                        body = stringResource(R.string.month_empty_body),
+                        modifier = Modifier.padding(top = SectionExtraGap),
+                    )
+                }
+            }
+        }
+        if (shown.categories.isNotEmpty()) {
+            item(key = "by-category") {
+                AnimatedItem {
+                    SectionLabel(
+                        text = stringResource(R.string.month_by_category),
+                        modifier = Modifier.padding(vertical = SectionExtraGap),
+                    )
+                }
+            }
+            // Every own category is Other underneath, so its id keeps the keys apart.
+            items(shown.categories, key = { "category-${it.category}-${it.custom?.id}" }) { category ->
+                AnimatedItem {
+                    CategoryRow(category)
+                }
+            }
+        }
+        if (shown.notCounted.isNotEmpty()) notCountedRows(shown.notCounted)
+        activityDays(days = shown.days, onItemClick = { onEvent(MonthEvent.ItemClicked(it)) })
     }
 }
 

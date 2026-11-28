@@ -43,9 +43,9 @@ import kotlinx.coroutines.flow.stateIn
 class MonthViewModel(
     private val savedState: SavedStateHandle,
     openedMonth: YearMonth,
-    expenses: ExpenseRepository,
+    private val expenses: ExpenseRepository,
     private val clock: Clock,
-    splitLabels: Flow<Map<String, SplitLabel>> = flowOf(emptyMap()),
+    private val splitLabels: Flow<Map<String, SplitLabel>> = flowOf(emptyMap()),
     trackingStart: Flow<Instant?> = flowOf(null),
 ) : ViewModel() {
     private val shownMonth = savedState.getStateFlow(KEY_MONTH, openedMonth.toString()).map(YearMonth::parse)
@@ -56,7 +56,24 @@ class MonthViewModel(
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), null)
 
     /** What the screen shows; null until the first read from the database. */
-    val state: StateFlow<MonthUiState?> = shownMonth.flatMapLatest { month ->
+    val state: StateFlow<MonthUiState?> = shownMonth.flatMapLatest(::observe)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), null)
+
+    /**
+     * The months on either side of the one shown, read ahead for a swipe (v0.3.3 83): the month before while Previous
+     * leads there, the month after while Next does.
+     */
+    val beside: StateFlow<MonthsBeside<MonthUiState>> = combine(shownMonth, firstMonth.filterNotNull(), ::Pair)
+        .flatMapLatest { (month, first) ->
+            combine(
+                if (month > first) observe(month.minusMonths(1)) else flowOf(null),
+                if (month < YearMonth.now(clock)) observe(month.plusMonths(1)) else flowOf(null),
+            ) { before, after -> MonthsBeside(before, after) }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), MonthsBeside())
+
+    /** One month as the screen shows it, read again whenever its expenses change. */
+    private fun observe(month: YearMonth): Flow<MonthUiState> {
         val days = combine(expenses.observeMonth(month), splitLabels) { added, labels ->
             groupByDay(
                 items = added.map { it.toActivityItem(labels) to it.expense.occurredAt },
@@ -64,7 +81,7 @@ class MonthViewModel(
                 today = LocalDate.now(clock),
             )
         }
-        combine(
+        return combine(
             expenses.observeMonthTotal(month),
             expenses.observeCategoryTotals(month),
             expenses.observeNotCountedTotals(month),
@@ -83,7 +100,7 @@ class MonthViewModel(
                 hint = MonthHint.of(month, now),
             )
         }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), null)
+    }
 
     /**
      * Handles Previous and Next. Previous does nothing at the first month with data (or while that is not read yet),

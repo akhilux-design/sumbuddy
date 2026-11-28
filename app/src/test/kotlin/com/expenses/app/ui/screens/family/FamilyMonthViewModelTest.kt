@@ -85,6 +85,27 @@ class FamilyMonthViewModelTest {
         assertEquals(november, vm.shown(november).month)
     }
 
+    /** Suggestion 6 (v0.3.3 83): the family's months beside the one shown are read ahead for a swipe. */
+    @Test fun theMonthsBesideAreReadAheadForASwipe() = runTest {
+        env.seedFamily()
+        store("f0000000-0000-4000-8000-000000000711", M_FME, 300_000, LocalDate.of(2026, 11, 2))
+        store("f0000000-0000-4000-8000-000000000712", M_MEERA, 70_000, LocalDate.of(2026, 10, 31))
+        val vm = viewModel()
+        backgroundScope.launch { vm.beside.collect {} }
+        vm.shown(november)
+        val now = vm.beside.first { it.before != null }
+        assertEquals(october, now.before!!.month)
+        assertEquals(70_000L, now.before.totalMinor)
+        assertEquals(MonthHint.LastMonth, now.before.hint)
+        assertEquals(null, now.after)
+        vm.onEvent(FamilyMonthEvent.PreviousMonth)
+        vm.shown(october)
+        val first = vm.beside.first { it.after != null }
+        assertEquals(null, first.before)
+        assertEquals(november, first.after!!.month)
+        assertEquals(300_000L, first.after.totalMinor)
+    }
+
     @Test fun aFamilyWithNothingYetHasOnlyThisMonth() = runTest {
         env.seedFamily()
         val vm = viewModel()

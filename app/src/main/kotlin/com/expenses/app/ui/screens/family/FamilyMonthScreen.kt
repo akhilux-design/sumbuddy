@@ -1,7 +1,5 @@
 package com.expenses.app.ui.screens.family
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.EnterExitState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -15,10 +13,7 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.hideFromAccessibility
-import androidx.compose.ui.semantics.semantics
 import com.expenses.app.R
 import com.expenses.app.ui.components.MonthCard
 import com.expenses.app.ui.components.SectionLabel
@@ -28,14 +23,12 @@ import com.expenses.app.ui.motion.AnimatedItem
 import com.expenses.app.ui.screens.activity.SectionExtraGap
 import com.expenses.app.ui.screens.activity.label
 import com.expenses.app.ui.screens.month.CategoryRow
+import com.expenses.app.ui.screens.month.MonthSwipe
+import com.expenses.app.ui.screens.month.MonthsBeside
 import com.expenses.app.ui.screens.month.monthCount
 import com.expenses.app.ui.screens.month.monthHintText
-import com.expenses.app.ui.screens.month.monthMove
 import com.expenses.app.ui.screens.month.monthName
-import com.expenses.app.ui.screens.month.noMonthMove
 import com.expenses.app.ui.theme.AppTheme
-import com.expenses.app.ui.theme.LocalReducedMotion
-import com.expenses.app.ui.theme.Motion
 import com.expenses.app.ui.theme.Space
 
 /**
@@ -43,15 +36,21 @@ import com.expenses.app.ui.theme.Space
  * Previous and Next around the month's name and its hint, "Family spent" and how many expenses), By person, By category
  * with each one's share, then every family expense of the month by day (Kind=Shared, Meta "Family"). The person's own
  * rows open Expense detail; the partner's are not tappable. A month with nothing has the "Nothing in the family month
- * yet" card. Months move as Month view's do, and the card scrolls with the list. The month before's total is not shown
- * (Previous shows that month).
+ * yet" card. Months move as Month view's do, by Previous and Next or a sideways swipe of the page (v0.3.3 83), and the
+ * card scrolls with the list. The month before's total is not shown (Previous shows that month).
  *
  * @param state what to show.
  * @param onEvent called with what the person tapped.
  * @param modifier outer modifier. The screen fills the space it is given.
+ * @param beside the months on either side, read ahead for the swipe.
  */
 @Composable
-fun FamilyMonthScreen(state: FamilyMonthUiState, modifier: Modifier = Modifier, onEvent: (FamilyMonthEvent) -> Unit = {}) {
+fun FamilyMonthScreen(
+    state: FamilyMonthUiState,
+    modifier: Modifier = Modifier,
+    beside: MonthsBeside<FamilyMonthUiState> = MonthsBeside(),
+    onEvent: (FamilyMonthEvent) -> Unit = {},
+) {
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -65,25 +64,23 @@ fun FamilyMonthScreen(state: FamilyMonthUiState, modifier: Modifier = Modifier, 
             actionLabel = stringResource(R.string.stats_title).takeIf { state.days.isNotEmpty() },
             onAction = { onEvent(FamilyMonthEvent.OpenStatistics) },
         )
-        val reduced = LocalReducedMotion.current
-        val axis = with(LocalDensity.current) { Motion.AxisDistance.roundToPx() }
-        AnimatedContent(
-            targetState = state,
-            modifier = Modifier.weight(1f).fillMaxWidth(),
-            transitionSpec = { if (reduced) noMonthMove() else monthMove(forward = targetState.month > initialState.month, axis) },
-            contentKey = { it.month },
+        MonthSwipe(
+            shown = state,
+            beside = beside,
+            month = { it.month },
+            canGoPrevious = state.canGoPrevious,
+            canGoNext = state.canGoNext,
+            onPrevious = { onEvent(FamilyMonthEvent.PreviousMonth) },
+            onNext = { onEvent(FamilyMonthEvent.NextMonth) },
             label = "familyMonth",
-        ) { shown ->
-            // The month leaving is hidden from screen readers, so they read only the new one.
-            val leaving = transition.targetState != EnterExitState.Visible
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+        ) { shown, active ->
             LazyColumn(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .then(if (leaving) Modifier.semantics { hideFromAccessibility() } else Modifier),
+                modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(horizontal = Space.s16, vertical = Space.s8),
                 verticalArrangement = Arrangement.spacedBy(Space.s8),
             ) {
-                monthItems(shown, onEvent)
+                monthItems(shown, onEvent = if (active) onEvent else { _ -> })
             }
         }
     }

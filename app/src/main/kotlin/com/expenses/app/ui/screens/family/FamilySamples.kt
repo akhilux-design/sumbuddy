@@ -149,6 +149,23 @@ object FamilySamples {
     )
 
     /**
+     * October 2026 on Family month, the month before [month] (last month, both buttons filled): what a swipe to the
+     * right brings in (v0.3.3 83 draws it on Your month; not drawn for Family).
+     */
+    val monthEarlier: FamilyMonthUiState = month.copy(
+        month = YearMonth.of(2026, 10),
+        totalMinor = 3_895_000,
+        count = 58,
+        categories = listOf(
+            MonthCategory(Category.RENT_AND_BILLS, count = 1, totalMinor = 2_400_000, percent = 62),
+            MonthCategory(Category.GROCERIES, count = 12, totalMinor = 851_000, percent = 22),
+        ),
+        days = listOf(FamilyDay(ActivityDate.Earlier(LocalDate.of(2026, 10, 31), showYear = false), listOf(bigBasketByMeera, swiggyByMe))),
+        canGoNext = true,
+        hint = MonthHint.LastMonth,
+    )
+
+    /**
      * v0.3.3 05 "Month view (Family, nothing yet)": a family with no expense at all, so November 2026 is the only month
      * (both buttons flat rings); ₹0, "Nothing added yet", each person at ₹0, and the empty card.
      */

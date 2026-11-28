@@ -137,6 +137,7 @@ private fun FamilyMonthRoute(navController: NavController, entry: NavBackStackEn
         FamilyMonthViewModel(saved, saved.toRoute<FamilyMonthView>().month, app.family, app.clock)
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val beside by viewModel.beside.collectAsStateWithLifecycle()
     val once = rememberNavigateOnce()
     LaunchedEffect(state) {
         if (state == FamilyMonthScreenState.Gone) navController.leave(entry)
@@ -144,6 +145,7 @@ private fun FamilyMonthRoute(navController: NavController, entry: NavBackStackEn
     (state as? FamilyMonthScreenState.Shown)?.let { shown ->
         FamilyMonthScreen(
             state = shown.month,
+            beside = beside,
             onEvent = { event ->
                 when (event) {
                     FamilyMonthEvent.Back -> navController.leave(entry)

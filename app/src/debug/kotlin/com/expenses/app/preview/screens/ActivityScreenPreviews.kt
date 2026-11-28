@@ -1,12 +1,18 @@
 package com.expenses.app.preview.screens
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import com.expenses.app.preview.PreviewEntry
 import com.expenses.app.ui.components.MainTab
 import com.expenses.app.ui.screens.activity.ActivitySamples
 import com.expenses.app.ui.screens.activity.ActivityScreen
 import com.expenses.app.ui.screens.activity.ActivityUiState
+import com.expenses.app.ui.screens.month.MonthEvent
 import com.expenses.app.ui.screens.month.MonthSamples
 import com.expenses.app.ui.screens.month.MonthScreen
+import com.expenses.app.ui.screens.month.MonthsBeside
 import com.expenses.app.ui.shell.MainScaffold
 
 /**
@@ -17,7 +23,8 @@ import com.expenses.app.ui.shell.MainScaffold
  * the search button), "screen-activity-search" 72, "screen-activity-search-nothing-found" 74,
  * "screen-activity-search-by-amount" 75 and "screen-activity-search-blank" the open field with nothing typed (not drawn).
  * Month view, opened from Activity, is "screen-month" (v0.3.3 00-month-view), "screen-month-earlier" (01),
- * "screen-month-first" (02) and "screen-month-empty" (04).
+ * "screen-month-first" (02) and "screen-month-empty" (04). "screen-month-swiping" is 83 (suggestion 6) before the
+ * finger moves: November with October read beside it, to drag on the emulator (`adb shell input motionevent`).
  */
 val activityScreenPreviews: List<PreviewEntry> = listOf(
     activityPreview(name = "screen-activity", state = ActivitySamples.default),
@@ -36,6 +43,21 @@ val activityScreenPreviews: List<PreviewEntry> = listOf(
     PreviewEntry(name = "screen-month-empty", fullScreen = true) { MonthScreen(state = MonthSamples.empty) },
     // v0.3.3 31: Medical, and Card bill under "Not counted in spending".
     PreviewEntry(name = "screen-month-card-bill", fullScreen = true) { MonthScreen(state = MonthSamples.cardBill) },
+    // v0.3.3 83: swipe the page to the right and October comes in.
+    PreviewEntry(name = "screen-month-swiping", fullScreen = true) {
+        var shown by remember { mutableStateOf(MonthSamples.default) }
+        MonthScreen(
+            state = shown,
+            beside = if (shown == MonthSamples.default) MonthsBeside(before = MonthSamples.earlier) else MonthsBeside(after = MonthSamples.default),
+            onEvent = { event ->
+                when (event) {
+                    MonthEvent.PreviousMonth -> shown = MonthSamples.earlier
+                    MonthEvent.NextMonth -> shown = MonthSamples.default
+                    else -> Unit
+                }
+            },
+        )
+    },
 )
 
 private fun activityPreview(name: String, state: ActivityUiState): PreviewEntry =

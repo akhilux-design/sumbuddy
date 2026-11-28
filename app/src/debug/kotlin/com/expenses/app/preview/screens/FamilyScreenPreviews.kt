@@ -1,7 +1,12 @@
 package com.expenses.app.preview.screens
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import com.expenses.app.preview.PreviewEntry
 import com.expenses.app.ui.components.MainTab
+import com.expenses.app.ui.screens.family.FamilyMonthEvent
 import com.expenses.app.ui.screens.family.FamilyMonthScreen
 import com.expenses.app.ui.screens.family.FamilySamples
 import com.expenses.app.ui.screens.family.FamilySettingsScreen
@@ -14,6 +19,7 @@ import com.expenses.app.ui.screens.home.HomeUiState
 import com.expenses.app.ui.screens.join.JoinGroupScreen
 import com.expenses.app.ui.screens.join.JoinGroupUiState
 import com.expenses.app.ui.screens.join.JoinSamples
+import com.expenses.app.ui.screens.month.MonthsBeside
 import com.expenses.app.ui.screens.payment.AddToExpensesScreen
 import com.expenses.app.ui.screens.payment.ExpenseDetailScreen
 import com.expenses.app.ui.screens.payment.PaymentSamples
@@ -82,6 +88,21 @@ val familyScreenPreviews: List<PreviewEntry> = listOf(
         ExpenseDetailScreen(state = PaymentSamples.expenseDetailFamilyDelete, onEvent = {})
     },
     PreviewEntry(name = "family-month-view-family", fullScreen = true) { FamilyMonthScreen(state = FamilySamples.month) },
+    // v0.3.3 83 on Family month (not drawn): swipe the page to the right and October comes in.
+    PreviewEntry(name = "family-month-view-family-swiping", fullScreen = true) {
+        var shown by remember { mutableStateOf(FamilySamples.month) }
+        FamilyMonthScreen(
+            state = shown,
+            beside = if (shown == FamilySamples.month) MonthsBeside(before = FamilySamples.monthEarlier) else MonthsBeside(after = FamilySamples.month),
+            onEvent = { event ->
+                when (event) {
+                    FamilyMonthEvent.PreviousMonth -> shown = FamilySamples.monthEarlier
+                    FamilyMonthEvent.NextMonth -> shown = FamilySamples.month
+                    else -> Unit
+                }
+            },
+        )
+    },
     // v0.3.3 05: a family with nothing yet, both month buttons flat rings.
     PreviewEntry(name = "family-month-view-family-nothing-yet", fullScreen = true) {
         FamilyMonthScreen(state = FamilySamples.monthNothingYet)
