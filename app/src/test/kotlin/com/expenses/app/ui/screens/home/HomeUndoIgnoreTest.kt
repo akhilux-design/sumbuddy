@@ -136,12 +136,17 @@ class HomeUndoIgnoreTest {
         vm.shown { it.card?.id == swiggy }
         vm.onEvent(HomeEvent.IgnoreDetectedPayment(swiggy))
         vm.shown { it.ignored != null }
+        // The bar's time is seconds, long after the ignore is written and Home's waiting list read again; time-up sent
+        // sooner finds the list still holding the payment. A payment that comes in after the write takes the card only
+        // from a list read after it, so its card shows that read happened.
+        waitForStatus(swiggy, ExpenseStatus.IGNORED)
+        val blinkit = env.smsPayment(31_200, "Blinkit")
+        vm.shown { it.card?.id == blinkit }
 
         timeUp.send(Unit)
 
         val after = vm.shown { it.ignored == null }
-        assertNull(after.card)
-        waitForStatus(swiggy, ExpenseStatus.IGNORED)
+        assertEquals(blinkit, after.card?.id)
         // Undo can no longer be reached; a late one does nothing.
         vm.onEvent(HomeEvent.UndoIgnore(swiggy))
         assertEquals(ExpenseStatus.IGNORED, status(swiggy))

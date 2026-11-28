@@ -8,6 +8,7 @@ import com.expenses.app.groups.GroupsTestEnv
 import com.expenses.app.groups.M_ME
 import com.expenses.app.groups.M_PRIYA
 import com.expenses.app.groups.M_RAHUL
+import com.expenses.app.ui.screens.family.ClearedViewModels
 import com.expenses.splits.SplitMethod
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -31,12 +32,16 @@ import org.robolectric.RobolectricTestRunner
 @RunWith(RobolectricTestRunner::class)
 class ActivityViewModelTest {
     private val env = GroupsTestEnv()
+
+    /** Cleared before Main is reset, so no ViewModel's reads go on into the next test. */
+    private val viewModels = ClearedViewModels()
     private var swiggy = 0L
     private var blinkit = 0L
 
     @Before fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
 
     @After fun tearDown() {
+        viewModels.clear()
         Dispatchers.resetMain()
         env.close()
     }
@@ -47,7 +52,7 @@ class ActivityViewModelTest {
         swiggy = env.smsPayment(45_000, "Swiggy")
         env.groups.splitPayment(swiggy, G1, SplitMethod.EQUAL, mapOf(M_ME to null, M_RAHUL to null, M_PRIYA to null), rememberRule = false, auto = false)
         blinkit = env.smsPayment(20_000, "Blinkit", status = ExpenseStatus.ADDED)
-        val vm = ActivityViewModel(env.expenses, ReviewRepository(env.db.reviewDao()), env.clock, env.groups.observeSplitLabels())
+        val vm = viewModels.keep { ActivityViewModel(env.expenses, ReviewRepository(env.db.reviewDao()), env.clock, env.groups.observeSplitLabels()) }
         backgroundScope.launch { vm.state.collect {} }
         return vm
     }

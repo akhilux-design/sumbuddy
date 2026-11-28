@@ -37,6 +37,15 @@ internal class ClearedViewModels {
         runBlocking { withTimeoutOrNull(WAIT_MS) { made.forEach { it.viewModelScope.coroutineContext.job.join() } } }
     }
 
+    /**
+     * As [clear], from inside `runTest`, waiting by suspending: for ViewModels that work on the test's own scheduler (a
+     * `StandardTestDispatcher`), whose last steps only run while `runTest` still runs that scheduler.
+     */
+    suspend fun clearInTest() {
+        store.clear()
+        made.forEach { it.viewModelScope.coroutineContext.job.join() }
+    }
+
     private companion object {
         const val WAIT_MS = 5_000L
     }
