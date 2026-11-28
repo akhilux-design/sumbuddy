@@ -1,6 +1,7 @@
 package com.expenses.app.ui.screens.stats
 
 import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.viewModelScope
 import com.expenses.app.data.category.Category
 import com.expenses.app.data.repository.TestClock
 import com.expenses.app.data.repository.TestDatabase
@@ -23,8 +24,10 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.YearMonth
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -91,6 +94,32 @@ class StatsViewModelTest {
         val vm = StatsViewModel(saved, scope, month, sources(findRow), TestClock, days, files, compute = Dispatchers.Main)
         backgroundScope.launch { vm.state.collect {} }
         return vm
+    }
+
+    /** Flat 302, a group of the person and Rahul, with one expense: Rahul's ₹20,000 rent on 1 November, shared equally. */
+    private fun showFlat() {
+        val me = MemberEntity("me", "flat", null, "Arjun", null, null, onApp = true, removed = false, version = 1)
+        val rahul = MemberEntity("rahul", "flat", null, "Rahul", null, null, onApp = false, removed = false, version = 1)
+        groups.value = listOf(StatsGroup("flat", "Flat 302", false, AvatarColor.Green))
+        groupDetail.value = GroupDetail(
+            group = GroupEntity("flat", GroupKind.GROUP, "Flat 302", null, "me", 1, 1, syncState = SyncState.SYNCED, createdAt = Instant.EPOCH),
+            name = "Flat 302",
+            members = listOf(MemberBalance(me, true, 0, 0, AvatarColor.Purple), MemberBalance(rahul, false, 0, 0, AvatarColor.Green)),
+            expenses = listOf(
+                GroupExpenseWithShares(
+                    GroupExpenseEntity(
+                        "e1", "flat", "Rent", Category.RENT_AND_BILLS, 2_000_000, LocalDate.of(2026, 11, 1), "rahul", SplitMethod.EQUAL,
+                        auto = false, createdByMemberId = "rahul", updatedByMemberId = "rahul", updatedAt = Instant.EPOCH, deleted = false,
+                        version = 1, syncState = SyncState.PENDING,
+                    ),
+                    listOf(ExpenseShareEntity("e1", "me", 1_000_000, null), ExpenseShareEntity("e1", "rahul", 1_000_000, null)),
+                ),
+            ),
+            settlements = emptyList(),
+            myNetMinor = 0,
+            isOwner = false,
+            load = LoadState.READY,
+        )
     }
 
     /** November: food ₹1,000, groceries ₹500 at 00:05 on the 1st, a card bill payment. October: travel ₹3,000 on its last evening. */
@@ -182,28 +211,7 @@ class StatsViewModelTest {
     }
 
     @Test fun aGroupScopeShowsItsMembersAndFallsBackToMeWhenTheGroupGoes() = runTest {
-        val me = MemberEntity("me", "flat", null, "Arjun", null, null, onApp = true, removed = false, version = 1)
-        val rahul = MemberEntity("rahul", "flat", null, "Rahul", null, null, onApp = false, removed = false, version = 1)
-        groups.value = listOf(StatsGroup("flat", "Flat 302", false, AvatarColor.Green))
-        groupDetail.value = GroupDetail(
-            group = GroupEntity("flat", GroupKind.GROUP, "Flat 302", null, "me", 1, 1, syncState = SyncState.SYNCED, createdAt = Instant.EPOCH),
-            name = "Flat 302",
-            members = listOf(MemberBalance(me, true, 0, 0, AvatarColor.Purple), MemberBalance(rahul, false, 0, 0, AvatarColor.Green)),
-            expenses = listOf(
-                GroupExpenseWithShares(
-                    GroupExpenseEntity(
-                        "e1", "flat", "Rent", Category.RENT_AND_BILLS, 2_000_000, LocalDate.of(2026, 11, 1), "rahul", SplitMethod.EQUAL,
-                        auto = false, createdByMemberId = "rahul", updatedByMemberId = "rahul", updatedAt = Instant.EPOCH, deleted = false,
-                        version = 1, syncState = SyncState.PENDING,
-                    ),
-                    listOf(ExpenseShareEntity("e1", "me", 1_000_000, null), ExpenseShareEntity("e1", "rahul", 1_000_000, null)),
-                ),
-            ),
-            settlements = emptyList(),
-            myNetMinor = 0,
-            isOwner = false,
-            load = LoadState.READY,
-        )
+        showFlat()
         val vm = viewModel(scope = StatsScope.Group("flat"), month = null, findRow = { if (it == "e1") 77L else null })
         val state = vm.state.first { it?.content?.totalMinor == 2_000_000L }!!
         assertEquals(StatsScope.Group("flat"), state.scope)
@@ -321,6 +329,80 @@ class StatsViewModelTest {
         assertFalse(saved.inDownloads)
     }
 
+    /**
+     * On Android 8 and 9 the app may be closed while "Save to" is open. Opened again, the place comes back before
+     * Statistics is read again (nothing is collecting it yet): the file is still written once it is, never left empty.
+     */
+    @Test fun aPlacePickedBeforeStatisticsIsReadAgainIsStillWritten() = runTest {
+        showFlat()
+        files.straight = false
+        val vm = StatsViewModel(SavedStateHandle(), StatsScope.Group("flat"), null, sources(), TestClock, flowOf(today), files, compute = Dispatchers.Main)
+        assertNull(vm.state.value)
+        vm.onEvent(StatsEvent.PlacePicked("content://documents/7"))
+        val saved = vm.state.first { it?.exportMessage != null }!!.exportMessage as StatsExportMessage.Saved
+        assertFalse(saved.inDownloads)
+        val (place, _, text) = files.written.single()
+        assertEquals("content://documents/7", place)
+        assertTrue(text, text.contains("2026-11-01,Rent,RENT_AND_BILLS,20000.00,10000.00,"))
+        assertTrue(files.discarded.isEmpty())
+    }
+
+    /** A place picked when the dates hold nothing to write: the empty document is removed and the bar says so. */
+    @Test fun aPlacePickedWithNothingToWriteIsRemovedAndCouldNotSaveShows() = runTest {
+        showFlat()
+        files.straight = false
+        val vm = StatsViewModel(SavedStateHandle(), StatsScope.Group("flat"), YearMonth.of(2026, 10), sources(), TestClock, flowOf(today), files, compute = Dispatchers.Main)
+        vm.onEvent(StatsEvent.PlacePicked("content://documents/8"))
+        val failed = vm.state.first { it?.exportMessage != null }!!
+        assertTrue(failed.content!!.isEmpty)
+        assertEquals(StatsExportMessage.Failed(StatsExportAction.SAVE, storageFull = false), failed.exportMessage)
+        assertEquals(listOf("content://documents/8"), files.discarded)
+        assertTrue(files.written.isEmpty())
+    }
+
+    /** The group's expenses never come (it is not on this phone yet): after a while the document is removed. */
+    @Test fun aPlacePickedWhileTheFiguresNeverComeIsRemovedAfterAWhile() = runTest {
+        groups.value = listOf(StatsGroup("flat", "Flat 302", false, AvatarColor.Green))
+        files.straight = false
+        val vm = StatsViewModel(SavedStateHandle(), StatsScope.Group("flat"), null, sources(), TestClock, flowOf(today), files, compute = Dispatchers.Main)
+        vm.onEvent(StatsEvent.PlacePicked("content://documents/9"))
+        assertEquals(
+            StatsExportMessage.Failed(StatsExportAction.SAVE, storageFull = false),
+            vm.state.first { it?.exportMessage != null }!!.exportMessage,
+        )
+        assertEquals(listOf("content://documents/9"), files.discarded)
+    }
+
+    /** Statistics is left before its figures are read again: the document picked is not left behind empty. */
+    @Test fun aPlacePickedIsRemovedWhenTheScreenIsLeftFirst() = runTest {
+        groups.value = listOf(StatsGroup("flat", "Flat 302", false, AvatarColor.Green))
+        files.straight = false
+        val vm = StatsViewModel(SavedStateHandle(), StatsScope.Group("flat"), null, sources(), TestClock, flowOf(today), files, compute = Dispatchers.Main)
+        vm.onEvent(StatsEvent.PlacePicked("content://documents/10"))
+        assertTrue(files.discarded.isEmpty())
+        vm.viewModelScope.cancel()
+        assertEquals(listOf("content://documents/10"), files.discarded)
+        assertTrue(files.written.isEmpty())
+    }
+
+    /** A place picked while a shared file is still being written: the file is saved right after, not dropped. */
+    @Test fun aPlacePickedDuringAShareIsSavedAfterIt() = runTest {
+        seed()
+        files.straight = false
+        val vm = viewModel()
+        vm.state.first { it?.content?.count == 2 }
+        val gate = CompletableDeferred<Unit>()
+        files.gate = gate
+        vm.onEvent(StatsEvent.ShareExport)
+        vm.onEvent(StatsEvent.PlacePicked("content://documents/11"))
+        assertTrue(files.written.isEmpty())
+        gate.complete(Unit)
+        assertEquals(StatsEffect.Share("content://cache/sumbuddy-2026-11.csv"), vm.effect.first())
+        assertTrue(vm.state.first { it?.exportMessage != null }!!.exportMessage is StatsExportMessage.Saved)
+        assertEquals(listOf("cache", "content://documents/11"), files.written.map { it.first })
+        assertTrue(files.discarded.isEmpty())
+    }
+
     @Test fun nothingInTheDatesHasNothingToExport() = runTest {
         val vm = viewModel()
         vm.state.first { it?.content?.isEmpty == true }
@@ -332,11 +414,15 @@ class StatsViewModelTest {
         assertTrue(files.written.isEmpty())
     }
 
-    /** Files that are written in memory: where, the name and the text. [next] fails a write when set. */
+    /** Files that are written in memory: where, the name and the text, and the documents removed. [next] fails a write when set. */
     private class FakeExportFiles : StatsExportFiles {
         val written = mutableListOf<Triple<String, String, String>>()
+        val discarded = mutableListOf<String>()
         var next: StatsExportResult? = null
         var straight = true
+
+        /** When set, a file for sharing is written only once it completes. */
+        var gate: CompletableDeferred<Unit>? = null
 
         override val filePrefix: String = "sumbuddy"
         override val savesStraightToDownloads: Boolean get() = straight
@@ -352,7 +438,14 @@ class StatsViewModelTest {
 
         override suspend fun saveTo(uri: String, bytes: ByteArray) = record(uri, uri.substringAfterLast('/'), bytes)
 
-        override suspend fun forSharing(name: String, bytes: ByteArray) = record("cache", name, bytes)
+        override suspend fun discard(uri: String) {
+            discarded += uri
+        }
+
+        override suspend fun forSharing(name: String, bytes: ByteArray): StatsExportResult {
+            gate?.await()
+            return record("cache", name, bytes)
+        }
 
         private fun record(place: String, name: String, bytes: ByteArray): StatsExportResult {
             next?.let { return it }

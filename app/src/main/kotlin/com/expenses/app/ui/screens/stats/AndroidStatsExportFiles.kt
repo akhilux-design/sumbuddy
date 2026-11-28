@@ -30,7 +30,8 @@ import kotlinx.coroutines.withContext
  * Export as CSV on the phone (suggestion 8). Save to Downloads goes through MediaStore on Android 10 and later (no
  * permission), and into the document the person made in Android's "Save to" screen on Android 8 and 9. Share writes the
  * file into the app's own cache (`exports/`, only the newest file is kept) and hands it on through a FileProvider. A
- * file that could not be written whole is deleted. Nothing of it is logged.
+ * file that could not be written whole is deleted, and so is a "Save to" document nothing is written into
+ * ([discard]). Nothing of it is logged.
  *
  * @param context any context; only its application context is kept.
  * @param io where files are written.
@@ -72,6 +73,14 @@ internal class AndroidStatsExportFiles(context: Context, private val io: Corouti
             failed(e) { DocumentsContract.deleteDocument(resolver, document) }
         } catch (e: RuntimeException) {
             failed(e) { DocumentsContract.deleteDocument(resolver, document) }
+        }
+    }
+
+    override suspend fun discard(uri: String): Unit = withContext(io) {
+        try {
+            DocumentsContract.deleteDocument(resolver, Uri.parse(uri))
+        } catch (_: Exception) {
+            // Already gone, or the provider does not delete: nothing more to do.
         }
     }
 

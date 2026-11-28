@@ -14,10 +14,12 @@ import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -25,6 +27,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
@@ -33,6 +36,7 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Where Statistics reads from: the repositories' flows, given one by one so tests can hand in their own.
@@ -265,9 +269,7 @@ class StatsViewModel(
                 sheet.value = null
                 save()
             }
-            is StatsEvent.PlacePicked -> event.uri?.let { uri ->
-                write(StatsExportAction.SAVE) { _, bytes -> files.saveTo(uri, bytes) }
-            }
+            is StatsEvent.PlacePicked -> event.uri?.let(::saveToPlace)
             StatsEvent.RetryExport -> when ((exportMessage.value as? StatsExportMessage.Failed)?.action) {
                 StatsExportAction.SHARE -> share()
                 StatsExportAction.SAVE -> save()
@@ -293,6 +295,34 @@ class StatsViewModel(
         }
     }
 
+    /**
+     * Writes into the document [uri] the person made in Android's "Save to" screen (Android 8 and 9). That screen makes
+     * the document, empty, before it answers, so it is never just left there: when the app was closed meanwhile and
+     * opened again, the answer comes before Statistics is read again (whose, the days and the view are in saved state,
+     * so the same expenses come back), and the file is written once they are. A file being written already is waited
+     * for. When the expenses read hold nothing, or none are read within [PLACE_WAIT_MILLIS], the document is removed
+     * and the bar says "Could not save" with Try again; when the screen is left first, it is removed with no bar.
+     */
+    private fun saveToPlace(uri: String) {
+        val earlier = exportJob
+        exportMessage.value = null
+        exportJob = viewModelScope.launch {
+            val shown = try {
+                earlier?.join()
+                exportable() ?: withTimeoutOrNull(PLACE_WAIT_MILLIS) { state.first { it?.content != null } }?.takeIf { it.content?.isEmpty == false }
+            } catch (e: CancellationException) {
+                withContext(NonCancellable) { files.discard(uri) }
+                throw e
+            }
+            if (shown == null) {
+                files.discard(uri)
+                exportMessage.value = StatsExportMessage.Failed(StatsExportAction.SAVE, storageFull = false)
+            } else {
+                writeFile(StatsExportAction.SAVE, shown) { _, bytes -> files.saveTo(uri, bytes) }
+            }
+        }
+    }
+
     /** What is on screen, when it holds expenses to export. */
     private fun exportable(): StatsUiState? = state.value?.takeIf { it.content?.isEmpty == false }
 
@@ -303,20 +333,23 @@ class StatsViewModel(
     private fun write(action: StatsExportAction, to: suspend (String, ByteArray) -> StatsExportResult) {
         if (exportJob?.isActive == true) return
         val shown = exportable() ?: return
-        val rows = shown.content?.rows ?: return
-        val name = StatsCsv.fileName(files.filePrefix, shown.range, shown.today)
         exportMessage.value = null
-        exportJob = viewModelScope.launch {
-            val bytes = withContext(compute) { StatsCsv.bytes(rows, files.words()) }
-            exportMessage.value = when (val result = to(name, bytes)) {
-                is StatsExportResult.Written -> if (action == StatsExportAction.SHARE) {
-                    effects.send(StatsEffect.Share(result.uri))
-                    null
-                } else {
-                    StatsExportMessage.Saved(result.name, result.uri, inDownloads = files.savesStraightToDownloads, canOpen = result.canOpen)
-                }
-                is StatsExportResult.Failed -> StatsExportMessage.Failed(action, result.storageFull)
+        exportJob = viewModelScope.launch { writeFile(action, shown, to) }
+    }
+
+    /** Writes the CSV file of [shown]'s expenses with [to] (its name and bytes) and shows how it went, as [write] says. */
+    private suspend fun writeFile(action: StatsExportAction, shown: StatsUiState, to: suspend (String, ByteArray) -> StatsExportResult) {
+        val rows = shown.content?.rows.orEmpty()
+        val name = StatsCsv.fileName(files.filePrefix, shown.range, shown.today)
+        val bytes = withContext(compute) { StatsCsv.bytes(rows, files.words()) }
+        exportMessage.value = when (val result = to(name, bytes)) {
+            is StatsExportResult.Written -> if (action == StatsExportAction.SHARE) {
+                effects.send(StatsEffect.Share(result.uri))
+                null
+            } else {
+                StatsExportMessage.Saved(result.name, result.uri, inDownloads = files.savesStraightToDownloads, canOpen = result.canOpen)
             }
+            is StatsExportResult.Failed -> StatsExportMessage.Failed(action, result.storageFull)
         }
     }
 
@@ -362,6 +395,9 @@ class StatsViewModel(
         const val KEY_TO = "stats_to"
         const val KEY_VIEW = "stats_view"
         const val STOP_TIMEOUT_MILLIS = 5_000L
+
+        /** How long a place picked in "Save to" waits for Statistics to be read again before its document is removed. */
+        const val PLACE_WAIT_MILLIS = 10_000L
 
         /** The range kept in saved state: a preset follows [today]; Custom keeps its own days. */
         fun rangeOf(preset: String?, from: String?, to: String?, today: LocalDate): StatsRange {

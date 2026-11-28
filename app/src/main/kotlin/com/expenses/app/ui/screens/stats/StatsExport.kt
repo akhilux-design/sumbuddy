@@ -204,6 +204,9 @@ interface StatsExportFiles {
     /** Writes [bytes] into the document [uri] the person made in Android's "Save to" screen. */
     suspend fun saveTo(uri: String, bytes: ByteArray): StatsExportResult
 
+    /** Removes the document [uri] the person made in Android's "Save to" screen, when nothing is written into it. */
+    suspend fun discard(uri: String)
+
     /** Writes [bytes] as [name] in the app's own storage, for Android's share sheet to hand on. */
     suspend fun forSharing(name: String, bytes: ByteArray): StatsExportResult
 }
