@@ -6,7 +6,7 @@
   },
   "tree": {
     "t": "COMPONENT_SET", "n": "Bottom Nav Icon", "x": 0, "y": 746, "w": 314, "h": 170, "lay": "row", "gap": 24, "pad": [24, 24, 24, 24],
-    "main": "MIN", "cross": "CENTER", "wrap": true, "crossGap": 24, "size": ["FIXED", "HUG"], "r": 16, "stroke": ["color/border/subtle"], "sw": 1,
+    "main": "MIN", "cross": "CENTER", "wrap": true, "crossGap": 24, "gapVar": "space/24", "size": ["FIXED", "HUG"], "r": 16, "stroke": ["color/border/subtle"], "sw": 1,
     "dash": [6, 6], "clip": true,
     "c": [
       {

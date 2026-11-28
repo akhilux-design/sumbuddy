@@ -22,6 +22,8 @@ the dump of the screen frame. Both themes share one tree: colours are token name
 There are 392 screens per theme (244 before 0.3.3 was merged). File numbers never change: a screen added later gets
 the next number in its folder, so the numbers do not follow the order on the Figma board.
 
+Spacing linked, 2026-11-29: 284 gaps (107 screens, 30 components) now name their `space/*` token in `gapVar`; nothing moved.
+
 ## 0.3.3 merged, 2026-11-28
 
 The Figma page `v0.3.3` (`607:36085`) was merged into the main design on 28 Nov (the owner: "Start the release

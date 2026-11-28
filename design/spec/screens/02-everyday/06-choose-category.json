@@ -777,6 +777,7 @@
             ],
             "main": "MIN",
             "cross": "MIN",
+            "gapVar": "space/8",
             "size": [
               "FILL",
               "HUG"

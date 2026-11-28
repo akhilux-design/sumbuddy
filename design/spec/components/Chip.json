@@ -42,6 +42,7 @@
     "cross": "CENTER",
     "wrap": true,
     "crossGap": 24,
+    "gapVar": "space/24",
     "size": [
       "FIXED",
       "HUG"

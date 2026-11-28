@@ -32,6 +32,7 @@
     ],
     "main": "MIN",
     "cross": "CENTER",
+    "gapVar": "space/24",
     "size": [
       "HUG",
       "HUG"
@@ -64,6 +65,7 @@
         ],
         "main": "MIN",
         "cross": "CENTER",
+        "gapVar": "space/8",
         "size": [
           "HUG",
           "HUG"
@@ -193,6 +195,7 @@
         ],
         "main": "MIN",
         "cross": "CENTER",
+        "gapVar": "space/8",
         "size": [
           "HUG",
           "HUG"

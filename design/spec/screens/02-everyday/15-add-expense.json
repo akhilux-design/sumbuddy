@@ -718,6 +718,7 @@
             "cross": "MIN",
             "wrap": true,
             "crossGap": 12,
+            "gapVar": "space/8",
             "size": [
               "FILL",
               "HUG"

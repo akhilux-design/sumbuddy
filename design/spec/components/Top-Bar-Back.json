@@ -2,7 +2,7 @@
   "name": "Top Bar Back", "id": "430:569", "properties": {"State": {"type": "VARIANT", "defaultValue": "Default", "options": ["Default", "Pressed"]}},
   "tree": {
     "t": "COMPONENT_SET", "n": "Top Bar Back", "x": 0, "y": 206, "w": 154, "h": 90, "lay": "row", "gap": 24, "pad": [24, 24, 24, 24], "main": "MIN",
-    "cross": "CENTER", "wrap": true, "crossGap": 24, "size": ["HUG", "HUG"], "r": 16, "stroke": ["color/border/subtle"], "sw": 1, "dash": [6, 6],
+    "cross": "CENTER", "wrap": true, "crossGap": 24, "gapVar": "space/24", "size": ["HUG", "HUG"], "r": 16, "stroke": ["color/border/subtle"], "sw": 1, "dash": [6, 6],
     "clip": true,
     "c": [
       {

@@ -3,7 +3,7 @@
   "properties": {"Active": {"type": "VARIANT", "defaultValue": "Home", "options": ["Home", "Groups", "Activity", "You"]}},
   "tree": {
     "t": "COMPONENT_SET", "n": "Bottom Nav", "x": 0, "y": 36, "w": 410, "h": 506, "lay": "col", "gap": 24, "pad": [24, 24, 24, 24], "main": "MIN",
-    "cross": "CENTER", "size": ["HUG", "HUG"], "r": 16, "stroke": ["color/border/subtle"], "sw": 1, "dash": [6, 6], "clip": true,
+    "cross": "CENTER", "gapVar": "space/24", "size": ["HUG", "HUG"], "r": 16, "stroke": ["color/border/subtle"], "sw": 1, "dash": [6, 6], "clip": true,
     "c": [
       {
         "t": "COMPONENT", "n": "Active=Home", "x": 25, "y": 25, "w": 360, "h": 96, "lay": "row", "gap": 0, "pad": [16, 16, 8, 16], "main": "MIN",

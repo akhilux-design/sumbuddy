@@ -29,6 +29,7 @@
     ],
     "main": "MIN",
     "cross": "MIN",
+    "gapVar": "space/48",
     "size": [
       "HUG",
       "HUG"

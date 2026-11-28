@@ -74,6 +74,7 @@
     ],
     "main": "MIN",
     "cross": "CENTER",
+    "gapVar": "space/24",
     "size": [
       "HUG",
       "HUG"
@@ -324,6 +325,7 @@
                 ],
                 "main": "SPACE_BETWEEN",
                 "cross": "CENTER",
+                "gapVar": "space/12",
                 "size": [
                   "FILL",
                   "HUG"
@@ -382,6 +384,7 @@
                 ],
                 "main": "SPACE_BETWEEN",
                 "cross": "CENTER",
+                "gapVar": "space/12",
                 "size": [
                   "FILL",
                   "HUG"
@@ -1385,6 +1388,7 @@
                 ],
                 "main": "SPACE_BETWEEN",
                 "cross": "CENTER",
+                "gapVar": "space/12",
                 "size": [
                   "FILL",
                   "HUG"
@@ -1443,6 +1447,7 @@
                 ],
                 "main": "SPACE_BETWEEN",
                 "cross": "CENTER",
+                "gapVar": "space/12",
                 "size": [
                   "FILL",
                   "HUG"
@@ -2462,6 +2467,7 @@
                 ],
                 "main": "SPACE_BETWEEN",
                 "cross": "CENTER",
+                "gapVar": "space/12",
                 "size": [
                   "FILL",
                   "HUG"
@@ -2520,6 +2526,7 @@
                 ],
                 "main": "SPACE_BETWEEN",
                 "cross": "CENTER",
+                "gapVar": "space/12",
                 "size": [
                   "FILL",
                   "HUG"
