@@ -41,6 +41,8 @@ val homeScreenPreviews: List<PreviewEntry> = listOf(
     homePreview(name = "screen-home-whats-new-sheet", state = HomeSamples.whatsNewSheet),
     // v0.3.3 91: the month ring on the spent card.
     homePreview(name = "screen-home-month-ring", state = HomeSamples.monthRing),
+    // v0.3.3 36 with the initial (38): "screen-home" with the month ring, as 0.3.3 shows it. Store screenshot 1.png.
+    homePreview(name = "screen-home-month-ring-payment-detected", state = HomeSamples.detectedWithRing),
     // v0.3.3 92: nothing spent yet, so no ring (the start fresh state).
     homePreview(name = "screen-home-month-ring-nothing-yet", state = HomeSamples.startFresh),
     // v0.3.3 93: the family's month ring on the Family side.

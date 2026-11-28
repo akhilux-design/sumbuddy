@@ -259,6 +259,13 @@ object HomeSamples {
         ringAmounts = listOf(802_600, 419_500, 310_100, 182_400, 109_400),
     )
 
+    /**
+     * Home as 0.3.3 shows it with something spent (v0.3.3 36 with the initial, as 38 says): [default]'s Swiggy payment
+     * card, split tiles and Uber, with [monthRing]'s ring of the same ₹18,240. The store's first screenshot and the
+     * website's Home.
+     */
+    val detectedWithRing: HomeUiState = default.copy(ringAmounts = monthRing.ringAmounts)
+
     /** Design "Home (several waiting)": 14 payments wait, so the card offers "Review all 14". */
     val severalWaiting: HomeUiState = default.copy(
         content = tracking.copy(detected = tracking.detected?.copy(othersWaiting = 13)),

@@ -39,13 +39,13 @@ export const ICONS = [
 
 /** Screenshot name on the site -> preview name in the app (the eight store screenshots, in their order). */
 export const SCREENS = {
-  'home': 'screen-home',
+  'home': 'screen-home-month-ring-payment-detected',
   'review-payments': 'review-payments',
-  'card-bills': 'screen-home-card-bills',
+  'statistics': 'stats',
   'card-bill': 'cardbill-view',
   'month': 'screen-month',
   'group': 'group-page-owes-you',
-  'family-month': 'family-home-family-month',
+  'family-month': 'screen-home-family-month-ring',
   'splitwise': 'screen-splitwise-chosen',
 };
 

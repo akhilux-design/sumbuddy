@@ -37,7 +37,7 @@ val profilePictureScreenPreviews: List<PreviewEntry> = listOf(
     PreviewEntry(name = "picture-home", fullScreen = true) {
         WithPicture {
             MainScaffold(active = MainTab.Home, onSelect = {}) { padding ->
-                HomeScreen(state = HomeSamples.default, contentPadding = padding)
+                HomeScreen(state = HomeSamples.detectedWithRing, contentPadding = padding)
             }
         }
     },
@@ -47,7 +47,7 @@ val profilePictureScreenPreviews: List<PreviewEntry> = listOf(
     PreviewEntry(name = "picture-home-family-month", fullScreen = true) {
         WithPicture {
             MainScaffold(active = MainTab.Home, onSelect = {}) { padding ->
-                HomeScreen(state = HomeSamples.familyMonth, contentPadding = padding)
+                HomeScreen(state = HomeSamples.familyMonthRing, contentPadding = padding)
             }
         }
     },

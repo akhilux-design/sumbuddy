@@ -102,11 +102,14 @@ the app's own design system: every UI change goes to that page and to these file
   policy (Google's approved Branding, section 0). Credit wording: "Designed by akhilux · Developed with Claude Code".
 
 **Store screenshots** are `fastlane/metadata/android/en-US/images/phoneScreenshots/1.png` to `8.png`: eight since
-2026-11-22, all shown in the README. In order: Home, Review payments, card bills on Home, a card bill, Month, a group
-page, Family month, Import from Splitwise. Each is a 1080 x 2400 light-theme capture of a preview with made-up sample
-data: `design/tools/capture.sh <preview> light` on the emulator, with the status bar from the demo mode commands in
-`design/tools/emulator.sh` (9:41, full battery, Wi-Fi, no notification icons). Keep the file names: Orion's listing
-will link to them on `main` (section 5).
+2026-11-22, all shown in the README. In order, with the preview each comes from (the same as `SCREENS` in
+`scripts/site-assets.mjs`): Home with the month ring (`screen-home-month-ring-payment-detected`), Review payments
+(`review-payments`), Statistics on This month by category (`stats`), a card bill (`cardbill-view`), Your month
+(`screen-month`), a group page (`group-page-owes-you`), Family month with the ring (`screen-home-family-month-ring`),
+Import from Splitwise (`screen-splitwise-chosen`). Statistics took the place of card bills on Home in 0.3.3. Each is a
+1080 x 2400 light-theme capture of a preview with made-up sample data: `design/tools/capture.sh <preview> light` on the
+emulator, with the status bar from the demo mode commands in `design/tools/emulator.sh` (9:41, full battery, Wi-Fi, no
+notification icons). Keep the file names: Orion's listing will link to them on `main` (section 5).
 
 ## 3. Obtainium
 
@@ -184,7 +187,7 @@ in the app, so have everything ready first.
 | Icon URL | `https://raw.githubusercontent.com/akhilux-design/sumbuddy/main/fastlane/metadata/android/en-US/images/icon.png` | A direct PNG link; the Orion maintainer asks for PNG, not webp. |
 | Package name | `com.akhilux.xpense` | The form fills in `com.expenses.app`, the `namespace`, because `applicationId` comes from a Gradle property. With the wrong name Orion never finds the installed app and never offers updates. |
 | Release keyword | `apk`, the default (leave the switch off) | The Orion maintainer asks for `apk` for Android apps (Orion-Data #3164, 2026-11-21). Both identical APKs then show as two "Universal" variants, which is harmless. |
-| Screenshots | `1.png` to `8.png`, filled in from fastlane | At least 3 are needed. Check that the card bill ones are there. |
+| Screenshots | `1.png` to `8.png`, filled in from fastlane | At least 3 are needed. Check that the Statistics and card bill ones are there. |
 
 Description for the form:
 
