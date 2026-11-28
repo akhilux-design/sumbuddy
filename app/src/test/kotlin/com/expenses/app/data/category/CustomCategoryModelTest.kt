@@ -62,7 +62,7 @@ class CustomCategoryModelTest {
     }
 
     @Test fun iconsAreFoundByKeyAndAnUnknownOneIsOthers() {
-        assertEquals(25, CustomCategoryIcons.all.size)
+        assertEquals(29, CustomCategoryIcons.all.size)
         assertEquals("sparkle", CustomCategoryIcons.defaultKey)
         assertEquals(AppIcon.Heart, CustomCategory(name = "Pets", icon = "heart").appIcon)
         assertEquals(Category.OTHER.icon, CustomCategory(name = "Old", icon = "unicorn").appIcon)
@@ -72,6 +72,28 @@ class CustomCategoryModelTest {
         listOf(AppIcon.Users, AppIcon.User, AppIcon.Split, AppIcon.Repeat, AppIcon.Trash, AppIcon.Alert).forEach {
             assertFalse("$it", it in offered)
         }
+    }
+
+    @Test fun fourMoreIconsEndTheGridAndOnlyYourOwnCategoriesUseThem() {
+        // Suggestion 10 (v0.3.3 94): pet, gift, fuel and school after the first 25, which keep their places.
+        val keys = CustomCategoryIcons.all.map { it.key }
+        assertEquals(listOf("pet", "gift", "fuel", "school"), keys.takeLast(4))
+        assertEquals("medical", keys[24])
+        assertEquals(
+            listOf(AppIcon.Pet, AppIcon.Gift, AppIcon.Fuel, AppIcon.School),
+            CustomCategoryIcons.all.takeLast(4).map { it.icon },
+        )
+        listOf("pet" to AppIcon.Pet, "gift" to AppIcon.Gift, "fuel" to AppIcon.Fuel, "school" to AppIcon.School)
+            .forEach { (key, icon) ->
+                assertTrue(key, CustomCategoryIcons.isKnown(key))
+                assertEquals(icon, CustomCategory(name = "Mine", icon = key).appIcon)
+            }
+        // No built-in category draws them, so groups, Family and the friends' page never need them.
+        val builtIn = Category.entries.map { it.icon }.toSet()
+        listOf(AppIcon.Pet, AppIcon.Gift, AppIcon.Fuel, AppIcon.School).forEach { assertFalse("$it", it in builtIn) }
+        // Each has a spoken name of its own.
+        val labels = CustomCategoryIcons.all.map { it.label }
+        assertEquals(labels.size, labels.toSet().size)
     }
 
     @Test fun aBuiltInCategoryFromGroupDataKeepsTheOwnCategoryOnlyWhenItIsTheSame() {

@@ -79,4 +79,8 @@
     <string name="category_icon_film">Film</string>
     <string name="category_icon_card">Card</string>
     <string name="category_icon_medical">First aid</string>
+    <string name="category_icon_pet">Paw</string>
+    <string name="category_icon_gift">Gift</string>
+    <string name="category_icon_fuel">Fuel pump</string>
+    <string name="category_icon_school">Graduation cap</string>
 </resources>

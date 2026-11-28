@@ -62,6 +62,27 @@ class CategoryFormViewModelTest {
         assertEquals(CustomCategory(result.id, "Pets", "heart"), categories.get(result.id))
     }
 
+    @Test fun theFourNewIconsAreChosenAndSaved() = runTest {
+        // Suggestion 10 (v0.3.3 94, 95): Pets with the paw, then edited to each of the other three.
+        val vm = form()
+        vm.onEvent(CategoryFormEvent.NameChanged("Pets"))
+        vm.onEvent(CategoryFormEvent.IconChosen("pet"))
+        assertEquals("pet", vm.state.first { it.name == "Pets" }.icon)
+        vm.onEvent(CategoryFormEvent.Save)
+        val id = (vm.state.first { it.result != null }.result as CategoryFormResult.Saved).id
+        assertEquals(CustomCategory(id, "Pets", "pet"), categories.get(id))
+
+        for (key in listOf("gift", "fuel", "school")) {
+            val edit = form(id)
+            edit.state.first { it.name == "Pets" }
+            edit.onEvent(CategoryFormEvent.IconChosen(key))
+            assertEquals(key, edit.state.first { it.icon == key }.icon)
+            edit.onEvent(CategoryFormEvent.Save)
+            assertEquals(CategoryFormResult.Saved(id), edit.state.first { it.result != null }.result)
+            assertEquals(CustomCategory(id, "Pets", key), categories.get(id))
+        }
+    }
+
     @Test fun aBlankOrUsedNameSaysSoAndShakesUntilTypedAgain() = runTest {
         pets()
         val vm = form()

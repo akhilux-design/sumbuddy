@@ -239,7 +239,8 @@ Design: `design/spec/v0.3.3` (`20`, `21`, `18`, `31`), lane 05 of `design/spec/v
 - **Other people:** groups, Family and the friends' page know both names; a phone or page that does not yet shows
   Other. A server not yet deployed with them gets Other from the app (docs/server.md, "Build notes, categories").
 - **Categories of your own** (`22` to `31`): a name (unique, without case or spaces: not a built-in name nor another
-  own one; at most 24 characters; never blank) and one of 25 3D icons; no colour and no "counts as". Made from the
+  own one; at most 24 characters; never blank) and one of 29 3D icons (the last four, pet, gift, fuel and school,
+  `94` and `95`, belong to no built-in category); no colour and no "counts as". Made from the
   "New category" row that ends Choose category (the new one is then picked for the payment) or from You > Categories,
   where each one opens Edit category (the whole row; "Edit" says so). Built-in categories cannot be renamed, hidden
   or moved. Deleting one asks first ("12 expenses move to Other") and moves its expenses to Other; "Do this every

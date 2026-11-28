@@ -11,6 +11,12 @@ val SampleGym: CustomCategory = CustomCategory(id = 2, name = "Gym", icon = "tar
 /** The person's own categories the designs draw. */
 val SampleOwnCategories: List<CustomCategory> = listOf(SamplePets, SampleGym)
 
+/** Pets with the paw, one of the four icons of suggestion 10 (v0.3.3 94, 95). */
+val SamplePetsWithPaw: CustomCategory = SamplePets.copy(icon = "pet")
+
+/** School fees, a category of the person's own with the graduation cap (v0.3.3 95). */
+val SampleSchoolFees: CustomCategory = CustomCategory(id = 3, name = "School fees", icon = "school")
+
 /** Sample states of the category screens (v0.3.3 group 05), for previews and screen tests. */
 object CategorySamples {
     /** 22 "New category": nothing typed, the first icon (sparkle) chosen. */
@@ -40,4 +46,12 @@ object CategorySamples {
 
     /** 28 "Categories (none of your own)". */
     val categoriesNone: CategoriesUiState = CategoriesUiState(own = emptyList())
+
+    /** 94 "New category (more icons)": Pets with the paw, the first of the four icons that end the grid. */
+    val newCategoryMoreIcons: CategoryFormUiState = CategoryFormUiState(editing = false, name = "Pets", icon = "pet")
+
+    /** 95 "Categories (your own, new icons)": Pets with the paw (12 expenses) and School fees with the cap (3). */
+    val categoriesNewIcons: CategoriesUiState = CategoriesUiState(
+        own = listOf(OwnCategoryRow(SamplePetsWithPaw, 12), OwnCategoryRow(SampleSchoolFees, 3)),
+    )
 }

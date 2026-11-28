@@ -1,0 +1,35 @@
+<!-- Generated from design/icons/svg/fuel_line.svg by design/tools/svg2vd. Do not edit: change the SVG and re-run. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+  <path
+      android:pathData="M3,22H15"
+      android:strokeLineJoin="round"
+      android:strokeWidth="2"
+      android:fillColor="#00000000"
+      android:strokeColor="#FFFFFFFF"
+      android:strokeLineCap="round"/>
+  <path
+      android:pathData="M4,9H14"
+      android:strokeLineJoin="round"
+      android:strokeWidth="2"
+      android:fillColor="#00000000"
+      android:strokeColor="#FFFFFFFF"
+      android:strokeLineCap="round"/>
+  <path
+      android:pathData="M14,22V4C14,3.47 13.789,2.961 13.414,2.586C13.039,2.211 12.53,2 12,2H6C5.47,2 4.961,2.211 4.586,2.586C4.211,2.961 4,3.47 4,4V22"
+      android:strokeLineJoin="round"
+      android:strokeWidth="2"
+      android:fillColor="#00000000"
+      android:strokeColor="#FFFFFFFF"
+      android:strokeLineCap="round"/>
+  <path
+      android:pathData="M14,13H16C16.53,13 17.039,13.211 17.414,13.586C17.789,13.961 18,14.47 18,15V17C18,17.53 18.211,18.039 18.586,18.414C18.961,18.789 19.47,19 20,19C20.53,19 21.039,18.789 21.414,18.414C21.789,18.039 22,17.53 22,17V9.83C22,9.566 21.948,9.305 21.847,9.061C21.746,8.817 21.597,8.596 21.41,8.41L18,5"
+      android:strokeLineJoin="round"
+      android:strokeWidth="2"
+      android:fillColor="#00000000"
+      android:strokeColor="#FFFFFFFF"
+      android:strokeLineCap="round"/>
+</vector>

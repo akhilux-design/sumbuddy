@@ -1,0 +1,42 @@
+<!-- Generated from design/icons/svg/pet_line.svg by design/tools/svg2vd. Do not edit: change the SVG and re-run. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+  <path
+      android:pathData="M6.25,11C6.25,11.967 5.466,12.75 4.5,12.75C3.533,12.75 2.75,11.967 2.75,11C2.75,10.033 3.533,9.25 4.5,9.25C5.466,9.25 6.25,10.033 6.25,11Z"
+      android:strokeLineJoin="round"
+      android:strokeWidth="2"
+      android:fillColor="#00000000"
+      android:strokeColor="#FFFFFFFF"
+      android:strokeLineCap="round"/>
+  <path
+      android:pathData="M10.75,5.75C10.75,6.716 9.967,7.5 9,7.5C8.033,7.5 7.25,6.716 7.25,5.75C7.25,4.784 8.033,4 9,4C9.967,4 10.75,4.784 10.75,5.75Z"
+      android:strokeLineJoin="round"
+      android:strokeWidth="2"
+      android:fillColor="#00000000"
+      android:strokeColor="#FFFFFFFF"
+      android:strokeLineCap="round"/>
+  <path
+      android:pathData="M16.75,5.75C16.75,6.716 15.967,7.5 15,7.5C14.033,7.5 13.25,6.716 13.25,5.75C13.25,4.784 14.033,4 15,4C15.967,4 16.75,4.784 16.75,5.75Z"
+      android:strokeLineJoin="round"
+      android:strokeWidth="2"
+      android:fillColor="#00000000"
+      android:strokeColor="#FFFFFFFF"
+      android:strokeLineCap="round"/>
+  <path
+      android:pathData="M21.25,11C21.25,11.967 20.466,12.75 19.5,12.75C18.534,12.75 17.75,11.967 17.75,11C17.75,10.033 18.534,9.25 19.5,9.25C20.466,9.25 21.25,10.033 21.25,11Z"
+      android:strokeLineJoin="round"
+      android:strokeWidth="2"
+      android:fillColor="#00000000"
+      android:strokeColor="#FFFFFFFF"
+      android:strokeLineCap="round"/>
+  <path
+      android:pathData="M12,12.5C9.2,12.5 6,15.9 6,18.6C6,20.2 7.2,21 8.7,21C10.1,21 10.9,20.2 12,20.2C13.1,20.2 13.9,21 15.3,21C16.8,21 18,20.2 18,18.6C18,15.9 14.8,12.5 12,12.5Z"
+      android:strokeLineJoin="round"
+      android:strokeWidth="2"
+      android:fillColor="#00000000"
+      android:strokeColor="#FFFFFFFF"
+      android:strokeLineCap="round"/>
+</vector>

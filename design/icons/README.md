@@ -1,7 +1,8 @@
 # Icons
 
-53 icons from the Figma design system (Design System page, block "Icons"; `medical`, `sun`, `moon` and `download` are
-drawn on the page `v0.3.3` until 0.3.3 is merged into the Design System), each in two styles:
+57 icons from the Figma design system (Design System page, block "Icons"; `medical`, `sun`, `moon`, `download`,
+`pet`, `gift`, `fuel` and `school` are drawn on the page `v0.3.3` until 0.3.3 is merged into the Design System), each
+in two styles:
 
 | Style | SVG source | Android drawable | Size | Colour |
 |---|---|---|---|---|
@@ -13,7 +14,9 @@ In Kotlin each icon is an entry of `AppIcon` (`AppIcon.CheckCircle`), generated 
 
 Rows, tiles and empty states use the 3D style (`ArtIcon`). The bottom bar and top bars use the line style.
 The line icons, the bottom bar icons and the back arrow are based on Feather (https://feathericons.com, MIT
-licence, Copyright (c) 2013-2023 Cole Bemis); the notice is in `THIRD_PARTY_NOTICES.md`.
+licence, Copyright (c) 2013-2023 Cole Bemis); `pet`, `fuel` and `school` are drawn on Lucide shapes (https://lucide.dev,
+ISC licence, a fork of Feather). The notices are in `THIRD_PARTY_NOTICES.md`.
+`pet`, `gift`, `fuel` and `school` are offered only to categories of your own (`CustomCategoryIcons`).
 The bottom bar and back arrow have their own drawables (`ic_nav_home`, `ic_nav_groups`, `ic_nav_activity`,
 `ic_nav_you`, `ic_back`), taken from the Bottom Nav and Top Bar components.
 The notifications' small icon, `ic_notification`, is the "₹" of the design's App badge (02-everyday/04: the
@@ -23,9 +26,9 @@ notification uses it with the brand colour (`appLook` in `ui/theme/NotificationL
 ## Names
 
 alert, bag, ban, bank, bell, bell_off, box, calculator, calendar, car, card, cart, cash, chart, check,
-check_circle, clock, copy, download, edit, eye, eye_off, file, film, folder, food, heart, help, home, link, lock,
-logout, mail, medical, message, moon, phone, plane, plus, pointer, receipt, repeat, search, sparkle, split, sprout,
-sun, target, trash, user, user_plus, users, wifi_off
+check_circle, clock, copy, download, edit, eye, eye_off, file, film, folder, food, fuel, gift, heart, help, home, link,
+lock, logout, mail, medical, message, moon, pet, phone, plane, plus, pointer, receipt, repeat, school, search, sparkle,
+split, sprout, sun, target, trash, user, user_plus, users, wifi_off
 
 ## Updating icons
 

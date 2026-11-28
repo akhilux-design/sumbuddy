@@ -35,10 +35,12 @@ data class CustomCategory(
 data class CustomCategoryIcon(val key: String, val icon: AppIcon, @StringRes val label: Int)
 
 /**
- * The icons the New category grid offers, in the order the design draws them (v0.3.3 22-new-category: five rows of
- * five). Icons that already mean something in the app (friends, Family, splitting, repeating, alerts, editing) are
- * left out. To offer more icons, add them here (after their drawables exist, `design/tools/gen_icons.py`): the grid
- * wraps, and stored keys never change. Each needs a `category_icon_<key>` string for screen readers.
+ * The icons the New category grid offers, in the order the design draws them (v0.3.3 94-new-category-more-icons: five
+ * rows of five, then pet, gift, fuel and school, suggestion 10). Icons that already mean something in the app
+ * (friends, Family, splitting, repeating, alerts, editing) are left out, and the last four are offered only here: no
+ * built-in category uses them. To offer more icons, add them at the end (after their drawables exist,
+ * `design/tools/gen_icons.py`): the grid wraps, and stored keys never change. Each needs a `category_icon_<key>` string
+ * for screen readers.
  */
 object CustomCategoryIcons {
     /** Every icon offered, in grid order. The first is the one a new category starts with. */
@@ -68,6 +70,10 @@ object CustomCategoryIcons {
         CustomCategoryIcon("film", AppIcon.Film, R.string.category_icon_film),
         CustomCategoryIcon("card", AppIcon.Card, R.string.category_icon_card),
         CustomCategoryIcon("medical", AppIcon.Medical, R.string.category_icon_medical),
+        CustomCategoryIcon("pet", AppIcon.Pet, R.string.category_icon_pet),
+        CustomCategoryIcon("gift", AppIcon.Gift, R.string.category_icon_gift),
+        CustomCategoryIcon("fuel", AppIcon.Fuel, R.string.category_icon_fuel),
+        CustomCategoryIcon("school", AppIcon.School, R.string.category_icon_school),
     )
 
     /** The key a new category starts with: the first icon of the grid. */
