@@ -35,6 +35,10 @@ val homeScreenPreviews: List<PreviewEntry> = listOf(
     homePreview(name = "screen-home-undo-after-ignore", state = HomeSamples.ignored),
     // v0.3.3 71: the same with the next payment under it ("Review all 13").
     homePreview(name = "screen-home-undo-after-ignore-more-waiting", state = HomeSamples.ignoredMoreWaiting),
+    // v0.3.3 81: "Updated to 0.3.3" with See above the spent card.
+    homePreview(name = "screen-home-whats-new", state = HomeSamples.whatsNew),
+    // v0.3.3 82: the sheet "What's new in 0.3.3" over it, the bottom navigation included.
+    homePreview(name = "screen-home-whats-new-sheet", state = HomeSamples.whatsNewSheet),
 )
 
 /** A full-screen preview of [state] inside the main scaffold with the Home tab active. */

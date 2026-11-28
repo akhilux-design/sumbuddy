@@ -226,6 +226,30 @@ object HomeSamples {
         ),
     )
 
+    /**
+     * v0.3.3 81 "Home (what's new)": the first open after the update to 0.3.3, so "Updated to 0.3.3" with See sits above
+     * the spent card; nothing waits, no split tiles, and Swiggy, Blinkit and Uber in Latest.
+     */
+    val whatsNew: HomeUiState = default.copy(
+        content = tracking.copy(
+            detected = null,
+            splitTotals = null,
+            latest = listOf(
+                ActivityItem(
+                    id = ActivityItemId.Expense(21),
+                    title = "Swiggy",
+                    icon = AppIcon.Food,
+                    amountPaise = 45_000,
+                    detail = ActivityItemDetail.Personal(Category.FOOD, PaidWithLabel.Account("HDFC", "4521")),
+                ),
+            ) + blinkitAndUber,
+        ),
+        whatsNew = WhatsNewBar(WhatsNew033),
+    )
+
+    /** v0.3.3 82 "Home (what's new, sheet)": See was tapped, so "What's new in 0.3.3" is open over 81. */
+    val whatsNewSheet: HomeUiState = whatsNew.copy(whatsNew = WhatsNewBar(WhatsNew033, sheetOpen = true))
+
     /** Design "Home (several waiting)": 14 payments wait, so the card offers "Review all 14". */
     val severalWaiting: HomeUiState = default.copy(
         content = tracking.copy(detected = tracking.detected?.copy(othersWaiting = 13)),

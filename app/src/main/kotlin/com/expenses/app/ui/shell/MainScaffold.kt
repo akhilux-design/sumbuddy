@@ -12,22 +12,28 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.snapshots.Snapshot
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.SubcomposeLayout
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.expenses.app.ui.components.BottomNav
 import com.expenses.app.ui.components.BottomNavMotion
@@ -119,9 +125,57 @@ internal fun arrivesFromAnotherTab(from: MainTab?, active: MainTab): Boolean = f
 
 /**
  * The parts [MainScaffold] measures: the bottom bar first, then the page that needs its height, then the strip that
- * covers the status bar.
+ * covers the status bar, then the tab's [TabOverlay] over all of them.
  */
-private enum class MainScaffoldSlot { BottomBar, Page, StatusBar }
+private enum class MainScaffoldSlot { BottomBar, Page, StatusBar, Overlay }
+
+/**
+ * What a tab's screen draws over its whole [MainScaffold] (a bottom sheet or a dialog), set through [TabOverlay]. One
+ * per scaffold.
+ */
+@Stable
+class TabOverlayHost internal constructor() {
+    /** The overlay, or null for none. */
+    internal var content: (@Composable () -> Unit)? by mutableStateOf(null)
+
+    /** True while the overlay is modal: screen readers then see only the overlay, not the page or the dock. */
+    internal var modal: Boolean by mutableStateOf(false)
+}
+
+/** The [TabOverlayHost] of the [MainScaffold] a tab's screen is drawn in; null outside one (tests). */
+val LocalTabOverlay = staticCompositionLocalOf<TabOverlayHost?> { null }
+
+/**
+ * Draws [content] over the whole [MainScaffold] the calling screen is in: over the page, the status bar strip and the
+ * bottom navigation, as a tab's bottom sheet is drawn (v0.3.3 82: Home's What's new, its scrim over the dock). Call it
+ * once per tab screen, always (an overlay with nothing to show, such as `AnimatedOverlay(null)`, draws nothing), so a
+ * sheet that is leaving keeps its place. Outside a scaffold [content] is drawn where it is called.
+ *
+ * @param modal true while a sheet or dialog is open: screen readers see only [content], as the scrim keeps every touch
+ * from the page and the dock.
+ * @param content the overlay, measured with the whole scaffold's size.
+ */
+@Composable
+fun TabOverlay(modal: Boolean, content: @Composable () -> Unit) {
+    val host = LocalTabOverlay.current
+    if (host == null) {
+        content()
+    } else {
+        val latest by rememberUpdatedState(content)
+        DisposableEffect(host) {
+            val slot: @Composable () -> Unit = { latest() }
+            host.content = slot
+            onDispose {
+                if (host.content === slot) {
+                    host.content = null
+                    host.modal = false
+                }
+            }
+        }
+        // After composing, not during it: the scaffold reads it to draw the page and the dock.
+        SideEffect { host.modal = modal }
+    }
+}
 
 /**
  * The frame of the four main screens: the page (the canvas colour and the screen's content), a canvas strip behind the
@@ -200,6 +254,9 @@ fun MainScaffold(
         memory?.showing(active)
         onPauseOrDispose { }
     }
+    val overlay = remember { TabOverlayHost() }
+    // Under a modal overlay screen readers see only the overlay.
+    val hidden = if (overlay.modal) Modifier.clearAndSetSemantics { } else Modifier
 
     SubcomposeLayout(modifier = modifier.fillMaxSize()) { constraints ->
         val loose = constraints.copy(minWidth = 0, minHeight = 0)
@@ -211,7 +268,7 @@ fun MainScaffold(
                     if (tab != active && memory != null) pill.select(tab, reduced, scope)
                     onSelect(tab)
                 },
-                modifier = Modifier.navigationBarsPadding(),
+                modifier = Modifier.navigationBarsPadding().then(hidden),
                 motion = pill,
                 start = memory == null,
             )
@@ -221,13 +278,18 @@ fun MainScaffold(
             top = statusBars.getTop(this).toDp(),
             bottom = barHeight.toDp(),
         )
-        val body = subcompose(MainScaffoldSlot.Page) { Page(page) { content(padding) } }.map { it.measure(constraints) }
+        val body = subcompose(MainScaffoldSlot.Page) {
+            CompositionLocalProvider(LocalTabOverlay provides overlay) { Page(page, hidden) { content(padding) } }
+        }.map { it.measure(constraints) }
         // Outside the page's layer, so it neither fades nor scales with it; under the dock.
         val strip = subcompose(MainScaffoldSlot.StatusBar) { StatusBarStrip() }.map { it.measure(loose) }
+        // Over everything, the dock included: a tab's sheet and its scrim (v0.3.3 82).
+        val over = subcompose(MainScaffoldSlot.Overlay) { overlay.content?.invoke() }.map { it.measure(constraints) }
         layout(constraints.maxWidth, constraints.maxHeight) {
             body.forEach { it.place(0, 0) }
             strip.forEach { it.place(0, 0) }
             bar.forEach { it.place(0, constraints.maxHeight - it.height) }
+            over.forEach { it.place(0, 0) }
         }
     }
 }
@@ -249,13 +311,14 @@ private fun StatusBarStrip() {
 /**
  * The page of a tab: the canvas colour and [content], in one layer whose alpha [TabPage.alpha] sets (read in the layer
  * only, so nothing is measured or recomposed again while it fades). The content grows from 96% inside it, so the canvas
- * always covers the whole screen. It notes when the content first draws something.
+ * always covers the whole screen. It notes when the content first draws something. [modifier] hides it from screen
+ * readers under a modal [TabOverlay].
  */
 @Composable
-private fun Page(page: TabPage, content: @Composable () -> Unit) {
+private fun Page(page: TabPage, modifier: Modifier, content: @Composable () -> Unit) {
     Layout(
         content = content,
-        modifier = Modifier
+        modifier = modifier
             .graphicsLayer { alpha = page.alpha() }
             .background(AppTheme.colors.bgCanvas),
     ) { measurables, constraints ->

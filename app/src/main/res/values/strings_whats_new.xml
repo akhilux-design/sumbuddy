@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- What's new (v0.3.3 81, 82; suggestion 5): once, on the first open after an update, a bar on Home opens a sheet
+         of the notes shipped inside the app (ui/screens/home/WhatsNew.kt). Version names look like "0.3.3". -->
+
+    <!-- The bar above the spent card (81). %1$s is the version the phone now has. -->
+    <string name="whats_new_bar_title">Updated to %1$s</string>
+    <string name="whats_new_bar_body">See what\'s new</string>
+    <string name="whats_new_bar_see">See</string>
+
+    <!-- The sheet (82). %1$s is the version. -->
+    <string name="whats_new_sheet_title">What\'s new in %1$s</string>
+    <string name="whats_new_got_it">Got it</string>
+
+    <!-- The notes of 0.3.3. Short and plain; write new ones for each release (docs/releasing.md). -->
+    <string name="whats_new_0_3_3_statistics_title">Statistics</string>
+    <string name="whats_new_0_3_3_statistics_body">By category, people and time.</string>
+    <string name="whats_new_0_3_3_theme_title">Light or dark</string>
+    <string name="whats_new_0_3_3_theme_body">Switch with the round button on You.</string>
+    <string name="whats_new_0_3_3_card_bills_title">Card bills marked as paid</string>
+    <string name="whats_new_0_3_3_card_bills_body">By the payment, or with one tap.</string>
+</resources>

@@ -471,6 +471,9 @@ The four tabs sit in graph `MainGraph` (start `Home`). Register a tab with
 `mainTab<Route>(MainTab.X, navController) { padding -> XRoute(contentPadding = padding) }`: it draws `MainScaffold`
 with the bottom navigation. Tab to tab has no screen transition: each tab draws its own dock, and `MainScaffold`
 slides the pill from the tab shown before (`LocalTabMemory`, provided by `AppRoot`) and fades the content in from 96%.
+A tab's bottom sheet or dialog goes in `TabOverlay(modal) { AnimatedOverlay(...) { ... } }`, called once from the tab's
+screen: `MainScaffold` draws it over the page, the status bar strip and the dock, and while `modal` hides those from
+screen readers (Home's What's new, v0.3.3 82).
 Helpers: `NavController.openTab(tab)`, `NavController.finishOnboarding()` (navigates to `MainGraph` and removes
 onboarding from the back stack), `MainTab.route`, `MonthView.of(YearMonth)` and `MonthView.month`,
 `FamilyMonthView.of(YearMonth)`, and `NavController.openFamilyMonth()` (sets `AppContainer.homeView` to Family, closes

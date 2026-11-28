@@ -38,6 +38,7 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.Velocity
 import com.expenses.app.ui.motion.OverlayScope
@@ -321,6 +322,8 @@ private fun DialogChoice(label: String, onClick: () -> Unit) {
  * null for a sheet that only arrives.
  * @param subtitle a Caption line in `color/text/secondary` 4dp under the title (Edit payment's "₹450 · Today 9:12 ·
  * HDFC card ••4521"), or null for none.
+ * @param bottomPadding the space under the last part: 32 as most sheets draw it, 40 on the v0.3.3 sheets that draw
+ * that (82 What's new). Never less than 8 above the system navigation bar.
  * @param content the parts under the title, top to bottom.
  */
 @Composable
@@ -329,6 +332,7 @@ fun BottomSheet(
     onDismiss: () -> Unit,
     overlay: OverlayScope? = null,
     subtitle: String? = null,
+    bottomPadding: Dp = Space.s32,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -374,8 +378,8 @@ fun BottomSheet(
                     // A drag the content does not scroll moves the sheet.
                     .nestedScroll(drag)
                     .verticalScroll(rememberScrollState())
-                    // 32 below the buttons, as drawn, with the gesture bar inside those 32 (8 above it at least).
-                    .padding(start = Space.s16, top = SheetPaddingTop, end = Space.s16, bottom = maxOf(Space.s32, navBottom + Space.s8)),
+                    // 32 (or [bottomPadding]) below the buttons, as drawn, with the gesture bar inside them (8 above it at least).
+                    .padding(start = Space.s16, top = SheetPaddingTop, end = Space.s16, bottom = maxOf(bottomPadding, navBottom + Space.s8)),
                 verticalArrangement = Arrangement.spacedBy(Space.s16),
             ) {
                 Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {

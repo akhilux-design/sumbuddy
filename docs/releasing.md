@@ -22,7 +22,8 @@ separate apps and a debug APK can never replace a release install.
 
 1. Raise `versionCode` and `versionName` in `app/build.gradle.kts` (the first public release is versionCode 2,
    versionName 0.2.0).
-2. Write the release notes in `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt`.
+2. Write the release notes in `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt`, and the app's own
+   What's new for the new `versionCode` (see "What's new in the app" below), or set it to none.
 3. Commit on `main` and push it to `origin` (the public repository). The tree must be clean, with no untracked
    files.
 4. Run `scripts/release.sh`. It:
@@ -42,6 +43,21 @@ separate apps and a debug APK can never replace a release install.
    It never prints the keystore password. `GRADLE="<command>"` replaces `./gradlew` if needed.
 5. Read the printed command, then run it. `sumbuddy.apk` must be attached to every release: the `latest/download`
    address above depends on that file name. So must `SHA256SUMS` and `latest.json`: the app's update check reads them.
+
+## What's new in the app
+
+From 0.3.3, the first time the app opens after an update, Home shows "Updated to 0.3.3" with See, which opens a sheet
+of short notes (design v0.3.3 81, 82). The notes ship inside the app, so they need no network: `ShippedWhatsNew` in
+`app/src/main/kotlin/com/expenses/app/ui/screens/home/WhatsNew.kt`, with its lines in
+`app/src/main/res/values/strings_whats_new.xml` (a 3D icon, a short title and one plain line each; three, as the design
+draws). For each release:
+
+- Write a value like `WhatsNew033` for the new `versionCode` and `versionName`, and point `ShippedWhatsNew` at it, or
+  set `ShippedWhatsNew` to null for a release with nothing worth announcing. A unit test (`WhatsNewTest`) fails while
+  the notes are for an older version than the build. Keep them plain: never lead with SMS, never name Plus or anything
+  paid.
+- The notes show only on the version they are written for, only after an update (never after a fresh install), and
+  once: the first open claims them (`SettingsRepository.claimWhatsNew`), and the bar goes when Home is left.
 
 ## In-app updates
 

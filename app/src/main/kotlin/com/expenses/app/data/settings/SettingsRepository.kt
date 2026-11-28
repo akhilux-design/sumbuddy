@@ -140,6 +140,20 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
         store.edit { it[PARSER_RULES_CLEANED] = version }
     }
 
+    /**
+     * Notes What's new of [versionCode] as announced (v0.3.3 81, suggestion 5), in one edit, and says whether this call
+     * did it: true the first time for a version newer than the last one announced, false after that. Home announces a
+     * version only when this is true, so the bar shows at most once per version.
+     */
+    suspend fun claimWhatsNew(versionCode: Int): Boolean {
+        var claimed = false
+        store.edit { prefs ->
+            claimed = (prefs[WHATS_NEW_SHOWN] ?: 0) < versionCode
+            if (claimed) prefs[WHATS_NEW_SHOWN] = versionCode
+        }
+        return claimed
+    }
+
     private companion object {
         val USER_NAME = stringPreferencesKey("user_name")
         val ONBOARDING_DONE = booleanPreferencesKey("onboarding_done")
@@ -150,5 +164,6 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
         val REMINDERS_ON = booleanPreferencesKey("reminders_on")
         val SMS_ASKED_BEFORE = booleanPreferencesKey("sms_asked_before")
         val PARSER_RULES_CLEANED = intPreferencesKey("parser_rules_cleaned")
+        val WHATS_NEW_SHOWN = intPreferencesKey("whats_new_shown")
     }
 }

@@ -77,4 +77,14 @@ class SettingsRepositoryTest {
         assertFalse(ThemeChoice.LIGHT.isDark(phoneDark = true))
         assertTrue(ThemeChoice.DARK.isDark(phoneDark = false))
     }
+
+    /** v0.3.3 81: What's new is claimed once per version, and an older version never takes it back. */
+    @Test fun whatsNewIsClaimedOncePerVersion() = runTest {
+        val repo = repository()
+        assertTrue(repo.claimWhatsNew(6))
+        assertFalse(repo.claimWhatsNew(6))
+        assertFalse(repo.claimWhatsNew(5))
+        assertTrue(repo.claimWhatsNew(7))
+        assertFalse(repo.claimWhatsNew(6))
+    }
 }

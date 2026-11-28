@@ -85,6 +85,8 @@ import kotlinx.coroutines.sync.withLock
  * @param undoTimeout how long "Payment ignored" offers Undo, in milliseconds, read at each Ignore; null for no time
  * limit (TalkBack on: `undoBarMillis`).
  * @param sleep waits that long; tests replace it.
+ * @param whatsNew the notes to announce on this open, claimed so they are announced once ([whatsNewToAnnounce]), or
+ * null for none. Asked once, when the ViewModel is made.
  *
  * Ignore on the payment card puts "Payment ignored" / "₹450 at Swiggy" with Undo in the card's place (v0.3.3 70; flow
  * lane 10). With more payments waiting the next one takes the card's place under the bar (71). The bar goes when its
@@ -93,6 +95,11 @@ import kotlinx.coroutines.sync.withLock
  * again; as on Review payments its SMS text is not kept for an Undo (docs/architecture.md). The card leaves at the tap
  * and comes back at Undo's tap without waiting for the database, so Home never shows the bar and the card together,
  * nor neither of them, in between.
+ *
+ * On the first open after an update, "Updated to 0.3.3" with See shows above the spent card (v0.3.3 81; flow lane 09,
+ * "Suggestion 5"), on either side of the toggle. See opens the sheet of notes over Home (82), with the bar under it;
+ * closing the sheet ends both. The bar is shown once: it goes when Home is left without See, and it never comes back
+ * for that version, as the notes are claimed when it first shows.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class HomeViewModel(
@@ -108,6 +115,7 @@ class HomeViewModel(
     paidNotices: (today: Flow<LocalDate>) -> Flow<List<BillPaidNotice>> = { flowOf(emptyList()) },
     private val undoTimeout: () -> Long? = { UNDO_BAR_MILLIS },
     private val sleep: suspend (Long) -> Unit = { delay(it) },
+    whatsNew: suspend () -> WhatsNew? = { null },
 ) : ViewModel() {
     private val local = MutableStateFlow(LocalState())
 
@@ -201,10 +209,17 @@ class HomeViewModel(
         uiState(appSettings, instant, thisMonth, shown, side, split)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), null)
 
+    init {
+        viewModelScope.launch {
+            val notes = whatsNew() ?: return@launch
+            local.update { it.copy(whatsNew = WhatsNewBar(notes)) }
+        }
+    }
+
     /**
      * Handles the events that change data or what the tab shows: the Me or Family toggle, Ignore and its Undo, "Not
-     * now" on the tip and Undo on "Bill marked as paid". Navigation (Add, Split, rows, the spent card, the split tiles)
-     * is handled by the caller.
+     * now" on the tip, Undo on "Bill marked as paid", and What's new's See and close. Navigation (Add, Split, rows, the
+     * spent card, the split tiles) is handled by the caller.
      */
     fun onEvent(event: HomeEvent) {
         when (event) {
@@ -213,17 +228,20 @@ class HomeViewModel(
             is HomeEvent.UndoIgnore -> undoIgnore(event.paymentId)
             HomeEvent.DismissTrackingTip -> local.update { it.copy(tipDismissed = true) }
             is HomeEvent.UndoBillPaid -> viewModelScope.launch { expenses.undoBillMatch(event.paymentIds) }
+            HomeEvent.SeeWhatsNew -> local.update { it.copy(whatsNew = it.whatsNew?.copy(sheetOpen = true)) }
+            HomeEvent.CloseWhatsNew -> local.update { it.copy(whatsNew = null) }
             else -> Unit
         }
     }
 
     /**
      * Home left the screen (another tab or screen opened, or the phone was locked): "Payment ignored" goes, also when
-     * it has no time limit. The payment stays ignored.
+     * it has no time limit. The payment stays ignored. "Updated to 0.3.3" goes too, unless its sheet is open (the scrim
+     * keeps the tabs out of reach, so only the phone itself left): then both stay until the sheet is closed.
      */
     fun onHomeLeft() {
         undoTimer?.cancel()
-        local.update { it.copy(ignored = null) }
+        local.update { it.copy(ignored = null, whatsNew = it.whatsNew?.takeIf { bar -> bar.sheetOpen }) }
     }
 
     /**
@@ -309,6 +327,7 @@ class HomeViewModel(
         val info = side.family.info
         if (side.view == HomeView.Family && info != null) {
             return familyMonthState(user, today, thisMonth.month, info, side.family.month, split.offline)
+                .copy(whatsNew = side.local.whatsNew)
         }
         val local = side.local
         // The payment just ignored is off the card from the tap, before the database says so, and stays off until
@@ -351,6 +370,7 @@ class HomeViewModel(
             billPaidNotices = if (family) emptyList() else lists.paidNotices,
             // Manual mode has no payment card, so nothing to have ignored there.
             ignored = bar?.payment?.takeUnless { content is HomeContent.Manual },
+            whatsNew = local.whatsNew,
         )
     }
 
@@ -466,11 +486,13 @@ class HomeViewModel(
      * @param tipDismissed whether the tip was put away this session.
      * @param ignored "Payment ignored" with Undo, or null for none.
      * @param ignoring the payments ignored here whose write has not ended yet, kept off the card meanwhile.
+     * @param whatsNew "Updated to 0.3.3" and its sheet, or null for none.
      */
     private data class LocalState(
         val tipDismissed: Boolean = false,
         val ignored: IgnoredBar? = null,
         val ignoring: Set<Long> = emptySet(),
+        val whatsNew: WhatsNewBar? = null,
     )
 
     /**

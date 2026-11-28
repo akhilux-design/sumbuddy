@@ -9,6 +9,7 @@ import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
+import com.expenses.app.BuildConfig
 import com.expenses.app.di.appViewModel
 import com.expenses.app.ui.components.MainTab
 import com.expenses.app.ui.nav.AddExpense
@@ -47,7 +48,8 @@ fun NavGraphBuilder.homeDestinations(navController: NavController) {
  * side, "Set up Family" opens Set up Family, "Send link again" and "Invite partner" open Family settings, which shares
  * the link at once, and the spent card opens Month view (Family) when there is a family. Each navigation runs once,
  * however fast the person taps. "Payment ignored" offers Undo for about 6 seconds (longer with Android's "Time to take
- * action", no limit with TalkBack on) and goes when Home leaves the screen; Undo plays `haptic/confirm`.
+ * action", no limit with TalkBack on) and goes when Home leaves the screen; Undo plays `haptic/confirm`. After an
+ * update, "Updated to 0.3.3" shows once with the notes this build ships ([ShippedWhatsNew]).
  *
  * @param contentPadding the space to keep clear of the status bar and the bottom navigation.
  * @param navController moves to the screens Home opens.
@@ -62,6 +64,14 @@ private fun HomeRoute(contentPadding: PaddingValues, navController: NavControlle
             cardBills = { today -> app.cardBillReader.observeHomeBills(today) },
             paidNotices = { today -> app.cardBillReader.observePaidNotices(today) },
             undoTimeout = { undoBarMillis(appContext) },
+            whatsNew = {
+                whatsNewToAnnounce(
+                    notes = ShippedWhatsNew,
+                    installedVersionCode = BuildConfig.VERSION_CODE,
+                    updated = { appWasUpdated(appContext) },
+                    claim = app.settings::claimWhatsNew,
+                )
+            },
         )
     }
     val haptics = LocalAppHaptics.current
@@ -124,6 +134,8 @@ private fun HomeRoute(contentPadding: PaddingValues, navController: NavControlle
                     is HomeEvent.ViewChanged,
                     is HomeEvent.IgnoreDetectedPayment,
                     HomeEvent.DismissTrackingTip,
+                    HomeEvent.SeeWhatsNew,
+                    HomeEvent.CloseWhatsNew,
                     -> viewModel.onEvent(event)
                 }
             },

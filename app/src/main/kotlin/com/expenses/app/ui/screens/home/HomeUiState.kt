@@ -37,6 +37,8 @@ import java.time.YearMonth
  * @param ignored "Payment ignored" / "₹450 at Swiggy" with Undo in the payment card's place (v0.3.3 70, 71): the
  * payment the person just ignored on Home, for a few seconds; null for none. Never on the Family side with a family
  * or in manual mode, which have no payment card.
+ * @param whatsNew "Updated to 0.3.3" with See above the spent card, and the sheet it opens (v0.3.3 81, 82): once, on the
+ * first open after an update; null for none.
  */
 @Immutable
 data class HomeUiState(
@@ -52,7 +54,18 @@ data class HomeUiState(
     val cardBills: List<CardBillSummary> = emptyList(),
     val billPaidNotices: List<BillPaidNotice> = emptyList(),
     val ignored: IgnoredPayment? = null,
+    val whatsNew: WhatsNewBar? = null,
 )
+
+/**
+ * What's new on Home (suggestion 5): the bar "Updated to 0.3.3" / "See what's new" with See (v0.3.3 81), and the sheet
+ * "What's new in 0.3.3" it opens (82).
+ *
+ * @param whatsNew the notes, shipped inside the app.
+ * @param sheetOpen true while the sheet is open over Home; the bar stays under it, and goes when it closes.
+ */
+@Immutable
+data class WhatsNewBar(val whatsNew: WhatsNew, val sheetOpen: Boolean = false)
 
 /**
  * The payment Home's "Payment ignored" bar names (v0.3.3 70, 71), as the payment card showed it.
@@ -310,4 +323,10 @@ sealed interface HomeEvent {
      * something else paid it.
      */
     data class UndoBillPaid(val paymentIds: List<Long>) : HomeEvent
+
+    /** "See" on "Updated to 0.3.3": open the sheet "What's new in 0.3.3" (v0.3.3 82). */
+    data object SeeWhatsNew : HomeEvent
+
+    /** "Got it", Back, a tap on the scrim or a swipe down on What's new: the sheet and the bar go for this version. */
+    data object CloseWhatsNew : HomeEvent
 }
