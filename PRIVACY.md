@@ -35,11 +35,12 @@ Firebase Cloud Messaging, only after you sign in. Your data is never sold.
   phone. Uninstalling the app, or "Delete account and data", deletes it from the phone.
 - **Notifications.** If you allow them, the app shows a notification when it finds a payment, when something
   changes in your groups, and when a new version of the app is ready. The notification text is written on the phone.
-- **Update check.** Once a day, while "Check for updates" is on (You > App version), the app downloads two small public
-  files from the newest SumBuddy release on GitHub (`latest.json` and `SHA256SUMS`) to see whether a newer version
-  exists. Nothing about you, your payments or your phone is sent with that request: no account, no installation id, no
-  SMS. The new version is downloaded only when you tap "Download and install", checked against `SHA256SUMS`, and then
-  installed by Android after it asks you. The switch starts off when another app store (such as Obtainium or Orion)
+- **Update check.** Once a day, while "Check for updates" is on (You > App version), and when you tap "Check now",
+  the app downloads one small public file, `latest.json`, from the newest SumBuddy release on GitHub to see whether a
+  newer version exists. Nothing about you, your payments or your phone is sent with that request: no account, no
+  installation id, no SMS. Only when you tap "Download and install" does the app read `latest.json` and `SHA256SUMS`
+  from the release again and download the new version; it is checked against `SHA256SUMS` and then installed by
+  Android after it asks you. The switch starts off when another app store (such as Obtainium or Orion)
   installed SumBuddy, and you can turn it off at any time. Debug builds never ask GitHub.
 
 ## 2. When you sign in (optional)
