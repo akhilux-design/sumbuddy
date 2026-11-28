@@ -3,7 +3,9 @@ package com.expenses.app.ui.screens.month
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
@@ -12,7 +14,9 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertWidthIsEqualTo
 import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
@@ -96,6 +100,30 @@ class MonthScreenTest {
         assertEquals(listOf(MonthEvent.PreviousMonth, MonthEvent.OpenStatistics), events)
     }
 
+    @Test fun statisticsIsOneButtonTheChartIconAndTheWord00() {
+        show(MonthSamples.default)
+        inBothThemes {
+            // Top Bar Action (icon), seventh export: one button, read as "Statistics" once (the icon says nothing).
+            val buttons = compose.onAllNodes(hasText("Statistics") and hasClickAction())
+            buttons.assertCountEquals(1)
+            val config = buttons[0].fetchSemanticsNode().config
+            assertEquals(listOf("Statistics"), config[SemanticsProperties.Text].map { it.text })
+            assertTrue("the icon has a description", SemanticsProperties.ContentDescription !in config)
+            assertEquals(Role.Button, config[SemanticsProperties.Role])
+            // The 20 icon and a gap of 8 before the word; one touch area 12 past them on each side and 48 high (117 x 48
+            // as drawn), so the word ends 16 from the edge and the touch area 4.
+            val area = buttons[0].getBoundsInRoot()
+            val word = compose.onNodeWithText("Statistics", useUnmergedTree = true).getBoundsInRoot()
+            assertEquals(48f, (area.bottom - area.top).value, 0.5f)
+            assertEquals(12f + 20f + 8f, (word.left - area.left).value, 0.5f)
+            assertEquals(12f, (area.right - word.right).value, 0.5f)
+            assertEquals(356f, area.right.value, 0.5f)
+            assertEquals((area.top + area.bottom).value / 2, (word.top + word.bottom).value / 2, 0.5f)
+        }
+        compose.onNode(hasText("Statistics") and hasClickAction()).performClick()
+        assertEquals(listOf<MonthEvent>(MonthEvent.OpenStatistics), events)
+    }
+
     @Test fun anEarlierMonthCanGoBothWays01() {
         show(MonthSamples.earlier)
         inBothThemes {
@@ -148,6 +176,8 @@ class MonthScreenTest {
         show(MonthSamples.cardBill.copy(categories = emptyList(), spentMinor = 0, days = MonthSamples.default.days))
         exists("₹0", "0 expenses")
         absent("Nothing added yet")
+        // Rows are listed, so the Statistics action stays (v0.3.3 105).
+        compose.onNode(hasText("Statistics") and hasClickAction()).assertExists()
     }
 
     @Test fun cardBillIsListedApartAsNotCountedInWords() {

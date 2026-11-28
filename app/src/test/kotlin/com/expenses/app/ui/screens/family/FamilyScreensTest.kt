@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -13,6 +14,7 @@ import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
@@ -410,6 +412,28 @@ class FamilyScreensTest {
             listOf<Any>(FamilyMonthEvent.RowTapped(7), FamilyMonthEvent.PreviousMonth, FamilyMonthEvent.OpenStatistics),
             events,
         )
+    }
+
+    @Test fun monthViewFamilyStatisticsIsOneButtonTheChartIconAndTheWord03() {
+        show { FamilyMonthScreen(state = FamilySamples.month, onEvent = { events += it }) }
+        inBothThemes {
+            // Top Bar Action (icon), seventh export: one button, read as "Statistics" once (the icon says nothing).
+            val buttons = compose.onAllNodes(hasText("Statistics") and hasClickAction())
+            buttons.assertCountEquals(1)
+            val config = buttons[0].fetchSemanticsNode().config
+            assertEquals(listOf("Statistics"), config[SemanticsProperties.Text].map { it.text })
+            assertTrue("the icon has a description", SemanticsProperties.ContentDescription !in config)
+            assertEquals(Role.Button, config[SemanticsProperties.Role])
+            // The 20 icon and a gap of 8 before the word, one 48 high touch area 12 past them on each side (117 x 48).
+            val area = buttons[0].getBoundsInRoot()
+            val word = compose.onNodeWithText("Statistics", useUnmergedTree = true).getBoundsInRoot()
+            assertEquals(48f, (area.bottom - area.top).value, 0.5f)
+            assertEquals(12f + 20f + 8f, (word.left - area.left).value, 0.5f)
+            assertEquals(12f, (area.right - word.right).value, 0.5f)
+            assertEquals(356f, area.right.value, 0.5f)
+        }
+        compose.onNode(hasText("Statistics") and hasClickAction()).performClick()
+        assertEquals(listOf<Any>(FamilyMonthEvent.OpenStatistics), events)
     }
 
     @Test fun monthViewFamilyNothingYet05() {

@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.expenses.app.R
 import com.expenses.app.preview.PreviewEntry
 import com.expenses.app.ui.components.TopBar
 import com.expenses.app.ui.theme.Space
@@ -18,6 +19,8 @@ private val TopBarDesignWidth = 360.dp
 /**
  * Preview "top-bar". First the bar exactly as the design picture shows it (back button, "Flat 302", "Edit"),
  * then the states the design has no property for: without the action, without the back button, title only.
+ * Preview "top-bar-action-icon" is the bar of Your month with Top Bar Action (icon), v0.3.3 seventh export: the line
+ * chart icon and "Statistics" (hold it on the emulator for State=Pressed).
  */
 val topBarPreviews: List<PreviewEntry> = listOf(
     PreviewEntry(name = "top-bar") {
@@ -30,5 +33,15 @@ val topBarPreviews: List<PreviewEntry> = listOf(
             TopBar(title = "November 2026", actionLabel = "Change", onAction = {})
             TopBar(title = "Step 1 of 3")
         }
+    },
+    PreviewEntry(name = "top-bar-action-icon") {
+        TopBar(
+            title = "Your month",
+            modifier = Modifier.requiredWidth(TopBarDesignWidth),
+            onBack = {},
+            actionLabel = "Statistics",
+            onAction = {},
+            actionIcon = R.drawable.ic_chart_line,
+        )
     },
 )

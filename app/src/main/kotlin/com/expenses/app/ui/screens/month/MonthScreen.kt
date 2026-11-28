@@ -71,11 +71,13 @@ fun MonthScreen(
             .background(AppTheme.colors.bgCanvas)
             .safeDrawingPadding(),
     ) {
-        // "Statistics" at the right opens Statistics on this month; a month with nothing in it has none (v0.3.3 04).
+        // The chart icon and "Statistics" at the right open Statistics on this month; a month with nothing in it has
+        // none (v0.3.3 00, 04).
         TopBar(
             title = stringResource(R.string.month_title),
             onBack = { onEvent(MonthEvent.Back) },
             actionLabel = stringResource(R.string.stats_title).takeIf { state.days.isNotEmpty() },
+            actionIcon = R.drawable.ic_chart_line,
             onAction = { onEvent(MonthEvent.OpenStatistics) },
         )
         // Previous and Next: the new month (its card and list) slides in 30 dp from the side it comes from as it fades in, the old one

@@ -57,11 +57,13 @@ fun FamilyMonthScreen(
             .background(AppTheme.colors.bgCanvas)
             .safeDrawingPadding(),
     ) {
-        // "Statistics" at the right opens Statistics on Family for this month; none for a month with nothing (v0.3.3 05).
+        // The chart icon and "Statistics" at the right open Statistics on Family for this month; none for a month with
+        // nothing (v0.3.3 03, 05).
         TopBar(
             title = stringResource(R.string.family_month_title),
             onBack = { onEvent(FamilyMonthEvent.Back) },
             actionLabel = stringResource(R.string.stats_title).takeIf { state.days.isNotEmpty() },
+            actionIcon = R.drawable.ic_chart_line,
             onAction = { onEvent(FamilyMonthEvent.OpenStatistics) },
         )
         MonthSwipe(

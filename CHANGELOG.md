@@ -8,8 +8,8 @@
   spending by category, by people (what each person paid in Family, each member's share in a group) and over time as a
   bar chart, with the biggest expenses.
 - Choose whose statistics from the top bar: yours, your family's, or a group's or friend's.
-- Open it from Statistics on Your month and Family month, from a group's page, or from the ring on Home's spent card,
-  which now shows the month by category.
+- Open it from the Statistics button (a chart and the word) at the top of Your month and Family month, from a group's
+  page, or from the ring on Home's spent card, which now shows the month by category.
 - Export as CSV: share the file or save it to Downloads. One row per expense, never the SMS text.
 
 **Light or dark**

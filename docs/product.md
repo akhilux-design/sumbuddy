@@ -281,6 +281,10 @@ Bar Chart), lane 08 of `design/spec/v0.3.3/flow.md`.
   the phone's date picker). Then Category | People | Time, the Spent and A day tiles, and the view. It opens on the
   scope and month it came from (Month view's "Statistics", Month view (Family)'s, a Group page's Statistics row: This
   month for the current month, Last month, or an older month's own days as Custom); the dates are not remembered.
+- **The Statistics button** (owner, 28 Nov, round two; `00` to `03`, component Top Bar Action (icon)). On Your month
+  and Family month it sits at the right of the top bar: the line chart icon and the word "Statistics", both green
+  (`color/text/brand`), one button with one touch area (117 x 48) that screen readers call "Statistics" (the icon says
+  nothing). A month with nothing in it has none (`04`, `05`).
 - **Counting.** Me is the month rule (the person's share of added rupee debits, Family in full, group shares
   included), so This month says what Home and Month view say. Family counts full amounts for whoever paid. A group
   counts full amounts with each member's stored share and "Paid ₹X"; money paid back (settlements) is never counted.

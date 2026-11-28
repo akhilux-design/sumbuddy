@@ -1,5 +1,6 @@
 package com.expenses.app.ui.components
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -54,6 +55,12 @@ private val TopBarActionOverhangX = Space.s12
 /** How far the touch area of the action reaches past its text above and below: 14 + the 20 line + 14 = 48. */
 private val TopBarActionOverhangY = 14.dp
 
+/** Size of the line icon before the action's word (Top Bar Action (icon), v0.3.3 seventh export). */
+private val TopBarActionIcon = 20.dp
+
+/** Gap between the action's icon and its word. */
+private val TopBarActionIconGap = Space.s8
+
 /**
  * The header of a screen: a round back button on the left, the screen title, and one text action on the right.
  * The bar has no background, border or shadow of its own, so the screen colour shows through.
@@ -65,6 +72,9 @@ private val TopBarActionOverhangY = 14.dp
  * the shared "Back" string resource.
  * @param actionLabel text of the action on the right, for example "Edit". Null hides the action.
  * @param onAction called when the action is tapped. Null hides the action.
+ * @param actionIcon a line icon drawn before [actionLabel] in the same colour, for example `ic_chart_line` before
+ * "Statistics" on Your month and Family month (v0.3.3 00, 03). It is decorative: screen readers say the label only.
+ * Null for a text action.
  * @param trailing something else in the Action slot on the right, in place of a text action: Statistics' Scope Picker
  * (v0.3.3 40). It keeps its own touch area; null for none.
  */
@@ -76,6 +86,7 @@ fun TopBar(
     backDescription: String = stringResource(R.string.shell_back),
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null,
+    @DrawableRes actionIcon: Int? = null,
     trailing: (@Composable () -> Unit)? = null,
 ) {
     Row(
@@ -97,7 +108,7 @@ fun TopBar(
             maxLines = 2,
         )
         if (actionLabel != null && onAction != null) {
-            TopBarAction(label = actionLabel, onClick = onAction)
+            TopBarAction(label = actionLabel, icon = actionIcon, onClick = onAction)
         } else if (trailing != null) {
             trailing()
         }
@@ -134,14 +145,17 @@ private fun TopBarBackButton(description: String, onClick: () -> Unit) {
 }
 
 /**
- * The text action on the right of the bar. The text sits where the design puts it; the touch area around it is
- * at least 48dp in both directions.
+ * The action on the right of the bar: its word, or a line icon, a gap of 8 and the word (Top Bar Action (icon)),
+ * both `color/text/brand`. The content sits where the design puts it; one touch area around it is at least 48dp in
+ * both directions (117 x 48 for "Statistics" with its icon), and a press lays the flat overlay over that area as a
+ * pill. The icon has no description, so screen readers read the word once.
  *
  * @param label text of the action.
+ * @param icon line icon before the text; null for none.
  * @param onClick called when the action is tapped.
  */
 @Composable
-private fun TopBarAction(label: String, onClick: () -> Unit) {
+private fun TopBarAction(label: String, @DrawableRes icon: Int?, onClick: () -> Unit) {
     val interactionSource = remember { MutableInteractionSource() }
     Box(
         modifier = Modifier
@@ -153,11 +167,19 @@ private fun TopBarAction(label: String, onClick: () -> Unit) {
             .padding(horizontal = TopBarActionOverhangX, vertical = TopBarActionOverhangY),
         contentAlignment = Alignment.Center,
     ) {
-        AppText(
-            text = label,
-            style = AppTheme.type.bodyMStrong,
-            color = AppTheme.colors.textBrand,
-            maxLines = 1,
-        )
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(TopBarActionIconGap),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (icon != null) {
+                TintedIcon(id = icon, size = TopBarActionIcon, tint = AppTheme.colors.textBrand)
+            }
+            AppText(
+                text = label,
+                style = AppTheme.type.bodyMStrong,
+                color = AppTheme.colors.textBrand,
+                maxLines = 1,
+            )
+        }
     }
 }
