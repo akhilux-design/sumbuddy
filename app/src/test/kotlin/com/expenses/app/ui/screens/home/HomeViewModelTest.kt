@@ -359,4 +359,57 @@ class HomeViewModelTest {
         val vm = viewModel()
         assertTrue(vm.state.first { it?.cardBills?.size == 1 }!!.content is HomeContent.Tracking)
     }
+
+    // ---- The month ring (v0.3.3 91 to 93; suggestion 9) ----
+
+    @Test fun theRingHoldsTheMonthsCategoriesAsStatisticsCountsThem() = runTest {
+        env.smsPayment(45_000, "Swiggy", status = ExpenseStatus.ADDED)
+        env.smsPayment(20_000, "Zomato", status = ExpenseStatus.ADDED)
+        val uber = env.smsPayment(30_000, "Uber", status = ExpenseStatus.ADDED)
+        env.expenses.setCategory(uber, Category.TRAVEL)
+        // Neither a waiting payment nor a card bill payment is spending.
+        env.smsPayment(99_000, "Blinkit")
+        val cred = env.smsPayment(2_430_000, "CRED", status = ExpenseStatus.ADDED)
+        env.expenses.setCategory(cred, Category.CARD_BILL)
+        val vm = viewModel()
+
+        val shown = vm.state.first { it?.ringAmounts?.size == 2 }!!
+        assertEquals(listOf(65_000L, 30_000L), shown.ringAmounts)
+        assertEquals(shown.spentMinor, shown.ringAmounts.sum())
+    }
+
+    @Test fun theRingCountsTheShareOfASplitPayment() = runTest {
+        splitSwiggy()
+        val vm = viewModel()
+        assertEquals(listOf(15_000L), vm.state.first { it?.ringAmounts?.isNotEmpty() == true }!!.ringAmounts)
+    }
+
+    @Test fun nothingSpentNoRing() = runTest {
+        env.smsPayment(45_000, "Swiggy")
+        val vm = viewModel()
+        val shown = vm.tracking { it.detected != null }
+        assertTrue(shown.latest.isEmpty())
+        assertTrue(vm.state.value!!.ringAmounts.isEmpty())
+    }
+
+    @Test fun theFamilySideWithoutAFamilyHasNoRing() = runTest {
+        env.familyPayment(234_000, day = 15)
+        homeView.value = HomeView.Family
+        val vm = viewModel()
+
+        assertTrue(vm.familySide { it.spentMinor == 234_000L }.ringAmounts.isEmpty())
+        // The Me side counts it, in full.
+        homeView.value = HomeView.Me
+        assertEquals(listOf(234_000L), vm.state.first { it?.view == HomeView.Me }!!.ringAmounts)
+    }
+
+    @Test fun theFamilyMonthsRingHoldsTheFamilysCategories() = runTest {
+        env.seedFamily()
+        homeView.value = HomeView.Family
+        val vm = viewModel()
+        assertTrue(vm.familySide { it.content is HomeContent.FamilyMonth }.ringAmounts.isEmpty())
+
+        sharedPayment(99_000, day = 9)
+        assertEquals(listOf(99_000L), vm.familySide { it.spentMinor == 99_000L }.ringAmounts)
+    }
 }

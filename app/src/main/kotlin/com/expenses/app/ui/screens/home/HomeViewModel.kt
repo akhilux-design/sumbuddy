@@ -23,6 +23,7 @@ import com.expenses.app.groups.data.SplitLabel
 import com.expenses.app.ui.components.SelfAvatarColor
 import com.expenses.app.ui.format.payeeWording
 import com.expenses.app.ui.screens.activity.toActivityItem
+import com.expenses.app.ui.screens.stats.StatsBuilder
 import com.expenses.app.ui.screens.you.turnSmsTrackingOn
 import com.expenses.app.ui.time.UNDO_BAR_MILLIS
 import com.expenses.app.ui.time.minuteTicks
@@ -95,6 +96,10 @@ import kotlinx.coroutines.sync.withLock
  * again; as on Review payments its SMS text is not kept for an Undo (docs/architecture.md). The card leaves at the tap
  * and comes back at Undo's tap without waiting for the database, so Home never shows the bar and the card together,
  * nor neither of them, in between.
+ *
+ * The spent card carries the month ring (v0.3.3 91, 93; flow lane 08, "Suggestion 9"): the month's categories as
+ * Statistics counts This month, on the Me side and on the Family side with a family; none with nothing spent (92) and
+ * none on the Family side without a family.
  *
  * On the first open after an update, "Updated to 0.3.3" with See shows above the spent card (v0.3.3 81; flow lane 09,
  * "Suggestion 5"), on either side of the toggle. See opens the sheet of notes over Home (82), with the bar under it;
@@ -371,6 +376,8 @@ class HomeViewModel(
             // Manual mode has no payment card, so nothing to have ignored there.
             ignored = bar?.payment?.takeUnless { content is HomeContent.Manual },
             whatsNew = local.whatsNew,
+            // Without a family the Family side has no Family statistics to open, so no ring.
+            ringAmounts = if (family) emptyList() else ringAmountsOf(thisMonth.added),
         )
     }
 
@@ -414,8 +421,23 @@ class HomeViewModel(
             } else {
                 FamilyCaption.Alone(count)
             },
+            // As Statistics on Family counts it: full amounts, card bill payments left out.
+            ringAmounts = familyMonth?.categories.orEmpty()
+                .filter { it.category.countsAsSpending }
+                .map { it.totalMinor }
+                .filter { it > 0 }
+                .sortedDescending(),
         )
     }
+
+    /**
+     * The month ring's amounts on the Me side from the month's ADDED expenses [added]: Statistics' This month for Me
+     * (`StatsBuilder`), the person's share of each counted rupee debit, one amount a category or own category.
+     */
+    private fun ringAmountsOf(added: List<ExpenseWithAccount>): List<Long> = StatsBuilder.categoriesOf(
+        added.filter { StatsBuilder.counts(it.expense) }
+            .map { Triple(it.expense.category, it.customCategory, it.expense.myShareMinor) },
+    ).map { it.totalMinor }.filter { it > 0 }
 
     /**
      * What a Family expense adds to the family's month: the whole amount of an Indian rupee debit; nothing for a card

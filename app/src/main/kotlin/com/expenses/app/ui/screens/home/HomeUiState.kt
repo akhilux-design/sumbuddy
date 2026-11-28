@@ -39,6 +39,10 @@ import java.time.YearMonth
  * or in manual mode, which have no payment card.
  * @param whatsNew "Updated to 0.3.3" with See above the spent card, and the sheet it opens (v0.3.3 81, 82): once, on the
  * first open after an update; null for none.
+ * @param ringAmounts the month ring on the spent card (v0.3.3 91, 93; suggestion 9): what each category of the month
+ * adds up to, in paise, largest first, as Statistics counts it for This month (the person's share on the Me side, full
+ * amounts on the Family side with a family). Empty for no ring: nothing spent yet (92), and the Family side without a
+ * family, which has no Family statistics to open.
  */
 @Immutable
 data class HomeUiState(
@@ -55,6 +59,7 @@ data class HomeUiState(
     val billPaidNotices: List<BillPaidNotice> = emptyList(),
     val ignored: IgnoredPayment? = null,
     val whatsNew: WhatsNewBar? = null,
+    val ringAmounts: List<Long> = emptyList(),
 )
 
 /**
@@ -275,6 +280,12 @@ sealed interface HomeEvent {
 
     /** The spent card was tapped: open Month view, or Month view (Family) on the Family side with a family. */
     data object SpentClicked : HomeEvent
+
+    /**
+     * The month ring on the spent card was tapped: open Statistics on this month, for Me, or for Family on the Family
+     * side with a family (v0.3.3 91, 93).
+     */
+    data object StatisticsClicked : HomeEvent
 
     /** "Add" on the detected payment [paymentId]: count it as the person's own expense. */
     data class AddDetectedPayment(val paymentId: Long) : HomeEvent

@@ -53,6 +53,7 @@ import com.expenses.app.ui.components.ButtonStyle
 import com.expenses.app.ui.components.EmptyState
 import com.expenses.app.ui.components.InfoRow
 import com.expenses.app.ui.components.LocalSelfPhoto
+import com.expenses.app.ui.components.MonthRingData
 import com.expenses.app.ui.components.OnRaisedSurface
 import com.expenses.app.ui.components.PlaceholderCard
 import com.expenses.app.ui.components.SectionLabel
@@ -95,7 +96,8 @@ private val DividerHeight = 1.dp
  * family, 02-everyday/51; the invite's state with one, 06-family/03 and 04), and with a family the family month's By
  * person, Top categories and Latest replace the rest (06-family/02 to 07). After an update, "Updated to 0.3.3" with See
  * sits right above the spent card (v0.3.3 81), and its sheet covers the whole scaffold, the bottom navigation included
- * (82); Back closes the sheet.
+ * (82); Back closes the sheet. With something spent, the month ring at the spent card's top right shows the month by
+ * category and opens Statistics (91, 93; none with nothing spent, 92).
  *
  * The screen draws only what lies between the status bar and the bottom navigation; the body scrolls and runs
  * under the bottom navigation.
@@ -159,12 +161,18 @@ fun HomeScreen(
                 AnimatedItem {
                     val month = monthName(state.month)
                     val caption = state.familyCaption
+                    // The month ring opens Statistics (v0.3.3 91, 93); none with nothing spent (92).
+                    val ringDescription = stringResource(
+                        if (state.content is HomeContent.FamilyMonth) R.string.home_ring_family else R.string.home_ring_me,
+                    )
                     BalanceCard(
                         label = if (caption != null) familySpentLabel(caption, month) else stringResource(R.string.home_spent_label, month),
                         amount = formatRupees(state.spentMinor),
                         caption = if (caption != null) familyCaptionText(caption) else stringResource(state.content.spentCaption),
                         onClick = { onEvent(HomeEvent.SpentClicked) },
                         fadeKey = state.view,
+                        ring = state.ringAmounts.takeIf { it.isNotEmpty() }?.let { MonthRingData(it, ringDescription) },
+                        onRingClick = { onEvent(HomeEvent.StatisticsClicked) },
                     )
                 }
             }

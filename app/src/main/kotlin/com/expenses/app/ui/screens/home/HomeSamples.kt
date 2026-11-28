@@ -250,6 +250,15 @@ object HomeSamples {
     /** v0.3.3 82 "Home (what's new, sheet)": See was tapped, so "What's new in 0.3.3" is open over 81. */
     val whatsNewSheet: HomeUiState = whatsNew.copy(whatsNew = WhatsNewBar(WhatsNew033, sheetOpen = true))
 
+    /**
+     * v0.3.3 91 "Home (month ring)": 81 without the bar, with the month ring on the spent card: five categories of
+     * ₹18,240 at 44, 23, 17, 10 and 6 percent.
+     */
+    val monthRing: HomeUiState = whatsNew.copy(
+        whatsNew = null,
+        ringAmounts = listOf(802_600, 419_500, 310_100, 182_400, 109_400),
+    )
+
     /** Design "Home (several waiting)": 14 payments wait, so the card offers "Review all 14". */
     val severalWaiting: HomeUiState = default.copy(
         content = tracking.copy(detected = tracking.detected?.copy(othersWaiting = 13)),
@@ -312,6 +321,20 @@ object HomeSamples {
         ),
         familyCaption = FamilyCaption.Together("Arjun", "Meera", 64),
     )
+
+    /**
+     * v0.3.3 93 "Home (Family month, month ring)": 06-family/02 with the family's month ring: Rent ₹24,000, Groceries
+     * ₹9,840 and three more, at 57, 23, 11, 6 and 3 percent of ₹42,300.
+     */
+    val familyMonthRing: HomeUiState = familyMonth.copy(
+        ringAmounts = listOf(2_400_000, 984_000, 465_300, 253_800, 126_900),
+    )
+
+    /**
+     * Not drawn: 93 in September, the longest label ("FAMILY SPENT IN SEPTEMBER"), which still fits on one line beside
+     * the ring.
+     */
+    val familyMonthRingLongLabel: HomeUiState = familyMonthRing.copy(today = LocalDate.of(2026, 9, 16), month = YearMonth.of(2026, 9))
 
     /** 06-family/03 "waiting for partner": just Arjun, 12 expenses, ₹6,840, and the Invite sent card. */
     val familyWaiting: HomeUiState = familyMonth.copy(

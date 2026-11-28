@@ -296,6 +296,12 @@ Bar Chart), lane 08 of `design/spec/v0.3.3/flow.md`.
   oldest first: Date, Payee, Category, Amount, Your share, Account, Whose, Note; the person's own categories by their
   own name for Me only. Never the SMS text or sender. The file is made on the phone and leaves it only when the person
   shares it.
+- **Month ring on Home** (suggestion 9, `91` to `93`). With something spent, a 64 ring at the top right of Home's
+  spent card shows the month by category, counted as Statistics counts This month (Me, or Family on the Family side
+  with a family), in one colour with gaps and no numbers: at most five slices, the four largest and then the rest. It
+  is one button, "Statistics for your month" or "Statistics for the family month", that opens Statistics on This
+  month; the card around it still opens Month view. No ring with nothing spent, nor on the Family side without a
+  family.
 
 ## App update (decided 2026-11-27, 0.3.3)
 

@@ -16,6 +16,9 @@
     <string name="home_spent_caption_manual">added by hand</string>
     <!-- Caption when the toggle shows Family: the Family expenses added on this phone, at their full amount. -->
     <string name="home_spent_caption_family">your Family expenses on this phone</string>
+    <!-- The month ring on the spent card (v0.3.3 91, 93), one button with no text: what screen readers say for it. -->
+    <string name="home_ring_me">Statistics for your month</string>
+    <string name="home_ring_family">Statistics for the family month</string>
 
     <!-- Offline banner. -->
     <string name="home_offline_title">You\'re offline</string>

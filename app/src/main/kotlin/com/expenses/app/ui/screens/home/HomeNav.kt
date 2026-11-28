@@ -24,6 +24,7 @@ import com.expenses.app.ui.nav.NeedsReview
 import com.expenses.app.ui.nav.ReviewPayments
 import com.expenses.app.ui.nav.SetUpFamily
 import com.expenses.app.ui.nav.SplitPayment
+import com.expenses.app.ui.nav.Statistics
 import com.expenses.app.ui.nav.TurnOnSmsTracking
 import com.expenses.app.ui.nav.mainTab
 import com.expenses.app.ui.nav.openTab
@@ -46,7 +47,8 @@ fun NavGraphBuilder.homeDestinations(navController: NavController) {
  * payment waits. "Owed to you" and "You owe" open the Groups tab. "Turn on" on the tip opens the Privacy promise,
  * which asks for SMS access right after it; when access is already allowed, tracking turns on at once. On the Family
  * side, "Set up Family" opens Set up Family, "Send link again" and "Invite partner" open Family settings, which shares
- * the link at once, and the spent card opens Month view (Family) when there is a family. Each navigation runs once,
+ * the link at once, and the spent card opens Month view (Family) when there is a family. The month ring on the spent
+ * card opens Statistics on this month, for Me, or for Family on the Family side with a family (v0.3.3 91, 93). Each navigation runs once,
  * however fast the person taps. "Payment ignored" offers Undo for about 6 seconds (longer with Android's "Time to take
  * action", no limit with TalkBack on) and goes when Home leaves the screen; Undo plays `haptic/confirm`. After an
  * update, "Updated to 0.3.3" shows once with the notes this build ships ([ShippedWhatsNew]).
@@ -97,6 +99,15 @@ private fun HomeRoute(contentPadding: PaddingValues, navController: NavControlle
                         } else {
                             navController.navigate(MonthView.of(shown.month))
                         }
+                    }
+                    HomeEvent.StatisticsClicked -> once {
+                        // The month ring: Statistics on this month, for the family on the Family side with a family.
+                        val statistics = if (shown.content is HomeContent.FamilyMonth) {
+                            Statistics.family(shown.month)
+                        } else {
+                            Statistics.me(shown.month)
+                        }
+                        navController.navigate(statistics) { launchSingleTop = true }
                     }
                     HomeEvent.SetUpFamily -> once { navController.navigate(SetUpFamily) { launchSingleTop = true } }
                     HomeEvent.SendFamilyLink -> once { navController.navigate(FamilySettings(sendLink = true)) { launchSingleTop = true } }
