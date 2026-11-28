@@ -1,5 +1,76 @@
 # Changelog
 
+## 0.3.3: statistics, light or dark, and card bills marked as paid
+
+**Statistics**
+
+- A Statistics screen for any dates: This month, Last month, Last 3 months, This year or dates you choose. It shows
+  spending by category, by people (what each person paid in Family, each member's share in a group) and over time as a
+  bar chart, with the biggest expenses.
+- Choose whose statistics from the top bar: yours, your family's, or a group's or friend's.
+- Open it from Statistics on Your month and Family month, from a group's page, or from the ring on Home's spent card,
+  which now shows the month by category.
+- Export as CSV: share the file or save it to Downloads. One row per expense, never the SMS text.
+
+**Light or dark**
+
+- A round button on You switches between light and dark at once, and the app remembers it.
+- "Match the phone" on You follows the phone's own setting. It is on until you tap the round button; turn it on again
+  to follow the phone.
+
+**Card bills**
+
+- A bill now counts as paid when a payment in the new Card bill category pays it (the card's digits in the bank's SMS,
+  else the only open bill, else the bill of exactly that amount), or when you tap Mark as paid on the bill. When a
+  payment closes a bill, Home says "Bill marked as paid" with Undo; Not paid yet on the bill takes your own mark back.
+- The bill reminder notification has Mark as paid too, with Undo in its place.
+- A Card bill payment names the bill it paid, and rows that open the bill or the payment end in a chevron.
+
+**Categories**
+
+- Make your own categories, each with a name and an icon (29 to choose from, including a paw, a gift, a fuel pump and
+  a graduation cap). They stay on this phone: groups, Family and friends see Other.
+- Two new built-in categories, Medical and Card bill. Card bill payments are not spending: they are listed as "Not
+  counted", left out of the month's totals and never split.
+- After you change a payment's category, "Change the others too?" offers to move the same payee's older payments,
+  with Undo.
+
+**Month view**
+
+- A month card with round Previous and Next buttons: Previous stops at your first month, Next at this month. Or swipe
+  sideways between months.
+- Last month's total is no longer shown next to this month's: Previous shows that month.
+- The titles are "Your month" and "Family month".
+
+**Review payments, Home and Activity**
+
+- Edit details on a payment waiting for review changes more than the category: who it was paid to, Count it in, a
+  note and "Do this every time".
+- Undo after Ignore on Home's payment card.
+- The first time the app opens after an update, Home offers what's new in that version.
+- Search in Activity by payee, note, category or amount.
+
+**Your Google picture**
+
+- Signed in with Google, your own avatar shows your Google profile picture. It stays on this phone; everyone else sees
+  your initial.
+
+**Updates from inside the app**
+
+- Once a day, while "Check for updates" is on, the app asks GitHub for the newest version, tells you when one is out
+  and installs it after you tap Download and install. The file is checked against the release before Android asks
+  you. The check starts off when another app store (such as Obtainium or Orion) installed the app.
+- 0.3.2 has no check, so the first version offered this way is 0.3.4.
+
+**Sharing links**
+
+- Links you share now start with sumbuddy.pages.dev. Links sent earlier still work and still open the app. A friend
+  still on 0.3.2 who gets a new link sees the web page, so they should update to join from the app.
+
+**Fixes**
+
+- Rows scrolled up no longer show behind the status bar.
+
 ## 0.3.2: notifications with the app's ₹, and smoother motion
 
 **Notifications**

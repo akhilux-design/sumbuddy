@@ -1,0 +1,9 @@
+Statistics, light or dark, and more.
+* Statistics by category, people and time, for any dates; CSV export
+* Light or dark with the round button on You
+* Card bills marked as paid by the payment, or with one tap
+* Your own categories, and new Medical and Card bill
+* Edit more than the category in Review payments
+* Search in Activity, swipe between months, Undo after Ignore
+* Updates from inside the app, starting with 0.3.4
+* Sharing links start with sumbuddy.pages.dev
