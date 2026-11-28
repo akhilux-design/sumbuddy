@@ -257,7 +257,7 @@ Migrations, in order (`wrangler d1 migrations apply` records each one it ran in 
 |---|---|---|
 | `0001_init.sql` | the schema above | applied 2026-11-17; frozen |
 | `0002_undo_join.sql` | three nullable columns on `members` for undoing a join by link (4.6), and the table `access_ended` (why a person lost a group, 4.5) | applied 2026-11-18 (docs/server-setup.md 4.2); frozen |
-| `0003_family.sql` | rebuilds `groups` so `kind` may be `'family'` (and a family must have a name); same columns, rows and indexes (4.18) | **not applied yet**: owner steps in "Build notes, family" |
+| `0003_family.sql` | rebuilds `groups` so `kind` may be `'family'` (and a family must have a name); same columns, rows and indexes (4.18) | applied 2026-11-20 (Worker `3db84b59`) |
 | `0004_categories.sql` | rebuilds `expenses` so `category` may be `'MEDICAL'` or `'CARD_BILL'` (0.3.3); same columns, rows, foreign keys and index | **not applied yet**: owner steps in "Build notes, categories" |
 
 Import from Splitwise (4.17) needs **no migration**: no new table, column, change op or CHECK. Its rows are ordinary
