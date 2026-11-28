@@ -211,7 +211,8 @@ Spec: `docs/card-bills.md`. Design: `03-getting-paid-back/04` and `20` to `26`, 
 - **Paid, 0.3.3** (decided 2026-11-27): two more ways. A payment in the category Card bill (guessed from the bank's
   "towards credit card payment of card XX2217", CRED, or chosen) closes the bill it pays: the card digits the SMS
   prints, else the only bill still open whose dates hold the payment, else the one whose total is exactly the
-  payment; otherwise it pays none and says "Not matched to a card bill". Waiting, added and ignored payments all
+  payment; otherwise, or when a bill already marked paid has exactly that total, it pays none and says "Not matched
+  to a card bill". Waiting, added and ignored payments all
   count; part payments add up, and the card's own credit and the bank's debit are never added together (D27). Home
   then says "Bill marked as paid" with Undo for three days (D29, D30). And the Card bill view has "Mark as paid",
   asked first, with "Not paid yet" on the paid bill (D28). There is no "Which bill did this pay?" picker.

@@ -139,6 +139,23 @@ class CardBillPaidMathTest {
         assertTrue(match(matchable(sameDay, icici), listOf(payment(1_200_000, 18))).isEmpty())
     }
 
+    @Test fun aPaymentOfExactlyABillMarkedEarlierIsUnclearAndPaysNothing() {
+        // Marked paid from the reminder on 18 Nov, then the ₹24,300 leaves by UPI to CRED on 19 Nov without digits:
+        // it is most likely HDFC's own money, so ICICI, the only open bill, must not be closed by it.
+        val marked = hdfc.copy(markedPaidOn = nov(18))
+        assertTrue(match(matchable(marked, icici), listOf(payment(2_430_000, 19))).isEmpty())
+        // Rule (3) is not used either: another open bill of the same total is no clearer.
+        val twin = icici.copy(id = 3, accountId = 3, cardLast4 = "7788", totalDueMinor = 2_430_000)
+        assertTrue(match(matchable(marked, twin, icici), listOf(payment(2_430_000, 19))).isEmpty())
+        // A bill closed by earlier payments is the same: a second ₹24,300 may be the same money seen twice.
+        val first = payment(2_430_000, 10, digits = "2217")
+        val again = payment(2_430_000, 18)
+        assertEquals(mapOf(first.id to 1L), match(matchable(hdfc, icici), listOf(first, again)))
+        // Card digits still decide.
+        val withDigits = payment(2_430_000, 19, digits = "5566")
+        assertEquals(mapOf(withDigits.id to 2L), match(matchable(marked, icici), listOf(withDigits)))
+    }
+
     @Test fun aBillEarlierPaymentsReachedIsNotOpenAfterThatDay() {
         val first = payment(2_430_000, 10, digits = "2217")
         val second = payment(500_000, 18)

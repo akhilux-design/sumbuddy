@@ -266,7 +266,8 @@ object CardBillMath {
      * of the old. Then:
      * 1. when the SMS printed card digits, the bill of the card with those digits; other digits (or two cards with
      *    them), or none of the card's bills in time, match nothing;
-     * 2. else the only bill still open on the payment's day;
+     * 2. else, unless a bill in time but no longer open has a total of exactly the payment (marked paid before the
+     *    money left, it may be the bill this pays: unclear), the only bill still open on the payment's day;
      * 3. else the only open bill whose total is exactly the payment.
      *
      * Otherwise it pays none: a wrong match would close the wrong bill, and "Mark as paid" is always there. A bill of a
@@ -298,7 +299,9 @@ object CardBillMath {
             val chosen = if (digits != null) {
                 holding.singleOrNull { it.bill.cardLast4 == digits }
             } else {
-                val open = holding.filter { openOn(it.bill.bill, day) }
+                val (open, closed) = holding.partition { openOn(it.bill.bill, day) }
+                // A closed bill of exactly this amount may be the one it pays (marked before the money left): unclear.
+                if (closed.any { it.bill.bill.totalDueMinor == payment.amountMinor }) return@forEach
                 open.singleOrNull() ?: open.singleOrNull { it.bill.bill.totalDueMinor == payment.amountMinor }
             } ?: return@forEach
             if (!chosen.bill.shown) return@forEach
