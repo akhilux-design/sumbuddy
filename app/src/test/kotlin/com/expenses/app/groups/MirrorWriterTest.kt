@@ -160,6 +160,21 @@ class MirrorWriterTest {
         assertNull(env.expenses.get(first)!!.groupExpenseId)
     }
 
+    @Test fun aRestoredExpenseNeverLinksACardBillPayment() = runTest {
+        env.seedGroup()
+        // The only debit of that amount that day pays a card: it is not spending, so it is not the split's payment.
+        val cardBill = env.smsPayment(45_000)
+        personal.update(env.expenses.get(cardBill)!!.copy(category = Category.CARD_BILL))
+        pulled(expenseDto(id, M_ME, 45_000, mapOf(M_ME to 15_000, M_RAHUL to 30_000), 6, occurredOn = "2026-11-10"))
+        val bill = env.expenses.get(cardBill)!!
+        assertNull(bill.groupExpenseId)
+        assertEquals(ExpenseStatus.DETECTED, bill.status)
+        assertEquals(Category.CARD_BILL, bill.category)
+        val mirror = personal.findByGroupExpense(id)!!
+        assertEquals(ExpenseSource.GROUP, mirror.source)
+        assertEquals(15_000L, mirror.myShareMinor)
+    }
+
     @Test fun aRestoredExpenseFarFromAnyPaymentMakesAMirror() = runTest {
         env.seedGroup()
         val payment = env.smsPayment(45_000)

@@ -413,6 +413,31 @@ class FamilyLinkerTest {
         assertTrue(entries().isEmpty())
     }
 
+    @Test fun aRestoredOwnExpenseNeverLinksACardBillPaymentOfTheSameAmount() = runTest {
+        env.seedFamily()
+        // A reinstall: Rent ₹25,000 was shared from the old phone, and the SMS read again hold a CRED card bill
+        // payment of the same amount that day. Linked, it would not be shareable and reconcile would delete the rent
+        // for both partners.
+        val cardBill = env.smsPayment(2_500_000, counterparty = "CRED")
+        expenseDao.update(row(cardBill).copy(category = Category.CARD_BILL))
+        val fid = "f0000000-0000-4000-8000-000000000203"
+        pulled(familyExpense(fid, amount = 2_500_000, occurredOn = "2026-11-10", category = "RENT_AND_BILLS", description = "Rent"))
+
+        val bill = row(cardBill)
+        assertNull(bill.familyExpenseId)
+        assertEquals(ExpenseScope.ME, bill.scope)
+        assertEquals(ExpenseStatus.DETECTED, bill.status)
+        assertEquals(Category.CARD_BILL, bill.category)
+        val mirror = expenseDao.findByFamilyExpense(fid)!!
+        assertEquals(ExpenseSource.GROUP, mirror.source)
+        assertEquals(ExpenseScope.FAMILY, mirror.scope)
+        assertEquals(2_500_000L, mirror.myShareMinor)
+        // The rent stays in the family month: nothing is taken out or queued.
+        assertFalse(env.transactions.run { env.familyLinker.reconcile() })
+        assertTrue(entries().isEmpty())
+        assertFalse(dao.getExpense(fid)!!.deleted)
+    }
+
     @Test fun anSmsRowKeepsTheBanksAmountAndTakesTheCategoryAndATombstoneMakesItJustMe() = runTest {
         env.seedFamily()
         val id = env.familyPayment(234_000, day = 15)

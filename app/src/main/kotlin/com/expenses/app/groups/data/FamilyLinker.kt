@@ -342,14 +342,15 @@ class FamilyLinker(
     /**
      * The person's own family expense [stored] that no row links (a new phone, a reinstall): the one SMS or typed rupee
      * debit of that amount within a day of its date is linked, else a mirror row counts it, so the payment found again
-     * by the SMS scan does not count twice.
+     * by the SMS scan does not count twice. A card bill payment is never the one ([Category.countsAsSpending]): linked,
+     * it would not be [shareable], and the next [reconcile] would delete the family expense for both partners.
      */
     private suspend fun linkRestored(stored: GroupExpenseEntity) {
         val match = expenses.findUnlinkedPayments(
             amountMinor = stored.amountMinor,
             from = stored.occurredOn.minusDays(1).atStartOfDay(zone).toInstant(),
             to = stored.occurredOn.plusDays(2).atStartOfDay(zone).toInstant(),
-        ).singleOrNull()
+        ).filter { it.category.countsAsSpending }.singleOrNull()
         if (match != null) {
             expenses.update(match.copy(familyExpenseId = stored.id, scope = ExpenseScope.FAMILY, status = ExpenseStatus.ADDED))
             return

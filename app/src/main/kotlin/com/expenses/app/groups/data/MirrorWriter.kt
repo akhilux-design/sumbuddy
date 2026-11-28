@@ -139,7 +139,8 @@ class MirrorWriter(
     /**
      * A group expense I paid that no row links, restored from the server (new phone, reinstall, signing in again):
      * link the one SMS or typed debit of that amount within a day of its date, else make a mirror. Without this the
-     * payment found again by the SMS scan would wait as new and count in full on top of the split.
+     * payment found again by the SMS scan would wait as new and count in full on top of the split. A card bill payment
+     * is never the one: it is not spending and never split (`Category.countsAsSpending`).
      */
     private suspend fun linkRestored(expense: GroupExpenseEntity, myShare: Long) {
         val dayStart = expense.occurredOn.atStartOfDay(zone).toInstant()
@@ -147,7 +148,7 @@ class MirrorWriter(
             amountMinor = expense.amountMinor,
             from = expense.occurredOn.minusDays(1).atStartOfDay(zone).toInstant(),
             to = expense.occurredOn.plusDays(2).atStartOfDay(zone).toInstant(),
-        )
+        ).filter { it.category.countsAsSpending }
         val match = candidates.singleOrNull()
         if (match != null) {
             rememberLink(expense.groupId, expense.id, match.id, match.status)

@@ -2001,8 +2001,8 @@ it through personal rows:
   the month would count only my share of a split nobody else sees.
 - **Restored from the server** (new phone, reinstall, signing in again): a pulled expense paid by my member that no
   local row links is linked to the one local SMS or MANUAL debit with the same amount and an `occurredAt` within a
-  day of `occurredOn`, DETECTED or ADDED and not linked (it becomes ADDED with my share). With none, or more than one,
-  a `GROUP` mirror is made. Without this, the payment found again by "Scan SMS on this phone" (flow 01) would wait as
+  day of `occurredOn`, DETECTED or ADDED, not linked and not a card bill payment (0.3.3: Card bill is not spending
+  and is never split); it becomes ADDED with my share. With none, or more than one, a `GROUP` mirror is made. Without this, the payment found again by "Scan SMS on this phone" (flow 01) would wait as
   a new payment and count in full when added, on top of the split.
 - **Edits on Expense detail** of a linked row (category, what it was for) edit the group expense (outbox), which then
   updates the row. A personal note stays personal.
