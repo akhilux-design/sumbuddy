@@ -83,6 +83,19 @@
     <!-- Nobody owes part of it, or nobody is signed in. %2$s is the due date, "21 Nov". -->
     <string name="cardbill_notify_pay_by">Pay %1$s by %2$s.</string>
     <string name="cardbill_notify_remind">Remind friends</string>
+    <!-- Only after Undo on a bill marked paid past its due date. Not in the design. %2$s is the due date, "21 Nov". -->
+    <string name="cardbill_notify_was_due">%1$s bill was due %2$s</string>
+
+    <!-- Mark as paid on the reminder, and the reminder after it (v0.3.3 79 and 80). %1$s is the card's name. -->
+    <string name="cardbill_notify_mark_paid">Mark as paid</string>
+    <string name="cardbill_notify_marked_paid">%1$s bill marked as paid</string>
+    <!-- %1$s is what friends owe, %2$s the bill. -->
+    <string name="cardbill_notify_marked_friends">Friends still owe you %1$s of the %2$s.</string>
+    <!-- Not in the design. %1$s is the friend's first name, %2$s what they owe, %3$s the bill. -->
+    <string name="cardbill_notify_marked_friend">%1$s still owes you %2$s of the %3$s.</string>
+    <!-- Not in the design: nobody owes part of it, or nobody is signed in. %1$s is the bill, "₹24,300". -->
+    <string name="cardbill_notify_marked_alone">No more reminders for this %1$s bill.</string>
+    <string name="cardbill_notify_undo">Undo</string>
 
     <!-- Mark as paid (v0.3.3 12 to 16; docs/card-bills.md D27 to D30). -->
     <string name="cardbill_mark_paid">Mark as paid</string>

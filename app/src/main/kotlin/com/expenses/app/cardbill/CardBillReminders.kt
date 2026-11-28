@@ -12,10 +12,13 @@ import com.expenses.app.data.settings.TrackingMode
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
  * The automatic card bill reminder (docs/card-bills.md 2.7, D1 to D4): one notification to the person, never to
@@ -23,7 +26,8 @@ import kotlinx.coroutines.flow.first
  *
  * [sync] plans it: one WorkManager work per bill that is due a reminder, cancelled for every other bill. WorkManager
  * keeps the work across reboots by itself. [remind] is what the work runs: it checks everything again, since the data
- * may have changed since it was planned.
+ * may have changed since it was planned. [markPaidFromReminder] and [undoMarkPaidFromReminder] are the reminder's
+ * Mark as paid and Undo (v0.3.3 79 and 80).
  *
  * @param context any context; only its application context is kept.
  * @param bills the stored bills (every bill, and "reminded").
@@ -42,6 +46,18 @@ class CardBillReminders(
 ) {
     private val context: Context = context.applicationContext
 
+    /**
+     * Mark as paid and Undo write the bill and change its notification as one step; [sync] waits for them, so it never
+     * sees the bill changed but the notification not yet.
+     */
+    private val notificationLock = Mutex()
+
+    /**
+     * What this process last posted for each bill: true for "marked as paid", false for the reminder. Android may list
+     * a notification just posted only a moment later, so [sync] trusts this first.
+     */
+    private val posted = ConcurrentHashMap<Long, Boolean>()
+
     /** What [remind] did. */
     enum class Outcome {
         /** The notification was posted and the bill marked reminded. */
@@ -59,21 +75,28 @@ class CardBillReminders(
 
     /**
      * Plans the reminders of every stored bill: the work of each bill that is due one waits for its time
-     * ([CardBillMath.reminderAt]); the work of every other bill is cancelled, and so is the posted notification of a
-     * bill now paid, replaced, deleted, naming no card or of a switched-off card. Switching reminders off or going to
-     * manual mode leaves a posted notification alone. A second run with nothing changed changes nothing.
+     * ([CardBillMath.reminderAt]); the work of every other bill is cancelled, and so is the posted reminder of a
+     * bill now paid, replaced, deleted, naming no card or of a switched-off card, and the "marked as paid" notification
+     * of a bill no longer marked paid (Not paid yet in the app) or deleted. Switching reminders off or going to manual
+     * mode leaves a posted notification alone. A second run with nothing changed changes nothing.
      */
     suspend fun sync() {
+        notificationLock.withLock { syncLocked() }
+    }
+
+    private suspend fun syncLocked() {
         val now = clock.instant()
         val today = now.atZone(clock.zone).toLocalDate()
         val appSettings = settings.first()
         val sms = appSettings.trackingMode == TrackingMode.SMS
         val planned = HashMap<Long, Instant>()
-        val keepNotification = HashSet<Long>()
+        val keepReminder = HashSet<Long>()
+        val keepMarked = HashSet<Long>()
         for (bill in bills.all()) {
             val detail = reader.detail(bill.id) ?: continue
+            if (detail.bill.markedPaidOn != null) keepMarked += bill.id
             if (!detail.current || detail.state(today) is BillState.Paid) continue
-            keepNotification += bill.id
+            keepReminder += bill.id
             val live = CardBillMath.isLive(detail.facts, listOf(detail.bill), sms, clock.zone)
             CardBillMath.reminderAt(detail.bill, live, detail.paidOn, appSettings.remindersOn, now, clock.zone)
                 ?.let { planned[bill.id] = it }
@@ -93,7 +116,7 @@ class CardBillReminders(
             val same = waiting.any { billIdOf(it) == billId && it.state == WorkInfo.State.ENQUEUED && fireAtOf(it) == at.toEpochMilli() }
             if (!same) enqueue(manager, billId, at, now)
         }
-        CardBillNotifications.cancelAllBut(context, keepNotification)
+        CardBillNotifications.cancelStale(context, keepReminder, keepMarked, posted).forEach { posted.remove(it) }
     }
 
     /**
@@ -129,9 +152,65 @@ class CardBillReminders(
             return Outcome.Later
         }
         if (!CardBillNotifications.enabled(context)) return Outcome.NotificationsOff
-        CardBillNotifications.post(context, detail, today)
+        notificationLock.withLock {
+            posted[billId] = false
+            CardBillNotifications.post(context, detail, today)
+        }
         bills.setRemindedAt(billId, now)
         return Outcome.Posted
+    }
+
+    /**
+     * Mark as paid on the reminder of bill [billId] (v0.3.3 79 and 80): the bill is closed as marked by the person on
+     * today (D28, as on the Card bill view) and the reminder changes in place to "marked as paid", with Undo. Its other
+     * reminders go with the [sync] that follows (a paid bill is due none). Only the card's latest bill not paid takes
+     * the mark, as on the Card bill view; the reminder of a bill paid or replaced meanwhile just goes, and one already
+     * marked shows "marked as paid" again (a second tap).
+     */
+    suspend fun markPaidFromReminder(billId: Long) {
+        val today = clock.instant().atZone(clock.zone).toLocalDate()
+        notificationLock.withLock {
+            val detail = reader.detail(billId)
+            when {
+                detail == null -> cancelNotification(billId)
+                detail.bill.markedPaidOn != null -> showMarkedPaid(detail)
+                !detail.current || detail.state(today) is BillState.Paid -> cancelNotification(billId)
+                else -> {
+                    bills.setMarkedPaid(billId, today)
+                    showMarkedPaid(reader.detail(billId) ?: detail)
+                }
+            }
+        }
+        syncQuietly()
+    }
+
+    /**
+     * Undo on the "marked as paid" notification of bill [billId] (v0.3.3 80): the bill is open again and its reminder
+     * comes back in place, without a sound. A bill paid another way meanwhile (or gone) only loses the notification.
+     */
+    suspend fun undoMarkPaidFromReminder(billId: Long) {
+        val today = clock.instant().atZone(clock.zone).toLocalDate()
+        notificationLock.withLock {
+            if (reader.detail(billId)?.bill?.markedPaidOn != null) bills.setMarkedPaid(billId, null)
+            val detail = reader.detail(billId)
+            if (detail == null || !detail.current || detail.state(today) is BillState.Paid || detail.bill.dueDate == null) {
+                cancelNotification(billId)
+            } else {
+                posted[billId] = false
+                CardBillNotifications.post(context, detail, today, quietly = true)
+            }
+        }
+        syncQuietly()
+    }
+
+    private fun showMarkedPaid(detail: CardBillDetail) {
+        posted[detail.bill.id] = true
+        CardBillNotifications.postMarkedPaid(context, detail)
+    }
+
+    private fun cancelNotification(billId: Long) {
+        posted.remove(billId)
+        CardBillNotifications.cancel(context, billId)
     }
 
     private fun enqueue(manager: WorkManager, billId: Long, at: Instant, now: Instant) {

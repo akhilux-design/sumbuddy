@@ -111,6 +111,11 @@
             android:name=".sms.PaymentActionReceiver"
             android:exported="false" />
 
+        <!-- Mark as paid and Undo on the card bill reminder. Reached only by the app's own PendingIntents. -->
+        <receiver
+            android:name=".cardbill.CardBillActionReceiver"
+            android:exported="false" />
+
         <!-- Android's answer about an app update's install session. Reached only by the session's own PendingIntent. -->
         <receiver
             android:name=".update.UpdateInstallReceiver"

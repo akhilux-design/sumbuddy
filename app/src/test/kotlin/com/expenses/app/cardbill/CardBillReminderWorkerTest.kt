@@ -49,7 +49,7 @@ class CardBillReminderWorkerTest {
     private val Notification.title: String? get() = extras.getString(Notification.EXTRA_TITLE)
     private val Notification.text: String? get() = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()
 
-    @Test fun itPostsTheDesignsTextWithRemindFriends() = runTest {
+    @Test fun itPostsTheDesignsTextWithRemindFriendsAndMarkAsPaid() = runTest {
         val id = kit.bill(kit.card())
         kit.drawnFriends()
         kit.now = at(11, 18, 9)
@@ -57,7 +57,7 @@ class CardBillReminderWorkerTest {
         val posted = kit.posted().single()
         assertEquals("HDFC Millennia bill due in 3 days", posted.title)
         assertEquals("Friends owe you ₹8,200 of the ₹24,300.", posted.text)
-        assertEquals(listOf("Remind friends"), posted.actions.map { it.title.toString() })
+        assertEquals(listOf("Remind friends", "Mark as paid"), posted.actions.map { it.title.toString() })
         assertEquals(kit.now, kit.database.cardBills.get(id)!!.remindedAt)
     }
 
@@ -72,7 +72,7 @@ class CardBillReminderWorkerTest {
         assertEquals("Rahul owes you ₹4,100 of the ₹24,300.", posted.text)
     }
 
-    @Test fun nobodyOwingOrSignedOutSaysPayByWithNoAction() = runTest {
+    @Test fun nobodyOwingOrSignedOutSaysPayByWithMarkAsPaidAlone() = runTest {
         val id = kit.bill(kit.card())
         kit.drawnFriends()
         kit.signedIn.value = false
@@ -81,7 +81,7 @@ class CardBillReminderWorkerTest {
         val posted = kit.posted().single()
         assertEquals("HDFC Millennia bill due today", posted.title)
         assertEquals("Pay ₹24,300 by 21 Nov.", posted.text)
-        assertNull(posted.actions)
+        assertEquals(listOf("Mark as paid"), posted.actions.map { it.title.toString() })
     }
 
     @Test fun nothingWhenAlreadyReminded() = runTest {
