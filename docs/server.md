@@ -258,7 +258,7 @@ Migrations, in order (`wrangler d1 migrations apply` records each one it ran in 
 | `0001_init.sql` | the schema above | applied 2026-11-17; frozen |
 | `0002_undo_join.sql` | three nullable columns on `members` for undoing a join by link (4.6), and the table `access_ended` (why a person lost a group, 4.5) | applied 2026-11-18 (docs/server-setup.md 4.2); frozen |
 | `0003_family.sql` | rebuilds `groups` so `kind` may be `'family'` (and a family must have a name); same columns, rows and indexes (4.18) | applied 2026-11-20 (Worker `3db84b59`) |
-| `0004_categories.sql` | rebuilds `expenses` so `category` may be `'MEDICAL'` or `'CARD_BILL'` (0.3.3); same columns, rows, foreign keys and index | **not applied yet**: owner steps in "Build notes, categories" |
+| `0004_categories.sql` | rebuilds `expenses` so `category` may be `'MEDICAL'` or `'CARD_BILL'` (0.3.3); same columns, rows, foreign keys and index | applied 2026-11-28 (Worker `04c8886d`) |
 
 Import from Splitwise (4.17) needs **no migration**: no new table, column, change op or CHECK. Its rows are ordinary
 expenses, shares, settlements and change rows.
@@ -3119,7 +3119,7 @@ SumBuddy 0.3.3 adds two built-in categories, `MEDICAL` ("Medical") and `CARD_BIL
    there; an edit made there sends Other back for everyone. Accepted: it lasts until they update.
 4. **Friends' page.** `pay.js` knows both names (icons `medical_3d`, `card_3d`, added to `build.mjs` `ICONS`). A page
    deployed before the app still falls back to Other for a name it does not know.
-5. **Owner steps** (nothing is deployed by the build): `npx wrangler d1 migrations apply xpense --remote` (0004), then
+5. **Owner steps**, done 2026-11-28 (0004 applied, Worker `04c8886d`, link page deployed): `npx wrangler d1 migrations apply xpense --remote` (0004), then
    `npm run deploy` in `server` (check-remote-migrations passes only after 0004), then the friends' page
    (`server/web`, `npm run deploy`). Do this before 0.3.3 is released; the order above is safe at any time, since the
    running Worker writes only names 0004 still allows.
