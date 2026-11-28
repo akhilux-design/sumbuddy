@@ -11,9 +11,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -36,6 +39,7 @@ import com.expenses.app.ui.theme.LocalReducedMotion
 import com.expenses.app.ui.theme.Motion
 import java.time.YearMonth
 import java.time.temporal.ChronoUnit
+import kotlin.math.abs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.first
@@ -65,7 +69,8 @@ data class MonthsBeside<out S>(val before: S? = null, val after: S? = null)
  * on, the page still follows the finger and lands with no spring. No haptic (none for scrolling).
  *
  * A tap on Previous or Next still changes the month with the fade-through of [monthMove]; a month a swipe brought in
- * is already where the finger left it, so it has no second motion. The month leaving and the months beside are hidden
+ * is already where the finger left it, so it has no second motion, and the month a swipe leaves slides out as it was,
+ * scrolled where the person left it ([MonthPages]). The month leaving and the months beside are hidden
  * from screen readers and do nothing when tapped: screen readers use Previous and Next.
  *
  * @param shown the month shown.
@@ -110,6 +115,10 @@ internal fun <S : Any> MonthSwipe(
     val kept = remember { KeptMonth<S>() }
     kept.update(shown, shownMonth, month)
     LaunchedEffect(swipe, shownMonth) { swipe.shownChanged(shownMonth) }
+    // Each month's page moves, with its scroll, between the middle and the side instead of being drawn anew there.
+    val currentPage = rememberUpdatedState(page)
+    val pages = remember { MonthPages(currentPage) }
+    SideEffect { pages.keepNear(shownMonth) }
 
     // Towards the end of the line (to the right in left-to-right languages) is towards the month before.
     fun towardsEnd(shift: Float): Float = if (rtl) -shift else shift
@@ -151,11 +160,11 @@ internal fun <S : Any> MonthSwipe(
                 label = label,
             ) { state ->
                 // The month leaving is hidden from screen readers, so they read only the new one. After a swipe it is
-                // drawn beside the new month instead, sliding out.
+                // drawn beside the new month instead, sliding out: the same page, moved there where it was scrolled to.
                 val leaving = transition.targetState != EnterExitState.Visible
                 if (!(leaving && swipe.arrived == current)) {
                     Box(modifier = Modifier.fillMaxSize().then(if (leaving) Modifier.semantics { hideFromAccessibility() } else Modifier)) {
-                        page(state, !leaving)
+                        pages.of(month(state))(state, !leaving)
                     }
                 }
             }
@@ -163,11 +172,11 @@ internal fun <S : Any> MonthSwipe(
         val near = listOfNotNull(beside.before, beside.after, kept.previous)
         val before = near.firstOrNull { month(it) == shownMonth.minusMonths(1) }?.takeIf { showBefore }
         if (before != null) {
-            BesidePage(offset = { towardsEnd(swipe.shift(current) - swipe.width) }) { page(before, false) }
+            BesidePage(offset = { towardsEnd(swipe.shift(current) - swipe.width) }) { pages.of(month(before))(before, false) }
         }
         val after = near.firstOrNull { month(it) == shownMonth.plusMonths(1) }?.takeIf { showAfter }
         if (after != null) {
-            BesidePage(offset = { towardsEnd(swipe.shift(current) + swipe.width) }) { page(after, false) }
+            BesidePage(offset = { towardsEnd(swipe.shift(current) + swipe.width) }) { pages.of(month(after))(after, false) }
         }
     }
 }
@@ -182,6 +191,32 @@ private fun BesidePage(offset: () -> Float, content: @Composable () -> Unit) {
             .semantics { hideFromAccessibility() },
     ) {
         content()
+    }
+}
+
+/**
+ * One page per month, movable ([movableContentOf]): a page that leaves the middle and is drawn beside it in the same
+ * frame (the month a swipe leaves, the month a swipe brings in) keeps what it holds, its list's scroll first, instead of
+ * starting again at its top. A page drawn nowhere for a frame is gone, so a month shown again later (Previous, Next or
+ * another swipe) starts at its top as before. Not snapshot state: read and written in composition.
+ *
+ * @param page the caller's page, read when a page is drawn.
+ */
+private class MonthPages<S>(private val page: State<@Composable (S, Boolean) -> Unit>) {
+    private val pages = mutableMapOf<YearMonth, @Composable (S, Boolean) -> Unit>()
+
+    /** The page of [month]: its state, and whether it is the one shown. */
+    fun of(month: YearMonth): @Composable (S, Boolean) -> Unit = pages.getOrPut(month) {
+        movableContentOf { state: S, active: Boolean -> page.value(state, active) }
+    }
+
+    /**
+     * Forgets the pages of months more than [PAGES_KEPT_AROUND] from [shown]. Pages are drawn for the month shown, the
+     * months beside it and a month on its way out; one fading out after quick taps on Previous may be farther, and is
+     * then drawn anew at its top, where a tap on its month card left it.
+     */
+    fun keepNear(shown: YearMonth) {
+        pages.keys.removeAll { abs(ChronoUnit.MONTHS.between(it, shown)) > PAGES_KEPT_AROUND }
     }
 }
 
@@ -361,6 +396,9 @@ internal class MonthSwipeState(private val scope: CoroutineScope) {
  * Not a design token: the build's default, in `build/keep/v0.3.3/questions.md`.
  */
 private val CommitSpeed = 400.dp
+
+/** How many months on either side of the one shown keep their page ([MonthPages]). */
+private const val PAGES_KEPT_AROUND = 2L
 
 /** Let go slower, the page goes to the month it shows more than this fraction of. */
 private const val COMMIT_FRACTION = 0.5f

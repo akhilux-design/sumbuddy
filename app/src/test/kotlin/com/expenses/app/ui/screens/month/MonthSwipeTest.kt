@@ -9,6 +9,8 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
@@ -16,6 +18,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
@@ -24,10 +27,20 @@ import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import com.expenses.app.data.category.Category
+import com.expenses.app.data.model.PaidWith
+import com.expenses.app.ui.icons.AppIcon
+import com.expenses.app.ui.screens.activity.ActivityDate
+import com.expenses.app.ui.screens.activity.ActivityDay
+import com.expenses.app.ui.screens.activity.ActivityItem
+import com.expenses.app.ui.screens.activity.ActivityItemDetail
+import com.expenses.app.ui.screens.activity.ActivityItemId
+import com.expenses.app.ui.screens.activity.PaidWithLabel
 import com.expenses.app.ui.screens.family.FamilyMonthEvent
 import com.expenses.app.ui.screens.family.FamilyMonthScreen
 import com.expenses.app.ui.screens.family.FamilySamples
 import com.expenses.app.ui.theme.AppTheme
+import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -319,6 +332,67 @@ class MonthSwipeTest {
         compose.mainClock.autoAdvance = true
         compose.waitForIdle()
         assertEquals(listOf(rest), spentLefts())
+        assertEquals(1, shownCount("October 2026"))
+    }
+
+    /**
+     * A page scrolled down to its days slides out as it was: the month is shown just after the finger lifts, and from
+     * then on November, beside October, still shows the rows it showed under the finger, never its month card.
+     */
+    @Test fun thePageLeavingKeepsItsScrollWhileItSlidesOut() {
+        val november = MonthSamples.default.copy(
+            days = (1..12).map { day ->
+                val row = ActivityItem(
+                    id = ActivityItemId.Expense(100L + day),
+                    title = "Shop $day",
+                    icon = AppIcon.Cart,
+                    amountPaise = 10_000L * day,
+                    detail = ActivityItemDetail.Personal(category = Category.GROCERIES, paidWith = PaidWithLabel.Method(PaidWith.UPI)),
+                )
+                ActivityDay(ActivityDate.Earlier(LocalDate.of(2026, 11, day), showYear = false), listOf(row))
+            },
+        )
+        state = november
+        compose.setContent {
+            AppTheme(dark = true, reducedMotion = false) {
+                MonthScreen(state = state, beside = beside, onEvent = { events += it })
+            }
+        }
+        compose.waitForIdle()
+        // Down to the days: November's card is off the top.
+        compose.onNode(hasScrollToIndexAction()).performScrollToIndex(14)
+        compose.waitForIdle()
+        assertEquals(0, shownCount("November 2026"))
+        val rows = compose.onAllNodes(hasText("Shop ", substring = true), useUnmergedTree = true).fetchSemanticsNodes()
+        val top = rows.minBy { it.positionInRoot.y }
+        val name = top.config[SemanticsProperties.Text].first().text
+        val y = top.positionInRoot.y
+        // Past half the page and let go still: the page springs on from there.
+        hold(by = 190.dp)
+        compose.mainClock.autoAdvance = false
+        compose.onRoot().performTouchInput {
+            moveBy(Offset.Zero, delayMillis = 300)
+            up()
+        }
+        assertEquals(listOf<MonthEvent>(MonthEvent.PreviousMonth), events)
+        var besideFrames = 0
+        repeat(30) { frame ->
+            if (frame == 2) {
+                state = MonthSamples.earlier
+                beside = MonthsBeside(after = november)
+            }
+            compose.mainClock.advanceTimeByFrame()
+            assertEquals("frame $frame: November's card came back", 0, shownCount("November 2026"))
+            val row = compose.onAllNodesWithText(name, useUnmergedTree = true).fetchSemanticsNodes().singleOrNull()
+            if (row != null && row.positionInRoot.x < dp(360.dp)) {
+                assertEquals("frame $frame: $name moved up or down", y, row.positionInRoot.y, 1f)
+                if (frame > 2) besideFrames++
+            }
+        }
+        // November was on screen beside October for several frames after October was shown.
+        assertTrue("beside in $besideFrames frames", besideFrames >= 3)
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
         assertEquals(1, shownCount("October 2026"))
     }
 
