@@ -37,6 +37,11 @@
   signed in or not, and the friend is never told. Signing out keeps them; uninstalling the app or "Delete account and
   data" deletes them, and they are not backed up.
 
+**A new logo**
+
+- Pocket Pal, a smiling green pocket with a gold coin, is SumBuddy's new logo: the app icon (with a one-colour version
+  for Android's themed icons), the notification icon, the website and the friends' payment link page.
+
 ## 0.3.3: statistics, light or dark, and card bills marked as paid
 
 **Statistics**

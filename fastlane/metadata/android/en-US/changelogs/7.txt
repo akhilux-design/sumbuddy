@@ -4,3 +4,4 @@ Money lent to friends.
 * A Lent list: who still owes you, what is back, every loan
 * Add loans and repayments by hand, and send a reminder
 * Kept on your phone only
+* A new logo and app icon
