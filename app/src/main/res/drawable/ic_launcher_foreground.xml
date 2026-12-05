@@ -1,26 +1,31 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- Launcher icon mark: the rupee sign of the design's "App badge" (02-everyday/04 Notification: a color/brand/primary
-     tile with "₹" in color/text/on-brand). A stand-in until the owner designs the real launcher icon.
-     Drawn inside the 66dp safe zone of the 108dp adaptive icon canvas. Also used as the monochrome (themed) layer. -->
+<!-- Generated from design/brand/app-icon-foreground.svg by design/tools/svg2vd (-Pbrand). Do not edit: change the SVG and re-run. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <path
-        android:pathData="M40,34 H68"
-        android:strokeColor="@color/ic_launcher_mark"
-        android:strokeWidth="6"
-        android:strokeLineCap="round" />
-    <path
-        android:pathData="M40,45 H68"
-        android:strokeColor="@color/ic_launcher_mark"
-        android:strokeWidth="6"
-        android:strokeLineCap="round" />
-    <path
-        android:pathData="M40,34 H49 A11,11 0 0 1 49,56 H40 L60,76"
-        android:strokeColor="@color/ic_launcher_mark"
-        android:strokeWidth="6"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round" />
+  <path
+      android:pathData="M61.28,37.36m-9.36,0a9.36,9.36 0,1 1,18.72 0a9.36,9.36 0,1 1,-18.72 0"
+      android:fillColor="#FFD43B"/>
+  <path
+      android:pathData="M68.82,37.36C68.82,33.2 65.44,29.82 61.28,29.82C57.12,29.82 53.74,33.2 53.74,37.36C53.74,41.52 57.12,44.9 61.28,44.9V46.72L60.8,46.71C56.01,46.47 52.17,42.63 51.93,37.84L51.92,37.36C51.92,32.19 56.11,28 61.28,28L61.76,28.01C66.71,28.26 70.64,32.35 70.64,37.36L70.63,37.84C70.38,42.79 66.29,46.72 61.28,46.72V44.9C65.44,44.9 68.82,41.52 68.82,37.36Z"
+      android:fillColor="#7A5A00"/>
+  <path
+      android:pathData="M28.14,47.24C28.06,45.06 29.46,43.6 31.64,43.6H76.36C78.54,43.6 79.94,45.06 79.86,47.24L79.2,63.88C79.06,67.63 76.61,70.95 73.08,72.2L58.9,77.22C55.96,78.27 52.04,78.27 49.1,77.22L34.92,72.2C31.39,70.95 28.94,67.63 28.8,63.88L28.14,47.24Z"
+      android:fillColor="#34D36C"/>
+  <path
+      android:pathData="M76.56,43.6C78.63,43.69 79.94,45.12 79.86,47.24L79.2,63.89L79.18,64.23C78.9,67.83 76.5,70.99 73.08,72.2L58.9,77.22L58.34,77.41C55.47,78.26 51.86,78.2 49.1,77.22L34.92,72.2C31.5,70.99 29.1,67.83 28.82,64.23L28.8,63.89L28.14,47.24C28.06,45.06 29.46,43.6 31.64,43.6H76.36L76.56,43.6ZM31.64,45.42C30.96,45.42 30.57,45.64 30.35,45.86C30.14,46.09 29.93,46.49 29.96,47.17L30.61,63.81C30.73,66.81 32.7,69.49 35.53,70.49L49.71,75.51C52.25,76.41 55.75,76.41 58.29,75.51L72.47,70.49C75.3,69.49 77.27,66.81 77.39,63.81L78.04,47.17C78.07,46.49 77.86,46.09 77.65,45.86C77.43,45.64 77.04,45.42 76.36,45.42H31.64Z"
+      android:fillColor="#0B8038"/>
+  <path
+      android:pathData="M78.18,47.76V49.32H29.82V47.76H78.18Z"
+      android:fillColor="#0B8038"/>
+  <path
+      android:pathData="M46.2,56.08m-3.38,0a3.38,3.38 0,1 1,6.76 0a3.38,3.38 0,1 1,-6.76 0"
+      android:fillColor="#0A0C0B"/>
+  <path
+      android:pathData="M61.8,56.08m-3.38,0a3.38,3.38 0,1 1,6.76 0a3.38,3.38 0,1 1,-6.76 0"
+      android:fillColor="#0A0C0B"/>
+  <path
+      android:pathData="M58.6,62.39C58.85,61.34 59.9,60.69 60.95,60.94C62,61.19 62.65,62.24 62.4,63.29C61.44,67.32 57.31,68.88 54,68.88C50.69,68.88 46.56,67.32 45.6,63.29C45.35,62.24 46,61.19 47.05,60.94C48.1,60.69 49.15,61.34 49.4,62.39C49.74,63.82 51.46,64.98 54,64.98C56.54,64.98 58.26,63.82 58.6,62.39Z"
+      android:fillColor="#0A0C0B"/>
 </vector>

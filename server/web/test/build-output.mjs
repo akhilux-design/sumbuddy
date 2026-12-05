@@ -6,7 +6,7 @@ import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, describe, it } from 'node:test';
-import { appNameFromStrings, build, DEPLOY_BRANCH, getAppUrl, ICONS, summary } from '../build.mjs';
+import { appNameFromStrings, build, DEPLOY_BRANCH, FAVICON, getAppUrl, ICONS, summary } from '../build.mjs';
 import { cssVar } from '../scripts/tokens.mjs';
 
 const repo = new URL('../../../', import.meta.url);
@@ -43,6 +43,14 @@ describe('build output', () => {
     assert.equal(fonts.filter((f) => f.endsWith('.woff2')).length, 12);
     assert.ok(fonts.includes('OFL-BricolageGrotesque.txt') && fonts.includes('OFL-DMSans.txt'));
     assert.deepEqual((await readdir(join(out, 'icons'))).sort(), ICONS.map((i) => `${i}.svg`).sort());
+  });
+
+  it('has the logo favicon from design/brand, and every page links it', async () => {
+    const copied = await readFile(join(out, FAVICON));
+    assert.ok(copied.equals(await readFile(new URL(`design/brand/${FAVICON}`, repo))));
+    for (const page of ['pay.html', 'index.html', '404.html']) {
+      assert.ok((await read(page)).includes(`<link rel="icon" type="image/png" sizes="32x32" href="/${FAVICON}">`), page);
+    }
   });
 
   it('rewrites /pay/* to the page', async () => {

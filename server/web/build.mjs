@@ -2,6 +2,7 @@
 //   - copies public/ (pages, styles, script, fonts, _headers, _redirects, robots.txt, .well-known/)
 //   - writes tokens.css from design/spec (colours per theme, sizes, text styles)
 //   - copies the 3D icons the page uses from design/icons/svg
+//   - copies the favicon, the logo mark at 32 px, from design/brand
 //   - writes config.js and fills the placeholders in _headers, the HTML files and assetlinks.json
 //
 // Environment:
@@ -41,6 +42,9 @@ export const ICONS = [
   'food_3d', 'cart_3d', 'car_3d', 'home_3d', 'bag_3d', 'film_3d', 'medical_3d', 'card_3d', 'plus_3d',
   'user_plus_3d', 'alert_3d', 'link_3d', 'sparkle_3d', 'cash_3d', 'heart_3d',
 ];
+
+/** The favicon every page links: the logo mark at 32 px, from design/brand (exported from Figma). */
+export const FAVICON = 'favicon-32.png';
 
 const PLACEHOLDER_CERT = 'REPLACE_WITH_RELEASE_SIGNING_CERT_SHA256';
 const DEFAULT_PACKAGE = 'com.expenses.app';
@@ -294,6 +298,8 @@ export async function build({ env = process.env, production = false, deploy = fa
 
   await writeTokensCss(outDir);
 
+  await copyFavicon(outDir);
+
   await mkdir(join(outDir, 'icons'), { recursive: true });
   for (const icon of ICONS) {
     await cp(join(repo, 'design', 'icons', 'svg', `${icon}.svg`), join(outDir, 'icons', `${icon}.svg`));
@@ -340,6 +346,7 @@ export async function buildMoved({ env = process.env, deploy = false, outDir = j
     filter: (src) => !src.endsWith('.DS_Store') && !MOVED_LEAVES_OUT.some((file) => src === join(publicDir, file)),
   });
   await writeTokensCss(outDir); // 404.html draws with tokens.css and pay.css
+  await copyFavicon(outDir); // and links the favicon
 
   await writeFile(join(outDir, '_redirects'), movedRedirects(config.movedTo));
 
@@ -353,6 +360,11 @@ export async function buildMoved({ env = process.env, deploy = false, outDir = j
   await fillAppName(outDir, config.appName);
   await writeAssetLinks(outDir, config, warnings);
   return { outDir, config, warnings };
+}
+
+/** The favicon, from design/brand. */
+async function copyFavicon(outDir) {
+  await cp(join(repo, 'design', 'brand', FAVICON), join(outDir, FAVICON));
 }
 
 /** tokens.css from design/spec (colours per theme, sizes, text styles). */

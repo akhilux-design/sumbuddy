@@ -77,7 +77,7 @@ describe('moved site', () => {
   it('leaves the page out and keeps the not-found page, with what it draws with', async () => {
     const top = await readdir(join(out, 'site'));
     for (const gone of ['pay.html', 'pay.js', 'config.js', 'index.html', 'icons']) assert.ok(!top.includes(gone), gone);
-    for (const kept of ['404.html', 'pay.css', 'tokens.css', 'fonts', 'robots.txt', '_headers', '_redirects', '.well-known']) {
+    for (const kept of ['404.html', 'pay.css', 'tokens.css', 'favicon-32.png', 'fonts', 'robots.txt', '_headers', '_redirects', '.well-known']) {
       assert.ok(top.includes(kept), kept);
     }
     const html = await read('site/404.html');

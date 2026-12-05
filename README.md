@@ -170,6 +170,7 @@ online on free Cloudflare and Google accounts, follow [`docs/server-setup.md`](d
 | `server/web/` | The friends' link page (Cloudflare Pages) |
 | `design/spec/` | Exported copy of the Figma design: tokens, components, every screen in dark and light, the flow |
 | `design/icons/` | SVG sources of the icons |
+| `design/brand/` | The logo (Pocket Pal): its sources and where each one is used |
 | `docs/product.md` | Product decisions and version 1 scope |
 | `docs/architecture.md`, `docs/server.md` | How the app is built; the server contract |
 | `docs/server-setup.md` | Run your own server |

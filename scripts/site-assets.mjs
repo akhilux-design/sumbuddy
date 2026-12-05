@@ -13,7 +13,8 @@
 //                renders without classes
 //   fonts/       the self-hosted OFL fonts and licence texts of the friends' page (server/web/public/fonts)
 //   icons/       the 3D icons the pages use, from design/icons/svg
-//   app-icon.png, favicon-32.png, apple-touch-icon.png   from the store icon (fastlane)
+//   app-icon.png, apple-touch-icon.png   from the store icon (fastlane)
+//   favicon-32.png   the logo mark at 32 px (design/brand/favicon-32.png, exported from Figma: the mark, not the tile)
 //   screens/     <name>-light.webp and <name>-dark.webp, 540 x 1200, from captures made with
 //                `design/tools/capture.sh <preview> light|dark` (both themes from the same build, so they match)
 // and _includes/site-theme-color.html (the browser bar colour per theme, from color/bg/canvas).
@@ -123,9 +124,10 @@ export async function build({ screens } = {}) {
   for (const icon of ICONS) await cp(join(repo, 'design', 'icons', 'svg', `${icon}.svg`), join(iconsOut, `${icon}.svg`));
 
   const storeIcon = join(repo, 'fastlane', 'metadata', 'android', 'en-US', 'images', 'icon.png');
-  for (const [name, size] of [['app-icon.png', 96], ['favicon-32.png', 32], ['apple-touch-icon.png', 180]]) {
+  for (const [name, size] of [['app-icon.png', 96], ['apple-touch-icon.png', 180]]) {
     run('sips', ['-z', String(size), String(size), storeIcon, '--out', join(out, name)]);
   }
+  await cp(join(repo, 'design', 'brand', 'favicon-32.png'), join(out, 'favicon-32.png'));
 
   if (screens) {
     const from = resolve(repo, screens);

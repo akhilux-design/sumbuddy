@@ -18,9 +18,9 @@ ISC licence, a fork of Feather). The notices are in `THIRD_PARTY_NOTICES.md`.
 `pet`, `gift`, `fuel` and `school` are offered only to categories of your own (`CustomCategoryIcons`).
 The bottom bar and back arrow have their own drawables (`ic_nav_home`, `ic_nav_groups`, `ic_nav_activity`,
 `ic_nav_you`, `ic_back`), taken from the Bottom Nav and Top Bar components.
-The notifications' small icon, `ic_notification`, is the "₹" of the design's App badge (02-everyday/04: the
-glyph in DM Sans Medium, the Caption font), drawn from the font's outline, white on transparent, 24dp. Every
-notification uses it with the brand colour (`appLook` in `ui/theme/NotificationLook.kt`).
+The launcher icon and the notifications' small icon (`ic_notification`) are the logo, not icons: their sources are in
+`design/brand/` (see its README). Every notification uses the small icon with the brand colour (`appLook` in
+`ui/theme/NotificationLook.kt`).
 
 ## Names
 
