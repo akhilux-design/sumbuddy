@@ -40,7 +40,7 @@ import kotlinx.coroutines.launch
  * Categories row.
  * @param update the app's update (`AppUpdates.overview`), for the banner and the App version row; null leaves both out.
  * @param lentSummary what friends still owe (`LendRepository.observeSummary`), for "Lent to friends" under MORE
- * (design/spec/v0.4.0 C 53).
+ * (design/spec/screens/04-you 24).
  */
 class YouViewModel(
     private val settings: SettingsRepository,

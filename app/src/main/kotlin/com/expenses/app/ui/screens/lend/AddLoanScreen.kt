@@ -37,10 +37,10 @@ import com.expenses.app.ui.theme.Space
 import java.time.LocalDate
 
 /**
- * Add a loan (design/spec/v0.4.0 C 73 to C 75), a modal: "AMOUNT" with the big "₹0" (the number keyboard comes up with
- * it), "Who did you lend it to?" with the Name field and the people, DATE ("Today, 16 Nov" / "Tap to change the date",
- * the phone's date picker, no day after today), "Note (optional)", the caption that a loan is not spending, and "Add
- * loan". Errors show under the amount and under the people, each with the alert icon (C 75).
+ * Add a loan (design/spec/screens/03-getting-paid-back 65, 66, 68), a modal: "AMOUNT" with the big "₹0" (the number
+ * keyboard comes up with it), "Who did you lend it to?" with the Name field and the people, DATE ("Today, 16 Nov" /
+ * "Tap to change the date", the phone's date picker, no day after today), "Note (optional)", the caption that a loan is
+ * not spending, and "Add loan". Errors show under the amount and under the people, each with the alert icon (C 75).
  *
  * @param state what to show; [AddLoanUiState.Added] keeps the last form drawn while the caller moves on.
  * @param onEvent what the person did.

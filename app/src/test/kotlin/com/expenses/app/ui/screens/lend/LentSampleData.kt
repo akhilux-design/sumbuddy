@@ -15,7 +15,7 @@ import java.time.LocalDate
 import kotlinx.coroutines.flow.first
 
 /**
- * The ids of the design's Part C sample written to a database (design/spec/v0.4.0 README, "Sample data").
+ * The ids of the design's Part C sample written to a database (design/spec/README.md, "0.4.0 merged", "Sample data").
  *
  * @param kiran Kiran's person id; [kiranLoan] his ₹3,000 by hand of 20 Oct, repaid by hand on 1 Nov.
  * @param rahul Rahul's person id; [bikeRepair] his ₹5,000 of 12 Nov from the payment [bikePayment] (₹2,000 back from

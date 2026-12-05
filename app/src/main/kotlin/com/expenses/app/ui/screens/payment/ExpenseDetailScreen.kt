@@ -64,17 +64,17 @@ import com.expenses.splits.SplitMethod
  * After a category change, "Change the others too?" (v0.3.3 76, 78) may ask about the payee's older payments; "Move
  * all" then shows "5 payments moved" / "Now in Medical" with Undo at the top of the page (77).
  *
- * A payment that can be lent offers "Lent to a friend" (design/spec/v0.4.0 A 04, A 05). A lent one (A 14) shows "Not
- * counted: lent to a friend" and its loan in place of the category and who it counts for, has no Edit, and offers "Not
- * lent", which asks first (A 15).
+ * A payment that can be lent offers "Lent to a friend" (design/spec/screens/02-everyday 08, 62). A lent one (A 14)
+ * shows "Not counted: lent to a friend" and its loan in place of the category and who it counts for, has no Edit, and
+ * offers "Not lent", which asks first (A 15).
  *
  * @param state what to show; see [ExpenseDetailUiState]. [ExpenseDetailUiState.Removed] keeps the last page drawn,
  * without acting on taps, as the caller goes back.
  * @param onEvent called with what the person did; see [ExpenseDetailEvent].
  * @param modifier outer modifier. The screen fills the space it is given and keeps clear of the system bars.
- * Money in that may be a friend paying back a loan offers "Mark as repaid" (design/spec/v0.4.0 B 41). Money in that is
- * a repayment (B 42, B 46) shows "Rahul paid you back" after who it counts for, and "Not a repayment" beside "Delete
- * expense", which asks first (B 43).
+ * Money in that may be a friend paying back a loan offers "Mark as repaid" (design/spec/screens/02-everyday 269). Money
+ * in that is a repayment (B 42, B 46) shows "Rahul paid you back" after who it counts for, and "Not a repayment" beside
+ * "Delete expense", which asks first (B 43).
  *
  * @param canOpenLoan true when the loan page is in the app: the "Lent to Priya" row of a lent payment, and the "Rahul
  * paid you back" row of money in that repaid one loan, then open it and end in a chevron; otherwise they only inform.
@@ -125,8 +125,8 @@ fun ExpenseDetailScreen(
 }
 
 /**
- * "Rahul paid you back" (design/spec/v0.4.0 B 42, B 46): "₹2,000 of the ₹5,000 lent on 12 Nov", which opens that loan,
- * or "₹6,000 for 2 loans", which opens the friend's page; each only once that page is in the app.
+ * "Rahul paid you back" (design/spec/screens/02-everyday 270, 271): "₹2,000 of the ₹5,000 lent on 12 Nov", which opens
+ * that loan, or "₹6,000 for 2 loans", which opens the friend's page; each only once that page is in the app.
  */
 @Composable
 private fun PaidBackRow(paidBack: PaidBackInfo, today: LocalDate, onEvent: (ExpenseDetailEvent) -> Unit, canOpenLoan: Boolean, canOpenPerson: Boolean) {
@@ -150,7 +150,10 @@ private fun PaidBackRow(paidBack: PaidBackInfo, today: LocalDate, onEvent: (Expe
     )
 }
 
-/** "Not a repayment?" (design/spec/v0.4.0 B 43): what it no longer counts as; "Not a repayment" and "Keep it". */
+/**
+ * "Not a repayment?" (design/spec/screens/02-everyday 272): what it no longer counts as; "Not a repayment" and "Keep
+ * it".
+ */
 @Composable
 private fun NotRepaymentQuestion(paidBack: PaidBackInfo, onEvent: (ExpenseDetailEvent) -> Unit, overlay: OverlayScope) {
     ChoiceDialog(
@@ -166,9 +169,9 @@ private fun NotRepaymentQuestion(paidBack: PaidBackInfo, onEvent: (ExpenseDetail
 }
 
 /**
- * A payment marked as lent (design/spec/v0.4.0 A 14): no Edit; who was paid, "Not counted: lent to a friend", the loan
- * ("Lent to Priya" / "₹2,500 · not repaid", which opens the loan when [canOpenLoan]) and the note; the original message;
- * and "Not lent".
+ * A payment marked as lent (design/spec/screens/02-everyday 263): no Edit; who was paid, "Not counted: lent to a
+ * friend", the loan ("Lent to Priya" / "₹2,500 · not repaid", which opens the loan when [canOpenLoan]) and the note;
+ * the original message; and "Not lent".
  */
 @Composable
 private fun LentView(
@@ -237,8 +240,8 @@ private fun loanLine(lent: LentInfo): String {
 }
 
 /**
- * "Not lent after all?" (design/spec/v0.4.0 A 15): what happens to the payment, by what it was before it was lent, and
- * to the repayments; "Not lent" and "Keep it".
+ * "Not lent after all?" (design/spec/screens/02-everyday 266): what happens to the payment, by what it was before it
+ * was lent, and to the repayments; "Not lent" and "Keep it".
  */
 @Composable
 private fun NotLentQuestion(lent: LentInfo, details: ExpenseDetails, onEvent: (ExpenseDetailEvent) -> Unit, overlay: OverlayScope) {
@@ -426,7 +429,7 @@ private fun ColumnScope.DetailActions(state: ExpenseDetailUiState.Shown, onEvent
                 modifier = Modifier.fillMaxWidth(),
                 style = ButtonStyle.Secondary,
             )
-            // An old ignored payment may have been a loan (design/spec/v0.4.0 A 05).
+            // An old ignored payment may have been a loan (design/spec/screens/02-everyday 62).
             if (state.lendable) {
                 AppButton(
                     label = stringResource(R.string.lend_action),
@@ -440,7 +443,8 @@ private fun ColumnScope.DetailActions(state: ExpenseDetailUiState.Shown, onEvent
         // A lent payment has its own page (LentView).
         ExpenseStatus.LENT -> Unit
         ExpenseStatus.ADDED -> if (state.paidBack != null) {
-            // Money in that is a repayment: "Not a repayment" beside "Delete expense" (design/spec/v0.4.0 B 42).
+            // Money in that is a repayment: "Not a repayment" beside "Delete expense" (design/spec/screens/02-everyday
+            // 270).
             GhostButtonPair(
                 first = stringResource(R.string.lend_detail_not_repayment),
                 onFirst = { onEvent(ExpenseDetailEvent.NotRepayment) },
@@ -474,7 +478,7 @@ private fun ColumnScope.AddedActions(state: ExpenseDetailUiState.Shown, onEvent:
         )
     }
     if (state.lendable) {
-        // "Lent to a friend" and "Delete expense" side by side (design/spec/v0.4.0 A 04).
+        // "Lent to a friend" and "Delete expense" side by side (design/spec/screens/02-everyday 08).
         GhostButtonPair(
             first = stringResource(R.string.lend_action),
             onFirst = { onEvent(ExpenseDetailEvent.Lend) },

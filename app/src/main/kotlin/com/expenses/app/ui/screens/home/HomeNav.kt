@@ -54,7 +54,7 @@ fun NavGraphBuilder.homeDestinations(navController: NavController) {
  * however fast the person taps. "Payment ignored" offers Undo for about 6 seconds (longer with Android's "Time to take
  * action", no limit with TalkBack on) and goes when Home leaves the screen; Undo plays `haptic/confirm`. After an
  * update, "Updated to 0.4.0" shows once with the notes this build ships ([ShippedWhatsNew]). The LENT card opens the Lent
- * screen (design/spec/v0.4.0 C 50).
+ * screen (design/spec/screens/02-everyday 248).
  *
  * @param contentPadding the space to keep clear of the status bar and the bottom navigation.
  * @param navController moves to the screens Home opens.

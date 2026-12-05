@@ -7,7 +7,7 @@ import com.expenses.app.ui.components.AvatarColor
 import com.expenses.app.ui.screens.payment.PaymentAccount
 import com.expenses.app.ui.screens.payment.PaymentTime
 
-/** What Lent to a friend (design/spec/v0.4.0 A 06 to A 10, A 12) shows. */
+/** What Lent to a friend (design/spec/screens/02-everyday 254, 256 to 260) shows. */
 sealed interface LendPaymentUiState {
     /** The payment and the people are being read. */
     data object Loading : LendPaymentUiState

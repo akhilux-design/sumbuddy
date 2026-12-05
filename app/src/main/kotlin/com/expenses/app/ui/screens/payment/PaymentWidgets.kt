@@ -116,7 +116,7 @@ internal fun PaymentPage(
  * @param amount the formatted amount, "₹450".
  * @param caption the line under it, "Today 9:12 · HDFC card ••4521".
  * @param line one more line under the caption in Body/M, or null for none: "Paid to Priya Nair" on Lent to a friend
- * (design/spec/v0.4.0 A 06).
+ * (design/spec/screens/02-everyday 254).
  */
 @Composable
 internal fun AmountHeader(tag: String, tagTone: TagTone, amount: String, caption: String, line: String? = null) {

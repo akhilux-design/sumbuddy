@@ -28,8 +28,9 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * Add to expenses and lending (design/spec/v0.4.0 A 03, A 20): "Lent to a friend" changes nothing here (the caller opens
- * Lent to a friend), and a payment lent meanwhile, for example from an old notification, says it is already sorted.
+ * Add to expenses and lending (design/spec/screens/02-everyday 05, 253): "Lent to a friend" changes nothing here (the
+ * caller opens Lent to a friend), and a payment lent meanwhile, for example from an old notification, says it is
+ * already sorted.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)

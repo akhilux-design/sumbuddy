@@ -29,11 +29,12 @@ import com.expenses.app.ui.theme.AppTheme
 import com.expenses.app.ui.theme.Space
 
 /**
- * "Who did you lend it to?" (design/spec/v0.4.0 A 06 to A 09): the heading, the Name field, and under it either the
- * line "Type the name of the person you lent it to." (nobody known yet, A 08) or the PEOPLE label with one Person
- * Choice per person, "Add “Sneha”" first for a typed name nobody has (A 07). With [showError], "Choose who you lent it
- * to." follows the list in `color/status/negative` with the alert icon (A 09). Placed in a column 12dp apart, as the
- * design lays out the form; used by Lent to a friend, and again by Add a loan and Edit loan (C 73 to C 77).
+ * "Who did you lend it to?" (design/spec/screens/02-everyday 254, 256 to 258): the heading, the Name field, and under
+ * it either the line "Type the name of the person you lent it to." (nobody known yet, A 08) or the PEOPLE label with
+ * one Person Choice per person, "Add “Sneha”" first for a typed name nobody has (A 07). With [showError], "Choose who
+ * you lent it to." follows the list in `color/status/negative` with the alert icon (A 09). Placed in a column 12dp
+ * apart, as the design lays out the form; used by Lent to a friend, and again by Add a loan and Edit loan (C 73 to C
+ * 77).
  *
  * @param state the field and the people.
  * @param showError true to show that nobody is chosen.

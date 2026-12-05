@@ -30,8 +30,8 @@ sealed interface AppLink {
     data class MoneyReceived(val creditExpenseId: Long) : AppLink
 
     /**
-     * Money in that may be a friend paying back a loan: "Was this Rahul paying you back?" (design/spec/v0.4.0 B 30),
-     * which opens Money received for the loan (B 31 to B 37).
+     * Money in that may be a friend paying back a loan: "Was this Rahul paying you back?"
+     * (design/spec/screens/02-everyday 251), which opens Money received for the loan (B 31 to B 37).
      */
     @Serializable
     data class Repaid(val creditExpenseId: Long) : AppLink

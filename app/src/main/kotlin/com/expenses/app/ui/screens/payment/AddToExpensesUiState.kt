@@ -20,7 +20,7 @@ sealed interface AddToExpensesUiState {
      *
      * @param expenseId the payment's id.
      * @param added true when it is in the expenses, false when it was ignored or lent.
-     * @param lent true when it was marked as lent to a friend (design/spec/v0.4.0 A 20).
+     * @param lent true when it was marked as lent to a friend (design/spec/screens/02-everyday 253).
      */
     data class AlreadySorted(val expenseId: Long, val added: Boolean, val lent: Boolean = false) : AddToExpensesUiState
 

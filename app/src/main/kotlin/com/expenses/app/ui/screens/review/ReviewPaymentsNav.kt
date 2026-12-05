@@ -31,9 +31,9 @@ fun NavGraphBuilder.reviewDestinations(navController: NavController) {
  * payment without adding it, so the card shows it on return. "More" in the Edit payment sheet opens Choose category
  * with the sheet's choice as a draft: nothing is stored, and the category chosen comes back to the sheet. "Split it
  * instead" puts the payment in the run's splits and opens Split it (Sign in first when signed out); Done on Split.
- * Sorted. comes back here, and the split counts as added. "Lent" (design/spec/v0.4.0 A 02) puts the payment in the
- * run's lent payments and opens Lent to a friend; Done or Undo on Lent (result) comes back here, the payment then
- * counted as lent or a card again. Done on All sorted ends the run and goes back to Home; when
+ * Sorted. comes back here, and the split counts as added. "Lent" (design/spec/screens/02-everyday 34) puts the payment
+ * in the run's lent payments and opens Lent to a friend; Done or Undo on Lent (result) comes back here, the payment
+ * then counted as lent or a card again. Done on All sorted ends the run and goes back to Home; when
  * nothing waits from the start, the screen leaves.
  */
 @Composable

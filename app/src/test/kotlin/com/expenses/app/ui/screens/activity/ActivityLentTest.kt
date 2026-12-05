@@ -35,9 +35,9 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * Activity and lending (design/spec/v0.4.0 A 16, A 21): a lent payment is listed under All and Me as "Lent to Priya",
- * never under Family, Splits or Ignored; it counts for nothing, and search finds it by the friend's name and the loan's
- * note.
+ * Activity and lending (design/spec/screens/02-everyday 274, 277): a lent payment is listed under All and Me as "Lent
+ * to Priya", never under Family, Splits or Ignored; it counts for nothing, and search finds it by the friend's name and
+ * the loan's note.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)

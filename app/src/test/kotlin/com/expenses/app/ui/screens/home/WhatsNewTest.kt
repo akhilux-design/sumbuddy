@@ -73,7 +73,10 @@ class WhatsNewTest {
         )
     }
 
-    /** design/spec/v0.4.0 C 79: money lent to friends, with the cash, check-circle and users icons, in that order. */
+    /**
+     * design/spec/screens/02-everyday 162: money lent to friends, with the cash, check-circle and users icons, in that
+     * order.
+     */
     @Test fun theNotesOf040AreTheThreeDrawn() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         assertEquals(7, WhatsNew040.versionCode)

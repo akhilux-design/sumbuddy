@@ -27,8 +27,8 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * Add a loan (design/spec/v0.4.0 C 73 to C 75; spec b8, b9) on the database: each error, a picked and a typed person, the
- * date never after today, and the new loan it opens. Today is 16 Nov 2026.
+ * Add a loan (design/spec/screens/03-getting-paid-back 65, 66, 68; spec b8, b9) on the database: each error, a picked
+ * and a typed person, the date never after today, and the new loan it opens. Today is 16 Nov 2026.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)

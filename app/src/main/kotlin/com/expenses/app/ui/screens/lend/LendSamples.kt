@@ -57,10 +57,10 @@ import java.time.LocalDateTime
 import java.time.YearMonth
 
 /**
- * Sample states of money lent to friends, parts A to D (design/spec/v0.4.0 A 00 to A 22, B 31 to B 46, C 50 to C 80), with the
- * design's data: Monday 16 Nov 2026, ₹2,500 paid by UPI to "Priya Nair" from HDFC Bank ••4521 at 9:12; Rahul still owes
- * ₹6,500 (₹5,000 Bike repair of 12 Nov, ₹1,500 Concert tickets of 14 Nov) and Kiran has paid back everything; in part B
- * Rahul's ₹2,000 arrives. For previews.
+ * Sample states of money lent to friends, parts A to D (design/spec/README.md, "0.4.0 merged": A 00 to A 22, B 31 to B
+ * 46, C 50 to C 80), with the design's data: Monday 16 Nov 2026, ₹2,500 paid by UPI to "Priya Nair" from HDFC Bank
+ * ••4521 at 9:12; Rahul still owes ₹6,500 (₹5,000 Bike repair of 12 Nov, ₹1,500 Concert tickets of 14 Nov) and Kiran
+ * has paid back everything; in part B Rahul's ₹2,000 arrives. For previews.
  */
 object LendSamples {
     private val today = LocalDate.of(2026, 11, 16)
@@ -344,7 +344,8 @@ object LendSamples {
     /** A 20 "Add to expenses (already sorted, lent)". */
     val addToExpensesLent: AddToExpensesUiState = AddToExpensesUiState.AlreadySorted(expenseId = 40, added = false, lent = true)
 
-    // ---- Part B: money in marked as repaid (design/spec/v0.4.0 B 31 to B 46). Rahul's ₹2,000 arrives on 16 Nov. ----
+    // ---- Part B: money in marked as repaid (design/spec/README.md, "0.4.0 merged": B 31 to B 46). Rahul's ₹2,000
+    // arrives on 16 Nov. ----
 
     private val nov12 = LocalDate.of(2026, 11, 12)
     private val nov14 = LocalDate.of(2026, 11, 14)

@@ -39,8 +39,8 @@ val WhatsNew033: WhatsNew = WhatsNew(
 )
 
 /**
- * 0.4.0's notes (versionCode 7), as design/spec/v0.4.0 C 79 draws them: Lent to a friend, Paid back, Who still owes
- * you.
+ * 0.4.0's notes (versionCode 7), as design/spec/screens/02-everyday 162 draws them: Lent to a friend, Paid back, Who
+ * still owes you.
  */
 val WhatsNew040: WhatsNew = WhatsNew(
     versionCode = 7,

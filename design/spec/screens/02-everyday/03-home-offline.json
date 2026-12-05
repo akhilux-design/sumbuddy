@@ -3,7 +3,7 @@
   "group": "Group/02 Everyday",
   "index": 3,
   "darkId": "100:4861",
-  "lightId": "914:69758",
+  "lightId": "1098:87565",
   "tree": {
     "t": "FRAME",
     "n": "Home (offline)",
@@ -416,7 +416,7 @@
             "x": 16,
             "y": 321,
             "w": 328,
-            "h": 190,
+            "h": 251,
             "lay": "col",
             "gap": 0,
             "pad": [
@@ -439,7 +439,7 @@
                 "x": 0,
                 "y": 0,
                 "w": 328,
-                "h": 185,
+                "h": 246,
                 "lay": "col",
                 "gap": 12,
                 "pad": [
@@ -748,6 +748,43 @@
                         ]
                       }
                     ]
+                  },
+                  {
+                    "t": "INSTANCE",
+                    "n": "Lent to a friend",
+                    "x": 18,
+                    "y": 179,
+                    "w": 292,
+                    "h": 49,
+                    "lay": "col",
+                    "gap": 0,
+                    "pad": [
+                      0,
+                      0,
+                      5,
+                      0
+                    ],
+                    "main": "MIN",
+                    "cross": "MIN",
+                    "size": [
+                      "FILL",
+                      "HUG"
+                    ],
+                    "comp": "Button",
+                    "variant": "Style=Ghost, Size=Medium, State=Default",
+                    "props": {
+                      "Label": "Lent to a friend"
+                    },
+                    "texts": [
+                      {
+                        "n": "Label",
+                        "text": "Lent to a friend",
+                        "style": "Button",
+                        "fill": [
+                          "color/text/brand"
+                        ]
+                      }
+                    ]
                   }
                 ]
               }
@@ -757,7 +794,7 @@
             "t": "FRAME",
             "n": "Split totals",
             "x": 16,
-            "y": 523,
+            "y": 584,
             "w": 328,
             "h": 70,
             "lay": "row",
@@ -887,7 +924,7 @@
             "t": "FRAME",
             "n": "Latest header",
             "x": 16,
-            "y": 605,
+            "y": 666,
             "w": 328,
             "h": 49,
             "lay": "row",
@@ -966,7 +1003,7 @@
             "t": "INSTANCE",
             "n": "Expense Row",
             "x": 16,
-            "y": 666,
+            "y": 727,
             "w": 328,
             "h": 68,
             "lay": "row",

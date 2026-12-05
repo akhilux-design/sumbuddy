@@ -16,7 +16,7 @@ enum class LentFilter {
     All,
 }
 
-/** What the Lent screen (design/spec/v0.4.0 C 54 to C 59, C 80) shows. */
+/** What the Lent screen (design/spec/screens/03-getting-paid-back 33, 35 to 37, 39 to 41) shows. */
 @Immutable
 sealed interface LentUiState {
     /** The loans are being read (C 59): a placeholder card, two tiles and three rows. */

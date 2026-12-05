@@ -340,10 +340,11 @@ How releases carry it: `docs/releasing.md`, "In-app updates".
 
 ## Lent to friends (decided 2026-12-05, 0.4.0)
 
-The owner asked for it on 2026-12-05: mark a detected payment as lent to a friend, mark money that comes back as
-repaid, and a separate section of every loan and person, repaid or not. Design: `design/spec/v0.4.0` (A 00 to A 22
-marking a payment as lent, B 30 to B 46 money in marked as repaid, C 50 to C 80 the Lent section and loans by hand;
-its `README.md` lists every screen and `flow.md` how they connect). Code: `lend/` (data) and `ui/screens/lend/`.
+The owner asked for it on 2026-12-05: mark a detected payment as lent to a friend, mark money that comes back as repaid,
+and a separate section of every loan and person, repaid or not. Design: `design/spec/screens` (02-everyday 244 to 277
+and 03-getting-paid-back 33 to 95, with the screens 0.4.0 changed; `design/spec/README.md`, "0.4.0 merged", lists them
+and maps the design numbers A 00 to A 22, B 30 to B 46 and C 50 to C 80, and lanes 02D, 05B, 05C and 05D of
+`design/spec/flow.md` show how they connect). Code: `lend/` (data) and `ui/screens/lend/`.
 
 Words: a **loan** is one amount lent to one person; a **repayment** is money that came back for one loan; a **lent
 payment** is a bank debit the person marked as lent.
@@ -386,7 +387,7 @@ payment** is a bank debit the person marked as lent.
 - **Editing a loan:** from a payment only the friend and note change; by hand also the amount (never below what is
   back) and the day. Moving a loan moves its repayments; a person with no loan left is forgotten.
 - **Not in 0.4.0:** money the person borrowed, due dates and automatic reminders, loans on another phone or a backup,
-  interest, lending part of a payment, and the other suggestions in the last lane of `design/spec/v0.4.0/flow.md`.
+- terest, lending part of a payment, and the other suggestions in the last lane of 0.4.0 in `design/spec/flow.md` (05D).
 
 ## Distribution and privacy (2026-11-20)
 

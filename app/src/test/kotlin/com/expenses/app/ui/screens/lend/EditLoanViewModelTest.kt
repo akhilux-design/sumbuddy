@@ -26,8 +26,9 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * Edit loan (design/spec/v0.4.0 C 76 to C 78; spec b4, b8) on the design's sample: what is read-only for a loan from a
- * payment, an amount below what is back, moving a loan to another person, and "Delete loan" with both its questions.
+ * Edit loan (design/spec/screens/03-getting-paid-back 71, 74, 76; spec b4, b8) on the design's sample: what is
+ * read-only for a loan from a payment, an amount below what is back, moving a loan to another person, and "Delete loan"
+ * with both its questions.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)

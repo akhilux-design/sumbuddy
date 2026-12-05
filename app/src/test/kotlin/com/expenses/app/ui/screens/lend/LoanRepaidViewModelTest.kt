@@ -30,8 +30,8 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * Paid back (result) (design/spec/v0.4.0 B 39, B 40, B 44, B 45): what it says for a loan repaid in full, in part, over
- * two loans and with money left over, and Undo making the money in plain money in again.
+ * Paid back (result) (design/spec/screens/03-getting-paid-back 91, 92, 94, 95): what it says for a loan repaid in full,
+ * in part, over two loans and with money left over, and Undo making the money in plain money in again.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)

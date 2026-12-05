@@ -26,8 +26,8 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * Month view and lending (design/spec/v0.4.0 A 18): the month's lent payments make one "Lent" line under "Not counted
- * in spending" and are listed in their days, and the month's total does not move.
+ * Month view and lending (design/spec/screens/02-everyday 275): the month's lent payments make one "Lent" line under
+ * "Not counted in spending" and are listed in their days, and the month's total does not move.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)

@@ -170,7 +170,7 @@ private fun LazyListScope.notCountedRows(rows: List<MonthCategory>, lent: MonthL
     items(rows, key = { "not-counted-${it.category}" }) { row ->
         AnimatedItem { NotCountedRow(row) }
     }
-    // Payments marked as lent (design/spec/v0.4.0 A 18): one line after the card bills.
+    // Payments marked as lent (design/spec/screens/02-everyday 275): one line after the card bills.
     if (lent != null) item(key = "not-counted-lent") { AnimatedItem { LentRow(lent) } }
     item(key = "not-counted-note") {
         AnimatedItem {
@@ -203,7 +203,10 @@ private fun NotCountedRow(row: MonthCategory) {
     )
 }
 
-/** The month's payments marked as lent: "Lent · 2 payments · ₹7,500 · Not counted" (design/spec/v0.4.0 A 18). */
+/**
+ * The month's payments marked as lent: "Lent · 2 payments · ₹7,500 · Not counted" (design/spec/screens/02-everyday
+ * 275).
+ */
 @Composable
 private fun LentRow(lent: MonthLent) {
     ExpenseRow(

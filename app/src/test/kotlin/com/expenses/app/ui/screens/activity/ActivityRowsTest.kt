@@ -21,9 +21,9 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * A payment marked as lent as a row (design/spec/v0.4.0 A 16): the cash icon, its whole amount, "Lent to Priya · UPI"
- * and "Not spending" under the amount, whatever its category or split label. Money in that paid a loan back: "Rahul paid
- * you back · UPI", "+₹2,000", "Not spending".
+ * A payment marked as lent as a row (design/spec/screens/02-everyday 274): the cash icon, its whole amount, "Lent to
+ * Priya · UPI" and "Not spending" under the amount, whatever its category or split label. Money in that paid a loan
+ * back: "Rahul paid you back · UPI", "+₹2,000", "Not spending".
  */
 @RunWith(RobolectricTestRunner::class)
 class ActivityRowsTest {

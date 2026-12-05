@@ -49,7 +49,7 @@ enum class BalanceRowDirection {
  * @param onClick called when the row is tapped. Leave null for a row that cannot be tapped.
  * @param photo the person's own profile picture ([LocalSelfPhoto]) for their own row, or null for the initial.
  * @param nameMaxLines how many lines the name may take before it ends in "..."; no limit by default (Lent's rows: two,
- * design/spec/v0.4.0 C 80).
+ * design/spec/screens/03-getting-paid-back 41).
  * @param description what screen readers say for the whole row in place of its texts, or null to read them as shown
  * (Lent's rows: "Rahul, still owes you ₹4,500, 2 loans, ₹2,000 back").
  */

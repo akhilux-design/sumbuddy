@@ -27,7 +27,10 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
-/** A person's page (design/spec/v0.4.0 C 60, C 61): the card, the loans newest first, and Remind only while something is out. */
+/**
+ * A person's page (design/spec/screens/03-getting-paid-back 42, 45): the card, the loans newest first, and Remind only
+ * while something is out.
+ */
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 class LentPersonViewModelTest {

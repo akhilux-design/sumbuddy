@@ -18,11 +18,11 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 
 /**
- * The Lent screen (design/spec/v0.4.0 C 54 to C 59): what is still to come back, what was lent in all and what came
- * back, and everyone lent to under the chips Open, Repaid and All (spec b2, D10's order: people who still owe first,
- * most first; then those who paid everything back, latest repaid first). Nobody lent to at all is [LentUiState.Empty]
- * (C 58): a person stays only while they have a loan. The chosen chip is kept in [savedState], so it survives a
- * rotation and the app being stopped.
+ * The Lent screen (design/spec/screens/03-getting-paid-back 33, 35 to 37, 39, 40): what is still to come back, what was
+ * lent in all and what came back, and everyone lent to under the chips Open, Repaid and All (spec b2, D10's order:
+ * people who still owe first, most first; then those who paid everything back, latest repaid first). Nobody lent to at
+ * all is [LentUiState.Empty] (C 58): a person stays only while they have a loan. The chosen chip is kept in
+ * [savedState], so it survives a rotation and the app being stopped.
  *
  * @param loans everything lent.
  * @param clock for today, so the rows' days carry a year only when it is not this one.

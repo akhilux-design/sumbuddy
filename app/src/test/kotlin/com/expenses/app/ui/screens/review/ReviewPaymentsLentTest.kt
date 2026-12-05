@@ -34,8 +34,8 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * "Lent" on Review payments (design/spec/v0.4.0 A 02, A 19; spec b3 5): a lent card counts as decided, All sorted says
- * "Lent 1", and Undo takes the loan back without asking so the payment waits again.
+ * "Lent" on Review payments (design/spec/screens/02-everyday 34, 252; spec b3 5): a lent card counts as decided, All
+ * sorted says "Lent 1", and Undo takes the loan back without asking so the payment waits again.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)

@@ -2,8 +2,8 @@
   "name": "Home (several waiting)",
   "group": "Group/02 Everyday",
   "index": 33,
-  "darkId": "153:9913",
-  "lightId": "914:69898",
+  "darkId": "1089:78657",
+  "lightId": "1098:87607",
   "tree": {
     "t": "FRAME",
     "n": "Home (several waiting)",
@@ -331,7 +331,7 @@
             "x": 16,
             "y": 221,
             "w": 328,
-            "h": 264,
+            "h": 301,
             "lay": "col",
             "gap": 0,
             "pad": [
@@ -354,7 +354,7 @@
                 "x": 0,
                 "y": 0,
                 "w": 328,
-                "h": 259,
+                "h": 296,
                 "lay": "col",
                 "gap": 12,
                 "pad": [
@@ -473,7 +473,7 @@
                     "x": 18,
                     "y": 54,
                     "w": 292,
-                    "h": 52,
+                    "h": 28,
                     "lay": "col",
                     "gap": 4,
                     "pad": [
@@ -505,25 +505,8 @@
                         "fill": [
                           "color/text/primary"
                         ],
-                        "text": "₹450 at Swiggy",
+                        "text": "₹2,500 to Priya Nair",
                         "style": "Heading/L"
-                      },
-                      {
-                        "t": "TEXT",
-                        "n": "Last time you split Swiggy with Flat 302.",
-                        "x": 0,
-                        "y": 32,
-                        "w": 292,
-                        "h": 20,
-                        "size": [
-                          "FILL",
-                          "HUG"
-                        ],
-                        "fill": [
-                          "color/text/secondary"
-                        ],
-                        "text": "Last time you split Swiggy with Flat 302.",
-                        "style": "Body/M"
                       }
                     ]
                   },
@@ -531,7 +514,7 @@
                     "t": "FRAME",
                     "n": "Actions",
                     "x": 18,
-                    "y": 118,
+                    "y": 94,
                     "w": 292,
                     "h": 49,
                     "lay": "row",
@@ -665,10 +648,47 @@
                     ]
                   },
                   {
+                    "t": "INSTANCE",
+                    "n": "Lent to a friend",
+                    "x": 18,
+                    "y": 155,
+                    "w": 292,
+                    "h": 49,
+                    "lay": "col",
+                    "gap": 0,
+                    "pad": [
+                      0,
+                      0,
+                      5,
+                      0
+                    ],
+                    "main": "MIN",
+                    "cross": "MIN",
+                    "size": [
+                      "FILL",
+                      "HUG"
+                    ],
+                    "comp": "Button",
+                    "variant": "Style=Ghost, Size=Medium, State=Default",
+                    "props": {
+                      "Label": "Lent to a friend"
+                    },
+                    "texts": [
+                      {
+                        "n": "Label",
+                        "text": "Lent to a friend",
+                        "style": "Button",
+                        "fill": [
+                          "color/text/brand"
+                        ]
+                      }
+                    ]
+                  },
+                  {
                     "t": "RECTANGLE",
                     "n": "Divider",
                     "x": 18,
-                    "y": 179,
+                    "y": 216,
                     "w": 292,
                     "h": 1,
                     "size": [
@@ -683,7 +703,7 @@
                     "t": "INSTANCE",
                     "n": "Review all",
                     "x": 18,
-                    "y": 192,
+                    "y": 229,
                     "w": 292,
                     "h": 49,
                     "lay": "col",
@@ -724,7 +744,7 @@
             "t": "FRAME",
             "n": "Split totals",
             "x": 16,
-            "y": 497,
+            "y": 534,
             "w": 328,
             "h": 70,
             "lay": "row",
@@ -854,7 +874,7 @@
             "t": "FRAME",
             "n": "Latest header",
             "x": 16,
-            "y": 579,
+            "y": 616,
             "w": 328,
             "h": 49,
             "lay": "row",
@@ -933,7 +953,7 @@
             "t": "INSTANCE",
             "n": "Expense Row",
             "x": 16,
-            "y": 640,
+            "y": 677,
             "w": 328,
             "h": 68,
             "lay": "row",

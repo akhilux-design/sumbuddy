@@ -34,8 +34,9 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * Lent to a friend (design/spec/v0.4.0 A 06 to A 12; spec b3, b9) on the database: who is listed and in what order, who
- * is chosen first, typing, nobody chosen, and a payment that cannot be lent (any more). Today is 16 Nov 2026.
+ * Lent to a friend (design/spec/screens/02-everyday 254, 256 to 260; spec b3, b9) on the database: who is listed and in
+ * what order, who is chosen first, typing, nobody chosen, and a payment that cannot be lent (any more). Today is 16 Nov
+ * 2026.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)

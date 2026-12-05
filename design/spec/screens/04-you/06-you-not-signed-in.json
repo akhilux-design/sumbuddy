@@ -3,7 +3,7 @@
   "group": "Group/04 You",
   "index": 6,
   "darkId": "907:107220",
-  "lightId": "914:61742",
+  "lightId": "1098:98172",
   "tree": {
     "t": "FRAME",
     "n": "You (not signed in)",
@@ -917,7 +917,7 @@
             "x": 16,
             "y": 772,
             "w": 328,
-            "h": 180,
+            "h": 236,
             "lay": "col",
             "gap": 12,
             "pad": [
@@ -941,9 +941,66 @@
             "c": [
               {
                 "t": "INSTANCE",
-                "n": "Categories row",
+                "n": "Lent row",
                 "x": 12,
                 "y": 12,
+                "w": 304,
+                "h": 44,
+                "lay": "row",
+                "gap": 12,
+                "pad": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "main": "MIN",
+                "cross": "CENTER",
+                "gapVar": "space/12",
+                "size": [
+                  "FILL",
+                  "HUG"
+                ],
+                "comp": "Info Row",
+                "variant": "State=Default",
+                "props": {
+                  "Icon": "Icon/cash / Style=3D",
+                  "Subtitle": "Money you lent, and who paid it back",
+                  "Title": "Lent to friends"
+                },
+                "texts": [
+                  {
+                    "n": "Title",
+                    "text": "Lent to friends",
+                    "style": "Title",
+                    "fill": [
+                      "color/text/primary"
+                    ]
+                  },
+                  {
+                    "n": "Subtitle",
+                    "text": "Money you lent, and who paid it back",
+                    "style": "Body/M",
+                    "fill": [
+                      "color/text/secondary"
+                    ]
+                  }
+                ],
+                "nested": [
+                  {
+                    "n": "Icon",
+                    "w": 30,
+                    "h": 30,
+                    "comp": "Icon/cash",
+                    "variant": "Style=3D"
+                  }
+                ]
+              },
+              {
+                "t": "INSTANCE",
+                "n": "Categories row",
+                "x": 12,
+                "y": 68,
                 "w": 304,
                 "h": 44,
                 "lay": "row",
@@ -1000,7 +1057,7 @@
                 "t": "INSTANCE",
                 "n": "Info Row",
                 "x": 12,
-                "y": 68,
+                "y": 124,
                 "w": 304,
                 "h": 44,
                 "lay": "row",
@@ -1057,7 +1114,7 @@
                 "t": "INSTANCE",
                 "n": "App version row",
                 "x": 12,
-                "y": 124,
+                "y": 180,
                 "w": 304,
                 "h": 44,
                 "lay": "row",
@@ -1079,7 +1136,7 @@
                 "variant": "State=Default",
                 "props": {
                   "Icon": "Icon/download / Style=3D",
-                  "Subtitle": "0.3.3 · Up to date",
+                  "Subtitle": "0.4.0 · Up to date",
                   "Title": "App version"
                 },
                 "texts": [
@@ -1093,7 +1150,7 @@
                   },
                   {
                     "n": "Subtitle",
-                    "text": "0.3.3 · Up to date",
+                    "text": "0.4.0 · Up to date",
                     "style": "Body/M",
                     "fill": [
                       "color/text/secondary"

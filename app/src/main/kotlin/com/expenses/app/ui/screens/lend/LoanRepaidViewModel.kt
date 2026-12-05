@@ -21,7 +21,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-/** What Paid back (result) (design/spec/v0.4.0 B 39, B 40, B 44, B 45) shows. */
+/** What Paid back (result) (design/spec/screens/03-getting-paid-back 91, 92, 94, 95) shows. */
 sealed interface LoanRepaidUiState {
     /** The repayment is being read. */
     data object Loading : LoanRepaidUiState

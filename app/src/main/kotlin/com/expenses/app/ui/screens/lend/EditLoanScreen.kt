@@ -14,11 +14,11 @@ import com.expenses.app.ui.screens.payment.PaymentLoading
 import com.expenses.app.ui.screens.payment.PaymentPage
 
 /**
- * Edit loan (design/spec/v0.4.0 C 76 to C 78), a modal. For a loan made from a payment (C 76): the amount read-only with
- * "12 Nov · HDFC Bank ••4521. The amount and date come from the payment.", "Who did you lend it to?" with the people
- * (no Name field) and the note. For a loan added by hand (C 77): every field of Add a loan, filled, and the caption that
- * a loan is not spending. The footer: "Save changes", then "Delete loan", which asks first: "Delete this loan?" (C 78),
- * or "Not lent after all?" (A 15) for a loan from a payment still on this phone.
+ * Edit loan (design/spec/screens/03-getting-paid-back 71, 74, 76), a modal. For a loan made from a payment (C 76): the
+ * amount read-only with "12 Nov · HDFC Bank ••4521. The amount and date come from the payment.", "Who did you lend it
+ * to?" with the people (no Name field) and the note. For a loan added by hand (C 77): every field of Add a loan,
+ * filled, and the caption that a loan is not spending. The footer: "Save changes", then "Delete loan", which asks
+ * first: "Delete this loan?" (C 78), or "Not lent after all?" (A 15) for a loan from a payment still on this phone.
  *
  * @param state what to show; [EditLoanUiState.Saved], [EditLoanUiState.Deleted] and [EditLoanUiState.Gone] keep the last
  * form drawn while the caller leaves.

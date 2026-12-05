@@ -48,13 +48,13 @@ import java.time.format.DateTimeFormatter
 private val LentOnDate: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMM yyyy")
 
 /**
- * A loan's page (design/spec/v0.4.0 C 62 to C 66): a push screen with "Loan" and "Edit" in the top bar. At the top,
- * centred: the friend's avatar, "Lent to Priya", the amount and the Loan Status pill. One card: what is still to come
- * back ("Nothing back yet", "₹2,000 of ₹5,000 is back"; once repaid "Paid back in full" / "On 1 Nov"), the day it was
- * lent, the note, and the payment it came from, which opens its Expense detail ("Added by hand" / "No payment behind
- * it", or "Payment no longer on this phone", neither of which opens anything). PAID BACK lists the repayments, each with
- * "Remove", or "Nothing back yet.". While something is still out the footer has "Mark as repaid", then "Add a
- * repayment" and "Remind" side by side; a repaid loan has no footer.
+ * A loan's page (design/spec/screens/03-getting-paid-back 47, 48, 50 to 52): a push screen with "Loan" and "Edit" in
+ * the top bar. At the top, centred: the friend's avatar, "Lent to Priya", the amount and the Loan Status pill. One
+ * card: what is still to come back ("Nothing back yet", "₹2,000 of ₹5,000 is back"; once repaid "Paid back in full" /
+ * "On 1 Nov"), the day it was lent, the note, and the payment it came from, which opens its Expense detail ("Added by
+ * hand" / "No payment behind it", or "Payment no longer on this phone", neither of which opens anything). PAID BACK
+ * lists the repayments, each with "Remove", or "Nothing back yet.". While something is still out the footer has "Mark
+ * as repaid", then "Add a repayment" and "Remind" side by side; a repaid loan has no footer.
  *
  * Over the page (part D): the questions "Mark as repaid?" (C 67) and "Remove this repayment?" (C 70), and the sheets
  * "Add a repayment" (C 68, C 69, with the phone's date picker) and "Remind Rahul" (C 71). While a sheet is open, Back

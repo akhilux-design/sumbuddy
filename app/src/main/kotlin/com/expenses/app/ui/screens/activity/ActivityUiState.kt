@@ -237,9 +237,9 @@ sealed interface ActivityItemDetail {
     data class Ignored(val category: Category, val paidWith: PaidWithLabel) : ActivityItemDetail
 
     /**
-     * A payment the person marked as lent to a friend (design/spec/v0.4.0 A 16): listed with the cash icon, "Lent to
-     * Priya · UPI" and "Not spending" under the amount, never counted. Listed under All and Me, never under Family,
-     * Splits or Ignored.
+     * A payment the person marked as lent to a friend (design/spec/screens/02-everyday 274): listed with the cash icon,
+     * "Lent to Priya · UPI" and "Not spending" under the amount, never counted. Listed under All and Me, never under
+     * Family, Splits or Ignored.
      *
      * @param friend the friend's short name, or null while it is not read yet ("Lent to a friend").
      * @param paidWith how it was paid.
@@ -247,8 +247,8 @@ sealed interface ActivityItemDetail {
     data class Lent(val friend: String?, val paidWith: PaidWithLabel) : ActivityItemDetail
 
     /**
-     * Money in the person marked as a friend paying back a loan (design/spec/v0.4.0 A 16, B 42): listed as money in
-     * with the cash icon, "Rahul paid you back · UPI", "+₹2,000" and "Not spending" under it, never counted.
+     * Money in the person marked as a friend paying back a loan (design/spec/screens/02-everyday 270, 274): listed as
+     * money in with the cash icon, "Rahul paid you back · UPI", "+₹2,000" and "Not spending" under it, never counted.
      *
      * @param friend the friend's short name.
      * @param paidWith how it came in.

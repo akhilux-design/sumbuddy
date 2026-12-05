@@ -40,12 +40,12 @@ import com.expenses.app.ui.theme.Space
 import java.time.LocalDate
 
 /**
- * "Add a repayment" (design/spec/v0.4.0 C 68, C 69), a bottom sheet over the loan's page: "Rahul · ₹3,000 still to come
- * back" under the title; the Amount field, filled with what is still out (₹ drawn before it), and under it, when "Add
- * repayment" refused it, the alert icon and what is wrong; the date row ("Today, 16 Nov" / "Tap to change the date"),
- * which opens the phone's date picker (no day after today); "Add repayment" and "Cancel". The sheet opens without the
- * keyboard: what is still out is usually the answer, and a tap on the field puts the cursor where the person wants it
- * (focused at once, the cursor would sit before "₹3,000").
+ * "Add a repayment" (design/spec/screens/03-getting-paid-back 55, 58), a bottom sheet over the loan's page: "Rahul ·
+ * ₹3,000 still to come back" under the title; the Amount field, filled with what is still out (₹ drawn before it), and
+ * under it, when "Add repayment" refused it, the alert icon and what is wrong; the date row ("Today, 16 Nov" / "Tap to
+ * change the date"), which opens the phone's date picker (no day after today); "Add repayment" and "Cancel". The sheet
+ * opens without the keyboard: what is still out is usually the answer, and a tap on the field puts the cursor where the
+ * person wants it (focused at once, the cursor would sit before "₹3,000").
  */
 @Composable
 internal fun AddRepaymentSheet(
@@ -111,9 +111,9 @@ internal fun AddRepaymentSheet(
 }
 
 /**
- * "Remind Rahul" (design/spec/v0.4.0 C 71, C 72), a bottom sheet over the loan's or the person's page: the message in a
- * card (Body/M, 12/16 padding, radius 16), the caption that the person picks the app and nothing goes through the app,
- * "Share reminder" (Android's share sheet, by the caller) and "Cancel".
+ * "Remind Rahul" (design/spec/screens/03-getting-paid-back 62, 63), a bottom sheet over the loan's or the person's
+ * page: the message in a card (Body/M, 12/16 padding, radius 16), the caption that the person picks the app and nothing
+ * goes through the app, "Share reminder" (Android's share sheet, by the caller) and "Cancel".
  */
 @Composable
 internal fun RemindSheet(reminder: LendReminder, onShare: (String) -> Unit, onDismiss: () -> Unit, overlay: OverlayScope) {

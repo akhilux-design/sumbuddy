@@ -2,8 +2,8 @@
   "name": "Expense detail",
   "group": "Group/02 Everyday",
   "index": 8,
-  "darkId": "95:3360",
-  "lightId": "98:4768",
+  "darkId": "1089:78791",
+  "lightId": "1098:88663",
   "tree": {
     "t": "FRAME",
     "n": "Expense detail",
@@ -221,9 +221,9 @@
               {
                 "t": "TEXT",
                 "n": "₹450",
-                "x": 125,
+                "x": 112,
                 "y": 32,
-                "w": 78,
+                "w": 104,
                 "h": 36,
                 "size": [
                   "HUG",
@@ -232,15 +232,15 @@
                 "fill": [
                   "color/text/primary"
                 ],
-                "text": "₹450",
+                "text": "₹2,500",
                 "style": "Amount/L"
               },
               {
                 "t": "TEXT",
                 "n": "Today 9:12 · HDFC card ••4521",
-                "x": 68,
+                "x": 67,
                 "y": 72,
-                "w": 193,
+                "w": 195,
                 "h": 18,
                 "size": [
                   "HUG",
@@ -249,7 +249,7 @@
                 "fill": [
                   "color/text/secondary"
                 ],
-                "text": "Today 9:12 · HDFC card ••4521",
+                "text": "Today 9:12 · HDFC Bank ••4521",
                 "style": "Caption"
               }
             ]
@@ -306,14 +306,14 @@
                 "comp": "Info Row",
                 "variant": "State=Default",
                 "props": {
-                  "Icon": "Icon/food / Style=3D",
+                  "Icon": "Icon/box / Style=3D",
                   "Subtitle": "Paid to",
-                  "Title": "Swiggy"
+                  "Title": "Priya Nair"
                 },
                 "texts": [
                   {
                     "n": "Title",
-                    "text": "Swiggy",
+                    "text": "Priya Nair",
                     "style": "Title",
                     "fill": [
                       "color/text/primary"
@@ -333,7 +333,7 @@
                     "n": "Icon",
                     "w": 30,
                     "h": 30,
-                    "comp": "Icon/food",
+                    "comp": "Icon/box",
                     "variant": "Style=3D"
                   }
                 ]
@@ -363,14 +363,14 @@
                 "comp": "Info Row",
                 "variant": "State=Default",
                 "props": {
-                  "Icon": "Icon/food / Style=3D",
+                  "Icon": "Icon/box / Style=3D",
                   "Subtitle": "Category",
-                  "Title": "Food"
+                  "Title": "Other"
                 },
                 "texts": [
                   {
                     "n": "Title",
-                    "text": "Food",
+                    "text": "Other",
                     "style": "Title",
                     "fill": [
                       "color/text/primary"
@@ -390,7 +390,7 @@
                     "n": "Icon",
                     "w": 30,
                     "h": 30,
-                    "comp": "Icon/food",
+                    "comp": "Icon/box",
                     "variant": "Style=3D"
                   }
                 ]
@@ -479,12 +479,12 @@
                 "props": {
                   "Icon": "Icon/edit / Style=3D",
                   "Subtitle": "Note",
-                  "Title": "Friday dinner"
+                  "Title": "No note"
                 },
                 "texts": [
                   {
                     "n": "Title",
-                    "text": "Friday dinner",
+                    "text": "No note",
                     "style": "Title",
                     "fill": [
                       "color/text/primary"
@@ -535,7 +535,7 @@
             "x": 16,
             "y": 390,
             "w": 328,
-            "h": 64,
+            "h": 84,
             "lay": "col",
             "gap": 0,
             "pad": [
@@ -562,7 +562,7 @@
                 "x": 16,
                 "y": 12,
                 "w": 296,
-                "h": 40,
+                "h": 60,
                 "size": [
                   "FILL",
                   "HUG"
@@ -570,7 +570,7 @@
                 "fill": [
                   "color/text/primary"
                 ],
-                "text": "\"Rs 450.00 spent on HDFC card XX4521 at SWIGGY on 16-11-26\"",
+                "text": "\"Rs 2,500.00 debited from A/c XX4521 to VPA priyanair@okaxis on 16-11-26. UPI Ref 632011458821\"",
                 "style": "Body/M"
               }
             ]
@@ -579,7 +579,7 @@
             "t": "TEXT",
             "n": "Privacy note",
             "x": 16,
-            "y": 466,
+            "y": 486,
             "w": 269,
             "h": 18,
             "size": [
@@ -658,38 +658,140 @@
             ]
           },
           {
-            "t": "INSTANCE",
-            "n": "Button",
+            "t": "FRAME",
+            "n": "More actions",
             "x": 16,
             "y": 85,
             "w": 328,
             "h": 49,
-            "lay": "col",
+            "lay": "row",
             "gap": 0,
             "pad": [
               0,
               0,
-              5,
+              0,
               0
             ],
             "main": "MIN",
-            "cross": "MIN",
+            "cross": "CENTER",
             "size": [
               "FILL",
               "HUG"
             ],
-            "comp": "Button",
-            "variant": "Style=Ghost, Size=Medium, State=Default",
-            "props": {
-              "Label": "Delete expense"
-            },
-            "texts": [
+            "clip": true,
+            "c": [
               {
-                "n": "Label",
-                "text": "Delete expense",
-                "style": "Button",
-                "fill": [
-                  "color/text/brand"
+                "t": "INSTANCE",
+                "n": "Lent to a friend",
+                "x": 0,
+                "y": 0,
+                "w": 163.5,
+                "h": 49,
+                "lay": "col",
+                "gap": 0,
+                "pad": [
+                  0,
+                  0,
+                  5,
+                  0
+                ],
+                "main": "MIN",
+                "cross": "MIN",
+                "size": [
+                  "FILL",
+                  "HUG"
+                ],
+                "comp": "Button",
+                "variant": "Style=Ghost, Size=Medium, State=Default",
+                "props": {
+                  "Label": "Lent to a friend"
+                },
+                "texts": [
+                  {
+                    "n": "Label",
+                    "text": "Lent to a friend",
+                    "style": "Button",
+                    "fill": [
+                      "color/text/brand"
+                    ]
+                  }
+                ]
+              },
+              {
+                "t": "FRAME",
+                "n": "Divider",
+                "x": 164,
+                "y": 3,
+                "w": 1,
+                "h": 44,
+                "lay": "col",
+                "gap": 0,
+                "pad": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "main": "CENTER",
+                "cross": "CENTER",
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "clip": true,
+                "c": [
+                  {
+                    "t": "RECTANGLE",
+                    "n": "Divider line",
+                    "x": 0,
+                    "y": 12,
+                    "w": 1,
+                    "h": 20,
+                    "size": [
+                      "FIXED",
+                      "FIXED"
+                    ],
+                    "fill": [
+                      "color/border/subtle"
+                    ]
+                  }
+                ]
+              },
+              {
+                "t": "INSTANCE",
+                "n": "Button",
+                "x": 165,
+                "y": 0,
+                "w": 163.5,
+                "h": 49,
+                "lay": "col",
+                "gap": 0,
+                "pad": [
+                  0,
+                  0,
+                  5,
+                  0
+                ],
+                "main": "MIN",
+                "cross": "MIN",
+                "size": [
+                  "FILL",
+                  "HUG"
+                ],
+                "comp": "Button",
+                "variant": "Style=Ghost, Size=Medium, State=Default",
+                "props": {
+                  "Label": "Delete expense"
+                },
+                "texts": [
+                  {
+                    "n": "Label",
+                    "text": "Delete expense",
+                    "style": "Button",
+                    "fill": [
+                      "color/text/brand"
+                    ]
+                  }
                 ]
               }
             ]

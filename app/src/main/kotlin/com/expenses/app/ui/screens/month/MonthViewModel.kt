@@ -41,7 +41,7 @@ import kotlinx.coroutines.flow.stateIn
  * chosen: Previous reaches its month even when nothing was added in it.
  * @param lendLabels what lending says about each payment (`LendRepository.observePaymentLabels`): the month's payments
  * marked as lent are listed in its days ("Lent to Priya · UPI") and summed on the "Lent" line under "Not counted in
- * spending" (design/spec/v0.4.0 A 18); they never count.
+ * spending" (design/spec/screens/02-everyday 275); they never count.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class MonthViewModel(

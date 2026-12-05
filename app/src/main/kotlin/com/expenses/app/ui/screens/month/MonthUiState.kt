@@ -22,7 +22,7 @@ import java.time.YearMonth
  * @param notCounted the payments that are not spending (Card bill), per category, largest first; listed under "Not
  * counted in spending" with no percent (v0.3.3 31). Empty when there are none.
  * @param lent the month's payments marked as lent, as one line "Lent · 2 payments · ₹7,500 · Not counted" under "Not
- * counted in spending" (design/spec/v0.4.0 A 18); null when there are none.
+ * counted in spending" (design/spec/screens/02-everyday 275); null when there are none.
  */
 @Immutable
 data class MonthUiState(
@@ -63,7 +63,7 @@ data class MonthCategory(
 )
 
 /**
- * The month's payments marked as lent (design/spec/v0.4.0 A 18): never counted, listed on one line.
+ * The month's payments marked as lent (design/spec/screens/02-everyday 275): never counted, listed on one line.
  *
  * @param count how many.
  * @param totalMinor what they add up to, in paise.

@@ -34,8 +34,9 @@ import com.expenses.app.ui.screens.you.YouScreen
 import com.expenses.app.ui.shell.MainScaffold
 
 /**
- * Money lent to friends, parts A to D (design/spec/v0.4.0/README.md): one entry per drawn state, named after its design
- * number, "lend-a00-home-payment-waiting" to "lend-a22-split-it-lent-payment", "lend-b31-money-received-a-loan-part"
+ * Money lent to friends, parts A to D (design/spec/README.md, "0.4.0 merged", maps the numbers to screens): one entry
+ * per drawn state, named after its design number, "lend-a00-home-payment-waiting" to "lend-a22-split-it-lent-payment",
+ * "lend-b31-money-received-a-loan-part"
  * to "lend-b46-expense-detail-money-in-repays-two-loans" and "lend-c50-home-lent-card" to
  * "lend-c80-lent-long-names-large-amounts" (C 53 is "lend-c53-you-more-lent-to-friends" scrolled to its end; C 74, C 76
  * and C 77 are drawn scrolled to their ends). Part D's states not drawn: "lend-c69-loan-add-a-repayment-blank",

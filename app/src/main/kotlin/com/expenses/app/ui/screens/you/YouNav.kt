@@ -117,7 +117,7 @@ fun NavGraphBuilder.youDestinations(navController: NavController) {
  * @param onSignIn opens Sign in.
  * @param onOpenImport opens Import from Splitwise, which asks to sign in first when needed.
  * @param onOpenCategories opens Categories.
- * @param onOpenLent opens the Lent screen (design/spec/v0.4.0 C 53).
+ * @param onOpenLent opens the Lent screen (design/spec/screens/04-you 24).
  * @param onOpenAppUpdate opens App update.
  * @param onOpenFamily opens Family settings when there is a family (true), else Set up Family; both ask to sign in
  * first when needed ("Share a family month").

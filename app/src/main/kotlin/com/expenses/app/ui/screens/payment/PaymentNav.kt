@@ -293,8 +293,8 @@ private fun ExpenseDetailRoute(navController: NavController, entry: NavBackStack
                 is ExpenseDetailEvent.OpenCardBill -> once {
                     navController.navigate(CardBillView(event.billId)) { launchSingleTop = true }
                 }
-                // "Lent to Priya" on a lent payment (design/spec/v0.4.0 A 14) opens its loan, as does "Rahul paid you
-                // back" on money in that repaid one loan (B 42).
+                // "Lent to Priya" on a lent payment (design/spec/screens/02-everyday 263) opens its loan, as does
+                // "Rahul paid you back" on money in that repaid one loan (B 42).
                 is ExpenseDetailEvent.OpenLoan -> if (canOpenLoan) {
                     once { navController.navigate(LoanPage(event.loanId)) { launchSingleTop = true } }
                 }

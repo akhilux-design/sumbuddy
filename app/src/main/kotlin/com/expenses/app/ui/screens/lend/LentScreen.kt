@@ -41,12 +41,12 @@ import java.time.LocalDate
 private const val NameLines = 2
 
 /**
- * The Lent screen (design/spec/v0.4.0 C 54 to C 59, C 80): a push screen with the top bar "Lent" and its action "Add";
- * the Balance Card STILL TO COME BACK (Positive, or Neutral with ₹0 when everyone has paid back), the tiles LENT IN ALL
- * and GOT BACK, the chips Open, Repaid and All, the people under PEOPLE (All: STILL OWE YOU · 2 and PAID YOU BACK · 1),
- * and the caption that the list is kept on this phone only. A chip with nobody shows the empty block of
- * `02-everyday/79`; nothing lent at all shows only the empty card with "Add a loan" (C 58); loading shows placeholders
- * (C 59). A person's name wraps to two lines at most; the amount never wraps (C 80).
+ * The Lent screen (design/spec/screens/03-getting-paid-back 33, 35 to 37, 39 to 41): a push screen with the top bar
+ * "Lent" and its action "Add"; the Balance Card STILL TO COME BACK (Positive, or Neutral with ₹0 when everyone has paid
+ * back), the tiles LENT IN ALL and GOT BACK, the chips Open, Repaid and All, the people under PEOPLE (All: STILL OWE
+ * YOU · 2 and PAID YOU BACK · 1), and the caption that the list is kept on this phone only. A chip with nobody shows
+ * the empty block of `02-everyday/79`; nothing lent at all shows only the empty card with "Add a loan" (C 58); loading
+ * shows placeholders (C 59). A person's name wraps to two lines at most; the amount never wraps (C 80).
  *
  * @param state what to show.
  * @param onEvent what the person did.

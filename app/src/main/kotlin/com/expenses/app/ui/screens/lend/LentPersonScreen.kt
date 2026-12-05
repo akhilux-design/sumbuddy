@@ -35,11 +35,11 @@ import com.expenses.app.ui.theme.Space
 import java.time.LocalDate
 
 /**
- * A person's page in Lent (design/spec/v0.4.0 C 60, C 61): a push screen with their whole name and "Add" in the top
- * bar; the card "RAHUL STILL OWES YOU" "₹4,500" "lent ₹6,500 · got back ₹2,000" (green), or once everything is back
- * "KIRAN HAS PAID YOU BACK" "₹3,000" "1 loan · nothing still out" (grey); LOANS, newest first, one Loan Row each, which
- * opens the loan; and "Remind Rahul" at the bottom while something is still out, which opens the reminder sheet (C 72).
- * While the sheet is open, Back closes it and screen readers see only the sheet.
+ * A person's page in Lent (design/spec/screens/03-getting-paid-back 42, 45): a push screen with their whole name and
+ * "Add" in the top bar; the card "RAHUL STILL OWES YOU" "₹4,500" "lent ₹6,500 · got back ₹2,000" (green), or once
+ * everything is back "KIRAN HAS PAID YOU BACK" "₹3,000" "1 loan · nothing still out" (grey); LOANS, newest first, one
+ * Loan Row each, which opens the loan; and "Remind Rahul" at the bottom while something is still out, which opens the
+ * reminder sheet (C 72). While the sheet is open, Back closes it and screen readers see only the sheet.
  *
  * @param state what to show.
  * @param onEvent what the person did.

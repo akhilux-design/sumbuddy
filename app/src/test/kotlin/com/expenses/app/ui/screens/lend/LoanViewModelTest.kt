@@ -30,8 +30,8 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * A loan's page (design/spec/v0.4.0 C 62 to C 66): each status, what came back, and the payment row in its three forms
- * (the payment, by hand, no longer on this phone).
+ * A loan's page (design/spec/screens/03-getting-paid-back 47, 48, 50 to 52): each status, what came back, and the
+ * payment row in its three forms (the payment, by hand, no longer on this phone).
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)

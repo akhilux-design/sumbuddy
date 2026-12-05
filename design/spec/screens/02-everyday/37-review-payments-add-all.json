@@ -3,7 +3,7 @@
   "group": "Group/02 Everyday",
   "index": 37,
   "darkId": "153:9668",
-  "lightId": "153:10182",
+  "lightId": "1098:88391",
   "tree": {
     "t": "FRAME",
     "n": "Review payments (Add all)",
@@ -489,7 +489,7 @@
             "n": "Ignore",
             "x": 16,
             "y": 16,
-            "w": 158,
+            "w": 101.3,
             "h": 57,
             "lay": "col",
             "gap": 0,
@@ -523,10 +523,47 @@
           },
           {
             "t": "INSTANCE",
-            "n": "Add",
-            "x": 186,
+            "n": "Lent",
+            "x": 129,
             "y": 16,
-            "w": 158,
+            "w": 101.3,
+            "h": 57,
+            "lay": "col",
+            "gap": 0,
+            "pad": [
+              0,
+              0,
+              5,
+              0
+            ],
+            "main": "MIN",
+            "cross": "MIN",
+            "size": [
+              "FILL",
+              "HUG"
+            ],
+            "comp": "Button",
+            "variant": "Style=Secondary, Size=Large, State=Default",
+            "props": {
+              "Label": "Lent"
+            },
+            "texts": [
+              {
+                "n": "Label",
+                "text": "Lent",
+                "style": "Button",
+                "fill": [
+                  "color/text/primary"
+                ]
+              }
+            ]
+          },
+          {
+            "t": "INSTANCE",
+            "n": "Add",
+            "x": 243,
+            "y": 16,
+            "w": 101.3,
             "h": 57,
             "lay": "col",
             "gap": 0,

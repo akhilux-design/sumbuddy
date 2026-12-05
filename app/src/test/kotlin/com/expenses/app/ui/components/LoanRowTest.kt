@@ -24,10 +24,10 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * Loan Row on a 360dp phone (design/spec/v0.4.0 C 60): its text, beside the icon, is 248dp wide (328 less padding 12 on
- * each side, the 44dp icon and a gap of 12). At the normal font size the amount and the status sit at the end, as drawn;
- * at a large font size the status goes under the text, so the note and the day keep their room. Text is measured with
- * the real fonts (native graphics).
+ * Loan Row on a 360dp phone (design/spec/screens/03-getting-paid-back 42): its text, beside the icon, is 248dp wide
+ * (328 less padding 12 on each side, the 44dp icon and a gap of 12). At the normal font size the amount and the status
+ * sit at the end, as drawn; at a large font size the status goes under the text, so the note and the day keep their
+ * room. Text is measured with the real fonts (native graphics).
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)

@@ -25,7 +25,10 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** The words and taps of part C (design/spec/v0.4.0 C 50 to C 66), on the samples the previews show, on a tall screen. */
+/**
+ * The words and taps of part C (design/spec/README.md, "0.4.0 merged": C 50 to C 66), on the samples the previews
+ * show, on a tall screen.
+ */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w360dp-h2400dp")
 class LentScreensTest {

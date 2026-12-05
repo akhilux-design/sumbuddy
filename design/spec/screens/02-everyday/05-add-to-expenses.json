@@ -2,8 +2,8 @@
   "name": "Add to expenses",
   "group": "Group/02 Everyday",
   "index": 5,
-  "darkId": "43:1084",
-  "lightId": "80:1632",
+  "darkId": "1089:78759",
+  "lightId": "1098:88546",
   "tree": {
     "t": "FRAME",
     "n": "Add to expenses",
@@ -222,9 +222,9 @@
               {
                 "t": "TEXT",
                 "n": "₹450",
-                "x": 125,
+                "x": 112,
                 "y": 32,
-                "w": 78,
+                "w": 104,
                 "h": 36,
                 "size": [
                   "HUG",
@@ -233,15 +233,15 @@
                 "fill": [
                   "color/text/primary"
                 ],
-                "text": "₹450",
+                "text": "₹2,500",
                 "style": "Amount/L"
               },
               {
                 "t": "TEXT",
                 "n": "Today 9:12 · HDFC card ••4521",
-                "x": 68,
+                "x": 67,
                 "y": 72,
-                "w": 193,
+                "w": 195,
                 "h": 18,
                 "size": [
                   "HUG",
@@ -250,7 +250,7 @@
                 "fill": [
                   "color/text/secondary"
                 ],
-                "text": "Today 9:12 · HDFC card ••4521",
+                "text": "Today 9:12 · HDFC Bank ••4521",
                 "style": "Caption"
               }
             ]
@@ -281,7 +281,7 @@
             "variant": "State=Default",
             "props": {
               "Helper": "That does not look right.",
-              "Value": "Swiggy",
+              "Value": "Priya Nair",
               "Label": "Paid to"
             },
             "texts": [
@@ -295,7 +295,7 @@
               },
               {
                 "n": "Value",
-                "text": "Swiggy",
+                "text": "Priya Nair",
                 "style": "Body/L",
                 "fill": [
                   "color/text/primary"
@@ -350,7 +350,7 @@
                 "n": "Chip",
                 "x": 0,
                 "y": 0,
-                "w": 66,
+                "w": 72,
                 "h": 36,
                 "lay": "row",
                 "gap": 0,
@@ -373,12 +373,12 @@
                 "comp": "Chip",
                 "variant": "Selected=True, State=Default",
                 "props": {
-                  "Label": "Food"
+                  "Label": "Other"
                 },
                 "texts": [
                   {
                     "n": "Label",
-                    "text": "Food",
+                    "text": "Other",
                     "style": "Body/M Strong",
                     "fill": [
                       "color/text/on-brand"
@@ -389,7 +389,7 @@
               {
                 "t": "INSTANCE",
                 "n": "Chip",
-                "x": 70,
+                "x": 76,
                 "y": 0,
                 "w": 99,
                 "h": 36,
@@ -434,7 +434,7 @@
               {
                 "t": "INSTANCE",
                 "n": "Chip",
-                "x": 173,
+                "x": 179,
                 "y": 0,
                 "w": 73,
                 "h": 36,
@@ -479,7 +479,7 @@
               {
                 "t": "INSTANCE",
                 "n": "Chip",
-                "x": 250,
+                "x": 256,
                 "y": 0,
                 "w": 67,
                 "h": 36,
@@ -679,7 +679,7 @@
             "variant": "State=Default",
             "props": {
               "Helper": "That does not look right.",
-              "Value": "Friday dinner",
+              "Value": "What was it for?",
               "Label": "Note (optional)"
             },
             "texts": [
@@ -693,10 +693,10 @@
               },
               {
                 "n": "Value",
-                "text": "Friday dinner",
+                "text": "What was it for?",
                 "style": "Body/L",
                 "fill": [
-                  "color/text/primary"
+                  "color/text/tertiary"
                 ]
               }
             ]
@@ -731,7 +731,7 @@
             "variant": "State=Default",
             "props": {
               "Icon": "Icon/repeat / Style=3D",
-              "Subtitle": "Swiggy is always Food",
+              "Subtitle": "Priya Nair is always Other",
               "Title": "Do this every time"
             },
             "texts": [
@@ -745,7 +745,7 @@
               },
               {
                 "n": "Subtitle",
-                "text": "Swiggy is always Food",
+                "text": "Priya Nair is always Other",
                 "style": "Caption",
                 "fill": [
                   "color/text/secondary"
@@ -836,38 +836,140 @@
             ]
           },
           {
-            "t": "INSTANCE",
-            "n": "Button",
+            "t": "FRAME",
+            "n": "More actions",
             "x": 16,
             "y": 85,
             "w": 328,
             "h": 49,
-            "lay": "col",
+            "lay": "row",
             "gap": 0,
             "pad": [
               0,
               0,
-              5,
+              0,
               0
             ],
             "main": "MIN",
-            "cross": "MIN",
+            "cross": "CENTER",
             "size": [
               "FILL",
               "HUG"
             ],
-            "comp": "Button",
-            "variant": "Style=Ghost, Size=Medium, State=Default",
-            "props": {
-              "Label": "Split it instead"
-            },
-            "texts": [
+            "clip": true,
+            "c": [
               {
-                "n": "Label",
-                "text": "Split it instead",
-                "style": "Button",
-                "fill": [
-                  "color/text/brand"
+                "t": "INSTANCE",
+                "n": "Button",
+                "x": 0,
+                "y": 0,
+                "w": 163.5,
+                "h": 49,
+                "lay": "col",
+                "gap": 0,
+                "pad": [
+                  0,
+                  0,
+                  5,
+                  0
+                ],
+                "main": "MIN",
+                "cross": "MIN",
+                "size": [
+                  "FILL",
+                  "HUG"
+                ],
+                "comp": "Button",
+                "variant": "Style=Ghost, Size=Medium, State=Default",
+                "props": {
+                  "Label": "Split it instead"
+                },
+                "texts": [
+                  {
+                    "n": "Label",
+                    "text": "Split it instead",
+                    "style": "Button",
+                    "fill": [
+                      "color/text/brand"
+                    ]
+                  }
+                ]
+              },
+              {
+                "t": "FRAME",
+                "n": "Divider",
+                "x": 164,
+                "y": 3,
+                "w": 1,
+                "h": 44,
+                "lay": "col",
+                "gap": 0,
+                "pad": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "main": "CENTER",
+                "cross": "CENTER",
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "clip": true,
+                "c": [
+                  {
+                    "t": "RECTANGLE",
+                    "n": "Divider line",
+                    "x": 0,
+                    "y": 12,
+                    "w": 1,
+                    "h": 20,
+                    "size": [
+                      "FIXED",
+                      "FIXED"
+                    ],
+                    "fill": [
+                      "color/border/subtle"
+                    ]
+                  }
+                ]
+              },
+              {
+                "t": "INSTANCE",
+                "n": "Lent to a friend",
+                "x": 165,
+                "y": 0,
+                "w": 163.5,
+                "h": 49,
+                "lay": "col",
+                "gap": 0,
+                "pad": [
+                  0,
+                  0,
+                  5,
+                  0
+                ],
+                "main": "MIN",
+                "cross": "MIN",
+                "size": [
+                  "FILL",
+                  "HUG"
+                ],
+                "comp": "Button",
+                "variant": "Style=Ghost, Size=Medium, State=Default",
+                "props": {
+                  "Label": "Lent to a friend"
+                },
+                "texts": [
+                  {
+                    "n": "Label",
+                    "text": "Lent to a friend",
+                    "style": "Button",
+                    "fill": [
+                      "color/text/brand"
+                    ]
+                  }
                 ]
               }
             ]

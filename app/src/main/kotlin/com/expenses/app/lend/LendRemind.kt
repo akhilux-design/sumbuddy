@@ -10,9 +10,10 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
 /**
- * The reminder a friend can be sent about money lent to them (spec decision 16; design/spec/v0.4.0 C 71, C 72). It
- * holds no link and nothing about an SMS; it is written on the phone and handed to the app the person picks in
- * Android's share sheet ([LendRemindShare]). Nothing goes through the server and nothing is stored about it.
+ * The reminder a friend can be sent about money lent to them (spec decision 16;
+ * design/spec/screens/03-getting-paid-back 62, 63). It holds no link and nothing about an SMS; it is written on the
+ * phone and handed to the app the person picks in Android's share sheet ([LendRemindShare]). Nothing goes through the
+ * server and nothing is stored about it.
  */
 sealed interface LendReminder {
     /** The friend's short name ("Hi Rahul"). */

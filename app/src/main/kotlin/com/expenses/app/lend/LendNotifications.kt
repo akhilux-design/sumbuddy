@@ -17,8 +17,8 @@ import com.expenses.app.ui.nav.AppLink
 import com.expenses.app.ui.theme.appLook
 
 /**
- * What the "Money you lent" notification says about money in (spec b10; design/spec/v0.4.0 B 30). Only a friend's short
- * name and amounts, never anything of the SMS.
+ * What the "Money you lent" notification says about money in (spec b10; design/spec/screens/02-everyday 251). Only a
+ * friend's short name and amounts, never anything of the SMS.
  */
 sealed interface RepaidNotice {
     /** What arrived, in paise. */
@@ -41,10 +41,10 @@ sealed interface RepaidNotice {
 }
 
 /**
- * The "Money you lent" notifications (spec b10; design/spec/v0.4.0 B 30): one per money in that looks like a friend
- * paying back a loan, posted by [LendMatcher]. A tap opens Money received for it ([AppLink.Repaid]); nothing is marked
- * until the person says so there. It goes when the person answers on that screen, or deletes the money in ([cancel]).
- * No notification ever goes to the friend.
+ * The "Money you lent" notifications (spec b10; design/spec/screens/02-everyday 251): one per money in that looks like
+ * a friend paying back a loan, posted by [LendMatcher]. A tap opens Money received for it ([AppLink.Repaid]); nothing
+ * is marked until the person says so there. It goes when the person answers on that screen, or deletes the money in
+ * ([cancel]). No notification ever goes to the friend.
  */
 object LendNotifications {
     /** The id of the "Money you lent" channel. */

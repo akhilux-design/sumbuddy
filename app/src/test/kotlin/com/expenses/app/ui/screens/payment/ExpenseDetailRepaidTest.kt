@@ -33,8 +33,8 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * Expense detail of money in and loans (design/spec/v0.4.0 B 41 to B 43, B 46): "Mark as repaid" only while a loan is
- * open, what a repayment shows, and "Not a repayment" making it plain money in again after a question.
+ * Expense detail of money in and loans (design/spec/screens/02-everyday 269 to 272): "Mark as repaid" only while a loan
+ * is open, what a repayment shows, and "Not a repayment" making it plain money in again after a question.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)

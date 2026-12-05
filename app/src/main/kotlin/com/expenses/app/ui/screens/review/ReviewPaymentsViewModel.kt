@@ -66,11 +66,11 @@ import kotlinx.coroutines.launch
  * A payment ignored here loses its SMS text at once; Undo brings it back to waiting without the text (see
  * docs/architecture.md).
  *
- * "Lent" (design/spec/v0.4.0 A 02) puts the payment in the run's lent payments and the caller opens Lent to a friend.
- * Once it is lent (Mark as lent) it is a decision of the run: the stack moves past it, All sorted counts it as "Lent 1"
- * (A 19), and Undo takes it back without asking ([LendRepository.deleteLoanOfPayment]), so it waits again. While it
- * still waits (Lent to a friend was left, or its Undo was tapped there) it is still a card. A lent decision whose
- * payment waits again (taken back elsewhere) leaves the run's decisions.
+ * "Lent" (design/spec/screens/02-everyday 34) puts the payment in the run's lent payments and the caller opens Lent to
+ * a friend. Once it is lent (Mark as lent) it is a decision of the run: the stack moves past it, All sorted counts it
+ * as "Lent 1" (A 19), and Undo takes it back without asking ([LendRepository.deleteLoanOfPayment]), so it waits again.
+ * While it still waits (Lent to a friend was left, or its Undo was tapped there) it is still a card. A lent decision
+ * whose payment waits again (taken back elsewhere) leaves the run's decisions.
  *
  * "Edit details" opens the Edit payment sheet (v0.3.3 design 09) on a draft of the payee, category, scope, note and
  * "Do this every time". Save writes it in the same queue as the decisions, so an Add right after Save adds the edited

@@ -1,7 +1,8 @@
 # Icons
 
-57 icons from the Figma design system (Design System page, block "Icons"; `medical`, `sun`, `moon`, `download`,
-`pet`, `gift`, `fuel` and `school` came with 0.3.3), each in two styles:
+58 icons from the Figma design system (Design System page, block "Icons"; `medical`, `sun`, `moon`, `download`,
+`pet`, `gift`, `fuel` and `school` came with 0.3.3; `half`, for a loan that is part repaid, came with
+0.4.0 and is on the Design System page since the merge of 5 Dec 2026), each in two styles:
 
 | Style | SVG source | Android drawable | Size | Colour |
 |---|---|---|---|---|
@@ -24,10 +25,10 @@ notification uses it with the brand colour (`appLook` in `ui/theme/NotificationL
 
 ## Names
 
-alert, bag, ban, bank, bell, bell_off, box, calculator, calendar, car, card, cart, cash, chart, check,
-check_circle, clock, copy, download, edit, eye, eye_off, file, film, folder, food, fuel, gift, heart, help, home, link,
-lock, logout, mail, medical, message, moon, pet, phone, plane, plus, pointer, receipt, repeat, school, search, sparkle,
-split, sprout, sun, target, trash, user, user_plus, users, wifi_off
+alert, bag, ban, bank, bell, bell_off, box, calculator, calendar, car, card, cart, cash, chart, check, check_circle,
+clock, copy, download, edit, eye, eye_off, file, film, folder, food, fuel, gift, half, heart, help, home, link, lock,
+logout, mail, medical, message, moon, pet, phone, plane, plus, pointer, receipt, repeat, school, search, sparkle, split,
+sprout, sun, target, trash, user, user_plus, users, wifi_off
 
 ## Updating icons
 

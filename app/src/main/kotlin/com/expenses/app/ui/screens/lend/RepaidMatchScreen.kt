@@ -40,8 +40,8 @@ import com.expenses.app.ui.theme.Space
 import java.time.LocalDate
 
 /**
- * Money received for a loan (design/spec/v0.4.0 B 31 to B 38): the money in at the top ("From SMS", "+₹2,000", "HDFC
- * Bank ••4521 · just now"), then the question of the step:
+ * Money received for a loan (design/spec/screens/03-getting-paid-back 77, 81 to 84, 87, 89, 90): the money in at the
+ * top ("From SMS", "+₹2,000", "HDFC Bank ••4521 · just now"), then the question of the step:
  * - "Was this Rahul paying you back?" (B 31 to B 34): MONEY YOU LENT with the loan's Balance Row, "Another loan or
  *   person", why ("Same name" or "Same amount"), and above "Yes, mark as repaid" / "No, something else" the Loan Status
  *   pill of what the loan becomes with its line;

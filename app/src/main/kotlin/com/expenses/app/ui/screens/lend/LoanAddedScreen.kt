@@ -29,8 +29,8 @@ import com.expenses.app.ui.theme.AppTheme
 import com.expenses.app.ui.theme.Space
 
 /**
- * Lent (result) (design/spec/v0.4.0 A 13): the cash tile, "Lent to Priya", that the amount is left out of the month's
- * spending, the friend's row with everything they still owe, "See everything you lent", and Done and Undo.
+ * Lent (result) (design/spec/screens/02-everyday 261): the cash tile, "Lent to Priya", that the amount is left out of
+ * the month's spending, the friend's row with everything they still owe, "See everything you lent", and Done and Undo.
  *
  * @param state what to show; [LoanAddedUiState.Undone] keeps the last page drawn, without acting on taps, as the
  * caller leaves.

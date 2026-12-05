@@ -145,7 +145,7 @@ fun YouScreen(
         }
         SectionLabel(text = stringResource(R.string.you_section_more))
         SurfaceCard {
-            // First in MORE, always there, signed in or not (design/spec/v0.4.0 C 53).
+            // First in MORE, always there, signed in or not (design/spec/screens/04-you 24).
             InfoRow(
                 title = stringResource(R.string.lend_you_title),
                 subtitle = when (val lent = state.lent) {

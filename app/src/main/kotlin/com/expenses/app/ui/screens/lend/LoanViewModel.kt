@@ -24,9 +24,9 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
- * A loan's page for [loanId] (design/spec/v0.4.0 C 62 to C 71): who, how much and where it stands, the payment it came
- * from (or that it was added by hand, or that its payment is no longer on this phone), and what came back. Once the
- * loan is deleted it is [LoanUiState.Gone].
+ * A loan's page for [loanId] (design/spec/README.md, "0.4.0 merged": C 62 to C 71): who, how much and where it stands,
+ * the payment it came from (or that it was added by hand, or that its payment is no longer on this phone), and what
+ * came back. Once the loan is deleted it is [LoanUiState.Gone].
  *
  * By hand (part D, spec b5): "Mark as repaid" asks first (C 67), then writes one repayment of what is still out, today;
  * "Add a repayment" opens its sheet (C 68) with what is still out filled in and today, and refuses blank, 0 or more than

@@ -20,11 +20,11 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
- * Add a loan (design/spec/v0.4.0 C 73 to C 75; spec b8, b9): money lent by hand, with no payment behind it. It is never
- * an expense and never counted. The amount (1 paisa to ₹1,00,00,000), who (the picker of Lent to a friend, with nobody
- * marked as named on a payment), the day (today at first, never after it) and an optional note. "Add loan" refuses a
- * blank or 0 amount ("Type an amount above ₹0.") and nobody chosen ("Choose who you lent it to."), both at once; then
- * it writes the loan ([LendRepository.addLoan]) and the screen moves on to the new loan's page.
+ * Add a loan (design/spec/screens/03-getting-paid-back 65, 66, 68; spec b8, b9): money lent by hand, with no payment
+ * behind it. It is never an expense and never counted. The amount (1 paisa to ₹1,00,00,000), who (the picker of Lent to
+ * a friend, with nobody marked as named on a payment), the day (today at first, never after it) and an optional note.
+ * "Add loan" refuses a blank or 0 amount ("Type an amount above ₹0.") and nobody chosen ("Choose who you lent it to."),
+ * both at once; then it writes the loan ([LendRepository.addLoan]) and the screen moves on to the new loan's page.
  *
  * The people are read once, when the screen opens. With [personId] (Add on a person's page) that person is chosen to
  * start with. The form is kept in [savedState] while Android stops the app.

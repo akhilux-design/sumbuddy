@@ -23,7 +23,7 @@ import com.expenses.app.ui.theme.Radius
 import com.expenses.app.ui.theme.Space
 
 /**
- * Loan Status (design/spec/v0.4.0 components/Loan-Status): where one loan stands, in words and an icon on a pill, in
+ * Loan Status (design/spec/components/Loan-Status): where one loan stands, in words and an icon on a pill, in
  * place of a Tag wherever a loan's state shows (Money received B 31 to B 34, the loan page and Loan Row of part C).
  * Not repaid: the clock on `color/accent/yellow` with `color/text/on-brand`; Part repaid: the half-filled circle on
  * `color/accent/blue-soft` with `color/text/info`; Repaid: the tick on `color/brand/soft` with `color/text/brand`.

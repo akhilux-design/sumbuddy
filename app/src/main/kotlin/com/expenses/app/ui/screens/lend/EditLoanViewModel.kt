@@ -23,11 +23,11 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
- * Edit loan for [loanId] (design/spec/v0.4.0 C 76 to C 78; spec b4, b8). Who and the note can always change; moving a
- * loan to another person moves its repayments too. A loan made from a payment keeps the payment's amount and day,
- * shown read-only (C 76), and its picker has no Name field; a loan added by hand has every field of Add a loan (C 77),
- * and its amount cannot be less than what is already back ("Rahul has already paid back ₹2,000. The loan cannot be
- * less."). "Save changes" writes ([LendRepository.editLoan]) and goes back to the loan.
+ * Edit loan for [loanId] (design/spec/screens/03-getting-paid-back 71, 74, 76; spec b4, b8). Who and the note can
+ * always change; moving a loan to another person moves its repayments too. A loan made from a payment keeps the
+ * payment's amount and day, shown read-only (C 76), and its picker has no Name field; a loan added by hand has every
+ * field of Add a loan (C 77), and its amount cannot be less than what is already back ("Rahul has already paid back
+ * ₹2,000. The loan cannot be less."). "Save changes" writes ([LendRepository.editLoan]) and goes back to the loan.
  *
  * "Delete loan" asks first: "Delete this loan?" for a loan by hand or one whose payment is no longer on this phone
  * (C 78); "Not lent after all?" for a loan from a payment still here (A 15), which goes back to the status it had. Then

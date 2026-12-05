@@ -2,8 +2,8 @@
   "name": "Home",
   "group": "Group/02 Everyday",
   "index": 0,
-  "darkId": "42:1084",
-  "lightId": "914:69136",
+  "darkId": "1089:78617",
+  "lightId": "1098:87385",
   "tree": {
     "t": "FRAME",
     "n": "Home",
@@ -330,7 +330,7 @@
             "x": 16,
             "y": 221,
             "w": 328,
-            "h": 190,
+            "h": 227,
             "lay": "col",
             "gap": 0,
             "pad": [
@@ -353,7 +353,7 @@
                 "x": 0,
                 "y": 0,
                 "w": 328,
-                "h": 185,
+                "h": 222,
                 "lay": "col",
                 "gap": 12,
                 "pad": [
@@ -472,7 +472,7 @@
                     "x": 18,
                     "y": 54,
                     "w": 292,
-                    "h": 52,
+                    "h": 28,
                     "lay": "col",
                     "gap": 4,
                     "pad": [
@@ -504,25 +504,8 @@
                         "fill": [
                           "color/text/primary"
                         ],
-                        "text": "₹450 at Swiggy",
+                        "text": "₹2,500 to Priya Nair",
                         "style": "Heading/L"
-                      },
-                      {
-                        "t": "TEXT",
-                        "n": "Last time you split Swiggy with Flat 302.",
-                        "x": 0,
-                        "y": 32,
-                        "w": 292,
-                        "h": 20,
-                        "size": [
-                          "FILL",
-                          "HUG"
-                        ],
-                        "fill": [
-                          "color/text/secondary"
-                        ],
-                        "text": "Last time you split Swiggy with Flat 302.",
-                        "style": "Body/M"
                       }
                     ]
                   },
@@ -530,7 +513,7 @@
                     "t": "FRAME",
                     "n": "Actions",
                     "x": 18,
-                    "y": 118,
+                    "y": 94,
                     "w": 292,
                     "h": 49,
                     "lay": "row",
@@ -662,6 +645,43 @@
                         ]
                       }
                     ]
+                  },
+                  {
+                    "t": "INSTANCE",
+                    "n": "Lent to a friend",
+                    "x": 18,
+                    "y": 155,
+                    "w": 292,
+                    "h": 49,
+                    "lay": "col",
+                    "gap": 0,
+                    "pad": [
+                      0,
+                      0,
+                      5,
+                      0
+                    ],
+                    "main": "MIN",
+                    "cross": "MIN",
+                    "size": [
+                      "FILL",
+                      "HUG"
+                    ],
+                    "comp": "Button",
+                    "variant": "Style=Ghost, Size=Medium, State=Default",
+                    "props": {
+                      "Label": "Lent to a friend"
+                    },
+                    "texts": [
+                      {
+                        "n": "Label",
+                        "text": "Lent to a friend",
+                        "style": "Button",
+                        "fill": [
+                          "color/text/brand"
+                        ]
+                      }
+                    ]
                   }
                 ]
               }
@@ -671,7 +691,7 @@
             "t": "FRAME",
             "n": "Split totals",
             "x": 16,
-            "y": 423,
+            "y": 460,
             "w": 328,
             "h": 70,
             "lay": "row",
@@ -801,7 +821,7 @@
             "t": "FRAME",
             "n": "Latest header",
             "x": 16,
-            "y": 505,
+            "y": 542,
             "w": 328,
             "h": 49,
             "lay": "row",
@@ -880,7 +900,7 @@
             "t": "INSTANCE",
             "n": "Expense Row",
             "x": 16,
-            "y": 566,
+            "y": 603,
             "w": 328,
             "h": 68,
             "lay": "row",

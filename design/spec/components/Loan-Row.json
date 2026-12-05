@@ -1,0 +1,3318 @@
+{
+  "name": "Loan Row",
+  "id": "1036:206",
+  "properties": {
+    "Title#1036:4": {
+      "type": "TEXT",
+      "defaultValue": "Bike repair"
+    },
+    "Subtitle#1036:11": {
+      "type": "TEXT",
+      "defaultValue": "12 Nov · HDFC Bank ••4521"
+    },
+    "Amount#1036:18": {
+      "type": "TEXT",
+      "defaultValue": "₹5,000"
+    },
+    "Status": {
+      "type": "VARIANT",
+      "defaultValue": "Not repaid",
+      "variantOptions": [
+        "Not repaid",
+        "Part repaid",
+        "Repaid"
+      ]
+    },
+    "State": {
+      "type": "VARIANT",
+      "defaultValue": "Default",
+      "variantOptions": [
+        "Default",
+        "Pressed"
+      ]
+    }
+  },
+  "tree": {
+    "t": "COMPONENT_SET",
+    "n": "Loan Row",
+    "x": 0,
+    "y": 36,
+    "w": 1084,
+    "h": 242,
+    "lay": "row",
+    "gap": 24,
+    "pad": [
+      24,
+      24,
+      24,
+      24
+    ],
+    "main": "MIN",
+    "cross": "MIN",
+    "wrap": true,
+    "crossGap": 24,
+    "gapVar": "space/24",
+    "size": [
+      "FIXED",
+      "HUG"
+    ],
+    "r": 16,
+    "stroke": [
+      "color/border/subtle"
+    ],
+    "sw": 1,
+    "dash": [
+      6,
+      6
+    ],
+    "clip": true,
+    "c": [
+      {
+        "t": "COMPONENT",
+        "n": "Status=Not repaid, State=Default",
+        "x": 25,
+        "y": 25,
+        "w": 328,
+        "h": 84,
+        "lay": "row",
+        "gap": 12,
+        "pad": [
+          12,
+          12,
+          12,
+          12
+        ],
+        "main": "MIN",
+        "cross": "CENTER",
+        "gapVar": "space/12",
+        "size": [
+          "FIXED",
+          "HUG"
+        ],
+        "r": 16,
+        "fill": [
+          "color/bg/surface"
+        ],
+        "c": [
+          {
+            "t": "FRAME",
+            "n": "Icon bubble",
+            "x": 12,
+            "y": 20,
+            "w": 44,
+            "h": 44,
+            "lay": "row",
+            "gap": 0,
+            "pad": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "main": "CENTER",
+            "cross": "CENTER",
+            "size": [
+              "FIXED",
+              "FIXED"
+            ],
+            "r": 12,
+            "fill": [
+              "color/bg/surface-raised"
+            ],
+            "clip": true,
+            "c": [
+              {
+                "t": "INSTANCE",
+                "n": "Icon",
+                "x": 7,
+                "y": 7,
+                "w": 30,
+                "h": 30,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "comp": "Icon/cash",
+                "variant": "Style=3D",
+                "c": [
+                  {
+                    "t": "FRAME",
+                    "n": "Art",
+                    "x": 0,
+                    "y": 0,
+                    "w": 30,
+                    "h": 30,
+                    "size": [
+                      "FIXED",
+                      "FIXED"
+                    ],
+                    "c": [
+                      {
+                        "t": "VECTOR",
+                        "n": "cr3_0",
+                        "x": 2,
+                        "y": 6,
+                        "w": 26.3,
+                        "h": 20.6,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "r": 1.5,
+                        "fill": [
+                          "GRADIENT_LINEAR(#2F9C60,#1E7646)"
+                        ]
+                      },
+                      {
+                        "t": "VECTOR",
+                        "n": "cr2_1",
+                        "x": 12,
+                        "y": 13,
+                        "w": 16.4,
+                        "h": 14.1,
+                        "op": 0.55,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "r": 1,
+                        "fill": [
+                          "#17603A"
+                        ]
+                      },
+                      {
+                        "t": "VECTOR",
+                        "n": "Vector (Stroke)",
+                        "x": 2,
+                        "y": 14,
+                        "w": 25.8,
+                        "h": 9.6,
+                        "op": 0.7,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "fill": [
+                          "#6FD09C"
+                        ]
+                      },
+                      {
+                        "t": "VECTOR",
+                        "n": "Vector (Stroke)",
+                        "x": 2,
+                        "y": 15,
+                        "w": 25.8,
+                        "h": 9.6,
+                        "op": 0.7,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "fill": [
+                          "#6FD09C"
+                        ]
+                      },
+                      {
+                        "t": "VECTOR",
+                        "n": "Vector (Stroke)",
+                        "x": 2,
+                        "y": 16,
+                        "w": 25.8,
+                        "h": 9.6,
+                        "op": 0.7,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "fill": [
+                          "#6FD09C"
+                        ]
+                      },
+                      {
+                        "t": "VECTOR",
+                        "n": "cr3_2",
+                        "x": 2,
+                        "y": 6,
+                        "w": 26.3,
+                        "h": 15.9,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "r": 1.5,
+                        "fill": [
+                          "GRADIENT_LINEAR(#AEEACA,#52BD82,#2F9C60)"
+                        ]
+                      },
+                      {
+                        "t": "VECTOR",
+                        "n": "cr1.6_3",
+                        "x": 5,
+                        "y": 8,
+                        "w": 20.2,
+                        "h": 12.2,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "r": 0.800000011920929,
+                        "fill": [
+                          "GRADIENT_LINEAR(#D2F5E2,#A4E4C2,#7CCFA4)"
+                        ]
+                      },
+                      {
+                        "t": "VECTOR",
+                        "n": "Vector",
+                        "x": 8,
+                        "y": 15,
+                        "w": 4.3,
+                        "h": 2.5,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "fill": [
+                          "#4FB57E"
+                        ]
+                      },
+                      {
+                        "t": "VECTOR",
+                        "n": "Vector",
+                        "x": 18,
+                        "y": 10,
+                        "w": 4.3,
+                        "h": 2.5,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "fill": [
+                          "#4FB57E"
+                        ]
+                      },
+                      {
+                        "t": "VECTOR",
+                        "n": "cr0.4_4",
+                        "x": 8,
+                        "y": 9,
+                        "w": 14.4,
+                        "h": 9.2,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "r": 0.20000000298023224,
+                        "fill": [
+                          "GRADIENT_LINEAR(#FCF594,#ECDE4A,#D0C132)"
+                        ]
+                      },
+                      {
+                        "t": "VECTOR",
+                        "n": "cr0.4_5",
+                        "x": 18,
+                        "y": 16,
+                        "w": 4.6,
+                        "h": 7.3,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "r": 0.20000000298023224,
+                        "fill": [
+                          "GRADIENT_LINEAR(#CF9A26,#A77A18)"
+                        ]
+                      },
+                      {
+                        "t": "VECTOR",
+                        "n": "cr0.3_6",
+                        "x": 9,
+                        "y": 10,
+                        "w": 12.8,
+                        "h": 8.2,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "r": 0.15000000596046448,
+                        "fill": [
+                          "GRADIENT_LINEAR(#FFFFFF,#F2F3F6,#D6D9E1)"
+                        ]
+                      },
+                      {
+                        "t": "VECTOR",
+                        "n": "cr0.3_7",
+                        "x": 18,
+                        "y": 17,
+                        "w": 3,
+                        "h": 6.4,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "r": 0.15000000596046448,
+                        "fill": [
+                          "GRADIENT_LINEAR(#D6D9E1,#B4B8C4)"
+                        ]
+                      },
+                      {
+                        "t": "VECTOR",
+                        "n": "Vector (Stroke)",
+                        "x": 3,
+                        "y": 6,
+                        "w": 15.6,
+                        "h": 9,
+                        "op": 0.45,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "fill": [
+                          "#FFFFFF"
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "t": "FRAME",
+            "n": "Text",
+            "x": 68,
+            "y": 12,
+            "w": 107,
+            "h": 60,
+            "lay": "col",
+            "gap": 2,
+            "pad": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "main": "MIN",
+            "cross": "MIN",
+            "gapVar": "space/2",
+            "size": [
+              "FILL",
+              "HUG"
+            ],
+            "clip": true,
+            "c": [
+              {
+                "t": "TEXT",
+                "n": "Title",
+                "x": 0,
+                "y": 0,
+                "w": 107,
+                "h": 22,
+                "size": [
+                  "FILL",
+                  "HUG"
+                ],
+                "fill": [
+                  "color/text/primary"
+                ],
+                "text": "Bike repair",
+                "style": "Title"
+              },
+              {
+                "t": "TEXT",
+                "n": "Subtitle",
+                "x": 0,
+                "y": 24,
+                "w": 107,
+                "h": 36,
+                "size": [
+                  "FILL",
+                  "HUG"
+                ],
+                "fill": [
+                  "color/text/secondary"
+                ],
+                "text": "12 Nov · HDFC Bank ••4521",
+                "style": "Caption"
+              }
+            ]
+          },
+          {
+            "t": "FRAME",
+            "n": "Amount",
+            "x": 187,
+            "y": 17,
+            "w": 129,
+            "h": 50,
+            "lay": "col",
+            "gap": 4,
+            "pad": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "main": "MIN",
+            "cross": "MAX",
+            "gapVar": "space/4",
+            "size": [
+              "HUG",
+              "HUG"
+            ],
+            "clip": true,
+            "c": [
+              {
+                "t": "TEXT",
+                "n": "Amount",
+                "x": 68,
+                "y": 0,
+                "w": 61,
+                "h": 22,
+                "size": [
+                  "HUG",
+                  "HUG"
+                ],
+                "fill": [
+                  "color/text/primary"
+                ],
+                "text": "₹5,000",
+                "style": "Amount/M"
+              },
+              {
+                "t": "INSTANCE",
+                "n": "Loan Status",
+                "x": 0,
+                "y": 26,
+                "w": 129,
+                "h": 24,
+                "lay": "row",
+                "gap": 4,
+                "pad": [
+                  4,
+                  12,
+                  4,
+                  8
+                ],
+                "main": "MIN",
+                "cross": "CENTER",
+                "gapVar": "space/4",
+                "size": [
+                  "HUG",
+                  "HUG"
+                ],
+                "r": 8,
+                "fill": [
+                  "color/accent/yellow"
+                ],
+                "comp": "Loan Status",
+                "variant": "Status=Not repaid",
+                "texts": [
+                  {
+                    "n": "Label",
+                    "text": "Not repaid",
+                    "style": "Label",
+                    "textCase": "UPPER",
+                    "fill": [
+                      "color/text/on-brand"
+                    ]
+                  }
+                ],
+                "nested": [
+                  {
+                    "n": "Icon",
+                    "w": 16,
+                    "h": 16,
+                    "comp": "Icon/clock",
+                    "variant": "Style=Line"
+                  }
+                ],
+                "c": [
+                  {
+                    "t": "INSTANCE",
+                    "n": "Icon",
+                    "x": 8,
+                    "y": 4,
+                    "w": 16,
+                    "h": 16,
+                    "size": [
+                      "FIXED",
+                      "FIXED"
+                    ],
+                    "comp": "Icon/clock",
+                    "variant": "Style=Line",
+                    "c": [
+                      {
+                        "t": "VECTOR",
+                        "n": "Vector",
+                        "x": 1,
+                        "y": 1,
+                        "w": 13.3,
+                        "h": 13.3,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "stroke": [
+                          "color/text/on-brand"
+                        ],
+                        "sw": 1.3333333730697632
+                      },
+                      {
+                        "t": "VECTOR",
+                        "n": "Vector",
+                        "x": 8,
+                        "y": 4,
+                        "w": 2.7,
+                        "h": 5.3,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "stroke": [
+                          "color/text/on-brand"
+                        ],
+                        "sw": 1.3333333730697632
+                      }
+                    ]
+                  },
+                  {
+                    "t": "TEXT",
+                    "n": "Label",
+                    "x": 28,
+                    "y": 4,
+                    "w": 89,
+                    "h": 16,
+                    "size": [
+                      "HUG",
+                      "HUG"
+                    ],
+                    "fill": [
+                      "color/text/on-brand"
+                    ],
+                    "text": "Not repaid",
+                    "style": "Label",
+                    "textCase": "UPPER"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "t": "COMPONENT",
+        "n": "Status=Part repaid, State=Default",
+        "x": 377,
+        "y": 25,
+        "w": 328,
+        "h": 84,
+        "lay": "row",
+        "gap": 12,
+        "pad": [
+          12,
+          12,
+          12,
+          12
+        ],
+        "main": "MIN",
+        "cross": "CENTER",
+        "gapVar": "space/12",
+        "size": [
+          "FIXED",
+          "HUG"
+        ],
+        "r": 16,
+        "fill": [
+          "color/bg/surface"
+        ],
+        "c": [
+          {
+            "t": "FRAME",
+            "n": "Icon bubble",
+            "x": 12,
+            "y": 20,
+            "w": 44,
+            "h": 44,
+            "lay": "row",
+            "gap": 0,
+            "pad": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "main": "CENTER",
+            "cross": "CENTER",
+            "size": [
+              "FIXED",
+              "FIXED"
+            ],
+            "r": 12,
+            "fill": [
+              "color/bg/surface-raised"
+            ],
+            "clip": true,
+            "c": [
+              {
+                "t": "INSTANCE",
+                "n": "Icon",
+                "x": 7,
+                "y": 7,
+                "w": 30,
+                "h": 30,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "comp": "Icon/cash",
+                "variant": "Style=3D",
+                "c": [
+                  {
+                    "t": "FRAME",
+                    "n": "Art",
+                    "x": 0,
+                    "y": 0,
+                    "w": 30,
+                    "h": 30,
+                    "size": [
+                      "FIXED",
+                      "FIXED"
+                    ],
+                    "c": [
+                      {
+                        "t": "VECTOR",
+                        "n": "cr3_0",
+                        "x": 2,
+                        "y": 6,
+                        "w": 26.3,
+                        "h": 20.6,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "r": 1.5,
+                        "fill": [
+                          "GRADIENT_LINEAR(#2F9C60,#1E7646)"
+                        ]
+                      },
+                      {
+                        "t": "VECTOR",
+                        "n": "cr2_1",
+                        "x": 12,
+                        "y": 13,
+                        "w": 16.4,
+                        "h": 14.1,
+                        "op": 0.55,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "r": 1,
+                        "fill": [
+                          "#17603A"
+                        ]
+                      },
+                      {
+                        "t": "VECTOR",
+                        "n": "Vector (Stroke)",
+                        "x": 2,
+                        "y": 14,
+                        "w": 25.8,
+                        "h": 9.6,
+                        "op": 0.7,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "fill": [
+                          "#6FD09C"
+                        ]
+                      },
+                      {
+                        "t": "VECTOR",
+                        "n": "Vector (Stroke)",
+                        "x": 2,
+                        "y": 15,
+                        "w": 25.8,
+                        "h": 9.6,
+                        "op": 0.7,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "fill": [
+                          "#6FD09C"
+                        ]
+                      },
+                      {
+                        "t": "VECTOR",
+                        "n": "Vector (Stroke)",
+                        "x": 2,
+                        "y": 16,
+                        "w": 25.8,
+                        "h": 9.6,
+                        "op": 0.7,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "fill": [
+                          "#6FD09C"
+                        ]
+                      },
+                      {
+                        "t": "VECTOR",
+                        "n": "cr3_2",
+                        "x": 2,
+                        "y": 6,
+                        "w": 26.3,
+                        "h": 15.9,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "r": 1.5,
+                        "fill": [
+                          "GRADIENT_LINEAR(#AEEACA,#52BD82,#2F9C60)"
+                        ]
+                      },
+                      {
+                        "t": "VECTOR",
+                        "n": "cr1.6_3",
+                        "x": 5,
+                        "y": 8,
+                        "w": 20.2,
+                        "h": 12.2,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "r": 0.800000011920929,
+                        "fill": [
+                          "GRADIENT_LINEAR(#D2F5E2,#A4E4C2,#7CCFA4)"
+                        ]
+                      },
+                      {
+                        "t": "VECTOR",
+                        "n": "Vector",
+                        "x": 8,
+                        "y": 15,
+                        "w": 4.3,
+                        "h": 2.5,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "fill": [
+                          "#4FB57E"
+                        ]
+                      },
+                      {
+                        "t": "VECTOR",
+                        "n": "Vector",
+                        "x": 18,
+                        "y": 10,
+                        "w": 4.3,
+                        "h": 2.5,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "fill": [
+                          "#4FB57E"
+                        ]
+                      },
+                      {
+                        "t": "VECTOR",
+                        "n": "cr0.4_4",
+                        "x": 8,
+                        "y": 9,
+                        "w": 14.4,
+                        "h": 9.2,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "r": 0.20000000298023224,
+                        "fill": [
+                          "GRADIENT_LINEAR(#FCF594,#ECDE4A,#D0C132)"
+                        ]
+                      },
+                      {
+                        "t": "VECTOR",
+                        "n": "cr0.4_5",
+                        "x": 18,
+                        "y": 16,
+                        "w": 4.6,
+                        "h": 7.3,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "r": 0.20000000298023224,
+                        "fill": [
+                          "GRADIENT_LINEAR(#CF9A26,#A77A18)"
+                        ]
+                      },
+                      {
+                        "t": "VECTOR",
+                        "n": "cr0.3_6",
+                        "x": 9,
+                        "y": 10,
+                        "w": 12.8,
+                        "h": 8.2,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "r": 0.15000000596046448,
+                        "fill": [
+                          "GRADIENT_LINEAR(#FFFFFF,#F2F3F6,#D6D9E1)"
+                        ]
+                      },
+                      {
+                        "t": "VECTOR",
+                        "n": "cr0.3_7",
+                        "x": 18,
+                        "y": 17,
+                        "w": 3,
+                        "h": 6.4,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "r": 0.15000000596046448,
+                        "fill": [
+                          "GRADIENT_LINEAR(#D6D9E1,#B4B8C4)"
+                        ]
+                      },
+                      {
+                        "t": "VECTOR",
+                        "n": "Vector (Stroke)",
+                        "x": 3,
+                        "y": 6,
+                        "w": 15.6,
+                        "h": 9,
+                        "op": 0.45,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "fill": [
+                          "#FFFFFF"
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "t": "FRAME",
+            "n": "Text",
+            "x": 68,
+            "y": 12,
+            "w": 101,
+            "h": 60,
+            "lay": "col",
+            "gap": 2,
+            "pad": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "main": "MIN",
+            "cross": "MIN",
+            "gapVar": "space/2",
+            "size": [
+              "FILL",
+              "HUG"
+            ],
+            "clip": true,
+            "c": [
+              {
+                "t": "TEXT",
+                "n": "Title",
+                "x": 0,
+                "y": 0,
+                "w": 101,
+                "h": 22,
+                "size": [
+                  "FILL",
+                  "HUG"
+                ],
+                "fill": [
+                  "color/text/primary"
+                ],
+                "text": "Bike repair",
+                "style": "Title"
+              },
+              {
+                "t": "TEXT",
+                "n": "Subtitle",
+                "x": 0,
+                "y": 24,
+                "w": 101,
+                "h": 36,
+                "size": [
+                  "FILL",
+                  "HUG"
+                ],
+                "fill": [
+                  "color/text/secondary"
+                ],
+                "text": "12 Nov · HDFC Bank ••4521",
+                "style": "Caption"
+              }
+            ]
+          },
+          {
+            "t": "FRAME",
+            "n": "Amount",
+            "x": 181,
+            "y": 17,
+            "w": 135,
+            "h": 50,
+            "lay": "col",
+            "gap": 4,
+            "pad": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "main": "MIN",
+            "cross": "MAX",
+            "gapVar": "space/4",
+            "size": [
+              "HUG",
+              "HUG"
+            ],
+            "clip": true,
+            "c": [
+              {
+                "t": "TEXT",
+                "n": "Amount",
+                "x": 74,
+                "y": 0,
+                "w": 61,
+                "h": 22,
+                "size": [
+                  "HUG",
+                  "HUG"
+                ],
+                "fill": [
+                  "color/text/primary"
+                ],
+                "text": "₹5,000",
+                "style": "Amount/M"
+              },
+              {
+                "t": "INSTANCE",
+                "n": "Loan Status",
+                "x": 0,
+                "y": 26,
+                "w": 135,
+                "h": 24,
+                "lay": "row",
+                "gap": 4,
+                "pad": [
+                  4,
+                  12,
+                  4,
+                  8
+                ],
+                "main": "MIN",
+                "cross": "CENTER",
+                "gapVar": "space/4",
+                "size": [
+                  "HUG",
+                  "HUG"
+                ],
+                "r": 8,
+                "fill": [
+                  "color/accent/blue-soft"
+                ],
+                "comp": "Loan Status",
+                "variant": "Status=Part repaid",
+                "texts": [
+                  {
+                    "n": "Label",
+                    "text": "Part repaid",
+                    "style": "Label",
+                    "textCase": "UPPER",
+                    "fill": [
+                      "color/text/info"
+                    ]
+                  }
+                ],
+                "nested": [
+                  {
+                    "n": "Icon",
+                    "w": 16,
+                    "h": 16,
+                    "comp": "Icon/half",
+                    "variant": "Style=Line"
+                  }
+                ],
+                "c": [
+                  {
+                    "t": "INSTANCE",
+                    "n": "Icon",
+                    "x": 8,
+                    "y": 4,
+                    "w": 16,
+                    "h": 16,
+                    "size": [
+                      "FIXED",
+                      "FIXED"
+                    ],
+                    "comp": "Icon/half",
+                    "variant": "Style=Line",
+                    "c": [
+                      {
+                        "t": "VECTOR",
+                        "n": "Vector",
+                        "x": 1,
+                        "y": 1,
+                        "w": 13.3,
+                        "h": 13.3,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "stroke": [
+                          "color/text/info"
+                        ],
+                        "sw": 1.3333333730697632
+                      },
+                      {
+                        "t": "VECTOR",
+                        "n": "Vector",
+                        "x": 8,
+                        "y": 5,
+                        "w": 3.3,
+                        "h": 6.7,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "fill": [
+                          "color/text/info"
+                        ],
+                        "stroke": [
+                          "color/text/info"
+                        ],
+                        "sw": 1.3333333730697632
+                      }
+                    ]
+                  },
+                  {
+                    "t": "TEXT",
+                    "n": "Label",
+                    "x": 28,
+                    "y": 4,
+                    "w": 95,
+                    "h": 16,
+                    "size": [
+                      "HUG",
+                      "HUG"
+                    ],
+                    "fill": [
+                      "color/text/info"
+                    ],
+                    "text": "Part repaid",
+                    "style": "Label",
+                    "textCase": "UPPER"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "t": "COMPONENT",
+        "n": "Status=Repaid, State=Default",
+        "x": 729,
+        "y": 25,
+        "w": 328,
+        "h": 84,
+        "lay": "row",
+        "gap": 12,
+        "pad": [
+          12,
+          12,
+          12,
+          12
+        ],
+        "main": "MIN",
+        "cross": "CENTER",
+        "gapVar": "space/12",
+        "size": [
+          "FIXED",
+          "HUG"
+        ],
+        "r": 16,
+        "fill": [
+          "color/bg/surface"
+        ],
+        "c": [
+          {
+            "t": "FRAME",
+            "n": "Icon bubble",
+            "x": 12,
+            "y": 20,
+            "w": 44,
+            "h": 44,
+            "lay": "row",
+            "gap": 0,
+            "pad": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "main": "CENTER",
+            "cross": "CENTER",
+            "size": [
+              "FIXED",
+              "FIXED"
+            ],
+            "r": 12,
+            "fill": [
+              "color/bg/surface-raised"
+            ],
+            "clip": true,
+            "c": [
+              {
+                "t": "INSTANCE",
+                "n": "Icon",
+                "x": 7,
+                "y": 7,
+                "w": 30,
+                "h": 30,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "comp": "Icon/cash",
+                "variant": "Style=3D",
+                "c": [
+                  {
+                    "t": "FRAME",
+                    "n": "Art",
+                    "x": 0,
+                    "y": 0,
+                    "w": 30,
+                    "h": 30,
+                    "size": [
+                      "FIXED",
+                      "FIXED"
+                    ],
+                    "c": [
+                      {
+                        "t": "VECTOR",
+                        "n": "cr3_0",
+                        "x": 2,
+                        "y": 6,
+                        "w": 26.3,
+                        "h": 20.6,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "r": 1.5,
+                        "fill": [
+                          "GRADIENT_LINEAR(#2F9C60,#1E7646)"
+                        ]
+                      },
+                      {
+                        "t": "VECTOR",
+                        "n": "cr2_1",
+                        "x": 12,
+                        "y": 13,
+                        "w": 16.4,
+                        "h": 14.1,
+                        "op": 0.55,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "r": 1,
+                        "fill": [
+                          "#17603A"
+                        ]
+                      },
+                      {
+                        "t": "VECTOR",
+                        "n": "Vector (Stroke)",
+                        "x": 2,
+                        "y": 14,
+                        "w": 25.8,
+                        "h": 9.6,
+                        "op": 0.7,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "fill": [
+                          "#6FD09C"
+                        ]
+                      },
+                      {
+                        "t": "VECTOR",
+                        "n": "Vector (Stroke)",
+                        "x": 2,
+                        "y": 15,
+                        "w": 25.8,
+                        "h": 9.6,
+                        "op": 0.7,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "fill": [
+                          "#6FD09C"
+                        ]
+                      },
+                      {
+                        "t": "VECTOR",
+                        "n": "Vector (Stroke)",
+                        "x": 2,
+                        "y": 16,
+                        "w": 25.8,
+                        "h": 9.6,
+                        "op": 0.7,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "fill": [
+                          "#6FD09C"
+                        ]
+                      },
+                      {
+                        "t": "VECTOR",
+                        "n": "cr3_2",
+                        "x": 2,
+                        "y": 6,
+                        "w": 26.3,
+                        "h": 15.9,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "r": 1.5,
+                        "fill": [
+                          "GRADIENT_LINEAR(#AEEACA,#52BD82,#2F9C60)"
+                        ]
+                      },
+                      {
+                        "t": "VECTOR",
+                        "n": "cr1.6_3",
+                        "x": 5,
+                        "y": 8,
+                        "w": 20.2,
+                        "h": 12.2,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "r": 0.800000011920929,
+                        "fill": [
+                          "GRADIENT_LINEAR(#D2F5E2,#A4E4C2,#7CCFA4)"
+                        ]
+                      },
+                      {
+                        "t": "VECTOR",
+                        "n": "Vector",
+                        "x": 8,
+                        "y": 15,
+                        "w": 4.3,
+                        "h": 2.5,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "fill": [
+                          "#4FB57E"
+                        ]
+                      },
+                      {
+                        "t": "VECTOR",
+                        "n": "Vector",
+                        "x": 18,
+                        "y": 10,
+                        "w": 4.3,
+                        "h": 2.5,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "fill": [
+                          "#4FB57E"
+                        ]
+                      },
+                      {
+                        "t": "VECTOR",
+                        "n": "cr0.4_4",
+                        "x": 8,
+                        "y": 9,
+                        "w": 14.4,
+                        "h": 9.2,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "r": 0.20000000298023224,
+                        "fill": [
+                          "GRADIENT_LINEAR(#FCF594,#ECDE4A,#D0C132)"
+                        ]
+                      },
+                      {
+                        "t": "VECTOR",
+                        "n": "cr0.4_5",
+                        "x": 18,
+                        "y": 16,
+                        "w": 4.6,
+                        "h": 7.3,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "r": 0.20000000298023224,
+                        "fill": [
+                          "GRADIENT_LINEAR(#CF9A26,#A77A18)"
+                        ]
+                      },
+                      {
+                        "t": "VECTOR",
+                        "n": "cr0.3_6",
+                        "x": 9,
+                        "y": 10,
+                        "w": 12.8,
+                        "h": 8.2,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "r": 0.15000000596046448,
+                        "fill": [
+                          "GRADIENT_LINEAR(#FFFFFF,#F2F3F6,#D6D9E1)"
+                        ]
+                      },
+                      {
+                        "t": "VECTOR",
+                        "n": "cr0.3_7",
+                        "x": 18,
+                        "y": 17,
+                        "w": 3,
+                        "h": 6.4,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "r": 0.15000000596046448,
+                        "fill": [
+                          "GRADIENT_LINEAR(#D6D9E1,#B4B8C4)"
+                        ]
+                      },
+                      {
+                        "t": "VECTOR",
+                        "n": "Vector (Stroke)",
+                        "x": 3,
+                        "y": 6,
+                        "w": 15.6,
+                        "h": 9,
+                        "op": 0.45,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "fill": [
+                          "#FFFFFF"
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "t": "FRAME",
+            "n": "Text",
+            "x": 68,
+            "y": 12,
+            "w": 143,
+            "h": 60,
+            "lay": "col",
+            "gap": 2,
+            "pad": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "main": "MIN",
+            "cross": "MIN",
+            "gapVar": "space/2",
+            "size": [
+              "FILL",
+              "HUG"
+            ],
+            "clip": true,
+            "c": [
+              {
+                "t": "TEXT",
+                "n": "Title",
+                "x": 0,
+                "y": 0,
+                "w": 143,
+                "h": 22,
+                "size": [
+                  "FILL",
+                  "HUG"
+                ],
+                "fill": [
+                  "color/text/primary"
+                ],
+                "text": "Bike repair",
+                "style": "Title"
+              },
+              {
+                "t": "TEXT",
+                "n": "Subtitle",
+                "x": 0,
+                "y": 24,
+                "w": 143,
+                "h": 36,
+                "size": [
+                  "FILL",
+                  "HUG"
+                ],
+                "fill": [
+                  "color/text/secondary"
+                ],
+                "text": "12 Nov · HDFC Bank ••4521",
+                "style": "Caption"
+              }
+            ]
+          },
+          {
+            "t": "FRAME",
+            "n": "Amount",
+            "x": 223,
+            "y": 17,
+            "w": 93,
+            "h": 50,
+            "lay": "col",
+            "gap": 4,
+            "pad": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "main": "MIN",
+            "cross": "MAX",
+            "gapVar": "space/4",
+            "size": [
+              "HUG",
+              "HUG"
+            ],
+            "clip": true,
+            "c": [
+              {
+                "t": "TEXT",
+                "n": "Amount",
+                "x": 32,
+                "y": 0,
+                "w": 61,
+                "h": 22,
+                "size": [
+                  "HUG",
+                  "HUG"
+                ],
+                "fill": [
+                  "color/text/primary"
+                ],
+                "text": "₹5,000",
+                "style": "Amount/M"
+              },
+              {
+                "t": "INSTANCE",
+                "n": "Loan Status",
+                "x": 0,
+                "y": 26,
+                "w": 93,
+                "h": 24,
+                "lay": "row",
+                "gap": 4,
+                "pad": [
+                  4,
+                  12,
+                  4,
+                  8
+                ],
+                "main": "MIN",
+                "cross": "CENTER",
+                "gapVar": "space/4",
+                "size": [
+                  "HUG",
+                  "HUG"
+                ],
+                "r": 8,
+                "fill": [
+                  "color/brand/soft"
+                ],
+                "comp": "Loan Status",
+                "variant": "Status=Repaid",
+                "texts": [
+                  {
+                    "n": "Label",
+                    "text": "Repaid",
+                    "style": "Label",
+                    "textCase": "UPPER",
+                    "fill": [
+                      "color/text/brand"
+                    ]
+                  }
+                ],
+                "nested": [
+                  {
+                    "n": "Icon",
+                    "w": 16,
+                    "h": 16,
+                    "comp": "Icon/check-circle",
+                    "variant": "Style=Line"
+                  }
+                ],
+                "c": [
+                  {
+                    "t": "INSTANCE",
+                    "n": "Icon",
+                    "x": 8,
+                    "y": 4,
+                    "w": 16,
+                    "h": 16,
+                    "size": [
+                      "FIXED",
+                      "FIXED"
+                    ],
+                    "comp": "Icon/check-circle",
+                    "variant": "Style=Line",
+                    "c": [
+                      {
+                        "t": "VECTOR",
+                        "n": "Vector",
+                        "x": 1,
+                        "y": 1,
+                        "w": 13.3,
+                        "h": 13.3,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "stroke": [
+                          "color/text/brand"
+                        ],
+                        "sw": 1.3333333730697632
+                      },
+                      {
+                        "t": "VECTOR",
+                        "n": "Vector",
+                        "x": 5,
+                        "y": 6,
+                        "w": 5.3,
+                        "h": 4,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "stroke": [
+                          "color/text/brand"
+                        ],
+                        "sw": 1.3333333730697632
+                      }
+                    ]
+                  },
+                  {
+                    "t": "TEXT",
+                    "n": "Label",
+                    "x": 28,
+                    "y": 4,
+                    "w": 53,
+                    "h": 16,
+                    "size": [
+                      "HUG",
+                      "HUG"
+                    ],
+                    "fill": [
+                      "color/text/brand"
+                    ],
+                    "text": "Repaid",
+                    "style": "Label",
+                    "textCase": "UPPER"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "t": "COMPONENT",
+        "n": "Status=Not repaid, State=Pressed",
+        "x": 25,
+        "y": 133,
+        "w": 328,
+        "h": 84,
+        "lay": "row",
+        "gap": 12,
+        "pad": [
+          12,
+          12,
+          12,
+          12
+        ],
+        "main": "MIN",
+        "cross": "CENTER",
+        "gapVar": "space/12",
+        "size": [
+          "FIXED",
+          "HUG"
+        ],
+        "r": 16,
+        "fill": [
+          "color/bg/surface"
+        ],
+        "c": [
+          {
+            "t": "FRAME",
+            "n": "Icon bubble",
+            "x": 12,
+            "y": 20,
+            "w": 44,
+            "h": 44,
+            "lay": "row",
+            "gap": 0,
+            "pad": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "main": "CENTER",
+            "cross": "CENTER",
+            "size": [
+              "FIXED",
+              "FIXED"
+            ],
+            "r": 12,
+            "fill": [
+              "color/bg/surface-raised"
+            ],
+            "clip": true,
+            "c": [
+              {
+                "t": "INSTANCE",
+                "n": "Icon",
+                "x": 7,
+                "y": 7,
+                "w": 30,
+                "h": 30,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "comp": "Icon/cash",
+                "variant": "Style=3D",
+                "c": [
+                  {
+                    "t": "FRAME",
+                    "n": "Art",
+                    "x": 0,
+                    "y": 0,
+                    "w": 30,
+                    "h": 30,
+                    "size": [
+                      "FIXED",
+                      "FIXED"
+                    ],
+                    "c": [
+                      {
+                        "t": "VECTOR",
+                        "n": "cr3_0",
+                        "x": 2,
+                        "y": 6,
+                        "w": 26.3,
+                        "h": 20.6,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "r": 1.5,
+                        "fill": [
+                          "GRADIENT_LINEAR(#2F9C60,#1E7646)"
+                        ]
+                      },
+                      {
+                        "t": "VECTOR",
+                        "n": "cr2_1",
+                        "x": 12,
+                        "y": 13,
+                        "w": 16.4,
+                        "h": 14.1,
+                        "op": 0.55,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "r": 1,
+                        "fill": [
+                          "#17603A"
+                        ]
+                      },
+                      {
+                        "t": "VECTOR",
+                        "n": "Vector (Stroke)",
+                        "x": 2,
+                        "y": 14,
+                        "w": 25.8,
+                        "h": 9.6,
+                        "op": 0.7,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "fill": [
+                          "#6FD09C"
+                        ]
+                      },
+                      {
+                        "t": "VECTOR",
+                        "n": "Vector (Stroke)",
+                        "x": 2,
+                        "y": 15,
+                        "w": 25.8,
+                        "h": 9.6,
+                        "op": 0.7,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "fill": [
+                          "#6FD09C"
+                        ]
+                      },
+                      {
+                        "t": "VECTOR",
+                        "n": "Vector (Stroke)",
+                        "x": 2,
+                        "y": 16,
+                        "w": 25.8,
+                        "h": 9.6,
+                        "op": 0.7,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "fill": [
+                          "#6FD09C"
+                        ]
+                      },
+                      {
+                        "t": "VECTOR",
+                        "n": "cr3_2",
+                        "x": 2,
+                        "y": 6,
+                        "w": 26.3,
+                        "h": 15.9,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "r": 1.5,
+                        "fill": [
+                          "GRADIENT_LINEAR(#AEEACA,#52BD82,#2F9C60)"
+                        ]
+                      },
+                      {
+                        "t": "VECTOR",
+                        "n": "cr1.6_3",
+                        "x": 5,
+                        "y": 8,
+                        "w": 20.2,
+                        "h": 12.2,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "r": 0.800000011920929,
+                        "fill": [
+                          "GRADIENT_LINEAR(#D2F5E2,#A4E4C2,#7CCFA4)"
+                        ]
+                      },
+                      {
+                        "t": "VECTOR",
+                        "n": "Vector",
+                        "x": 8,
+                        "y": 15,
+                        "w": 4.3,
+                        "h": 2.5,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "fill": [
+                          "#4FB57E"
+                        ]
+                      },
+                      {
+                        "t": "VECTOR",
+                        "n": "Vector",
+                        "x": 18,
+                        "y": 10,
+                        "w": 4.3,
+                        "h": 2.5,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "fill": [
+                          "#4FB57E"
+                        ]
+                      },
+                      {
+                        "t": "VECTOR",
+                        "n": "cr0.4_4",
+                        "x": 8,
+                        "y": 9,
+                        "w": 14.4,
+                        "h": 9.2,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "r": 0.20000000298023224,
+                        "fill": [
+                          "GRADIENT_LINEAR(#FCF594,#ECDE4A,#D0C132)"
+                        ]
+                      },
+                      {
+                        "t": "VECTOR",
+                        "n": "cr0.4_5",
+                        "x": 18,
+                        "y": 16,
+                        "w": 4.6,
+                        "h": 7.3,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "r": 0.20000000298023224,
+                        "fill": [
+                          "GRADIENT_LINEAR(#CF9A26,#A77A18)"
+                        ]
+                      },
+                      {
+                        "t": "VECTOR",
+                        "n": "cr0.3_6",
+                        "x": 9,
+                        "y": 10,
+                        "w": 12.8,
+                        "h": 8.2,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "r": 0.15000000596046448,
+                        "fill": [
+                          "GRADIENT_LINEAR(#FFFFFF,#F2F3F6,#D6D9E1)"
+                        ]
+                      },
+                      {
+                        "t": "VECTOR",
+                        "n": "cr0.3_7",
+                        "x": 18,
+                        "y": 17,
+                        "w": 3,
+                        "h": 6.4,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "r": 0.15000000596046448,
+                        "fill": [
+                          "GRADIENT_LINEAR(#D6D9E1,#B4B8C4)"
+                        ]
+                      },
+                      {
+                        "t": "VECTOR",
+                        "n": "Vector (Stroke)",
+                        "x": 3,
+                        "y": 6,
+                        "w": 15.6,
+                        "h": 9,
+                        "op": 0.45,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "fill": [
+                          "#FFFFFF"
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "t": "FRAME",
+            "n": "Text",
+            "x": 68,
+            "y": 12,
+            "w": 107,
+            "h": 60,
+            "lay": "col",
+            "gap": 2,
+            "pad": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "main": "MIN",
+            "cross": "MIN",
+            "gapVar": "space/2",
+            "size": [
+              "FILL",
+              "HUG"
+            ],
+            "clip": true,
+            "c": [
+              {
+                "t": "TEXT",
+                "n": "Title",
+                "x": 0,
+                "y": 0,
+                "w": 107,
+                "h": 22,
+                "size": [
+                  "FILL",
+                  "HUG"
+                ],
+                "fill": [
+                  "color/text/primary"
+                ],
+                "text": "Bike repair",
+                "style": "Title"
+              },
+              {
+                "t": "TEXT",
+                "n": "Subtitle",
+                "x": 0,
+                "y": 24,
+                "w": 107,
+                "h": 36,
+                "size": [
+                  "FILL",
+                  "HUG"
+                ],
+                "fill": [
+                  "color/text/secondary"
+                ],
+                "text": "12 Nov · HDFC Bank ••4521",
+                "style": "Caption"
+              }
+            ]
+          },
+          {
+            "t": "FRAME",
+            "n": "Amount",
+            "x": 187,
+            "y": 17,
+            "w": 129,
+            "h": 50,
+            "lay": "col",
+            "gap": 4,
+            "pad": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "main": "MIN",
+            "cross": "MAX",
+            "gapVar": "space/4",
+            "size": [
+              "HUG",
+              "HUG"
+            ],
+            "clip": true,
+            "c": [
+              {
+                "t": "TEXT",
+                "n": "Amount",
+                "x": 68,
+                "y": 0,
+                "w": 61,
+                "h": 22,
+                "size": [
+                  "HUG",
+                  "HUG"
+                ],
+                "fill": [
+                  "color/text/primary"
+                ],
+                "text": "₹5,000",
+                "style": "Amount/M"
+              },
+              {
+                "t": "INSTANCE",
+                "n": "Loan Status",
+                "x": 0,
+                "y": 26,
+                "w": 129,
+                "h": 24,
+                "lay": "row",
+                "gap": 4,
+                "pad": [
+                  4,
+                  12,
+                  4,
+                  8
+                ],
+                "main": "MIN",
+                "cross": "CENTER",
+                "gapVar": "space/4",
+                "size": [
+                  "HUG",
+                  "HUG"
+                ],
+                "r": 8,
+                "fill": [
+                  "color/accent/yellow"
+                ],
+                "comp": "Loan Status",
+                "variant": "Status=Not repaid",
+                "texts": [
+                  {
+                    "n": "Label",
+                    "text": "Not repaid",
+                    "style": "Label",
+                    "textCase": "UPPER",
+                    "fill": [
+                      "color/text/on-brand"
+                    ]
+                  }
+                ],
+                "nested": [
+                  {
+                    "n": "Icon",
+                    "w": 16,
+                    "h": 16,
+                    "comp": "Icon/clock",
+                    "variant": "Style=Line"
+                  }
+                ],
+                "c": [
+                  {
+                    "t": "INSTANCE",
+                    "n": "Icon",
+                    "x": 8,
+                    "y": 4,
+                    "w": 16,
+                    "h": 16,
+                    "size": [
+                      "FIXED",
+                      "FIXED"
+                    ],
+                    "comp": "Icon/clock",
+                    "variant": "Style=Line",
+                    "c": [
+                      {
+                        "t": "VECTOR",
+                        "n": "Vector",
+                        "x": 1,
+                        "y": 1,
+                        "w": 13.3,
+                        "h": 13.3,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "stroke": [
+                          "color/text/on-brand"
+                        ],
+                        "sw": 1.3333333730697632
+                      },
+                      {
+                        "t": "VECTOR",
+                        "n": "Vector",
+                        "x": 8,
+                        "y": 4,
+                        "w": 2.7,
+                        "h": 5.3,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "stroke": [
+                          "color/text/on-brand"
+                        ],
+                        "sw": 1.3333333730697632
+                      }
+                    ]
+                  },
+                  {
+                    "t": "TEXT",
+                    "n": "Label",
+                    "x": 28,
+                    "y": 4,
+                    "w": 89,
+                    "h": 16,
+                    "size": [
+                      "HUG",
+                      "HUG"
+                    ],
+                    "fill": [
+                      "color/text/on-brand"
+                    ],
+                    "text": "Not repaid",
+                    "style": "Label",
+                    "textCase": "UPPER"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "t": "RECTANGLE",
+            "n": "Pressed overlay",
+            "x": 0,
+            "y": 0,
+            "w": 328,
+            "h": 84,
+            "op": 0.1,
+            "size": [
+              "FIXED",
+              "FIXED"
+            ],
+            "abs": true,
+            "r": 16,
+            "fill": [
+              "color/text/primary"
+            ]
+          }
+        ]
+      },
+      {
+        "t": "COMPONENT",
+        "n": "Status=Part repaid, State=Pressed",
+        "x": 377,
+        "y": 133,
+        "w": 328,
+        "h": 84,
+        "lay": "row",
+        "gap": 12,
+        "pad": [
+          12,
+          12,
+          12,
+          12
+        ],
+        "main": "MIN",
+        "cross": "CENTER",
+        "gapVar": "space/12",
+        "size": [
+          "FIXED",
+          "HUG"
+        ],
+        "r": 16,
+        "fill": [
+          "color/bg/surface"
+        ],
+        "c": [
+          {
+            "t": "FRAME",
+            "n": "Icon bubble",
+            "x": 12,
+            "y": 20,
+            "w": 44,
+            "h": 44,
+            "lay": "row",
+            "gap": 0,
+            "pad": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "main": "CENTER",
+            "cross": "CENTER",
+            "size": [
+              "FIXED",
+              "FIXED"
+            ],
+            "r": 12,
+            "fill": [
+              "color/bg/surface-raised"
+            ],
+            "clip": true,
+            "c": [
+              {
+                "t": "INSTANCE",
+                "n": "Icon",
+                "x": 7,
+                "y": 7,
+                "w": 30,
+                "h": 30,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "comp": "Icon/cash",
+                "variant": "Style=3D",
+                "c": [
+                  {
+                    "t": "FRAME",
+                    "n": "Art",
+                    "x": 0,
+                    "y": 0,
+                    "w": 30,
+                    "h": 30,
+                    "size": [
+                      "FIXED",
+                      "FIXED"
+                    ],
+                    "c": [
+                      {
+                        "t": "VECTOR",
+                        "n": "cr3_0",
+                        "x": 2,
+                        "y": 6,
+                        "w": 26.3,
+                        "h": 20.6,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "r": 1.5,
+                        "fill": [
+                          "GRADIENT_LINEAR(#2F9C60,#1E7646)"
+                        ]
+                      },
+                      {
+                        "t": "VECTOR",
+                        "n": "cr2_1",
+                        "x": 12,
+                        "y": 13,
+                        "w": 16.4,
+                        "h": 14.1,
+                        "op": 0.55,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "r": 1,
+                        "fill": [
+                          "#17603A"
+                        ]
+                      },
+                      {
+                        "t": "VECTOR",
+                        "n": "Vector (Stroke)",
+                        "x": 2,
+                        "y": 14,
+                        "w": 25.8,
+                        "h": 9.6,
+                        "op": 0.7,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "fill": [
+                          "#6FD09C"
+                        ]
+                      },
+                      {
+                        "t": "VECTOR",
+                        "n": "Vector (Stroke)",
+                        "x": 2,
+                        "y": 15,
+                        "w": 25.8,
+                        "h": 9.6,
+                        "op": 0.7,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "fill": [
+                          "#6FD09C"
+                        ]
+                      },
+                      {
+                        "t": "VECTOR",
+                        "n": "Vector (Stroke)",
+                        "x": 2,
+                        "y": 16,
+                        "w": 25.8,
+                        "h": 9.6,
+                        "op": 0.7,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "fill": [
+                          "#6FD09C"
+                        ]
+                      },
+                      {
+                        "t": "VECTOR",
+                        "n": "cr3_2",
+                        "x": 2,
+                        "y": 6,
+                        "w": 26.3,
+                        "h": 15.9,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "r": 1.5,
+                        "fill": [
+                          "GRADIENT_LINEAR(#AEEACA,#52BD82,#2F9C60)"
+                        ]
+                      },
+                      {
+                        "t": "VECTOR",
+                        "n": "cr1.6_3",
+                        "x": 5,
+                        "y": 8,
+                        "w": 20.2,
+                        "h": 12.2,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "r": 0.800000011920929,
+                        "fill": [
+                          "GRADIENT_LINEAR(#D2F5E2,#A4E4C2,#7CCFA4)"
+                        ]
+                      },
+                      {
+                        "t": "VECTOR",
+                        "n": "Vector",
+                        "x": 8,
+                        "y": 15,
+                        "w": 4.3,
+                        "h": 2.5,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "fill": [
+                          "#4FB57E"
+                        ]
+                      },
+                      {
+                        "t": "VECTOR",
+                        "n": "Vector",
+                        "x": 18,
+                        "y": 10,
+                        "w": 4.3,
+                        "h": 2.5,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "fill": [
+                          "#4FB57E"
+                        ]
+                      },
+                      {
+                        "t": "VECTOR",
+                        "n": "cr0.4_4",
+                        "x": 8,
+                        "y": 9,
+                        "w": 14.4,
+                        "h": 9.2,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "r": 0.20000000298023224,
+                        "fill": [
+                          "GRADIENT_LINEAR(#FCF594,#ECDE4A,#D0C132)"
+                        ]
+                      },
+                      {
+                        "t": "VECTOR",
+                        "n": "cr0.4_5",
+                        "x": 18,
+                        "y": 16,
+                        "w": 4.6,
+                        "h": 7.3,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "r": 0.20000000298023224,
+                        "fill": [
+                          "GRADIENT_LINEAR(#CF9A26,#A77A18)"
+                        ]
+                      },
+                      {
+                        "t": "VECTOR",
+                        "n": "cr0.3_6",
+                        "x": 9,
+                        "y": 10,
+                        "w": 12.8,
+                        "h": 8.2,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "r": 0.15000000596046448,
+                        "fill": [
+                          "GRADIENT_LINEAR(#FFFFFF,#F2F3F6,#D6D9E1)"
+                        ]
+                      },
+                      {
+                        "t": "VECTOR",
+                        "n": "cr0.3_7",
+                        "x": 18,
+                        "y": 17,
+                        "w": 3,
+                        "h": 6.4,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "r": 0.15000000596046448,
+                        "fill": [
+                          "GRADIENT_LINEAR(#D6D9E1,#B4B8C4)"
+                        ]
+                      },
+                      {
+                        "t": "VECTOR",
+                        "n": "Vector (Stroke)",
+                        "x": 3,
+                        "y": 6,
+                        "w": 15.6,
+                        "h": 9,
+                        "op": 0.45,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "fill": [
+                          "#FFFFFF"
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "t": "FRAME",
+            "n": "Text",
+            "x": 68,
+            "y": 12,
+            "w": 101,
+            "h": 60,
+            "lay": "col",
+            "gap": 2,
+            "pad": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "main": "MIN",
+            "cross": "MIN",
+            "gapVar": "space/2",
+            "size": [
+              "FILL",
+              "HUG"
+            ],
+            "clip": true,
+            "c": [
+              {
+                "t": "TEXT",
+                "n": "Title",
+                "x": 0,
+                "y": 0,
+                "w": 101,
+                "h": 22,
+                "size": [
+                  "FILL",
+                  "HUG"
+                ],
+                "fill": [
+                  "color/text/primary"
+                ],
+                "text": "Bike repair",
+                "style": "Title"
+              },
+              {
+                "t": "TEXT",
+                "n": "Subtitle",
+                "x": 0,
+                "y": 24,
+                "w": 101,
+                "h": 36,
+                "size": [
+                  "FILL",
+                  "HUG"
+                ],
+                "fill": [
+                  "color/text/secondary"
+                ],
+                "text": "12 Nov · HDFC Bank ••4521",
+                "style": "Caption"
+              }
+            ]
+          },
+          {
+            "t": "FRAME",
+            "n": "Amount",
+            "x": 181,
+            "y": 17,
+            "w": 135,
+            "h": 50,
+            "lay": "col",
+            "gap": 4,
+            "pad": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "main": "MIN",
+            "cross": "MAX",
+            "gapVar": "space/4",
+            "size": [
+              "HUG",
+              "HUG"
+            ],
+            "clip": true,
+            "c": [
+              {
+                "t": "TEXT",
+                "n": "Amount",
+                "x": 74,
+                "y": 0,
+                "w": 61,
+                "h": 22,
+                "size": [
+                  "HUG",
+                  "HUG"
+                ],
+                "fill": [
+                  "color/text/primary"
+                ],
+                "text": "₹5,000",
+                "style": "Amount/M"
+              },
+              {
+                "t": "INSTANCE",
+                "n": "Loan Status",
+                "x": 0,
+                "y": 26,
+                "w": 135,
+                "h": 24,
+                "lay": "row",
+                "gap": 4,
+                "pad": [
+                  4,
+                  12,
+                  4,
+                  8
+                ],
+                "main": "MIN",
+                "cross": "CENTER",
+                "gapVar": "space/4",
+                "size": [
+                  "HUG",
+                  "HUG"
+                ],
+                "r": 8,
+                "fill": [
+                  "color/accent/blue-soft"
+                ],
+                "comp": "Loan Status",
+                "variant": "Status=Part repaid",
+                "texts": [
+                  {
+                    "n": "Label",
+                    "text": "Part repaid",
+                    "style": "Label",
+                    "textCase": "UPPER",
+                    "fill": [
+                      "color/text/info"
+                    ]
+                  }
+                ],
+                "nested": [
+                  {
+                    "n": "Icon",
+                    "w": 16,
+                    "h": 16,
+                    "comp": "Icon/half",
+                    "variant": "Style=Line"
+                  }
+                ],
+                "c": [
+                  {
+                    "t": "INSTANCE",
+                    "n": "Icon",
+                    "x": 8,
+                    "y": 4,
+                    "w": 16,
+                    "h": 16,
+                    "size": [
+                      "FIXED",
+                      "FIXED"
+                    ],
+                    "comp": "Icon/half",
+                    "variant": "Style=Line",
+                    "c": [
+                      {
+                        "t": "VECTOR",
+                        "n": "Vector",
+                        "x": 1,
+                        "y": 1,
+                        "w": 13.3,
+                        "h": 13.3,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "stroke": [
+                          "color/text/info"
+                        ],
+                        "sw": 1.3333333730697632
+                      },
+                      {
+                        "t": "VECTOR",
+                        "n": "Vector",
+                        "x": 8,
+                        "y": 5,
+                        "w": 3.3,
+                        "h": 6.7,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "fill": [
+                          "color/text/info"
+                        ],
+                        "stroke": [
+                          "color/text/info"
+                        ],
+                        "sw": 1.3333333730697632
+                      }
+                    ]
+                  },
+                  {
+                    "t": "TEXT",
+                    "n": "Label",
+                    "x": 28,
+                    "y": 4,
+                    "w": 95,
+                    "h": 16,
+                    "size": [
+                      "HUG",
+                      "HUG"
+                    ],
+                    "fill": [
+                      "color/text/info"
+                    ],
+                    "text": "Part repaid",
+                    "style": "Label",
+                    "textCase": "UPPER"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "t": "RECTANGLE",
+            "n": "Pressed overlay",
+            "x": 0,
+            "y": 0,
+            "w": 328,
+            "h": 84,
+            "op": 0.1,
+            "size": [
+              "FIXED",
+              "FIXED"
+            ],
+            "abs": true,
+            "r": 16,
+            "fill": [
+              "color/text/primary"
+            ]
+          }
+        ]
+      },
+      {
+        "t": "COMPONENT",
+        "n": "Status=Repaid, State=Pressed",
+        "x": 729,
+        "y": 133,
+        "w": 328,
+        "h": 84,
+        "lay": "row",
+        "gap": 12,
+        "pad": [
+          12,
+          12,
+          12,
+          12
+        ],
+        "main": "MIN",
+        "cross": "CENTER",
+        "gapVar": "space/12",
+        "size": [
+          "FIXED",
+          "HUG"
+        ],
+        "r": 16,
+        "fill": [
+          "color/bg/surface"
+        ],
+        "c": [
+          {
+            "t": "FRAME",
+            "n": "Icon bubble",
+            "x": 12,
+            "y": 20,
+            "w": 44,
+            "h": 44,
+            "lay": "row",
+            "gap": 0,
+            "pad": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "main": "CENTER",
+            "cross": "CENTER",
+            "size": [
+              "FIXED",
+              "FIXED"
+            ],
+            "r": 12,
+            "fill": [
+              "color/bg/surface-raised"
+            ],
+            "clip": true,
+            "c": [
+              {
+                "t": "INSTANCE",
+                "n": "Icon",
+                "x": 7,
+                "y": 7,
+                "w": 30,
+                "h": 30,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "comp": "Icon/cash",
+                "variant": "Style=3D",
+                "c": [
+                  {
+                    "t": "FRAME",
+                    "n": "Art",
+                    "x": 0,
+                    "y": 0,
+                    "w": 30,
+                    "h": 30,
+                    "size": [
+                      "FIXED",
+                      "FIXED"
+                    ],
+                    "c": [
+                      {
+                        "t": "VECTOR",
+                        "n": "cr3_0",
+                        "x": 2,
+                        "y": 6,
+                        "w": 26.3,
+                        "h": 20.6,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "r": 1.5,
+                        "fill": [
+                          "GRADIENT_LINEAR(#2F9C60,#1E7646)"
+                        ]
+                      },
+                      {
+                        "t": "VECTOR",
+                        "n": "cr2_1",
+                        "x": 12,
+                        "y": 13,
+                        "w": 16.4,
+                        "h": 14.1,
+                        "op": 0.55,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "r": 1,
+                        "fill": [
+                          "#17603A"
+                        ]
+                      },
+                      {
+                        "t": "VECTOR",
+                        "n": "Vector (Stroke)",
+                        "x": 2,
+                        "y": 14,
+                        "w": 25.8,
+                        "h": 9.6,
+                        "op": 0.7,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "fill": [
+                          "#6FD09C"
+                        ]
+                      },
+                      {
+                        "t": "VECTOR",
+                        "n": "Vector (Stroke)",
+                        "x": 2,
+                        "y": 15,
+                        "w": 25.8,
+                        "h": 9.6,
+                        "op": 0.7,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "fill": [
+                          "#6FD09C"
+                        ]
+                      },
+                      {
+                        "t": "VECTOR",
+                        "n": "Vector (Stroke)",
+                        "x": 2,
+                        "y": 16,
+                        "w": 25.8,
+                        "h": 9.6,
+                        "op": 0.7,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "fill": [
+                          "#6FD09C"
+                        ]
+                      },
+                      {
+                        "t": "VECTOR",
+                        "n": "cr3_2",
+                        "x": 2,
+                        "y": 6,
+                        "w": 26.3,
+                        "h": 15.9,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "r": 1.5,
+                        "fill": [
+                          "GRADIENT_LINEAR(#AEEACA,#52BD82,#2F9C60)"
+                        ]
+                      },
+                      {
+                        "t": "VECTOR",
+                        "n": "cr1.6_3",
+                        "x": 5,
+                        "y": 8,
+                        "w": 20.2,
+                        "h": 12.2,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "r": 0.800000011920929,
+                        "fill": [
+                          "GRADIENT_LINEAR(#D2F5E2,#A4E4C2,#7CCFA4)"
+                        ]
+                      },
+                      {
+                        "t": "VECTOR",
+                        "n": "Vector",
+                        "x": 8,
+                        "y": 15,
+                        "w": 4.3,
+                        "h": 2.5,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "fill": [
+                          "#4FB57E"
+                        ]
+                      },
+                      {
+                        "t": "VECTOR",
+                        "n": "Vector",
+                        "x": 18,
+                        "y": 10,
+                        "w": 4.3,
+                        "h": 2.5,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "fill": [
+                          "#4FB57E"
+                        ]
+                      },
+                      {
+                        "t": "VECTOR",
+                        "n": "cr0.4_4",
+                        "x": 8,
+                        "y": 9,
+                        "w": 14.4,
+                        "h": 9.2,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "r": 0.20000000298023224,
+                        "fill": [
+                          "GRADIENT_LINEAR(#FCF594,#ECDE4A,#D0C132)"
+                        ]
+                      },
+                      {
+                        "t": "VECTOR",
+                        "n": "cr0.4_5",
+                        "x": 18,
+                        "y": 16,
+                        "w": 4.6,
+                        "h": 7.3,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "r": 0.20000000298023224,
+                        "fill": [
+                          "GRADIENT_LINEAR(#CF9A26,#A77A18)"
+                        ]
+                      },
+                      {
+                        "t": "VECTOR",
+                        "n": "cr0.3_6",
+                        "x": 9,
+                        "y": 10,
+                        "w": 12.8,
+                        "h": 8.2,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "r": 0.15000000596046448,
+                        "fill": [
+                          "GRADIENT_LINEAR(#FFFFFF,#F2F3F6,#D6D9E1)"
+                        ]
+                      },
+                      {
+                        "t": "VECTOR",
+                        "n": "cr0.3_7",
+                        "x": 18,
+                        "y": 17,
+                        "w": 3,
+                        "h": 6.4,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "r": 0.15000000596046448,
+                        "fill": [
+                          "GRADIENT_LINEAR(#D6D9E1,#B4B8C4)"
+                        ]
+                      },
+                      {
+                        "t": "VECTOR",
+                        "n": "Vector (Stroke)",
+                        "x": 3,
+                        "y": 6,
+                        "w": 15.6,
+                        "h": 9,
+                        "op": 0.45,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "fill": [
+                          "#FFFFFF"
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "t": "FRAME",
+            "n": "Text",
+            "x": 68,
+            "y": 12,
+            "w": 143,
+            "h": 60,
+            "lay": "col",
+            "gap": 2,
+            "pad": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "main": "MIN",
+            "cross": "MIN",
+            "gapVar": "space/2",
+            "size": [
+              "FILL",
+              "HUG"
+            ],
+            "clip": true,
+            "c": [
+              {
+                "t": "TEXT",
+                "n": "Title",
+                "x": 0,
+                "y": 0,
+                "w": 143,
+                "h": 22,
+                "size": [
+                  "FILL",
+                  "HUG"
+                ],
+                "fill": [
+                  "color/text/primary"
+                ],
+                "text": "Bike repair",
+                "style": "Title"
+              },
+              {
+                "t": "TEXT",
+                "n": "Subtitle",
+                "x": 0,
+                "y": 24,
+                "w": 143,
+                "h": 36,
+                "size": [
+                  "FILL",
+                  "HUG"
+                ],
+                "fill": [
+                  "color/text/secondary"
+                ],
+                "text": "12 Nov · HDFC Bank ••4521",
+                "style": "Caption"
+              }
+            ]
+          },
+          {
+            "t": "FRAME",
+            "n": "Amount",
+            "x": 223,
+            "y": 17,
+            "w": 93,
+            "h": 50,
+            "lay": "col",
+            "gap": 4,
+            "pad": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "main": "MIN",
+            "cross": "MAX",
+            "gapVar": "space/4",
+            "size": [
+              "HUG",
+              "HUG"
+            ],
+            "clip": true,
+            "c": [
+              {
+                "t": "TEXT",
+                "n": "Amount",
+                "x": 32,
+                "y": 0,
+                "w": 61,
+                "h": 22,
+                "size": [
+                  "HUG",
+                  "HUG"
+                ],
+                "fill": [
+                  "color/text/primary"
+                ],
+                "text": "₹5,000",
+                "style": "Amount/M"
+              },
+              {
+                "t": "INSTANCE",
+                "n": "Loan Status",
+                "x": 0,
+                "y": 26,
+                "w": 93,
+                "h": 24,
+                "lay": "row",
+                "gap": 4,
+                "pad": [
+                  4,
+                  12,
+                  4,
+                  8
+                ],
+                "main": "MIN",
+                "cross": "CENTER",
+                "gapVar": "space/4",
+                "size": [
+                  "HUG",
+                  "HUG"
+                ],
+                "r": 8,
+                "fill": [
+                  "color/brand/soft"
+                ],
+                "comp": "Loan Status",
+                "variant": "Status=Repaid",
+                "texts": [
+                  {
+                    "n": "Label",
+                    "text": "Repaid",
+                    "style": "Label",
+                    "textCase": "UPPER",
+                    "fill": [
+                      "color/text/brand"
+                    ]
+                  }
+                ],
+                "nested": [
+                  {
+                    "n": "Icon",
+                    "w": 16,
+                    "h": 16,
+                    "comp": "Icon/check-circle",
+                    "variant": "Style=Line"
+                  }
+                ],
+                "c": [
+                  {
+                    "t": "INSTANCE",
+                    "n": "Icon",
+                    "x": 8,
+                    "y": 4,
+                    "w": 16,
+                    "h": 16,
+                    "size": [
+                      "FIXED",
+                      "FIXED"
+                    ],
+                    "comp": "Icon/check-circle",
+                    "variant": "Style=Line",
+                    "c": [
+                      {
+                        "t": "VECTOR",
+                        "n": "Vector",
+                        "x": 1,
+                        "y": 1,
+                        "w": 13.3,
+                        "h": 13.3,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "stroke": [
+                          "color/text/brand"
+                        ],
+                        "sw": 1.3333333730697632
+                      },
+                      {
+                        "t": "VECTOR",
+                        "n": "Vector",
+                        "x": 5,
+                        "y": 6,
+                        "w": 5.3,
+                        "h": 4,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "stroke": [
+                          "color/text/brand"
+                        ],
+                        "sw": 1.3333333730697632
+                      }
+                    ]
+                  },
+                  {
+                    "t": "TEXT",
+                    "n": "Label",
+                    "x": 28,
+                    "y": 4,
+                    "w": 53,
+                    "h": 16,
+                    "size": [
+                      "HUG",
+                      "HUG"
+                    ],
+                    "fill": [
+                      "color/text/brand"
+                    ],
+                    "text": "Repaid",
+                    "style": "Label",
+                    "textCase": "UPPER"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "t": "RECTANGLE",
+            "n": "Pressed overlay",
+            "x": 0,
+            "y": 0,
+            "w": 328,
+            "h": 84,
+            "op": 0.1,
+            "size": [
+              "FIXED",
+              "FIXED"
+            ],
+            "abs": true,
+            "r": 16,
+            "fill": [
+              "color/text/primary"
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

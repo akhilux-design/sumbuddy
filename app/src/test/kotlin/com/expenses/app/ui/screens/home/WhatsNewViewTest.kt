@@ -86,7 +86,7 @@ class WhatsNewViewTest {
         assertEquals(listOf<HomeEvent>(HomeEvent.CloseWhatsNew), events)
     }
 
-    /** design/spec/v0.4.0 C 79: the bar and the sheet name 0.4.0 and list money lent to friends first. */
+    /** design/spec/screens/02-everyday 162: the bar and the sheet name 0.4.0 and list money lent to friends first. */
     @Test fun theSheetOf040ListsTheLentNotes() {
         show(LendSamples.homeWhatsNew040)
 

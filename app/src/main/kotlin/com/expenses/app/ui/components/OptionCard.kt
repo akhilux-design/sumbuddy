@@ -95,10 +95,10 @@ fun OptionCard(
 }
 
 /**
- * Person Choice (design/spec/v0.4.0, A 06 to A 10): an [OptionCard] with the person's [Avatar] in place of the icon
- * bubble and 12dp above and below the content, for picking one person ("Priya" / "Matches the name on the payment").
- * Its face, outline, edge, radio mark, motion, haptics and screen reader role are the Option Card's. The avatar says
- * nothing to screen readers: the name does.
+ * Person Choice (design/spec/screens/02-everyday 254, 256 to 259): an [OptionCard] with the person's [Avatar] in place
+ * of the icon bubble and 12dp above and below the content, for picking one person ("Priya" / "Matches the name on the
+ * payment"). Its face, outline, edge, radio mark, motion, haptics and screen reader role are the Option Card's. The
+ * avatar says nothing to screen readers: the name does.
  *
  * @param name the person's name.
  * @param subtitle one line about them, for example "₹6,500 still to come back".

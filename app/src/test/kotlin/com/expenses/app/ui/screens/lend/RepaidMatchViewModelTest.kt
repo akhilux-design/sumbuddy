@@ -40,9 +40,10 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * Money received for a loan (design/spec/v0.4.0 B 31 to B 38): which question opens, the lines of B 31 to B 34, what
- * Yes and Mark as repaid write, and that No and the group's way change nothing. Today is Monday 16 Nov 2026 (TestClock);
- * Rahul owes ₹6,500 (₹5,000 paid to "Rahul Menon" on 12 Nov, ₹1,500 by hand on 14 Nov), Priya ₹2,500 (16 Nov).
+ * Money received for a loan (design/spec/screens/03-getting-paid-back 77, 81 to 84, 87, 89, 90): which question opens,
+ * the lines of B 31 to B 34, what Yes and Mark as repaid write, and that No and the group's way change nothing. Today
+ * is Monday 16 Nov 2026 (TestClock); Rahul owes ₹6,500 (₹5,000 paid to "Rahul Menon" on 12 Nov, ₹1,500 by hand on 14
+ * Nov), Priya ₹2,500 (16 Nov).
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)

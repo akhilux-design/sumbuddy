@@ -194,8 +194,8 @@ fun AddExpenseScreen(
  * The AMOUNT label and the amount in `Amount/XL`, centred, typed with the number keyboard. When the amount is wrong
  * an alert mark and "That does not look right." show under it, so the error is not shown by colour alone. The message
  * opens down (Reveal), and each refused Add shakes the amount and plays the reject haptic ([shakeOn]). Add a loan and
- * Edit loan use it too (design/spec/v0.4.0 C 73 to C 77), with their own words and the 16dp mark 8dp from them
- * ([compactError], C 75).
+ * Edit loan use it too (design/spec/screens/03-getting-paid-back 65, 66, 68, 71, 74), with their own words and the 16dp
+ * mark 8dp from them ([compactError], C 75).
  *
  * @param error what is wrong, or null for "That does not look right.".
  */

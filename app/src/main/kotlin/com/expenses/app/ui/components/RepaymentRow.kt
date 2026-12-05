@@ -29,11 +29,11 @@ import com.expenses.app.ui.theme.AppTheme
 import com.expenses.app.ui.theme.Radius
 import com.expenses.app.ui.theme.Space
 
-/** The text action's fixed touch height (design/spec/v0.4.0 components/Repayment-Row: "a fixed 48 high touch target"). */
+/** The text action's fixed touch height (design/spec/components/Repayment-Row: "a fixed 48 high touch target"). */
 private val RepaymentActionHeight = 48.dp
 
 /**
- * Repayment Row (design/spec/v0.4.0 components/Repayment-Row): one repayment under PAID BACK on a loan's page (C 63,
+ * Repayment Row (design/spec/components/Repayment-Row): one repayment under PAID BACK on a loan's page (C 63,
  * C 64). The 3D cash icon in its bubble, the amount over the day and where it came from ("16 Nov · from SMS · HDFC Bank
  * ••4521", "1 Nov · by hand"), and at the end the text action "Remove" (`Button` style in `color/text/brand`, 12 at its
  * sides, 48 high). Padding 12 top, bottom and start, none at the end, so the action's touch area reaches the row's edge.

@@ -49,7 +49,7 @@ class ReviewPaymentsAccessibilityTest {
     fun cardHasAddIgnoreLentToAFriendAndEditDetailsActions() {
         show()
         val labels = compose.onNode(card).fetchSemanticsNode().config[SemanticsActions.CustomActions].map { it.label }
-        // "Lent to a friend" as the footer's "Lent" (design/spec/v0.4.0 A 02).
+        // "Lent to a friend" as the footer's "Lent" (design/spec/screens/02-everyday 34).
         assertEquals(listOf("Add", "Ignore", "Lent to a friend", "Edit details"), labels)
     }
 

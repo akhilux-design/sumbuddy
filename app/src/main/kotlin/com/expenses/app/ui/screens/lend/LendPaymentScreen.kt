@@ -27,9 +27,9 @@ import com.expenses.app.ui.screens.payment.whenAndSourceText
 import com.expenses.app.ui.theme.Space
 
 /**
- * Lent to a friend (design/spec/v0.4.0 A 06 to A 10): the payment at the top, "Who did you lend it to?" with the Name
- * field and the people, an optional note, why it is not counted, and "Mark as lent". Nothing to mark here (A 12) when
- * the payment cannot be lent.
+ * Lent to a friend (design/spec/screens/02-everyday 254, 256 to 259): the payment at the top, "Who did you lend it to?"
+ * with the Name field and the people, an optional note, why it is not counted, and "Mark as lent". Nothing to mark here
+ * (A 12) when the payment cannot be lent.
  *
  * @param state what to show; see [LendPaymentUiState]. [LendPaymentUiState.Lent] keeps the last form drawn, with its
  * taps ignored, while the caller moves on to the result.

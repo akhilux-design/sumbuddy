@@ -11,7 +11,10 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
-/** The reminder about money lent (design/spec/v0.4.0 C 71, C 72; spec decision 16): its three messages and the share sheet. */
+/**
+ * The reminder about money lent (design/spec/screens/03-getting-paid-back 62, 63; spec decision 16): its three messages
+ * and the share sheet.
+ */
 @RunWith(RobolectricTestRunner::class)
 class LendRemindTest {
     private val res = ApplicationProvider.getApplicationContext<Context>().resources

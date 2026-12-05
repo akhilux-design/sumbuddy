@@ -120,8 +120,9 @@ private fun PaymentMatchContent(state: PaymentMatchUiState.Shown, title: String,
 }
 
 /**
- * The money in at the top of Money received (design 03-getting-paid-back/02; design/spec/v0.4.0 B 31 to B 38): the Blue
- * Tag "From SMS", "+₹1,200" in `color/status/positive` and "HDFC Bank ••4521 · just now". Read as one by screen readers.
+ * The money in at the top of Money received (design 03-getting-paid-back/02; design/spec/screens/03-getting-paid-back
+ * 77, 81 to 84, 87, 89, 90): the Blue Tag "From SMS", "+₹1,200" in `color/status/positive` and "HDFC Bank ••4521 · just
+ * now". Read as one by screen readers.
  *
  * @param amountMinor what arrived, in paise.
  * @param accountName the account it arrived in (its name, else its bank), or null.

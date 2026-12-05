@@ -87,7 +87,8 @@ class SplitViewModelTest {
     }
 
     @Test fun aLentPaymentIsNotSplitAndSaysWhy() = runTest {
-        // Opened from an older "Payment detected" notification after the payment was marked as lent (design/spec/v0.4.0 A 22).
+        // Opened from an older "Payment detected" notification after the payment was marked as lent
+        // (design/spec/screens/02-everyday 262).
         env.seedGroup()
         val payment = env.smsPayment(250_000, "Priya Nair")
         val loans = LendRepository(env.db.lendDao(), env.expenses, env.transactions, env.clock)

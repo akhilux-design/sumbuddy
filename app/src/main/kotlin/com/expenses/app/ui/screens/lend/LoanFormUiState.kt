@@ -12,7 +12,7 @@ import java.time.LocalDate
 import java.time.YearMonth
 
 /**
- * The fields of Add a loan and Edit loan (design/spec/v0.4.0 C 73 to C 77), as they show.
+ * The fields of Add a loan and Edit loan (design/spec/screens/03-getting-paid-back 65, 66, 68, 71, 74), as they show.
  *
  * @param amountText the Amount field as typed (₹ is drawn before it).
  * @param amountError what is wrong with the amount after "Add loan" or "Save changes", or null.

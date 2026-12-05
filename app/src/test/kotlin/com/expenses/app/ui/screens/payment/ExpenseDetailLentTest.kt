@@ -39,8 +39,8 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * Expense detail and lending (design/spec/v0.4.0 A 04, A 05, A 14, A 15): who gets "Lent to a friend", what a lent
- * payment shows, and "Not lent" putting the payment back as it was.
+ * Expense detail and lending (design/spec/screens/02-everyday 08, 62, 263, 266): who gets "Lent to a friend", what a
+ * lent payment shows, and "Not lent" putting the payment back as it was.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)

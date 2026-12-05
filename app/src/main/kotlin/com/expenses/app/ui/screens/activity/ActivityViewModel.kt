@@ -57,8 +57,8 @@ import kotlinx.coroutines.flow.stateIn
  * @param categoryName the name of a built-in category as the person reads it ("Food"), which search matches.
  * @param compute where the list is worked out: off the main thread, as a search reads many payments at each key.
  * @param lendLabels what lending says about each payment (`LendRepository.observePaymentLabels`). Payments marked as
- * lent (design/spec/v0.4.0 A 16) are listed under All and Me as "Lent to Priya · UPI", never under Family, Splits or
- * Ignored, and count for nothing; search finds them by the friend's name and the loan's note too (A 21).
+ * lent (design/spec/screens/02-everyday 274) are listed under All and Me as "Lent to Priya · UPI", never under Family,
+ * Splits or Ignored, and count for nothing; search finds them by the friend's name and the loan's note too (A 21).
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class ActivityViewModel(

@@ -137,7 +137,7 @@ class YouViewModelTest {
         assertEquals(ThemeChoice.LIGHT, settings.settings.first { it.theme != ThemeChoice.SYSTEM }.theme)
     }
 
-    /** design/spec/v0.4.0 C 53: "Lent to friends" is always under MORE; its second line follows the loans. */
+    /** design/spec/screens/04-you 24: "Lent to friends" is always under MORE; its second line follows the loans. */
     @Test fun lentToFriendsSaysNothingYetWhatIsOutOrThatNothingIsOut() = runTest {
         val settings = SettingsRepository(PreferenceDataStoreFactory.create(scope = backgroundScope) { File(folder, "settings.preferences_pb") })
         val auth = MutableStateFlow<AuthState>(AuthState.SignedOut)

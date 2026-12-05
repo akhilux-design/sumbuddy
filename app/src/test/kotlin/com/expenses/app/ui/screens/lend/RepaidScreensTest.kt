@@ -16,7 +16,10 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** The words and taps of part B (design/spec/v0.4.0 B 31 to B 46), on the samples the previews show, on a tall screen. */
+/**
+ * The words and taps of part B (design/spec/README.md, "0.4.0 merged": B 31 to B 46), on the samples the previews
+ * show, on a tall screen.
+ */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w360dp-h2400dp")
 class RepaidScreensTest {

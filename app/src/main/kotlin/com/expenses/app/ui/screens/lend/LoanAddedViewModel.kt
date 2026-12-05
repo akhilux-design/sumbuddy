@@ -20,7 +20,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-/** What Lent (result) (design/spec/v0.4.0 A 13) shows. */
+/** What Lent (result) (design/spec/screens/02-everyday 261) shows. */
 sealed interface LoanAddedUiState {
     /** The loan is being read. */
     data object Loading : LoanAddedUiState

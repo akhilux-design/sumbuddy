@@ -28,9 +28,9 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
- * Lent to a friend for the payment [expenseId] (design/spec/v0.4.0 A 06 to A 12; spec b3, b9): who it was lent to, and
- * a note. "Mark as lent" marks the whole payment as lent in one write ([LendRepository.lendPayment]); the screen then
- * moves on to Lent (result).
+ * Lent to a friend for the payment [expenseId] (design/spec/screens/02-everyday 254, 256 to 260; spec b3, b9): who it
+ * was lent to, and a note. "Mark as lent" marks the whole payment as lent in one write ([LendRepository.lendPayment]);
+ * the screen then moves on to Lent (result).
  *
  * The people are read once, when the screen opens ([LendRepository.pickerPeople]): the person the payment's payee
  * names first, and chosen to start with; then people lent to before; then friends from the person's groups. Typing in

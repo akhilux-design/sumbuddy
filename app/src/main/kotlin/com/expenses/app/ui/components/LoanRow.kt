@@ -23,7 +23,7 @@ import com.expenses.app.ui.icons.AppIcon
 import com.expenses.app.ui.theme.AppTheme
 import com.expenses.app.ui.theme.Space
 
-/** How many lines a loan's title takes at most (design/spec/v0.4.0 components/Loan-Row, C4: two). */
+/** How many lines a loan's title takes at most (design/spec/components/Loan-Row, C4: two). */
 private const val LoanRowTitleLines = 2
 
 /**
@@ -34,7 +34,7 @@ private const val LoanRowTitleLines = 2
 private const val LoanRowMinTextEms = 6f
 
 /**
- * Loan Row (design/spec/v0.4.0 components/Loan-Row): one loan in the LOANS list of a person's page (C 60, C 61). The 3D
+ * Loan Row (design/spec/components/Loan-Row): one loan in the LOANS list of a person's page (C 60, C 61). The 3D
  * cash icon in its bubble, the loan's note (or "Loan") over the day and how it was made, and at the end the amount over
  * the [LoanStatusPill], so the state is in words and an icon, never in colour alone. Padding 12, gap 12, radius 16 on
  * `color/bg/surface`, as Expense Row; the title wraps to two lines at most, the amount never wraps. A tap opens the loan;

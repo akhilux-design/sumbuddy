@@ -223,7 +223,7 @@ private val HomeContent.spentCaption: Int
 
 /**
  * The tracking body: payment waiting for a decision, split totals, CARD BILLS (design 02-everyday/145), LENT
- * (design/spec/v0.4.0 C 50, C 52), the Latest header and the latest expenses.
+ * (design/spec/screens/02-everyday 248, 250), the Latest header and the latest expenses.
  */
 private fun LazyListScope.trackingItems(
     content: HomeContent.Tracking,
@@ -278,8 +278,9 @@ private fun LazyListScope.manualItems(content: HomeContent.Manual, lent: LentEnt
 }
 
 /**
- * LENT and its card (design/spec/v0.4.0 C 50, C 52): one Info Row, the 3D cash icon, "₹7,000 still to come back" /
- * "From 2 people" ("From Rahul" for one person) and a chevron; it opens the Lent screen. Nothing while nothing is out.
+ * LENT and its card (design/spec/screens/02-everyday 248, 250): one Info Row, the 3D cash icon, "₹7,000 still to come
+ * back" / "From 2 people" ("From Rahul" for one person) and a chevron; it opens the Lent screen. Nothing while nothing
+ * is out.
  */
 private fun LazyListScope.lentItems(lent: LentEntry?, onEvent: (HomeEvent) -> Unit) {
     if (lent == null) return
@@ -470,7 +471,7 @@ internal fun HighlightCard(content: @Composable ColumnScope.() -> Unit) {
 
 /**
  * The payment found in SMS with its Add, Split and Ignore buttons (no Split for a card bill payment), and "Lent to a
- * friend" under them for a payment that can be lent (design/spec/v0.4.0 A 00).
+ * friend" under them for a payment that can be lent (design/spec/screens/02-everyday 00).
  *
  * @param payment the payment to decide on.
  * @param onEvent receives the choice.
@@ -545,7 +546,7 @@ private fun DetectedPaymentCard(payment: DetectedPayment, onEvent: (HomeEvent) -
                 size = ButtonSize.Medium,
             )
         }
-        // Lent to a friend (design/spec/v0.4.0 A 00, A 01): full width under the three, above "Review all".
+        // Lent to a friend (design/spec/screens/02-everyday 00, 33): full width under the three, above "Review all".
         if (payment.lendable) {
             AppButton(
                 label = stringResource(R.string.lend_action),
@@ -622,7 +623,7 @@ private enum class EqualActionsSlot { Probe, Buttons }
 /**
  * Buttons side by side in equal widths, top aligned, as the design draws the card actions. When one label does
  * not fit its share on one line (a large font size), the buttons are stacked at full width instead, so no word is
- * broken. Review payments' footer uses it too (Ignore, Lent, Add; design/spec/v0.4.0 A 02).
+ * broken. Review payments' footer uses it too (Ignore, Lent, Add; design/spec/screens/02-everyday 34).
  *
  * @param spacing the space between two buttons, across or down.
  * @param content the buttons, in order.

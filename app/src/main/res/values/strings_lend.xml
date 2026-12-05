@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Money lent to friends (0.4.0, build/keep/v0.4.0/spec.md; design/spec/v0.4.0). Part A: marking a payment as lent. -->
+    <!-- Money lent to friends (0.4.0, build/keep/v0.4.0/spec.md; design/spec/README.md, "0.4.0 merged"). Part A:
+         marking a payment as lent. -->
 
     <!-- The entry, on Home's payment card, Add to expenses and Expense detail (A 00 to A 05). Also the screen reader
          name of Review's "Lent" button. -->
@@ -96,7 +97,7 @@
 
     <!-- Split it of a lent payment (A 22) -->
     <string name="lend_split_cannot">This payment is marked as lent, so it is not split.</string>
-    <!-- Part B: money in marked as repaid (design/spec/v0.4.0 B 30 to B 46). -->
+    <!-- Part B: money in marked as repaid (design/spec/README.md, "0.4.0 merged": B 30 to B 46). -->
 
     <!-- Loan Status (the pill of B 31 to B 34 and part C): the word of each state, shown in capitals. -->
     <string name="lend_status_not_repaid">Not repaid</string>
@@ -224,7 +225,7 @@
     <!-- Money in that paid a loan back, in Activity, Home's Latest and Month view (A 16): "Rahul paid you back · UPI". -->
     <string name="lend_row_paid_back">%1$s paid you back · %2$s</string>
 
-    <!-- Part C: the Lent section (design/spec/v0.4.0 C 50 to C 66, C 80). -->
+    <!-- Part C: the Lent section (design/spec/README.md, "0.4.0 merged": C 50 to C 66, C 80). -->
 
     <!-- Home's entry, Me side, while something is still to come back (C 50, C 52). -->
     <string name="lend_home_label">Lent</string>
@@ -353,7 +354,7 @@
     <string name="lend_loan_add_repayment">Add a repayment</string>
     <string name="lend_loan_remind">Remind</string>
     <string name="lend_loan_loading">Loading the loan</string>
-    <!-- Part D: by hand (design/spec/v0.4.0 C 67 to C 78). -->
+    <!-- Part D: by hand (design/spec/README.md, "0.4.0 merged": C 67 to C 78). -->
 
     <!-- Mark as repaid, asked (C 67). Rahul, ₹3,000 -->
     <string name="lend_mark_repaid_title">Mark as repaid?</string>

@@ -29,10 +29,10 @@ import com.expenses.app.ui.theme.AppTheme
 import com.expenses.app.ui.theme.Space
 
 /**
- * Paid back (result) (design/spec/v0.4.0 B 39, B 40, B 44, B 45): the tick when every loan the money went to is repaid
- * ("Priya paid you back"), else the half-filled circle ("₹2,000 back from Rahul"); what it did to the loans, what stays
- * as money in, the friend's row with what they still owe (Settled, "nothing still out", ₹0, once they owe nothing),
- * "See everything you lent", and Done and Undo.
+ * Paid back (result) (design/spec/screens/03-getting-paid-back 91, 92, 94, 95): the tick when every loan the money went
+ * to is repaid ("Priya paid you back"), else the half-filled circle ("₹2,000 back from Rahul"); what it did to the
+ * loans, what stays as money in, the friend's row with what they still owe (Settled, "nothing still out", ₹0, once they
+ * owe nothing), "See everything you lent", and Done and Undo.
  *
  * @param state what to show; [LoanRepaidUiState.Undone] keeps the last page drawn, without acting on taps, as the caller
  * leaves.

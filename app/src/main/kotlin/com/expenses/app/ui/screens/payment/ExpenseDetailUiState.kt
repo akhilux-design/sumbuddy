@@ -39,13 +39,13 @@ sealed interface ExpenseDetailUiState {
      * @param customCategories the person's own categories, for the chip of one chosen in the edit form.
      * @param samePayee "Change the others too?", asked after the category changed (v0.3.3 76, 78), or null.
      * @param moved the bar after "Move all" with its Undo (v0.3.3 77), or null.
-     * @param lendable true when "Lent to a friend" shows (design/spec/v0.4.0 A 04, A 05): a payment of the person's own
-     * that is added or ignored and can be lent ([com.expenses.app.lend.LendMath.canLend]): not split, not a card bill
-     * payment, not money in, not a friend's expense.
+     * @param lendable true when "Lent to a friend" shows (design/spec/screens/02-everyday 08, 62): a payment of the
+     * person's own that is added or ignored and can be lent ([com.expenses.app.lend.LendMath.canLend]): not split, not
+     * a card bill payment, not money in, not a friend's expense.
      * @param lent the loan of a payment marked as lent (A 14), or null.
      * @param confirmingNotLent true while "Not lent after all?" is asked (A 15).
-     * @param paidBack what money in paid back, when it was marked as a repayment (design/spec/v0.4.0 B 42, B 46); null
-     * otherwise.
+     * @param paidBack what money in paid back, when it was marked as a repayment (design/spec/screens/02-everyday 270,
+     * 271); null otherwise.
      * @param canMarkRepaid true when "Mark as repaid" shows (B 41): listed rupee money in that is no repayment yet, while
      * a loan is open.
      * @param confirmingNotRepayment true while "Not a repayment?" is asked (B 43).
@@ -78,8 +78,8 @@ sealed interface ExpenseDetailUiState {
 }
 
 /**
- * The loan of a payment marked as lent, as Expense detail says it (design/spec/v0.4.0 A 14, A 15): "Lent to Priya" /
- * "₹2,500 · not repaid".
+ * The loan of a payment marked as lent, as Expense detail says it (design/spec/screens/02-everyday 263, 266): "Lent to
+ * Priya" / "₹2,500 · not repaid".
  *
  * @param loanId the loan.
  * @param friend the friend's short name.
@@ -101,9 +101,9 @@ data class LentInfo(
 )
 
 /**
- * What money in paid back, as Expense detail says it (design/spec/v0.4.0 B 42, B 46): "Rahul paid you back" / "₹2,000 of
- * the ₹5,000 lent on 12 Nov" for one loan (the row opens it), "₹6,000 for 2 loans" for several (the row opens the
- * friend's page).
+ * What money in paid back, as Expense detail says it (design/spec/screens/02-everyday 270, 271): "Rahul paid you back"
+ * / "₹2,000 of the ₹5,000 lent on 12 Nov" for one loan (the row opens it), "₹6,000 for 2 loans" for several (the row
+ * opens the friend's page).
  *
  * @param friend the friend's short name.
  * @param personId the friend ([com.expenses.app.lend.LendPerson.id]).

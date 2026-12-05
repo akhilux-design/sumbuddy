@@ -30,7 +30,9 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
-/** Lent (result) (design/spec/v0.4.0 A 13): what it says, and Undo putting the payment back without asking. */
+/**
+ * Lent (result) (design/spec/screens/02-everyday 261): what it says, and Undo putting the payment back without asking.
+ */
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 class LoanAddedViewModelTest {

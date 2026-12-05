@@ -6,7 +6,7 @@ import com.expenses.app.ui.components.AvatarColor
 import com.expenses.app.ui.screens.payment.PaymentAccount
 import java.time.LocalDate
 
-/** What a loan's page (design/spec/v0.4.0 C 62 to C 66) shows. */
+/** What a loan's page (design/spec/screens/03-getting-paid-back 47, 48, 50 to 52) shows. */
 @Immutable
 sealed interface LoanUiState {
     /** The loan is being read. */

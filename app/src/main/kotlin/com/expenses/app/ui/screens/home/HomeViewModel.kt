@@ -92,9 +92,10 @@ import kotlinx.coroutines.sync.withLock
  * @param whatsNew the notes to announce on this open, claimed so they are announced once ([whatsNewToAnnounce]), or
  * null for none. Asked once, when the ViewModel is made.
  * @param lendLabels what lending says about each payment (`LendRepository.observePaymentLabels`): a lent payment in
- * LATEST reads "Lent to Priya · UPI" (design/spec/v0.4.0 A 17).
+ * LATEST reads "Lent to Priya · UPI" (design/spec/screens/02-everyday 246).
  * @param lentSummary what friends still owe (`LendRepository.observeSummary`): the LENT card on the Me side while
- * something is still to come back (design/spec/v0.4.0 C 50, C 52), signed in or not, never on the Family side.
+ * something is still to come back (design/spec/screens/02-everyday 248, 250), signed in or not, never on the Family
+ * side.
  *
  * Ignore on the payment card puts "Payment ignored" / "₹450 at Swiggy" with Undo in the card's place (v0.3.3 70; flow
  * lane 10). With more payments waiting the next one takes the card's place under the bar (71). The bar goes when its
@@ -166,8 +167,8 @@ class HomeViewModel(
     private val notices: Flow<List<BillPaidNotice>> = paidNotices(now.map { it.atZone(clock.zone).toLocalDate() }.distinctUntilChanged())
 
     /**
-     * Home's LATEST: the newest added expenses and the newest payments marked as lent (design/spec/v0.4.0 A 17), newest
-     * first, then the limit; with what lending says about each.
+     * Home's LATEST: the newest added expenses and the newest payments marked as lent (design/spec/screens/02-everyday
+     * 246), newest first, then the limit; with what lending says about each.
      */
     private val latest: Flow<Pair<List<ExpenseWithAccount>, Map<Long, LendLabel>>> = combine(
         expenses.observeLatest(LATEST_LIMIT),

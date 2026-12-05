@@ -14,8 +14,8 @@ import com.expenses.app.ui.screens.payment.shortDate
 import java.time.LocalDate
 import java.time.YearMonth
 
-// The confirm dialogs of a loan (design/spec/v0.4.0 A 15, C 67, C 70, C 78), each the shared ChoiceDialog shown in an
-// AnimatedOverlay: Back, a tap on the scrim and the second choice keep things as they are.
+// The confirm dialogs of a loan (design/spec/screens/02-everyday 266; 03-getting-paid-back 54, 61, 76), each the shared
+// ChoiceDialog shown in an AnimatedOverlay: Back, a tap on the scrim and the second choice keep things as they are.
 
 /** "Mark as repaid?" (C 67): "Rahul gave back the ₹3,000 still out. You can take this back on the loan." */
 @Composable

@@ -43,8 +43,8 @@ import java.time.YearMonth
  * adds up to, in paise, largest first, as Statistics counts it for This month (the person's share on the Me side, full
  * amounts on the Family side with a family). Empty for no ring: nothing spent yet (92), and the Family side without a
  * family, which has no Family statistics to open.
- * @param lent the LENT card between CARD BILLS and LATEST (design/spec/v0.4.0 C 50, C 52): what friends still owe, on
- * the Me side only, while something is still to come back; null for none.
+ * @param lent the LENT card between CARD BILLS and LATEST (design/spec/screens/02-everyday 248, 250): what friends
+ * still owe, on the Me side only, while something is still to come back; null for none.
  */
 @Immutable
 data class HomeUiState(
@@ -66,8 +66,8 @@ data class HomeUiState(
 )
 
 /**
- * Home's LENT card (design/spec/v0.4.0 C 50): "₹7,000 still to come back" / "From 2 people" ("From Rahul" for one
- * person), with a chevron; it opens the Lent screen.
+ * Home's LENT card (design/spec/screens/02-everyday 248): "₹7,000 still to come back" / "From 2 people" ("From Rahul"
+ * for one person), with a chevron; it opens the Lent screen.
  *
  * @param stillOutMinor what friends still owe, above 0.
  * @param people how many people still owe something.
@@ -246,7 +246,7 @@ data class SplitTotals(val owedToYouMinor: Long, val youOweMinor: Long)
  * @param splittable false for a card bill payment: it is not spending, so the card offers Add and Ignore only, as the
  * Review card leaves out "Split it instead".
  * @param lendable true when the payment can be marked as lent to a friend ([com.expenses.app.lend.LendMath.canLend]):
- * "Lent to a friend" shows under the buttons (design/spec/v0.4.0 A 00). False for a card bill payment.
+ * "Lent to a friend" shows under the buttons (design/spec/screens/02-everyday 00). False for a card bill payment.
  */
 @Immutable
 data class DetectedPayment(
@@ -310,7 +310,10 @@ sealed interface HomeEvent {
     /** "Split" on the detected payment [paymentId]: share it with others. */
     data class SplitDetectedPayment(val paymentId: Long) : HomeEvent
 
-    /** "Lent to a friend" on the detected payment [paymentId]: open Lent to a friend (design/spec/v0.4.0 A 06). */
+    /**
+     * "Lent to a friend" on the detected payment [paymentId]: open Lent to a friend (design/spec/screens/02-everyday
+     * 254).
+     */
     data class LendDetectedPayment(val paymentId: Long) : HomeEvent
 
     /** "Ignore" on the detected payment [paymentId]: do not count it. "Payment ignored" with Undo takes the card's place. */
@@ -355,7 +358,7 @@ sealed interface HomeEvent {
      */
     data class UndoBillPaid(val paymentIds: List<Long>) : HomeEvent
 
-    /** The LENT card: open the Lent screen (design/spec/v0.4.0 C 50, C 54). */
+    /** The LENT card: open the Lent screen (design/spec/screens/02-everyday 248; 03-getting-paid-back 33). */
     data object OpenLent : HomeEvent
 
     /** "See" on "Updated to 0.3.3": open the sheet "What's new in 0.3.3" (v0.3.3 82). */

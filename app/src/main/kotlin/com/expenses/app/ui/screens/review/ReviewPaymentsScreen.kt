@@ -354,8 +354,8 @@ private fun ReviewingContent(
             actionLabel = stringResource(R.string.review_add_all),
             onAction = { onEvent(ReviewPaymentsEvent.OpenAddAll) },
             footer = {
-                // Ignore, Lent and Add in equal widths (design/spec/v0.4.0 A 02); a card bill payment has no Lent. They
-                // stack when a label does not fit (a large font size), as the payment card on Home does.
+                // Ignore, Lent and Add in equal widths (design/spec/screens/02-everyday 34); a card bill payment has no
+                // Lent. They stack when a label does not fit (a large font size), as the payment card on Home does.
                 val lendName = stringResource(R.string.lend_action)
                 EqualActions(spacing = Space.s12) {
                     AppButton(
@@ -433,7 +433,7 @@ private fun ReviewingContent(
                             actions = listOfNotNull(
                                 CustomAccessibilityAction(addLabel) { decide(ReviewDecision.Add); true },
                                 CustomAccessibilityAction(ignoreLabel) { decide(ReviewDecision.Ignore); true },
-                                // "Lent to a friend" (design/spec/v0.4.0 A 02), as the footer's "Lent".
+                                // "Lent to a friend" (design/spec/screens/02-everyday 34), as the footer's "Lent".
                                 if (layer.card.lendable) {
                                     CustomAccessibilityAction(lendLabel) {
                                         onEvent(ReviewPaymentsEvent.Lend(layer.card.id))
@@ -802,8 +802,8 @@ private fun BreakdownRow(total: CategoryTotal) {
 }
 
 /**
- * All sorted (design 38): laid out like Expense added, with what was added, ignored and lent (design/spec/v0.4.0 A 19)
- * and the month so far. It has
+ * All sorted (design 38): laid out like Expense added, with what was added, ignored and lent
+ * (design/spec/screens/02-everyday 252) and the month so far. It has
  * no back arrow; Back does what Done does (the run ends), so a later review never carries this one's counts.
  */
 @Composable
@@ -876,7 +876,7 @@ private fun SortedContent(
                 icon = AppIcon.Ban,
             )
         }
-        // Payments marked as lent from the stack (design/spec/v0.4.0 A 19).
+        // Payments marked as lent from the stack (design/spec/screens/02-everyday 252).
         if (state.lentCount > 0) {
             InfoRow(
                 title = stringResource(R.string.lend_review_sorted_lent, state.lentCount),

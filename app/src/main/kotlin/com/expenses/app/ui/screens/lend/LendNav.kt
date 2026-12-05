@@ -53,7 +53,10 @@ fun NavGraphBuilder.lendDestinations(navController: NavController) {
     composable<EditLoan> { entry -> EditLoanRoute(navController, entry) }
 }
 
-/** The Lent screen with its ViewModel (design/spec/v0.4.0 C 54 to C 59). A row opens the person's page; "Add" and "Add a loan" open Add a loan. */
+/**
+ * The Lent screen with its ViewModel (design/spec/screens/03-getting-paid-back 33, 35 to 37, 39, 40). A row opens the
+ * person's page; "Add" and "Add a loan" open Add a loan.
+ */
 @Composable
 private fun LentRoute(navController: NavController, entry: NavBackStackEntry) {
     val viewModel = appViewModel { app ->
@@ -336,9 +339,10 @@ private fun LoanAddedRoute(navController: NavController, entry: NavBackStackEntr
 }
 
 /**
- * Money received for a loan with its ViewModel (design/spec/v0.4.0 B 31 to B 38). Marking plays `haptic/confirm` and
- * replaces the screen with Paid back (result); "Settling up in Flat 302" replaces it with the group's Money received.
- * Either answer, and "No, something else", takes the "Money you lent" notification away (spec b10); Back leaves it.
+ * Money received for a loan with its ViewModel (design/spec/screens/03-getting-paid-back 77, 81 to 84, 87, 89, 90).
+ * Marking plays `haptic/confirm` and replaces the screen with Paid back (result); "Settling up in Flat 302" replaces it
+ * with the group's Money received. Either answer, and "No, something else", takes the "Money you lent" notification
+ * away (spec b10); Back leaves it.
  */
 @Composable
 private fun RepaidMatchRoute(navController: NavController, entry: NavBackStackEntry) {

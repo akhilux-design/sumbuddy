@@ -2,8 +2,8 @@
   "name": "Review payments",
   "group": "Group/02 Everyday",
   "index": 34,
-  "darkId": "906:65428",
-  "lightId": "153:10128",
+  "darkId": "1089:78739",
+  "lightId": "1098:88165",
   "tree": {
     "t": "FRAME",
     "n": "Review payments",
@@ -322,16 +322,16 @@
                 "variant": "Stamp=None",
                 "props": {
                   "Note": "Friday dinner",
-                  "Category icon": "Icon/food / Style=3D",
                   "Show split": true,
                   "Count it in": "Family",
                   "Show count it in": false,
-                  "Amount": "₹450",
-                  "Category": "Food",
+                  "Category icon": "Icon/box / Style=3D",
+                  "Amount": "₹2,500",
+                  "Category": "Other",
                   "Show note": false,
-                  "When": "Today, 9:12 pm",
-                  "Payee": "Swiggy",
-                  "Account": "HDFC Credit Card ••4521"
+                  "When": "Today, 9:12 am",
+                  "Payee": "Priya Nair",
+                  "Account": "HDFC Bank ••4521"
                 },
                 "texts": [
                   {
@@ -345,7 +345,7 @@
                   },
                   {
                     "n": "Amount",
-                    "text": "₹450",
+                    "text": "₹2,500",
                     "style": "Amount/XL",
                     "fill": [
                       "color/text/primary"
@@ -353,7 +353,7 @@
                   },
                   {
                     "n": "Payee",
-                    "text": "Swiggy",
+                    "text": "Priya Nair",
                     "style": "Heading/M",
                     "align": "CENTER",
                     "fill": [
@@ -370,7 +370,7 @@
                   },
                   {
                     "n": "When",
-                    "text": "Today, 9:12 pm",
+                    "text": "Today, 9:12 am",
                     "style": "Body/M Strong",
                     "fill": [
                       "color/text/primary"
@@ -386,7 +386,7 @@
                   },
                   {
                     "n": "Account",
-                    "text": "HDFC Credit Card ••4521",
+                    "text": "HDFC Bank ••4521",
                     "style": "Body/M Strong",
                     "fill": [
                       "color/text/primary"
@@ -402,7 +402,7 @@
                   },
                   {
                     "n": "Category",
-                    "text": "Food",
+                    "text": "Other",
                     "style": "Body/M Strong",
                     "fill": [
                       "color/text/primary"
@@ -448,7 +448,7 @@
                     "n": "Icon",
                     "w": 32,
                     "h": 32,
-                    "comp": "Icon/food",
+                    "comp": "Icon/box",
                     "variant": "Style=3D"
                   },
                   {
@@ -526,7 +526,7 @@
             "n": "Ignore",
             "x": 16,
             "y": 16,
-            "w": 158,
+            "w": 101.3,
             "h": 57,
             "lay": "col",
             "gap": 0,
@@ -560,10 +560,47 @@
           },
           {
             "t": "INSTANCE",
-            "n": "Add",
-            "x": 186,
+            "n": "Lent",
+            "x": 129,
             "y": 16,
-            "w": 158,
+            "w": 101.3,
+            "h": 57,
+            "lay": "col",
+            "gap": 0,
+            "pad": [
+              0,
+              0,
+              5,
+              0
+            ],
+            "main": "MIN",
+            "cross": "MIN",
+            "size": [
+              "FILL",
+              "HUG"
+            ],
+            "comp": "Button",
+            "variant": "Style=Secondary, Size=Large, State=Default",
+            "props": {
+              "Label": "Lent"
+            },
+            "texts": [
+              {
+                "n": "Label",
+                "text": "Lent",
+                "style": "Button",
+                "fill": [
+                  "color/text/primary"
+                ]
+              }
+            ]
+          },
+          {
+            "t": "INSTANCE",
+            "n": "Add",
+            "x": 243,
+            "y": 16,
+            "w": 101.3,
             "h": 57,
             "lay": "col",
             "gap": 0,

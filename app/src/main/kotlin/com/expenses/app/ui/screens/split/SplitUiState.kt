@@ -36,7 +36,7 @@ enum class CannotSplitReason {
     /** A card bill payment: it is not spending, so it is never split (what the card bought is). */
     CARD_BILL,
 
-    /** A payment marked as lent to a friend (design/spec/v0.4.0 A 22): it is not split. */
+    /** A payment marked as lent to a friend (design/spec/screens/02-everyday 262): it is not split. */
     LENT,
 }
 

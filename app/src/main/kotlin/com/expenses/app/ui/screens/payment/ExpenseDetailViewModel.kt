@@ -71,15 +71,15 @@ import kotlinx.coroutines.sync.withLock
  * @param loans money lent to friends (0.4.0): the loan of a lent payment (A 14) and "Not lent" (A 15), and for money in
  * "Mark as repaid" (B 41), what it paid back and "Not a repayment" (B 42, B 43); null leaves lending out.
  *
- * Lent to a friend (design/spec/v0.4.0 A 04, A 05, A 14, A 15): an added or ignored payment of the person's own that
- * can be lent offers "Lent to a friend" (the caller opens Lent to a friend). A lent payment shows its loan in place of
- * its category and who it counts for, cannot be edited, and offers "Not lent", which asks first and then puts the
- * payment back as it was before (waiting, added or ignored), removing the loan and its repayments.
+ * Lent to a friend (design/spec/screens/02-everyday 08, 62, 263, 266): an added or ignored payment of the person's own
+ * that can be lent offers "Lent to a friend" (the caller opens Lent to a friend). A lent payment shows its loan in
+ * place of its category and who it counts for, cannot be edited, and offers "Not lent", which asks first and then puts
+ * the payment back as it was before (waiting, added or ignored), removing the loan and its repayments.
  *
- * Money in paid back (design/spec/v0.4.0 B 41 to B 43, B 46): listed rupee money in that is no repayment yet offers
- * "Mark as repaid" while a loan is open (the caller opens Money received for a loan). Money in that is a repayment shows
- * "Rahul paid you back" after who it counts for, and offers "Not a repayment", which asks first and then makes it plain
- * money in again (every part of it goes; the loans follow).
+ * Money in paid back (design/spec/screens/02-everyday 269 to 272): listed rupee money in that is no repayment yet
+ * offers "Mark as repaid" while a loan is open (the caller opens Money received for a loan). Money in that is a
+ * repayment shows "Rahul paid you back" after who it counts for, and offers "Not a repayment", which asks first and
+ * then makes it plain money in again (every part of it goes; the loans follow).
  *
  * Change the others too (v0.3.3 76 to 78; flow lane 05, suggestion 3): when the person changes the category of a
  * payment (on Choose category, or with Save changes) and older payments of their own to the same payee are in another

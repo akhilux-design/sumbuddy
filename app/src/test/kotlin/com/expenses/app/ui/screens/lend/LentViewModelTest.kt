@@ -24,7 +24,10 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
-/** The Lent screen (design/spec/v0.4.0 C 54 to C 58): its totals, the three chips and their order, and its empty states. */
+/**
+ * The Lent screen (design/spec/screens/03-getting-paid-back 33, 35 to 37, 39): its totals, the three chips and their
+ * order, and its empty states.
+ */
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 class LentViewModelTest {

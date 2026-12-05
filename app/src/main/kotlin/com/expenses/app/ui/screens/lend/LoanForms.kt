@@ -10,8 +10,8 @@ import com.expenses.app.ui.screens.payment.shortDate
 import java.time.LocalDate
 
 /**
- * What the forms of part D share (design/spec/v0.4.0 C 68, C 69, C 73 to C 77): reading a typed amount, the words of its
- * errors, and the day as the date row says it.
+ * What the forms of part D share (design/spec/screens/03-getting-paid-back 55, 58, 65, 66, 68, 71, 74): reading a typed
+ * amount, the words of its errors, and the day as the date row says it.
  */
 internal object LoanForms {
     /** The longest amount text kept, as Add expense keeps. */

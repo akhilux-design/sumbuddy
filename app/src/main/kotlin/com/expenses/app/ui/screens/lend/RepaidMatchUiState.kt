@@ -7,7 +7,7 @@ import com.expenses.app.ui.components.AvatarColor
 import com.expenses.app.ui.screens.settle.OwedFor
 import java.time.LocalDate
 
-/** What Money received for a loan (design/spec/v0.4.0 B 31 to B 38) shows. */
+/** What Money received for a loan (design/spec/screens/03-getting-paid-back 77, 81 to 84, 87, 89, 90) shows. */
 sealed interface RepaidMatchUiState {
     /** The money in and the loans are being read. */
     data object Loading : RepaidMatchUiState

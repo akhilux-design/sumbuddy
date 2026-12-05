@@ -12,10 +12,10 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 
 /**
- * Money in that may be a friend paying back a loan (spec b7; design/spec/v0.4.0 B 30): asks, never marks. The last of
- * the hooks after new SMS (`AppContainer.newPaymentsHooks`), so it sees only money in the settlement matcher did not
- * take; when a loan and a group balance could both be it, the matcher steps aside ([LendRepository.mayMatch]) and the
- * screen this notification opens asks which (B 35).
+ * Money in that may be a friend paying back a loan (spec b7; design/spec/screens/02-everyday 251): asks, never marks.
+ * The last of the hooks after new SMS (`AppContainer.newPaymentsHooks`), so it sees only money in the settlement
+ * matcher did not take; when a loan and a group balance could both be it, the matcher steps aside
+ * ([LendRepository.mayMatch]) and the screen this notification opens asks which (B 35).
  *
  * For each new credit it posts "Was this Rahul paying you back?" (one friend, by name or amount) or "Was this a friend
  * paying you back?" (several) when all of these hold: rupee money in, into an account the person did not switch off,

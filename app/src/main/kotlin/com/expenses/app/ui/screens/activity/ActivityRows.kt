@@ -51,8 +51,8 @@ internal val SectionExtraGap = Space.s12 - Space.s8
  * @param splitLabels `GroupsRepository.observeSplitLabels()`, so every list that shows rows (Activity, Home, Month
  * view) shows a split the same way. Empty when the person is signed out or splits nothing.
  * @param lendLabels `LendRepository.observePaymentLabels()`: a payment marked as lent ([ExpenseStatus.LENT]) comes
- * first of all cases, as [ActivityItemDetail.Lent] naming its friend (design/spec/v0.4.0 A 16); money in that paid a
- * loan back is [ActivityItemDetail.PaidBack] ("Rahul paid you back · UPI", the cash icon).
+ * first of all cases, as [ActivityItemDetail.Lent] naming its friend (design/spec/screens/02-everyday 274); money in
+ * that paid a loan back is [ActivityItemDetail.PaidBack] ("Rahul paid you back · UPI", the cash icon).
  */
 internal fun ExpenseWithAccount.toActivityItem(
     splitLabels: Map<String, SplitLabel> = emptyMap(),
@@ -61,7 +61,7 @@ internal fun ExpenseWithAccount.toActivityItem(
     val paidWith = paidWithLabel()
     val split = expense.groupExpenseId?.let(splitLabels::get)
     if (expense.status == ExpenseStatus.LENT) {
-        // Lent to a friend (design/spec/v0.4.0 A 16): its whole amount, the cash icon, never counted.
+        // Lent to a friend (design/spec/screens/02-everyday 274): its whole amount, the cash icon, never counted.
         val friend = (lendLabels[expense.id] as? LendLabel.Lent)?.shortName
         return ActivityItem(
             id = ActivityItemId.Expense(expense.id),

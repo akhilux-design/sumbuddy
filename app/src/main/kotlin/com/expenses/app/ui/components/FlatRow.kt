@@ -41,7 +41,7 @@ import com.expenses.app.ui.theme.Space
  * @param modifier the row's background, touch handling and padding.
  * @param subtitleStyle text style of the second line: `Caption` in most rows, `Body/M` in Info Row.
  * @param titleMaxLines how many lines the title may take before it ends in "..."; no limit unless a row asks for one
- * (a person's name on Lent wraps to two lines at most, design/spec/v0.4.0 C 80).
+ * (a person's name on Lent wraps to two lines at most, design/spec/screens/03-getting-paid-back 41).
  * @param trailing what sits at the end, or null for nothing.
  */
 @Composable

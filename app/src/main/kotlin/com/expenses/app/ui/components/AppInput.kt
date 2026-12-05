@@ -119,7 +119,8 @@ private const val AppInputSelectionAlpha = 0.4f
  * icon of Activity's Search field (v0.3.3 72). It only shows what the field is for; it is not a button.
  * @param errorDescription in the error state without a [helper]: what screen readers report as the error, in place of
  * the label, and no alert mark is drawn at the field's end. For a form that says what is wrong in its own line under
- * the field, with the alert icon (Add a repayment, design/spec/v0.4.0 C 69). Null for the usual look.
+ * the field, with the alert icon (Add a repayment, design/spec/screens/03-getting-paid-back 58). Null for the usual
+ * look.
  */
 @Composable
 fun AppInput(

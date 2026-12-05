@@ -52,8 +52,8 @@ sealed interface ReviewPaymentsUiState {
      * (Undo on "Split. Sorted." takes a split back, not this screen), so Undo is hidden as on the stack.
      * @param notCountedCount how many of the payments added pay a card bill: added, but not counted in [addedMinor];
      * the screen says so in words.
-     * @param lentCount payments marked as lent to a friend in this run (design/spec/v0.4.0 A 19): "Lent 1" / "Not
-     * counted. Listed under Lent."
+     * @param lentCount payments marked as lent to a friend in this run (design/spec/screens/02-everyday 252): "Lent 1"
+     * / "Not counted. Listed under Lent."
      */
     @Immutable
     data class Sorted(
@@ -93,7 +93,7 @@ sealed interface ReviewPaymentsUiState {
  * @param note the person's note, or null; shown as a "Note" row when set.
  * @param custom the person's own category, shown in place of [category] (Other); null for a built-in one.
  * @param lendable true when the payment can be lent ([com.expenses.app.lend.LendMath.canLend]): the footer has "Lent"
- * (design/spec/v0.4.0 A 02). False for a card bill payment, whose footer stays Ignore and Add.
+ * (design/spec/screens/02-everyday 34). False for a card bill payment, whose footer stays Ignore and Add.
  */
 @Immutable
 data class ReviewCard(
@@ -158,8 +158,8 @@ enum class ReviewDecision {
     Ignore,
 
     /**
-     * "Lent", then "Mark as lent" on Lent to a friend (design/spec/v0.4.0 A 02): not counted, listed under Lent. Never a
-     * swipe; it becomes a decision once the payment is lent.
+     * "Lent", then "Mark as lent" on Lent to a friend (design/spec/screens/02-everyday 34): not counted, listed under
+     * Lent. Never a swipe; it becomes a decision once the payment is lent.
      */
     Lent,
 }
@@ -222,8 +222,9 @@ sealed interface ReviewPaymentsEvent {
     data class Split(val paymentId: Long) : ReviewPaymentsEvent
 
     /**
-     * "Lent" on [paymentId], or its TalkBack action "Lent to a friend" (design/spec/v0.4.0 A 02): the payment becomes
-     * one of the run's lent payments (a decision once it is lent), and the caller opens Lent to a friend.
+     * "Lent" on [paymentId], or its TalkBack action "Lent to a friend" (design/spec/screens/02-everyday 34): the
+     * payment becomes one of the run's lent payments (a decision once it is lent), and the caller opens Lent to a
+     * friend.
      */
     data class Lend(val paymentId: Long) : ReviewPaymentsEvent
 

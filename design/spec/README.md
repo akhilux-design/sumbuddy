@@ -19,10 +19,179 @@ Everything needed to build the SumBuddy Android app without opening Figma. Expor
 A screen `.json` holds `name`, `group`, `index`, `darkId` and `lightId` (Figma node ids of the two themes) and `tree`,
 the dump of the screen frame. Both themes share one tree: colours are token names, resolved per theme in `tokens.json`.
 
-There are 392 screens per theme (244 before 0.3.3 was merged). File numbers never change: a screen added later gets
-the next number in its folder, so the numbers do not follow the order on the Figma board.
+There are 489 screens per theme (392 before 0.4.0 was merged, 244 before 0.3.3). File numbers never change: a
+screen added later gets the next number in its folder, so the numbers do not follow the order on the Figma board.
 
 Spacing linked, 2026-11-29: 284 gaps (107 screens, 30 components) now name their `space/*` token in `gapVar`; nothing moved.
+
+## 0.4.0 merged, 2026-12-05
+
+0.4.0 (money lent to friends) was drawn on the Figma page `v0.4.0` (`1035:2`) and merged into the main design on
+5 Dec: the Screens boards (Dark `23:3`, Light `80:1257`), the Design System page and the Flow frame `3:2`. The page
+`v0.4.0` stays in the file as the record, with its options not chosen (`Group/Z`, with C 51) and the frame "SumBuddy:
+app flow v0.4.0 (lending)" (`1049:14141`). Its export, which was `design/spec/v0.4.0`, now lives outside git in
+`build/keep/v0.4.0/spec-export-v0.4.0`: build from this folder. Product and technical spec:
+`build/keep/v0.4.0/spec.md`; merge choices: `build/keep/v0.4.0/questions.md` (QM1 to QM17); ids:
+`build/keep/v0.4.0/merge-dark-ids.json`, `merge-light-ids.json`.
+
+- **New screens (97), 489 per theme.** Numbered after the last file of each folder: `02-everyday/244` to `277` (34)
+  and `03-getting-paid-back/33` to `95` (63). New sections on both boards, titled "Name · count": in 02 Everyday
+  "Lent to a friend · 8" (after Add a payment); in 03 Getting paid back "Lent · 9", "Lent: person · 5", "Lent: loan ·
+  18", "Lent: add and edit a loan · 12", "Money received: a loan · 14" and "Paid back · 5". The other new screens are in
+  the sections of the screen they vary: Home (`244` to `250`), Notifications (`251`), Review payments (`252`), Add a
+  payment (`253`), Split a payment (`262`), Expense detail (`263` to `273`), Activity and month (`274` to `276`) and
+  Search in Activity (`277`).
+- **Replaced (8).** The v0.4.0 screen took the main screen's place; the file keeps its number and name, with a new
+  tree, new ids and both PNGs: `02-everyday/00` Home, `33` Home (several waiting), `34` Review payments, `05` Add to
+  expenses, `08` Expense detail, `62` Expense detail (ignored), `162` Home (what's new, sheet; "What's new in 0.4.0");
+  `04-you/24` You (More).
+- **Changed in place (46, same Dark ids, new Light ids).** The Ghost "Lent to a friend" under Add, Split and Ignore
+  on Home's payment card (`02-everyday/03`, `51`, `125`, `126`, `148`, `149`, `154`, `156`; not on a card bill
+  payment); Ignore, Lent, Add in the Review payments footer (`35` to `37`, `127`, `171` to `174`, `177`, `178`; not
+  on card bill cards); "Split it instead | Lent to a friend" on Add to expenses (`129`, `182`, `06-family/25`); "Lent
+  to a friend | Delete expense" on Expense detail (`02-everyday/60`, `61`, `191` to `194`, `06-family/26`); the "Lent
+  to friends" row first in the More card on You (`04-you/00`, `06`, `09`, `17` to `23`, `25` to `31`); "Updated to
+  0.4.0" on Home (what's new) (`02-everyday/161`).
+- **Version numbers only (17).** 0.3.3 became 0.4.0 and 0.3.4 became 0.4.1, so App update agrees with What's new in
+  0.4.0: `02-everyday/168` to `170` (update notifications) and `04-you/47` to `49`, `51` to `61` (App update). The You
+  screens above changed the same way.
+- **components/.** New `Loan-Status` (`1036:35`), `Loan-Row` (`1036:206`, with `Loan-Row-large-text.png`),
+  `Repayment-Row` (`1036:207`) and `Person-Choice` (`1037:137458`), each `.json`, `.png` and `.md`, on the Design
+  System page (`Block/Loan Status`, `Block/Loan Row`, `Block/Repayment Row`, `Block/Person Choice`). The 32 older
+  components match their files and did not change.
+- **Icons.** `Icon/half` (`1036:17`, Line and 3D, in the Icons block): `../icons/svg/half_line.svg` and
+  `half_3d.svg`. A fresh export differs only in gradient ids, attribute order and rounding, so they were kept.
+- **Light frames.** Each dumps the same as its Dark frame apart from the root's x and y, with the meant difference
+  of 0.3.3: the Theme Button shows `Showing=Light` (and its moon) on the Light board of the You screens; `04-you/20`
+  and `31` are explicit Light and Dark frames on both boards, so they dump the same.
+- **flow.md** follows `3:2`: lanes 02D Lent: marking a payment, 05B Money in: repaid, 05C The Lent section and 05D
+  Lent: by hand (ending with the ideas not built) are new; cards with the `0.4.0` badge (#C11574) were added or
+  changed in 0.4.0. v0.4.0's screen numbers are left out of the cards.
+- **Not checked again:** `tokens.json`, `typography.json` and `motion.md`; 0.4.0 added no variable, style or motion
+  token, so they were kept as they are.
+- **Checked (5 Dec):** all 168 written screens (97 new, 71 rewritten) equal a fresh `dump.js` dump of their Dark frame
+  (FNV-1a over the compact JSON, `name` to `tree`), every Light frame dumps the same apart from the differences
+  above, and all 336 PNGs are 360 x 800. The 321 screens 0.4.0 did not touch still match their frames. `flow.md`
+  matches `3:2` card by card (19 lanes, 322 rows, 643 cards, numbering from the arrows), with its header and legend.
+
+**Sample data.** Today is Monday 16 Nov 2026; the person is Arjun. Part A shows the moment before Priya's loan exists:
+₹2,500 paid by UPI to "Priya Nair" from HDFC Bank ••4521 at 9:12; Rahul owes ₹6,500, Kiran has paid back everything.
+Part B shows Rahul's ₹2,000 arriving on 16 Nov. Part C: Rahul (Green) owes ₹4,500 of ₹6,500 (₹5,000 Bike repair from
+a payment, ₹2,000 back on 16 Nov; ₹1,500 Concert tickets by hand); Priya (Pink) ₹2,500 not repaid; Kiran (Blue)
+₹3,000 by hand, repaid on 1 Nov. Still to come back ₹7,000, lent in all ₹12,000, got back ₹5,000. The month's
+spending stays ₹18,240.
+
+**Design numbers.** The app's code, tests and previews name 0.4.0's states by their v0.4.0 numbers (A for marking a
+payment as lent, B for money in marked as repaid, C for the Lent section and loans by hand). Each maps to one file
+here. A 11 was never used; C 51 (Home with a Lent tile, the entry not chosen) was not merged.
+
+| v0.4.0 | File in `screens/` |
+|---|---|
+| A 00 | `02-everyday/00-home` |
+| A 01 | `02-everyday/33-home-several-waiting` |
+| A 02 | `02-everyday/34-review-payments` |
+| A 03 | `02-everyday/05-add-to-expenses` |
+| A 04 | `02-everyday/08-expense-detail` |
+| A 05 | `02-everyday/62-expense-detail-ignored` |
+| A 06 | `02-everyday/254-lent-to-a-friend` |
+| A 07 | `02-everyday/256-lent-to-a-friend-typing-a-new-name` |
+| A 08 | `02-everyday/257-lent-to-a-friend-nobody-known-yet` |
+| A 09 | `02-everyday/258-lent-to-a-friend-nobody-chosen` |
+| A 10 | `02-everyday/259-lent-to-a-friend-note-typed` |
+| A 12 | `02-everyday/260-nothing-to-mark-here` |
+| A 13 | `02-everyday/261-lent-result` |
+| A 14 | `02-everyday/263-expense-detail-lent` |
+| A 15 | `02-everyday/266-expense-detail-not-lent-asked` |
+| A 16 | `02-everyday/274-activity-lent-and-paid-back-rows` |
+| A 17 | `02-everyday/246-home-latest-with-a-lent-row` |
+| A 18 | `02-everyday/275-month-view-lent-not-counted` |
+| A 19 | `02-everyday/252-review-payments-all-sorted-one-lent` |
+| A 20 | `02-everyday/253-add-to-expenses-already-sorted-lent` |
+| A 21 | `02-everyday/277-activity-search-a-lent-payment-found` |
+| A 22 | `02-everyday/262-split-it-lent-payment` |
+| A 23 | `02-everyday/264-expense-detail-lent-part-repaid` |
+| A 24 | `02-everyday/265-expense-detail-lent-repaid` |
+| A 25 | `02-everyday/267-expense-detail-not-lent-asked-added` |
+| A 26 | `02-everyday/268-expense-detail-not-lent-asked-ignored` |
+| A 27 | `02-everyday/247-home-lent-row-loan-not-read-yet` |
+| A 28 | `02-everyday/276-month-view-only-lent-not-counted` |
+| A 29 | `02-everyday/255-lent-to-a-friend-being-saved` |
+| B 30 | `02-everyday/251-notification-paid-back-a-loan` |
+| B 31 | `03-getting-paid-back/77-money-received-a-loan-part` |
+| B 32 | `03-getting-paid-back/81-money-received-a-loan-in-full` |
+| B 33 | `03-getting-paid-back/82-money-received-more-than-the-loan` |
+| B 34 | `03-getting-paid-back/83-money-received-more-than-everything` |
+| B 35 | `03-getting-paid-back/84-money-received-a-loan-or-a-group` |
+| B 36 | `03-getting-paid-back/87-money-received-who-paid-you-back` |
+| B 37 | `03-getting-paid-back/90-money-received-nothing-to-mark` |
+| B 38 | `03-getting-paid-back/89-money-received-who-paid-you-back-none-chosen` |
+| B 39 | `03-getting-paid-back/91-paid-back-result-in-full` |
+| B 40 | `03-getting-paid-back/92-paid-back-result-part` |
+| B 41 | `02-everyday/269-expense-detail-money-in-can-be-marked` |
+| B 42 | `02-everyday/270-expense-detail-money-in-a-repayment` |
+| B 43 | `02-everyday/272-expense-detail-not-a-repayment-asked` |
+| B 44 | `03-getting-paid-back/94-paid-back-result-two-loans` |
+| B 45 | `03-getting-paid-back/95-paid-back-result-money-left-over` |
+| B 46 | `02-everyday/271-expense-detail-money-in-repays-two-loans` |
+| B 47 | `03-getting-paid-back/85-money-received-a-loan-or-a-group-two-friends` |
+| B 48 | `03-getting-paid-back/86-money-received-a-loan-or-a-direct-split` |
+| B 49 | `03-getting-paid-back/88-money-received-who-paid-you-back-nothing-chosen-yet` |
+| B 100 | `03-getting-paid-back/78-money-received-older-money-in` |
+| B 101 | `03-getting-paid-back/79-money-received-loading` |
+| B 102 | `03-getting-paid-back/80-money-received-being-marked` |
+| B 103 | `03-getting-paid-back/93-paid-back-result-one-loan-in-full-more-out` |
+| B 104 | `02-everyday/273-expense-detail-deleted-money-in-a-repayment` |
+| C 50 | `02-everyday/248-home-lent-card` |
+| C 52 | `02-everyday/250-home-lent-not-signed-in` |
+| C 53 | `04-you/24-you-more` |
+| C 54 | `03-getting-paid-back/33-lent` |
+| C 55 | `03-getting-paid-back/35-lent-repaid` |
+| C 56 | `03-getting-paid-back/36-lent-all` |
+| C 57 | `03-getting-paid-back/37-lent-nothing-still-out` |
+| C 58 | `03-getting-paid-back/39-lent-nothing-lent-yet` |
+| C 59 | `03-getting-paid-back/40-lent-loading` |
+| C 60 | `03-getting-paid-back/42-person` |
+| C 61 | `03-getting-paid-back/45-person-all-repaid` |
+| C 62 | `03-getting-paid-back/47-loan-not-repaid-from-a-payment` |
+| C 63 | `03-getting-paid-back/48-loan-part-repaid` |
+| C 64 | `03-getting-paid-back/50-loan-repaid` |
+| C 65 | `03-getting-paid-back/51-loan-by-hand-not-repaid` |
+| C 66 | `03-getting-paid-back/52-loan-payment-no-longer-on-this-phone` |
+| C 67 | `03-getting-paid-back/54-loan-mark-as-repaid-asked` |
+| C 68 | `03-getting-paid-back/55-loan-add-a-repayment` |
+| C 69 | `03-getting-paid-back/58-loan-add-a-repayment-not-valid` |
+| C 70 | `03-getting-paid-back/61-loan-remove-a-repayment-asked` |
+| C 71 | `03-getting-paid-back/62-remind-one-loan` |
+| C 72 | `03-getting-paid-back/63-remind-a-person-several-loans` |
+| C 73 | `03-getting-paid-back/65-add-a-loan` |
+| C 74 | `03-getting-paid-back/66-add-a-loan-filled` |
+| C 75 | `03-getting-paid-back/68-add-a-loan-not-valid` |
+| C 76 | `03-getting-paid-back/71-edit-loan-from-a-payment` |
+| C 77 | `03-getting-paid-back/74-edit-loan-by-hand` |
+| C 78 | `03-getting-paid-back/76-edit-loan-delete-asked` |
+| C 79 | `02-everyday/162-home-what-s-new-sheet` |
+| C 80 | `03-getting-paid-back/41-lent-long-names-large-amounts` |
+| C 81 | `03-getting-paid-back/38-lent-repaid-nobody-repaid-yet` |
+| C 82 | `03-getting-paid-back/34-lent-one-person` |
+| C 83 | `02-everyday/249-home-lent-card-one-person` |
+| C 84 | `03-getting-paid-back/43-person-nothing-back-yet` |
+| C 85 | `03-getting-paid-back/46-person-loading` |
+| C 86 | `03-getting-paid-back/53-loan-loading` |
+| C 87 | `03-getting-paid-back/44-person-no-account-payment-gone` |
+| C 88 | `03-getting-paid-back/49-loan-payment-with-no-payee-or-account` |
+| C 89 | `02-everyday/245-home-manual-mode-lent-card` |
+| C 90 | `02-everyday/244-home-start-fresh-lent-card` |
+| C 91 | `03-getting-paid-back/59-loan-add-a-repayment-blank` |
+| C 92 | `03-getting-paid-back/69-add-a-loan-amount-not-right` |
+| C 93 | `03-getting-paid-back/70-edit-loan-by-hand-less-than-paid-back` |
+| C 94 | `03-getting-paid-back/72-edit-loan-from-a-payment-not-lent-asked` |
+| C 95 | `03-getting-paid-back/73-edit-loan-payment-no-longer-on-this-phone` |
+| C 96 | `03-getting-paid-back/64-remind-a-person-one-open-loan` |
+| C 97 | `03-getting-paid-back/67-add-a-loan-being-saved` |
+| C 98 | `03-getting-paid-back/75-edit-loan-being-saved` |
+| C 99 | `03-getting-paid-back/56-loan-add-a-repayment-being-saved` |
+| C 105 | `03-getting-paid-back/57-loan-add-a-repayment-another-day` |
+| C 106 | `03-getting-paid-back/60-loan-add-a-repayment-less-still-out-now` |
 
 ## 0.3.3 merged, 2026-11-28
 

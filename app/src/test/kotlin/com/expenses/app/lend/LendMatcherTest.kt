@@ -32,9 +32,9 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 /**
- * The lending question after new SMS (spec b7, b10; design/spec/v0.4.0 B 30): which money in is asked about and in what
- * words, and that nothing is ever marked by itself. Today is Monday 16 Nov 2026, 12:00 (TestClock); Rahul owes ₹6,500
- * (₹5,000 paid to "Rahul Menon" on 12 Nov, ₹1,500 by hand on 14 Nov), Priya ₹2,500.
+ * The lending question after new SMS (spec b7, b10; design/spec/screens/02-everyday 251): which money in is asked about
+ * and in what words, and that nothing is ever marked by itself. Today is Monday 16 Nov 2026, 12:00 (TestClock); Rahul
+ * owes ₹6,500 (₹5,000 paid to "Rahul Menon" on 12 Nov, ₹1,500 by hand on 14 Nov), Priya ₹2,500.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class)

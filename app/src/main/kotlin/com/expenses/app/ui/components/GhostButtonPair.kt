@@ -20,18 +20,19 @@ private val PairDividerHeight = 20.dp
 private val PairFaceHeight = 44.dp
 
 /**
- * Two Ghost Medium buttons side by side with the Swipe Card's short line between them (design/spec/v0.4.0 A 03, A 04:
- * "Split it instead" | "Lent to a friend", "Lent to a friend" | "Delete expense"). Each takes half the width; when a
- * label would not fit its half (a narrow phone, a large font), each gets its own width and an equal share of what is
- * left, and only when even that is too narrow do they wrap. In a right-to-left language the first sits at the right.
+ * Two Ghost Medium buttons side by side with the Swipe Card's short line between them (design/spec/screens/02-everyday
+ * 05, 08: "Split it instead" | "Lent to a friend", "Lent to a friend" | "Delete expense"). Each takes half the width;
+ * when a label would not fit its half (a narrow phone, a large font), each gets its own width and an equal share of
+ * what is left, and only when even that is too narrow do they wrap. In a right-to-left language the first sits at the
+ * right.
  *
  * @param first the first button's label.
  * @param onFirst called when the first button is tapped.
  * @param second the second button's label.
  * @param onSecond called when the second button is tapped.
  * @param modifier layout changes from the caller; the pair fills the width it is given.
- * @param divider false for two buttons 12dp apart with no line between them (a loan's footer, design/spec/v0.4.0 C 62:
- * "Add a repayment" and "Remind").
+ * @param divider false for two buttons 12dp apart with no line between them (a loan's footer,
+ * design/spec/screens/03-getting-paid-back 47: "Add a repayment" and "Remind").
  */
 @Composable
 fun GhostButtonPair(

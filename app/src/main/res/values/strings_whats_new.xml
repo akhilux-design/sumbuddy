@@ -20,7 +20,7 @@
     <string name="whats_new_0_3_3_card_bills_title">Card bills marked as paid</string>
     <string name="whats_new_0_3_3_card_bills_body">By the payment, or with one tap.</string>
 
-    <!-- The notes of 0.4.0 (design/spec/v0.4.0 C 79): money lent to friends. -->
+    <!-- The notes of 0.4.0 (design/spec/screens/02-everyday 162): money lent to friends. -->
     <string name="whats_new_0_4_0_lent_title">Lent to a friend</string>
     <string name="whats_new_0_4_0_lent_body">Mark a payment as lent. It stays out of your spending.</string>
     <string name="whats_new_0_4_0_paid_back_title">Paid back</string>

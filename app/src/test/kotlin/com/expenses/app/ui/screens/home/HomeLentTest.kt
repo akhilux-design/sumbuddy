@@ -37,9 +37,9 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * Home and lending (design/spec/v0.4.0 A 00, A 17, C 50): "Lent to a friend" on the payment card (not for a card bill
- * payment), the lent row in LATEST, the month's spending not moving, and the LENT card on the Me side while something
- * is still to come back.
+ * Home and lending (design/spec/screens/02-everyday 00, 246, 248): "Lent to a friend" on the payment card (not for a
+ * card bill payment), the lent row in LATEST, the month's spending not moving, and the LENT card on the Me side while
+ * something is still to come back.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)

@@ -539,8 +539,8 @@ data class StatisticsCategory(
 )
 
 /**
- * Lent to a friend (design/spec/v0.4.0 A 06 to A 10, A 12): who a payment was lent to, and a note. A modal, opened from
- * Home's payment card, Review payments, Add to expenses and Expense detail. Owned by the lend feature.
+ * Lent to a friend (design/spec/screens/02-everyday 254, 256 to 260): who a payment was lent to, and a note. A modal,
+ * opened from Home's payment card, Review payments, Add to expenses and Expense detail. Owned by the lend feature.
  *
  * @param expenseId the payment to mark as lent.
  */
@@ -548,7 +548,7 @@ data class StatisticsCategory(
 data class LendPayment(val expenseId: Long)
 
 /**
- * Lent (result) (design/spec/v0.4.0 A 13): "Lent to Priya" with Done and Undo, after "Mark as lent".
+ * Lent (result) (design/spec/screens/02-everyday 261): "Lent to Priya" with Done and Undo, after "Mark as lent".
  *
  * @param loanId the loan just made.
  */
@@ -556,17 +556,17 @@ data class LendPayment(val expenseId: Long)
 data class LoanAdded(val loanId: Long)
 
 /**
- * The Lent section (design/spec/v0.4.0 C 54 to C 59): everyone lent to and what is still to come back. A push screen,
- * entered from Home's LENT card (C 50), You > More's "Lent to friends" (C 53) and the "See everything you lent" row of
- * [LoanAdded] and [LoanRepaid]. Owned by the lend feature.
+ * The Lent section (design/spec/screens/03-getting-paid-back 33, 35 to 37, 39, 40): everyone lent to and what is still
+ * to come back. A push screen, entered from Home's LENT card (C 50), You > More's "Lent to friends" (C 53) and the "See
+ * everything you lent" row of [LoanAdded] and [LoanRepaid]. Owned by the lend feature.
  */
 @Serializable
 data object Lent
 
 /**
- * A loan's page (design/spec/v0.4.0 C 62 to C 66): who, how much, what is back and the payment it came from. A push
- * screen, opened from a person's page, the "Lent to Priya" row of a lent payment's Expense detail (A 14) and the "Rahul
- * paid you back" row of money in that repaid one loan (B 42). Owned by the lend feature.
+ * A loan's page (design/spec/screens/03-getting-paid-back 47, 48, 50 to 52): who, how much, what is back and the
+ * payment it came from. A push screen, opened from a person's page, the "Lent to Priya" row of a lent payment's Expense
+ * detail (A 14) and the "Rahul paid you back" row of money in that repaid one loan (B 42). Owned by the lend feature.
  *
  * @param loanId the loan.
  */
@@ -574,10 +574,10 @@ data object Lent
 data class LoanPage(val loanId: Long)
 
 /**
- * Money received, for a loan (design/spec/v0.4.0 B 31 to B 38): "Was this Rahul paying you back?", "What was this ₹1,200
- * from Rahul?" (a loan or a group balance), "Who paid you back?" and Nothing to mark. A push screen, opened from the
- * "Money you lent" notification and from "Mark as repaid" on the money in's Expense detail (B 41). Owned by the lend
- * feature.
+ * Money received, for a loan (design/spec/screens/03-getting-paid-back 77, 81 to 84, 87, 89, 90): "Was this Rahul
+ * paying you back?", "What was this ₹1,200 from Rahul?" (a loan or a group balance), "Who paid you back?" and Nothing
+ * to mark. A push screen, opened from the "Money you lent" notification and from "Mark as repaid" on the money in's
+ * Expense detail (B 41). Owned by the lend feature.
  *
  * @param creditExpenseId the money in.
  */
@@ -585,7 +585,8 @@ data class LoanPage(val loanId: Long)
 data class RepaidMatch(val creditExpenseId: Long)
 
 /**
- * Paid back (result) (design/spec/v0.4.0 B 39, B 40, B 44, B 45): what the money in repaid, with Done and Undo.
+ * Paid back (result) (design/spec/screens/03-getting-paid-back 91, 92, 94, 95): what the money in repaid, with Done and
+ * Undo.
  *
  * @param creditExpenseId the money in just marked as a repayment.
  */
@@ -593,9 +594,9 @@ data class RepaidMatch(val creditExpenseId: Long)
 data class LoanRepaid(val creditExpenseId: Long)
 
 /**
- * A person's page in Lent (design/spec/v0.4.0 C 60, C 61): what they still owe and their loans. A push screen, opened
- * from Lent's rows and from the "Rahul paid you back" row of money in that repaid several loans (B 46). Owned by the
- * lend feature.
+ * A person's page in Lent (design/spec/screens/03-getting-paid-back 42, 45): what they still owe and their loans. A
+ * push screen, opened from Lent's rows and from the "Rahul paid you back" row of money in that repaid several loans (B
+ * 46). Owned by the lend feature.
  *
  * @param personId the person ([com.expenses.app.lend.LendPerson.id]).
  */
@@ -603,9 +604,9 @@ data class LoanRepaid(val creditExpenseId: Long)
 data class LentPerson(val personId: Long)
 
 /**
- * Add a loan (design/spec/v0.4.0 C 73 to C 75): money lent by hand, with no payment behind it. A modal, opened from
- * "Add" on Lent and on a person's page and from "Add a loan" on Lent's empty card; "Add loan" replaces it with the new
- * loan's page. Owned by the lend feature.
+ * Add a loan (design/spec/screens/03-getting-paid-back 65, 66, 68): money lent by hand, with no payment behind it. A
+ * modal, opened from "Add" on Lent and on a person's page and from "Add a loan" on Lent's empty card; "Add loan"
+ * replaces it with the new loan's page. Owned by the lend feature.
  *
  * @param personId the person chosen to start with ("Add" on their page), or null for nobody.
  */
@@ -613,8 +614,8 @@ data class LentPerson(val personId: Long)
 data class AddLoan(val personId: Long? = null)
 
 /**
- * Edit loan (design/spec/v0.4.0 C 76 to C 78): who, the note and, for a loan added by hand, the amount and the day;
- * "Delete loan". A modal, opened from "Edit" on a loan's page. Owned by the lend feature.
+ * Edit loan (design/spec/screens/03-getting-paid-back 71, 74, 76): who, the note and, for a loan added by hand, the
+ * amount and the day; "Delete loan". A modal, opened from "Edit" on a loan's page. Owned by the lend feature.
  *
  * @param loanId the loan.
  */

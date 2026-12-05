@@ -20,7 +20,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 
-/** What a person's page in Lent (design/spec/v0.4.0 C 60, C 61) shows. */
+/** What a person's page in Lent (design/spec/screens/03-getting-paid-back 42, 45) shows. */
 @Immutable
 sealed interface LentPersonUiState {
     /** The person is being read. */

@@ -40,8 +40,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
- * Money received for a loan (design/spec/v0.4.0 B 31 to B 38; spec b5, b6) for the money in [creditId]: which loan it
- * pays back, asked, never assumed (decision 11).
+ * Money received for a loan (design/spec/screens/03-getting-paid-back 77, 81 to 84, 87, 89, 90; spec b5, b6) for the
+ * money in [creditId]: which loan it pays back, asked, never assumed (decision 11).
  *
  * It opens on the question that fits:
  * - nothing to mark (B 37) when the money in is gone, is not rupee money in that is listed, is a repayment already, or

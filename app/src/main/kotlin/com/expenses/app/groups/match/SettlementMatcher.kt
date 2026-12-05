@@ -49,7 +49,7 @@ import kotlinx.coroutines.flow.first
  *
  * Money lent to friends (0.4.0, spec b7): when money in matches a balance (to clear or to ask about) and a loan may be
  * what it pays back too ([loanMayMatch]), it settles nothing, posts nothing and leaves the credit to the lending hook,
- * whose question opens a screen that asks "a loan or the group" (design/spec/v0.4.0 B 35).
+ * whose question opens a screen that asks "a loan or the group" (design/spec/screens/03-getting-paid-back 84).
  *
  * Only the settlement goes to the server; the SMS stays on the phone and nothing is logged.
  *

@@ -1,0 +1,485 @@
+{
+  "name": "Person Choice",
+  "id": "1037:137458",
+  "properties": {
+    "Name#1037:0": {
+      "type": "TEXT",
+      "defaultValue": "Priya"
+    },
+    "Subtitle#1037:3": {
+      "type": "TEXT",
+      "defaultValue": "Matches the name on the payment"
+    },
+    "Selected": {
+      "type": "VARIANT",
+      "defaultValue": "False",
+      "variantOptions": [
+        "False",
+        "True"
+      ]
+    }
+  },
+  "tree": {
+    "t": "COMPONENT_SET",
+    "n": "Person Choice",
+    "x": 0,
+    "y": 36,
+    "w": 730,
+    "h": 143,
+    "lay": "row",
+    "gap": 24,
+    "pad": [
+      24,
+      24,
+      24,
+      24
+    ],
+    "main": "MIN",
+    "cross": "MIN",
+    "size": [
+      "HUG",
+      "HUG"
+    ],
+    "r": 16,
+    "stroke": [
+      "color/border/subtle"
+    ],
+    "sw": 1,
+    "dash": [
+      6,
+      6
+    ],
+    "clip": true,
+    "c": [
+      {
+        "t": "COMPONENT",
+        "n": "Selected=False",
+        "x": 25,
+        "y": 25,
+        "w": 328,
+        "h": 92,
+        "lay": "col",
+        "gap": 0,
+        "pad": [
+          0,
+          0,
+          5,
+          0
+        ],
+        "main": "MIN",
+        "cross": "MIN",
+        "size": [
+          "FIXED",
+          "HUG"
+        ],
+        "c": [
+          {
+            "t": "FRAME",
+            "n": "Face",
+            "x": 0,
+            "y": 0,
+            "w": 328,
+            "h": 87,
+            "lay": "row",
+            "gap": 12,
+            "pad": [
+              12,
+              16,
+              12,
+              16
+            ],
+            "main": "MIN",
+            "cross": "CENTER",
+            "gapVar": "space/12",
+            "size": [
+              "FILL",
+              "HUG"
+            ],
+            "r": 16,
+            "fill": [
+              "color/bg/surface"
+            ],
+            "stroke": [
+              "color/border/subtle"
+            ],
+            "sw": 1.5,
+            "c": [
+              {
+                "t": "INSTANCE",
+                "n": "Avatar",
+                "x": 18,
+                "y": 24,
+                "w": 40,
+                "h": 40,
+                "lay": "row",
+                "gap": 0,
+                "pad": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "main": "CENTER",
+                "cross": "CENTER",
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "r": 999,
+                "fill": [
+                  "color/accent/pink"
+                ],
+                "comp": "Avatar",
+                "variant": "Color=Pink, Type=Initial",
+                "props": {
+                  "Initial": "P"
+                },
+                "texts": [
+                  {
+                    "n": "Initial",
+                    "text": "P",
+                    "style": "Title",
+                    "fill": [
+                      "color/text/on-brand"
+                    ]
+                  }
+                ],
+                "c": [
+                  {
+                    "t": "TEXT",
+                    "n": "Initial",
+                    "x": 15,
+                    "y": 9,
+                    "w": 10,
+                    "h": 22,
+                    "size": [
+                      "HUG",
+                      "HUG"
+                    ],
+                    "fill": [
+                      "color/text/on-brand"
+                    ],
+                    "text": "P",
+                    "style": "Title"
+                  }
+                ]
+              },
+              {
+                "t": "FRAME",
+                "n": "Text",
+                "x": 70,
+                "y": 14,
+                "w": 205,
+                "h": 60,
+                "lay": "col",
+                "gap": 2,
+                "pad": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "main": "MIN",
+                "cross": "MIN",
+                "gapVar": "space/2",
+                "size": [
+                  "FILL",
+                  "HUG"
+                ],
+                "clip": true,
+                "c": [
+                  {
+                    "t": "TEXT",
+                    "n": "Title",
+                    "x": 0,
+                    "y": 0,
+                    "w": 205,
+                    "h": 22,
+                    "size": [
+                      "FILL",
+                      "HUG"
+                    ],
+                    "fill": [
+                      "color/text/primary"
+                    ],
+                    "text": "Priya",
+                    "style": "Title"
+                  },
+                  {
+                    "t": "TEXT",
+                    "n": "Subtitle",
+                    "x": 0,
+                    "y": 24,
+                    "w": 205,
+                    "h": 36,
+                    "size": [
+                      "FILL",
+                      "HUG"
+                    ],
+                    "fill": [
+                      "color/text/secondary"
+                    ],
+                    "text": "Matches the name on the payment",
+                    "style": "Caption"
+                  }
+                ]
+              },
+              {
+                "t": "FRAME",
+                "n": "Radio",
+                "x": 287,
+                "y": 32,
+                "w": 24,
+                "h": 24,
+                "lay": "row",
+                "gap": 0,
+                "pad": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "main": "CENTER",
+                "cross": "CENTER",
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "r": 999,
+                "stroke": [
+                  "color/border/subtle"
+                ],
+                "sw": 2,
+                "clip": true
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "t": "COMPONENT",
+        "n": "Selected=True",
+        "x": 377,
+        "y": 25,
+        "w": 328,
+        "h": 93,
+        "lay": "col",
+        "gap": 0,
+        "pad": [
+          0,
+          0,
+          5,
+          0
+        ],
+        "main": "MIN",
+        "cross": "MIN",
+        "size": [
+          "FIXED",
+          "HUG"
+        ],
+        "c": [
+          {
+            "t": "FRAME",
+            "n": "Face",
+            "x": 0,
+            "y": 0,
+            "w": 328,
+            "h": 88,
+            "lay": "row",
+            "gap": 12,
+            "pad": [
+              12,
+              16,
+              12,
+              16
+            ],
+            "main": "MIN",
+            "cross": "CENTER",
+            "gapVar": "space/12",
+            "size": [
+              "FILL",
+              "HUG"
+            ],
+            "r": 16,
+            "fill": [
+              "color/brand/soft"
+            ],
+            "stroke": [
+              "color/brand/primary"
+            ],
+            "sw": 2,
+            "fx": [
+              "DROP_SHADOW(0,5,0,color/brand/edge)"
+            ],
+            "c": [
+              {
+                "t": "INSTANCE",
+                "n": "Avatar",
+                "x": 18,
+                "y": 24,
+                "w": 40,
+                "h": 40,
+                "lay": "row",
+                "gap": 0,
+                "pad": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "main": "CENTER",
+                "cross": "CENTER",
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "r": 999,
+                "fill": [
+                  "color/accent/pink"
+                ],
+                "comp": "Avatar",
+                "variant": "Color=Pink, Type=Initial",
+                "props": {
+                  "Initial": "P"
+                },
+                "texts": [
+                  {
+                    "n": "Initial",
+                    "text": "P",
+                    "style": "Title",
+                    "fill": [
+                      "color/text/on-brand"
+                    ]
+                  }
+                ],
+                "c": [
+                  {
+                    "t": "TEXT",
+                    "n": "Initial",
+                    "x": 15,
+                    "y": 9,
+                    "w": 10,
+                    "h": 22,
+                    "size": [
+                      "HUG",
+                      "HUG"
+                    ],
+                    "fill": [
+                      "color/text/on-brand"
+                    ],
+                    "text": "P",
+                    "style": "Title"
+                  }
+                ]
+              },
+              {
+                "t": "FRAME",
+                "n": "Text",
+                "x": 70,
+                "y": 14,
+                "w": 204,
+                "h": 60,
+                "lay": "col",
+                "gap": 2,
+                "pad": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "main": "MIN",
+                "cross": "MIN",
+                "gapVar": "space/2",
+                "size": [
+                  "FILL",
+                  "HUG"
+                ],
+                "clip": true,
+                "c": [
+                  {
+                    "t": "TEXT",
+                    "n": "Title",
+                    "x": 0,
+                    "y": 0,
+                    "w": 204,
+                    "h": 22,
+                    "size": [
+                      "FILL",
+                      "HUG"
+                    ],
+                    "fill": [
+                      "color/text/primary"
+                    ],
+                    "text": "Priya",
+                    "style": "Title"
+                  },
+                  {
+                    "t": "TEXT",
+                    "n": "Subtitle",
+                    "x": 0,
+                    "y": 24,
+                    "w": 204,
+                    "h": 36,
+                    "size": [
+                      "FILL",
+                      "HUG"
+                    ],
+                    "fill": [
+                      "color/text/secondary"
+                    ],
+                    "text": "Matches the name on the payment",
+                    "style": "Caption"
+                  }
+                ]
+              },
+              {
+                "t": "FRAME",
+                "n": "Radio",
+                "x": 286,
+                "y": 32,
+                "w": 24,
+                "h": 24,
+                "lay": "row",
+                "gap": 0,
+                "pad": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "main": "CENTER",
+                "cross": "CENTER",
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "r": 999,
+                "fill": [
+                  "color/brand/primary"
+                ],
+                "clip": true,
+                "c": [
+                  {
+                    "t": "ELLIPSE",
+                    "n": "Dot",
+                    "x": 7,
+                    "y": 7,
+                    "w": 10,
+                    "h": 10,
+                    "size": [
+                      "FIXED",
+                      "FIXED"
+                    ],
+                    "fill": [
+                      "color/text/on-brand"
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}
