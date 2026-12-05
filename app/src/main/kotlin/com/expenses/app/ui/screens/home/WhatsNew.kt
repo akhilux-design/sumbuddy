@@ -39,11 +39,25 @@ val WhatsNew033: WhatsNew = WhatsNew(
 )
 
 /**
- * The notes this build ships. For each release write new ones (a value like [WhatsNew033], with its strings in
+ * 0.4.0's notes (versionCode 7), as design/spec/v0.4.0 C 79 draws them: Lent to a friend, Paid back, Who still owes
+ * you.
+ */
+val WhatsNew040: WhatsNew = WhatsNew(
+    versionCode = 7,
+    versionName = "0.4.0",
+    notes = listOf(
+        WhatsNewNote(AppIcon.Cash, R.string.whats_new_0_4_0_lent_title, R.string.whats_new_0_4_0_lent_body),
+        WhatsNewNote(AppIcon.CheckCircle, R.string.whats_new_0_4_0_paid_back_title, R.string.whats_new_0_4_0_paid_back_body),
+        WhatsNewNote(AppIcon.Users, R.string.whats_new_0_4_0_who_owes_title, R.string.whats_new_0_4_0_who_owes_body),
+    ),
+)
+
+/**
+ * The notes this build ships. For each release write new ones (a value like [WhatsNew040], with its strings in
  * `strings_whats_new.xml`), short and plain, never leading with SMS; or set this to null for a release with nothing to
  * announce (docs/releasing.md). Notes left for an older version are never shown.
  */
-val ShippedWhatsNew: WhatsNew? = WhatsNew033
+val ShippedWhatsNew: WhatsNew? = WhatsNew040
 
 /**
  * The notes Home announces on this open, or null (v0.3.3 flow lane 09, "Suggestion 5: what's new"). The first open of

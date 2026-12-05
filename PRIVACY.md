@@ -1,6 +1,6 @@
 # SumBuddy privacy policy
 
-Last updated: 28 November 2026
+Last updated: 5 December 2026
 
 SumBuddy is a free, open-source Android app that tracks your monthly spending from the bank and UPI SMS on your
 phone, and lets you split shared expenses with friends and family. It is made and run by its maintainer, akhilux
@@ -22,6 +22,15 @@ Firebase Cloud Messaging, only after you sign in. Your data is never sold.
   card bills, and your rules (for example "Swiggy is always Food"). It also keeps the text and sender of each SMS a
   payment came from, so you can see the original message, and of each SMS it could not read, so you can fix it in
   Needs review. All of this is stored in the app's private storage on the phone only.
+- **Money you lent.** When you mark a payment as lent to a friend, or add a loan by hand, the app keeps the
+  friend's name (one you type, or the name of a friend from your groups), the amount, the date, your note and what
+  has been paid back. For a friend you pick from your groups it also keeps the account id or phone number the
+  group knows them by, so they keep the same colour and are recognised in your groups; this stays after you sign
+  out, while you have a loan to that friend. This list is stored on the phone only. It is never sent to the
+  SumBuddy server, signed in or not, and your friend is not told and sees nothing. "Remind" writes a short message
+  on the phone and hands it to the app you pick in Android's share sheet; it leaves the phone only if you send it,
+  and we never receive it. Signing out keeps the list; a friend is forgotten when their last loan is deleted;
+  uninstalling the app or "Delete account and data" deletes it all, and it is not backed up.
 - **Your Google profile picture.** If you sign in with Google and your account has a profile picture, the phone keeps
   the picture's address (from the sign-in) and a copy of the picture, to show it in your own avatar on this phone.
   They are never stored or used by the SumBuddy server, and never shared with anyone else: the sign-in token Google
@@ -33,8 +42,9 @@ Firebase Cloud Messaging, only after you sign in. Your data is never sold.
   phone only if you share it; we never receive it.
 - **Backups.** Android backup is switched off for SumBuddy, so this data is not copied to Google Drive or another
   phone. Uninstalling the app, or "Delete account and data", deletes it from the phone.
-- **Notifications.** If you allow them, the app shows a notification when it finds a payment, when something
-  changes in your groups, and when a new version of the app is ready. The notification text is written on the phone.
+- **Notifications.** If you allow them, the app shows a notification when it finds a payment, when money that came
+  in looks like a friend paying back a loan, when something changes in your groups, and when a new version of the app
+  is ready. The notification text is written on the phone.
 - **Update check.** Once a day, while "Check for updates" is on (You > App version), and when you tap "Check now",
   the app downloads one small public file, `latest.json`, from the newest SumBuddy release on GitHub to see whether a
   newer version exists. Nothing about you, your payments or your phone is sent with that request: no account, no
@@ -67,8 +77,8 @@ The server stores only what you put in a shared place:
 
 - **Groups and splits:** the group's name, its members, and each expense you split: description, category, amount,
   date, who paid and each person's share; and settlements (who paid whom, how much, and how: UPI, cash, bank transfer or other).
-  Everyone in the group sees these. Your own payments that you do not split never leave the phone, and neither do the
-  account, card, note, exact time or SMS behind a split.
+  Everyone in the group sees these. Your own payments that you do not split, and the money you lent, never leave the
+  phone, and neither do the account, card, note, exact time or SMS behind a split.
 - **Friends without the app:** when you add a friend who does not use SumBuddy, the name and phone number you type
   are stored and shown to the group. Their phone number is never shown on the web page.
 - **Links for friends:** "Remind on WhatsApp" and invites make a link (`https://<link host>/pay/...`). Anyone who has

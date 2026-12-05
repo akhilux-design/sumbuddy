@@ -1,5 +1,42 @@
 # Changelog
 
+## 0.4.0: money lent to friends
+
+**Lent to a friend**
+
+- Paid for a friend? "Lent to a friend" sits on Home's payment card, in Review payments (Ignore, Lent, Add), on Add
+  to expenses and on a payment you added or ignored earlier. Pick the friend or type a name, add a note if you like,
+  and Mark as lent; Undo takes it back.
+- A lent payment is not spending: it leaves the month's total, Statistics, the CSV export and Family. It stays listed
+  in Home's Latest, Activity and Month view as "Lent to Priya" with "Not spending", and Month view's "Not counted in
+  spending" has a Lent line. "Not lent" on the payment puts it back as it was.
+- A split payment, a Card bill payment and money in cannot be lent, and a lent payment cannot be split.
+
+**Paid back**
+
+- When money comes in that looks like a friend paying back (their name, or exactly what they still owe), a
+  notification asks "Was this Rahul paying you back?". The app never marks anything by itself: you say yes, choose another loan or person,
+  or say it was something else. Money in that could also settle a group balance asks which it was.
+- While a loan is open, money in can also be marked as a repayment from its own page, and "Not a repayment" takes
+  that back. Money that is more than the loan goes to the same friend's other loans, oldest first, and the rest stays
+  plain money in.
+
+**Lent**
+
+- A Lent list, from Home (while something is still to come back) and from You > More: still to come back, lent in all
+  and got back, with Open, Repaid and All. Each person shows what they still owe and every loan, newest first, each
+  marked Not repaid, Part repaid or Repaid.
+- A loan's page has Mark as repaid, Add a repayment (in part, on any day up to today) and Remind, which writes a short
+  message for you to send from the app you pick. Remove takes a repayment back.
+- Add a loan by hand, for cash or anything else the app did not see. Edit a loan's friend and note (and, for one
+  added by hand, its amount and date), or delete it.
+
+**Private**
+
+- Loans, the names you type and repayments stay on this phone only. They are never sent to the SumBuddy server,
+  signed in or not, and the friend is never told. Signing out keeps them; uninstalling the app or "Delete account and
+  data" deletes them, and they are not backed up.
+
 ## 0.3.3: statistics, light or dark, and card bills marked as paid
 
 **Statistics**
@@ -59,7 +96,7 @@
 - Once a day, while "Check for updates" is on, the app asks GitHub for the newest version, tells you when one is out
   and installs it after you tap Download and install. The file is checked against the release before Android asks
   you. The check starts off when another app store (such as Obtainium or Orion) installed the app.
-- 0.3.2 has no check, so the first version offered this way is 0.3.4.
+- 0.3.2 has no check, so the first version offered this way is 0.4.0.
 
 **Sharing links**
 

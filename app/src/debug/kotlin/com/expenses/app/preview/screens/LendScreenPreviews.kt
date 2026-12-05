@@ -161,7 +161,7 @@ val lendScreenPreviews: List<PreviewEntry> = listOf(
     loanPreview("lend-c65-loan-by-hand-not-repaid", LendSamples.loanRahulByHand),
     loanPreview("lend-c66-loan-payment-no-longer-on-this-phone", LendSamples.loanPaymentGone),
     lentPreview("lend-c80-lent-long-names-large-amounts", LendSamples.lentLongNames),
-    // Part D (C 79, What's new, is the version step's).
+    // Part D.
     loanPreview("lend-c67-loan-mark-as-repaid-asked", LendSamples.loanMarkRepaidAsked),
     loanPreview("lend-c68-loan-add-a-repayment", LendSamples.loanAddRepayment),
     loanPreview("lend-c69-loan-add-a-repayment-not-valid", LendSamples.loanAddRepaymentTooMuch),
@@ -179,6 +179,8 @@ val lendScreenPreviews: List<PreviewEntry> = listOf(
     editLoanPreview("lend-c77-edit-loan-below-back", LendSamples.editLoanBelowBack),
     editLoanPreview("lend-c78-edit-loan-delete-asked", LendSamples.editLoanDeleteAsked),
     editLoanPreview("lend-c78-edit-loan-not-lent-asked", LendSamples.editLoanNotLentAsked),
+    // The version step: What's new in 0.4.0 over Home.
+    lendHomePreview("lend-c79-whats-new-in-0-4-0", LendSamples.homeWhatsNew040),
 )
 
 /** A full-screen preview of Add a loan in [state] (C 73 to C 75), with no keyboard. */

@@ -50,7 +50,8 @@ Read from `design/spec/screens/02-everyday` (Groups tab, split screens), `03-get
    (60 days, rotated). No phone OTP.
 3. **The phone is the source of its own truth; the server holds only what is shared.** SMS text, personal (unsplit)
    expenses, accounts, cards, card bills, notes, categories rules, the person's own categories (0.3.3: their names
-   and icons; a shared expense in one goes as Other) and split rules never leave the phone. The server
+   and icons; a shared expense in one goes as Other), split rules and money lent to friends (0.4.0: loans, the
+   friends' names, repayments) never leave the phone. The server
    gets a group expense only when the user puts it in a group (Split, Add expense with Split, or a recurring rule the
    user turned on).
 4. **Offline first.** Every write happens in Room first, goes into an outbox with a client-made id and an

@@ -1,0 +1,6 @@
+Money lent to friends.
+* Mark a payment as lent to a friend: it stays out of your spending
+* When the money comes back, mark it as repaid, in part or in full
+* A Lent list: who still owes you, what is back, every loan
+* Add loans and repayments by hand, and send a reminder
+* Kept on your phone only

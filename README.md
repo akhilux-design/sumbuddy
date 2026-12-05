@@ -11,6 +11,8 @@ payments in them, and asks you to add, split or ignore each one. Your SMS never 
 - **Split with friends.** Groups, who owes whom, settle up by UPI, cash or bank transfer, and a WhatsApp link for
   friends who don't have the app.
 - **Family month.** Share one monthly total with your partner, with no owing between you.
+- **Money lent to friends.** Mark a payment as lent and it stays out of your spending; mark it repaid when the money
+  comes back. A Lent list shows who still owes you and every loan. Kept on your phone only.
 - **Import from Splitwise.** Bring a group across from a Splitwise export file.
 
 Made for India: rupees, Indian banks and UPI. Android 8.0 or later.
@@ -59,12 +61,13 @@ Obtainium or Orion installed it, they bring the updates and the app's own check 
 |---|---|---|
 | SMS text and senders | Always. Read on the phone; the app's database keeps the SMS behind each payment and those in Needs review; never in logs, never uploaded. | Never |
 | Your own (unsplit) payments, accounts, cards, card bills, notes | Always | Never |
+| Money you lent: the friend's name, amounts, dates, notes and what was paid back | Always (a reminder leaves only if you send it) | Never, signed in or not |
 | An expense you split, or mark Family | Yes | Only that expense: description, category, amount, date, who paid and the shares |
 | Your name, and the phone number and UPI ID you choose to add | Yes | Yes, after you sign in, to show to people in your groups |
 | A Splitwise export file | Read once, never saved | Only the group it holds (names, expenses, amounts, dates), as for any group |
 
 - **Permissions:** read and receive SMS (to find payments; you can say no and add payments by hand), notifications
-  (to tell you about a new payment), internet (for sign-in, splitting, Family and Import from Splitwise, and a daily
+  (to tell you about a new payment, or money that looks like a friend paying you back), internet (for sign-in, splitting, Family and Import from Splitwise, and a daily
   check for a new version on GitHub) and installing an update you chose to download.
   The full list, with the ones the libraries add, is under [Permissions](#permissions).
 - **Without signing in** SumBuddy is a tracker that works fully offline, and nothing about you is stored on the
@@ -84,7 +87,7 @@ Every permission in the release APK's merged manifest:
 |---|---|---|
 | `READ_SMS` | the app | Reads the bank and UPI SMS already on the phone to find payments, on the phone only. Optional: say no and add payments by hand. |
 | `RECEIVE_SMS` | the app | Reads a new bank SMS when it arrives, to show "Payment detected". Optional, as above. |
-| `POST_NOTIFICATIONS` | the app | Notifications for a payment found, for changes in your groups and for a new version (asked for on Android 13 and later). |
+| `POST_NOTIFICATIONS` | the app | Notifications for a payment found, for money in that looks like a friend paying back a loan, for changes in your groups and for a new version (asked for on Android 13 and later). |
 | `INTERNET` | the app | For sign-in, splitting, Family and Import from Splitwise (the SumBuddy server, Google sign-in and push), and a daily check for a new version on GitHub that sends nothing about you (turn it off in You > App version). |
 | `REQUEST_INSTALL_PACKAGES` | the app | Installs a SumBuddy update you chose to download, after it matches `SHA256SUMS`; Android asks you first, and asks once to allow it in "Install unknown apps". |
 | `ACCESS_NETWORK_STATE` | the app (also WorkManager, Firebase Messaging) | Syncs groups only when there is a network, and shows when you are offline. |
@@ -124,7 +127,8 @@ then from the repository root:
 
 What a self-built app can do:
 
-- **Tracking works fully**: SMS reading, Home, Review payments, Month, card bills and Activity need no server.
+- **Tracking works fully**: SMS reading, Home, Review payments, Month, card bills, Activity and money lent to
+  friends need no server.
 - **A self-built app has no push, and cannot sign in to the public server.** Google sign-in works only for an app
   signed with the maintainer's key, and the app's Firebase values (needed for push) are not in this repository.
   Without push the app still syncs when it is opened, over the live connection while it is open, and every 12 hours.

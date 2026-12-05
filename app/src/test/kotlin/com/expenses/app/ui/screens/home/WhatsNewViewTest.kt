@@ -18,6 +18,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.DpRect
 import com.expenses.app.ui.components.MainTab
+import com.expenses.app.ui.screens.lend.LendSamples
 import com.expenses.app.ui.shell.MainScaffold
 import com.expenses.app.ui.theme.AppTheme
 import org.junit.Assert.assertEquals
@@ -83,6 +84,28 @@ class WhatsNewViewTest {
         compose.onNodeWithText("Got it").performClick()
 
         assertEquals(listOf<HomeEvent>(HomeEvent.CloseWhatsNew), events)
+    }
+
+    /** design/spec/v0.4.0 C 79: the bar and the sheet name 0.4.0 and list money lent to friends first. */
+    @Test fun theSheetOf040ListsTheLentNotes() {
+        show(LendSamples.homeWhatsNew040)
+
+        compose.onNodeWithText("What's new in 0.4.0").assertIsDisplayed()
+        val lines = listOf(
+            "Lent to a friend", "Mark a payment as lent. It stays out of your spending.",
+            "Paid back", "When the money comes in, mark it as repaid.",
+            "Who still owes you", "Your Lent list, on Home and under You.",
+        )
+        lines.forEach { compose.onNodeWithText(it).assertIsDisplayed() }
+        val tops = lines.filterIndexed { i, _ -> i % 2 == 0 }.map { compose.onNodeWithText(it).getUnclippedBoundsInRoot().top }
+        assertEquals("the notes in C 79's order", tops.sorted(), tops)
+        compose.onNodeWithText("Got it").performClick()
+
+        assertEquals(listOf<HomeEvent>(HomeEvent.CloseWhatsNew), events)
+
+        state = LendSamples.homeWhatsNew040.copy(whatsNew = WhatsNewBar(WhatsNew040))
+        compose.waitForIdle()
+        compose.onNodeWithText("Updated to 0.4.0").assertIsDisplayed()
     }
 
     @Test fun backClosesTheSheet() {

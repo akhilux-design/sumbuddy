@@ -24,7 +24,8 @@ Nothing from the SMS inbox leaves the phone. Only expense entries the user choos
 
 ## Decisions that the design does not show
 
-- A detected payment asks the user to **Add**, **Split** or **Ignore**. It is never added silently.
+- A detected payment asks the user to **Add**, **Split**, **Ignore** or mark it as **Lent to a friend** (0.4.0). It is
+  never added silently.
 - When more than one payment is waiting, Home's payment card shows **Review all N**. With exactly one waiting, Home
   is unchanged. Notifications are unchanged.
 - **Ignore on Home** (0.3.3) puts "Payment ignored" with the payment ("₹450 at Swiggy") and **Undo** in the card's
@@ -321,7 +322,7 @@ Design: `design/spec/screens` (`02-everyday/168` to `170`, `04-you/26` to `30` a
 lane 09C of `design/spec/flow.md`.
 How releases carry it: `docs/releasing.md`, "In-app updates".
 
-- **Where it shows.** A notification "SumBuddy 0.3.4 is ready" (once per version), a banner at the top of You
+- **Where it shows.** A notification "SumBuddy 0.4.0 is ready" (once per version), a banner at the top of You
   ("Update available", Update) and the App version row under More, all opening App update. Not on Home.
 - **The check.** Once a day (WorkManager every 12 hours, a 24-hour rule from the last try, plus one at each start), with
   any connection, while "Check for updates" is on. It reads `latest.json` from the newest GitHub release; nothing about
@@ -335,7 +336,57 @@ How releases carry it: `docs/releasing.md`, "In-app updates".
   with the bar and Cancel). The file must match `SHA256SUMS` and be this app's offered version, signed like it, or it
   is deleted ("The download did not match"). The first time, the screen explains Android's "Install unknown apps" and
   opens it; back with it allowed, the step carries on by itself. Android's own dialog then asks; the app opens again
-  on the new version. 0.3.2 has no check, so 0.3.4 is the first version offered in the app.
+  on the new version. 0.3.2 has no check, so 0.4.0 is the first version offered in the app.
+
+## Lent to friends (decided 2026-12-05, 0.4.0)
+
+The owner asked for it on 2026-12-05: mark a detected payment as lent to a friend, mark money that comes back as
+repaid, and a separate section of every loan and person, repaid or not. Design: `design/spec/v0.4.0` (A 00 to A 22
+marking a payment as lent, B 30 to B 46 money in marked as repaid, C 50 to C 80 the Lent section and loans by hand;
+its `README.md` lists every screen and `flow.md` how they connect). Code: `lend/` (data) and `ui/screens/lend/`.
+
+Words: a **loan** is one amount lent to one person; a **repayment** is money that came back for one loan; a **lent
+payment** is a bank debit the person marked as lent.
+
+- **Phone only.** Loans, people and repayments are three Room tables (version 10: `lend_people`, `lend_loans`,
+  `lend_repayments`). They are not group expenses, not part of any balance, never sent to the server, and need no
+  sign-in. Sign-out keeps them; "Delete account and data" and an uninstall delete them; there is no backup, so a new
+  phone starts without them (the Lent screen says so in its last line).
+- **A lent payment gets the status `LENT`** (no new category, no flag). Every total of spending asks for `ADDED`, so a
+  lent payment counts nowhere: not in the month's total, Statistics, the CSV, Family or a split. It stays listed, with
+  words, in Home's Latest, Activity (All and Me) and Month view's days ("Lent to Rahul", "Not spending"), and Month
+  view's "Not counted in spending" has a Lent line. A lent card payment stays on that card's bill.
+- **What can be lent:** a rupee debit of the person's own (from SMS or typed), waiting, added or ignored, that is not
+  split and not a Card bill payment. The whole payment is lent; its amount and day are the loan's. A lent payment
+  cannot be split.
+- **Where:** "Lent to a friend" on Home's payment card, Review payments (Ignore, Lent, Add), Add to expenses and
+  Expense detail of an added or ignored payment. The "Payment detected" notification is unchanged (three actions at
+  most); its tap opens Add to expenses. One modal from every place: who (pick or type; the person the payee names is
+  suggested first, then people lent to before, then group friends) and an optional note, then a result screen with
+  Undo.
+- **Not lent** (Expense detail) and **Delete loan** (Edit loan) put the payment back to the status it had (waiting,
+  added or ignored) and delete the loan with its repayments; money in that paid it is plain money in again. The
+  payment's category, scope, note and rules are kept untouched while it is lent.
+- **Money in is never marked as repaid by itself.** When a new credit looks like a friend paying back (their name or
+  UPI ID in the SMS, or exactly what is out on a loan or everything they owe, for money by UPI, bank transfer or an
+  unknown way, never a card or wallet refund), a notification
+  on the channel "Money you lent" asks; the person says yes, picks another loan or person, or says no. A credit that
+  could also settle a group balance asks "a loan" or "the group" (the group matcher steps aside). Money in older than
+  a day, or missed, is marked from its Expense detail while a loan is open.
+- **Placing a repayment:** money in goes to the chosen loan, then to the same friend's other open loans, oldest
+  first; what is left stays plain money in. By hand, a repayment is for one loan, at most what is still out, on a day
+  not after today. "Not a repayment" on the money in, Remove on a repayment and Undo take it back.
+- **Status of a loan:** Not repaid (nothing back), Part repaid, Repaid (back in full), always in words as well as
+  colour. A person is open while they still owe.
+- **The Lent section** is entered from Home's Me side (a LENT card, only while something is still to come back) and
+  from You > More (always). It shows Still to come back, Lent in all and Got back, chips Open, Repaid and All, then a
+  page per person and per loan. A loan's page has Mark as repaid, Add a repayment and Remind; Edit loan holds Delete.
+- **Remind** writes a message on the phone and opens Android's share sheet: no link, no server, nothing stored. The
+  friend is never told anything by the app, and there are no automatic reminders.
+- **Editing a loan:** from a payment only the friend and note change; by hand also the amount (never below what is
+  back) and the day. Moving a loan moves its repayments; a person with no loan left is forgotten.
+- **Not in 0.4.0:** money the person borrowed, due dates and automatic reminders, loans on another phone or a backup,
+  interest, lending part of a payment, and the other suggestions in the last lane of `design/spec/v0.4.0/flow.md`.
 
 ## Distribution and privacy (2026-11-20)
 
@@ -359,6 +410,7 @@ How releases carry it: `docs/releasing.md`, "In-app updates".
 ## Open questions
 
 - What happens to personal expenses when the user moves to a new phone.
+- Loans on a new phone: money lent to friends is kept on the phone only and has no backup (0.4.0).
 - How refunds are treated.
 - Plus features and price.
 

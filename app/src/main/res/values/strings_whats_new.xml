@@ -19,4 +19,12 @@
     <string name="whats_new_0_3_3_theme_body">Switch with the round button on You.</string>
     <string name="whats_new_0_3_3_card_bills_title">Card bills marked as paid</string>
     <string name="whats_new_0_3_3_card_bills_body">By the payment, or with one tap.</string>
+
+    <!-- The notes of 0.4.0 (design/spec/v0.4.0 C 79): money lent to friends. -->
+    <string name="whats_new_0_4_0_lent_title">Lent to a friend</string>
+    <string name="whats_new_0_4_0_lent_body">Mark a payment as lent. It stays out of your spending.</string>
+    <string name="whats_new_0_4_0_paid_back_title">Paid back</string>
+    <string name="whats_new_0_4_0_paid_back_body">When the money comes in, mark it as repaid.</string>
+    <string name="whats_new_0_4_0_who_owes_title">Who still owes you</string>
+    <string name="whats_new_0_4_0_who_owes_body">Your Lent list, on Home and under You.</string>
 </resources>

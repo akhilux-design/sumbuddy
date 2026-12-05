@@ -3,6 +3,7 @@ package com.expenses.app.ui.screens.home
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.expenses.app.BuildConfig
+import com.expenses.app.ui.icons.AppIcon
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -13,7 +14,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
-/** Which open announces What's new (v0.3.3 81; flow lane 09, "Suggestion 5"), and the notes 0.3.3 ships. */
+/** Which open announces What's new (v0.3.3 81; flow lane 09, "Suggestion 5"), and the notes of 0.3.3 and 0.4.0. */
 @RunWith(RobolectricTestRunner::class)
 class WhatsNewTest {
     /** The versions claimed, as `SettingsRepository.claimWhatsNew` keeps them. */
@@ -70,6 +71,32 @@ class WhatsNewTest {
             ),
             WhatsNew033.notes.map { context.getString(it.title) to context.getString(it.body) },
         )
+    }
+
+    /** design/spec/v0.4.0 C 79: money lent to friends, with the cash, check-circle and users icons, in that order. */
+    @Test fun theNotesOf040AreTheThreeDrawn() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        assertEquals(7, WhatsNew040.versionCode)
+        assertEquals("0.4.0", WhatsNew040.versionName)
+        assertEquals(
+            listOf(
+                "Lent to a friend" to "Mark a payment as lent. It stays out of your spending.",
+                "Paid back" to "When the money comes in, mark it as repaid.",
+                "Who still owes you" to "Your Lent list, on Home and under You.",
+            ),
+            WhatsNew040.notes.map { context.getString(it.title) to context.getString(it.body) },
+        )
+        assertEquals(listOf(AppIcon.Cash, AppIcon.CheckCircle, AppIcon.Users), WhatsNew040.notes.map { it.icon })
+    }
+
+    /** 0.4.0 ships its own notes, for the version this build is, and 0.3.3's are no longer announced. */
+    @Test fun thisBuildShipsTheNotesOf040() = runTest {
+        assertSame(WhatsNew040, ShippedWhatsNew)
+        assertEquals(BuildConfig.VERSION_CODE, WhatsNew040.versionCode)
+        assertEquals(BuildConfig.VERSION_NAME.removeSuffix("-debug"), WhatsNew040.versionName)
+
+        assertSame(WhatsNew040, announce(notes = ShippedWhatsNew, installed = 7))
+        assertNull(announce(notes = WhatsNew033, installed = 7))
     }
 
     /**

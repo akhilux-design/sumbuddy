@@ -30,6 +30,8 @@ import com.expenses.app.ui.screens.home.HomeSamples
 import com.expenses.app.ui.screens.home.HomeUiState
 import com.expenses.app.ui.screens.home.LentEntry
 import com.expenses.app.ui.screens.home.SeenAt
+import com.expenses.app.ui.screens.home.WhatsNew040
+import com.expenses.app.ui.screens.home.WhatsNewBar
 import com.expenses.app.ui.screens.month.MonthLent
 import com.expenses.app.ui.screens.month.MonthSamples
 import com.expenses.app.ui.screens.month.MonthUiState
@@ -804,5 +806,15 @@ object LendSamples {
     val youMoreLent: YouUiState = YouSamples.default.copy(
         lent = YouLent.StillOut(700_000),
         update = YouUpdate(installedName = "0.4.0", newVersion = null, checksOn = true),
+    )
+
+    /**
+     * C 79 "What's new in 0.4.0": the first open after the update to 0.4.0, with See tapped, so the sheet of 0.4.0's
+     * three notes is open over Home ("Updated to 0.4.0" above the spent card, with its month ring), as 02-everyday/162
+     * is for 0.3.3.
+     */
+    val homeWhatsNew040: HomeUiState = HomeSamples.whatsNewSheet.copy(
+        whatsNew = WhatsNewBar(WhatsNew040, sheetOpen = true),
+        ringAmounts = HomeSamples.monthRing.ringAmounts,
     )
 }

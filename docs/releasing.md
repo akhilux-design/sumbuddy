@@ -52,7 +52,7 @@ of short notes (design v0.3.3 81, 82). The notes ship inside the app, so they ne
 `app/src/main/res/values/strings_whats_new.xml` (a 3D icon, a short title and one plain line each; three, as the design
 draws). For each release:
 
-- Write a value like `WhatsNew033` for the new `versionCode` and `versionName`, and point `ShippedWhatsNew` at it, or
+- Write a value like `WhatsNew040` for the new `versionCode` and `versionName`, and point `ShippedWhatsNew` at it, or
   set `ShippedWhatsNew` to null for a release with nothing worth announcing. A unit test (`WhatsNewTest`) fails while
   the notes are for an older version than the build. Keep them plain: never lead with SMS, never name Plus or anything
   paid.
@@ -63,7 +63,7 @@ draws). For each release:
 
 From 0.3.3 the app checks for a new version itself (design v0.3.3 group 09; code in
 `app/src/main/kotlin/com/expenses/app/update/`). 0.3.2 has no check, so the first version it can offer in the app is
-0.3.4.
+0.4.0.
 
 - Once a day, while "Check for updates" is on, the app reads
   `https://github.com/akhilux-design/sumbuddy/releases/latest/download/latest.json` (no API call, so no rate limit).
@@ -95,7 +95,7 @@ mkdir -p /tmp/sumbuddy-updates/releases/latest/download && cd /tmp/sumbuddy-upda
 cp <the higher debug APK> sumbuddy.apk
 shasum -a 256 sumbuddy.apk > SHA256SUMS
 cat > latest.json <<'JSON'
-{"applicationId": "com.akhilux.xpense.debug", "versionCode": 7, "versionName": "0.3.4", "size": <bytes>,
+{"applicationId": "com.akhilux.xpense.debug", "versionCode": 8, "versionName": "0.4.1", "size": <bytes>,
  "notes": ["A line of what is new"]}
 JSON
 cd /tmp/sumbuddy-updates && python3 -m http.server 8790

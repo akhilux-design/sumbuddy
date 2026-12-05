@@ -70,7 +70,7 @@ Index `(bank, type, last4)`. Matching treats null = null.
 | `category` | `Category` | |
 | `occurredAt` | `Instant` | printed date, else SMS time, else entry time |
 | `source` | `ExpenseSource` | `SMS`, `MANUAL`, `GROUP` (a mirror of a group expense someone else paid; docs/server.md 9.4) |
-| `status` | `ExpenseStatus` | `DETECTED`, `ADDED`, `IGNORED` |
+| `status` | `ExpenseStatus` | `DETECTED`, `ADDED`, `IGNORED`, `LENT` (0.4.0: lent to a friend, counted nowhere; its loan in `lend_loans` remembers the status before) |
 | `paidWith` | `PaidWith` | `CASH, UPI, CARD, BANK_TRANSFER, WALLET, ATM, OTHER`; `PaidWith.from(Channel)` |
 | `accountId` | `Long?` | FK `accounts.id`, `SET NULL` on delete |
 | `referenceId` | `String?` | UPI ref / RRN |
@@ -101,9 +101,11 @@ which is stored by name and so changes no column; version 5 to 6 (Family, docs/f
 name); version 6 to 7 (card bill reminders, docs/card-bills.md D8) adds `card_bills.remindedAt`; version 7 to 8
 (card bills marked as paid, docs/card-bills.md D27 to D29) adds `card_bills.markedPaidOn`, `expenses.paysCardLast4` and
 `expenses.billMatchUndone` (default 0); version 8 to 9 (categories of the person's own, 0.3.3) adds the table
-`custom_categories`, `expenses.customCategoryId` with an index and `category_rules.customCategoryId`. All eight are
-`AutoMigration`s (`AutoMigration(from = 8, to = 9)` is the newest), tested by `DatabaseMigrationTest` from the exported
-schemas (`app/schemas/.../1.json` to `9.json`). The database is at version 9.
+`custom_categories`, `expenses.customCategoryId` with an index and `category_rules.customCategoryId`; version 9 to 10
+(money lent to friends, 0.4.0, docs/product.md "Lent to friends") adds the tables `lend_people`, `lend_loans` and
+`lend_repayments` (`lend/LendEntities.kt`) and the status `LENT` (stored by name). All nine are `AutoMigration`s
+(`AutoMigration(from = 9, to = 10)` is the newest), tested by `DatabaseMigrationTest` from the exported schemas
+(`app/schemas/.../1.json` to `10.json`). The database is at version 10.
 
 Read models: `ExpenseWithAccount(expense: Expense, account: Account?, customCategory: CustomCategory? = null)`,
 `DayExpenses(date: LocalDate, expenses: List<ExpenseWithAccount>, spentMinor: Long)`,
