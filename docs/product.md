@@ -387,7 +387,7 @@ payment** is a bank debit the person marked as lent.
 - **Editing a loan:** from a payment only the friend and note change; by hand also the amount (never below what is
   back) and the day. Moving a loan moves its repayments; a person with no loan left is forgotten.
 - **Not in 0.4.0:** money the person borrowed, due dates and automatic reminders, loans on another phone or a backup,
-- terest, lending part of a payment, and the other suggestions in the last lane of 0.4.0 in `design/spec/flow.md` (05D).
+  interest, lending part of a payment, and the other suggestions in the last lane of 0.4.0 in `design/spec/flow.md` (05D).
 
 ## Distribution and privacy (2026-11-20)
 

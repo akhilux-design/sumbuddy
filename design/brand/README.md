@@ -13,7 +13,7 @@ not draw the logo anywhere else. The logo is not an icon of the app's icon set (
 | `mark-one-colour.svg` | `Logo/Mark`, Style=One colour (`1037:160097`) | One colour (black here; white on dark): the face and the hem cut out, the coin a disc apart from the pocket |
 | `mark-detail.svg` | `Logo/Mark`, Style=Detail (`1037:160107`) | The colour mark with stitches and rivets, for 128 px and up only |
 | `app-icon-monochrome.svg` | the one-colour mark of "Themed (Android 13)" (`1039:13866`), 52 dp wide at (28, 28) on the 108 dp canvas | Launcher icon monochrome layer (themed icons), white |
-| `notification.svg` | the one-colour mark (`1037:160123`), 20 dp wide, centred on 24 dp | The notifications' small icon, white on transparent |
+| `notification.svg` | the one-colour mark (`1037:160123`), 20 dp wide, centred on 24 dp | The notifications' small icon, white on transparent. The design draws it in each notification's `App badge` (Screens boards) as `Logo/Mark` One colour in `color/text/on-brand`, 11.1 wide in the 20 px badge, as Android shows it (16 dp in a 24 dp circle) |
 | `favicon-32.png` | the colour mark as "True 32" draws it (`1039:14236`), Dark mode | The favicon of the website and the friends' link page |
 
 **Launcher icon.** The "Soft 3D · clay" app icon (`1039:13861`; Design System `Logo/App icon`, Style=Clay 3D), as the
@@ -32,6 +32,10 @@ The flat mark on the tile (Style=Flat) is not used by the app. The store icon,
 `fastlane/metadata/android/en-US/images/icon.png` (512 x 512), is the same clay icon as a full square (Figma renders
 `1039:13861` at 512/300 without the corner radius; the stores round it); the website's `apple-touch-icon.png` is made
 from it (`node scripts/site-assets.mjs`).
+
+**Figma file cover.** The page "Cover" (`582:61398`) is a picture of tilted phones (made from
+`build/keep/portfolio/cover-src/cover-dark.html`); an instance of `Logo/App icon` Clay 3D (`1126:2`) sits on it where
+the old rupee icon was drawn.
 
 **Website.** The nav and the footer show the Horizontal lockup (`Logo/Lockup`, `1047:1152`) as the Website page draws
 it: the mark (`assets/site/logo-mark-*.svg`, one per theme) and "SumBuddy" in Bricolage Grotesque ExtraBold, scaled

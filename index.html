@@ -44,7 +44,7 @@ layout: null
           <div class="phone is-front">
             <picture>
               <source srcset="/assets/site/screens/home-dark.webp" media="(prefers-color-scheme: dark)">
-              <img src="/assets/site/screens/home-light.webp" width="540" height="1200" alt="SumBuddy's Home screen: the month's spending and a payment it picked up, with Add, Split and Ignore" fetchpriority="high">
+              <img src="/assets/site/screens/home-light.webp" width="540" height="1200" alt="SumBuddy's Home screen: the month's spending and a payment it picked up, with Add, Split, Ignore and Lent to a friend" fetchpriority="high">
             </picture>
           </div>
         </div>
@@ -91,11 +91,12 @@ layout: null
           <p class="type-label brand">What it does</p>
           <h2 class="type-display-l" id="features-title">What SumBuddy does</h2>
         </div>
-        <ul class="grid">
+        <ul class="grid features">
           <li class="card"><span class="sticker"><img src="/assets/site/icons/chart_3d.svg" alt=""></span><h3 class="type-heading-m">Spending by category</h3><p class="type-body-m muted">This month or any month before, added up for you.</p></li>
           <li class="card"><span class="sticker"><img src="/assets/site/icons/check_circle_3d.svg" alt=""></span><h3 class="type-heading-m">You decide each payment</h3><p class="type-body-m muted">Payments are picked up automatically. Add, split or ignore each one, with Add all and Undo.</p></li>
           <li class="card"><span class="sticker"><img src="/assets/site/icons/card_3d.svg" alt=""></span><h3 class="type-heading-m">Card bills</h3><p class="type-body-m muted">What is due, what friends owe you of it, and a reminder 3 days before.</p></li>
           <li class="card"><span class="sticker"><img src="/assets/site/icons/split_3d.svg" alt=""></span><h3 class="type-heading-m">Split with friends</h3><p class="type-body-m muted">Groups, who owes whom, settle up by UPI, cash or bank transfer, and a WhatsApp link for friends without the app.</p></li>
+          <li class="card"><span class="sticker"><img src="/assets/site/icons/cash_3d.svg" alt=""></span><h3 class="type-heading-m">Money lent to friends</h3><p class="type-body-m muted">Mark a payment as lent and see who still owes you. Kept on your phone only.</p></li>
           <li class="card"><span class="sticker"><img src="/assets/site/icons/heart_3d.svg" alt=""></span><h3 class="type-heading-m">Family month</h3><p class="type-body-m muted">Share one monthly total with your partner, with no owing between you.</p></li>
           <li class="card"><span class="sticker"><img src="/assets/site/icons/file_3d.svg" alt=""></span><h3 class="type-heading-m">Import from Splitwise</h3><p class="type-body-m muted">Bring a group across from a Splitwise export file.</p></li>
         </ul>
@@ -113,8 +114,8 @@ layout: null
         </div>
         <div>
           <div class="shots" tabindex="0" role="group" aria-label="Screenshots">
-            <figure class="shot"><div class="phone"><picture><source srcset="/assets/site/screens/home-dark.webp" media="(prefers-color-scheme: dark)"><img src="/assets/site/screens/home-light.webp" width="540" height="1200" loading="lazy" alt="Home with a payment picked up, ready to add, split or ignore"></picture></div><figcaption class="type-body-m-strong">Home</figcaption></figure>
-            <figure class="shot"><div class="phone"><picture><source srcset="/assets/site/screens/review-payments-dark.webp" media="(prefers-color-scheme: dark)"><img src="/assets/site/screens/review-payments-light.webp" width="540" height="1200" loading="lazy" alt="Review payments, one card at a time"></picture></div><figcaption class="type-body-m-strong">Review payments</figcaption></figure>
+            <figure class="shot"><div class="phone"><picture><source srcset="/assets/site/screens/home-dark.webp" media="(prefers-color-scheme: dark)"><img src="/assets/site/screens/home-light.webp" width="540" height="1200" loading="lazy" alt="Home with a payment picked up, ready to add, split, ignore or mark as lent"></picture></div><figcaption class="type-body-m-strong">Home</figcaption></figure>
+            <figure class="shot"><div class="phone"><picture><source srcset="/assets/site/screens/review-payments-dark.webp" media="(prefers-color-scheme: dark)"><img src="/assets/site/screens/review-payments-light.webp" width="540" height="1200" loading="lazy" alt="Review payments, one card at a time, with Ignore, Lent and Add"></picture></div><figcaption class="type-body-m-strong">Review payments</figcaption></figure>
             <figure class="shot"><div class="phone"><picture><source srcset="/assets/site/screens/statistics-dark.webp" media="(prefers-color-scheme: dark)"><img src="/assets/site/screens/statistics-light.webp" width="540" height="1200" loading="lazy" alt="Statistics for this month by category"></picture></div><figcaption class="type-body-m-strong">Statistics</figcaption></figure>
             <figure class="shot"><div class="phone"><picture><source srcset="/assets/site/screens/card-bill-dark.webp" media="(prefers-color-scheme: dark)"><img src="/assets/site/screens/card-bill-light.webp" width="540" height="1200" loading="lazy" alt="A card bill with who owes what"></picture></div><figcaption class="type-body-m-strong">A card bill</figcaption></figure>
             <figure class="shot"><div class="phone"><picture><source srcset="/assets/site/screens/month-dark.webp" media="(prefers-color-scheme: dark)"><img src="/assets/site/screens/month-light.webp" width="540" height="1200" loading="lazy" alt="Month view by category"></picture></div><figcaption class="type-body-m-strong">Month</figcaption></figure>
@@ -144,6 +145,7 @@ layout: null
             <ul class="list-card">
               <li class="info-row"><span class="bubble"><img src="/assets/site/icons/lock_3d.svg" alt=""></span><span class="text"><span class="type-title">Bank and UPI SMS</span><span class="type-body-m">Read on the phone to find payments. Never uploaded, never in logs.</span></span></li>
               <li class="info-row"><span class="bubble"><img src="/assets/site/icons/receipt_3d.svg" alt=""></span><span class="text"><span class="type-title">Payments you don’t split</span><span class="type-body-m">With their accounts, cards, card bills and notes.</span></span></li>
+              <li class="info-row"><span class="bubble"><img src="/assets/site/icons/cash_3d.svg" alt=""></span><span class="text"><span class="type-title">Money you lent</span><span class="type-body-m">Loans, friends’ names and repayments. Never sent to the server, signed in or not.</span></span></li>
             </ul>
           </div>
           <div class="list-group">

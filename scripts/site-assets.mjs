@@ -37,7 +37,7 @@ const out = join(repo, 'assets', 'site');
 /** 3D icons the home and privacy pages draw, by file name in design/icons/svg. */
 export const ICONS = [
   'phone_3d', 'search_3d', 'split_3d', 'chart_3d', 'check_circle_3d', 'card_3d', 'heart_3d', 'file_3d',
-  'lock_3d', 'receipt_3d', 'user_3d', 'bank_3d', 'repeat_3d', 'box_3d', 'link_3d', 'alert_3d',
+  'lock_3d', 'receipt_3d', 'user_3d', 'bank_3d', 'repeat_3d', 'box_3d', 'link_3d', 'alert_3d', 'cash_3d',
 ];
 
 /** Screenshot name on the site -> preview name in the app (the eight store screenshots, in their order). */

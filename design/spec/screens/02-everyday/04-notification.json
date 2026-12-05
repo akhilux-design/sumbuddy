@@ -227,21 +227,18 @@
                     "clip": true,
                     "c": [
                       {
-                        "t": "TEXT",
-                        "n": "₹",
-                        "x": 6,
-                        "y": 1,
-                        "w": 9,
-                        "h": 18,
+                        "t": "INSTANCE",
+                        "n": "Small icon",
+                        "x": 4,
+                        "y": 5,
+                        "w": 11.1,
+                        "h": 10.7,
                         "size": [
-                          "HUG",
-                          "HUG"
+                          "FIXED",
+                          "FIXED"
                         ],
-                        "fill": [
-                          "color/text/on-brand"
-                        ],
-                        "text": "₹",
-                        "style": "Caption"
+                        "comp": "Logo/Mark",
+                        "variant": "Style=One colour"
                       }
                     ]
                   },
@@ -555,21 +552,18 @@
                     "clip": true,
                     "c": [
                       {
-                        "t": "TEXT",
-                        "n": "₹",
-                        "x": 6,
-                        "y": 1,
-                        "w": 9,
-                        "h": 18,
+                        "t": "INSTANCE",
+                        "n": "Small icon",
+                        "x": 4,
+                        "y": 5,
+                        "w": 11.1,
+                        "h": 10.7,
                         "size": [
-                          "HUG",
-                          "HUG"
+                          "FIXED",
+                          "FIXED"
                         ],
-                        "fill": [
-                          "color/text/on-brand"
-                        ],
-                        "text": "₹",
-                        "style": "Caption"
+                        "comp": "Logo/Mark",
+                        "variant": "Style=One colour"
                       }
                     ]
                   },
@@ -734,21 +728,18 @@
                     "clip": true,
                     "c": [
                       {
-                        "t": "TEXT",
-                        "n": "₹",
-                        "x": 6,
-                        "y": 1,
-                        "w": 9,
-                        "h": 18,
+                        "t": "INSTANCE",
+                        "n": "Small icon",
+                        "x": 4,
+                        "y": 5,
+                        "w": 11.1,
+                        "h": 10.7,
                         "size": [
-                          "HUG",
-                          "HUG"
+                          "FIXED",
+                          "FIXED"
                         ],
-                        "fill": [
-                          "color/text/on-brand"
-                        ],
-                        "text": "₹",
-                        "style": "Caption"
+                        "comp": "Logo/Mark",
+                        "variant": "Style=One colour"
                       }
                     ]
                   },

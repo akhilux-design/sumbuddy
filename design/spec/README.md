@@ -24,6 +24,32 @@ screen added later gets the next number in its folder, so the numbers do not fol
 
 Spacing linked, 2026-11-29: 284 gaps (107 screens, 30 components) now name their `space/*` token in `gapVar`; nothing moved.
 
+## Website for 0.4.0, 2026-12-05
+
+The Figma page "Website", on both boards, in Home Desktop and Phone (Dark `504:6`, `504:530`; Light `532:5104`,
+`532:5553`) and Privacy Desktop and Phone (Dark `523:5081`, `523:5278`; Light `532:5987`, `532:6184`):
+
+- **What SumBuddy does** has a seventh card, "Money lent to friends" (`Icon/cash` 3D, the Lent screens' icon): "Mark a
+  payment as lent and see who still owes you. Kept on your phone only." It sits after "Split with friends". On
+  Desktop the cards run three then four (384 and 282 wide, the second Row), so no card stands alone; on Phone it is one
+  more row. The site does the same with a 12-column grid from 900 px wide; between 640 and 899 px (not drawn) the
+  first card runs across both columns, then pairs. Nodes: Dark `1129:1280` (Desktop), `1129:1347` (Phone row); Light
+  `1129:1415`, `1129:1482`.
+- **Private by default**, "Stays on your phone", has a third Info Row, "Money you lent": "Loans, friends' names and
+  repayments. Never sent to the server, signed in or not." (`Icon/cash`). Nodes: Dark `1129:1312`, `1129:1380`;
+  Light `1129:1447`, `1129:1515`.
+- The hero and "A look inside" show the new Home and Review payments pictures (the `Picture/home-*` and
+  `Picture/review-payments-*` image fills; the same files as `assets/site/screens/`). The version line reads 0.4.0.
+- The Privacy pages follow `PRIVACY.md` of 5 December: Last updated, the new "Money you lent" item after "What the app
+  keeps" (Dark `1134:1420`, `1134:1424`; Light `1134:1428`, `1134:1432`), and the lines on notifications and on
+  groups. The Light board moved down to stay 200 below the taller Dark board.
+- Exported: the JSON outline and both PNGs of `07-website/00` to `03` (Home 1440 x 5242 and 360 x 7795, Privacy
+  1440 x 5271 and 360 x 10061). The outlines were checked against a fresh read of both boards (Light = Dark). In the
+  Home PNGs only the hero and the sections below Features moved; How it works, Download and the footer are
+  pixel-identical to the old export. Privacy Desktop's height is odd, so its half-size PNG is 2,635 high.
+- The site's "A look inside" grid now leaves 40 between its two rows on desktop, as the Figma rows always did (it was
+  24).
+
 ## 0.4.0 merged, 2026-12-05
 
 0.4.0 (money lent to friends) was drawn on the Figma page `v0.4.0` (`1035:2`) and merged into the main design on
@@ -204,9 +230,19 @@ each is used: `design/brand/README.md`. The app's launcher icon is the Clay 3D a
 - `07-website`: the nav and footer `Brand` frames of Home and Privacy, desktop and phone (8 per board, 16 in all),
   hold the Horizontal lockup, at 0.42 in the desktop nav, 0.38 in the phone nav and 32 high in the footer. The PNGs of `00` to `03` are new (only the nav
   and footer rows changed); the JSON outlines did not change. `04` (skip link) shows no logo.
-- Not changed yet: the notification frames still draw the small icon as "₹" in the 20 x 20 `App badge` (66 badges on
-  the Screens boards; `02-everyday/04`, `53` to `56`, `132`, `146`, `163` to `170`), while the app's small icon is
-  now the one-colour mark (`design/brand/notification.svg`).
+- Notifications: the 20 x 20 `App badge` (a loose frame, not a component: `color/brand/primary` circle) now holds the
+  small icon as the app draws it, an instance of `Logo/Mark` Style=One colour named "Small icon", in
+  `color/text/on-brand` (the colour the "₹" had), 11.1 x 10.7 and centred. That is Android's size: the small icon's
+  24 dp drawing (`design/brand/notification.svg`, mark 20 dp wide) shown at 16 dp in a 24 dp circle, scaled to the
+  20 px badge. 72 badges changed, 36 per board, in 16 screens: `02-everyday/04`, `53` to `56`, `132`, `146`, `163`
+  to `170` and `251`. Their JSON changed only in the badge's child (the dump records the instance, not its colour
+  override) and their PNGs only inside the badges, apart from the four corners of `04`, `53` to `56` and `132`, which
+  were exported opaque before and are now transparent like the rest. Checked: each JSON equals a fresh dump of its
+  Dark frame (FNV-1a over the compact JSON), each Light frame dumps the same apart from the root's x and y, and a
+  pixel diff against the old PNGs finds no other change. The record page `v0.4.0` keeps its 6 "₹" badges.
+- The file's cover (page "Cover", `582:61398`, a 4096 x 2847 picture of tilted phones) shows the Clay 3D app icon:
+  an instance of `Logo/App icon` (`1126:2`) over the old rupee icon, at its centre, size and tilt (821.2 square,
+  rotated 15°, corner radius 24% as the cover's tile). Nothing else in the picture changed.
 
 ## 0.3.3 merged, 2026-11-28
 

@@ -20,4 +20,7 @@ until [ "$("$ADB" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 
 "$ADB" shell am broadcast -a com.android.systemui.demo -e command network -e wifi show -e level 4 -e fully true >/dev/null
 "$ADB" shell am broadcast -a com.android.systemui.demo -e command network -e mobile show -e datatype none -e level 4 -e fully true >/dev/null
 "$ADB" shell am broadcast -a com.android.systemui.demo -e command notifications -e visible false >/dev/null
+# The store and website pictures show Wi-Fi and battery only. Since Dec 2026 this emulator's demo mode draws "3G" and
+# bars for mobile, so hide the mobile icon. Undo afterwards: adb shell settings put secure icon_blacklist null
+"$ADB" shell settings put secure icon_blacklist mobile
 echo "emulator ready: $("$ADB" shell wm size | tr -d '\r'), $("$ADB" shell wm density | tr -d '\r')"
