@@ -40,6 +40,8 @@ import com.expenses.app.ui.theme.Space
  * @param leading what sits at the start: an icon bubble or an avatar.
  * @param modifier the row's background, touch handling and padding.
  * @param subtitleStyle text style of the second line: `Caption` in most rows, `Body/M` in Info Row.
+ * @param titleMaxLines how many lines the title may take before it ends in "..."; no limit unless a row asks for one
+ * (a person's name on Lent wraps to two lines at most, design/spec/v0.4.0 C 80).
  * @param trailing what sits at the end, or null for nothing.
  */
 @Composable
@@ -49,6 +51,7 @@ internal fun FlatRow(
     leading: @Composable () -> Unit,
     modifier: Modifier = Modifier,
     subtitleStyle: TextStyle = AppTheme.type.caption,
+    titleMaxLines: Int = Int.MAX_VALUE,
     trailing: @Composable (() -> Unit)? = null,
 ) {
     Row(
@@ -66,6 +69,7 @@ internal fun FlatRow(
                 style = AppTheme.type.title,
                 modifier = if (shownTitle != title) Modifier.readAs(title) else Modifier,
                 color = AppTheme.colors.textPrimary,
+                maxLines = titleMaxLines,
             )
             // A sentence that holds a UPI ID comes with the ID's line break marks; screen readers read it without.
             // No second line at all when there is none (a category of your own on Choose category, v0.3.3 21): the

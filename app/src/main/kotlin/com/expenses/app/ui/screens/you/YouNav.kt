@@ -19,6 +19,7 @@ import com.expenses.app.ui.nav.Categories
 import com.expenses.app.ui.nav.ExpenseDetail
 import com.expenses.app.ui.nav.FamilySettings
 import com.expenses.app.ui.nav.ImportSplitwise
+import com.expenses.app.ui.nav.Lent
 import com.expenses.app.ui.nav.SetUpFamily
 import com.expenses.app.ui.nav.SignIn
 import com.expenses.app.ui.nav.TrackingStartDate
@@ -54,6 +55,7 @@ fun NavGraphBuilder.youDestinations(navController: NavController) {
             onSignIn = { once { navController.navigate(SignIn()) { launchSingleTop = true } } },
             onOpenImport = { once { navController.navigate(ImportSplitwise) { launchSingleTop = true } } },
             onOpenCategories = { once { navController.navigate(Categories) { launchSingleTop = true } } },
+            onOpenLent = { once { navController.navigate(Lent) { launchSingleTop = true } } },
             onOpenAppUpdate = { once { navController.navigate(AppUpdate()) { launchSingleTop = true } } },
             onOpenFamily = { hasFamily ->
                 once { navController.navigate(if (hasFamily) FamilySettings() else SetUpFamily) { launchSingleTop = true } }
@@ -115,6 +117,7 @@ fun NavGraphBuilder.youDestinations(navController: NavController) {
  * @param onSignIn opens Sign in.
  * @param onOpenImport opens Import from Splitwise, which asks to sign in first when needed.
  * @param onOpenCategories opens Categories.
+ * @param onOpenLent opens the Lent screen (design/spec/v0.4.0 C 53).
  * @param onOpenAppUpdate opens App update.
  * @param onOpenFamily opens Family settings when there is a family (true), else Set up Family; both ask to sign in
  * first when needed ("Share a family month").
@@ -130,6 +133,7 @@ private fun YouRoute(
     onSignIn: () -> Unit,
     onOpenImport: () -> Unit,
     onOpenCategories: () -> Unit,
+    onOpenLent: () -> Unit,
     onOpenAppUpdate: () -> Unit,
     onOpenFamily: (hasFamily: Boolean) -> Unit,
 ) {
@@ -138,6 +142,7 @@ private fun YouRoute(
             app.settings, app.accounts, app.readSms, app.clock, app.auth.state, app.family.observeFamily(),
             customCategories = app.customCategories.observeAll(),
             update = app.appUpdates.overview,
+            lentSummary = app.loans.observeSummary(),
         )
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -155,6 +160,7 @@ private fun YouRoute(
                     YouEvent.SignIn -> onSignIn()
                     YouEvent.OpenImport -> onOpenImport()
                     YouEvent.OpenCategories -> onOpenCategories()
+                    YouEvent.OpenLent -> onOpenLent()
                     YouEvent.OpenAppUpdate -> onOpenAppUpdate()
                     YouEvent.OpenFamily -> onOpenFamily(shown.family != YouFamily.None)
                     YouEvent.OpenSourceCode -> openSourceCode(context)

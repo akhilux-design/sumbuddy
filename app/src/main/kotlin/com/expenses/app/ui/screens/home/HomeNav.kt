@@ -20,6 +20,7 @@ import com.expenses.app.ui.nav.FamilyMonthView
 import com.expenses.app.ui.nav.FamilySettings
 import com.expenses.app.ui.nav.Home
 import com.expenses.app.ui.nav.LendPayment
+import com.expenses.app.ui.nav.Lent
 import com.expenses.app.ui.nav.MonthView
 import com.expenses.app.ui.nav.NeedsReview
 import com.expenses.app.ui.nav.ReviewPayments
@@ -52,7 +53,8 @@ fun NavGraphBuilder.homeDestinations(navController: NavController) {
  * card opens Statistics on this month, for Me, or for Family on the Family side with a family (v0.3.3 91, 93). Each navigation runs once,
  * however fast the person taps. "Payment ignored" offers Undo for about 6 seconds (longer with Android's "Time to take
  * action", no limit with TalkBack on) and goes when Home leaves the screen; Undo plays `haptic/confirm`. After an
- * update, "Updated to 0.3.3" shows once with the notes this build ships ([ShippedWhatsNew]).
+ * update, "Updated to 0.3.3" shows once with the notes this build ships ([ShippedWhatsNew]). The LENT card opens the Lent
+ * screen (design/spec/v0.4.0 C 50).
  *
  * @param contentPadding the space to keep clear of the status bar and the bottom navigation.
  * @param navController moves to the screens Home opens.
@@ -76,6 +78,7 @@ private fun HomeRoute(contentPadding: PaddingValues, navController: NavControlle
                 )
             },
             lendLabels = app.loans.observePaymentLabels(),
+            lentSummary = app.loans.observeSummary(),
         )
     }
     val haptics = LocalAppHaptics.current
@@ -135,6 +138,7 @@ private fun HomeRoute(contentPadding: PaddingValues, navController: NavControlle
                     }
                     HomeEvent.SplitTotalsClicked -> once { navController.openTab(MainTab.Groups) }
                     is HomeEvent.OpenCardBill -> once { navController.navigate(CardBillView(event.billId)) { launchSingleTop = true } }
+                    HomeEvent.OpenLent -> once { navController.navigate(Lent) { launchSingleTop = true } }
                     HomeEvent.TurnOnTracking -> if (context.hasSmsAccess()) {
                         viewModel.onSmsAccessGranted()
                     } else {

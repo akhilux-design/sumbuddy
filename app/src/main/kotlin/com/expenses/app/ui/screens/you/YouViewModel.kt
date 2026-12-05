@@ -11,6 +11,7 @@ import com.expenses.app.data.settings.TrackingMode
 import com.expenses.app.groups.auth.AuthState
 import com.expenses.app.groups.data.FamilyInfo
 import com.expenses.app.groups.data.FamilyState
+import com.expenses.app.lend.LentSummary
 import com.expenses.app.ui.components.SelfAvatarColor
 import com.expenses.app.update.UpdateOverview
 import java.time.Clock
@@ -38,6 +39,8 @@ import kotlinx.coroutines.launch
  * @param customCategories the person's own categories (`CustomCategoryRepository.observeAll`), counted on the
  * Categories row.
  * @param update the app's update (`AppUpdates.overview`), for the banner and the App version row; null leaves both out.
+ * @param lentSummary what friends still owe (`LendRepository.observeSummary`), for "Lent to friends" under MORE
+ * (design/spec/v0.4.0 C 53).
  */
 class YouViewModel(
     private val settings: SettingsRepository,
@@ -48,6 +51,7 @@ class YouViewModel(
     family: Flow<FamilyInfo?> = flowOf(null),
     customCategories: Flow<List<CustomCategory>> = flowOf(emptyList()),
     update: Flow<UpdateOverview?> = flowOf(null),
+    lentSummary: Flow<LentSummary> = flowOf(LentSummary.Empty),
 ) : ViewModel() {
     /** Whether the Theme sheet is open (v0.3.3 85). It lives as long as this ViewModel, so a rotation keeps it open. */
     private val themeSheetOpen = MutableStateFlow(false)
@@ -58,10 +62,10 @@ class YouViewModel(
         accounts.observeAll(),
         readSms.observeCounts(),
         auth.filter { it != AuthState.Loading },
-        combine(family, customCategories, update, themeSheetOpen) { familyInfo, own, updates, sheet ->
-            YouExtras(familyInfo, own.size, updates, sheet)
+        combine(family, customCategories, update, themeSheetOpen, lentSummary) { familyInfo, own, updates, sheet, lent ->
+            YouExtras(familyInfo, own.size, updates, sheet, lent.toYouLent())
         },
-    ) { appSettings, allAccounts, counts, session, (familyInfo, ownCategories, updates, sheetOpen) ->
+    ) { appSettings, allAccounts, counts, session, (familyInfo, ownCategories, updates, sheetOpen, lent) ->
         val signedIn = session as? AuthState.SignedIn
         YouUiState(
             // The name used on Home; saving the profile sets it too. Signed in without one, the account's name.
@@ -89,6 +93,7 @@ class YouViewModel(
             },
             theme = appSettings.theme,
             themeSheetOpen = sheetOpen,
+            lent = lent,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), null)
 
@@ -110,7 +115,7 @@ class YouViewModel(
             }
             YouEvent.OpenAccountsAndCards, YouEvent.OpenTrackingStartDate, YouEvent.OpenWhatWeRead,
             YouEvent.OpenAccount, YouEvent.SignIn, YouEvent.OpenImport, YouEvent.OpenFamily, YouEvent.OpenSourceCode,
-            YouEvent.OpenCategories, YouEvent.OpenAppUpdate,
+            YouEvent.OpenCategories, YouEvent.OpenAppUpdate, YouEvent.OpenLent,
             -> Unit
         }
     }
@@ -120,13 +125,21 @@ class YouViewModel(
         viewModelScope.launch { settings.turnSmsTrackingOn(clock) }
     }
 
-    /** The parts of [state] read from the family, the own categories, the update and the Theme sheet. */
+    /** The parts of [state] read from the family, the own categories, the update, the Theme sheet and the loans. */
     private data class YouExtras(
         val family: FamilyInfo?,
         val ownCategories: Int,
         val update: UpdateOverview?,
         val themeSheetOpen: Boolean,
+        val lent: YouLent,
     )
+
+    /** What "Lent to friends" says about these loans. */
+    private fun LentSummary.toYouLent(): YouLent = when {
+        nothingLent -> YouLent.NoneYet
+        stillOutMinor > 0 -> YouLent.StillOut(stillOutMinor)
+        else -> YouLent.NothingOut
+    }
 
     /** What the FAMILY row says about [this] family. */
     private fun FamilyInfo?.toYouFamily(): YouFamily {

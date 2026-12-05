@@ -8,9 +8,14 @@ import com.expenses.app.ui.screens.home.HomeScreen
 import com.expenses.app.ui.screens.home.HomeUiState
 import com.expenses.app.ui.screens.lend.LendPaymentScreen
 import com.expenses.app.ui.screens.lend.LendSamples
+import com.expenses.app.ui.screens.lend.LentPersonScreen
+import com.expenses.app.ui.screens.lend.LentScreen
+import com.expenses.app.ui.screens.lend.LentUiState
 import com.expenses.app.ui.screens.lend.LoanAddedScreen
 import com.expenses.app.ui.screens.lend.LoanRepaidScreen
 import com.expenses.app.ui.screens.lend.LoanRepaidUiState
+import com.expenses.app.ui.screens.lend.LoanScreen
+import com.expenses.app.ui.screens.lend.LoanUiState
 import com.expenses.app.ui.screens.lend.RepaidMatchScreen
 import com.expenses.app.ui.screens.lend.RepaidMatchUiState
 import com.expenses.app.ui.screens.month.MonthScreen
@@ -18,15 +23,18 @@ import com.expenses.app.ui.screens.payment.AddToExpensesScreen
 import com.expenses.app.ui.screens.payment.ExpenseDetailScreen
 import com.expenses.app.ui.screens.review.ReviewPaymentsScreen
 import com.expenses.app.ui.screens.split.SplitScreen
+import com.expenses.app.ui.screens.you.YouScreen
 import com.expenses.app.ui.shell.MainScaffold
 
 /**
- * Money lent to friends, parts A and B (design/spec/v0.4.0/README.md): one entry per drawn state, named after its design
- * number, "lend-a00-home-payment-waiting" to "lend-a22-split-it-lent-payment" and "lend-b31-money-received-a-loan-part"
- * to "lend-b46-expense-detail-money-in-repays-two-loans". The loan row of Expense detail ends in a
- * chevron here, as drawn: in the app it opens the loan page once the Lent section is in the app. Not drawn:
- * "lend-a14-expense-detail-lent-part-repaid" (the row's second line for a loan with some back) and
- * "lend-a15-expense-detail-not-lent-asked-added" (the text for an added payment with one repayment).
+ * Money lent to friends, parts A to C (design/spec/v0.4.0/README.md): one entry per drawn state, named after its design
+ * number, "lend-a00-home-payment-waiting" to "lend-a22-split-it-lent-payment", "lend-b31-money-received-a-loan-part"
+ * to "lend-b46-expense-detail-money-in-repays-two-loans" and "lend-c50-home-lent-card" to
+ * "lend-c80-lent-long-names-large-amounts" (C 53 is "lend-c53-you-more-lent-to-friends" scrolled to its end). The loan
+ * row of Expense detail ends in a chevron, as drawn: it opens the loan page. Not drawn:
+ * "lend-a14-expense-detail-lent-part-repaid" (the row's second line for a loan with some back),
+ * "lend-a15-expense-detail-not-lent-asked-added" (the text for an added payment with one repayment) and
+ * "lend-c57-lent-nobody-repaid" (Repaid chosen while nobody has paid back in full).
  */
 val lendScreenPreviews: List<PreviewEntry> = listOf(
     lendHomePreview("lend-a00-home-payment-waiting", LendSamples.homeWaiting),
@@ -116,7 +124,38 @@ val lendScreenPreviews: List<PreviewEntry> = listOf(
     PreviewEntry(name = "lend-b46-expense-detail-money-in-repays-two-loans", fullScreen = true) {
         ExpenseDetailScreen(state = LendSamples.detailMoneyInTwoLoans, onEvent = {}, canOpenLoan = true, canOpenPerson = true)
     },
+    // Part C (C 51 is the option not chosen; it has no preview).
+    lendHomePreview("lend-c50-home-lent-card", LendSamples.homeLentCard),
+    lendHomePreview("lend-c52-home-lent-not-signed-in", LendSamples.homeLentNotSignedIn),
+    PreviewEntry(name = "lend-c53-you-more-lent-to-friends", fullScreen = true) {
+        MainScaffold(active = MainTab.You, onSelect = {}) { padding -> YouScreen(state = LendSamples.youMoreLent, contentPadding = padding) }
+    },
+    lentPreview("lend-c54-lent", LendSamples.lentOpen),
+    lentPreview("lend-c55-lent-repaid", LendSamples.lentRepaid),
+    lentPreview("lend-c56-lent-all", LendSamples.lentAll),
+    lentPreview("lend-c57-lent-nothing-still-out", LendSamples.lentNothingOut),
+    lentPreview("lend-c57-lent-nobody-repaid", LendSamples.lentNobodyRepaid),
+    lentPreview("lend-c58-lent-nothing-lent-yet", LentUiState.Empty),
+    lentPreview("lend-c59-lent-loading", LentUiState.Loading),
+    PreviewEntry(name = "lend-c60-person", fullScreen = true) { LentPersonScreen(state = LendSamples.personRahul, onEvent = {}) },
+    PreviewEntry(name = "lend-c61-person-all-repaid", fullScreen = true) { LentPersonScreen(state = LendSamples.personKiran, onEvent = {}) },
+    loanPreview("lend-c62-loan-not-repaid-from-a-payment", LendSamples.loanPriya),
+    loanPreview("lend-c63-loan-part-repaid", LendSamples.loanRahulPart),
+    loanPreview("lend-c64-loan-repaid", LendSamples.loanKiran),
+    loanPreview("lend-c65-loan-by-hand-not-repaid", LendSamples.loanRahulByHand),
+    loanPreview("lend-c66-loan-payment-no-longer-on-this-phone", LendSamples.loanPaymentGone),
+    lentPreview("lend-c80-lent-long-names-large-amounts", LendSamples.lentLongNames),
 )
+
+/** A full-screen preview of the Lent screen in [state] (C 54 to C 59, C 80). */
+private fun lentPreview(name: String, state: LentUiState): PreviewEntry = PreviewEntry(name = name, fullScreen = true) {
+    LentScreen(state = state, onEvent = {})
+}
+
+/** A full-screen preview of a loan's page in [state] (C 62 to C 66). */
+private fun loanPreview(name: String, state: LoanUiState): PreviewEntry = PreviewEntry(name = name, fullScreen = true) {
+    LoanScreen(state = state, onEvent = {})
+}
 
 /** A full-screen preview of Money received for a loan in [state] (B 31 to B 38). */
 private fun repaidPreview(name: String, state: RepaidMatchUiState): PreviewEntry = PreviewEntry(name = name, fullScreen = true) {

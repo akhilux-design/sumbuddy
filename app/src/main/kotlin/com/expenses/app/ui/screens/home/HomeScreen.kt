@@ -190,13 +190,16 @@ fun HomeScreen(
         }
         when (val content = state.content) {
             is HomeContent.FamilyMonth -> familyMonthItems(content, onEvent)
-            is HomeContent.Tracking -> trackingItems(content, state.cardBills, onEvent)
-            HomeContent.StartFresh -> item(key = "start-fresh") {
-                AnimatedItem {
-                    StartFreshState(onAdd = { onEvent(HomeEvent.AddExpense) })
+            is HomeContent.Tracking -> trackingItems(content, state.cardBills, state.lent, onEvent)
+            HomeContent.StartFresh -> {
+                lentItems(state.lent, onEvent)
+                item(key = "start-fresh") {
+                    AnimatedItem {
+                        StartFreshState(onAdd = { onEvent(HomeEvent.AddExpense) })
+                    }
                 }
             }
-            is HomeContent.Manual -> manualItems(content, onEvent)
+            is HomeContent.Manual -> manualItems(content, state.lent, onEvent)
         }
     }
     val whatsNewSheet = state.whatsNew?.takeIf { it.sheetOpen }?.whatsNew
@@ -219,10 +222,15 @@ private val HomeContent.spentCaption: Int
     }
 
 /**
- * The tracking body: payment waiting for a decision, split totals, CARD BILLS (design 02-everyday/145), the Latest
- * header and the latest expenses.
+ * The tracking body: payment waiting for a decision, split totals, CARD BILLS (design 02-everyday/145), LENT
+ * (design/spec/v0.4.0 C 50, C 52), the Latest header and the latest expenses.
  */
-private fun LazyListScope.trackingItems(content: HomeContent.Tracking, cardBills: List<CardBillSummary>, onEvent: (HomeEvent) -> Unit) {
+private fun LazyListScope.trackingItems(
+    content: HomeContent.Tracking,
+    cardBills: List<CardBillSummary>,
+    lent: LentEntry?,
+    onEvent: (HomeEvent) -> Unit,
+) {
     content.detected?.let { payment ->
         // Keyed by the payment, so a new one fades in where the decided one was.
         item(key = "detected-${payment.id}") { AnimatedItem { DetectedPaymentCard(payment = payment, onEvent = onEvent) } }
@@ -234,12 +242,13 @@ private fun LazyListScope.trackingItems(content: HomeContent.Tracking, cardBills
         item(key = "card-bills-label") { AnimatedItem { SectionLabel(text = stringResource(R.string.cardbill_home_label)) } }
         item(key = "card-bills") { AnimatedItem { CardBillsCard(bills = cardBills, onOpen = { onEvent(HomeEvent.OpenCardBill(it)) }) } }
     }
+    lentItems(lent, onEvent)
     item(key = "latest-header") { AnimatedItem { LatestHeader(onAdd = { onEvent(HomeEvent.AddExpense) }) } }
     expenseItems(content.latest, onEvent)
 }
 
-/** The manual-mode body: the tracking tip, the Latest label, the latest expenses and the Add expense button. */
-private fun LazyListScope.manualItems(content: HomeContent.Manual, onEvent: (HomeEvent) -> Unit) {
+/** The manual-mode body: the tracking tip, LENT, the Latest label, the latest expenses and the Add expense button. */
+private fun LazyListScope.manualItems(content: HomeContent.Manual, lent: LentEntry?, onEvent: (HomeEvent) -> Unit) {
     if (content.showTrackingTip) {
         item(key = "tracking-tip") {
             AnimatedItem {
@@ -250,6 +259,7 @@ private fun LazyListScope.manualItems(content: HomeContent.Manual, onEvent: (Hom
             }
         }
     }
+    lentItems(lent, onEvent)
     if (content.latest.isNotEmpty()) {
         item(key = "latest-label") { AnimatedItem { SectionLabel(text = stringResource(R.string.home_latest_title)) } }
         expenseItems(content.latest, onEvent)
@@ -263,6 +273,32 @@ private fun LazyListScope.manualItems(content: HomeContent.Manual, onEvent: (Hom
                 style = ButtonStyle.Primary,
                 size = ButtonSize.Large,
             )
+        }
+    }
+}
+
+/**
+ * LENT and its card (design/spec/v0.4.0 C 50, C 52): one Info Row, the 3D cash icon, "₹7,000 still to come back" /
+ * "From 2 people" ("From Rahul" for one person) and a chevron; it opens the Lent screen. Nothing while nothing is out.
+ */
+private fun LazyListScope.lentItems(lent: LentEntry?, onEvent: (HomeEvent) -> Unit) {
+    if (lent == null) return
+    item(key = "lent-label") { AnimatedItem { SectionLabel(text = stringResource(R.string.lend_home_label)) } }
+    item(key = "lent") {
+        AnimatedItem {
+            SurfaceCard {
+                InfoRow(
+                    title = stringResource(R.string.lend_home_still_out, formatRupees(lent.stillOutMinor)),
+                    subtitle = if (lent.onlyName != null) {
+                        stringResource(R.string.lend_home_from_one, lent.onlyName)
+                    } else {
+                        pluralStringResource(R.plurals.lend_home_from_people, lent.people, lent.people)
+                    },
+                    icon = AppIcon.Cash,
+                    onClick = { onEvent(HomeEvent.OpenLent) },
+                    opens = true,
+                )
+            }
         }
     }
 }

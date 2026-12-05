@@ -1,0 +1,86 @@
+package com.expenses.app.ui.screens.lend
+
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.expenses.app.lend.LendRepository
+import com.expenses.app.lend.LentPersonRow
+import com.expenses.app.lend.lendAvatarColors
+import com.expenses.app.ui.components.AvatarColor
+import com.expenses.app.ui.components.AvatarColors
+import java.time.Clock
+import java.time.LocalDate
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.stateIn
+
+/**
+ * The Lent screen (design/spec/v0.4.0 C 54 to C 59): what is still to come back, what was lent in all and what came
+ * back, and everyone lent to under the chips Open, Repaid and All (spec b2, D10's order: people who still owe first,
+ * most first; then those who paid everything back, latest repaid first). Nobody lent to at all is [LentUiState.Empty]
+ * (C 58): a person stays only while they have a loan. The chosen chip is kept in [savedState], so it survives a
+ * rotation and the app being stopped.
+ *
+ * @param loans everything lent.
+ * @param clock for today, so the rows' days carry a year only when it is not this one.
+ * @param groupColors the avatar colours of the person's groups: a friend from groups has their colour from there.
+ */
+class LentViewModel(
+    loans: LendRepository,
+    private val clock: Clock,
+    private val savedState: SavedStateHandle = SavedStateHandle(),
+    groupColors: Flow<AvatarColors> = flowOf(AvatarColors.None),
+) : ViewModel() {
+    private val filter = savedState.getStateFlow(FILTER_KEY, LentFilter.Open.name)
+
+    private val colors = combine(loans.observePeopleByFirstLent(), groupColors) { people, groups -> lendAvatarColors(people, groups) }
+
+    /**
+     * The screen's state; [LentUiState.Loading] until the first read. The totals are summed from the same list of people
+     * the rows show (spec b2), so the card, the tiles and the rows never disagree for a moment.
+     */
+    val state: StateFlow<LentUiState> = combine(loans.observePeople(), colors, filter) { people, avatars, chosen ->
+        if (people.isEmpty()) {
+            LentUiState.Empty
+        } else {
+            val shownFilter = LentFilter.entries.firstOrNull { it.name == chosen } ?: LentFilter.Open
+            val rows = people.map { it.toRow(avatars[it.person.id] ?: AvatarColor.Green) }
+            val owing = people.filter { it.open }
+            LentUiState.Shown(
+                stillOutMinor = people.sumOf { it.outMinor },
+                openPeople = owing.size,
+                onlyOpenName = owing.singleOrNull()?.shortName,
+                lentInAllMinor = people.sumOf { it.lentMinor },
+                gotBackMinor = people.sumOf { it.backMinor },
+                filter = shownFilter,
+                open = if (shownFilter == LentFilter.Repaid) emptyList() else rows.filter { it.outMinor > 0 },
+                repaid = if (shownFilter == LentFilter.Open) emptyList() else rows.filter { it.outMinor == 0L },
+                today = LocalDate.now(clock),
+            )
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), LentUiState.Loading)
+
+    /** Handles the chips; Back, the rows and Add are handled by the caller. */
+    fun onEvent(event: LentEvent) {
+        if (event is LentEvent.Filter) savedState[FILTER_KEY] = event.filter.name
+    }
+
+    private fun LentPersonRow.toRow(color: AvatarColor) = LentRow(
+        personId = person.id,
+        name = shortName,
+        initial = initialOf(person.name),
+        avatarColor = color,
+        loanCount = loanCount,
+        backMinor = backMinor,
+        outMinor = outMinor,
+        repaidOn = repaidOn,
+    )
+
+    private companion object {
+        const val FILTER_KEY = "lentFilter"
+        const val STOP_TIMEOUT_MILLIS = 5_000L
+    }
+}

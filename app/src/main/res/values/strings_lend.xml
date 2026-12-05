@@ -223,4 +223,134 @@
 
     <!-- Money in that paid a loan back, in Activity, Home's Latest and Month view (A 16): "Rahul paid you back · UPI". -->
     <string name="lend_row_paid_back">%1$s paid you back · %2$s</string>
+
+    <!-- Part C: the Lent section (design/spec/v0.4.0 C 50 to C 66, C 80). -->
+
+    <!-- Home's entry, Me side, while something is still to come back (C 50, C 52). -->
+    <string name="lend_home_label">Lent</string>
+    <!-- "₹7,000 still to come back" -->
+    <string name="lend_home_still_out">%1$s still to come back</string>
+    <!-- "From 2 people"; one person is named ("From Rahul"). -->
+    <plurals name="lend_home_from_people">
+        <item quantity="one">From %1$d person</item>
+        <item quantity="other">From %1$d people</item>
+    </plurals>
+    <string name="lend_home_from_one">From %1$s</string>
+
+    <!-- You > More (C 53) -->
+    <string name="lend_you_title">Lent to friends</string>
+    <!-- "₹7,000 still to come back" -->
+    <string name="lend_you_still_out">%1$s still to come back</string>
+    <string name="lend_you_nothing_out">Nothing still to come back</string>
+    <string name="lend_you_none_yet">Money you lent, and who paid it back</string>
+
+    <!-- Lent (C 54 to C 59, C 80) -->
+    <string name="lend_lent_title">Lent</string>
+    <!-- The top bar's action on Lent and on a person's page. -->
+    <string name="lend_lent_add">Add</string>
+    <string name="lend_lent_card_label">Still to come back</string>
+    <!-- "from 2 people"; one person is named ("from Rahul"). -->
+    <plurals name="lend_lent_card_from_people">
+        <item quantity="one">from %1$d person</item>
+        <item quantity="other">from %1$d people</item>
+    </plurals>
+    <string name="lend_lent_card_from_one">from %1$s</string>
+    <string name="lend_lent_card_all_back">everyone has paid you back</string>
+    <string name="lend_lent_in_all">Lent in all</string>
+    <string name="lend_lent_got_back">Got back</string>
+    <string name="lend_lent_filter_open">Open</string>
+    <string name="lend_lent_filter_repaid">Repaid</string>
+    <string name="lend_lent_filter_all">All</string>
+    <string name="lend_lent_people">People</string>
+    <!-- All (C 56): "Still owe you · 2", "Paid you back · 1" -->
+    <string name="lend_lent_still_owe_you">Still owe you · %1$d</string>
+    <string name="lend_lent_paid_you_back">Paid you back · %1$d</string>
+    <!-- A person's row: "2 loans · ₹2,000 back", "1 loan · not repaid", "1 loan · repaid on 1 Nov". -->
+    <plurals name="lend_lent_loans">
+        <item quantity="one">%1$d loan</item>
+        <item quantity="other">%1$d loans</item>
+    </plurals>
+    <string name="lend_lent_row_detail">%1$s · %2$s</string>
+    <!-- "₹2,000 back" -->
+    <string name="lend_lent_row_back">%1$s back</string>
+    <string name="lend_lent_row_not_repaid">not repaid</string>
+    <!-- "repaid on 1 Nov" -->
+    <string name="lend_lent_row_repaid_on">repaid on %1$s</string>
+    <!-- Screen readers: Rahul, ₹4,500, "2 loans", "₹2,000 back": "Rahul, still owes you ₹4,500, 2 loans, ₹2,000 back" -->
+    <string name="lend_lent_read_open">%1$s, still owes you %2$s, %3$s, %4$s</string>
+    <!-- Kiran, "1 loan", "repaid on 1 Nov" -->
+    <string name="lend_lent_read_repaid">%1$s, paid you back, %2$s, %3$s</string>
+    <string name="lend_lent_kept_here">Kept on this phone only. If you uninstall the app, this list goes with it.</string>
+    <!-- Open with nobody (C 57) -->
+    <string name="lend_lent_none_out_title">Nothing still out</string>
+    <string name="lend_lent_none_out_body">Everyone has paid you back.</string>
+    <!-- Repaid with nobody (C 57's note) -->
+    <string name="lend_lent_none_repaid_title">Nobody has repaid yet</string>
+    <string name="lend_lent_none_repaid_body">A loan shows here once it is paid back in full.</string>
+    <!-- Nothing lent yet (C 58) -->
+    <string name="lend_lent_empty_title">Nothing lent yet</string>
+    <string name="lend_lent_empty_body">Lent money to a friend? Mark the payment as Lent to a friend, or add it here.</string>
+    <string name="lend_lent_empty_action">Add a loan</string>
+    <!-- Screen readers, while the list loads (C 59). -->
+    <string name="lend_lent_loading">Loading what you lent</string>
+
+    <!-- A person's page (C 60, C 61) -->
+    <!-- "Rahul still owes you" (shown in capitals) -->
+    <string name="lend_person_owes">%1$s still owes you</string>
+    <!-- ₹6,500, ₹2,000: "lent ₹6,500 · got back ₹2,000" -->
+    <string name="lend_person_owes_caption">lent %1$s · got back %2$s</string>
+    <!-- "Kiran has paid you back" (shown in capitals) -->
+    <string name="lend_person_paid_back">%1$s has paid you back</string>
+    <!-- "1 loan · nothing still out" -->
+    <string name="lend_person_paid_back_caption">%1$s · nothing still out</string>
+    <string name="lend_person_loans">Loans</string>
+    <!-- A loan with no note. -->
+    <string name="lend_person_untitled">Loan</string>
+    <!-- "14 Nov · by hand" -->
+    <string name="lend_person_by_hand">%1$s · by hand</string>
+    <!-- "₹3,000 still out" -->
+    <string name="lend_person_still_out">%1$s still out</string>
+    <!-- Screen readers: "Bike repair, 12 Nov, ₹5,000, ₹3,000 still out" -->
+    <string name="lend_person_read_loan">%1$s, %2$s, %3$s, %4$s</string>
+    <!-- "Remind Rahul" -->
+    <string name="lend_person_remind">Remind %1$s</string>
+    <string name="lend_person_loading">Loading loans</string>
+
+    <!-- A loan's page (C 62 to C 66) -->
+    <string name="lend_loan_title">Loan</string>
+    <string name="lend_loan_edit">Edit</string>
+    <!-- "Lent to Priya" -->
+    <string name="lend_loan_lent_to">Lent to %1$s</string>
+    <!-- "₹2,500 still to come back" -->
+    <string name="lend_loan_still_out">%1$s still to come back</string>
+    <string name="lend_loan_nothing_back">Nothing back yet</string>
+    <!-- ₹2,000, ₹5,000: "₹2,000 of ₹5,000 is back" -->
+    <string name="lend_loan_part_back">%1$s of %2$s is back</string>
+    <string name="lend_loan_repaid_title">Paid back in full</string>
+    <!-- "On 1 Nov" -->
+    <string name="lend_loan_repaid_on">On %1$s</string>
+    <string name="lend_loan_lent_on">Lent on</string>
+    <string name="lend_loan_no_note">No note</string>
+    <string name="lend_loan_note">Note</string>
+    <!-- "The payment · HDFC Bank ••4521" -->
+    <string name="lend_loan_payment_from">The payment · %1$s</string>
+    <string name="lend_loan_payment">The payment</string>
+    <string name="lend_loan_by_hand_title">Added by hand</string>
+    <string name="lend_loan_by_hand_body">No payment behind it</string>
+    <string name="lend_loan_payment_gone_title">Payment no longer on this phone</string>
+    <string name="lend_loan_payment_gone_body">The loan stays as it is</string>
+    <string name="lend_loan_paid_back">Paid back</string>
+    <string name="lend_loan_nothing_back_line">Nothing back yet.</string>
+    <!-- A repayment: "16 Nov · from SMS · HDFC Bank ••4521", "16 Nov · from SMS"; by hand: lend_person_by_hand. -->
+    <string name="lend_loan_from_sms_account">%1$s · from SMS · %2$s</string>
+    <string name="lend_loan_from_sms">%1$s · from SMS</string>
+    <!-- Screen readers: "₹2,000, 16 Nov, from SMS", "₹3,000, 1 Nov, by hand" -->
+    <string name="lend_loan_read_from_sms">%1$s, %2$s, from SMS</string>
+    <string name="lend_loan_read_by_hand">%1$s, %2$s, by hand</string>
+    <string name="lend_loan_remove">Remove</string>
+    <string name="lend_loan_remove_read">Remove this repayment</string>
+    <string name="lend_loan_mark_repaid">Mark as repaid</string>
+    <string name="lend_loan_add_repayment">Add a repayment</string>
+    <string name="lend_loan_remind">Remind</string>
+    <string name="lend_loan_loading">Loading the loan</string>
 </resources>

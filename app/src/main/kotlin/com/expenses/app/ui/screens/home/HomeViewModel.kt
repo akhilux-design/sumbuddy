@@ -22,6 +22,7 @@ import com.expenses.app.groups.data.GroupsRepository
 import com.expenses.app.groups.data.SplitLabel
 import com.expenses.app.lend.LendLabel
 import com.expenses.app.lend.LendMath
+import com.expenses.app.lend.LentSummary
 import com.expenses.app.ui.components.SelfAvatarColor
 import com.expenses.app.ui.format.payeeWording
 import com.expenses.app.ui.screens.activity.toActivityItem
@@ -92,6 +93,8 @@ import kotlinx.coroutines.sync.withLock
  * null for none. Asked once, when the ViewModel is made.
  * @param lendLabels what lending says about each payment (`LendRepository.observePaymentLabels`): a lent payment in
  * LATEST reads "Lent to Priya · UPI" (design/spec/v0.4.0 A 17).
+ * @param lentSummary what friends still owe (`LendRepository.observeSummary`): the LENT card on the Me side while
+ * something is still to come back (design/spec/v0.4.0 C 50, C 52), signed in or not, never on the Family side.
  *
  * Ignore on the payment card puts "Payment ignored" / "₹450 at Swiggy" with Undo in the card's place (v0.3.3 70; flow
  * lane 10). With more payments waiting the next one takes the card's place under the bar (71). The bar goes when its
@@ -126,6 +129,7 @@ class HomeViewModel(
     private val sleep: suspend (Long) -> Unit = { delay(it) },
     whatsNew: suspend () -> WhatsNew? = { null },
     lendLabels: Flow<Map<Long, LendLabel>> = flowOf(emptyMap()),
+    lentSummary: Flow<LentSummary> = flowOf(LentSummary.Empty),
 ) : ViewModel() {
     private val local = MutableStateFlow(LocalState())
 
@@ -217,8 +221,10 @@ class HomeViewModel(
         combine(family.observeFamily(), family.observeMonth(month)) { info, familyMonth -> FamilyData(info, familyMonth) }
     }
 
-    /** The toggle side, what only this screen decides, and the family. */
-    private val side = combine(homeView, local, familyData) { view, local, familyData -> Side(view, local, familyData) }
+    /** The toggle side, what only this screen decides, the family, and what friends still owe. */
+    private val side = combine(homeView, local, familyData, lentSummary.distinctUntilChanged()) { view, local, familyData, lent ->
+        Side(view, local, familyData, lent)
+    }
 
     /** What the tab shows; null until the first read from the database and the settings. */
     val state: StateFlow<HomeUiState?> = combine(
@@ -396,6 +402,8 @@ class HomeViewModel(
             whatsNew = local.whatsNew,
             // Without a family the Family side has no Family statistics to open, so no ring.
             ringAmounts = if (family) emptyList() else ringAmountsOf(thisMonth.added),
+            // Loans are the person's own: on the Me side only, while something is still to come back (C 50).
+            lent = side.lent.takeIf { !family && it.stillOutMinor > 0 }?.let { LentEntry(it.stillOutMinor, it.openPeople, it.onlyOpenName) },
         )
     }
 
@@ -555,8 +563,8 @@ class HomeViewModel(
     /** The family on this phone ([info]) and its month this month; both null without a family. */
     private data class FamilyData(val info: FamilyInfo?, val month: FamilyMonth?)
 
-    /** The toggle side, what only this screen decides, and the family. */
-    private data class Side(val view: HomeView, val local: LocalState, val family: FamilyData)
+    /** The toggle side, what only this screen decides, the family, and what friends still owe. */
+    private data class Side(val view: HomeView, val local: LocalState, val family: FamilyData, val lent: LentSummary = LentSummary.Empty)
 
     private companion object {
         /** How many of the newest expenses Home lists. */

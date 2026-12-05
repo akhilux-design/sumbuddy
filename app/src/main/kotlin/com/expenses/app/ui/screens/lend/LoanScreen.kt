@@ -1,0 +1,237 @@
+package com.expenses.app.ui.screens.lend
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import com.expenses.app.R
+import com.expenses.app.lend.LoanStatus
+import com.expenses.app.ui.components.AppButton
+import com.expenses.app.ui.components.Avatar
+import com.expenses.app.ui.components.ButtonSize
+import com.expenses.app.ui.components.ButtonStyle
+import com.expenses.app.ui.components.GhostButtonPair
+import com.expenses.app.ui.components.InfoRow
+import com.expenses.app.ui.components.LoanStatusPill
+import com.expenses.app.ui.components.PageFrame
+import com.expenses.app.ui.components.PlaceholderCard
+import com.expenses.app.ui.components.PlaceholderRow
+import com.expenses.app.ui.components.RepaymentRow
+import com.expenses.app.ui.components.SectionLabel
+import com.expenses.app.ui.components.SurfaceCard
+import com.expenses.app.ui.components.core.AppText
+import com.expenses.app.ui.format.formatRupees
+import com.expenses.app.ui.icons.AppIcon
+import com.expenses.app.ui.motion.FadeThroughContent
+import com.expenses.app.ui.screens.payment.accountText
+import com.expenses.app.ui.screens.payment.shortDate
+import com.expenses.app.ui.theme.AppTheme
+import com.expenses.app.ui.theme.Space
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+
+/** "16 Nov 2026": the day a loan was lent, always with its year (C 62). */
+private val LentOnDate: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMM yyyy")
+
+/**
+ * A loan's page (design/spec/v0.4.0 C 62 to C 66): a push screen with "Loan" and "Edit" in the top bar. At the top,
+ * centred: the friend's avatar, "Lent to Priya", the amount and the Loan Status pill. One card: what is still to come
+ * back ("Nothing back yet", "₹2,000 of ₹5,000 is back"; once repaid "Paid back in full" / "On 1 Nov"), the day it was
+ * lent, the note, and the payment it came from, which opens its Expense detail ("Added by hand" / "No payment behind
+ * it", or "Payment no longer on this phone", neither of which opens anything). PAID BACK lists the repayments, each with
+ * "Remove", or "Nothing back yet.". While something is still out the footer has "Mark as repaid", then "Add a
+ * repayment" and "Remind" side by side; a repaid loan has no footer.
+ *
+ * @param state what to show.
+ * @param onEvent what the person did.
+ * @param modifier layout changes from the caller.
+ */
+@Composable
+fun LoanScreen(state: LoanUiState, onEvent: (LoanEvent) -> Unit, modifier: Modifier = Modifier) {
+    // Gone: keep drawing the last shown page while the screen leaves, instead of sliding out an empty frame.
+    val last = remember { KeptPage<LoanUiState.Shown>() }
+    if (state is LoanUiState.Shown) last.value = state
+    val drawn = if (state == LoanUiState.Gone) last.value ?: state else state
+    FadeThroughContent(targetState = drawn, contentKey = { it::class }, isLoading = { it is LoanUiState.Loading }) { shown ->
+        when (shown) {
+            is LoanUiState.Shown -> LoanPage(shown, onEvent, modifier)
+            else -> PageFrame(title = stringResource(R.string.lend_loan_title), onBack = { onEvent(LoanEvent.Back) }, modifier = modifier) {
+                if (shown == LoanUiState.Loading) {
+                    PlaceholderCard(description = stringResource(R.string.lend_loan_loading))
+                    PlaceholderRow()
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LoanPage(state: LoanUiState.Shown, onEvent: (LoanEvent) -> Unit, modifier: Modifier) {
+    PageFrame(
+        title = stringResource(R.string.lend_loan_title),
+        onBack = { onEvent(LoanEvent.Back) },
+        modifier = modifier,
+        actionLabel = stringResource(R.string.lend_loan_edit),
+        onAction = { onEvent(LoanEvent.Edit) },
+        footer = if (state.open) ({ LoanFooter(onEvent) }) else null,
+    ) {
+        LoanHeader(state)
+        SurfaceCard {
+            LoanStateRow(state)
+            InfoRow(
+                title = state.lentOn.format(LentOnDate),
+                subtitle = stringResource(R.string.lend_loan_lent_on),
+                icon = AppIcon.Calendar,
+            )
+            InfoRow(
+                title = state.note ?: stringResource(R.string.lend_loan_no_note),
+                subtitle = stringResource(R.string.lend_loan_note),
+                icon = AppIcon.Edit,
+            )
+            LoanSourceRow(state.amountMinor, state.source, onEvent)
+        }
+        SectionLabel(text = stringResource(R.string.lend_loan_paid_back))
+        if (state.repayments.isEmpty()) {
+            AppText(
+                text = stringResource(R.string.lend_loan_nothing_back_line),
+                style = AppTheme.type.bodyM,
+                color = AppTheme.colors.textSecondary,
+            )
+        } else {
+            Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.s8)) {
+                state.repayments.forEach { paid ->
+                    key(paid.repaymentId) { Repayment(paid, state.today, onEvent) }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * The avatar, "Lent to Priya" (Heading/M, secondary), the amount (Amount/XL) and the Loan Status pill, centred, 8dp
+ * apart, 16dp above the card. Screen readers read it as one item ("Lent to Priya, ₹2,500, Not repaid").
+ */
+@Composable
+private fun LoanHeader(state: LoanUiState.Shown) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .semantics(mergeDescendants = true) {}
+            .padding(bottom = Space.s16),
+        verticalArrangement = Arrangement.spacedBy(Space.s8),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Avatar(initial = state.initial, color = state.avatarColor)
+        AppText(
+            text = stringResource(R.string.lend_loan_lent_to, state.shortName),
+            style = AppTheme.type.headingM,
+            color = AppTheme.colors.textSecondary,
+            textAlign = TextAlign.Center,
+        )
+        AppText(text = formatRupees(state.amountMinor), style = AppTheme.type.amountXL, color = AppTheme.colors.textPrimary, maxLines = 1)
+        LoanStatusPill(status = state.status)
+    }
+}
+
+/** "₹2,500 still to come back" / "Nothing back yet" or "₹2,000 of ₹5,000 is back" (clock); repaid: "Paid back in full" / "On 1 Nov" (tick). */
+@Composable
+private fun LoanStateRow(state: LoanUiState.Shown) {
+    if (state.status == LoanStatus.REPAID) {
+        InfoRow(
+            title = stringResource(R.string.lend_loan_repaid_title),
+            subtitle = stringResource(R.string.lend_loan_repaid_on, state.repaidOn?.let { shortDate(it, state.today) }.orEmpty()),
+            icon = AppIcon.CheckCircle,
+        )
+    } else {
+        InfoRow(
+            title = stringResource(R.string.lend_loan_still_out, formatRupees(state.outMinor)),
+            subtitle = if (state.backMinor > 0) {
+                stringResource(R.string.lend_loan_part_back, formatRupees(state.backMinor), formatRupees(state.amountMinor))
+            } else {
+                stringResource(R.string.lend_loan_nothing_back)
+            },
+            icon = AppIcon.Clock,
+        )
+    }
+}
+
+/**
+ * The payment the loan came from: "₹2,500 to Priya Nair" / "The payment · HDFC ••4521" with a chevron, which opens
+ * its Expense detail; "Added by hand" / "No payment behind it" (cash); "Payment no longer on this phone" / "The loan
+ * stays as it is" (receipt). The last two open nothing.
+ */
+@Composable
+private fun LoanSourceRow(amountMinor: Long, source: LoanSource, onEvent: (LoanEvent) -> Unit) {
+    when (source) {
+        is LoanSource.Payment -> {
+            val amount = formatRupees(amountMinor)
+            val account = source.account?.let { accountText(it) }
+            InfoRow(
+                title = source.payee?.let { stringResource(source.payeeWording.amountAndPayee, amount, it) } ?: amount,
+                subtitle = account?.let { stringResource(R.string.lend_loan_payment_from, it) } ?: stringResource(R.string.lend_loan_payment),
+                icon = AppIcon.Receipt,
+                onClick = { onEvent(LoanEvent.OpenPayment(source.expenseId)) },
+                opens = true,
+            )
+        }
+        LoanSource.ByHand -> InfoRow(
+            title = stringResource(R.string.lend_loan_by_hand_title),
+            subtitle = stringResource(R.string.lend_loan_by_hand_body),
+            icon = AppIcon.Cash,
+        )
+        LoanSource.PaymentGone -> InfoRow(
+            title = stringResource(R.string.lend_loan_payment_gone_title),
+            subtitle = stringResource(R.string.lend_loan_payment_gone_body),
+            icon = AppIcon.Receipt,
+        )
+    }
+}
+
+/** "₹2,000" / "16 Nov · from SMS · HDFC ••4521" (or "1 Nov · by hand") with "Remove". */
+@Composable
+private fun Repayment(paid: LoanRepaymentRow, today: LocalDate, onEvent: (LoanEvent) -> Unit) {
+    val amount = formatRupees(paid.amountMinor)
+    val day = shortDate(paid.paidOn, today)
+    val account = paid.account?.let { accountText(it) }
+    val subtitle = when {
+        !paid.fromSms -> stringResource(R.string.lend_person_by_hand, day)
+        account != null -> stringResource(R.string.lend_loan_from_sms_account, day, account)
+        else -> stringResource(R.string.lend_loan_from_sms, day)
+    }
+    RepaymentRow(
+        amount = amount,
+        subtitle = subtitle,
+        description = stringResource(if (paid.fromSms) R.string.lend_loan_read_from_sms else R.string.lend_loan_read_by_hand, amount, day),
+        actionLabel = stringResource(R.string.lend_loan_remove),
+        actionDescription = stringResource(R.string.lend_loan_remove_read),
+        onAction = { onEvent(LoanEvent.RemoveRepayment(paid.repaymentId)) },
+    )
+}
+
+/** "Mark as repaid" (Primary Large), then "Add a repayment" and "Remind" (Ghost Medium) in one row, 12dp apart. */
+@Composable
+private fun LoanFooter(onEvent: (LoanEvent) -> Unit) {
+    AppButton(
+        label = stringResource(R.string.lend_loan_mark_repaid),
+        onClick = { onEvent(LoanEvent.MarkRepaid) },
+        modifier = Modifier.fillMaxWidth(),
+        style = ButtonStyle.Primary,
+        size = ButtonSize.Large,
+    )
+    // Each takes half the width; a label that does not fit its half takes its own width, so neither wraps.
+    GhostButtonPair(
+        first = stringResource(R.string.lend_loan_add_repayment),
+        onFirst = { onEvent(LoanEvent.AddRepayment) },
+        second = stringResource(R.string.lend_loan_remind),
+        onSecond = { onEvent(LoanEvent.Remind) },
+        divider = false,
+    )
+}

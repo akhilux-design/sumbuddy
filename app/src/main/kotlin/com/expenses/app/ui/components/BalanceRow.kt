@@ -5,6 +5,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import com.expenses.app.ui.components.core.AppText
 import com.expenses.app.ui.theme.AppTheme
 import com.expenses.app.ui.theme.Space
@@ -46,6 +48,10 @@ enum class BalanceRowDirection {
  * @param avatarColor colour of the avatar circle; see [AvatarColor].
  * @param onClick called when the row is tapped. Leave null for a row that cannot be tapped.
  * @param photo the person's own profile picture ([LocalSelfPhoto]) for their own row, or null for the initial.
+ * @param nameMaxLines how many lines the name may take before it ends in "..."; no limit by default (Lent's rows: two,
+ * design/spec/v0.4.0 C 80).
+ * @param description what screen readers say for the whole row in place of its texts, or null to read them as shown
+ * (Lent's rows: "Rahul, still owes you ₹4,500, 2 loans, ₹2,000 back").
  */
 @Composable
 fun BalanceRow(
@@ -58,6 +64,8 @@ fun BalanceRow(
     avatarColor: AvatarColor = AvatarColor.Green,
     onClick: (() -> Unit)? = null,
     photo: ImageBitmap? = null,
+    nameMaxLines: Int = Int.MAX_VALUE,
+    description: String? = null,
 ) {
     FlatRow(
         title = name,
@@ -66,7 +74,9 @@ fun BalanceRow(
         modifier = modifier
             .flatRowSurface(AppTheme.colors.bgSurface)
             .rowClick(onClick)
+            .then(if (description != null) Modifier.clearAndSetSemantics { contentDescription = description } else Modifier)
             .padding(Space.s12),
+        titleMaxLines = nameMaxLines,
         trailing = {
             AppText(text = amount, style = AppTheme.type.amountM, color = amountColor(direction), maxLines = 1)
         },

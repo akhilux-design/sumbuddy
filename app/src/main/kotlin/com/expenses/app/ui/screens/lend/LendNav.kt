@@ -2,9 +2,11 @@ package com.expenses.app.ui.screens.lend
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.createSavedStateHandle
 import androidx.navigation.NavBackStackEntry
@@ -17,9 +19,12 @@ import com.expenses.app.di.appViewModel
 import com.expenses.app.groups.match.observeGroupDetails
 import com.expenses.app.lend.LendNotifications
 import com.expenses.app.ui.nav.AddToExpenses
+import com.expenses.app.ui.nav.ExpenseDetail
 import com.expenses.app.ui.nav.LendPayment
 import com.expenses.app.ui.nav.Lent
+import com.expenses.app.ui.nav.LentPerson
 import com.expenses.app.ui.nav.LoanAdded
+import com.expenses.app.ui.nav.LoanPage
 import com.expenses.app.ui.nav.LoanRepaid
 import com.expenses.app.ui.nav.PaymentMatch
 import com.expenses.app.ui.nav.RepaidMatch
@@ -30,13 +35,111 @@ import com.expenses.app.ui.theme.LocalAppHaptics
 
 /**
  * Registers the screens of money lent to friends (0.4.0, build/keep/v0.4.0/spec.md (e)): Lent to a friend, a modal,
- * and Lent (result); Money received for a loan and Paid back (result). Owned by the lend feature.
+ * and Lent (result); Money received for a loan and Paid back (result); the Lent section's push screens Lent, a
+ * person's page and a loan's page. Owned by the lend feature.
  */
 fun NavGraphBuilder.lendDestinations(navController: NavController) {
     composable<LendPayment> { entry -> LendPaymentRoute(navController, entry) }
     composable<LoanAdded> { entry -> LoanAddedRoute(navController, entry) }
     composable<RepaidMatch> { entry -> RepaidMatchRoute(navController, entry) }
     composable<LoanRepaid> { entry -> LoanRepaidRoute(navController, entry) }
+    composable<Lent> { entry -> LentRoute(navController, entry) }
+    composable<LentPerson> { entry -> LentPersonRoute(navController, entry) }
+    composable<LoanPage> { entry -> LoanPageRoute(navController, entry) }
+}
+
+/**
+ * What part D (by hand: Add a loan, Edit loan, Add a repayment, Mark as repaid, Remove, Remind) opens from the Lent
+ * section. Until part D is in the app these buttons are shown as drawn and do nothing; part D replaces each call.
+ */
+private fun partDNotBuiltYet() = Unit
+
+/**
+ * The Lent screen with its ViewModel (design/spec/v0.4.0 C 54 to C 59). A row opens the person's page; "Add" and "Add a
+ * loan" open Add a loan, which part D builds ([partDNotBuiltYet]).
+ */
+@Composable
+private fun LentRoute(navController: NavController, entry: NavBackStackEntry) {
+    val viewModel = appViewModel { app ->
+        LentViewModel(app.loans, app.clock, createSavedStateHandle(), app.groups.observeAvatarColors())
+    }
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val once = rememberNavigateOnce()
+    LentScreen(
+        state = state,
+        onEvent = { event ->
+            when (event) {
+                LentEvent.Back -> navController.leave(entry)
+                is LentEvent.OpenPerson -> once { navController.navigate(LentPerson(event.personId)) { launchSingleTop = true } }
+                LentEvent.AddLoan -> partDNotBuiltYet()
+                is LentEvent.Filter -> viewModel.onEvent(event)
+            }
+        },
+    )
+}
+
+/**
+ * A person's page with its ViewModel (C 60, C 61). A loan's row opens its page; "Add" and "Remind Rahul" belong to part
+ * D ([partDNotBuiltYet]). Once the person has no loan left the page goes back, to Lent when it came from there.
+ */
+@Composable
+private fun LentPersonRoute(navController: NavController, entry: NavBackStackEntry) {
+    val viewModel = appViewModel { app ->
+        LentPersonViewModel(createSavedStateHandle().toRoute<LentPerson>().personId, app.loans, app.clock)
+    }
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    LeaveWhenGone(navController, entry, gone = state == LentPersonUiState.Gone)
+    val once = rememberNavigateOnce()
+    LentPersonScreen(
+        state = state,
+        onEvent = { event ->
+            when (event) {
+                LentPersonEvent.Back -> navController.leave(entry)
+                is LentPersonEvent.OpenLoan -> once { navController.navigate(LoanPage(event.loanId)) { launchSingleTop = true } }
+                LentPersonEvent.AddLoan, LentPersonEvent.Remind -> partDNotBuiltYet()
+            }
+        },
+    )
+}
+
+/**
+ * A loan's page with its ViewModel (C 62 to C 66). The payment row opens its Expense detail; Edit and the footer's and
+ * the repayments' actions belong to part D ([partDNotBuiltYet]). Once the loan is deleted ("Not lent" on its payment,
+ * or Delete loan) the page goes back: to the person's page, which goes back to Lent in turn when they have no loan
+ * left.
+ */
+@Composable
+private fun LoanPageRoute(navController: NavController, entry: NavBackStackEntry) {
+    val viewModel = appViewModel { app ->
+        LoanViewModel(createSavedStateHandle().toRoute<LoanPage>().loanId, app.loans, app.clock, app.groups.observeAvatarColors())
+    }
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    LeaveWhenGone(navController, entry, gone = state == LoanUiState.Gone)
+    val once = rememberNavigateOnce()
+    LoanScreen(
+        state = state,
+        onEvent = { event ->
+            when (event) {
+                LoanEvent.Back -> navController.leave(entry)
+                is LoanEvent.OpenPayment -> once { navController.navigate(ExpenseDetail(event.expenseId)) { launchSingleTop = true } }
+                LoanEvent.Edit, LoanEvent.MarkRepaid, LoanEvent.AddRepayment, LoanEvent.Remind, is LoanEvent.RemoveRepayment ->
+                    partDNotBuiltYet()
+            }
+        },
+    )
+}
+
+/**
+ * Goes back from [entry] once [gone] and the screen is on top again: a loan deleted while its Expense detail was open
+ * over it leaves its page as soon as the person comes back to it, not while another screen is shown.
+ */
+@Composable
+private fun LeaveWhenGone(navController: NavController, entry: NavBackStackEntry, gone: Boolean) {
+    val lifecycle by entry.lifecycle.currentStateFlow.collectAsState()
+    val resumed = lifecycle.isAtLeast(Lifecycle.State.RESUMED)
+    LaunchedEffect(gone, resumed) {
+        if (gone && resumed) navController.leave(entry)
+    }
 }
 
 /**
@@ -84,7 +187,7 @@ private fun LendPaymentRoute(navController: NavController, entry: NavBackStackEn
 /**
  * Lent (result) with its ViewModel. Done goes back to where lending started (Home, Activity, Expense detail or the
  * Review stack, which shows its next card); Undo does the same once the payment is put back (`haptic/confirm`). "See
- * everything you lent" opens the Lent section in the result's place, once that section is in the app.
+ * everything you lent" opens the Lent section in the result's place.
  */
 @Composable
 private fun LoanAddedRoute(navController: NavController, entry: NavBackStackEntry) {
@@ -177,8 +280,7 @@ private fun RepaidMatchRoute(navController: NavController, entry: NavBackStackEn
 /**
  * Paid back (result) with its ViewModel (B 39, B 40, B 44, B 45). Done goes back to where the person came from (the
  * money in's Expense detail, or Home under the notification's way in); Undo does the same once the money in is plain
- * money in again (`haptic/confirm`). "See everything you lent" opens the Lent section in the result's place, once that
- * section is in the app.
+ * money in again (`haptic/confirm`). "See everything you lent" opens the Lent section in the result's place.
  */
 @Composable
 private fun LoanRepaidRoute(navController: NavController, entry: NavBackStackEntry) {

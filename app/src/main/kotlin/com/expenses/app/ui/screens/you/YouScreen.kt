@@ -40,6 +40,7 @@ import com.expenses.app.ui.components.SurfaceCard
 import com.expenses.app.ui.components.ThemeButton
 import com.expenses.app.ui.components.core.AppText
 import com.expenses.app.ui.format.formatCount
+import com.expenses.app.ui.format.formatRupees
 import com.expenses.app.ui.icons.AppIcon
 import com.expenses.app.ui.motion.AnimatedOverlay
 import com.expenses.app.ui.shell.TabOverlay
@@ -144,6 +145,17 @@ fun YouScreen(
         }
         SectionLabel(text = stringResource(R.string.you_section_more))
         SurfaceCard {
+            // First in MORE, always there, signed in or not (design/spec/v0.4.0 C 53).
+            InfoRow(
+                title = stringResource(R.string.lend_you_title),
+                subtitle = when (val lent = state.lent) {
+                    YouLent.NoneYet -> stringResource(R.string.lend_you_none_yet)
+                    YouLent.NothingOut -> stringResource(R.string.lend_you_nothing_out)
+                    is YouLent.StillOut -> stringResource(R.string.lend_you_still_out, formatRupees(lent.amountMinor))
+                },
+                icon = AppIcon.Cash,
+                onClick = { onEvent(YouEvent.OpenLent) },
+            )
             InfoRow(
                 title = stringResource(R.string.you_categories_title),
                 subtitle = if (state.customCategoryCount == 0) {

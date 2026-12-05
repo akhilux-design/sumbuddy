@@ -10,10 +10,12 @@ import com.expenses.app.groups.auth.AuthState
 import com.expenses.app.groups.data.FamilyInfo
 import com.expenses.app.groups.data.FamilyMember
 import com.expenses.app.groups.data.LoadState
+import com.expenses.app.lend.PersonChoice
 import com.expenses.app.ui.components.AvatarColor
 import com.expenses.app.ui.screens.family.ClearedViewModels
 import java.io.File
 import java.nio.file.Files
+import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -133,5 +135,22 @@ class YouViewModelTest {
 
         vm.onEvent(YouEvent.ChooseTheme(ThemeChoice.LIGHT))
         assertEquals(ThemeChoice.LIGHT, settings.settings.first { it.theme != ThemeChoice.SYSTEM }.theme)
+    }
+
+    /** design/spec/v0.4.0 C 53: "Lent to friends" is always under MORE; its second line follows the loans. */
+    @Test fun lentToFriendsSaysNothingYetWhatIsOutOrThatNothingIsOut() = runTest {
+        val settings = SettingsRepository(PreferenceDataStoreFactory.create(scope = backgroundScope) { File(folder, "settings.preferences_pb") })
+        val auth = MutableStateFlow<AuthState>(AuthState.SignedOut)
+        val vm = viewModels.keep {
+            YouViewModel(settings, test.accounts, test.readSms, TestClock, auth, lentSummary = test.loans.observeSummary())
+        }
+        backgroundScope.launch { vm.state.collect {} }
+        assertEquals(YouLent.NoneYet, vm.state.filterNotNull().first().lent)
+
+        val loan = test.loans.addLoan(PersonChoice.Typed("Rahul"), 700_000, LocalDate.of(2026, 11, 14), null)!!
+        assertEquals(YouLent.StillOut(700_000), vm.state.filterNotNull().first { it.lent is YouLent.StillOut }.lent)
+
+        test.loans.markRepaid(loan)
+        assertEquals(YouLent.NothingOut, vm.state.filterNotNull().first { it.lent == YouLent.NothingOut }.lent)
     }
 }

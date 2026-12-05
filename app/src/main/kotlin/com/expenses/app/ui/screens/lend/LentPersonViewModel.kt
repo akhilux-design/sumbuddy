@@ -1,0 +1,186 @@
+package com.expenses.app.ui.screens.lend
+
+import androidx.compose.runtime.Immutable
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.expenses.app.data.model.PaidWith
+import com.expenses.app.data.model.payee
+import com.expenses.app.lend.LendRepository
+import com.expenses.app.lend.LoanStatus
+import com.expenses.app.lend.LoanView
+import com.expenses.app.ui.format.PayeeWording
+import com.expenses.app.ui.format.payeeWording
+import com.expenses.app.ui.screens.payment.PaymentAccount
+import java.time.Clock
+import java.time.LocalDate
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+
+/** What a person's page in Lent (design/spec/v0.4.0 C 60, C 61) shows. */
+@Immutable
+sealed interface LentPersonUiState {
+    /** The person is being read. */
+    data object Loading : LentPersonUiState
+
+    /** They have no loan any more (the last one was deleted, or "Not lent"): the caller goes back to Lent. */
+    data object Gone : LentPersonUiState
+
+    /**
+     * Their card and their loans.
+     *
+     * @param personId who.
+     * @param fullName their whole name, for the top bar ("Rahul Menon").
+     * @param shortName their short name, for the card and the footer ("RAHUL STILL OWES YOU", "Remind Rahul").
+     * @param outMinor what they still owe: above 0 shows the green card and "Remind Rahul"; 0 the grey card
+     * "KIRAN HAS PAID YOU BACK" with no footer.
+     * @param lentMinor the sum of their loans.
+     * @param backMinor the sum of their repayments.
+     * @param loans their loans, newest first (day, then id).
+     * @param today today, for the years of the loans' days.
+     */
+    @Immutable
+    data class Shown(
+        val personId: Long,
+        val fullName: String,
+        val shortName: String,
+        val outMinor: Long,
+        val lentMinor: Long,
+        val backMinor: Long,
+        val loans: List<PersonLoan>,
+        val today: LocalDate,
+    ) : LentPersonUiState {
+        /** True while something is still to come back: the footer shows "Remind Rahul". */
+        val canRemind: Boolean get() = outMinor > 0
+    }
+}
+
+/**
+ * One loan on a person's page, as Loan Row shows it: the note (or "Loan"), the day and how it was made, the amount and
+ * the Loan Status.
+ *
+ * @param loanId the loan, for its page.
+ * @param note the loan's note, or null for "Loan".
+ * @param amountMinor the loan's amount.
+ * @param lentOn the day it was lent.
+ * @param status where it stands.
+ * @param outMinor what is still out on it.
+ * @param source how it was made: by hand, from a payment (with its account and how it was paid), or from a payment no
+ * longer on this phone.
+ */
+@Immutable
+data class PersonLoan(
+    val loanId: Long,
+    val note: String?,
+    val amountMinor: Long,
+    val lentOn: LocalDate,
+    val status: LoanStatus,
+    val outMinor: Long,
+    val source: LoanSource,
+)
+
+/** Where a loan came from (C 62 to C 66). */
+@Immutable
+sealed interface LoanSource {
+    /** Added by hand: "by hand", "Added by hand" / "No payment behind it". */
+    data object ByHand : LoanSource
+
+    /**
+     * Marked as lent on a payment still on this phone.
+     *
+     * @param expenseId the payment, for its Expense detail.
+     * @param payee who was paid (the name, else the UPI ID), or null when the payment names nobody.
+     * @param payeeWording how the amount and [payee] read together ("₹2,500 to Priya Nair").
+     * @param account the account it was paid from, or null.
+     * @param paidWith how it was paid, said when there is no account.
+     */
+    data class Payment(
+        val expenseId: Long,
+        val payee: String?,
+        val payeeWording: PayeeWording,
+        val account: PaymentAccount?,
+        val paidWith: PaidWith,
+    ) : LoanSource
+
+    /** Made from a payment that is no longer on this phone (C 66). */
+    data object PaymentGone : LoanSource
+}
+
+/** Everything the person can do on a person's page. */
+sealed interface LentPersonEvent {
+    /** The back button. Handled by the caller. */
+    data object Back : LentPersonEvent
+
+    /** A loan's row: open its page. Handled by the caller. */
+    data class OpenLoan(val loanId: Long) : LentPersonEvent
+
+    /** "Add" in the top bar: Add a loan with this person chosen (part D). Handled by the caller. */
+    data object AddLoan : LentPersonEvent
+
+    /** "Remind Rahul": the reminder sheet for this person (C 72, part D). Handled by the caller. */
+    data object Remind : LentPersonEvent
+}
+
+/**
+ * A person's page in Lent for [personId] (C 60, C 61): what they still owe, what was lent and what came back, and their
+ * loans, newest first. Once they have no loan left it is [LentPersonUiState.Gone] (spec "Behaviour not drawn": the app
+ * goes back to Lent).
+ *
+ * @param loans everything lent.
+ * @param clock for today, so the loans' days carry a year only when it is not this one.
+ */
+class LentPersonViewModel(
+    personId: Long,
+    loans: LendRepository,
+    private val clock: Clock,
+) : ViewModel() {
+    /** The screen's state; [LentPersonUiState.Loading] until the first read. */
+    val state: StateFlow<LentPersonUiState> = loans.observePerson(personId).map { detail ->
+        if (detail == null) {
+            LentPersonUiState.Gone
+        } else {
+            LentPersonUiState.Shown(
+                personId = detail.person.id,
+                fullName = detail.person.name,
+                shortName = detail.shortName,
+                outMinor = detail.outMinor,
+                lentMinor = detail.lentMinor,
+                backMinor = detail.backMinor,
+                loans = detail.loans.map { it.toPersonLoan() },
+                today = LocalDate.now(clock),
+            )
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), LentPersonUiState.Loading)
+
+    private companion object {
+        const val STOP_TIMEOUT_MILLIS = 5_000L
+    }
+}
+
+/** This loan as a person's page and the loan page show it. */
+internal fun LoanView.toPersonLoan(): PersonLoan = PersonLoan(
+    loanId = loan.id,
+    note = loan.note,
+    amountMinor = loan.amountMinor,
+    lentOn = loan.lentOn,
+    status = status,
+    outMinor = outMinor,
+    source = sourceOf(),
+)
+
+/** Where this loan came from: by hand, its payment, or a payment no longer on this phone. */
+internal fun LoanView.sourceOf(): LoanSource {
+    val paid = payment
+    return when {
+        byHand -> LoanSource.ByHand
+        paid == null -> LoanSource.PaymentGone
+        else -> LoanSource.Payment(
+            expenseId = paid.expense.id,
+            payee = paid.expense.payee?.takeIf { it.isNotBlank() },
+            payeeWording = paid.expense.payeeWording(),
+            account = PaymentAccount.from(paid.account),
+            paidWith = paid.expense.paidWith,
+        )
+    }
+}

@@ -28,6 +28,7 @@ import com.expenses.app.ui.screens.home.DetectedPayment
 import com.expenses.app.ui.screens.home.HomeContent
 import com.expenses.app.ui.screens.home.HomeSamples
 import com.expenses.app.ui.screens.home.HomeUiState
+import com.expenses.app.ui.screens.home.LentEntry
 import com.expenses.app.ui.screens.home.SeenAt
 import com.expenses.app.ui.screens.month.MonthLent
 import com.expenses.app.ui.screens.month.MonthSamples
@@ -44,13 +45,17 @@ import com.expenses.app.ui.screens.review.ReviewPaymentsUiState
 import com.expenses.app.ui.screens.split.CannotSplitReason
 import com.expenses.app.ui.screens.settle.OwedFor
 import com.expenses.app.ui.screens.split.SplitUiState
+import com.expenses.app.ui.screens.you.YouLent
+import com.expenses.app.ui.screens.you.YouSamples
+import com.expenses.app.ui.screens.you.YouUiState
+import com.expenses.app.ui.screens.you.YouUpdate
 import com.expenses.parser.Direction
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.YearMonth
 
 /**
- * Sample states of money lent to friends, parts A and B (design/spec/v0.4.0 A 00 to A 22, B 31 to B 46), with the
+ * Sample states of money lent to friends, parts A to C (design/spec/v0.4.0 A 00 to A 22, B 31 to B 46, C 50 to C 80), with the
  * design's data: Monday 16 Nov 2026, ₹2,500 paid by UPI to "Priya Nair" from HDFC Bank ••4521 at 9:12; Rahul still owes
  * ₹6,500 (₹5,000 Bike repair of 12 Nov, ₹1,500 Concert tickets of 14 Nov) and Kiran has paid back everything; in part B
  * Rahul's ₹2,000 arrives. For previews.
@@ -515,5 +520,209 @@ object LendSamples {
             originalMessage = "Rs 6000.00 credited to A/c XX4521 from VPA rk.menon@okaxis on 16-11-26",
         ),
         paidBack = detailMoneyInRepayment.paidBack?.copy(placedMinor = 600_000, loans = 2),
+    )
+
+    // ---- Part C: the Lent section (C 50 to C 66, C 80). Rahul (Green) owes ₹4,500 of ₹6,500; Priya (Pink) ₹2,500;
+    // Kiran (Blue) paid back ₹3,000 on 1 Nov. Still to come back ₹7,000, lent in all ₹12,000, got back ₹5,000.
+
+    /** The account as the loan pages print it, "HDFC Bank ••4521". */
+    private val hdfcBankAccount = PaymentAccount(name = "HDFC Bank", type = AccountType.BANK_ACCOUNT, last4 = "4521", upiId = null)
+
+    private val oct20 = LocalDate.of(2026, 10, 20)
+    private val nov1 = LocalDate.of(2026, 11, 1)
+
+    private val rahulRow = LentRow(
+        personId = 1, name = "Rahul", initial = "R", avatarColor = AvatarColor.Green,
+        loanCount = 2, backMinor = 200_000, outMinor = 450_000, repaidOn = null,
+    )
+    private val priyaRow = LentRow(
+        personId = 2, name = "Priya", initial = "P", avatarColor = AvatarColor.Pink,
+        loanCount = 1, backMinor = 0, outMinor = 250_000, repaidOn = null,
+    )
+    private val kiranRow = LentRow(
+        personId = 3, name = "Kiran", initial = "K", avatarColor = AvatarColor.Blue,
+        loanCount = 1, backMinor = 300_000, outMinor = 0, repaidOn = nov1,
+    )
+
+    /** C 50 "Home (Lent card)": Home with CARD BILLS, then LENT "₹7,000 still to come back" / "From 2 people". */
+    val homeLentCard: HomeUiState = HomeSamples.cardBills.let { home ->
+        val content = home.content as HomeContent.Tracking
+        home.copy(
+            ringAmounts = HomeSamples.monthRing.ringAmounts,
+            content = content.copy(latest = content.latest.take(1)),
+            lent = LentEntry(stillOutMinor = 700_000, people = 2, onlyName = null),
+        )
+    }
+
+    /** C 52 "Home (Lent, not signed in)": no group tiles and no card bills, so LENT sits under the spent card. */
+    val homeLentNotSignedIn: HomeUiState = homeLentCard.let { home ->
+        val content = home.content as HomeContent.Tracking
+        home.copy(
+            cardBills = emptyList(),
+            content = content.copy(
+                latest = HomeSamples.cardBills.content.let { (it as HomeContent.Tracking).latest } + ActivityItem(
+                    id = ActivityItemId.Expense(23),
+                    title = "Uber",
+                    icon = AppIcon.Car,
+                    amountPaise = 18_600,
+                    detail = ActivityItemDetail.Personal(Category.TRAVEL, PaidWithLabel.Method(PaidWith.UPI)),
+                ),
+            ),
+        )
+    }
+
+    /** C 54 "Lent": Open chosen; Rahul and Priya still owe. */
+    val lentOpen: LentUiState.Shown = LentUiState.Shown(
+        stillOutMinor = 700_000,
+        openPeople = 2,
+        onlyOpenName = null,
+        lentInAllMinor = 1_200_000,
+        gotBackMinor = 500_000,
+        filter = LentFilter.Open,
+        open = listOf(rahulRow, priyaRow),
+        repaid = emptyList(),
+        today = today,
+    )
+
+    /** C 55 "Lent (Repaid)": Kiran, "1 loan · repaid on 1 Nov", ₹0. */
+    val lentRepaid: LentUiState.Shown = lentOpen.copy(filter = LentFilter.Repaid, open = emptyList(), repaid = listOf(kiranRow))
+
+    /** C 56 "Lent (All)": STILL OWE YOU · 2, then PAID YOU BACK · 1. */
+    val lentAll: LentUiState.Shown = lentOpen.copy(filter = LentFilter.All, repaid = listOf(kiranRow))
+
+    /** C 57 "Lent (nothing still out)": everyone paid back; the grey card and "Nothing still out". */
+    val lentNothingOut: LentUiState.Shown = lentOpen.copy(
+        stillOutMinor = 0,
+        openPeople = 0,
+        gotBackMinor = 1_200_000,
+        open = emptyList(),
+    )
+
+    /** Not drawn (C 57's note): Repaid chosen while nobody has paid back in full yet. */
+    val lentNobodyRepaid: LentUiState.Shown = lentOpen.copy(filter = LentFilter.Repaid, open = emptyList())
+
+    /** C 80 "Lent (long names, large amounts)": a name of two lines at most, "+₹1,25,000" on one line. */
+    val lentLongNames: LentUiState.Shown = lentOpen.copy(
+        stillOutMinor = 12_750_000,
+        lentInAllMinor = 14_550_000,
+        gotBackMinor = 1_800_000,
+        open = listOf(
+            rahulRow.copy(
+                name = "Venkatesh Raghunathan Iyer Subramaniam",
+                initial = "V",
+                loanCount = 3,
+                backMinor = 1_500_000,
+                outMinor = 12_500_000,
+            ),
+            priyaRow,
+        ),
+    )
+
+    private val bikeRepairPayment = LoanSource.Payment(
+        expenseId = 12, payee = "Rahul Menon", payeeWording = PayeeWording.TO, account = hdfcBankAccount, paidWith = PaidWith.UPI,
+    )
+
+    /** C 60 "Person": Rahul still owes ₹4,500; Concert tickets (by hand, not repaid) and Bike repair (part repaid). */
+    val personRahul: LentPersonUiState.Shown = LentPersonUiState.Shown(
+        personId = 1,
+        fullName = "Rahul Menon",
+        shortName = "Rahul",
+        outMinor = 450_000,
+        lentMinor = 650_000,
+        backMinor = 200_000,
+        loans = listOf(
+            PersonLoan(11, "Concert tickets", 150_000, nov14, LoanStatus.NOT_REPAID, 150_000, LoanSource.ByHand),
+            PersonLoan(10, "Bike repair", 500_000, nov12, LoanStatus.PART_REPAID, 300_000, bikeRepairPayment),
+        ),
+        today = today,
+    )
+
+    /** C 61 "Person (all repaid)": Kiran has paid back ₹3,000; no footer. */
+    val personKiran: LentPersonUiState.Shown = LentPersonUiState.Shown(
+        personId = 3,
+        fullName = "Kiran",
+        shortName = "Kiran",
+        outMinor = 0,
+        lentMinor = 300_000,
+        backMinor = 300_000,
+        loans = listOf(PersonLoan(12, null, 300_000, oct20, LoanStatus.REPAID, 0, LoanSource.ByHand)),
+        today = today,
+    )
+
+    /** C 62 "Loan (not repaid, from a payment)": Priya's ₹2,500 of 16 Nov, nothing back. */
+    val loanPriya: LoanUiState.Shown = LoanUiState.Shown(
+        loanId = 13,
+        personId = 2,
+        shortName = "Priya",
+        initial = "P",
+        avatarColor = AvatarColor.Pink,
+        amountMinor = 250_000,
+        status = LoanStatus.NOT_REPAID,
+        outMinor = 250_000,
+        backMinor = 0,
+        lentOn = today,
+        note = null,
+        source = LoanSource.Payment(
+            expenseId = 40, payee = "Priya Nair", payeeWording = PayeeWording.TO, account = hdfcBankAccount, paidWith = PaidWith.UPI,
+        ),
+        repaidOn = null,
+        repayments = emptyList(),
+        today = today,
+    )
+
+    /** C 63 "Loan (part repaid)": Rahul's Bike repair, ₹2,000 back from SMS on 16 Nov. */
+    val loanRahulPart: LoanUiState.Shown = loanPriya.copy(
+        loanId = 10,
+        personId = 1,
+        shortName = "Rahul",
+        initial = "R",
+        avatarColor = AvatarColor.Green,
+        amountMinor = 500_000,
+        status = LoanStatus.PART_REPAID,
+        outMinor = 300_000,
+        backMinor = 200_000,
+        lentOn = nov12,
+        note = "Bike repair",
+        source = bikeRepairPayment,
+        repayments = listOf(LoanRepaymentRow(repaymentId = 1, amountMinor = 200_000, paidOn = today, fromSms = true, account = hdfcBankAccount)),
+    )
+
+    /** C 64 "Loan (repaid)": Kiran's ₹3,000 by hand, paid back in full on 1 Nov; no footer. */
+    val loanKiran: LoanUiState.Shown = loanPriya.copy(
+        loanId = 12,
+        personId = 3,
+        shortName = "Kiran",
+        initial = "K",
+        avatarColor = AvatarColor.Blue,
+        amountMinor = 300_000,
+        status = LoanStatus.REPAID,
+        outMinor = 0,
+        backMinor = 300_000,
+        lentOn = oct20,
+        source = LoanSource.ByHand,
+        repaidOn = nov1,
+        repayments = listOf(LoanRepaymentRow(repaymentId = 2, amountMinor = 300_000, paidOn = nov1, fromSms = false, account = null)),
+    )
+
+    /** C 65 "Loan (by hand, not repaid)": Rahul's Concert tickets of 14 Nov. */
+    val loanRahulByHand: LoanUiState.Shown = loanRahulPart.copy(
+        loanId = 11,
+        amountMinor = 150_000,
+        status = LoanStatus.NOT_REPAID,
+        outMinor = 150_000,
+        backMinor = 0,
+        lentOn = nov14,
+        note = "Concert tickets",
+        source = LoanSource.ByHand,
+        repayments = emptyList(),
+    )
+
+    /** C 66 "Loan (payment no longer on this phone)": Priya's loan after its payment row was deleted. */
+    val loanPaymentGone: LoanUiState.Shown = loanPriya.copy(source = LoanSource.PaymentGone)
+
+    /** C 53 "You (More, Lent to friends)": the first row of MORE, "₹7,000 still to come back"; App version 0.4.0. */
+    val youMoreLent: YouUiState = YouSamples.default.copy(
+        lent = YouLent.StillOut(700_000),
+        update = YouUpdate(installedName = "0.4.0", newVersion = null, checksOn = true),
     )
 }

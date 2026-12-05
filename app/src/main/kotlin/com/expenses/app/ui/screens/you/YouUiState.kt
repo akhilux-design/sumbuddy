@@ -29,6 +29,7 @@ import java.time.LocalDate
  * ([ThemeChoice.SYSTEM], the choice after the update and on a new install). The sheet ticks it and the round button
  * names it to screen readers.
  * @param themeSheetOpen true while the Theme sheet the round button opens is over You.
+ * @param lent what the first row under MORE, "Lent to friends", says (design/spec/v0.4.0 C 53).
  */
 @Immutable
 data class YouUiState(
@@ -46,7 +47,21 @@ data class YouUiState(
     val update: YouUpdate? = null,
     val theme: ThemeChoice = ThemeChoice.SYSTEM,
     val themeSheetOpen: Boolean = false,
+    val lent: YouLent = YouLent.NoneYet,
 )
+
+/** What "Lent to friends" under MORE says under its title (design/spec/v0.4.0 C 53). The row is always there. */
+@Immutable
+sealed interface YouLent {
+    /** Nothing was ever lent: "Money you lent, and who paid it back". */
+    data object NoneYet : YouLent
+
+    /** Loans exist and everyone has paid back: "Nothing still to come back". */
+    data object NothingOut : YouLent
+
+    /** "₹7,000 still to come back". */
+    data class StillOut(val amountMinor: Long) : YouLent
+}
 
 /**
  * The app's version and its update, as You shows them (v0.3.3 57 to 59).
@@ -121,6 +136,9 @@ sealed interface YouEvent {
 
     /** The "See the code" row under PRIVACY was tapped: open the public repository in the browser. */
     data object OpenSourceCode : YouEvent
+
+    /** The "Lent to friends" row under MORE was tapped: open the Lent screen (design/spec/v0.4.0 C 53, C 54). */
+    data object OpenLent : YouEvent
 
     /** The "Categories" row under MORE was tapped: open Categories (v0.3.3 27). */
     data object OpenCategories : YouEvent

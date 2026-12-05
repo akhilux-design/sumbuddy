@@ -43,6 +43,8 @@ import java.time.YearMonth
  * adds up to, in paise, largest first, as Statistics counts it for This month (the person's share on the Me side, full
  * amounts on the Family side with a family). Empty for no ring: nothing spent yet (92), and the Family side without a
  * family, which has no Family statistics to open.
+ * @param lent the LENT card between CARD BILLS and LATEST (design/spec/v0.4.0 C 50, C 52): what friends still owe, on
+ * the Me side only, while something is still to come back; null for none.
  */
 @Immutable
 data class HomeUiState(
@@ -60,7 +62,19 @@ data class HomeUiState(
     val ignored: IgnoredPayment? = null,
     val whatsNew: WhatsNewBar? = null,
     val ringAmounts: List<Long> = emptyList(),
+    val lent: LentEntry? = null,
 )
+
+/**
+ * Home's LENT card (design/spec/v0.4.0 C 50): "₹7,000 still to come back" / "From 2 people" ("From Rahul" for one
+ * person), with a chevron; it opens the Lent screen.
+ *
+ * @param stillOutMinor what friends still owe, above 0.
+ * @param people how many people still owe something.
+ * @param onlyName the short name of the one person who still owes, or null when it is not exactly one.
+ */
+@Immutable
+data class LentEntry(val stillOutMinor: Long, val people: Int, val onlyName: String?)
 
 /**
  * What's new on Home (suggestion 5): the bar "Updated to 0.3.3" / "See what's new" with See (v0.3.3 81), and the sheet
@@ -340,6 +354,9 @@ sealed interface HomeEvent {
      * something else paid it.
      */
     data class UndoBillPaid(val paymentIds: List<Long>) : HomeEvent
+
+    /** The LENT card: open the Lent screen (design/spec/v0.4.0 C 50, C 54). */
+    data object OpenLent : HomeEvent
 
     /** "See" on "Updated to 0.3.3": open the sheet "What's new in 0.3.3" (v0.3.3 82). */
     data object SeeWhatsNew : HomeEvent

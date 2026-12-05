@@ -556,16 +556,17 @@ data class LendPayment(val expenseId: Long)
 data class LoanAdded(val loanId: Long)
 
 /**
- * The Lent section (design/spec/v0.4.0 C 54): everyone lent to and what is still to come back. A push screen, entered
- * from Home, You and the "See everything you lent" row of [LoanAdded]. Registered by the Lent section (part C).
+ * The Lent section (design/spec/v0.4.0 C 54 to C 59): everyone lent to and what is still to come back. A push screen,
+ * entered from Home's LENT card (C 50), You > More's "Lent to friends" (C 53) and the "See everything you lent" row of
+ * [LoanAdded] and [LoanRepaid]. Owned by the lend feature.
  */
 @Serializable
 data object Lent
 
 /**
  * A loan's page (design/spec/v0.4.0 C 62 to C 66): who, how much, what is back and the payment it came from. A push
- * screen, opened from the "Lent to Priya" row of a lent payment's Expense detail (A 14) and from a person's page.
- * Registered by the Lent section (part C); until then the row only informs.
+ * screen, opened from a person's page, the "Lent to Priya" row of a lent payment's Expense detail (A 14) and the "Rahul
+ * paid you back" row of money in that repaid one loan (B 42). Owned by the lend feature.
  *
  * @param loanId the loan.
  */
@@ -593,8 +594,8 @@ data class LoanRepaid(val creditExpenseId: Long)
 
 /**
  * A person's page in Lent (design/spec/v0.4.0 C 60, C 61): what they still owe and their loans. A push screen, opened
- * from Lent's rows and from the "Rahul paid you back" row of money in that repaid several loans (B 46). Registered by
- * the Lent section (part C); until then that row only informs.
+ * from Lent's rows and from the "Rahul paid you back" row of money in that repaid several loans (B 46). Owned by the
+ * lend feature.
  *
  * @param personId the person ([com.expenses.app.lend.LendPerson.id]).
  */

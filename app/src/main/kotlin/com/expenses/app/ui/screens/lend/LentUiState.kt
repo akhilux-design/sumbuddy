@@ -1,0 +1,99 @@
+package com.expenses.app.ui.screens.lend
+
+import androidx.compose.runtime.Immutable
+import com.expenses.app.ui.components.AvatarColor
+import java.time.LocalDate
+
+/** Which people the Lent screen lists (C 54 to C 56). It opens on [Open]. */
+enum class LentFilter {
+    /** People who still owe something, most first. */
+    Open,
+
+    /** People who paid everything back, latest repaid first. */
+    Repaid,
+
+    /** Everyone: open people first, then repaid. */
+    All,
+}
+
+/** What the Lent screen (design/spec/v0.4.0 C 54 to C 59, C 80) shows. */
+@Immutable
+sealed interface LentUiState {
+    /** The loans are being read (C 59): a placeholder card, two tiles and three rows. */
+    data object Loading : LentUiState
+
+    /** Nothing was ever lent (C 58): the empty card with "Add a loan"; no totals, chips or caption. */
+    data object Empty : LentUiState
+
+    /**
+     * The totals, the chips and the people of [filter].
+     *
+     * @param stillOutMinor what is still to come back from everyone ("STILL TO COME BACK"); 0 turns the card grey with
+     * "everyone has paid you back" (C 57).
+     * @param openPeople how many people still owe something ("from 2 people").
+     * @param onlyOpenName the short name of the one person who still owes, so the card says "from Rahul"; null when it
+     * is not exactly one.
+     * @param lentInAllMinor every loan ever made, repaid ones too ("LENT IN ALL").
+     * @param gotBackMinor every repayment ("GOT BACK").
+     * @param filter the chosen chip.
+     * @param open the people of [filter] who still owe, most first; empty on Repaid.
+     * @param repaid the people of [filter] who paid everything back, latest repaid first; empty on Open.
+     * @param today today, for the years of the days the rows name.
+     */
+    @Immutable
+    data class Shown(
+        val stillOutMinor: Long,
+        val openPeople: Int,
+        val onlyOpenName: String?,
+        val lentInAllMinor: Long,
+        val gotBackMinor: Long,
+        val filter: LentFilter,
+        val open: List<LentRow>,
+        val repaid: List<LentRow>,
+        val today: LocalDate,
+    ) : LentUiState {
+        /** True when the chosen chip lists nobody: Open says "Nothing still out", Repaid "Nobody has repaid yet". */
+        val nobody: Boolean get() = open.isEmpty() && repaid.isEmpty()
+    }
+}
+
+/**
+ * One person on the Lent screen: a Balance Row with what they still owe (Owes you, "+₹4,500") or ₹0 (Settled), and
+ * in words how many loans and what came back ("2 loans · ₹2,000 back", "1 loan · not repaid", "1 loan · repaid on 1
+ * Nov").
+ *
+ * @param personId who, for their page.
+ * @param name their short name.
+ * @param initial the letter in the avatar.
+ * @param avatarColor the avatar's colour (spec b9).
+ * @param loanCount how many loans they have.
+ * @param backMinor what they paid back in all.
+ * @param outMinor what they still owe; 0 once everything is back.
+ * @param repaidOn the day of their last repayment once [outMinor] is 0, else null.
+ */
+@Immutable
+data class LentRow(
+    val personId: Long,
+    val name: String,
+    val initial: String,
+    val avatarColor: AvatarColor,
+    val loanCount: Int,
+    val backMinor: Long,
+    val outMinor: Long,
+    val repaidOn: LocalDate?,
+)
+
+/** Everything the person can do on the Lent screen. */
+sealed interface LentEvent {
+    /** The back button. Handled by the caller. */
+    data object Back : LentEvent
+
+    /** A chip: list the people of [filter]. */
+    data class Filter(val filter: LentFilter) : LentEvent
+
+    /** A person's row: open their page. Handled by the caller. */
+    data class OpenPerson(val personId: Long) : LentEvent
+
+    /** "Add" in the top bar or "Add a loan" on the empty card: open Add a loan (part D). Handled by the caller. */
+    data object AddLoan : LentEvent
+}

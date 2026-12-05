@@ -15,6 +15,7 @@ import com.expenses.app.ui.screens.activity.ActivityItemId
 import com.expenses.app.ui.screens.family.ClearedViewModels
 import java.io.File
 import java.nio.file.Files
+import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -28,6 +29,7 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -35,8 +37,9 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * Home and lending (design/spec/v0.4.0 A 00, A 17): "Lent to a friend" on the payment card (not for a card bill
- * payment), the lent row in LATEST, and the month's spending not moving.
+ * Home and lending (design/spec/v0.4.0 A 00, A 17, C 50): "Lent to a friend" on the payment card (not for a card bill
+ * payment), the lent row in LATEST, the month's spending not moving, and the LENT card on the Me side while something
+ * is still to come back.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -45,6 +48,7 @@ class HomeLentTest {
     private val loans = LendRepository(env.db.lendDao(), env.expenses, env.transactions, env.clock)
     private val folder: File = Files.createTempDirectory("home-lent").toFile()
     private val viewModels = ClearedViewModels()
+    private val homeView = MutableStateFlow(HomeView.Me)
 
     @Before fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
 
@@ -60,8 +64,9 @@ class HomeLentTest {
         val vm = viewModels.keep {
             HomeViewModel(
                 env.expenses, settings, env.clock, env.groups, MutableStateFlow(AuthState.SignedIn(ME_USER, "Arjun")),
-                MutableStateFlow(true), env.family, MutableStateFlow(HomeView.Me),
+                MutableStateFlow(true), env.family, homeView,
                 lendLabels = loans.observePaymentLabels(),
+                lentSummary = loans.observeSummary(),
             )
         }
         backgroundScope.launch { vm.state.collect {} }
@@ -100,5 +105,32 @@ class HomeLentTest {
         assertEquals("Priya", (row.detail as ActivityItemDetail.Lent).friend)
         assertEquals(spentBefore, vm.state.first { it != null }!!.spentMinor)
         assertEquals(45_000L, spentBefore)
+    }
+
+    @Test fun theLentCardShowsWhileSomethingIsOutAndGoesOnceEverythingIsBack() = runTest {
+        env.smsPayment(45_000, "Swiggy", status = ExpenseStatus.ADDED)
+        val vm = viewModel()
+        assertNull(vm.state.first { it != null }!!.lent)
+
+        val rahul = loans.addLoan(PersonChoice.Typed("Rahul Menon"), 150_000, LocalDate.of(2026, 11, 14), null)!!
+        assertEquals(LentEntry(stillOutMinor = 150_000, people = 1, onlyName = "Rahul"), vm.state.first { it?.lent != null }!!.lent)
+
+        val priya = loans.addLoan(PersonChoice.Typed("Priya"), 250_000, LocalDate.of(2026, 11, 16), null)!!
+        assertEquals(LentEntry(stillOutMinor = 400_000, people = 2, onlyName = null), vm.state.first { it?.lent?.people == 2 }!!.lent)
+
+        loans.markRepaid(rahul)
+        assertEquals(LentEntry(stillOutMinor = 250_000, people = 1, onlyName = "Priya"), vm.state.first { it?.lent?.onlyName == "Priya" }!!.lent)
+        // Everything back: loans remain, but nothing is out, so Home has no LENT card.
+        loans.markRepaid(priya)
+        assertNull(vm.state.first { it != null && it.lent == null }!!.lent)
+    }
+
+    @Test fun theLentCardIsNotOnTheFamilySide() = runTest {
+        env.smsPayment(45_000, "Swiggy", status = ExpenseStatus.ADDED)
+        loans.addLoan(PersonChoice.Typed("Rahul"), 150_000, LocalDate.of(2026, 11, 14), null)
+        val vm = viewModel()
+        assertTrue(vm.state.first { it?.lent != null }!!.lent!!.stillOutMinor > 0)
+        homeView.value = HomeView.Family
+        assertNull(vm.state.first { it?.view == HomeView.Family }!!.lent)
     }
 }

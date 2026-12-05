@@ -11,6 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.unit.dp
 import com.expenses.app.ui.theme.AppTheme
+import com.expenses.app.ui.theme.Space
 
 /** Height of the short line between the two buttons (the Swipe Card's "Actions"). */
 private val PairDividerHeight = 20.dp
@@ -29,6 +30,8 @@ private val PairFaceHeight = 44.dp
  * @param second the second button's label.
  * @param onSecond called when the second button is tapped.
  * @param modifier layout changes from the caller; the pair fills the width it is given.
+ * @param divider false for two buttons 12dp apart with no line between them (a loan's footer, design/spec/v0.4.0 C 62:
+ * "Add a repayment" and "Remind").
  */
 @Composable
 fun GhostButtonPair(
@@ -37,17 +40,20 @@ fun GhostButtonPair(
     second: String,
     onSecond: () -> Unit,
     modifier: Modifier = Modifier,
+    divider: Boolean = true,
 ) {
     Layout(
         content = {
             AppButton(label = first, onClick = onFirst, style = ButtonStyle.Ghost, size = ButtonSize.Medium)
-            Box(modifier = Modifier.width(1.dp).height(PairFaceHeight), contentAlignment = Alignment.Center) {
-                Box(
-                    modifier = Modifier
-                        .width(1.dp)
-                        .height(PairDividerHeight)
-                        .background(AppTheme.colors.borderSubtle),
-                )
+            Box(modifier = Modifier.width(if (divider) 1.dp else Space.s12).height(PairFaceHeight), contentAlignment = Alignment.Center) {
+                if (divider) {
+                    Box(
+                        modifier = Modifier
+                            .width(1.dp)
+                            .height(PairDividerHeight)
+                            .background(AppTheme.colors.borderSubtle),
+                    )
+                }
             }
             AppButton(label = second, onClick = onSecond, style = ButtonStyle.Ghost, size = ButtonSize.Medium)
         },
