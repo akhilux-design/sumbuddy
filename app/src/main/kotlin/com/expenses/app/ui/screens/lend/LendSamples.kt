@@ -8,6 +8,7 @@ import com.expenses.app.data.model.ExpenseStatus
 import com.expenses.app.data.model.PaidWith
 import com.expenses.app.lend.CannotLend
 import com.expenses.app.lend.LoanStatus
+import com.expenses.app.lend.MatchReason
 import com.expenses.app.ui.components.AvatarColor
 import com.expenses.app.ui.format.PayeeWording
 import com.expenses.app.ui.icons.AppIcon
@@ -35,11 +36,13 @@ import com.expenses.app.ui.screens.payment.AddToExpensesUiState
 import com.expenses.app.ui.screens.payment.ExpenseDetailUiState
 import com.expenses.app.ui.screens.payment.ExpenseDetails
 import com.expenses.app.ui.screens.payment.LentInfo
+import com.expenses.app.ui.screens.payment.PaidBackInfo
 import com.expenses.app.ui.screens.payment.PaymentAccount
 import com.expenses.app.ui.screens.payment.PaymentTime
 import com.expenses.app.ui.screens.review.ReviewPaymentsSamples
 import com.expenses.app.ui.screens.review.ReviewPaymentsUiState
 import com.expenses.app.ui.screens.split.CannotSplitReason
+import com.expenses.app.ui.screens.settle.OwedFor
 import com.expenses.app.ui.screens.split.SplitUiState
 import com.expenses.parser.Direction
 import java.time.LocalDate
@@ -47,9 +50,10 @@ import java.time.LocalDateTime
 import java.time.YearMonth
 
 /**
- * Sample states of money lent to friends, part A (design/spec/v0.4.0 A 00 to A 22), with the design's data: Monday 16
- * Nov 2026, ₹2,500 paid by UPI to "Priya Nair" from HDFC Bank ••4521 at 9:12; Rahul still owes ₹6,500 and Kiran has
- * paid back everything. For previews.
+ * Sample states of money lent to friends, parts A and B (design/spec/v0.4.0 A 00 to A 22, B 31 to B 46), with the
+ * design's data: Monday 16 Nov 2026, ₹2,500 paid by UPI to "Priya Nair" from HDFC Bank ••4521 at 9:12; Rahul still owes
+ * ₹6,500 (₹5,000 Bike repair of 12 Nov, ₹1,500 Concert tickets of 14 Nov) and Kiran has paid back everything; in part B
+ * Rahul's ₹2,000 arrives. For previews.
  */
 object LendSamples {
     private val today = LocalDate.of(2026, 11, 16)
@@ -256,13 +260,22 @@ object LendSamples {
         )
     }
 
-    /** A 16 "Activity (lent and paid back rows)": the lent row first under TODAY; the tiles do not change. */
+    /** Rahul's ₹2,000 marked as paying back his loan, as Activity, Home and Month view list it (A 16, part B). */
+    val paidBackRow: ActivityItem = ActivityItem(
+        id = ActivityItemId.Expense(41),
+        title = "Rahul Menon",
+        icon = AppIcon.Cash,
+        amountPaise = 200_000,
+        detail = ActivityItemDetail.PaidBack(friend = "Rahul", paidWith = PaidWithLabel.Method(PaidWith.UPI)),
+    )
+
+    /** A 16 "Activity (lent and paid back rows)": the lent and the paid back rows first under TODAY; the tiles do not change. */
     val activityLent: ActivityUiState = ActivitySamples.default.let { activity ->
         val days = (activity.content as ActivityContent.Days).days
         activity.copy(
             content = ActivityContent.Days(
                 selectedFilter = ActivityFilter.All,
-                days = listOf(days.first().copy(items = listOf(lentRow) + days.first().items)) + days.drop(1),
+                days = listOf(days.first().copy(items = listOf(lentRow, paidBackRow) + days.first().items)) + days.drop(1),
             ),
         )
     }
@@ -323,4 +336,184 @@ object LendSamples {
 
     /** A 20 "Add to expenses (already sorted, lent)". */
     val addToExpensesLent: AddToExpensesUiState = AddToExpensesUiState.AlreadySorted(expenseId = 40, added = false, lent = true)
+
+    // ---- Part B: money in marked as repaid (design/spec/v0.4.0 B 31 to B 46). Rahul's ₹2,000 arrives on 16 Nov. ----
+
+    private val nov12 = LocalDate.of(2026, 11, 12)
+    private val nov14 = LocalDate.of(2026, 11, 14)
+
+    private fun moneyIn(amountMinor: Long) = MoneyInHeader(
+        amountMinor = amountMinor,
+        accountName = "HDFC Bank",
+        accountLast4 = "4521",
+        minutesAgo = 0,
+        today = today,
+    )
+
+    private val rahulBike = LoanFace(
+        loanId = 11,
+        friend = "Rahul",
+        initial = "R",
+        avatarColor = AvatarColor.Green,
+        amountMinor = 500_000,
+        lentOn = nov12,
+        outMinor = 500_000,
+    )
+
+    /** B 31 "Money received (a loan, part)": ₹2,000 from Rahul Menon, his ₹5,000 of 12 Nov becomes Part repaid. */
+    val repaidPart: RepaidMatchUiState.Shown = RepaidMatchUiState.Shown(
+        header = moneyIn(200_000),
+        step = RepaidStep.Question(rahulBike, MatchReason.SAME_NAME, "Rahul Menon", RepaidOutcome.StillOut(300_000)),
+    )
+
+    /** B 32 "Money received (a loan, in full)": ₹2,500, the amount Priya still owes; the name was unclear. */
+    val repaidInFull: RepaidMatchUiState.Shown = RepaidMatchUiState.Shown(
+        header = moneyIn(250_000),
+        step = RepaidStep.Question(
+            LoanFace(14, "Priya", "P", AvatarColor.Pink, 250_000, today, 250_000),
+            MatchReason.SAME_AMOUNT,
+            "PRIYA N",
+            RepaidOutcome.InFull,
+        ),
+    )
+
+    /** B 33 "Money received (more than the loan)": ₹6,000 from Rahul, ₹1,000 of it to his loan of 14 Nov. */
+    val repaidSpread: RepaidMatchUiState.Shown = RepaidMatchUiState.Shown(
+        header = moneyIn(600_000),
+        step = RepaidStep.Question(
+            rahulBike,
+            MatchReason.SAME_NAME,
+            "Rahul Menon",
+            RepaidOutcome.Spread(listOf(PartFace(500_000, nov12), PartFace(100_000, nov14))),
+        ),
+    )
+
+    /** B 34 "Money received (more than everything)": ₹7,000 from Rahul, who owed ₹6,500. */
+    val repaidLeftOver: RepaidMatchUiState.Shown = RepaidMatchUiState.Shown(
+        header = moneyIn(700_000),
+        step = RepaidStep.Question(rahulBike, MatchReason.SAME_NAME, "Rahul Menon", RepaidOutcome.LeftOver("Rahul", 650_000, 50_000)),
+    )
+
+    /** B 35 "Money received (a loan or a group)": ₹1,200 from Rahul, who has a loan open and owes ₹1,200 in Flat 302. */
+    val repaidLoanOrGroup: RepaidMatchUiState.Shown = RepaidMatchUiState.Shown(
+        header = moneyIn(120_000),
+        step = RepaidStep.LoanOrGroup(
+            sameFriend = "Rahul",
+            loanFriend = "Rahul",
+            loanFriends = 1,
+            loanOwedMinor = 650_000,
+            groupFriend = "Rahul",
+            groupOwedMinor = 120_000,
+            owedFor = OwedFor.Group("Flat 302"),
+            chosen = RepaidSide.LOAN,
+        ),
+    )
+
+    private val openLoans = listOf(
+        LoanOption(11, "Rahul", 500_000, nov12, "Bike repair", 500_000),
+        LoanOption(12, "Rahul", 150_000, nov14, "Concert tickets", 150_000),
+        LoanOption(14, "Priya", 250_000, today, null, 250_000),
+    )
+
+    /** B 36 "Money received (who paid you back?)": ₹1,000, one card per open loan, Rahul's ₹5,000 chosen. */
+    val repaidChoose: RepaidMatchUiState.Shown = RepaidMatchUiState.Shown(
+        header = moneyIn(100_000),
+        step = RepaidStep.Choose(openLoans, chosenLoanId = 11),
+    )
+
+    /** B 38 "Money received (who paid you back?, none chosen)": "Choose a loan." above the buttons. */
+    val repaidChooseNone: RepaidMatchUiState.Shown = repaidChoose.copy(
+        step = RepaidStep.Choose(openLoans, chosenLoanId = null, showError = true),
+        refusedSubmits = 1,
+    )
+
+    /** B 37 "Money received (nothing to mark)". */
+    val repaidNothing: RepaidMatchUiState = RepaidMatchUiState.NothingToMark
+
+    /** B 39 "Paid back (result, in full)": Priya's ₹2,500 of 16 Nov. */
+    val paidBackInFull: LoanRepaidUiState.Shown = LoanRepaidUiState.Shown(
+        friend = "Priya",
+        initial = "P",
+        avatarColor = AvatarColor.Pink,
+        placedMinor = 250_000,
+        allRepaid = true,
+        line = RepaidLine.InFull(250_000, today),
+        leftoverMinor = 0,
+        stillOutMinor = 0,
+        today = today,
+    )
+
+    /** B 40 "Paid back (result, part)": ₹2,000 back from Rahul; he still owes ₹4,500. */
+    val paidBackPart: LoanRepaidUiState.Shown = LoanRepaidUiState.Shown(
+        friend = "Rahul",
+        initial = "R",
+        avatarColor = AvatarColor.Green,
+        placedMinor = 200_000,
+        allRepaid = false,
+        line = RepaidLine.StillOut(300_000, 500_000, nov12),
+        leftoverMinor = 0,
+        stillOutMinor = 450_000,
+        today = today,
+    )
+
+    /** B 44 "Paid back (result, two loans)": ₹6,000 back from Rahul over two loans; he still owes ₹500. */
+    val paidBackTwoLoans: LoanRepaidUiState.Shown = paidBackPart.copy(
+        placedMinor = 600_000,
+        line = RepaidLine.Spread(listOf(PartFace(500_000, nov12), PartFace(100_000, nov14))),
+        stillOutMinor = 50_000,
+    )
+
+    /** B 45 "Paid back (result, money left over)": ₹7,000 repays both of Rahul's loans; ₹500 stays as money in. */
+    val paidBackLeftOver: LoanRepaidUiState.Shown = paidBackPart.copy(
+        placedMinor = 650_000,
+        allRepaid = true,
+        line = RepaidLine.Spread(listOf(PartFace(500_000, nov12), PartFace(150_000, nov14))),
+        leftoverMinor = 50_000,
+        stillOutMinor = 0,
+    )
+
+    private val rahulMoneyIn = ExpenseDetails(
+        source = ExpenseSource.SMS,
+        status = ExpenseStatus.ADDED,
+        direction = Direction.CREDIT,
+        merchant = "Rahul Menon",
+        amountMinor = 200_000,
+        currency = "INR",
+        category = Category.OTHER,
+        scope = ExpenseScope.ME,
+        note = null,
+        time = nineTwelve,
+        account = hdfcBank,
+        paidWith = PaidWith.UPI,
+        originalMessage = "Rs 2000.00 credited to A/c XX4521 from VPA rk.menon@okaxis on 16-11-26",
+        month = november,
+    )
+
+    /** B 41 "Expense detail (money in, can be marked)": "Mark as repaid", then "Delete expense". */
+    val detailMoneyInMarkable: ExpenseDetailUiState.Shown = ExpenseDetailUiState.Shown(
+        details = rahulMoneyIn,
+        edit = null,
+        confirmingDelete = false,
+        canMarkRepaid = true,
+    )
+
+    /** B 42 "Expense detail (money in, a repayment)": "Rahul paid you back" / "₹2,000 of the ₹5,000 lent on 12 Nov". */
+    val detailMoneyInRepayment: ExpenseDetailUiState.Shown = ExpenseDetailUiState.Shown(
+        details = rahulMoneyIn,
+        edit = null,
+        confirmingDelete = false,
+        paidBack = PaidBackInfo(friend = "Rahul", personId = 1, placedMinor = 200_000, loans = 1, loanId = 11, loanMinor = 500_000, lentOn = nov12),
+    )
+
+    /** B 43 "Expense detail (not a repayment, asked)". */
+    val detailNotRepaymentAsked: ExpenseDetailUiState.Shown = detailMoneyInRepayment.copy(confirmingNotRepayment = true)
+
+    /** B 46 "Expense detail (money in, repays two loans)": ₹6,000 for 2 loans; the row opens Rahul's page. */
+    val detailMoneyInTwoLoans: ExpenseDetailUiState.Shown = detailMoneyInRepayment.copy(
+        details = rahulMoneyIn.copy(
+            amountMinor = 600_000,
+            originalMessage = "Rs 6000.00 credited to A/c XX4521 from VPA rk.menon@okaxis on 16-11-26",
+        ),
+        paidBack = detailMoneyInRepayment.paidBack?.copy(placedMinor = 600_000, loans = 2),
+    )
 }

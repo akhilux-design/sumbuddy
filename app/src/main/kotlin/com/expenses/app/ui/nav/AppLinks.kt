@@ -29,6 +29,13 @@ sealed interface AppLink {
     @Serializable
     data class MoneyReceived(val creditExpenseId: Long) : AppLink
 
+    /**
+     * Money in that may be a friend paying back a loan: "Was this Rahul paying you back?" (design/spec/v0.4.0 B 30),
+     * which opens Money received for the loan (B 31 to B 37).
+     */
+    @Serializable
+    data class Repaid(val creditExpenseId: Long) : AppLink
+
     /** A balance that closed by itself from an SMS: "All square with Rahul" (03-getting-paid-back/03). */
     @Serializable
     data class AllSquare(val groupId: String, val memberId: String, val amountMinor: Long) : AppLink
@@ -66,6 +73,7 @@ fun AppLink.route(): Any = when (this) {
     is AppLink.Payment -> if (split) SplitPayment(expenseId) else AddToExpenses(expenseId)
     is AppLink.Group -> GroupPage(groupId)
     is AppLink.MoneyReceived -> PaymentMatch(creditExpenseId)
+    is AppLink.Repaid -> RepaidMatch(creditExpenseId)
     is AppLink.AllSquare -> BalanceCleared(groupId, memberId, amountMinor)
     is AppLink.Join -> JoinGroup(token)
     is AppLink.CardBill -> CardBillView(billId, remind)

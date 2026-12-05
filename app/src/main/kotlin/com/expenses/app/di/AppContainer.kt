@@ -51,6 +51,7 @@ import com.expenses.app.groups.sync.SyncScheduler
 import com.expenses.app.groups.sync.WorkSyncScheduler
 import com.expenses.app.ingest.IngestPipeline
 import com.expenses.app.ingest.NewPaymentsHook
+import com.expenses.app.lend.LendMatcher
 import com.expenses.app.lend.LendRepository
 import com.expenses.app.sms.AndroidSmsInbox
 import com.expenses.app.sms.PagedSmsInbox
@@ -374,14 +375,21 @@ class AppContainer(context: Context) {
 
     /** Settles balances from payment and money-received SMS, and Pay by UPI (docs/server.md 9.5). */
     val settlementMatcher: SettlementMatcher by lazy {
-        SettlementMatcher(appContext, groups, expenses, database.groupExtrasDao(), signedIn = { auth.isSignedIn() }, clock = clock)
+        SettlementMatcher(
+            appContext, groups, expenses, database.groupExtrasDao(), signedIn = { auth.isSignedIn() }, clock = clock,
+            loanMayMatch = loans::mayMatch,
+        )
     }
+
+    /** Asks whether money in is a friend paying back a loan (0.4.0, spec b7); never marks it by itself. */
+    val lendMatcher: LendMatcher by lazy { LendMatcher(appContext, expenses, loans, clock) }
 
     /**
      * What runs after new SMS were read, before "Payment detected" notifications (`IncomingSmsWorker`), in this order:
-     * a payment the matcher took as a repayment never reaches the auto splitter ([com.expenses.app.ingest.runNewPaymentsHooks]).
+     * a payment the matcher took as a repayment never reaches the auto splitter or the lending question
+     * ([com.expenses.app.ingest.runNewPaymentsHooks]); the lending question comes last and claims nothing.
      */
-    val newPaymentsHooks: List<NewPaymentsHook> by lazy { listOf(settlementMatcher, autoSplitter) }
+    val newPaymentsHooks: List<NewPaymentsHook> by lazy { listOf(settlementMatcher, autoSplitter, lendMatcher) }
 
     /**
      * The in-app update (v0.3.3, App update): a daily check of the newest GitHub release while "Check for updates" is on,

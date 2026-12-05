@@ -17,6 +17,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
 import com.expenses.app.data.category.CategoryChoice
 import com.expenses.app.di.appViewModel
+import com.expenses.app.lend.LendNotifications
 import com.expenses.app.ui.nav.CATEGORY_CHANGED_KEY
 import com.expenses.app.ui.nav.CHOSEN_CATEGORY_KEY
 import com.expenses.app.ui.nav.AddExpense
@@ -27,10 +28,12 @@ import com.expenses.app.ui.nav.ExpenseAdded
 import com.expenses.app.ui.nav.ExpenseDetail
 import com.expenses.app.ui.nav.Home
 import com.expenses.app.ui.nav.LendPayment
+import com.expenses.app.ui.nav.LentPerson
 import com.expenses.app.ui.nav.LoanPage
 import com.expenses.app.ui.nav.NEW_CATEGORY_KEY
 import com.expenses.app.ui.nav.NewCategory
 import com.expenses.app.ui.nav.RecurringSplitOffer
+import com.expenses.app.ui.nav.RepaidMatch
 import com.expenses.app.ui.nav.SplitPayment
 import com.expenses.app.ui.nav.SplitTyped
 import com.expenses.app.ui.nav.isCurrent
@@ -253,9 +256,12 @@ private fun ExpenseDetailRoute(navController: NavController, entry: NavBackStack
     }
     // The loan page comes with the Lent section; until it is registered the loan's row only informs.
     val canOpenLoan = remember(navController) { navController.graph.findNode<LoanPage>() != null }
+    val canOpenPerson = remember(navController) { navController.graph.findNode<LentPerson>() != null }
+    val context = LocalContext.current
     ExpenseDetailScreen(
         state = state,
         canOpenLoan = canOpenLoan,
+        canOpenPerson = canOpenPerson,
         onEvent = { event ->
             when (event) {
                 ExpenseDetailEvent.Back -> navController.leave(entry)
@@ -287,9 +293,29 @@ private fun ExpenseDetailRoute(navController: NavController, entry: NavBackStack
                 is ExpenseDetailEvent.OpenCardBill -> once {
                     navController.navigate(CardBillView(event.billId)) { launchSingleTop = true }
                 }
-                // "Lent to Priya" on a lent payment (design/spec/v0.4.0 A 14) opens its loan.
+                // "Lent to Priya" on a lent payment (design/spec/v0.4.0 A 14) opens its loan, as does "Rahul paid you
+                // back" on money in that repaid one loan (B 42).
                 is ExpenseDetailEvent.OpenLoan -> if (canOpenLoan) {
                     once { navController.navigate(LoanPage(event.loanId)) { launchSingleTop = true } }
+                }
+                // "Rahul paid you back" on money in that repaid several loans (B 46) opens the friend's page.
+                is ExpenseDetailEvent.OpenPerson -> if (canOpenPerson) {
+                    once { navController.navigate(LentPerson(event.personId)) { launchSingleTop = true } }
+                }
+                // "Mark as repaid" on money in (B 41): the same screens as the "Money you lent" notification.
+                ExpenseDetailEvent.MarkRepaid -> once {
+                    navController.navigate(RepaidMatch(expenseId)) { launchSingleTop = true }
+                }
+                // Not a repayment: the person's dialog action is done (`haptic/confirm`); a question about it is answered.
+                ExpenseDetailEvent.ConfirmNotRepayment -> {
+                    haptics.confirm()
+                    LendNotifications.cancel(context, expenseId)
+                    viewModel.onEvent(event)
+                }
+                // Deleted money in is not asked about any more (spec b10).
+                ExpenseDetailEvent.ConfirmDelete -> {
+                    LendNotifications.cancel(context, expenseId)
+                    viewModel.onEvent(event)
                 }
                 // The others moved, or went back: the person's dialog action or undo is done (`haptic/confirm`).
                 ExpenseDetailEvent.MoveOthers, ExpenseDetailEvent.UndoMove -> {

@@ -1,0 +1,322 @@
+package com.expenses.app.ui.screens.lend
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.expenses.app.data.model.Account
+import com.expenses.app.data.model.Expense
+import com.expenses.app.data.model.ExpenseStatus
+import com.expenses.app.data.model.ExpenseWithAccount
+import com.expenses.app.data.repository.ExpenseRepository
+import com.expenses.app.groups.data.GroupDetail
+import com.expenses.app.groups.match.CreditMatch
+import com.expenses.app.groups.match.CreditMatching
+import com.expenses.app.groups.match.OwingFriend
+import com.expenses.app.lend.CreditFacts
+import com.expenses.app.lend.CreditRepayment
+import com.expenses.app.lend.LendMath
+import com.expenses.app.lend.LendRepository
+import com.expenses.app.lend.LentPersonRow
+import com.expenses.app.lend.OpenLoan
+import com.expenses.app.lend.RepaidSuggestion
+import com.expenses.app.lend.lendAvatarColors
+import com.expenses.app.ui.components.AvatarColor
+import com.expenses.app.ui.components.AvatarColors
+import com.expenses.app.ui.format.shortName
+import com.expenses.app.ui.screens.settle.owedFor
+import com.expenses.parser.Direction
+import java.time.Clock
+import java.time.Duration
+import java.time.LocalDate
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+/**
+ * Money received for a loan (design/spec/v0.4.0 B 31 to B 38; spec b5, b6) for the money in [creditId]: which loan it
+ * pays back, asked, never assumed (decision 11).
+ *
+ * It opens on the question that fits:
+ * - nothing to mark (B 37) when the money in is gone, is not rupee money in that is listed, is a repayment already, or
+ *   no loan is open;
+ * - "What was this ₹1,200 from Rahul?" (B 35) when a friend may be paying back a loan and a group balance matches the
+ *   same money (the group's settlement matcher stepped aside, spec b7). "Paying back a loan" with Continue marks the
+ *   loan suggested (or asks which, when several friends may be), "Settling up in Flat 302" opens the group's Money
+ *   received ([RepaidMatchUiState.OpenGroup]);
+ * - "Was this Rahul paying you back?" (B 31 to B 34) when one friend is suggested ([LendMath.suggest]), with the loan
+ *   suggested for them and what "Yes, mark as repaid" would do to it;
+ * - "Who paid you back?" (B 36) otherwise, and after "Another loan or person" (with the suggested loan chosen; Back
+ *   returns to the question). "Mark as repaid" with no loan chosen says "Choose a loan." (B 38).
+ *
+ * Marking places the money as [LendRepository.repayFromCredit] does (the chosen loan, then the friend's other open
+ * loans, oldest first) and ends in [RepaidMatchUiState.Marked]. "No, something else" changes nothing.
+ *
+ * @param expenses where the money in is read.
+ * @param loans the open loans, the people and the marking.
+ * @param clock for how long ago the money arrived.
+ * @param groupDetails the person's groups with their balances (`GroupsRepository.observeGroupDetails`; none signed out),
+ * for B 35.
+ * @param groupColors the avatar colours of the person's groups, so a group friend has the colour they have there.
+ */
+class RepaidMatchViewModel(
+    private val creditId: Long,
+    expenses: ExpenseRepository,
+    private val loans: LendRepository,
+    private val clock: Clock,
+    groupDetails: Flow<List<GroupDetail>> = flowOf(emptyList()),
+    groupColors: Flow<AvatarColors> = flowOf(AvatarColors.None),
+) : ViewModel() {
+    /** What the screen adds to the data. */
+    private data class Local(
+        val choosing: Boolean = false,
+        val side: RepaidSide = RepaidSide.LOAN,
+        val chosenLoanId: Long? = null,
+        val showError: Boolean = false,
+        val refusedSubmits: Int = 0,
+        val saving: Boolean = false,
+        val done: RepaidMatchUiState? = null,
+    )
+
+    /** Everything lent, read together. */
+    private data class Lend(
+        val open: List<OpenLoan>,
+        val people: Map<Long, LentPersonRow>,
+        val repaid: CreditRepayment?,
+        val colors: Map<Long, AvatarColor>,
+    )
+
+    private val local = MutableStateFlow(Local())
+
+    /** The last page shown, kept while the repayment is written (the money is then marked, which would end it). */
+    private var lastShown: RepaidMatchUiState.Shown? = null
+
+    private val colors = combine(loans.observePeopleByFirstLent(), groupColors) { people, groups -> lendAvatarColors(people, groups) }
+
+    private val lend: Flow<Lend> = combine(
+        loans.observeOpenLoans(),
+        loans.observePeople(),
+        loans.observeCreditRepayment(creditId),
+        colors,
+    ) { open, people, repaid, avatars -> Lend(open, people.associateBy { it.person.id }, repaid, avatars) }
+
+    /** The screen's state. */
+    val state: StateFlow<RepaidMatchUiState> = combine(expenses.observe(creditId), lend, groupDetails, local) { row, lend, details, local ->
+        when {
+            local.done != null -> local.done
+            local.saving -> lastShown ?: RepaidMatchUiState.Loading
+            else -> shownOf(row, lend, details, local).also { if (it is RepaidMatchUiState.Shown) lastShown = it }
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), RepaidMatchUiState.Loading)
+
+    /** Handles what the person did. Back and No are handled by the caller. */
+    fun onEvent(event: RepaidMatchEvent) {
+        val shown = lastShown
+        when (event) {
+            RepaidMatchEvent.Back, RepaidMatchEvent.No -> Unit
+            RepaidMatchEvent.StepBack -> local.update { it.copy(choosing = false, showError = false) }
+            RepaidMatchEvent.Yes -> (shown?.step as? RepaidStep.Question)?.let { mark(it.loan.loanId) }
+            RepaidMatchEvent.AnotherLoan -> (shown?.step as? RepaidStep.Question)?.let { question ->
+                local.update { it.copy(choosing = true, chosenLoanId = question.loan.loanId, showError = false) }
+            }
+            is RepaidMatchEvent.SidePicked -> local.update { it.copy(side = event.side) }
+            RepaidMatchEvent.Continue -> continueWith(shown)
+            is RepaidMatchEvent.LoanPicked -> local.update { it.copy(chosenLoanId = event.loanId, showError = false) }
+            RepaidMatchEvent.MarkChosen -> markChosen(shown)
+        }
+    }
+
+    /** "Continue" on B 35: the group's Money received, the loan suggested, or Who paid you back? for several friends. */
+    private fun continueWith(shown: RepaidMatchUiState.Shown?) {
+        val step = shown?.step as? RepaidStep.LoanOrGroup ?: return
+        val suggested = suggestedLoanId
+        when {
+            step.chosen == RepaidSide.GROUP -> local.update { it.copy(done = RepaidMatchUiState.OpenGroup) }
+            suggested != null -> mark(suggested)
+            else -> local.update { it.copy(choosing = true, chosenLoanId = null, showError = false) }
+        }
+    }
+
+    /** "Mark as repaid" on B 36: the loan chosen, or "Choose a loan.". */
+    private fun markChosen(shown: RepaidMatchUiState.Shown?) {
+        val step = shown?.step as? RepaidStep.Choose ?: return
+        val chosen = step.chosenLoanId
+        if (chosen == null) {
+            local.update { it.copy(showError = true, refusedSubmits = it.refusedSubmits + 1) }
+        } else {
+            mark(chosen)
+        }
+    }
+
+    /** Marks the money in as paying back [loanId]; when nothing could be marked any more, the page shows it. */
+    private fun mark(loanId: Long) {
+        if (local.value.saving || local.value.done != null) return
+        local.update { it.copy(saving = true) }
+        viewModelScope.launch {
+            val placed = loans.repayFromCredit(creditId, loanId)
+            local.update { if (placed != null) it.copy(done = RepaidMatchUiState.Marked) else it.copy(saving = false) }
+        }
+    }
+
+    /** The loan suggested by the last page built, for Continue on B 35. */
+    private var suggestedLoanId: Long? = null
+
+    private fun shownOf(row: ExpenseWithAccount?, lend: Lend, details: List<GroupDetail>, local: Local): RepaidMatchUiState {
+        val credit = row?.expense
+        if (credit == null || !isListedRupeeCredit(credit) || lend.repaid != null || lend.open.isEmpty()) {
+            suggestedLoanId = null
+            return RepaidMatchUiState.NothingToMark
+        }
+        val suggestion = LendMath.suggest(CreditFacts(credit.amountMinor, credit.counterparty, credit.counterpartyVpa, credit.paidWith), lend.open)
+        val one = suggestion as? RepaidSuggestion.One
+        suggestedLoanId = one?.loanId
+        val group = if (suggestion == RepaidSuggestion.None) null else groupFriend(credit, row.account, details)
+        val base: RepaidStep = when {
+            group != null -> loanOrGroup(credit, suggestion, group, details, lend, local)
+            one != null -> question(credit, one, lend)
+            else -> choose(suggestion, lend, local)
+        }
+        val choosing = local.choosing && base !is RepaidStep.Choose
+        return RepaidMatchUiState.Shown(
+            header = headerOf(row),
+            step = if (choosing) choose(suggestion, lend, local) else base,
+            canStepBack = choosing,
+            saving = local.saving,
+            refusedSubmits = local.refusedSubmits,
+        )
+    }
+
+    /** "Was this Rahul paying you back?" with the loan suggested and what marking it would do (B 31 to B 34). */
+    private fun question(credit: Expense, one: RepaidSuggestion.One, lend: Lend): RepaidStep.Question {
+        val chosen = lend.open.first { it.loan.id == one.loanId }
+        val friend = lend.people[one.personId]?.shortName ?: shortName(chosen.person.name)
+        val allocation = LendMath.allocate(credit.amountMinor, one.loanId, lend.open)
+        val dayOf = lend.open.associate { it.loan.id to it.loan.lentOn }
+        val outcome = when {
+            allocation.leftoverMinor > 0 -> RepaidOutcome.LeftOver(
+                friend = friend,
+                owedMinor = lend.open.filter { it.person.id == one.personId }.sumOf { it.outMinor },
+                leftoverMinor = allocation.leftoverMinor,
+            )
+            allocation.parts.size > 1 -> RepaidOutcome.Spread(allocation.parts.map { PartFace(it.amountMinor, dayOf.getValue(it.loanId)) })
+            allocation.placedMinor >= chosen.outMinor -> RepaidOutcome.InFull
+            else -> RepaidOutcome.StillOut(chosen.outMinor - allocation.placedMinor)
+        }
+        return RepaidStep.Question(
+            loan = LoanFace(
+                loanId = chosen.loan.id,
+                friend = friend,
+                initial = initialOf(chosen.person.name),
+                avatarColor = lend.colors[chosen.person.id] ?: AvatarColor.Green,
+                amountMinor = chosen.loan.amountMinor,
+                lentOn = chosen.loan.lentOn,
+                outMinor = chosen.outMinor,
+            ),
+            reason = one.reason,
+            smsName = credit.counterparty?.trim()?.takeIf(String::isNotEmpty)
+                ?: credit.counterpartyVpa?.trim()?.takeIf(String::isNotEmpty)
+                ?: chosen.person.name,
+            outcome = outcome,
+        )
+    }
+
+    /** "What was this ₹1,200 from Rahul?": a loan or the group balance of [group] (B 35). */
+    private fun loanOrGroup(
+        credit: Expense,
+        suggestion: RepaidSuggestion,
+        group: OwingFriend,
+        details: List<GroupDetail>,
+        lend: Lend,
+        local: Local,
+    ): RepaidStep.LoanOrGroup {
+        val people = suggestedPeople(suggestion)
+        val one = suggestion as? RepaidSuggestion.One
+        val loanFriend = one?.let { lend.people[it.personId]?.shortName }
+        val loanPerson = one?.let { lend.people[it.personId]?.person }
+        val groupName = shortName(group.name, details.flatMap { d -> d.members.map { it.member.name } }.distinct())
+        val same = loanPerson != null && loanFriend != null &&
+            (loanPerson.personKey == group.key || firstName(loanFriend).equals(firstName(groupName), ignoreCase = true))
+        return RepaidStep.LoanOrGroup(
+            sameFriend = loanFriend.takeIf { same },
+            loanFriend = loanFriend,
+            loanFriends = people.size,
+            loanOwedMinor = lend.open.filter { it.person.id in people }.sumOf { it.outMinor },
+            groupFriend = groupName,
+            groupOwedMinor = credit.amountMinor,
+            owedFor = owedFor(group),
+            chosen = local.side,
+        )
+    }
+
+    /**
+     * "Who paid you back?" (B 36): every open loan, the suggested one first, then the suggested friends' other loans,
+     * then the rest; each by friend, then oldest first.
+     */
+    private fun choose(suggestion: RepaidSuggestion, lend: Lend, local: Local): RepaidStep.Choose {
+        val first = (suggestion as? RepaidSuggestion.One)?.loanId
+        val people = suggestedPeople(suggestion)
+        fun nameOf(loan: OpenLoan) = lend.people[loan.person.id]?.shortName ?: shortName(loan.person.name)
+        val ordered = lend.open.sortedWith(
+            compareBy<OpenLoan>(
+                { if (it.loan.id == first) 0 else if (it.person.id in people) 1 else 2 },
+                { nameOf(it).lowercase() },
+                { it.loan.lentOn },
+                { it.loan.id },
+            ),
+        )
+        return RepaidStep.Choose(
+            loans = ordered.map { LoanOption(it.loan.id, nameOf(it), it.loan.amountMinor, it.loan.lentOn, it.loan.note, it.outMinor) },
+            chosenLoanId = local.chosenLoanId?.takeIf { id -> ordered.any { it.loan.id == id } },
+            showError = local.showError,
+        )
+    }
+
+    /** The friend a group balance says this money may be from, as the group's Money received finds them; else null. */
+    private fun groupFriend(credit: Expense, account: Account?, details: List<GroupDetail>): OwingFriend? {
+        if (account?.tracked == false) return null
+        val friends = CreditMatching.owingFriends(details)
+        return when (val match = CreditMatching.match(credit.amountMinor, credit.counterparty, credit.counterpartyVpa, friends)) {
+            CreditMatch.None -> null
+            is CreditMatch.Ask -> match.friend
+            is CreditMatch.Clear -> match.friend
+        }
+    }
+
+    private fun headerOf(row: ExpenseWithAccount): MoneyInHeader {
+        val account = row.account
+        val receivedAt = row.expense.smsReceivedAt ?: row.expense.occurredAt
+        val minutes = Duration.between(receivedAt, clock.instant()).toMinutes().coerceAtLeast(0)
+        val today = LocalDate.now(clock)
+        return MoneyInHeader(
+            amountMinor = row.expense.amountMinor,
+            accountName = account?.displayName?.takeIf(String::isNotBlank) ?: account?.bank ?: account?.upiId,
+            accountLast4 = account?.last4,
+            minutesAgo = minutes,
+            olderDay = receivedAt.atZone(clock.zone).toLocalDate().takeIf { minutes >= MINUTES_PER_DAY },
+            today = today,
+        )
+    }
+
+    private companion object {
+        const val STOP_TIMEOUT_MILLIS = 5_000L
+        const val MINUTES_PER_DAY = 24L * 60L
+
+        /** Money in that can be a repayment: listed (ADDED), in rupees, above 0 (spec D5). */
+        fun isListedRupeeCredit(expense: Expense): Boolean =
+            expense.direction == Direction.CREDIT && expense.currency == Expense.INR && expense.status == ExpenseStatus.ADDED &&
+                expense.amountMinor > 0
+
+        /** The friends [suggestion] names. */
+        fun suggestedPeople(suggestion: RepaidSuggestion): Set<Long> = when (suggestion) {
+            RepaidSuggestion.None -> emptySet()
+            is RepaidSuggestion.One -> setOf(suggestion.personId)
+            is RepaidSuggestion.Several -> suggestion.personIds.toSet()
+        }
+
+        fun firstName(name: String): String = name.trim().substringBefore(' ')
+    }
+}

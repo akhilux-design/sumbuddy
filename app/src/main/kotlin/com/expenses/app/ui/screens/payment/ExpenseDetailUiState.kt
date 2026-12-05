@@ -44,6 +44,11 @@ sealed interface ExpenseDetailUiState {
      * payment, not money in, not a friend's expense.
      * @param lent the loan of a payment marked as lent (A 14), or null.
      * @param confirmingNotLent true while "Not lent after all?" is asked (A 15).
+     * @param paidBack what money in paid back, when it was marked as a repayment (design/spec/v0.4.0 B 42, B 46); null
+     * otherwise.
+     * @param canMarkRepaid true when "Mark as repaid" shows (B 41): listed rupee money in that is no repayment yet, while
+     * a loan is open.
+     * @param confirmingNotRepayment true while "Not a repayment?" is asked (B 43).
      */
     @Immutable
     data class Shown(
@@ -58,6 +63,9 @@ sealed interface ExpenseDetailUiState {
         val lendable: Boolean = false,
         val lent: LentInfo? = null,
         val confirmingNotLent: Boolean = false,
+        val paidBack: PaidBackInfo? = null,
+        val canMarkRepaid: Boolean = false,
+        val confirmingNotRepayment: Boolean = false,
     ) : ExpenseDetailUiState {
         /**
          * True when "Split this expense" shows: a counted rupee debit that is not part of a split and not a card bill
@@ -90,6 +98,30 @@ data class LentInfo(
     val outMinor: Long,
     val before: ExpenseStatus,
     val repayments: Int,
+)
+
+/**
+ * What money in paid back, as Expense detail says it (design/spec/v0.4.0 B 42, B 46): "Rahul paid you back" / "₹2,000 of
+ * the ₹5,000 lent on 12 Nov" for one loan (the row opens it), "₹6,000 for 2 loans" for several (the row opens the
+ * friend's page).
+ *
+ * @param friend the friend's short name.
+ * @param personId the friend ([com.expenses.app.lend.LendPerson.id]).
+ * @param placedMinor what of the money went to loans.
+ * @param loans how many loans it went to.
+ * @param loanId the first loan it went to: the one the row opens when [loans] is 1.
+ * @param loanMinor that loan's amount.
+ * @param lentOn the day that loan was lent.
+ */
+@Immutable
+data class PaidBackInfo(
+    val friend: String,
+    val personId: Long,
+    val placedMinor: Long,
+    val loans: Int,
+    val loanId: Long,
+    val loanMinor: Long,
+    val lentOn: LocalDate,
 )
 
 /**
@@ -340,6 +372,21 @@ sealed interface ExpenseDetailEvent {
 
     /** The "Lent to Priya" row: open the loan ([loanId]). Handled by the caller. */
     data class OpenLoan(val loanId: Long) : ExpenseDetailEvent
+
+    /** "Mark as repaid" on money in (B 41): open Money received for a loan. Handled by the caller. */
+    data object MarkRepaid : ExpenseDetailEvent
+
+    /** "Not a repayment" on money in that is a repayment (B 42): ask first (B 43). */
+    data object NotRepayment : ExpenseDetailEvent
+
+    /** "Not a repayment" in the question: every repayment made from this money in goes; it is plain money in again. */
+    data object ConfirmNotRepayment : ExpenseDetailEvent
+
+    /** "Keep it" in the question, or the question was dismissed. */
+    data object DismissNotRepayment : ExpenseDetailEvent
+
+    /** The "Rahul paid you back" row of money in that repaid several loans (B 46): open the friend's page. Handled by the caller. */
+    data class OpenPerson(val personId: Long) : ExpenseDetailEvent
 
     /** The "Pays the HDFC Millennia bill" row: open the Card bill view of [billId]. Handled by the caller. */
     data class OpenCardBill(val billId: Long) : ExpenseDetailEvent

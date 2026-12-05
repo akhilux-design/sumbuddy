@@ -246,6 +246,15 @@ sealed interface ActivityItemDetail {
      */
     data class Lent(val friend: String?, val paidWith: PaidWithLabel) : ActivityItemDetail
 
+    /**
+     * Money in the person marked as a friend paying back a loan (design/spec/v0.4.0 A 16, B 42): listed as money in
+     * with the cash icon, "Rahul paid you back · UPI", "+₹2,000" and "Not spending" under it, never counted.
+     *
+     * @param friend the friend's short name.
+     * @param paidWith how it came in.
+     */
+    data class PaidBack(val friend: String, val paidWith: PaidWithLabel) : ActivityItemDetail
+
     /** A payment the app could not read fully. The row is outlined and asks the user to check it. */
     data object NeedsReview : ActivityItemDetail
 }

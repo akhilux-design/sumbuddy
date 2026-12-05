@@ -218,6 +218,26 @@ class LendRepositoryTest {
         assertNull(loans.repayFromCredit(credit(1_000), priya))
     }
 
+    @Test fun aCreditsRepaymentListsItsLoansInTheOrderTheMoneyWasPlaced() = runTest {
+        val bike = loans.addLoan(PersonChoice.Typed("Rahul"), 500_000, day(12), null)!!
+        val concert = loans.addLoan(PersonChoice.Typed("Rahul"), 150_000, day(14), null)!!
+        loans.addLoan(PersonChoice.Typed("Rahul"), 100_000, day(15), null)
+        val money = credit(600_000)
+        assertNull(loans.observeCreditRepayment(money).first())
+
+        // The loan of 14 Nov is chosen: it is filled first, then the oldest other (12 Nov).
+        loans.repayFromCredit(money, concert)
+        val repaid = loans.observeCreditRepayment(money).first()!!
+        assertEquals(listOf(concert to 150_000L, bike to 450_000L), repaid.parts.map { it.view.loan.id to it.amountMinor })
+        assertEquals(600_000L, repaid.placedMinor)
+        assertFalse(repaid.allRepaid)
+        assertEquals(150_000L, repaid.personOutMinor)
+        assertEquals("Rahul", repaid.shortName)
+
+        loans.unmarkCredit(money)
+        assertNull(loans.observeCreditRepayment(money).first())
+    }
+
     @Test fun removingOnePartOfACreditKeepsTheOthers() = runTest {
         val bike = loans.addLoan(PersonChoice.Typed("Rahul"), 500_000, day(12), null)!!
         val concert = loans.addLoan(PersonChoice.Typed("Rahul"), 150_000, day(14), null)!!

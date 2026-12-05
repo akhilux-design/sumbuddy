@@ -103,26 +103,25 @@ internal fun PersonPicker(
             }
         }
     }
-    if (showError) ChooseSomeone()
+    if (showError) LendErrorLine(stringResource(R.string.lend_pick_choose_someone))
 }
 
-/** "Choose who you lent it to." with the alert icon, in `color/status/negative` (A 09); read out when it appears. */
+/**
+ * An error of the lending screens: the 20dp alert icon and [text] in `color/status/negative`, 8dp apart ("Choose who you
+ * lent it to.", A 09; "Choose a loan.", B 38, [centred]). Read out when it appears. The words carry the state.
+ */
 @Composable
-private fun ChooseSomeone() {
+internal fun LendErrorLine(text: String, centred: Boolean = false) {
     val colors = AppTheme.colors
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
-        horizontalArrangement = Arrangement.spacedBy(Space.s8),
+        horizontalArrangement = Arrangement.spacedBy(Space.s8, if (centred) Alignment.CenterHorizontally else Alignment.Start),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         LineIcon(icon = AppIcon.Alert, size = Space.s20, tint = colors.statusNegative)
-        AppText(
-            text = stringResource(R.string.lend_pick_choose_someone),
-            style = AppTheme.type.bodyM,
-            color = colors.statusNegative,
-        )
+        AppText(text = text, style = AppTheme.type.bodyM, color = colors.statusNegative)
     }
 }
 

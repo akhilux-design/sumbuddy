@@ -186,10 +186,11 @@ class PaymentMatchViewModel(
 
     private companion object {
         const val STOP_TIMEOUT_MILLIS = 5_000L
-
-        fun owedFor(friend: OwingFriend): OwedFor {
-            val single = friend.transfers.singleOrNull() ?: return OwedFor.Several(friend.transfers.size)
-            return if (single.groupKind == GroupKind.GROUP) OwedFor.Group(single.groupName) else OwedFor.Direct
-        }
     }
+}
+
+/** What [friend] owes the person for: one named group, a direct split, or several groups. */
+internal fun owedFor(friend: OwingFriend): OwedFor {
+    val single = friend.transfers.singleOrNull() ?: return OwedFor.Several(friend.transfers.size)
+    return if (single.groupKind == GroupKind.GROUP) OwedFor.Group(single.groupName) else OwedFor.Direct
 }

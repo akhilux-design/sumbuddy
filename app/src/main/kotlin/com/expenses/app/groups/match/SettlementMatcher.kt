@@ -47,11 +47,17 @@ import kotlinx.coroutines.flow.first
  * It is the first hook: the ids it returns are left out of what the auto splitter sees, so a repayment is never also
  * split as spending. It does nothing while nobody is signed in.
  *
+ * Money lent to friends (0.4.0, spec b7): when money in matches a balance (to clear or to ask about) and a loan may be
+ * what it pays back too ([loanMayMatch]), it settles nothing, posts nothing and leaves the credit to the lending hook,
+ * whose question opens a screen that asks "a loan or the group" (design/spec/v0.4.0 B 35).
+ *
  * Only the settlement goes to the server; the SMS stays on the phone and nothing is logged.
  *
  * Owned by the settle-up area (docs/groups-build-plan.md).
  *
  * @param signedIn whether someone is signed in now (`AuthRepository.isSignedIn` in the app; a plain function in tests).
+ * @param loanMayMatch whether a loan to a friend may be what money in pays back (`LendRepository.mayMatch` in the app);
+ * none by default.
  */
 class SettlementMatcher(
     private val context: Context,
@@ -60,6 +66,7 @@ class SettlementMatcher(
     private val extras: GroupExtrasDao,
     private val signedIn: suspend () -> Boolean,
     private val clock: Clock,
+    private val loanMayMatch: suspend (Expense) -> Boolean = { false },
 ) : NewPaymentsHook {
     private val notifications by lazy { GroupNotifications(context) }
 
@@ -169,7 +176,10 @@ class SettlementMatcher(
         val friends = CreditMatching.owingFriends(details)
         // First names, as the design writes them ("Rahul paid you"); whole names where two people share one.
         val everyone = details.flatMap { detail -> detail.members.map { it.member.name } }.distinct()
-        return when (val match = CreditMatching.match(credit.amountMinor, credit.counterparty, credit.counterpartyVpa, friends)) {
+        val match = CreditMatching.match(credit.amountMinor, credit.counterparty, credit.counterpartyVpa, friends)
+        // A loan may be what it pays back too: the lending question asks which, so nothing is settled or asked here.
+        if (match != CreditMatch.None && loanMayMatch(credit)) return false
+        return when (match) {
             CreditMatch.None -> false
             is CreditMatch.Ask -> {
                 notifications.postAskRepaid(credit.id, shortName(match.friend.name, everyone), credit.amountMinor)

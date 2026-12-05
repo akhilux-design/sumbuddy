@@ -96,4 +96,131 @@
 
     <!-- Split it of a lent payment (A 22) -->
     <string name="lend_split_cannot">This payment is marked as lent, so it is not split.</string>
+    <!-- Part B: money in marked as repaid (design/spec/v0.4.0 B 30 to B 46). -->
+
+    <!-- Loan Status (the pill of B 31 to B 34 and part C): the word of each state, shown in capitals. -->
+    <string name="lend_status_not_repaid">Not repaid</string>
+    <string name="lend_status_part_repaid">Part repaid</string>
+    <string name="lend_status_repaid">Repaid</string>
+
+    <!-- The "Money you lent" notifications (B 30). -->
+    <string name="lend_channel">Money you lent</string>
+    <string name="lend_channel_description">When money that came in looks like a friend paying back a loan</string>
+    <!-- "Was this Rahul paying you back?" -->
+    <string name="lend_notify_title">Was this %1$s paying you back?</string>
+    <string name="lend_notify_title_several">Was this a friend paying you back?</string>
+    <!-- ₹2,000, Rahul, ₹6,500: "₹2,000 arrived. Rahul still owes you ₹6,500." -->
+    <string name="lend_notify_same_name">%1$s arrived. %2$s still owes you %3$s.</string>
+    <!-- ₹2,500, Priya -->
+    <string name="lend_notify_same_amount">%1$s arrived. It matches what %2$s still owes you.</string>
+    <!-- ₹1,000 -->
+    <string name="lend_notify_several">%1$s arrived. Tap to say who it was from.</string>
+
+    <!-- Money received, for a loan (B 31 to B 38). The title, the tag, the amount and its line are Money received's. -->
+    <!-- "Was this Rahul paying you back?" -->
+    <string name="lend_repaid_question">Was this %1$s paying you back?</string>
+    <string name="lend_repaid_money_you_lent">Money you lent</string>
+    <!-- The loan's row: "₹5,000 lent on 12 Nov" -->
+    <string name="lend_repaid_lent_on">%1$s lent on %2$s</string>
+    <string name="lend_repaid_another">Another loan or person</string>
+    <string name="lend_repaid_same_name">Same name</string>
+    <!-- "The SMS says it came from Rahul Menon." -->
+    <string name="lend_repaid_same_name_body">The SMS says it came from %1$s.</string>
+    <string name="lend_repaid_same_amount">Same amount</string>
+    <!-- Priya -->
+    <string name="lend_repaid_same_amount_body">It matches what %1$s still owes, but the name on the SMS was unclear.</string>
+    <!-- Above the buttons, after the pill: what the loan becomes. ₹3,000 -->
+    <string name="lend_repaid_still_out">%1$s of this loan will still be out.</string>
+    <string name="lend_repaid_in_full">This repays the loan in full.</string>
+    <!-- Spread over loans: "₹5,000 repays the loan of 12 Nov." then "₹1,000 goes to the loan of 14 Nov." for each next one. -->
+    <string name="lend_repaid_repays_loan_of">%1$s repays the loan of %2$s.</string>
+    <string name="lend_repaid_goes_to_loan_of">%1$s goes to the loan of %2$s.</string>
+    <!-- Rahul, ₹6,500, ₹500: "Rahul owed ₹6,500. The other ₹500 stays as money in." -->
+    <string name="lend_repaid_left_over">%1$s owed %2$s. The other %3$s stays as money in.</string>
+    <string name="lend_repaid_yes">Yes, mark as repaid</string>
+    <string name="lend_repaid_no">No, something else</string>
+    <!-- A loan or a group (B 35). "What was this ₹1,200 from Rahul?" -->
+    <string name="lend_repaid_which">What was this %1$s from %2$s?</string>
+    <!-- Not drawn: the loan and the group balance are different friends. "What was this ₹1,200?" -->
+    <string name="lend_repaid_which_no_name">What was this %1$s?</string>
+    <string name="lend_repaid_paying_loan">Paying back a loan</string>
+    <!-- Rahul, ₹6,500 -->
+    <string name="lend_repaid_paying_loan_body">%1$s still owes %2$s of what you lent</string>
+    <!-- Not drawn: several friends may have sent it. -->
+    <plurals name="lend_repaid_paying_loan_friends">
+        <item quantity="one">%1$d friend still owes you %2$s</item>
+        <item quantity="other">%1$d friends still owe you %2$s</item>
+    </plurals>
+    <!-- "Settling up in Flat 302" -->
+    <string name="lend_repaid_settling_in">Settling up in %1$s</string>
+    <!-- Not drawn: a direct split. "Settling up with Rahul" -->
+    <string name="lend_repaid_settling_with">Settling up with %1$s</string>
+    <!-- Not drawn: several groups. -->
+    <plurals name="lend_repaid_settling_groups">
+        <item quantity="one">Settling up in %1$d group</item>
+        <item quantity="other">Settling up in %1$d groups</item>
+    </plurals>
+    <!-- Rahul, ₹1,200: "Rahul owes you ₹1,200 there" -->
+    <string name="lend_repaid_owes_there">%1$s owes you %2$s there</string>
+    <string name="lend_repaid_two_match">Two things match</string>
+    <!-- Rahul, ₹1,200, Flat 302: "Rahul has a loan open and owes you ₹1,200 in Flat 302." -->
+    <string name="lend_repaid_two_match_body">%1$s has a loan open and owes you %2$s in %3$s.</string>
+    <!-- Not drawn: a direct split. Rahul, ₹1,200 -->
+    <string name="lend_repaid_two_match_body_direct">%1$s has a loan open and owes you %2$s in your splits.</string>
+    <!-- Not drawn: several groups. Rahul, ₹1,200, 2 -->
+    <plurals name="lend_repaid_two_match_body_groups">
+        <item quantity="one">%1$s has a loan open and owes you %2$s in %3$d group.</item>
+        <item quantity="other">%1$s has a loan open and owes you %2$s in %3$d groups.</item>
+    </plurals>
+    <!-- Not drawn: the loan and the group are different friends. Rahul, ₹1,200 -->
+    <string name="lend_repaid_two_match_body_other">A loan is open, and %1$s owes you %2$s in a group.</string>
+    <string name="lend_repaid_continue">Continue</string>
+    <!-- Who paid you back? (B 36, B 38) -->
+    <string name="lend_repaid_who">Who paid you back?</string>
+    <!-- "Rahul · ₹5,000" -->
+    <string name="lend_repaid_option_title">%1$s · %2$s</string>
+    <!-- "12 Nov · Bike repair · ₹5,000 still out" -->
+    <string name="lend_repaid_option_note">%1$s · %2$s · %3$s still out</string>
+    <!-- "16 Nov · ₹2,500 still out" -->
+    <string name="lend_repaid_option">%1$s · %2$s still out</string>
+    <string name="lend_repaid_mark">Mark as repaid</string>
+    <string name="lend_repaid_choose_loan">Choose a loan.</string>
+    <!-- Nothing to mark (B 37) -->
+    <string name="lend_repaid_nothing_title">Nothing to mark</string>
+    <string name="lend_repaid_nothing_body">No loan is open any more, or this money is already marked.</string>
+    <string name="lend_repaid_go_back">Go back</string>
+
+    <!-- Paid back (result, B 39, B 40, B 44, B 45) -->
+    <!-- "Priya paid you back" -->
+    <string name="lend_paid_back_title">%1$s paid you back</string>
+    <!-- "₹2,000 back from Rahul" -->
+    <string name="lend_paid_back_part_title">%1$s back from %2$s</string>
+    <!-- ₹2,500, 16 Nov: "The ₹2,500 lent on 16 Nov is repaid in full." -->
+    <string name="lend_paid_back_in_full">The %1$s lent on %2$s is repaid in full.</string>
+    <!-- ₹3,000, ₹5,000, 12 Nov -->
+    <string name="lend_paid_back_still_out">%1$s of the %2$s lent on %3$s is still to come back.</string>
+    <!-- ₹500 -->
+    <string name="lend_paid_back_left_over">The other %1$s stays as money in.</string>
+    <string name="lend_paid_back_still_to_come">still to come back</string>
+    <string name="lend_paid_back_nothing_out">nothing still out</string>
+
+    <!-- Expense detail of money in (B 41 to B 43, B 46) -->
+    <string name="lend_detail_mark_repaid">Mark as repaid</string>
+    <!-- "Rahul paid you back" -->
+    <string name="lend_detail_paid_back">%1$s paid you back</string>
+    <!-- ₹2,000, ₹5,000, 12 Nov: "₹2,000 of the ₹5,000 lent on 12 Nov" -->
+    <string name="lend_detail_paid_back_one">%1$s of the %2$s lent on %3$s</string>
+    <!-- ₹6,000, 2: "₹6,000 for 2 loans" -->
+    <plurals name="lend_detail_paid_back_several">
+        <item quantity="one">%1$s for %2$d loan</item>
+        <item quantity="other">%1$s for %2$d loans</item>
+    </plurals>
+    <string name="lend_detail_not_repayment">Not a repayment</string>
+    <string name="lend_detail_not_repayment_title">Not a repayment?</string>
+    <!-- ₹2,000, Rahul -->
+    <string name="lend_detail_not_repayment_body">The %1$s no longer counts as paid back by %2$s. The money in stays in Activity.</string>
+    <string name="lend_detail_not_repayment_keep">Keep it</string>
+
+    <!-- Money in that paid a loan back, in Activity, Home's Latest and Month view (A 16): "Rahul paid you back · UPI". -->
+    <string name="lend_row_paid_back">%1$s paid you back · %2$s</string>
 </resources>

@@ -372,6 +372,13 @@ class LendRepository(
     fun observeOpenLoans(): Flow<List<OpenLoan>> = snapshot.map { it.openLoans() }.distinctUntilChanged()
 
     /**
+     * What money in [creditExpenseId] paid back (B 39, B 40, B 42): its loans in the order the money was placed, and
+     * what the friend still owes now; null while it is no repayment.
+     */
+    fun observeCreditRepayment(creditExpenseId: Long): Flow<CreditRepayment?> =
+        snapshot.map { it.creditRepayment(creditExpenseId) }.distinctUntilChanged()
+
+    /**
      * What lending says about payment rows, by expense id: a payment marked as lent ([LendLabel.Lent]) and money in
      * that paid loans back ([LendLabel.PaidBack]).
      */
@@ -484,6 +491,17 @@ private data class LendSnapshot(
             shortName = shortNameOf(person),
             repayments = byLoan[loanId].orEmpty().map { RepaymentView(it, it.creditExpenseId?.let(payments::get)) },
         )
+    }
+
+    fun creditRepayment(creditId: Long): CreditRepayment? {
+        val mine = repayments.filter { it.creditExpenseId == creditId }.sortedBy { it.id }
+        if (mine.isEmpty()) return null
+        val loansById = loans.associateBy { it.id }
+        val parts = mine.groupBy { it.loanId }.mapNotNull { (loanId, rows) ->
+            loansById[loanId]?.let { CreditPart(view(it), rows.sumOf { row -> row.amountMinor }) }
+        }
+        val person = parts.firstOrNull()?.let { peopleById[it.view.loan.personId] } ?: return null
+        return CreditRepayment(person, shortNameOf(person), parts, outOfPerson(person.id))
     }
 
     fun openLoans(): List<OpenLoan> = loans.mapNotNull { loan ->

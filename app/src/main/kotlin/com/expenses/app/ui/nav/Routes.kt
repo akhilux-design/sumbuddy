@@ -572,6 +572,35 @@ data object Lent
 @Serializable
 data class LoanPage(val loanId: Long)
 
+/**
+ * Money received, for a loan (design/spec/v0.4.0 B 31 to B 38): "Was this Rahul paying you back?", "What was this ₹1,200
+ * from Rahul?" (a loan or a group balance), "Who paid you back?" and Nothing to mark. A push screen, opened from the
+ * "Money you lent" notification and from "Mark as repaid" on the money in's Expense detail (B 41). Owned by the lend
+ * feature.
+ *
+ * @param creditExpenseId the money in.
+ */
+@Serializable
+data class RepaidMatch(val creditExpenseId: Long)
+
+/**
+ * Paid back (result) (design/spec/v0.4.0 B 39, B 40, B 44, B 45): what the money in repaid, with Done and Undo.
+ *
+ * @param creditExpenseId the money in just marked as a repayment.
+ */
+@Serializable
+data class LoanRepaid(val creditExpenseId: Long)
+
+/**
+ * A person's page in Lent (design/spec/v0.4.0 C 60, C 61): what they still owe and their loans. A push screen, opened
+ * from Lent's rows and from the "Rahul paid you back" row of money in that repaid several loans (B 46). Registered by
+ * the Lent section (part C); until then that row only informs.
+ *
+ * @param personId the person ([com.expenses.app.lend.LendPerson.id]).
+ */
+@Serializable
+data class LentPerson(val personId: Long)
+
 /** The route of each main tab. */
 val MainTab.route: Any
     get() = when (this) {

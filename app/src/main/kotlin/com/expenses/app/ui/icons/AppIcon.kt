@@ -37,6 +37,7 @@ enum class AppIcon(@DrawableRes val line: Int, @DrawableRes val art: Int) {
     Food(R.drawable.ic_food_line, R.drawable.ic_food_3d),
     Fuel(R.drawable.ic_fuel_line, R.drawable.ic_fuel_3d),
     Gift(R.drawable.ic_gift_line, R.drawable.ic_gift_3d),
+    Half(R.drawable.ic_half_line, R.drawable.ic_half_3d),
     Heart(R.drawable.ic_heart_line, R.drawable.ic_heart_3d),
     Help(R.drawable.ic_help_line, R.drawable.ic_help_3d),
     Home(R.drawable.ic_home_line, R.drawable.ic_home_3d),

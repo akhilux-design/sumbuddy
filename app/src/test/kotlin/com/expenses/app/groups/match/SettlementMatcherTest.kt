@@ -27,6 +27,8 @@ import com.expenses.app.groups.data.SettleMethod
 import com.expenses.app.groups.data.SettlementEntity
 import com.expenses.app.groups.data.SyncState
 import com.expenses.app.ingest.IngestResult
+import com.expenses.app.lend.LendRepository
+import com.expenses.app.lend.PersonChoice
 import com.expenses.app.ui.nav.AppLink
 import java.time.Duration
 import java.time.Instant
@@ -267,6 +269,33 @@ class SettlementMatcherTest {
         assertEquals("Rahul paid you ₹1,200", posted.title())
         assertEquals("Flat 302 balance cleared. Nothing to tick.", posted.text())
         assertTrue(posted.opens(AppLink.AllSquare(G1, M_RAHUL, 120_000)))
+    }
+
+    @Test fun whenALoanMayBeWhatItPaysBackItStepsAsideForTheLendingQuestion() = runTest {
+        // Rahul owes ₹1,200 in Flat 302, and also has a loan open: the lending screen asks which (spec b7, B 35).
+        env.seedGroup()
+        env.groupExpense(G1, M_ME, 240_000, listOf(M_ME, M_RAHUL))
+        val loans = LendRepository(env.db.lendDao(), env.expenses, env.transactions, clock)
+        loans.addLoan(PersonChoice.Typed("Rahul"), 120_000, LocalDate.of(2026, 11, 12), null)
+        val stepping = SettlementMatcher(context, env.groups, env.expenses, extras, env.signedIn, clock, loanMayMatch = loans::mayMatch)
+        val named = env.smsCredit(120_000, "Rahul")
+        val unclear = env.smsCredit(120_000, "NEFT HDFC0001234", at = clock.instant().plusSeconds(1))
+
+        assertTrue(stepping.onNewPayments(credits(named, unclear)).isEmpty())
+
+        assertTrue(settlements().isEmpty())
+        assertTrue(notifications().isEmpty())
+    }
+
+    @Test fun withNoLoanThatMayMatchItClearsAsBefore() = runTest {
+        env.seedGroup()
+        env.groupExpense(G1, M_ME, 240_000, listOf(M_ME, M_RAHUL))
+        val stepping = SettlementMatcher(context, env.groups, env.expenses, extras, env.signedIn, clock, loanMayMatch = { false })
+        val credit = env.smsCredit(120_000, "Rahul")
+
+        assertEquals(setOf(credit), stepping.onNewPayments(credits(credit)))
+        assertEquals(1, settlements().size)
+        assertEquals("Rahul paid you ₹1,200", notifications().single().title())
     }
 
     @Test fun anUnclearNameAsksAndSettlesNothing() = runTest {

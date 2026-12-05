@@ -18,6 +18,7 @@ import com.expenses.app.groups.data.GroupText
 import com.expenses.app.groups.data.GroupsRepository
 import com.expenses.app.groups.data.SplitLabel
 import com.expenses.app.groups.data.SplitRule
+import com.expenses.app.lend.CreditRepayment
 import com.expenses.app.lend.LendMath
 import com.expenses.app.lend.LendRepository
 import com.expenses.app.lend.LoanDetail
@@ -67,13 +68,18 @@ import kotlinx.coroutines.sync.withLock
  * @param undoTimeout how long "5 payments moved" offers Undo, in milliseconds, read at each move; null for no time
  * limit (TalkBack on: `undoBarMillis`).
  * @param sleep waits that long; tests replace it.
- * @param loans money lent to friends (0.4.0): the loan of a lent payment (A 14) and "Not lent" (A 15); null leaves
- * lending out.
+ * @param loans money lent to friends (0.4.0): the loan of a lent payment (A 14) and "Not lent" (A 15), and for money in
+ * "Mark as repaid" (B 41), what it paid back and "Not a repayment" (B 42, B 43); null leaves lending out.
  *
  * Lent to a friend (design/spec/v0.4.0 A 04, A 05, A 14, A 15): an added or ignored payment of the person's own that
  * can be lent offers "Lent to a friend" (the caller opens Lent to a friend). A lent payment shows its loan in place of
  * its category and who it counts for, cannot be edited, and offers "Not lent", which asks first and then puts the
  * payment back as it was before (waiting, added or ignored), removing the loan and its repayments.
+ *
+ * Money in paid back (design/spec/v0.4.0 B 41 to B 43, B 46): listed rupee money in that is no repayment yet offers
+ * "Mark as repaid" while a loan is open (the caller opens Money received for a loan). Money in that is a repayment shows
+ * "Rahul paid you back" after who it counts for, and offers "Not a repayment", which asks first and then makes it plain
+ * money in again (every part of it goes; the loans follow).
  *
  * Change the others too (v0.3.3 76 to 78; flow lane 05, suggestion 3): when the person changes the category of a
  * payment (on Choose category, or with Save changes) and older payments of their own to the same payee are in another
@@ -105,6 +111,7 @@ class ExpenseDetailViewModel(
         val offer: Offer? = null,
         val moved: Moved? = null,
         val confirmingNotLent: Boolean = false,
+        val confirmingNotRepayment: Boolean = false,
     )
 
     /**
@@ -165,8 +172,17 @@ class ExpenseDetailViewModel(
     /** The loan of this payment while it is lent; null otherwise. */
     private val loan: Flow<LoanDetail?> = loans?.observeLoanOfPayment(expenseId) ?: flowOf(null)
 
-    /** The bill this payment pays (while it is a Card bill payment that pays one) and its loan, read together. */
-    private val extras = combine(billPaidBy(expenseId), loan) { bill, loan -> bill to loan }
+    /** What this money in paid back, while it is a repayment (B 42); null otherwise. */
+    private val repaid: Flow<CreditRepayment?> = loans?.observeCreditRepayment(expenseId) ?: flowOf(null)
+
+    /** Whether any loan is open, for "Mark as repaid" on money in (B 41). */
+    private val anyOpen: Flow<Boolean> = loans?.observeOpenLoans()?.map { it.isNotEmpty() }?.distinctUntilChanged() ?: flowOf(false)
+
+    /** What lending says about this row, read together. */
+    private data class Lending(val loan: LoanDetail?, val repaid: CreditRepayment?, val anyOpen: Boolean)
+
+    /** The bill this payment pays (while it is a Card bill payment that pays one) and what lending says, read together. */
+    private val extras = combine(billPaidBy(expenseId), loan, repaid, anyOpen) { bill, loan, repaid, open -> bill to Lending(loan, repaid, open) }
 
     /** The screen's state. */
     val state: StateFlow<ExpenseDetailUiState> = combine(
@@ -175,7 +191,8 @@ class ExpenseDetailViewModel(
         local,
         extras,
         customCategories,
-    ) { row, linked, local, (bill, loan), custom ->
+    ) { row, linked, local, (bill, lending), custom ->
+        val loan = lending.loan
         val expense = row?.expense
         when {
             local.removed -> ExpenseDetailUiState.Removed
@@ -211,6 +228,9 @@ class ExpenseDetailViewModel(
                     (expense.status == ExpenseStatus.ADDED || expense.status == ExpenseStatus.IGNORED),
                 lent = loan?.takeIf { expense.status == ExpenseStatus.LENT }?.let(::lentInfo),
                 confirmingNotLent = local.confirmingNotLent && expense.status == ExpenseStatus.LENT,
+                paidBack = lending.repaid?.takeIf { expense.direction == Direction.CREDIT }?.let(::paidBackInfo),
+                canMarkRepaid = loans != null && lending.anyOpen && lending.repaid == null && isListedRupeeCredit(expense),
+                confirmingNotRepayment = local.confirmingNotRepayment && lending.repaid != null,
             )
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), ExpenseDetailUiState.Loading)
@@ -225,6 +245,25 @@ class ExpenseDetailViewModel(
         before = detail.loan.priorStatus ?: ExpenseStatus.DETECTED,
         repayments = detail.repayments.size,
     )
+
+    /** What money in paid back, as Expense detail says it (B 42, B 46). */
+    private fun paidBackInfo(repaid: CreditRepayment): PaidBackInfo {
+        val first = repaid.parts.first().view.loan
+        return PaidBackInfo(
+            friend = repaid.shortName,
+            personId = repaid.person.id,
+            placedMinor = repaid.placedMinor,
+            loans = repaid.parts.size,
+            loanId = first.id,
+            loanMinor = first.amountMinor,
+            lentOn = first.lentOn,
+        )
+    }
+
+    /** Money in that can be marked as a repayment: listed (ADDED), in rupees, above 0 (spec D5). */
+    private fun isListedRupeeCredit(expense: Expense): Boolean =
+        expense.direction == Direction.CREDIT && expense.currency == Expense.INR && expense.status == ExpenseStatus.ADDED &&
+            expense.amountMinor > 0
 
     /** The bill a Card bill payment pays, or that it pays none; null for any other payment. */
     private fun cardBillOf(expense: Expense, bill: CardBillDetail?): PaysCardBill? {
@@ -293,9 +332,13 @@ class ExpenseDetailViewModel(
             ExpenseDetailEvent.NotLent -> local.update { it.copy(confirmingNotLent = true) }
             ExpenseDetailEvent.DismissNotLent -> local.update { it.copy(confirmingNotLent = false) }
             ExpenseDetailEvent.ConfirmNotLent -> notLent()
+            ExpenseDetailEvent.NotRepayment -> local.update { it.copy(confirmingNotRepayment = true) }
+            ExpenseDetailEvent.DismissNotRepayment -> local.update { it.copy(confirmingNotRepayment = false) }
+            ExpenseDetailEvent.ConfirmNotRepayment -> notRepayment()
             ExpenseDetailEvent.ChangeCategory, ExpenseDetailEvent.Split, ExpenseDetailEvent.OpenSplitRule,
             ExpenseDetailEvent.Review, ExpenseDetailEvent.Back, is ExpenseDetailEvent.OpenCardBill,
-            ExpenseDetailEvent.Lend, is ExpenseDetailEvent.OpenLoan,
+            ExpenseDetailEvent.Lend, is ExpenseDetailEvent.OpenLoan, ExpenseDetailEvent.MarkRepaid,
+            is ExpenseDetailEvent.OpenPerson,
             -> Unit
         }
     }
@@ -503,6 +546,13 @@ class ExpenseDetailViewModel(
         local.update { it.copy(confirmingNotLent = false) }
         if (loanId == null || loans == null) return
         viewModelScope.launch { loans.deleteLoan(loanId) }
+    }
+
+    /** "Not a repayment" in the question (B 43): every repayment made from this money in goes; the loans follow. */
+    private fun notRepayment() {
+        local.update { it.copy(confirmingNotRepayment = false) }
+        val lending = loans ?: return
+        viewModelScope.launch { lending.unmarkCredit(expenseId) }
     }
 
     private fun countAgain() {

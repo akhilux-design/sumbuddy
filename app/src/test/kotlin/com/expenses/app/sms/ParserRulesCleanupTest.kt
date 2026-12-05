@@ -15,6 +15,7 @@ import com.expenses.app.data.repository.RoomTransactionRunner
 import com.expenses.app.data.repository.TestDatabase
 import com.expenses.app.data.repository.nov
 import com.expenses.app.data.settings.SettingsRepository
+import com.expenses.app.lend.PersonChoice
 import com.expenses.parser.Direction
 import com.expenses.parser.ParseResult
 import com.expenses.parser.SkipReason
@@ -23,6 +24,7 @@ import com.expenses.parser.SmsParser
 import java.io.File
 import java.nio.file.Files
 import java.time.Instant
+import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
@@ -291,6 +293,18 @@ class ParserRulesCleanupTest {
 
         assertEquals(ruleLater, test.expenses.get(ruleLater.id))
         assertEquals(changedThenRule, test.expenses.get(changedThenRule.id))
+    }
+
+    @Test fun neverRemovesMoneyInThatIsARepayment() = runTest {
+        // Money in the person marked as a friend paying back a loan (spec b11) is kept even when it reads as points.
+        val loan = test.loans.addLoan(PersonChoice.Typed("Rahul"), 20_000, LocalDate.of(2026, 11, 12), null)!!
+        val repayment = storeAsRead(1, STORE, LOYALTY, nov(16, 12), Direction.CREDIT, 20_000)
+        test.loans.repayFromCredit(repayment.id, loan)
+
+        assertEquals(0, cleanup(settings()).runIfNeeded())
+
+        assertEquals(repayment, test.expenses.get(repayment.id))
+        assertEquals(1, test.db.lendDao().repaymentsOfCredit(repayment.id).size)
     }
 
     @Test fun runsOncePerRulesVersion() = runTest {

@@ -22,7 +22,8 @@ import org.robolectric.RobolectricTestRunner
 
 /**
  * A payment marked as lent as a row (design/spec/v0.4.0 A 16): the cash icon, its whole amount, "Lent to Priya · UPI"
- * and "Not spending" under the amount, whatever its category or split label.
+ * and "Not spending" under the amount, whatever its category or split label. Money in that paid a loan back: "Rahul paid
+ * you back · UPI", "+₹2,000", "Not spending".
  */
 @RunWith(RobolectricTestRunner::class)
 class ActivityRowsTest {
@@ -66,6 +67,34 @@ class ActivityRowsTest {
         compose.onNodeWithText("Lent to Priya · UPI", useUnmergedTree = true).assertExists()
         compose.onNodeWithText("Not spending", useUnmergedTree = true).assertExists()
         compose.onNodeWithText("₹2,500", useUnmergedTree = true).assertExists()
+    }
+
+    private val moneyIn = ExpenseWithAccount(
+        expense = Expense(
+            id = 8, amountMinor = 200_000, direction = Direction.CREDIT, counterparty = "Rahul Menon", category = Category.OTHER,
+            occurredAt = nov(16, 9, 12), source = ExpenseSource.SMS, status = ExpenseStatus.ADDED, paidWith = PaidWith.UPI,
+            myShareMinor = 200_000,
+        ),
+        account = null,
+    )
+
+    private val paidBack = LendLabel.PaidBack(personId = 2, name = "Rahul Menon", shortName = "Rahul", loanIds = listOf(5), amountMinor = 200_000)
+
+    @Test fun moneyInThatPaidALoanBackIsAPaidBackRowWithTheCashIcon() {
+        val item = moneyIn.toActivityItem(lendLabels = mapOf(8L to paidBack))
+        assertEquals(ActivityItemDetail.PaidBack("Rahul", PaidWithLabel.Method(PaidWith.UPI)), item.detail)
+        assertEquals(AppIcon.Cash, item.icon)
+        assertEquals(200_000L, item.amountPaise)
+        // Plain money in stays as it was.
+        assertEquals(ActivityItemDetail.MoneyIn(PaidWithLabel.Method(PaidWith.UPI)), moneyIn.toActivityItem().detail)
+    }
+
+    @Test fun thePaidBackRowSaysWhoPaidAndNotSpending() {
+        val item = moneyIn.toActivityItem(lendLabels = mapOf(8L to paidBack))
+        compose.setContent { AppTheme(dark = false) { ActivityItemRow(item = item, onClick = {}) } }
+        compose.onNodeWithText("Rahul paid you back · UPI", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("+₹2,000", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("Not spending", useUnmergedTree = true).assertExists()
     }
 
     @Test fun withoutItsLoanTheRowSaysLentToAFriend() {

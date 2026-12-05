@@ -109,7 +109,7 @@ private val ModalRoutes: Set<KClass<*>> =
     )
 
 private val ResultRoutes: Set<KClass<*>> =
-    setOf(ExpenseAdded::class, SplitAdded::class, BalanceCleared::class, GroupImported::class, LoanAdded::class)
+    setOf(ExpenseAdded::class, SplitAdded::class, BalanceCleared::class, GroupImported::class, LoanAdded::class, LoanRepaid::class)
 
 /** Screens drawn inside [SignInGate]: signed out, they draw nothing and open Sign in once resumed. */
 private val GateRoutes: Set<KClass<*>> =

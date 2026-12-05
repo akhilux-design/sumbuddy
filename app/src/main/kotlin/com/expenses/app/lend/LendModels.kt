@@ -259,6 +259,36 @@ data class LoanDetail(
     val loan: Loan get() = view.loan
 }
 
+/**
+ * One loan money in paid back, and how much of the money went to it (B 39, B 40, B 42, B 44).
+ *
+ * @param view the loan as it stands now, this part included.
+ * @param amountMinor the part of the money in that went to it, in paise.
+ */
+data class CreditPart(val view: LoanView, val amountMinor: Long)
+
+/**
+ * What money in paid back (spec b5): the friend, each loan it went to in the order the money was placed (the chosen loan
+ * first, then the others oldest first), and what the friend still owes now.
+ *
+ * @param person who paid.
+ * @param shortName their short name.
+ * @param parts the loans, in the order the money was placed; never empty.
+ * @param personOutMinor everything the friend still owes after it.
+ */
+data class CreditRepayment(
+    val person: LendPerson,
+    val shortName: String,
+    val parts: List<CreditPart>,
+    val personOutMinor: Long,
+) {
+    /** What went to loans in all. */
+    val placedMinor: Long get() = parts.sumOf { it.amountMinor }
+
+    /** True when every loan this money went to is repaid now. */
+    val allRepaid: Boolean get() = parts.all { it.view.status == LoanStatus.REPAID }
+}
+
 /** What a payment row in Activity, Home's Latest, Month view or Expense detail says about lending (A 14, A 16, B 42). */
 sealed interface LendLabel {
     /** The person's short name. */

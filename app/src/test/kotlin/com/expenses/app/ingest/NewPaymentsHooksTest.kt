@@ -32,6 +32,21 @@ class NewPaymentsHooksTest {
         assertEquals(setOf(1L, 2L, 3L), handled)
     }
 
+    @Test fun theLendingQuestionComesLastAndSeesOnlyMoneyInNobodyTook() = runTest {
+        // AppContainer's order: the settlement matcher, the auto splitter, then the lending question (spec b7).
+        val seen = ArrayList<IngestResult>()
+        val matcher = NewPaymentsHook { setOf(1L) }
+        val splitter = NewPaymentsHook { setOf(2L) }
+        val lending = NewPaymentsHook { r -> seen += r; emptySet() }
+
+        val handled = runNewPaymentsHooks(listOf(matcher, splitter, lending), result)
+
+        assertEquals(emptyList<Long>(), seen.single().detected.map { it.id })
+        assertEquals(listOf(3L), seen.single().credits.map { it.id })
+        // It claims nothing: the money in is only asked about.
+        assertEquals(setOf(1L, 2L), handled)
+    }
+
     @Test fun aFailingHookIsSkippedAndTheNextSeesEverything() = runTest {
         val seen = ArrayList<IngestResult>()
         val failing = NewPaymentsHook { error("boom") }

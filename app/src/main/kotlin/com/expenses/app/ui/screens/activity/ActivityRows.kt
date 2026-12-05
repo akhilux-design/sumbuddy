@@ -51,7 +51,8 @@ internal val SectionExtraGap = Space.s12 - Space.s8
  * @param splitLabels `GroupsRepository.observeSplitLabels()`, so every list that shows rows (Activity, Home, Month
  * view) shows a split the same way. Empty when the person is signed out or splits nothing.
  * @param lendLabels `LendRepository.observePaymentLabels()`: a payment marked as lent ([ExpenseStatus.LENT]) comes
- * first of all cases, as [ActivityItemDetail.Lent] naming its friend (design/spec/v0.4.0 A 16).
+ * first of all cases, as [ActivityItemDetail.Lent] naming its friend (design/spec/v0.4.0 A 16); money in that paid a
+ * loan back is [ActivityItemDetail.PaidBack] ("Rahul paid you back · UPI", the cash icon).
  */
 internal fun ExpenseWithAccount.toActivityItem(
     splitLabels: Map<String, SplitLabel> = emptyMap(),
@@ -70,7 +71,9 @@ internal fun ExpenseWithAccount.toActivityItem(
             detail = ActivityItemDetail.Lent(friend, paidWith),
         )
     }
+    val paidBack = (lendLabels[expense.id] as? LendLabel.PaidBack)?.takeIf { expense.direction == Direction.CREDIT }
     val detail = when {
+        paidBack != null -> ActivityItemDetail.PaidBack(paidBack.shortName, paidWith)
         expense.direction == Direction.CREDIT -> ActivityItemDetail.MoneyIn(paidWith)
         expense.status == ExpenseStatus.IGNORED -> ActivityItemDetail.Ignored(expense.category, paidWith)
         !expense.category.countsAsSpending -> ActivityItemDetail.CardBill(expense.category, paidWith)
@@ -81,7 +84,7 @@ internal fun ExpenseWithAccount.toActivityItem(
     return ActivityItem(
         id = ActivityItemId.Expense(expense.id),
         title = expense.payee,
-        icon = categoryIcon(expense.category, customCategory),
+        icon = if (paidBack != null) AppIcon.Cash else categoryIcon(expense.category, customCategory),
         amountPaise = if (expense.direction == Direction.CREDIT) expense.amountMinor else expense.myShareMinor,
         detail = detail,
         categoryName = customCategory?.name,
@@ -160,7 +163,7 @@ internal fun ActivityItemRow(item: ActivityItem, onClick: () -> Unit, modifier: 
     ExpenseRow(
         title = item.title ?: stringResource(detail.untitled()),
         subtitle = if (item.title == null && detail is ActivityItemDetail.MoneyIn) detail.paidWith.text() else text.subtitle,
-        amount = if (detail is ActivityItemDetail.MoneyIn) {
+        amount = if (detail is ActivityItemDetail.MoneyIn || detail is ActivityItemDetail.PaidBack) {
             stringResource(R.string.activity_row_money_in_amount, amount)
         } else {
             amount
@@ -228,6 +231,12 @@ private fun ActivityItemDetail.rowText(ownCategory: String?): ActivityRowText = 
         kind = ExpenseRowKind.Personal,
     )
 
+    is ActivityItemDetail.PaidBack -> ActivityRowText(
+        subtitle = stringResource(R.string.lend_row_paid_back, friend, paidWith.text()),
+        meta = stringResource(R.string.activity_row_not_spending),
+        kind = ExpenseRowKind.Personal,
+    )
+
     is ActivityItemDetail.Lent -> ActivityRowText(
         subtitle = if (friend != null) {
             stringResource(R.string.lend_row_lent_to, friend, paidWith.text())
@@ -248,7 +257,7 @@ private fun ActivityItemDetail.rowText(ownCategory: String?): ActivityRowText = 
 /** The title of a row whose payment names nobody. */
 @StringRes
 private fun ActivityItemDetail.untitled(): Int =
-    if (this is ActivityItemDetail.MoneyIn) R.string.activity_row_money_in else R.string.activity_row_untitled
+    if (this is ActivityItemDetail.MoneyIn || this is ActivityItemDetail.PaidBack) R.string.activity_row_money_in else R.string.activity_row_untitled
 
 /** How a payment was made, as words: "UPI" or "HDFC Bank ••4521". */
 @Composable

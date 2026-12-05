@@ -1,0 +1,75 @@
+<!-- Generated from design/icons/svg/half_3d.svg by design/tools/svg2vd. Do not edit: change the SVG and re-run. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="32dp"
+    android:height="32dp"
+    android:viewportWidth="32"
+    android:viewportHeight="32">
+  <path
+      android:pathData="M16.5,30.35C23.818,30.35 29.75,24.418 29.75,17.1C29.75,9.782 23.818,3.85 16.5,3.85C9.182,3.85 3.25,9.782 3.25,17.1C3.25,24.418 9.182,30.35 16.5,30.35Z">
+    <aapt:attr name="android:fillColor">
+      <gradient
+          android:startX="3.25"
+          android:startY="3.85"
+          android:endX="3.25"
+          android:endY="30.35"
+          android:type="linear">
+        <item android:offset="0" android:color="#FF2B7BD0"/>
+        <item android:offset="1" android:color="#FF1D58A6"/>
+      </gradient>
+    </aapt:attr>
+  </path>
+  <path
+      android:pathData="M16,29.25C23.318,29.25 29.25,23.318 29.25,16C29.25,8.682 23.318,2.75 16,2.75C8.682,2.75 2.75,8.682 2.75,16C2.75,23.318 8.682,29.25 16,29.25Z">
+    <aapt:attr name="android:fillColor">
+      <gradient
+          android:centerX="12.025"
+          android:centerY="10.7"
+          android:gradientRadius="21.2"
+          android:type="radial">
+        <item android:offset="0" android:color="#FF86CBFB"/>
+        <item android:offset="0.55" android:color="#FF429EE8"/>
+        <item android:offset="1" android:color="#FF2B7BD0"/>
+      </gradient>
+    </aapt:attr>
+  </path>
+  <!-- Elliptical radial gradient: drawn as a circle inside a squashed group, path data pre-transformed to match. -->
+  <group
+      android:pivotX="11.25"
+      android:pivotY="9.5"
+      android:scaleY="0.7">
+    <path
+        android:pathData="M11.25,14.5C14.0114,14.5 16.25,12.2614 16.25,9.5C16.25,6.7386 14.0114,4.5 11.25,4.5C8.4886,4.5 6.25,6.7386 6.25,9.5C6.25,12.2614 8.4886,14.5 11.25,14.5Z"
+        android:strokeAlpha="0.8"
+        android:fillAlpha="0.8">
+      <aapt:attr name="android:fillColor">
+        <gradient
+            android:centerX="11.25"
+            android:centerY="9.5"
+            android:gradientRadius="5"
+            android:type="radial">
+          <item android:offset="0" android:color="#B2FFFFFF"/>
+          <item android:offset="1" android:color="#00FFFFFF"/>
+        </gradient>
+      </aapt:attr>
+    </path>
+  </group>
+  <path
+      android:pathData="M16.4,25.1C21.094,25.1 24.9,21.294 24.9,16.6C24.9,11.906 21.094,8.1 16.4,8.1C11.706,8.1 7.9,11.906 7.9,16.6C7.9,21.294 11.706,25.1 16.4,25.1ZM16.4,22.6C19.714,22.6 22.4,19.914 22.4,16.6C22.4,13.286 19.714,10.6 16.4,10.6C13.086,10.6 10.4,13.286 10.4,16.6C10.4,19.914 13.086,22.6 16.4,22.6Z"
+      android:strokeAlpha="0.45"
+      android:fillColor="#1D58A6"
+      android:fillType="evenOdd"
+      android:fillAlpha="0.45"/>
+  <path
+      android:pathData="M16.4,12.35C18.747,12.35 20.65,14.253 20.65,16.6C20.65,18.947 18.747,20.85 16.4,20.85V12.35Z"
+      android:strokeAlpha="0.45"
+      android:fillColor="#1D58A6"
+      android:fillAlpha="0.45"/>
+  <path
+      android:pathData="M16,24.5C20.694,24.5 24.5,20.694 24.5,16C24.5,11.306 20.694,7.5 16,7.5C11.306,7.5 7.5,11.306 7.5,16C7.5,20.694 11.306,24.5 16,24.5ZM16,22C19.314,22 22,19.314 22,16C22,12.686 19.314,10 16,10C12.686,10 10,12.686 10,16C10,19.314 12.686,22 16,22Z"
+      android:fillColor="#ffffff"
+      android:fillType="evenOdd"/>
+  <path
+      android:pathData="M16,11.75C18.347,11.75 20.25,13.653 20.25,16C20.25,18.347 18.347,20.25 16,20.25V11.75Z"
+      android:fillColor="#ffffff"/>
+</vector>

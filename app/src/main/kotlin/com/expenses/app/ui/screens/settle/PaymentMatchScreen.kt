@@ -93,33 +93,7 @@ private fun PaymentMatchContent(state: PaymentMatchUiState.Shown, title: String,
             )
         },
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .semantics(mergeDescendants = true) {}
-                .padding(vertical = Space.s8),
-            verticalArrangement = Arrangement.spacedBy(Space.s8),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Tag(label = stringResource(R.string.settle_match_tag), tone = TagTone.Blue)
-            AppText(
-                text = stringResource(R.string.settle_match_amount, formatRupees(state.amountMinor)),
-                style = AppTheme.type.amountXL,
-                color = AppTheme.colors.statusPositive,
-                maxLines = 1,
-            )
-            // Never cut off: a long caption wraps, an account known only by its UPI ID breaks only after its "@", and
-            // "· 12 min ago" stays whole. Screen readers read it without the line break marks.
-            val source = sourceText(state, shownName = state.accountName)
-            val shownSource = sourceText(state, shownName = state.accountName?.let(::upiIdLineBreaks))
-            AppText(
-                text = shownSource,
-                style = AppTheme.type.caption,
-                modifier = if (shownSource != source) Modifier.readAs(source) else Modifier,
-                color = AppTheme.colors.textSecondary,
-                textAlign = TextAlign.Center,
-            )
-        }
+        MoneyReceivedHeader(state.amountMinor, state.accountName, state.accountLast4, state.minutesAgo)
         AppText(
             text = stringResource(R.string.settle_match_question, state.friendName),
             style = AppTheme.type.headingL,
@@ -146,26 +120,68 @@ private fun PaymentMatchContent(state: PaymentMatchUiState.Shown, title: String,
 }
 
 /**
+ * The money in at the top of Money received (design 03-getting-paid-back/02; design/spec/v0.4.0 B 31 to B 38): the Blue
+ * Tag "From SMS", "+₹1,200" in `color/status/positive` and "HDFC Bank ••4521 · just now". Read as one by screen readers.
+ *
+ * @param amountMinor what arrived, in paise.
+ * @param accountName the account it arrived in (its name, else its bank), or null.
+ * @param accountLast4 the account's last digits, or null.
+ * @param minutesAgo how long ago it arrived, in whole minutes.
+ * @param day for money in older than a day, the day it arrived ("12 Nov"), said in place of "N hours ago"; else null.
+ */
+@Composable
+internal fun MoneyReceivedHeader(amountMinor: Long, accountName: String?, accountLast4: String?, minutesAgo: Long, day: String? = null) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .semantics(mergeDescendants = true) {}
+            .padding(vertical = Space.s8),
+        verticalArrangement = Arrangement.spacedBy(Space.s8),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Tag(label = stringResource(R.string.settle_match_tag), tone = TagTone.Blue)
+        AppText(
+            text = stringResource(R.string.settle_match_amount, formatRupees(amountMinor)),
+            style = AppTheme.type.amountXL,
+            color = AppTheme.colors.statusPositive,
+            maxLines = 1,
+        )
+        // Never cut off: a long caption wraps, an account known only by its UPI ID breaks only after its "@", and
+        // "· 12 min ago" stays whole. Screen readers read it without the line break marks.
+        val source = sourceText(minutesAgo, day, accountLast4, shownName = accountName)
+        val shownSource = sourceText(minutesAgo, day, accountLast4, shownName = accountName?.let(::upiIdLineBreaks))
+        AppText(
+            text = shownSource,
+            style = AppTheme.type.caption,
+            modifier = if (shownSource != source) Modifier.readAs(source) else Modifier,
+            color = AppTheme.colors.textSecondary,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+/**
  * "HDFC Bank ••4521 · just now"; only the time when the account is not known. The time never breaks inside ("12 min
  * ago" has no-break spaces, as has "· " before it in settle_match_source), so a long caption moves it whole to the
  * next line.
  *
- * @param shownName the account's name as it is shown: [PaymentMatchUiState.Shown.accountName], with a UPI ID's line
- * break marks ([upiIdLineBreaks]) for the text drawn, without them for screen readers.
+ * @param day said in place of the time when given ("12 Nov").
+ * @param shownName the account's name as it is shown, with a UPI ID's line break marks ([upiIdLineBreaks]) for the
+ * text drawn, without them for screen readers.
  */
 @Composable
-private fun sourceText(state: PaymentMatchUiState.Shown, shownName: String?): String {
-    val minutes = state.minutesAgo
+private fun sourceText(minutesAgo: Long, day: String?, accountLast4: String?, shownName: String?): String {
     val time = when {
-        minutes < JUST_NOW_MINUTES -> stringResource(R.string.settle_match_just_now)
-        minutes < MINUTES_PER_HOUR -> pluralStringResource(R.plurals.settle_match_minutes_ago, minutes.toInt(), minutes.toInt())
+        day != null -> day
+        minutesAgo < JUST_NOW_MINUTES -> stringResource(R.string.settle_match_just_now)
+        minutesAgo < MINUTES_PER_HOUR -> pluralStringResource(R.plurals.settle_match_minutes_ago, minutesAgo.toInt(), minutesAgo.toInt())
         else -> {
-            val hours = (minutes / MINUTES_PER_HOUR).toInt()
+            val hours = (minutesAgo / MINUTES_PER_HOUR).toInt()
             pluralStringResource(R.plurals.settle_match_hours_ago, hours, hours)
         }
     }.replace(' ', NO_BREAK_SPACE)
     val account = when {
-        shownName != null && state.accountLast4 != null -> stringResource(R.string.settle_match_account, shownName, state.accountLast4)
+        shownName != null && accountLast4 != null -> stringResource(R.string.settle_match_account, shownName, accountLast4)
         else -> shownName
     }
     return if (account != null) stringResource(R.string.settle_match_source, account, time) else time
