@@ -1680,7 +1680,8 @@ server/web/
     .well-known/assetlinks.json   # Android App Links (package + SHA-256 cert placeholder)
   build.mjs                       # copies public/ to dist/; writes dist/tokens.css from design/spec/tokens.json and
                                   # typography.json (light on :root, dark under prefers-color-scheme), copies the 3D
-                                  # icons it uses from design/icons/svg, writes dist/config.js from env API_BASE,
+                                  # icons it uses from design/icons/svg and the favicon (favicon-32.png, the logo
+                                  # mark) from design/brand, writes dist/config.js from env API_BASE,
                                   # APP_DOWNLOAD_URL, PLAY_STORE_URL, APP_NAME (default: app_name in the app's
                                   # strings.xml) and fills
                                   # assetlinks.json from ANDROID_PACKAGE and ANDROID_CERT_SHA256. `--production`

@@ -15,7 +15,7 @@ npm run seed:local     # makes groups and share links on the local Worker, check
 Open pages at `http://localhost:8788/...` (not 127.0.0.1): the Worker allows that origin in development.
 
 - `public/` is the site. `build.mjs` copies it to `dist/`, writes `tokens.css` from `design/spec`, copies the 3D icons
-  from `design/icons/svg` and writes `config.js`.
+  from `design/icons/svg` and the favicon (the logo mark) from `design/brand`, and writes `config.js`.
 - Build settings (environment): `API_BASE`, `APP_DOWNLOAD_URL`, `PLAY_STORE_URL`, `APP_NAME`, `ANDROID_PACKAGE`, `ANDROID_CERT_SHA256`,
   and `PAGES_PROJECT` for a deploy. `APP_NAME` defaults to `app_name` in `app/src/main/res/values/strings.xml`, the
   one place the app's name lives.

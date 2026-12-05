@@ -63,8 +63,21 @@ a { color: inherit; }
 /* Nav */
 .nav { border-bottom: 1px solid var(--color-border-subtle); padding-block: var(--space-16); }
 .nav .wrap { display: flex; align-items: center; justify-content: space-between; gap: var(--space-16); }
-.brandmark { display: flex; align-items: center; gap: var(--space-12); text-decoration: none; min-height: 48px; }
-.brandmark img { width: 40px; height: 40px; border-radius: var(--radius-md); }
+/* Brand: the logo's Horizontal lockup (Figma Design System, Logo/Lockup, Style=Horizontal: 488 x 105, the mark 108.87
+   wide, the wordmark at x 130 in Bricolage Grotesque ExtraBold 72, line height 100%, -1%, centred on the pocket),
+   scaled as the Website page draws it: 0.38 in the phone nav, 0.42 in the desktop nav, 32 high (0.3048) in the
+   footer. The mark's colours follow the theme (logo-mark-dark.svg, logo-mark-light.svg). */
+.brandmark {
+  --lockup: 0.38;
+  display: flex; align-items: flex-end; gap: calc(var(--lockup) * 21.13px);
+  min-height: 48px; padding-block: calc((48px - var(--lockup) * 105px) / 2); text-decoration: none;
+}
+.brandmark img { width: calc(var(--lockup) * 108.87px); height: auto; }
+.brandmark-word {
+  font-family: "Bricolage Grotesque", system-ui, sans-serif; font-weight: 800;
+  font-size: calc(var(--lockup) * 72px); line-height: 1; letter-spacing: -0.01em; white-space: nowrap;
+}
+@media (min-width: 900px) { .nav .brandmark { --lockup: 0.42; } }
 .nav-links { display: flex; align-items: center; gap: var(--space-8); }
 .nav-links .is-wide { display: none; }
 @media (min-width: 900px) { .nav-links .is-wide { display: inline-block; } }
@@ -196,8 +209,7 @@ a { color: inherit; }
 .footer { background: var(--color-bg-surface); border-top: 1px solid var(--color-border-subtle); padding-block: var(--space-32); }
 .footer .wrap { display: flex; flex-direction: column; gap: var(--space-24); }
 .footer-about { display: flex; flex-direction: column; gap: var(--space-8); }
-.footer-about .brandmark { min-height: 32px; padding-block: var(--space-8); margin-block: calc(-1 * var(--space-8)); align-self: flex-start; }
-.footer-about .brandmark img { width: 32px; height: 32px; border-radius: var(--radius-sm); }
+.footer-about .brandmark { --lockup: 0.3048; min-height: 32px; padding-block: var(--space-8); margin-block: calc(-1 * var(--space-8)); align-self: flex-start; }
 .footer-links { display: flex; flex-direction: column; }
 .footer-links a, .credit a { color: var(--color-text-brand); text-decoration: underline; text-underline-offset: 3px; }
 .footer-links a { display: flex; align-items: center; min-height: 48px; }

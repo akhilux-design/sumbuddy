@@ -40,7 +40,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 /**
- * Every notification the app builds has the design's look (02-everyday/04, 53, 54, 146): the "₹" of the App badge as
+ * Every notification the app builds has the design's look (02-everyday/04, 53, 54, 146): the one-colour logo mark as
  * its one small icon, and the brand colour, `color/brand/primary`, as its colour; none is colourised.
  */
 @RunWith(RobolectricTestRunner::class)

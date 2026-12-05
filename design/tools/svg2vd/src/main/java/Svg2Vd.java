@@ -43,9 +43,20 @@ import org.w3c.dom.NodeList;
  *   <li>Checks: size and viewport, number of paths, gradients and opacities, well-formed XML.
  * </ol>
  *
+ * <p>With {@code --brand <brandDir> <outDir>} it converts the logo files of {@code design/brand} instead (see
+ * {@link #BRAND}): the launcher icon's monochrome layer (108 x 108) and the notifications' small icon (24 x 24),
+ * both one colour and written in opaque white, as Android tints them. The launcher icon's clay foreground is a
+ * picture, not a vector (design/brand/README.md).
+ *
  * <p>Exits with status 1 if the converter reports anything or a check fails.
  */
 public final class Svg2Vd {
+    /** design/brand file, drawable written, size in dp, and whether it is one colour (written white). */
+    private static final String[][] BRAND = {
+        {"app-icon-monochrome.svg", "ic_launcher_monochrome.xml", "108", "one"},
+        {"notification.svg", "ic_notification.xml", "24", "one"},
+    };
+
     private static final String WHITE = "#FFFFFFFF";
     private static final String TRANSPARENT = "#00000000";
 
@@ -67,11 +78,79 @@ public final class Svg2Vd {
     private final Set<String> filesWithWrappedGradients = new TreeSet<>();
 
     public static void main(String[] args) throws Exception {
+        if (args.length == 3 && args[0].equals("--brand")) {
+            System.exit(new Svg2Vd().runBrand(Paths.get(args[1]), Paths.get(args[2])));
+        }
         if (args.length != 2) {
-            System.err.println("usage: Svg2Vd <svgDir> <outDir>");
+            System.err.println("usage: Svg2Vd <svgDir> <outDir>   or   Svg2Vd --brand <brandDir> <outDir>");
             System.exit(2);
         }
         System.exit(new Svg2Vd().run(Paths.get(args[0]), Paths.get(args[1])));
+    }
+
+    /** Converts the logo files listed in {@link #BRAND}. */
+    private int runBrand(Path brandDir, Path outDir) throws Exception {
+        Files.createDirectories(outDir);
+        for (String[] b : BRAND) {
+            Path svg = brandDir.resolve(b[0]);
+            String base = b[0].replaceFirst("\\.svg$", "");
+            try {
+                ByteArrayOutputStream buf = new ByteArrayOutputStream();
+                String messages = Svg2Vector.parseSvgToXml(svg, buf);
+                if (messages != null && !messages.trim().isEmpty()) {
+                    problems.add(b[0] + ": converter reported: " + messages.trim().replace("\n", " | "));
+                }
+                String xml = buf.toString(StandardCharsets.UTF_8).replace("\r\n", "\n");
+                if (!xml.startsWith("<vector")) throw new IllegalStateException("converter produced no <vector>");
+                boolean oneColour = b[3].equals("one");
+                if (oneColour) xml = whiten(xml, base);
+                xml = "<!-- Generated from design/brand/" + b[0] + " by design/tools/svg2vd (-Pbrand). Do not edit: change the SVG and re-run. -->\n" + xml;
+                Document svgDoc = parseXml(Files.readAllBytes(svg));
+                checkBrand(xml, b[1], b[2], oneColour, elements(svgDoc, "path").size() + elements(svgDoc, "circle").size());
+                Files.write(outDir.resolve(b[1]), xml.getBytes(StandardCharsets.UTF_8));
+            } catch (Exception e) {
+                problems.add(b[0] + ": " + e);
+            }
+        }
+        System.out.println("Converted " + BRAND.length + " logo files from " + brandDir + " into " + outDir);
+        if (problems.isEmpty()) {
+            System.out.println("No converter messages, all checks passed.");
+            return 0;
+        }
+        System.out.println(problems.size() + " PROBLEM(S):");
+        problems.forEach(p -> System.out.println("  " + p));
+        return 1;
+    }
+
+    private void checkBrand(String xml, String name, String size, boolean oneColour, int svgShapes) {
+        Document doc;
+        try {
+            doc = parseXml(xml.getBytes(StandardCharsets.UTF_8));
+        } catch (Exception e) {
+            problems.add(name + ": not well-formed XML: " + e.getMessage());
+            return;
+        }
+        Element root = doc.getDocumentElement();
+        String[][] expected = {
+            {"android:width", size + "dp"}, {"android:height", size + "dp"},
+            {"android:viewportWidth", size}, {"android:viewportHeight", size}
+        };
+        for (String[] e : expected) {
+            if (!e[1].equals(root.getAttribute(e[0]))) {
+                problems.add(name + ": " + e[0] + " is \"" + root.getAttribute(e[0]) + "\", expected \"" + e[1] + "\"");
+            }
+        }
+        List<Element> paths = elements(doc, "path");
+        if (paths.size() != svgShapes) problems.add(name + ": " + paths.size() + " paths, the SVG has " + svgShapes + " shapes");
+        if (!elements(doc, "gradient").isEmpty()) problems.add(name + ": the logo files have no gradients");
+        for (Element p : paths) {
+            if (p.hasAttribute("android:strokeColor") || p.hasAttribute("android:strokeWidth")) {
+                problems.add(name + ": a stroke survived; outline strokes in Figma before exporting");
+            }
+            if (oneColour && !WHITE.equals(p.getAttribute("android:fillColor"))) {
+                problems.add(name + ": fillColor is " + p.getAttribute("android:fillColor") + ", expected " + WHITE);
+            }
+        }
     }
 
     private int run(Path svgDir, Path outDir) throws Exception {
