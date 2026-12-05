@@ -16,6 +16,7 @@ import com.expenses.app.data.model.ExpenseWithAccount
 import com.expenses.app.data.model.OwnPayment
 import com.expenses.app.data.model.PaidWith
 import com.expenses.app.data.model.payee
+import com.expenses.app.lend.LendMath
 import com.expenses.parser.Direction
 import com.expenses.parser.Duplicates
 import java.time.Clock
@@ -47,7 +48,14 @@ import kotlinx.coroutines.flow.map
  * is shared of it, tells [personalChanges] inside its own transaction ([PersonalChangeListener.onChanged]), and
  * [delete] and [deleteSmsBefore] tell it before rows go ([PersonalChangeListener.onDeleting]).
  *
+ * Lent to a friend (0.4.0): a payment marked as lent has the status [ExpenseStatus.LENT]. Every total and list above
+ * asks for ADDED (or DETECTED, or IGNORED), so a lent payment is in none of them and never counts; the lists that show
+ * it read [observeLentMonth] and [observeLatestLent]. [markLent] and [unmarkLent] are called by
+ * [com.expenses.app.lend.LendRepository] inside its transaction.
+ *
  * @param personalChanges the listener, read on each write (the app's is made after this repository).
+ * @param afterDeleting runs inside the transaction of [delete] and [deleteSmsBefore], after the rows are gone: the app
+ * clears the ids loans and repayments keep of them ([com.expenses.app.lend.LendDao.clearMissingPayments]).
  */
 class ExpenseRepository(
     private val expenses: ExpenseDao,
@@ -55,6 +63,7 @@ class ExpenseRepository(
     private val transactions: TransactionRunner,
     private val clock: Clock,
     private val personalChanges: () -> PersonalChangeListener = { PersonalChangeListener.None },
+    private val afterDeleting: suspend () -> Unit = {},
 ) {
     /** What the person spent in [month], in paise (see the month rule above). */
     fun observeMonthTotal(month: YearMonth): Flow<Long> {
@@ -343,10 +352,14 @@ class ExpenseRepository(
         changed(listOf(expense.id))
     }
 
-    /** Deletes an expense. A Family payment shared in the family month leaves it (docs/family.md 7.3). */
+    /**
+     * Deletes an expense. A Family payment shared in the family month leaves it (docs/family.md 7.3). A loan made from
+     * it stays without its payment, and so does a repayment made from it (spec b11).
+     */
     suspend fun delete(id: Long) = transactions.run {
         expenses.get(id)?.let { personalChanges().onDeleting(listOf(it)) }
         expenses.delete(id)
+        afterDeleting()
     }
 
     /**
@@ -418,13 +431,63 @@ class ExpenseRepository(
 
     /**
      * Deletes the payments read from SMS that arrived before [before], whatever the person decided about them. Those
-     * shared in the family month leave it (docs/family.md 7.3).
+     * shared in the family month leave it (docs/family.md 7.3). Loans and repayments made from them stay, without
+     * their payment (spec b11).
      */
     suspend fun deleteSmsBefore(before: Instant) = transactions.run {
         val shared = expenses.familyIdsOfSmsBefore(before).mapNotNull { expenses.get(it) }
         if (shared.isNotEmpty()) personalChanges().onDeleting(shared)
         expenses.deleteSmsBefore(before)
+        afterDeleting()
     }
+
+    /**
+     * Marks payment [id] as lent (spec b3), inside the caller's transaction or its own: when [LendMath.canLend] allows
+     * it, its status becomes LENT and nothing else of it changes (category, scope, note, payee and SMS text stay). A
+     * Family payment shared in the family month leaves it.
+     *
+     * @return the status it had before, for "Not lent"; null when it cannot be lent (gone, split, a card bill
+     * payment, money in, already lent, another currency), and then nothing is written.
+     */
+    suspend fun markLent(id: Long): ExpenseStatus? = transactions.run {
+        val row = expenses.get(id)
+        if (row == null || !LendMath.canLend(row)) {
+            null
+        } else {
+            expenses.setStatus(id, ExpenseStatus.LENT)
+            changed(listOf(id))
+            row.status
+        }
+    }
+
+    /**
+     * "Not lent" (spec b4): payment [id] goes back to [prior] (DETECTED, ADDED or IGNORED), only while it is still
+     * LENT. An added Family payment is shared in the family month again.
+     *
+     * @return true when it was put back.
+     */
+    suspend fun unmarkLent(id: Long, prior: ExpenseStatus): Boolean = transactions.run {
+        val back = if (prior == ExpenseStatus.LENT) ExpenseStatus.DETECTED else prior
+        if (expenses.get(id)?.status != ExpenseStatus.LENT) {
+            false
+        } else {
+            expenses.setStatus(id, back)
+            changed(listOf(id))
+            true
+        }
+    }
+
+    /**
+     * The payments of [month] marked as lent, newest first, with their accounts: Month view's day lists and its
+     * "Lent" line (A 18). Never counted in any total.
+     */
+    fun observeLentMonth(month: YearMonth): Flow<List<ExpenseWithAccount>> {
+        val (from, to) = bounds(month)
+        return expenses.observeLent(from, to)
+    }
+
+    /** The newest [limit] payments marked as lent, with their accounts: Home's Latest and Activity (A 16, A 17). */
+    fun observeLatestLent(limit: Int): Flow<List<ExpenseWithAccount>> = expenses.observeLatestLent(limit)
 
     /**
      * The built-in category for a payment to [counterparty] (UPI address [vpa]): the person's "always this category"

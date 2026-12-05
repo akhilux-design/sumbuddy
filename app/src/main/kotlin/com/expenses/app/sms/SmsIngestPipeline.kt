@@ -220,7 +220,7 @@ class SmsIngestPipeline(
     ): Expense {
         val paysCard = payment.paysCardLast4.takeIf { payment.direction == Direction.DEBIT }
         val becomesCardBill = paysCard != null && stored.category != Category.CARD_BILL &&
-            stored.status != ExpenseStatus.ADDED &&
+            stored.status != ExpenseStatus.ADDED && stored.status != ExpenseStatus.LENT &&
             stored.categoryChoice == expenses.guessChoice(stored.counterparty, stored.counterpartyVpa)
         return (if (becomesCardBill) stored.withChoice(CategoryChoice(Category.CARD_BILL)) else stored).copy(
             counterparty = payment.counterparty ?: stored.counterparty ?: paysCard?.let { cardPayee(it) },

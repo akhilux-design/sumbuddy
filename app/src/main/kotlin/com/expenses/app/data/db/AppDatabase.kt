@@ -29,6 +29,10 @@ import com.expenses.app.groups.data.PendingUpiEntity
 import com.expenses.app.groups.data.RejectedChangeEntity
 import com.expenses.app.groups.data.SettlementEntity
 import com.expenses.app.groups.data.SplitRuleEntity
+import com.expenses.app.lend.LendDao
+import com.expenses.app.lend.LendPerson
+import com.expenses.app.lend.Loan
+import com.expenses.app.lend.LoanRepayment
 import java.time.Instant
 import java.time.LocalDate
 
@@ -59,6 +63,10 @@ import java.time.LocalDate
  *   an index) and `category_rules.customCategoryId`. A new table, nullable columns and an index: automatic migration,
  *   every row in its built-in category as before. No foreign key, so `expenses` is not rebuilt: deleting a category
  *   clears the column itself ([com.expenses.app.data.repository.CustomCategoryRepository.delete]).
+ * - 10: money lent to friends (0.4.0, build/keep spec c): the tables `lend_people`, `lend_loans` and `lend_repayments`,
+ *   and the status `LENT` (stored by name, so no column changes). New tables only: automatic migration, nothing lent.
+ *   No foreign key to `expenses`, so it is not rebuilt: deletes clear the ids themselves
+ *   ([com.expenses.app.lend.LendDao.clearMissingPayments]).
  */
 @Database(
     entities = [
@@ -66,14 +74,15 @@ import java.time.LocalDate
         GroupEntity::class, MemberEntity::class, GroupExpenseEntity::class, ExpenseShareEntity::class,
         SettlementEntity::class, OutboxEntry::class, LinkEntity::class, SplitRuleEntity::class,
         PendingUpiEntity::class, RejectedChangeEntity::class, LinkPriorEntity::class, ImportEntity::class,
-        CustomCategory::class,
+        CustomCategory::class, LendPerson::class, Loan::class, LoanRepayment::class,
     ],
-    version = 9,
+    version = 10,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4),
         AutoMigration(from = 4, to = 5), AutoMigration(from = 5, to = 6),
         AutoMigration(from = 6, to = 7), AutoMigration(from = 7, to = 8), AutoMigration(from = 8, to = 9),
+        AutoMigration(from = 9, to = 10),
     ],
 )
 @TypeConverters(TimeConverters::class)
@@ -98,6 +107,9 @@ abstract class AppDatabase : RoomDatabase() {
 
     /** The person's own categories. */
     abstract fun customCategoryDao(): CustomCategoryDao
+
+    /** Money lent to friends: people, loans and repayments. */
+    abstract fun lendDao(): LendDao
 
     /** Groups, members, group expenses and settlements. */
     abstract fun groupDao(): GroupDao

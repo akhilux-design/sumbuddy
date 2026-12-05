@@ -15,9 +15,13 @@ import com.expenses.app.groups.data.ImportEntity
 import com.expenses.app.groups.data.ImportState
 import com.expenses.app.groups.data.LinkPriorEntity
 import com.expenses.app.groups.data.SyncState
+import com.expenses.app.lend.LendPerson
+import com.expenses.app.lend.Loan
+import com.expenses.app.lend.LoanRepayment
 import java.io.File
 import java.time.Instant
 import java.time.LocalDate
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -27,6 +31,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -36,7 +41,7 @@ import org.robolectric.RuntimeEnvironment
 /**
  * Test installs have version 1 to 8 databases: the moves to version 2 (splitting), 3 (undo a join, owner label,
  * refused changes), 4 (link priors), 5 (Splitwise imports), 6 (Family), 7 (card bill reminders), 8 (card bills
- * marked as paid) and 9 (categories of the person's own) must keep every row as it was.
+ * marked as paid), 9 (categories of the person's own) and 10 (money lent to friends) must keep every row as it was.
  *
  * The version 1 database is built from its exported schema (app/schemas, exactly what Room made for version 1), then
  * opened by the app's [AppDatabase]: Room runs the migrations and then checks every table, column, index and foreign
@@ -365,6 +370,53 @@ class DatabaseMigrationTest {
             assertEquals(pets, db.expenseDao().get(7)!!.customCategoryId)
             assertEquals(pets, db.categoryRuleDao().get("supertails")!!.customCategoryId)
             assertEquals(1, db.customCategoryDao().expenseCount(pets))
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test fun version9RowsStayInVersion10AndTheLendTablesStartEmpty() = runTest {
+        createFromSchema(9) {
+            version1Rows()
+            execSQL("INSERT INTO custom_categories (id, name, icon) VALUES (4, 'Pets', 'heart')")
+            execSQL("UPDATE expenses SET category = 'OTHER', customCategoryId = 4 WHERE id = 7")
+        }
+        val db = open()
+        try {
+            val expense = db.expenseDao().get(7)!!
+            assertEquals(ExpenseStatus.ADDED, expense.status)
+            assertEquals(4L, expense.customCategoryId)
+            assertEquals("team lunch", expense.note)
+            assertEquals(45_000L, expense.myShareMinor)
+            assertEquals("Pets", db.customCategoryDao().get(4)!!.name)
+            val lend = db.lendDao()
+            assertEquals(0, lend.people().size)
+            assertEquals(0, lend.loans().size)
+            assertEquals(0, lend.repayments().size)
+
+            // The new tables take people, loans and repayments; the new status is stored by name.
+            val now = Instant.ofEpochMilli(1_763_290_000_000)
+            val rahul = lend.insertPerson(LendPerson(name = "Rahul", personKey = "name:rahul", createdAt = now))
+            db.expenseDao().setStatus(7, ExpenseStatus.LENT)
+            val loan = lend.insertLoan(
+                Loan(personId = rahul, amountMinor = 45_000, lentOn = LocalDate.of(2026, 11, 16), expenseId = 7, priorStatus = ExpenseStatus.ADDED, createdAt = now),
+            )
+            lend.insertRepayment(LoanRepayment(loanId = loan, amountMinor = 20_000, paidOn = LocalDate.of(2026, 11, 17), createdAt = now))
+            assertEquals(ExpenseStatus.LENT, db.expenseDao().get(7)!!.status)
+            assertEquals(ExpenseStatus.ADDED, lend.loanOfPayment(7)!!.priorStatus)
+            assertEquals(20_000L, lend.repaymentsOf(loan).single().amountMinor)
+            // One loan per payment, one key per person, and a person with a loan cannot go.
+            assertThrows(SQLiteConstraintException::class.java) {
+                runBlocking { lend.insertLoan(Loan(personId = rahul, amountMinor = 1, lentOn = LocalDate.of(2026, 11, 16), expenseId = 7, createdAt = now)) }
+            }
+            assertThrows(SQLiteConstraintException::class.java) {
+                runBlocking { lend.insertPerson(LendPerson(name = "rahul", personKey = "name:rahul", createdAt = now)) }
+            }
+            lend.deleteUnusedPeople()
+            assertEquals(1, lend.people().size)
+            // Deleting a loan takes its repayments (the foreign key cascades).
+            lend.deleteLoan(loan)
+            assertEquals(0, lend.repayments().size)
         } finally {
             db.close()
         }

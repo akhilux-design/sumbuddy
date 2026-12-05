@@ -51,6 +51,7 @@ import com.expenses.app.groups.sync.SyncScheduler
 import com.expenses.app.groups.sync.WorkSyncScheduler
 import com.expenses.app.ingest.IngestPipeline
 import com.expenses.app.ingest.NewPaymentsHook
+import com.expenses.app.lend.LendRepository
 import com.expenses.app.sms.AndroidSmsInbox
 import com.expenses.app.sms.PagedSmsInbox
 import com.expenses.app.sms.ParserRulesCleanup
@@ -120,7 +121,18 @@ class AppContainer(context: Context) {
 
     /** Expenses and payments. Writes tell [familyLinker], so the family month follows them (docs/family.md 7.4). */
     val expenses: ExpenseRepository by lazy {
-        ExpenseRepository(database.expenseDao(), database.categoryRuleDao(), transactions, clock, personalChanges = { familyLinker })
+        ExpenseRepository(
+            database.expenseDao(), database.categoryRuleDao(), transactions, clock, personalChanges = { familyLinker },
+            afterDeleting = { database.lendDao().clearMissingPayments() },
+        )
+    }
+
+    /**
+     * Money lent to friends (0.4.0): loans, repayments and the people lent to. On this phone only, signed in or not;
+     * the picker also offers friends from the person's groups.
+     */
+    val loans: LendRepository by lazy {
+        LendRepository(database.lendDao(), expenses, transactions, clock, knownPeople = { groups.observeKnownPeople() })
     }
 
     /** The person's own categories (v0.3.3 group 05); they never leave this phone. */

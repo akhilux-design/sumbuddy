@@ -264,6 +264,8 @@ private fun ColumnScope.DetailActions(state: ExpenseDetailUiState.Shown, onEvent
             modifier = Modifier.fillMaxWidth(),
             style = ButtonStyle.Secondary,
         )
+        // Lent to a friend (0.4.0): no actions yet; part A draws "Not lent" (A 14).
+        ExpenseStatus.LENT -> Unit
         ExpenseStatus.ADDED -> {
             if (state.canSplit) {
                 AppButton(

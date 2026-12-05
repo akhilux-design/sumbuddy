@@ -206,6 +206,22 @@ interface ExpenseDao {
     fun observeLatest(limit: Int): Flow<List<ExpenseWithAccount>>
 
     /**
+     * Payments marked as lent (status LENT, 0.4.0) between [from] and [to], newest first, with their accounts. Never
+     * counted: the lists that show them merge these with [observeAdded].
+     */
+    @Transaction
+    @Query(
+        "SELECT * FROM expenses WHERE status = 'LENT' AND occurredAt >= :from AND occurredAt < :to " +
+            "ORDER BY occurredAt DESC, id DESC",
+    )
+    fun observeLent(from: Instant, to: Instant): Flow<List<ExpenseWithAccount>>
+
+    /** The newest [limit] payments marked as lent, with their accounts (see [observeLent]). */
+    @Transaction
+    @Query("SELECT * FROM expenses WHERE status = 'LENT' ORDER BY occurredAt DESC, id DESC LIMIT :limit")
+    fun observeLatestLent(limit: Int): Flow<List<ExpenseWithAccount>>
+
+    /**
      * Every expense of account [accountId] with [occurredAt][Expense.occurredAt] from [from] (included) to [to]
      * (excluded), oldest first: every direction and status (the card bill view, docs/card-bills.md 2.1).
      */
@@ -335,13 +351,14 @@ interface ExpenseDao {
 
     /**
      * Money in read from SMS, with its SMS text, as it was stored (CREDIT and ADDED: listed, never counted) and not acted
-     * on: no note, not split, not in Family or a group. Only these rows can be removed by
+     * on: no note, not split, not in Family or a group, not a repayment of a loan (0.4.0). Only these rows can be removed by
      * [com.expenses.app.sms.ParserRulesCleanup].
      */
     @Query(
         "SELECT * FROM expenses WHERE source = 'SMS' AND originalMessage IS NOT NULL AND smsSender IS NOT NULL " +
             "AND groupExpenseId IS NULL AND scope = 'ME' AND note IS NULL AND myShareMinor = amountMinor " +
-            "AND direction = 'CREDIT' AND status = 'ADDED'",
+            "AND direction = 'CREDIT' AND status = 'ADDED' " +
+            "AND id NOT IN (SELECT creditExpenseId FROM lend_repayments WHERE creditExpenseId IS NOT NULL)",
     )
     suspend fun untouchedSmsMoneyIn(): List<Expense>
 

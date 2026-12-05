@@ -19,7 +19,7 @@ import java.time.LocalDate
  * One payment: read from a bank SMS or typed in by hand.
  *
  * A debit read from SMS starts as [ExpenseStatus.DETECTED] and waits for the person to tap Add, Split or Ignore.
- * Only [ExpenseStatus.ADDED] debits in rupees count in the month, by [myShareMinor].
+ * Only [ExpenseStatus.ADDED] debits in rupees count in the month, by [myShareMinor]; a [ExpenseStatus.LENT] one never does.
  *
  * @param id row id, 0 before the row is inserted.
  * @param amountMinor the whole payment in minor units (paise for rupees). Always positive.
@@ -159,6 +159,12 @@ enum class ExpenseStatus {
 
     /** The person said it is not an expense. Kept so the same SMS is not offered again. */
     IGNORED,
+
+    /**
+     * Marked as lent to a friend (0.4.0, version 10): not spending and never counted, as every total asks for ADDED.
+     * Its loan is in `lend_loans` ([com.expenses.app.lend.Loan]), which remembers the status it had before.
+     */
+    LENT,
 }
 
 /** Who an [Expense] counts for. */

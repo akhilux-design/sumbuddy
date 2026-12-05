@@ -2,10 +2,13 @@ package com.expenses.app.data.repository
 
 import androidx.room.Room
 import com.expenses.app.data.db.AppDatabase
+import com.expenses.app.groups.data.Person
+import com.expenses.app.lend.LendRepository
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
+import kotlinx.coroutines.flow.MutableStateFlow
 import org.robolectric.RuntimeEnvironment
 
 /** The time zone the repository tests use: India, where the app is used. */
@@ -23,8 +26,16 @@ class TestDatabase(val clock: Clock = TestClock) {
 
     private val transactions = RoomTransactionRunner(db)
 
-    /** Expenses. */
-    val expenses = ExpenseRepository(db.expenseDao(), db.categoryRuleDao(), transactions, clock)
+    /** Expenses; deletes clear the ids loans keep, as the app's do. */
+    val expenses = ExpenseRepository(
+        db.expenseDao(), db.categoryRuleDao(), transactions, clock, afterDeleting = { db.lendDao().clearMissingPayments() },
+    )
+
+    /** Friends from the person's groups, as the lending picker reads them; set it in a test. */
+    val knownPeople = MutableStateFlow<List<Person>>(emptyList())
+
+    /** Money lent to friends. */
+    val loans = LendRepository(db.lendDao(), expenses, transactions, clock, knownPeople = { knownPeople })
 
     /** The person's own categories; the built-in names are the English ones. */
     val customCategories = CustomCategoryRepository(db.customCategoryDao(), db.categoryRuleDao(), transactions) {
