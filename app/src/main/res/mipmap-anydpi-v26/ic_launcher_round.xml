@@ -1,9 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The launcher icon: the Pocket Pal mark on the deep-green tile, as the logo's adaptive icon is drawn (108dp canvas,
-     the mark 52dp wide inside the 66dp safe circle; Figma "Logo exploration", Shortlist 1, design/brand/README.md).
-     Android 12 and later also show it on the splash screen. The monochrome layer is the one-colour mark (themed icons). -->
+<!-- The launcher icon: the Pocket Pal logo's soft 3D (clay) app icon, as the owner saw it on the home screen and the
+     splash (Figma "Logo exploration", Shortlist 1, "In context"; Design System, Logo/App icon, Style=Clay 3D).
+     Background: the tile gradient (vector). Foreground: the clay pocket and coin with their soft shadows, rendered by
+     Figma per density (mipmap-*dpi, 108dp, transparent; everything solid inside the 66dp safe circle). Android 12 and
+     later also show it on the splash screen. Monochrome: the one-colour mark (themed icons). See design/brand. -->
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-    <background android:drawable="@color/ic_launcher_background" />
-    <foreground android:drawable="@drawable/ic_launcher_foreground" />
+    <background android:drawable="@drawable/ic_launcher_background" />
+    <foreground android:drawable="@mipmap/ic_launcher_foreground" />
     <monochrome android:drawable="@drawable/ic_launcher_monochrome" />
 </adaptive-icon>

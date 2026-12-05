@@ -24,6 +24,21 @@ the next number in its folder, so the numbers do not follow the order on the Fig
 
 Spacing linked, 2026-11-29: 284 gaps (107 screens, 30 components) now name their `space/*` token in `gapVar`; nothing moved.
 
+## Logo, 2026-12-05
+
+The owner picked the logo Pocket Pal (page "Logo exploration", frame "Shortlist 1 · Pocket Pal", `1037:160064`). The
+Design System page has a new `Section/Logo` (`1059:708`, after the Header) with the components `Logo/Mark` (Colour,
+One colour, Detail), `Logo/Lockup` (Horizontal, Stacked, One colour) and `Logo/App icon` (Clay 3D, Flat), their use
+rules and small sizes; the "App icon (stand-in)" block (the rupee sign, `279:221`) is gone. The logo's files and where
+each is used: `design/brand/README.md`. The app's launcher icon is the Clay 3D app icon.
+
+- `07-website`: the nav and footer `Brand` frames of Home and Privacy, desktop and phone (8 per board, 16 in all),
+  hold the Horizontal lockup, at 0.42 in the desktop nav, 0.38 in the phone nav and 32 high in the footer. The PNGs of `00` to `03` are new (only the nav
+  and footer rows changed); the JSON outlines did not change. `04` (skip link) shows no logo.
+- Not changed yet: the notification frames still draw the small icon as "₹" in the 20 x 20 `App badge` (66 badges on
+  the Screens boards; `02-everyday/04`, `53` to `56`, `132`, `146`, `163` to `170`), while the app's small icon is
+  now the one-colour mark (`design/brand/notification.svg`).
+
 ## 0.3.3 merged, 2026-11-28
 
 The Figma page `v0.3.3` (`607:36085`) was merged into the main design on 28 Nov (the owner: "Start the release

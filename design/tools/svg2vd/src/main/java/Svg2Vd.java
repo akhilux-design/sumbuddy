@@ -44,15 +44,15 @@ import org.w3c.dom.NodeList;
  * </ol>
  *
  * <p>With {@code --brand <brandDir> <outDir>} it converts the logo files of {@code design/brand} instead (see
- * {@link #BRAND}): the launcher icon's foreground and monochrome layers (108 x 108) and the notifications' small
- * icon (24 x 24). One-colour files are written in opaque white, as Android tints them.
+ * {@link #BRAND}): the launcher icon's monochrome layer (108 x 108) and the notifications' small icon (24 x 24),
+ * both one colour and written in opaque white, as Android tints them. The launcher icon's clay foreground is a
+ * picture, not a vector (design/brand/README.md).
  *
  * <p>Exits with status 1 if the converter reports anything or a check fails.
  */
 public final class Svg2Vd {
     /** design/brand file, drawable written, size in dp, and whether it is one colour (written white). */
     private static final String[][] BRAND = {
-        {"app-icon-foreground.svg", "ic_launcher_foreground.xml", "108", "colour"},
         {"app-icon-monochrome.svg", "ic_launcher_monochrome.xml", "108", "one"},
         {"notification.svg", "ic_notification.xml", "24", "one"},
     };

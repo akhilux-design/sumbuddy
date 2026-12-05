@@ -18,7 +18,7 @@ application {
 }
 
 // Defaults convert every icon of the project. Override with -PsvgDir=... -PoutDir=... if needed.
-// With -Pbrand it converts the logo files of design/brand instead (launcher foreground and monochrome, notification).
+// With -Pbrand it converts the logo files of design/brand instead (launcher monochrome layer, notification icon).
 val projectRoot = layout.projectDirectory.dir("../../..")
 val svgDir = (findProperty("svgDir") as String?) ?: projectRoot.dir("design/icons/svg").asFile.path
 val brandDir = projectRoot.dir("design/brand").asFile.path
