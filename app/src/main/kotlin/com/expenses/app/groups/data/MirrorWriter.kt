@@ -71,9 +71,14 @@ class MirrorWriter(
     /**
      * Puts a personal row back as [snapshot] says (a rolled back or dropped change). A row the change made is
      * deleted.
+     *
+     * A payment marked as lent since the snapshot (the change had unlinked it, so it could be lent) is left as it is:
+     * LENT and unlinked, so its loan still names a lent payment and it never counts as spending again. The split then
+     * counts the person's share by a mirror, as for any payment that is not linked ([sync]).
      */
     suspend fun restore(snapshot: PersonalSnapshot) {
         val row = expenses.get(snapshot.expenseId) ?: return
+        if (row.status == ExpenseStatus.LENT) return
         if (snapshot.deleteRow) {
             expenses.delete(row.id)
             return

@@ -22,6 +22,8 @@ import com.expenses.app.groups.data.shareEntities
 import com.expenses.app.groups.data.toEntity
 import com.expenses.app.groups.sync.GroupEvent
 import com.expenses.app.groups.sync.SyncOutcome
+import com.expenses.app.lend.LendRepository
+import com.expenses.app.lend.PersonChoice
 import com.expenses.splits.SplitMethod
 import java.time.Duration
 import java.time.LocalDate
@@ -336,6 +338,36 @@ class SyncEngineTest {
         assertEquals(id, row.groupExpenseId)
         assertEquals(15_000L, row.myShareMinor)
         assertEquals(row.id, env.db.expenseDao().findByGroupExpense(id)!!.id)
+    }
+
+    @Test fun aRolledBackPayerChangeLeavesAPaymentLentMeanwhileLent() = runTest {
+        env.seedGroup()
+        val loans = LendRepository(env.db.lendDao(), env.expenses, env.transactions, env.clock)
+        val payment = env.smsPayment(30_000)
+        val id = env.groups.splitPayment(payment, G1, SplitMethod.EQUAL, mapOf(M_ME to null, M_RAHUL to null), rememberRule = false, auto = false)
+        env.fake.on("PUT", expensePath(id), json(201, ExpenseDto.serializer(), expenseDto(id, M_ME, 30_000, mapOf(M_ME to 15_000, M_RAHUL to 15_000), 6)))
+        env.engine.push()
+        // Rahul is made the payer, offline: the payment is no longer split, so it is lent to Priya.
+        env.groups.updateGroupExpense(id, draft(paidBy = M_RAHUL, amount = 30_000))
+        val loanId = loans.lendPayment(payment, PersonChoice.Typed("Priya"), null)!!
+        val loan = env.db.lendDao().loan(loanId)
+        val lent = env.expenses.get(payment)!!
+        assertEquals(ExpenseStatus.LENT, lent.status)
+        env.fake.on("PUT", expensePath(id), error(400, "bad_request"))
+
+        env.engine.push()
+
+        // The payment stays lent, unlinked and out of spending; its loan is untouched; the split counts the person's
+        // share by a mirror.
+        assertEquals(lent, env.expenses.get(payment))
+        assertEquals(loan, env.db.lendDao().loan(loanId))
+        val mirror = env.db.expenseDao().findByGroupExpense(id)!!
+        assertEquals(ExpenseSource.GROUP, mirror.source)
+        assertEquals(15_000L, mirror.myShareMinor)
+        assertEquals(15_000L, env.expenses.observeMonthTotal(november).first())
+        // "Not lent" still puts the payment back.
+        assertTrue(loans.deleteLoan(loanId))
+        assertEquals(ExpenseStatus.ADDED, env.expenses.get(payment)!!.status)
     }
 
     @Test fun aChangedPushPullsOnlyThatGroupAndOnlyWhenBehind() = runTest {

@@ -84,7 +84,8 @@ class LendRepository(
     /**
      * "Not lent", Undo and "Delete loan" (b4), in one transaction: the loan and its repayments go; its payment, when it
      * is still here, goes back to the status it had (DETECTED when none is kept); money in that was one of its
-     * repayments is plain money in again; a person left with no loan is removed.
+     * repayments is plain money in again, so the parts of that money in that paid the friend's other loans go too and
+     * it can be marked again; a person left with no loan is removed.
      *
      * @return false when the loan was already gone.
      */
@@ -93,6 +94,7 @@ class LendRepository(
         if (loan == null) {
             false
         } else {
+            dao.repaymentsOf(loanId).mapNotNull { it.creditExpenseId }.toSet().forEach { dao.deleteRepaymentsOfCredit(it) }
             dao.deleteRepaymentsOf(loanId)
             dao.deleteLoan(loanId)
             loan.expenseId?.let { expenses.unmarkLent(it, loan.priorStatus ?: ExpenseStatus.DETECTED) }
@@ -152,7 +154,9 @@ class LendRepository(
         val amount = if (byHand) amountMinor ?: loan.amountMinor else loan.amountMinor
         val day = if (byHand) lentOn ?: loan.lentOn else loan.lentOn
         val back = LendMath.backOf(dao.repaymentsOf(loanId))
-        if (amount !in 1..LendMath.MAX_AMOUNT_MINOR || amount < back || day.isAfter(today())) return false
+        // A loan from a payment keeps the payment's day, which an SMS may print as tomorrow: only a day typed by hand is
+        // checked, so its friend and note can still change.
+        if (amount !in 1..LendMath.MAX_AMOUNT_MINOR || amount < back || (byHand && day.isAfter(today()))) return false
         val personId = personIdFor(who) ?: return false
         dao.updateLoan(loan.copy(personId = personId, amountMinor = amount, lentOn = day, note = LendMath.cleanNote(note)))
         dao.deleteUnusedPeople()

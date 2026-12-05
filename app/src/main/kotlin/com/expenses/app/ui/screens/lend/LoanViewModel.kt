@@ -1,5 +1,6 @@
 package com.expenses.app.ui.screens.lend
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.expenses.app.lend.LendReminder
@@ -9,6 +10,7 @@ import com.expenses.app.lend.lendAvatarColors
 import com.expenses.app.ui.components.AvatarColor
 import com.expenses.app.ui.components.AvatarColors
 import com.expenses.app.ui.screens.payment.PaymentAccount
+import com.expenses.app.ui.state.keepForm
 import java.time.Clock
 import java.time.LocalDate
 import kotlinx.coroutines.flow.Flow
@@ -30,20 +32,30 @@ import kotlinx.coroutines.launch
  * "Add a repayment" opens its sheet (C 68) with what is still out filled in and today, and refuses blank, 0 or more than
  * is out (C 69); "Remove" on a repayment asks (C 70), then removes that row only; "Remind" opens the reminder (C 71).
  *
+ * The question or sheet open, and what was typed in "Add a repayment" (amount, day, the date picker open), are kept in
+ * [savedState] while Android stops the app, as the other forms of lending keep theirs; whether a repayment is being
+ * written, its error and the count of refused tries are not.
+ *
  * @param loans everything lent.
  * @param clock for today: the days carry a year only when it is not this one, and a repayment is never after today.
+ * @param savedState where the open question or sheet is kept.
  * @param groupColors the avatar colours of the person's groups: a friend from groups has their colour from there.
  */
 class LoanViewModel(
     private val loanId: Long,
     private val loans: LendRepository,
     private val clock: Clock,
+    savedState: SavedStateHandle = SavedStateHandle(),
     groupColors: Flow<AvatarColors> = flowOf(AvatarColors.None),
 ) : ViewModel() {
     /** What only this screen holds: the question or sheet open, and how many repayments it wrote. */
     private data class Local(val asking: LoanQuestion? = null, val sheet: LoanSheet? = null, val done: Int = 0)
 
-    private val local = MutableStateFlow(Local())
+    private val local = MutableStateFlow(restore(savedState, today()))
+
+    init {
+        savedState.keepForm(viewModelScope, local) { save(it, this) }
+    }
 
     private val colors = combine(loans.observePeopleByFirstLent(), groupColors) { people, groups -> lendAvatarColors(people, groups) }
 
@@ -153,6 +165,27 @@ class LoanViewModel(
 
     private fun today(): LocalDate = LocalDate.now(clock)
 
+    private fun save(now: Local, saved: SavedStateHandle) {
+        val repayment = now.sheet as? LoanSheet.AddRepayment
+        val remove = now.asking as? LoanQuestion.RemoveRepayment
+        saved[SHEET_KEY] = when (now.sheet) {
+            is LoanSheet.AddRepayment -> SHEET_REPAYMENT
+            LoanSheet.Remind -> SHEET_REMIND
+            null -> null
+        }
+        saved[AMOUNT_KEY] = repayment?.amountText
+        saved[DAY_KEY] = repayment?.date?.toEpochDay()
+        saved[PICKING_KEY] = repayment?.pickingDate ?: false
+        saved[ASKING_KEY] = when (now.asking) {
+            LoanQuestion.MarkRepaid -> ASKING_MARK_REPAID
+            is LoanQuestion.RemoveRepayment -> ASKING_REMOVE
+            null -> null
+        }
+        saved[REMOVE_ID_KEY] = remove?.repaymentId
+        saved[REMOVE_AMOUNT_KEY] = remove?.amountMinor
+        saved[REMOVE_FROM_SMS_KEY] = remove?.fromSms ?: false
+    }
+
     private fun shownOf(detail: LoanDetail, avatar: AvatarColor): LoanUiState.Shown {
         val view = detail.view
         return LoanUiState.Shown(
@@ -186,6 +219,45 @@ class LoanViewModel(
 
     private companion object {
         const val STOP_TIMEOUT_MILLIS = 5_000L
+
+        const val SHEET_KEY = "loan_page_sheet"
+        const val AMOUNT_KEY = "loan_page_amount"
+        const val DAY_KEY = "loan_page_day"
+        const val PICKING_KEY = "loan_page_picking"
+        const val ASKING_KEY = "loan_page_asking"
+        const val REMOVE_ID_KEY = "loan_page_remove_id"
+        const val REMOVE_AMOUNT_KEY = "loan_page_remove_amount"
+        const val REMOVE_FROM_SMS_KEY = "loan_page_remove_sms"
+
+        const val SHEET_REPAYMENT = "repayment"
+        const val SHEET_REMIND = "remind"
+        const val ASKING_MARK_REPAID = "mark_repaid"
+        const val ASKING_REMOVE = "remove"
+
+        /**
+         * The question and sheet kept in [saved] before Android stopped the app; nothing open when nothing was kept. A
+         * kept day after [today] becomes today. [state] drops what no longer fits (the loan repaid or gone meanwhile).
+         */
+        fun restore(saved: SavedStateHandle, today: LocalDate): Local {
+            val sheet = when (saved.get<String>(SHEET_KEY)) {
+                SHEET_REPAYMENT -> LoanSheet.AddRepayment(
+                    amountText = saved[AMOUNT_KEY] ?: "",
+                    date = saved.get<Long>(DAY_KEY)?.let(LocalDate::ofEpochDay)?.let { minOf(it, today) } ?: today,
+                    pickingDate = saved[PICKING_KEY] ?: false,
+                )
+                SHEET_REMIND -> LoanSheet.Remind
+                else -> null
+            }
+            val removeId = saved.get<Long>(REMOVE_ID_KEY)
+            val asking = when (saved.get<String>(ASKING_KEY)) {
+                ASKING_MARK_REPAID -> LoanQuestion.MarkRepaid
+                ASKING_REMOVE -> removeId?.let {
+                    LoanQuestion.RemoveRepayment(it, saved[REMOVE_AMOUNT_KEY] ?: 0L, saved[REMOVE_FROM_SMS_KEY] ?: false)
+                }
+                else -> null
+            }
+            return Local(asking = asking, sheet = sheet)
+        }
     }
 }
 

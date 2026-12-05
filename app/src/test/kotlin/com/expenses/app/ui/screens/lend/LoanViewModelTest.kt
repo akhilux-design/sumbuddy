@@ -1,5 +1,6 @@
 package com.expenses.app.ui.screens.lend
 
+import androidx.lifecycle.SavedStateHandle
 import com.expenses.app.data.model.AccountType
 import com.expenses.app.data.model.PaidWith
 import com.expenses.app.data.repository.TestDatabase
@@ -47,8 +48,8 @@ class LoanViewModelTest {
         test.close()
     }
 
-    private fun TestScope.open(loanId: Long): LoanViewModel {
-        val vm = viewModels.keep { LoanViewModel(loanId, test.loans, test.clock) }
+    private fun TestScope.open(loanId: Long, savedState: SavedStateHandle = SavedStateHandle()): LoanViewModel {
+        val vm = viewModels.keep { LoanViewModel(loanId, test.loans, test.clock, savedState) }
         backgroundScope.launch { vm.state.collect {} }
         return vm
     }
@@ -180,6 +181,54 @@ class LoanViewModelTest {
         assertEquals("3,000", sheet.amountText)
         assertEquals(LocalDate.of(2026, 11, 16), sheet.date)
         assertNull(sheet.error)
+    }
+
+    /** What [saved] holds, in a new handle: what a new process gets after Android stopped the app. */
+    private fun keptOf(saved: SavedStateHandle) = SavedStateHandle(saved.keys().associateWith { saved.get<Any?>(it) })
+
+    @Test fun aTypedRepaymentComesBackAfterAndroidStopsTheApp() = runTest {
+        val sample = test.writeLentSample()
+        val saved = SavedStateHandle()
+        val first = open(sample.bikeRepair, saved)
+        first.shown()
+        first.onEvent(LoanEvent.AddRepayment)
+        first.onEvent(LoanEvent.RepaymentAmountChanged("1,250"))
+        first.onEvent(LoanEvent.RepaymentDatePicked(LocalDate.of(2026, 11, 12)))
+        first.onEvent(LoanEvent.PickRepaymentDate)
+        first.shown { (it.sheet as? LoanSheet.AddRepayment)?.pickingDate == true }
+
+        val again = open(sample.bikeRepair, keptOf(saved))
+        val sheet = again.shown { it.sheet != null }.sheet as LoanSheet.AddRepayment
+        assertEquals(LoanSheet.AddRepayment(amountText = "1,250", date = LocalDate.of(2026, 11, 12), pickingDate = true), sheet)
+        // It saves as if it had never gone: ₹1,250 back on 12 Nov.
+        again.onEvent(LoanEvent.RepaymentDatePickerClosed)
+        again.onEvent(LoanEvent.SaveRepayment)
+        val saved1250 = again.shown { it.repayments.size == 2 }
+        assertEquals(175_000L, saved1250.outMinor)
+        assertNull(saved1250.sheet)
+    }
+
+    @Test fun anOpenQuestionComesBackButNotForALoanRepaidMeanwhile() = runTest {
+        val sample = test.writeLentSample()
+        val saved = SavedStateHandle()
+        val first = open(sample.bikeRepair, saved)
+        val paid = first.shown().repayments.single()
+        first.onEvent(LoanEvent.RemoveRepayment(paid.repaymentId))
+        first.shown { it.asking != null }
+        assertEquals(
+            LoanQuestion.RemoveRepayment(paid.repaymentId, 200_000, fromSms = true),
+            open(sample.bikeRepair, keptOf(saved)).shown { it.asking != null }.asking,
+        )
+
+        val concert = SavedStateHandle()
+        val asked = open(sample.concert, concert)
+        asked.shown()
+        asked.onEvent(LoanEvent.MarkRepaid)
+        asked.shown { it.asking == LoanQuestion.MarkRepaid }
+        test.loans.markRepaid(sample.concert)
+        // Repaid while the app was stopped: nothing to ask any more.
+        val back = open(sample.concert, keptOf(concert)).shown { it.status == LoanStatus.REPAID }
+        assertNull(back.asking)
     }
 
     @Test fun aBlankOrZeroRepaymentIsRefused() = runTest {

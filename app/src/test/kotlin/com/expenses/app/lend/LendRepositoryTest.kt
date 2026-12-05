@@ -297,6 +297,42 @@ class LendRepositoryTest {
         assertNotNull(loans.repayFromCredit(money, other))
     }
 
+    @Test fun notLentFreesTheWholeMoneyInEvenThePartThatPaidAnotherLoan() = runTest {
+        // Rahul: ₹5,000 from a payment (12 Nov) and ₹1,500 by hand (14 Nov); ₹6,000 came in for the first (b5).
+        val payment = debit(500_000, at = nov(12), payee = "Rahul Menon")
+        val bike = loans.lendPayment(payment, PersonChoice.Typed("Rahul"), "Bike repair")!!
+        val concert = loans.addLoan(PersonChoice.Typed("Rahul"), 150_000, day(14), "Concert tickets")!!
+        val money = credit(600_000)
+        assertEquals(listOf(AllocationPart(bike, 500_000), AllocationPart(concert, 100_000)), loans.repayFromCredit(money, bike)!!.parts)
+
+        assertTrue(loans.deleteLoan(bike))
+
+        // The money in is plain money in again (b4): no part of it stays on the other loan.
+        assertTrue(dao.repaymentsOf(concert).isEmpty())
+        assertTrue(dao.repaymentsOfCredit(money).isEmpty())
+        assertEquals(150_000L, loans.observeLoan(concert).first()!!.view.outMinor)
+        assertNull(loans.observePaymentLabels().first()[money])
+        // So it can be marked again: the loan left takes ₹1,500 and ₹4,500 stays plain money in.
+        val again = loans.repayFromCredit(money, concert)!!
+        assertEquals(listOf(AllocationPart(concert, 150_000)), again.parts)
+        assertEquals(450_000L, again.leftoverMinor)
+    }
+
+    @Test fun aLoanFromAPaymentPrintedForTomorrowCanStillChangeItsFriendAndNote() = runTest {
+        // An SMS may print tomorrow's date (FamilyLinker allows it); the loan keeps the payment's day.
+        val payment = debit(250_000, at = nov(17, 9, 0), payee = "Priya Nair")
+        val id = loans.lendPayment(payment, PersonChoice.Typed("Priya"), null)!!
+        assertEquals(day(17), dao.loan(id)!!.lentOn)
+
+        assertTrue(loans.editLoan(id, PersonChoice.Typed("Kiran"), null, null, "Train tickets"))
+
+        val edited = dao.loan(id)!!
+        assertEquals("Kiran", dao.person(edited.personId)!!.name)
+        assertEquals("Train tickets", edited.note)
+        assertEquals(day(17), edited.lentOn)
+        assertEquals(250_000L, edited.amountMinor)
+    }
+
     @Test fun deletedPaymentsLeaveTheirLoansAndRepaymentsWithoutThem() = runTest {
         val payment = debit(500_000, at = nov(12), payee = "Rahul Menon")
         val id = loans.lendPayment(payment, PersonChoice.Typed("Rahul"), null)!!

@@ -117,7 +117,14 @@ private fun LentPersonRoute(navController: NavController, entry: NavBackStackEnt
 private fun LoanPageRoute(navController: NavController, entry: NavBackStackEntry) {
     val loanId = entry.toRoute<LoanPage>().loanId
     val viewModel = appViewModel { app ->
-        LoanViewModel(createSavedStateHandle().toRoute<LoanPage>().loanId, app.loans, app.clock, app.groups.observeAvatarColors())
+        val savedState = createSavedStateHandle()
+        LoanViewModel(
+            loanId = savedState.toRoute<LoanPage>().loanId,
+            loans = app.loans,
+            clock = app.clock,
+            savedState = savedState,
+            groupColors = app.groups.observeAvatarColors(),
+        )
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
     LeaveWhenGone(navController, entry, gone = state == LoanUiState.Gone)
@@ -336,11 +343,13 @@ private fun LoanAddedRoute(navController: NavController, entry: NavBackStackEntr
 @Composable
 private fun RepaidMatchRoute(navController: NavController, entry: NavBackStackEntry) {
     val viewModel = appViewModel { app ->
+        val savedState = createSavedStateHandle()
         RepaidMatchViewModel(
-            creditId = createSavedStateHandle().toRoute<RepaidMatch>().creditExpenseId,
+            creditId = savedState.toRoute<RepaidMatch>().creditExpenseId,
             expenses = app.expenses,
             loans = app.loans,
             clock = app.clock,
+            savedState = savedState,
             groupDetails = app.groups.observeGroupDetails(),
             groupColors = app.groups.observeAvatarColors(),
         )

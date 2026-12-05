@@ -1,5 +1,6 @@
 package com.expenses.app.ui.screens.lend
 
+import androidx.lifecycle.SavedStateHandle
 import com.expenses.app.data.category.Category
 import com.expenses.app.data.model.Expense
 import com.expenses.app.data.model.ExpenseSource
@@ -84,9 +85,9 @@ class RepaidMatchViewModelTest {
         loans.lendPayment(payment(250_000, "Priya Nair", 16), PersonChoice.Typed("Priya Nair"), null)!!,
     )
 
-    private fun TestScope.open(creditId: Long): RepaidMatchViewModel {
+    private fun TestScope.open(creditId: Long, savedState: SavedStateHandle = SavedStateHandle()): RepaidMatchViewModel {
         val vm = viewModels.keep {
-            RepaidMatchViewModel(creditId, env.expenses, loans, env.clock, groupDetails = env.groups.observeGroupDetails())
+            RepaidMatchViewModel(creditId, env.expenses, loans, env.clock, savedState, groupDetails = env.groups.observeGroupDetails())
         }
         backgroundScope.launch { vm.state.collect {} }
         return vm
@@ -167,6 +168,25 @@ class RepaidMatchViewModelTest {
 
         vm.onEvent(RepaidMatchEvent.StepBack)
         assertTrue(vm.step() is RepaidStep.Question)
+    }
+
+    @Test fun whoPaidYouBackAndTheLoanChosenComeBackAfterAndroidStopsTheApp() = runTest {
+        val (bike, concert) = lend()
+        val money = credit(200_000, "RAHUL MENON")
+        val saved = SavedStateHandle()
+        val first = open(money, saved)
+        first.shown()
+        first.onEvent(RepaidMatchEvent.AnotherLoan)
+        first.onEvent(RepaidMatchEvent.LoanPicked(concert))
+        assertEquals(concert, (first.step() as RepaidStep.Choose).chosenLoanId)
+
+        // Only what the handle kept comes back in the new process.
+        val again = open(money, SavedStateHandle(saved.keys().associateWith { saved.get<Any?>(it) }))
+        val shown = again.shown()
+        assertEquals(concert, (shown.step as RepaidStep.Choose).chosenLoanId)
+        assertTrue(shown.canStepBack)
+        again.onEvent(RepaidMatchEvent.StepBack)
+        assertEquals(bike, (again.step() as RepaidStep.Question).loan.loanId)
     }
 
     @Test fun markAsRepaidWithNoLoanChosenSaysChooseALoanThenMarksThePickedOne() = runTest {

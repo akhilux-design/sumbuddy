@@ -1,5 +1,6 @@
 package com.expenses.app.ui.screens.lend
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.expenses.app.data.model.Account
@@ -23,6 +24,7 @@ import com.expenses.app.ui.components.AvatarColor
 import com.expenses.app.ui.components.AvatarColors
 import com.expenses.app.ui.format.shortName
 import com.expenses.app.ui.screens.settle.owedFor
+import com.expenses.app.ui.state.keepForm
 import com.expenses.parser.Direction
 import java.time.Clock
 import java.time.Duration
@@ -56,9 +58,13 @@ import kotlinx.coroutines.launch
  * Marking places the money as [LendRepository.repayFromCredit] does (the chosen loan, then the friend's other open
  * loans, oldest first) and ends in [RepaidMatchUiState.Marked]. "No, something else" changes nothing.
  *
+ * Whether "Who paid you back?" is open over the question, the loan chosen there and the side chosen on B 35 are kept in
+ * [savedState] while Android stops the app.
+ *
  * @param expenses where the money in is read.
  * @param loans the open loans, the people and the marking.
  * @param clock for how long ago the money arrived.
+ * @param savedState where the step and the choices are kept.
  * @param groupDetails the person's groups with their balances (`GroupsRepository.observeGroupDetails`; none signed out),
  * for B 35.
  * @param groupColors the avatar colours of the person's groups, so a group friend has the colour they have there.
@@ -68,6 +74,7 @@ class RepaidMatchViewModel(
     expenses: ExpenseRepository,
     private val loans: LendRepository,
     private val clock: Clock,
+    savedState: SavedStateHandle = SavedStateHandle(),
     groupDetails: Flow<List<GroupDetail>> = flowOf(emptyList()),
     groupColors: Flow<AvatarColors> = flowOf(AvatarColors.None),
 ) : ViewModel() {
@@ -90,7 +97,21 @@ class RepaidMatchViewModel(
         val colors: Map<Long, AvatarColor>,
     )
 
-    private val local = MutableStateFlow(Local())
+    private val local = MutableStateFlow(
+        Local(
+            choosing = savedState[CHOOSING_KEY] ?: false,
+            side = savedState.get<String>(SIDE_KEY)?.let { name -> RepaidSide.entries.firstOrNull { it.name == name } } ?: RepaidSide.LOAN,
+            chosenLoanId = savedState[CHOSEN_KEY],
+        ),
+    )
+
+    init {
+        savedState.keepForm(viewModelScope, local) { now ->
+            this[CHOOSING_KEY] = now.choosing
+            this[SIDE_KEY] = now.side.name
+            this[CHOSEN_KEY] = now.chosenLoanId
+        }
+    }
 
     /** The last page shown, kept while the repayment is written (the money is then marked, which would end it). */
     private var lastShown: RepaidMatchUiState.Shown? = null
@@ -304,6 +325,10 @@ class RepaidMatchViewModel(
     private companion object {
         const val STOP_TIMEOUT_MILLIS = 5_000L
         const val MINUTES_PER_DAY = 24L * 60L
+
+        const val CHOOSING_KEY = "repaid_choosing"
+        const val SIDE_KEY = "repaid_side"
+        const val CHOSEN_KEY = "repaid_chosen_loan"
 
         /** Money in that can be a repayment: listed (ADDED), in rupees, above 0 (spec D5). */
         fun isListedRupeeCredit(expense: Expense): Boolean =

@@ -1,5 +1,8 @@
 package com.expenses.app.preview.screens
 
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import com.expenses.app.preview.PreviewEntry
 import com.expenses.app.ui.components.MainTab
 import com.expenses.app.ui.screens.activity.ActivityScreen
@@ -40,7 +43,8 @@ import com.expenses.app.ui.shell.MainScaffold
  * row of Expense detail ends in a chevron, as drawn: it opens the loan page. Not drawn:
  * "lend-a14-expense-detail-lent-part-repaid" (the row's second line for a loan with some back),
  * "lend-a15-expense-detail-not-lent-asked-added" (the text for an added payment with one repayment) and
- * "lend-c57-lent-nobody-repaid" (Repaid chosen while nobody has paid back in full).
+ * "lend-c57-lent-nobody-repaid" (Repaid chosen while nobody has paid back in full) and "lend-c60-person-large-text" (C 60
+ * at Android's font size 130%: each Loan Row's status under its text).
  */
 val lendScreenPreviews: List<PreviewEntry> = listOf(
     lendHomePreview("lend-a00-home-payment-waiting", LendSamples.homeWaiting),
@@ -145,6 +149,12 @@ val lendScreenPreviews: List<PreviewEntry> = listOf(
     lentPreview("lend-c59-lent-loading", LentUiState.Loading),
     PreviewEntry(name = "lend-c60-person", fullScreen = true) { LentPersonScreen(state = LendSamples.personRahul, onEvent = {}) },
     PreviewEntry(name = "lend-c61-person-all-repaid", fullScreen = true) { LentPersonScreen(state = LendSamples.personKiran, onEvent = {}) },
+    PreviewEntry(name = "lend-c60-person-large-text", fullScreen = true) {
+        val density = LocalDensity.current
+        CompositionLocalProvider(LocalDensity provides Density(density.density, LARGE_TEXT_SCALE)) {
+            LentPersonScreen(state = LendSamples.personRahul, onEvent = {})
+        }
+    },
     loanPreview("lend-c62-loan-not-repaid-from-a-payment", LendSamples.loanPriya),
     loanPreview("lend-c63-loan-part-repaid", LendSamples.loanRahulPart),
     loanPreview("lend-c64-loan-repaid", LendSamples.loanKiran),
@@ -210,3 +220,6 @@ private fun lendHomePreview(name: String, state: HomeUiState): PreviewEntry = Pr
 private fun lendActivityPreview(name: String, state: ActivityUiState): PreviewEntry = PreviewEntry(name = name, fullScreen = true) {
     MainScaffold(active = MainTab.Activity, onSelect = {}) { padding -> ActivityScreen(state = state, contentPadding = padding) }
 }
+
+/** Android's font size "Large" (130%), for the states that change with it. */
+private const val LARGE_TEXT_SCALE = 1.3f
