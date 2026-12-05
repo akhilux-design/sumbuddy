@@ -231,6 +231,8 @@ data class SplitTotals(val owedToYouMinor: Long, val youOweMinor: Long)
  * with every waiting payment, this one included.
  * @param splittable false for a card bill payment: it is not spending, so the card offers Add and Ignore only, as the
  * Review card leaves out "Split it instead".
+ * @param lendable true when the payment can be marked as lent to a friend ([com.expenses.app.lend.LendMath.canLend]):
+ * "Lent to a friend" shows under the buttons (design/spec/v0.4.0 A 00). False for a card bill payment.
  */
 @Immutable
 data class DetectedPayment(
@@ -243,6 +245,7 @@ data class DetectedPayment(
     val lastSplitWith: String?,
     val othersWaiting: Int,
     val splittable: Boolean = true,
+    val lendable: Boolean = true,
 )
 
 /** How long ago a payment was seen, as the payment card writes it. */
@@ -292,6 +295,9 @@ sealed interface HomeEvent {
 
     /** "Split" on the detected payment [paymentId]: share it with others. */
     data class SplitDetectedPayment(val paymentId: Long) : HomeEvent
+
+    /** "Lent to a friend" on the detected payment [paymentId]: open Lent to a friend (design/spec/v0.4.0 A 06). */
+    data class LendDetectedPayment(val paymentId: Long) : HomeEvent
 
     /** "Ignore" on the detected payment [paymentId]: do not count it. "Payment ignored" with Undo takes the card's place. */
     data class IgnoreDetectedPayment(val paymentId: Long) : HomeEvent

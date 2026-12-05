@@ -79,6 +79,7 @@ private fun ActivityRoute(
             splitLabels = app.groups.observeSplitLabels(),
             categoryName = { resources.getString(it.label) },
             compute = app.dispatchers.default,
+            lendLabels = app.loans.observePaymentLabels(),
         )
     }
     val state by viewModel.state.collectAsStateWithLifecycle()

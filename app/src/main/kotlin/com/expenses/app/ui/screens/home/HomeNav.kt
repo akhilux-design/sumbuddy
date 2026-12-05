@@ -19,6 +19,7 @@ import com.expenses.app.ui.nav.ExpenseDetail
 import com.expenses.app.ui.nav.FamilyMonthView
 import com.expenses.app.ui.nav.FamilySettings
 import com.expenses.app.ui.nav.Home
+import com.expenses.app.ui.nav.LendPayment
 import com.expenses.app.ui.nav.MonthView
 import com.expenses.app.ui.nav.NeedsReview
 import com.expenses.app.ui.nav.ReviewPayments
@@ -74,6 +75,7 @@ private fun HomeRoute(contentPadding: PaddingValues, navController: NavControlle
                     claim = app.settings::claimWhatsNew,
                 )
             },
+            lendLabels = app.loans.observePaymentLabels(),
         )
     }
     val haptics = LocalAppHaptics.current
@@ -116,6 +118,9 @@ private fun HomeRoute(contentPadding: PaddingValues, navController: NavControlle
                     }
                     is HomeEvent.AddDetectedPayment -> once {
                         navController.navigate(AddToExpenses(event.paymentId)) { launchSingleTop = true }
+                    }
+                    is HomeEvent.LendDetectedPayment -> once {
+                        navController.navigate(LendPayment(event.paymentId)) { launchSingleTop = true }
                     }
                     HomeEvent.ReviewAll -> once { navController.navigate(ReviewPayments) { launchSingleTop = true } }
                     is HomeEvent.SplitDetectedPayment -> once {

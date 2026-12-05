@@ -21,6 +21,8 @@ import java.time.YearMonth
  * @param hint the line under the month's name: "This month", "Last month" or none.
  * @param notCounted the payments that are not spending (Card bill), per category, largest first; listed under "Not
  * counted in spending" with no percent (v0.3.3 31). Empty when there are none.
+ * @param lent the month's payments marked as lent, as one line "Lent · 2 payments · ₹7,500 · Not counted" under "Not
+ * counted in spending" (design/spec/v0.4.0 A 18); null when there are none.
  */
 @Immutable
 data class MonthUiState(
@@ -32,6 +34,7 @@ data class MonthUiState(
     val canGoNext: Boolean,
     val hint: MonthHint,
     val notCounted: List<MonthCategory> = emptyList(),
+    val lent: MonthLent? = null,
 ) {
     /**
      * How many expenses make up [spentMinor] (the month card's "42 expenses"): those of [categories], so card bill
@@ -58,6 +61,15 @@ data class MonthCategory(
     val percent: Int,
     val custom: CustomCategory? = null,
 )
+
+/**
+ * The month's payments marked as lent (design/spec/v0.4.0 A 18): never counted, listed on one line.
+ *
+ * @param count how many.
+ * @param totalMinor what they add up to, in paise.
+ */
+@Immutable
+data class MonthLent(val count: Int, val totalMinor: Long)
 
 /** Everything the person can tap on Month view. */
 sealed interface MonthEvent {

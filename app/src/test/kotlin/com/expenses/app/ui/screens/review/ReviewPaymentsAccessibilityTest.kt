@@ -46,10 +46,18 @@ class ReviewPaymentsAccessibilityTest {
     }
 
     @Test
-    fun cardHasAddIgnoreAndEditDetailsActions() {
+    fun cardHasAddIgnoreLentToAFriendAndEditDetailsActions() {
         show()
         val labels = compose.onNode(card).fetchSemanticsNode().config[SemanticsActions.CustomActions].map { it.label }
-        assertEquals(listOf("Add", "Ignore", "Edit details"), labels)
+        // "Lent to a friend" as the footer's "Lent" (design/spec/v0.4.0 A 02).
+        assertEquals(listOf("Add", "Ignore", "Lent to a friend", "Edit details"), labels)
+    }
+
+    @Test
+    fun lentToAFriendActionAsksToLend() {
+        show()
+        runAction("Lent to a friend")
+        assertEquals(listOf<ReviewPaymentsEvent>(ReviewPaymentsEvent.Lend(2)), events)
     }
 
     @Test

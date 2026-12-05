@@ -1,0 +1,136 @@
+package com.expenses.app.ui.screens.lend
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import com.expenses.app.R
+import com.expenses.app.ui.components.AppInput
+import com.expenses.app.ui.components.OptionCard
+import com.expenses.app.ui.components.PersonChoice
+import com.expenses.app.ui.components.SectionLabel
+import com.expenses.app.ui.components.core.AppText
+import com.expenses.app.ui.format.formatRupees
+import com.expenses.app.ui.icons.AppIcon
+import com.expenses.app.ui.icons.LineIcon
+import com.expenses.app.ui.theme.AppTheme
+import com.expenses.app.ui.theme.Space
+
+/**
+ * "Who did you lend it to?" (design/spec/v0.4.0 A 06 to A 09): the heading, the Name field, and under it either the
+ * line "Type the name of the person you lent it to." (nobody known yet, A 08) or the PEOPLE label with one Person
+ * Choice per person, "Add “Sneha”" first for a typed name nobody has (A 07). With [showError], "Choose who you lent it
+ * to." follows the list in `color/status/negative` with the alert icon (A 09). Placed in a column 12dp apart, as the
+ * design lays out the form; used by Lent to a friend, and again by Add a loan and Edit loan.
+ *
+ * @param state the field and the people.
+ * @param showError true to show that nobody is chosen.
+ * @param onQueryChange called with the Name field's new text.
+ * @param onPick called with the key of the person tapped.
+ * @param onPickNew called when "Add “Sneha”" is tapped.
+ */
+@Composable
+internal fun PersonPicker(
+    state: PersonPickerState,
+    showError: Boolean,
+    onQueryChange: (String) -> Unit,
+    onPick: (String) -> Unit,
+    onPickNew: () -> Unit,
+) {
+    val colors = AppTheme.colors
+    AppText(
+        text = stringResource(R.string.lend_pick_heading),
+        style = AppTheme.type.headingM,
+        modifier = Modifier
+            .fillMaxWidth()
+            .semantics { heading() },
+    )
+    AppInput(
+        value = state.query,
+        onValueChange = onQueryChange,
+        label = stringResource(R.string.lend_pick_name),
+        modifier = Modifier.fillMaxWidth(),
+        placeholder = stringResource(R.string.lend_pick_name_hint),
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
+    )
+    if (state.nobodyYet) {
+        AppText(
+            text = stringResource(R.string.lend_pick_nobody_yet),
+            style = AppTheme.type.bodyM,
+            color = colors.textSecondary,
+            modifier = Modifier.fillMaxWidth(),
+        )
+    } else if (state.rows.isNotEmpty() || state.newName != null) {
+        SectionLabel(text = stringResource(R.string.lend_pick_people))
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .selectableGroup(),
+            verticalArrangement = Arrangement.spacedBy(Space.s8),
+        ) {
+            state.newName?.let { name ->
+                OptionCard(
+                    title = stringResource(R.string.lend_pick_add_new, name),
+                    subtitle = stringResource(R.string.lend_pick_new_person),
+                    icon = AppIcon.UserPlus,
+                    selected = state.newChosen,
+                    onClick = onPickNew,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            state.rows.forEach { row ->
+                PersonChoice(
+                    name = row.name,
+                    subtitle = row.line.text(),
+                    initial = row.initial,
+                    avatarColor = row.avatarColor,
+                    selected = row.chosen,
+                    onClick = { onPick(row.key) },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        }
+    }
+    if (showError) ChooseSomeone()
+}
+
+/** "Choose who you lent it to." with the alert icon, in `color/status/negative` (A 09); read out when it appears. */
+@Composable
+private fun ChooseSomeone() {
+    val colors = AppTheme.colors
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+        horizontalArrangement = Arrangement.spacedBy(Space.s8),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        LineIcon(icon = AppIcon.Alert, size = Space.s20, tint = colors.statusNegative)
+        AppText(
+            text = stringResource(R.string.lend_pick_choose_someone),
+            style = AppTheme.type.bodyM,
+            color = colors.statusNegative,
+        )
+    }
+}
+
+/** The line under a person's name. */
+@Composable
+private fun PickerLine.text(): String = when (this) {
+    PickerLine.MatchesPayment -> stringResource(R.string.lend_pick_matches)
+    is PickerLine.StillOut -> stringResource(R.string.lend_pick_still_out, formatRupees(outMinor))
+    PickerLine.PaidBack -> stringResource(R.string.lend_pick_paid_back)
+    PickerLine.FromGroups -> stringResource(R.string.lend_pick_from_groups)
+}

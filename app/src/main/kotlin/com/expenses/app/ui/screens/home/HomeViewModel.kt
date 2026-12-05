@@ -20,6 +20,8 @@ import com.expenses.app.groups.data.FamilyState
 import com.expenses.app.groups.data.GroupKind
 import com.expenses.app.groups.data.GroupsRepository
 import com.expenses.app.groups.data.SplitLabel
+import com.expenses.app.lend.LendLabel
+import com.expenses.app.lend.LendMath
 import com.expenses.app.ui.components.SelfAvatarColor
 import com.expenses.app.ui.format.payeeWording
 import com.expenses.app.ui.screens.activity.toActivityItem
@@ -88,6 +90,8 @@ import kotlinx.coroutines.sync.withLock
  * @param sleep waits that long; tests replace it.
  * @param whatsNew the notes to announce on this open, claimed so they are announced once ([whatsNewToAnnounce]), or
  * null for none. Asked once, when the ViewModel is made.
+ * @param lendLabels what lending says about each payment (`LendRepository.observePaymentLabels`): a lent payment in
+ * LATEST reads "Lent to Priya · UPI" (design/spec/v0.4.0 A 17).
  *
  * Ignore on the payment card puts "Payment ignored" / "₹450 at Swiggy" with Undo in the card's place (v0.3.3 70; flow
  * lane 10). With more payments waiting the next one takes the card's place under the bar (71). The bar goes when its
@@ -121,6 +125,7 @@ class HomeViewModel(
     private val undoTimeout: () -> Long? = { UNDO_BAR_MILLIS },
     private val sleep: suspend (Long) -> Unit = { delay(it) },
     whatsNew: suspend () -> WhatsNew? = { null },
+    lendLabels: Flow<Map<Long, LendLabel>> = flowOf(emptyMap()),
 ) : ViewModel() {
     private val local = MutableStateFlow(LocalState())
 
@@ -156,8 +161,21 @@ class HomeViewModel(
     /** Home's "Bill marked as paid" messages, read again as the day turns. */
     private val notices: Flow<List<BillPaidNotice>> = paidNotices(now.map { it.atZone(clock.zone).toLocalDate() }.distinctUntilChanged())
 
-    private val lists = combine(waiting, expenses.observeLatest(LATEST_LIMIT), splitLabels, bills, notices) { detected, latest, labels, cards, paid ->
-        Lists(detected, latest, labels, cards, paid)
+    /**
+     * Home's LATEST: the newest added expenses and the newest payments marked as lent (design/spec/v0.4.0 A 17), newest
+     * first, then the limit; with what lending says about each.
+     */
+    private val latest: Flow<Pair<List<ExpenseWithAccount>, Map<Long, LendLabel>>> = combine(
+        expenses.observeLatest(LATEST_LIMIT),
+        expenses.observeLatestLent(LATEST_LIMIT),
+        lendLabels,
+    ) { added, lent, labels ->
+        (added + lent).sortedWith(compareByDescending<ExpenseWithAccount> { it.expense.occurredAt }.thenByDescending { it.expense.id })
+            .take(LATEST_LIMIT) to labels
+    }
+
+    private val lists = combine(waiting, latest, splitLabels, bills, notices) { detected, (latest, lend), labels, cards, paid ->
+        Lists(detected, latest, labels, cards, paid, lend)
     }
 
     /**
@@ -344,7 +362,7 @@ class HomeViewModel(
         val family = side.view == HomeView.Family
         val familyMonth = thisMonth.added.filter { it.expense.scope == ExpenseScope.FAMILY }
         val shownLatest = if (family) familyMonth.take(LATEST_LIMIT) else latest
-        val latestItems = shownLatest.map { it.toActivityItem(lists.splitLabels) }
+        val latestItems = shownLatest.map { it.toActivityItem(lists.splitLabels, lists.lendLabels) }
         val content = when {
             // 02 draws no split tiles, also for someone who splits (its Latest has a Flat 302 share).
             appSettings.trackingMode == TrackingMode.MANUAL -> HomeContent.Manual(
@@ -463,6 +481,7 @@ class HomeViewModel(
             lastSplitWith = lastSplitWith.takeIf { splittable },
             othersWaiting = othersWaiting,
             splittable = splittable,
+            lendable = LendMath.canLend(expense),
         )
     }
 
@@ -491,6 +510,7 @@ class HomeViewModel(
         val splitLabels: Map<String, SplitLabel>,
         val cardBills: List<CardBillSummary> = emptyList(),
         val paidNotices: List<BillPaidNotice> = emptyList(),
+        val lendLabels: Map<Long, LendLabel> = emptyMap(),
     )
 
     /**

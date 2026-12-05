@@ -18,6 +18,7 @@ import com.expenses.app.data.model.Expense
 import com.expenses.app.data.model.ExpenseScope
 import com.expenses.app.data.model.ExpenseSource
 import com.expenses.app.data.model.ExpenseStatus
+import com.expenses.app.lend.LoanStatus
 import com.expenses.app.ui.components.AppButton
 import com.expenses.app.ui.components.AppInput
 import com.expenses.app.ui.components.AppInputState
@@ -25,6 +26,7 @@ import com.expenses.app.ui.components.Banner
 import com.expenses.app.ui.components.ButtonSize
 import com.expenses.app.ui.components.ButtonStyle
 import com.expenses.app.ui.components.ChoiceDialog
+import com.expenses.app.ui.components.GhostButtonPair
 import com.expenses.app.ui.components.InfoRow
 import com.expenses.app.ui.components.SectionLabel
 import com.expenses.app.ui.components.SurfaceCard
@@ -60,16 +62,23 @@ import com.expenses.splits.SplitMethod
  * After a category change, "Change the others too?" (v0.3.3 76, 78) may ask about the payee's older payments; "Move
  * all" then shows "5 payments moved" / "Now in Medical" with Undo at the top of the page (77).
  *
+ * A payment that can be lent offers "Lent to a friend" (design/spec/v0.4.0 A 04, A 05). A lent one (A 14) shows "Not
+ * counted: lent to a friend" and its loan in place of the category and who it counts for, has no Edit, and offers "Not
+ * lent", which asks first (A 15).
+ *
  * @param state what to show; see [ExpenseDetailUiState]. [ExpenseDetailUiState.Removed] keeps the last page drawn,
  * without acting on taps, as the caller goes back.
  * @param onEvent called with what the person did; see [ExpenseDetailEvent].
  * @param modifier outer modifier. The screen fills the space it is given and keeps clear of the system bars.
+ * @param canOpenLoan true when the loan page is in the app: the "Lent to Priya" row of a lent payment then opens it
+ * and ends in a chevron; otherwise it only informs.
  */
 @Composable
 fun ExpenseDetailScreen(
     state: ExpenseDetailUiState,
     onEvent: (ExpenseDetailEvent) -> Unit,
     modifier: Modifier = Modifier,
+    canOpenLoan: Boolean = false,
 ) {
     val leaving = state == ExpenseDetailUiState.Removed
     val events: (ExpenseDetailEvent) -> Unit = if (leaving) ({ }) else onEvent
@@ -80,7 +89,7 @@ fun ExpenseDetailScreen(
         is ExpenseDetailUiState.Shown -> FadeThroughContent(targetState = drawn, contentKey = { it.edit == null }) { shown ->
             val edit = shown.edit
             if (edit == null) {
-                DetailView(shown, events, modifier)
+                if (shown.details.status == ExpenseStatus.LENT) LentView(shown, events, modifier, canOpenLoan) else DetailView(shown, events, modifier)
             } else {
                 val current = transition.targetState == EnterExitState.Visible
                 DetailEdit(shown.details, shown.split, edit, events, modifier, backEnabled = current, shown.customCategories)
@@ -94,6 +103,107 @@ fun ExpenseDetailScreen(
     AnimatedOverlay((state as? ExpenseDetailUiState.Shown)?.takeIf { it.edit == null }?.samePayee) { offer ->
         SamePayeeQuestion(offer, onEvent, overlay = this)
     }
+    AnimatedOverlay((state as? ExpenseDetailUiState.Shown)?.takeIf { it.confirmingNotLent }) { shown ->
+        shown.lent?.let { NotLentQuestion(it, shown.details, onEvent, overlay = this) }
+    }
+}
+
+/**
+ * A payment marked as lent (design/spec/v0.4.0 A 14): no Edit; who was paid, "Not counted: lent to a friend", the loan
+ * ("Lent to Priya" / "₹2,500 · not repaid", which opens the loan when [canOpenLoan]) and the note; the original message;
+ * and "Not lent".
+ */
+@Composable
+private fun LentView(
+    state: ExpenseDetailUiState.Shown,
+    onEvent: (ExpenseDetailEvent) -> Unit,
+    modifier: Modifier,
+    canOpenLoan: Boolean,
+) {
+    val details = state.details
+    val lent = state.lent
+    PaymentPage(
+        title = stringResource(R.string.payment_detail_title),
+        onBack = { onEvent(ExpenseDetailEvent.Back) },
+        modifier = modifier,
+        footer = {
+            AppButton(
+                label = stringResource(R.string.lend_detail_not_lent),
+                onClick = { onEvent(ExpenseDetailEvent.NotLent) },
+                modifier = Modifier.fillMaxWidth(),
+                style = ButtonStyle.Ghost,
+                size = ButtonSize.Medium,
+                enabled = lent != null,
+            )
+        },
+    ) {
+        DetailHeader(details, state.split)
+        SurfaceCard {
+            InfoRow(
+                title = merchantText(details.merchant),
+                subtitle = stringResource(R.string.payment_detail_paid_to),
+                icon = categoryIcon(details.category, details.custom),
+            )
+            InfoRow(
+                title = stringResource(R.string.lend_detail_not_counted),
+                subtitle = stringResource(R.string.lend_detail_not_counted_why),
+                icon = AppIcon.Calculator,
+            )
+            if (lent != null) {
+                InfoRow(
+                    title = stringResource(R.string.lend_detail_lent_to, lent.friend),
+                    subtitle = loanLine(lent),
+                    icon = AppIcon.Cash,
+                    onClick = if (canOpenLoan) ({ onEvent(ExpenseDetailEvent.OpenLoan(lent.loanId)) }) else null,
+                    opens = canOpenLoan,
+                )
+            }
+            InfoRow(
+                title = details.note?.takeIf(String::isNotBlank) ?: stringResource(R.string.payment_detail_no_note),
+                subtitle = stringResource(R.string.payment_detail_note),
+                icon = AppIcon.Edit,
+            )
+        }
+        details.originalMessage?.takeIf(String::isNotBlank)?.let { OriginalMessage(it) }
+    }
+}
+
+/** "₹2,500 · not repaid", "₹3,000 of ₹5,000 still out" or "₹5,000 · repaid": where the loan stands, in words. */
+@Composable
+private fun loanLine(lent: LentInfo): String {
+    val amount = formatRupees(lent.amountMinor)
+    return when (lent.status) {
+        LoanStatus.NOT_REPAID -> stringResource(R.string.lend_detail_not_repaid, amount)
+        LoanStatus.PART_REPAID -> stringResource(R.string.lend_detail_part_repaid, formatRupees(lent.outMinor), amount)
+        LoanStatus.REPAID -> stringResource(R.string.lend_detail_repaid, amount)
+    }
+}
+
+/**
+ * "Not lent after all?" (design/spec/v0.4.0 A 15): what happens to the payment, by what it was before it was lent, and
+ * to the repayments; "Not lent" and "Keep it".
+ */
+@Composable
+private fun NotLentQuestion(lent: LentInfo, details: ExpenseDetails, onEvent: (ExpenseDetailEvent) -> Unit, overlay: OverlayScope) {
+    val amount = formatRupees(details.amountMinor)
+    val what = when (lent.before) {
+        ExpenseStatus.ADDED -> stringResource(R.string.lend_detail_not_lent_added, lent.friend, amount, monthName(details.month))
+        ExpenseStatus.IGNORED -> stringResource(R.string.lend_detail_not_lent_ignored, lent.friend, amount)
+        ExpenseStatus.DETECTED, ExpenseStatus.LENT -> stringResource(R.string.lend_detail_not_lent_waiting, lent.friend, amount)
+    }
+    val repaid = lent.repayments.takeIf { it > 0 }?.let {
+        pluralStringResource(R.plurals.lend_detail_not_lent_repayments, it, it)
+    }
+    ChoiceDialog(
+        icon = AppIcon.Cash,
+        title = stringResource(R.string.lend_detail_not_lent_title),
+        body = listOfNotNull(what, repaid).joinToString(" "),
+        confirmLabel = stringResource(R.string.lend_detail_not_lent),
+        dismissLabel = stringResource(R.string.lend_detail_not_lent_keep),
+        onConfirm = { onEvent(ExpenseDetailEvent.ConfirmNotLent) },
+        onDismiss = { onEvent(ExpenseDetailEvent.DismissNotLent) },
+        overlay = overlay,
+    )
 }
 
 /** The expense as rows, with the actions that fit its status at the bottom. */
@@ -258,13 +368,25 @@ private fun ColumnScope.DetailActions(state: ExpenseDetailUiState.Shown, onEvent
             onClick = { onEvent(ExpenseDetailEvent.Review) },
             modifier = Modifier.fillMaxWidth(),
         )
-        ExpenseStatus.IGNORED -> AppButton(
-            label = stringResource(R.string.payment_detail_add_back),
-            onClick = { onEvent(ExpenseDetailEvent.CountAgain) },
-            modifier = Modifier.fillMaxWidth(),
-            style = ButtonStyle.Secondary,
-        )
-        // Lent to a friend (0.4.0): no actions yet; part A draws "Not lent" (A 14).
+        ExpenseStatus.IGNORED -> {
+            AppButton(
+                label = stringResource(R.string.payment_detail_add_back),
+                onClick = { onEvent(ExpenseDetailEvent.CountAgain) },
+                modifier = Modifier.fillMaxWidth(),
+                style = ButtonStyle.Secondary,
+            )
+            // An old ignored payment may have been a loan (design/spec/v0.4.0 A 05).
+            if (state.lendable) {
+                AppButton(
+                    label = stringResource(R.string.lend_action),
+                    onClick = { onEvent(ExpenseDetailEvent.Lend) },
+                    modifier = Modifier.fillMaxWidth(),
+                    style = ButtonStyle.Ghost,
+                    size = ButtonSize.Medium,
+                )
+            }
+        }
+        // A lent payment has its own page (LentView).
         ExpenseStatus.LENT -> Unit
         ExpenseStatus.ADDED -> {
             if (state.canSplit) {
@@ -275,13 +397,23 @@ private fun ColumnScope.DetailActions(state: ExpenseDetailUiState.Shown, onEvent
                     style = ButtonStyle.Secondary,
                 )
             }
-            AppButton(
-                label = stringResource(R.string.payment_detail_delete),
-                onClick = { onEvent(ExpenseDetailEvent.Delete) },
-                modifier = Modifier.fillMaxWidth(),
-                style = ButtonStyle.Ghost,
-                size = ButtonSize.Medium,
-            )
+            if (state.lendable) {
+                // "Lent to a friend" and "Delete expense" side by side (design/spec/v0.4.0 A 04).
+                GhostButtonPair(
+                    first = stringResource(R.string.lend_action),
+                    onFirst = { onEvent(ExpenseDetailEvent.Lend) },
+                    second = stringResource(R.string.payment_detail_delete),
+                    onSecond = { onEvent(ExpenseDetailEvent.Delete) },
+                )
+            } else {
+                AppButton(
+                    label = stringResource(R.string.payment_detail_delete),
+                    onClick = { onEvent(ExpenseDetailEvent.Delete) },
+                    modifier = Modifier.fillMaxWidth(),
+                    style = ButtonStyle.Ghost,
+                    size = ButtonSize.Medium,
+                )
+            }
         }
     }
 }

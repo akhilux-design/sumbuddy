@@ -14,6 +14,7 @@ import com.expenses.app.di.appViewModel
 import com.expenses.app.ui.nav.CHOSEN_CATEGORY_KEY
 import com.expenses.app.ui.nav.ChooseCategory
 import com.expenses.app.ui.nav.Home
+import com.expenses.app.ui.nav.LendPayment
 import com.expenses.app.ui.nav.ReviewPayments
 import com.expenses.app.ui.nav.SplitPayment
 import com.expenses.app.ui.nav.isCurrent
@@ -30,7 +31,9 @@ fun NavGraphBuilder.reviewDestinations(navController: NavController) {
  * payment without adding it, so the card shows it on return. "More" in the Edit payment sheet opens Choose category
  * with the sheet's choice as a draft: nothing is stored, and the category chosen comes back to the sheet. "Split it
  * instead" puts the payment in the run's splits and opens Split it (Sign in first when signed out); Done on Split.
- * Sorted. comes back here, and the split counts as added. Done on All sorted ends the run and goes back to Home; when
+ * Sorted. comes back here, and the split counts as added. "Lent" (design/spec/v0.4.0 A 02) puts the payment in the
+ * run's lent payments and opens Lent to a friend; Done or Undo on Lent (result) comes back here, the payment then
+ * counted as lent or a card again. Done on All sorted ends the run and goes back to Home; when
  * nothing waits from the start, the screen leaves.
  */
 @Composable
@@ -39,6 +42,7 @@ private fun ReviewPaymentsRoute(navController: NavController, entry: NavBackStac
         ReviewPaymentsViewModel(
             app.expenses, app.clock, app.reviewSession, app.appScope, createSavedStateHandle(),
             customCategories = app.customCategories.observeAll(),
+            loans = app.loans,
         )
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -77,6 +81,10 @@ private fun ReviewPaymentsRoute(navController: NavController, entry: NavBackStac
                 is ReviewPaymentsEvent.Split -> once {
                     viewModel.onEvent(event)
                     navController.navigate(SplitPayment(event.paymentId)) { launchSingleTop = true }
+                }
+                is ReviewPaymentsEvent.Lend -> once {
+                    viewModel.onEvent(event)
+                    navController.navigate(LendPayment(event.paymentId)) { launchSingleTop = true }
                 }
                 else -> viewModel.onEvent(event)
             }

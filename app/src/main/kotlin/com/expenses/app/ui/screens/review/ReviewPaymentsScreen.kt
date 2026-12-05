@@ -53,6 +53,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -86,6 +87,7 @@ import com.expenses.app.ui.icons.ArtIcon
 import com.expenses.app.ui.motion.AnimatedOverlay
 import com.expenses.app.ui.motion.FadeThroughContent
 import com.expenses.app.ui.motion.OverlayScope
+import com.expenses.app.ui.screens.home.EqualActions
 import com.expenses.app.ui.screens.payment.CategoryPicker
 import com.expenses.app.ui.screens.payment.PaymentPage
 import com.expenses.app.ui.screens.payment.ScopePicker
@@ -352,17 +354,26 @@ private fun ReviewingContent(
             actionLabel = stringResource(R.string.review_add_all),
             onAction = { onEvent(ReviewPaymentsEvent.OpenAddAll) },
             footer = {
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.s12)) {
+                // Ignore, Lent and Add in equal widths (design/spec/v0.4.0 A 02); a card bill payment has no Lent. They
+                // stack when a label does not fit (a large font size), as the payment card on Home does.
+                val lendName = stringResource(R.string.lend_action)
+                EqualActions(spacing = Space.s12) {
                     AppButton(
                         label = stringResource(R.string.review_ignore),
                         onClick = { decide(ReviewDecision.Ignore) },
-                        modifier = Modifier.weight(1f),
                         style = ButtonStyle.Secondary,
                     )
+                    if (card.lendable) {
+                        AppButton(
+                            label = stringResource(R.string.lend_review_button),
+                            onClick = { if (!swipe.leaving) onEvent(ReviewPaymentsEvent.Lend(card.id)) },
+                            modifier = Modifier.semantics { contentDescription = lendName },
+                            style = ButtonStyle.Secondary,
+                        )
+                    }
                     AppButton(
                         label = stringResource(R.string.review_add),
                         onClick = { decide(ReviewDecision.Add) },
-                        modifier = Modifier.weight(1f),
                     )
                 }
             },
@@ -392,6 +403,7 @@ private fun ReviewingContent(
             val addLabel = stringResource(R.string.review_add)
             val ignoreLabel = stringResource(R.string.review_ignore)
             val editLabel = stringResource(R.string.review_edit_details)
+            val lendLabel = stringResource(R.string.lend_action)
             val colors = AppTheme.colors
             val cardsBehind = state.cardsBehind
             Box(
@@ -418,9 +430,18 @@ private fun ReviewingContent(
                             layer = layer,
                             stack = { stack.value },
                             reduceMotion = reduceMotion,
-                            actions = listOf(
+                            actions = listOfNotNull(
                                 CustomAccessibilityAction(addLabel) { decide(ReviewDecision.Add); true },
                                 CustomAccessibilityAction(ignoreLabel) { decide(ReviewDecision.Ignore); true },
+                                // "Lent to a friend" (design/spec/v0.4.0 A 02), as the footer's "Lent".
+                                if (layer.card.lendable) {
+                                    CustomAccessibilityAction(lendLabel) {
+                                        onEvent(ReviewPaymentsEvent.Lend(layer.card.id))
+                                        true
+                                    }
+                                } else {
+                                    null
+                                },
                                 CustomAccessibilityAction(editLabel) {
                                     onEvent(ReviewPaymentsEvent.OpenEdit(layer.card.id))
                                     true
@@ -781,7 +802,8 @@ private fun BreakdownRow(total: CategoryTotal) {
 }
 
 /**
- * All sorted (design 38): laid out like Expense added, with what was added and ignored and the month so far. It has
+ * All sorted (design 38): laid out like Expense added, with what was added, ignored and lent (design/spec/v0.4.0 A 19)
+ * and the month so far. It has
  * no back arrow; Back does what Done does (the run ends), so a later review never carries this one's counts.
  */
 @Composable
@@ -852,6 +874,14 @@ private fun SortedContent(
                 title = stringResource(R.string.review_sorted_ignored, state.ignoredCount),
                 subtitle = stringResource(R.string.review_sorted_ignored_body),
                 icon = AppIcon.Ban,
+            )
+        }
+        // Payments marked as lent from the stack (design/spec/v0.4.0 A 19).
+        if (state.lentCount > 0) {
+            InfoRow(
+                title = stringResource(R.string.lend_review_sorted_lent, state.lentCount),
+                subtitle = stringResource(R.string.lend_review_sorted_lent_body),
+                icon = AppIcon.Cash,
             )
         }
         StatTile(

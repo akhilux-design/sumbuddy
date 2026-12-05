@@ -149,7 +149,7 @@ private fun MonthPage(shown: MonthUiState, onEvent: (MonthEvent) -> Unit) {
                 }
             }
         }
-        if (shown.notCounted.isNotEmpty()) notCountedRows(shown.notCounted)
+        if (shown.notCounted.isNotEmpty() || shown.lent != null) notCountedRows(shown.notCounted, shown.lent)
         activityDays(days = shown.days, onItemClick = { onEvent(MonthEvent.ItemClicked(it)) })
     }
 }
@@ -158,7 +158,7 @@ private fun MonthPage(shown: MonthUiState, onEvent: (MonthEvent) -> Unit) {
  * Card bill payments under their own heading, "Not counted" in place of a percent, and a line that says why (v0.3.3
  * 31-month-view-your-own-category-and-card-bill): 12 dp around the heading and the line, as around "By category".
  */
-private fun LazyListScope.notCountedRows(rows: List<MonthCategory>) {
+private fun LazyListScope.notCountedRows(rows: List<MonthCategory>, lent: MonthLent?) {
     item(key = "not-counted") {
         AnimatedItem {
             SectionLabel(
@@ -170,10 +170,18 @@ private fun LazyListScope.notCountedRows(rows: List<MonthCategory>) {
     items(rows, key = { "not-counted-${it.category}" }) { row ->
         AnimatedItem { NotCountedRow(row) }
     }
+    // Payments marked as lent (design/spec/v0.4.0 A 18): one line after the card bills.
+    if (lent != null) item(key = "not-counted-lent") { AnimatedItem { LentRow(lent) } }
     item(key = "not-counted-note") {
         AnimatedItem {
             AppText(
-                text = stringResource(R.string.month_not_counted_note),
+                text = stringResource(
+                    when {
+                        lent == null -> R.string.month_not_counted_note
+                        rows.isEmpty() -> R.string.lend_month_note_lent
+                        else -> R.string.lend_month_note_both
+                    },
+                ),
                 style = AppTheme.type.caption,
                 color = AppTheme.colors.textSecondary,
                 modifier = Modifier.fillMaxWidth().padding(top = SectionExtraGap),
@@ -191,6 +199,19 @@ private fun NotCountedRow(row: MonthCategory) {
         amount = formatRupees(row.totalMinor),
         meta = stringResource(R.string.month_not_counted_meta),
         icon = row.category.icon,
+        kind = ExpenseRowKind.Personal,
+    )
+}
+
+/** The month's payments marked as lent: "Lent · 2 payments · ₹7,500 · Not counted" (design/spec/v0.4.0 A 18). */
+@Composable
+private fun LentRow(lent: MonthLent) {
+    ExpenseRow(
+        title = stringResource(R.string.lend_month_lent),
+        subtitle = pluralStringResource(R.plurals.month_not_counted_count, lent.count, lent.count),
+        amount = formatRupees(lent.totalMinor),
+        meta = stringResource(R.string.month_not_counted_meta),
+        icon = AppIcon.Cash,
         kind = ExpenseRowKind.Personal,
     )
 }

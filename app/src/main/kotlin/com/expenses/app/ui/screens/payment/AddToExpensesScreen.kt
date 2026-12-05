@@ -18,6 +18,7 @@ import com.expenses.app.ui.components.AppSwitch
 import com.expenses.app.ui.components.ButtonSize
 import com.expenses.app.ui.components.ButtonStyle
 import com.expenses.app.ui.components.EmptyState
+import com.expenses.app.ui.components.GhostButtonPair
 import com.expenses.app.ui.components.SettingRow
 import com.expenses.app.ui.components.TagTone
 import com.expenses.app.ui.format.categoryName
@@ -30,8 +31,9 @@ import com.expenses.app.ui.theme.Space
  * Add to expenses (design 02-everyday/05-add-to-expenses): the person confirms a payment read from SMS. The amount,
  * when and from which account are shown; "Paid to", the category (guessed) and the note can be changed, and Just me
  * or Family chosen. "Add to <month>" counts it in its month; "Split it instead" opens Split it for the payment
- * (signed out, Sign in first). A card bill payment (v0.3.3 102) counts for nobody and is never split: it has no Count
- * it in, no "Split it instead", and its button says "Add".
+ * (signed out, Sign in first); "Lent to a friend" beside it opens Lent to a friend (design/spec/v0.4.0 A 03). A card
+ * bill payment (v0.3.3 102) counts for nobody and is never split nor lent: it has no Count it in, no "Split it instead"
+ * and no "Lent to a friend", and its button says "Add".
  *
  * @param state what to show; see [AddToExpensesUiState]. [AddToExpensesUiState.Added] keeps the last form drawn, with
  * its taps ignored, so it fades out under Expense added as the caller moves on ("Result arrival").
@@ -88,14 +90,14 @@ private fun AddToExpensesForm(
                 modifier = Modifier.fillMaxWidth(),
                 enabled = !state.saving,
             )
-            // A card bill payment is never split: what the card bought is.
+            // A card bill payment is never split, nor lent: what the card bought is. Lent to a friend sits beside Split
+            // it instead (design/spec/v0.4.0 A 03).
             if (counted) {
-                AppButton(
-                    label = stringResource(R.string.payment_add_split_instead),
-                    onClick = { onEvent(AddToExpensesEvent.Split) },
-                    modifier = Modifier.fillMaxWidth(),
-                    style = ButtonStyle.Ghost,
-                    size = ButtonSize.Medium,
+                GhostButtonPair(
+                    first = stringResource(R.string.payment_add_split_instead),
+                    onFirst = { onEvent(AddToExpensesEvent.Split) },
+                    second = stringResource(R.string.lend_action),
+                    onSecond = { onEvent(AddToExpensesEvent.Lend) },
                 )
             }
         },
@@ -175,14 +177,18 @@ private fun AlreadySorted(
         modifier = modifier,
     ) {
         EmptyState(
-            icon = AppIcon.CheckCircle,
+            icon = if (state.lent) AppIcon.Cash else AppIcon.CheckCircle,
             title = stringResource(R.string.payment_add_sorted_title),
             body = stringResource(
-                if (state.added) R.string.payment_add_sorted_body_added else R.string.payment_add_sorted_body_ignored,
+                when {
+                    state.lent -> R.string.lend_add_sorted_lent
+                    state.added -> R.string.payment_add_sorted_body_added
+                    else -> R.string.payment_add_sorted_body_ignored
+                },
             ),
             modifier = Modifier.padding(top = Space.s16),
         ) {
-            if (state.added) {
+            if (state.added || state.lent) {
                 AppButton(
                     label = stringResource(R.string.payment_add_see_expense),
                     onClick = { onEvent(AddToExpensesEvent.SeeExpense) },

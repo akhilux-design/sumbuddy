@@ -13,6 +13,7 @@ import com.expenses.app.ui.screens.grouppage.groupPageDestinations
 import com.expenses.app.ui.screens.groups.groupsDestinations
 import com.expenses.app.ui.screens.home.homeDestinations
 import com.expenses.app.ui.screens.join.joinDestinations
+import com.expenses.app.ui.screens.lend.lendDestinations
 import com.expenses.app.ui.screens.onboarding.onboardingGraph
 import com.expenses.app.ui.screens.payment.paymentDestinations
 import com.expenses.app.ui.screens.review.reviewDestinations
@@ -94,5 +95,6 @@ private fun AppNavGraph(
         categoryDestinations(navController)
         statsDestinations(navController)
         updateDestinations(navController)
+        lendDestinations(navController)
     }
 }

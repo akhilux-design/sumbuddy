@@ -4,6 +4,7 @@ import androidx.activity.compose.LocalActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -25,6 +26,8 @@ import com.expenses.app.ui.nav.ChooseCategory
 import com.expenses.app.ui.nav.ExpenseAdded
 import com.expenses.app.ui.nav.ExpenseDetail
 import com.expenses.app.ui.nav.Home
+import com.expenses.app.ui.nav.LendPayment
+import com.expenses.app.ui.nav.LoanPage
 import com.expenses.app.ui.nav.NEW_CATEGORY_KEY
 import com.expenses.app.ui.nav.NewCategory
 import com.expenses.app.ui.nav.RecurringSplitOffer
@@ -99,6 +102,10 @@ private fun AddToExpensesRoute(navController: NavController, entry: NavBackStack
                 // Split it for this payment; Add to expenses stays under it (Sign in first when signed out).
                 AddToExpensesEvent.Split -> once {
                     navController.navigate(SplitPayment(expenseId)) { launchSingleTop = true }
+                }
+                // Lent to a friend for this payment; Add to expenses stays under it and leaves once it is lent.
+                AddToExpensesEvent.Lend -> once {
+                    navController.navigate(LendPayment(expenseId)) { launchSingleTop = true }
                 }
                 AddToExpensesEvent.SeeExpense -> once {
                     navController.navigate(ExpenseDetail(expenseId)) {
@@ -207,6 +214,7 @@ private fun ExpenseDetailRoute(navController: NavController, entry: NavBackStack
             billPaidBy = { id -> app.cardBillReader.observeBillPaidBy(id) },
             customCategories = app.customCategories.observeAll(),
             undoTimeout = { undoBarMillis(appContext) },
+            loans = app.loans,
         )
     }
     val activity = LocalActivity.current
@@ -243,8 +251,11 @@ private fun ExpenseDetailRoute(navController: NavController, entry: NavBackStack
         entry.savedStateHandle[CATEGORY_CHANGED_KEY] = null
         CategoryChoice.decode(text)?.let { viewModel.onEvent(ExpenseDetailEvent.CategoryChanged(it)) }
     }
+    // The loan page comes with the Lent section; until it is registered the loan's row only informs.
+    val canOpenLoan = remember(navController) { navController.graph.findNode<LoanPage>() != null }
     ExpenseDetailScreen(
         state = state,
+        canOpenLoan = canOpenLoan,
         onEvent = { event ->
             when (event) {
                 ExpenseDetailEvent.Back -> navController.leave(entry)
@@ -265,8 +276,20 @@ private fun ExpenseDetailRoute(navController: NavController, entry: NavBackStack
                         launchSingleTop = true
                     }
                 }
+                ExpenseDetailEvent.Lend -> once {
+                    navController.navigate(LendPayment(expenseId)) { launchSingleTop = true }
+                }
+                // Not lent: the loan goes and the payment is put back (`haptic/confirm`, the person's dialog action).
+                ExpenseDetailEvent.ConfirmNotLent -> {
+                    haptics.confirm()
+                    viewModel.onEvent(event)
+                }
                 is ExpenseDetailEvent.OpenCardBill -> once {
                     navController.navigate(CardBillView(event.billId)) { launchSingleTop = true }
+                }
+                // "Lent to Priya" on a lent payment (design/spec/v0.4.0 A 14) opens its loan.
+                is ExpenseDetailEvent.OpenLoan -> if (canOpenLoan) {
+                    once { navController.navigate(LoanPage(event.loanId)) { launchSingleTop = true } }
                 }
                 // The others moved, or went back: the person's dialog action or undo is done (`haptic/confirm`).
                 ExpenseDetailEvent.MoveOthers, ExpenseDetailEvent.UndoMove -> {

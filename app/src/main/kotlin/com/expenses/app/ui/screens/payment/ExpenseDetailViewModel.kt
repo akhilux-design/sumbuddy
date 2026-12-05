@@ -10,6 +10,7 @@ import com.expenses.app.data.category.CustomCategory
 import com.expenses.app.data.model.Expense
 import com.expenses.app.data.model.ExpenseScope
 import com.expenses.app.data.model.ExpenseSource
+import com.expenses.app.data.model.ExpenseStatus
 import com.expenses.app.data.model.payee
 import com.expenses.app.data.repository.ExpenseRepository
 import com.expenses.app.groups.data.GroupExpenseWithShares
@@ -17,6 +18,9 @@ import com.expenses.app.groups.data.GroupText
 import com.expenses.app.groups.data.GroupsRepository
 import com.expenses.app.groups.data.SplitLabel
 import com.expenses.app.groups.data.SplitRule
+import com.expenses.app.lend.LendMath
+import com.expenses.app.lend.LendRepository
+import com.expenses.app.lend.LoanDetail
 import com.expenses.app.ui.state.keepForm
 import com.expenses.app.ui.time.UNDO_BAR_MILLIS
 import com.expenses.parser.Direction
@@ -63,6 +67,13 @@ import kotlinx.coroutines.sync.withLock
  * @param undoTimeout how long "5 payments moved" offers Undo, in milliseconds, read at each move; null for no time
  * limit (TalkBack on: `undoBarMillis`).
  * @param sleep waits that long; tests replace it.
+ * @param loans money lent to friends (0.4.0): the loan of a lent payment (A 14) and "Not lent" (A 15); null leaves
+ * lending out.
+ *
+ * Lent to a friend (design/spec/v0.4.0 A 04, A 05, A 14, A 15): an added or ignored payment of the person's own that
+ * can be lent offers "Lent to a friend" (the caller opens Lent to a friend). A lent payment shows its loan in place of
+ * its category and who it counts for, cannot be edited, and offers "Not lent", which asks first and then puts the
+ * payment back as it was before (waiting, added or ignored), removing the loan and its repayments.
  *
  * Change the others too (v0.3.3 76 to 78; flow lane 05, suggestion 3): when the person changes the category of a
  * payment (on Choose category, or with Save changes) and older payments of their own to the same payee are in another
@@ -84,6 +95,7 @@ class ExpenseDetailViewModel(
     private val customCategories: Flow<List<CustomCategory>> = flowOf(emptyList()),
     private val undoTimeout: () -> Long? = { UNDO_BAR_MILLIS },
     private val sleep: suspend (Long) -> Unit = { delay(it) },
+    private val loans: LendRepository? = null,
 ) : ViewModel() {
     /** What the screen adds to the stored expense. */
     private data class Local(
@@ -92,6 +104,7 @@ class ExpenseDetailViewModel(
         val removed: Boolean = false,
         val offer: Offer? = null,
         val moved: Moved? = null,
+        val confirmingNotLent: Boolean = false,
     )
 
     /**
@@ -149,11 +162,20 @@ class ExpenseDetailViewModel(
             combine(groups.observeSplitLabel(groupExpenseId), rule) { label, kept -> label?.let { Linked(it, kept) } }
         }
 
-    /** The bill this payment pays, while it is a Card bill payment that pays one. */
-    private val bill: Flow<CardBillDetail?> = billPaidBy(expenseId)
+    /** The loan of this payment while it is lent; null otherwise. */
+    private val loan: Flow<LoanDetail?> = loans?.observeLoanOfPayment(expenseId) ?: flowOf(null)
+
+    /** The bill this payment pays (while it is a Card bill payment that pays one) and its loan, read together. */
+    private val extras = combine(billPaidBy(expenseId), loan) { bill, loan -> bill to loan }
 
     /** The screen's state. */
-    val state: StateFlow<ExpenseDetailUiState> = combine(row, linked, local, bill, customCategories) { row, linked, local, bill, custom ->
+    val state: StateFlow<ExpenseDetailUiState> = combine(
+        row,
+        linked,
+        local,
+        extras,
+        customCategories,
+    ) { row, linked, local, (bill, loan), custom ->
         val expense = row?.expense
         when {
             local.removed -> ExpenseDetailUiState.Removed
@@ -185,9 +207,24 @@ class ExpenseDetailViewModel(
                 customCategories = custom,
                 samePayee = local.offer?.shown(custom),
                 moved = local.moved?.let { MovedOthers(it.undo.size, it.target, it.target.ownIn(custom)) },
+                lendable = loans != null && LendMath.canLend(expense) &&
+                    (expense.status == ExpenseStatus.ADDED || expense.status == ExpenseStatus.IGNORED),
+                lent = loan?.takeIf { expense.status == ExpenseStatus.LENT }?.let(::lentInfo),
+                confirmingNotLent = local.confirmingNotLent && expense.status == ExpenseStatus.LENT,
             )
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), ExpenseDetailUiState.Loading)
+
+    /** The loan as Expense detail says it (A 14, A 15). */
+    private fun lentInfo(detail: LoanDetail): LentInfo = LentInfo(
+        loanId = detail.loan.id,
+        friend = detail.shortName,
+        status = detail.view.status,
+        amountMinor = detail.loan.amountMinor,
+        outMinor = detail.view.outMinor,
+        before = detail.loan.priorStatus ?: ExpenseStatus.DETECTED,
+        repayments = detail.repayments.size,
+    )
 
     /** The bill a Card bill payment pays, or that it pays none; null for any other payment. */
     private fun cardBillOf(expense: Expense, bill: CardBillDetail?): PaysCardBill? {
@@ -253,8 +290,12 @@ class ExpenseDetailViewModel(
             ExpenseDetailEvent.DismissDelete -> local.update { it.copy(confirmingDelete = false) }
             ExpenseDetailEvent.ConfirmDelete -> delete()
             ExpenseDetailEvent.CountAgain -> countAgain()
+            ExpenseDetailEvent.NotLent -> local.update { it.copy(confirmingNotLent = true) }
+            ExpenseDetailEvent.DismissNotLent -> local.update { it.copy(confirmingNotLent = false) }
+            ExpenseDetailEvent.ConfirmNotLent -> notLent()
             ExpenseDetailEvent.ChangeCategory, ExpenseDetailEvent.Split, ExpenseDetailEvent.OpenSplitRule,
             ExpenseDetailEvent.Review, ExpenseDetailEvent.Back, is ExpenseDetailEvent.OpenCardBill,
+            ExpenseDetailEvent.Lend, is ExpenseDetailEvent.OpenLoan,
             -> Unit
         }
     }
@@ -454,6 +495,14 @@ class ExpenseDetailViewModel(
             if (expenses.get(expenseId) != null) expenses.ignore(expenseId)
             local.update { it.copy(removed = true) }
         }
+    }
+
+    /** "Not lent" in the question (A 15): the loan and its repayments go; the payment is as it was before. */
+    private fun notLent() {
+        val loanId = (state.value as? ExpenseDetailUiState.Shown)?.lent?.loanId
+        local.update { it.copy(confirmingNotLent = false) }
+        if (loanId == null || loans == null) return
+        viewModelScope.launch { loans.deleteLoan(loanId) }
     }
 
     private fun countAgain() {

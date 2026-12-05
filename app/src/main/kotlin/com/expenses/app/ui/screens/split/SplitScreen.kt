@@ -387,7 +387,11 @@ private class AroundTransformation(private val prefix: String, private val suffi
 private fun CannotSplit(reason: CannotSplitReason, onBack: () -> Unit, modifier: Modifier) {
     PageFrame(title = stringResource(R.string.split_title), onBack = onBack, modifier = modifier) {
         EmptyState(
-            icon = if (reason == CannotSplitReason.GONE) AppIcon.Search else AppIcon.Split,
+            icon = when (reason) {
+                CannotSplitReason.GONE -> AppIcon.Search
+                CannotSplitReason.LENT -> AppIcon.Cash
+                else -> AppIcon.Split
+            },
             title = stringResource(R.string.split_cannot_title),
             body = stringResource(
                 when (reason) {
@@ -395,6 +399,7 @@ private fun CannotSplit(reason: CannotSplitReason, onBack: () -> Unit, modifier:
                     CannotSplitReason.ALREADY_SPLIT -> R.string.split_cannot_already
                     CannotSplitReason.NOT_SPLITTABLE -> R.string.split_cannot_other
                     CannotSplitReason.CARD_BILL -> R.string.split_cannot_card_bill
+                    CannotSplitReason.LENT -> R.string.lend_split_cannot
                 },
             ),
             modifier = Modifier.padding(top = Space.s16),

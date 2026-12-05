@@ -30,6 +30,7 @@ fun MonthRoute(onBack: () -> Unit, onOpenExpense: (Long) -> Unit, onOpenStatisti
             clock = app.clock,
             splitLabels = app.groups.observeSplitLabels(),
             trackingStart = app.settings.settings.map { it.trackingStartAt }.distinctUntilChanged(),
+            lendLabels = app.loans.observePaymentLabels(),
         )
     }
     val state by viewModel.state.collectAsStateWithLifecycle()

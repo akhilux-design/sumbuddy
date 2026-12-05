@@ -270,6 +270,7 @@ sealed interface LendLabel {
      * @param loanId its loan.
      * @param status where the loan stands.
      * @param outMinor what is still out on it.
+     * @param note the loan's note, or null; Activity's search finds the payment by it.
      */
     data class Lent(
         val personId: Long,
@@ -278,6 +279,7 @@ sealed interface LendLabel {
         val loanId: Long,
         val status: LoanStatus,
         val outMinor: Long,
+        val note: String? = null,
     ) : LendLabel
 
     /**

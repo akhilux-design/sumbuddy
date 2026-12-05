@@ -12,6 +12,7 @@ import com.expenses.app.data.model.ReviewItem
 import com.expenses.app.data.repository.ExpenseRepository
 import com.expenses.app.data.repository.ReviewRepository
 import com.expenses.app.groups.data.SplitLabel
+import com.expenses.app.lend.LendLabel
 import com.expenses.app.ui.icons.AppIcon
 import com.expenses.app.ui.time.minuteTicks
 import com.expenses.app.ui.time.months
@@ -55,6 +56,9 @@ import kotlinx.coroutines.flow.stateIn
  * person splits nothing.
  * @param categoryName the name of a built-in category as the person reads it ("Food"), which search matches.
  * @param compute where the list is worked out: off the main thread, as a search reads many payments at each key.
+ * @param lendLabels what lending says about each payment (`LendRepository.observePaymentLabels`). Payments marked as
+ * lent (design/spec/v0.4.0 A 16) are listed under All and Me as "Lent to Priya · UPI", never under Family, Splits or
+ * Ignored, and count for nothing; search finds them by the friend's name and the loan's note too (A 21).
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class ActivityViewModel(
@@ -64,6 +68,7 @@ class ActivityViewModel(
     splitLabels: Flow<Map<String, SplitLabel>> = flowOf(emptyMap()),
     categoryName: (Category) -> String = { it.name },
     compute: CoroutineDispatcher = Dispatchers.Default,
+    lendLabels: Flow<Map<Long, LendLabel>> = flowOf(emptyMap()),
 ) : ViewModel() {
     private val filter = MutableStateFlow(ActivityFilter.All)
 
@@ -89,12 +94,14 @@ class ActivityViewModel(
     private val limit = search.map { if (it != null) SEARCH_LIMIT else LIST_LIMIT }.distinctUntilChanged()
 
     private val lists = limit.flatMapLatest { limit ->
+        val lent = combine(expenses.observeLatestLent(limit), lendLabels) { rows, labels -> rows to labels }
         combine(
             expenses.observeLatest(limit),
             expenses.observeIgnored(limit),
             reviews.observeOpen(),
             splitLabels,
-        ) { added, ignored, openReviews, labels -> Lists(added, ignored, openReviews, labels) }
+            lent,
+        ) { added, ignored, openReviews, labels, (lentRows, lend) -> Lists(added, ignored, openReviews, labels, lentRows, lend) }
     }
 
     private val choices = combine(filter, search) { selected, typed -> selected to typed }
@@ -145,11 +152,18 @@ class ActivityViewModel(
         today: LocalDate,
         query: ActivitySearchQuery?,
     ): Pair<ActivityContent, ActivityFound?> {
-        if (lists.added.isEmpty() && lists.ignored.isEmpty() && lists.openReviews.isEmpty()) return ActivityContent.Empty to null
-        val listed = if (selected == ActivityFilter.Ignored) lists.ignored else lists.added
+        if (lists.added.isEmpty() && lists.ignored.isEmpty() && lists.openReviews.isEmpty() && lists.lent.isEmpty()) {
+            return ActivityContent.Empty to null
+        }
+        val listed = when (selected) {
+            ActivityFilter.Ignored -> lists.ignored
+            // Lent payments are the person's own: under All and Me only (A 16).
+            ActivityFilter.All, ActivityFilter.Me -> lists.added + lists.lent
+            ActivityFilter.Family, ActivityFilter.Splits -> lists.added
+        }
         val expenseRows = listed
-            .map { it to it.toActivityItem(lists.splitLabels) }
-            .filter { (row, item) -> matches(row, item, selected) && (query == null || found(row, item, query)) }
+            .map { it to it.toActivityItem(lists.splitLabels, lists.lendLabels) }
+            .filter { (row, item) -> matches(row, item, selected) && (query == null || found(row, item, query, lists.lendLabels)) }
         val reviewRows = if (selected == ActivityFilter.All) {
             lists.openReviews.filter { query == null || query.matches(texts = listOf(it.sender), amountsPaise = emptyList()) }
         } else {
@@ -168,7 +182,7 @@ class ActivityViewModel(
      * Whether [query] finds a row: by its payee, its note, the category the row names (money in names none) or its
      * amounts (the whole payment, the person's share, a split's whole bill). Never by the SMS text.
      */
-    private fun found(row: ExpenseWithAccount, item: ActivityItem, query: ActivitySearchQuery): Boolean {
+    private fun found(row: ExpenseWithAccount, item: ActivityItem, query: ActivitySearchQuery, lend: Map<Long, LendLabel>): Boolean {
         val expense = row.expense
         val category = if (expense.direction == Direction.CREDIT) {
             null
@@ -176,8 +190,10 @@ class ActivityViewModel(
             row.customCategory?.name ?: categoryNames.getValue(expense.category)
         }
         val splitTotal = (item.detail as? ActivityItemDetail.Split)?.totalPaise
+        // A lent payment is found by its friend's name and the loan's note too (A 21).
+        val loan = lend[expense.id] as? LendLabel.Lent
         return query.matches(
-            texts = listOf(expense.payee, expense.note, category),
+            texts = listOf(expense.payee, expense.note, category, loan?.name, loan?.note),
             amountsPaise = listOf(expense.amountMinor, expense.myShareMinor, splitTotal),
         )
     }
@@ -192,7 +208,7 @@ class ActivityViewModel(
 
     private fun matches(row: ExpenseWithAccount, item: ActivityItem, filter: ActivityFilter): Boolean = when (filter) {
         ActivityFilter.All, ActivityFilter.Ignored -> true
-        ActivityFilter.Me -> row.expense.scope == ExpenseScope.ME
+        ActivityFilter.Me -> row.expense.scope == ExpenseScope.ME || item.detail is ActivityItemDetail.Lent
         ActivityFilter.Family -> row.expense.scope == ExpenseScope.FAMILY
         ActivityFilter.Splits -> item.detail is ActivityItemDetail.Split
     }
@@ -225,6 +241,8 @@ class ActivityViewModel(
         val ignored: List<ExpenseWithAccount>,
         val openReviews: List<ReviewItem>,
         val splitLabels: Map<String, SplitLabel>,
+        val lent: List<ExpenseWithAccount> = emptyList(),
+        val lendLabels: Map<Long, LendLabel> = emptyMap(),
     )
 
     private companion object {

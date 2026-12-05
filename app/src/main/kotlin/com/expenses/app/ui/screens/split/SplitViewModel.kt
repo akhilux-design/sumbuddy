@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.expenses.app.data.category.Category
 import com.expenses.app.data.category.CategoryGuesser
 import com.expenses.app.data.model.Expense
+import com.expenses.app.data.model.ExpenseStatus
 import com.expenses.app.data.model.ExpenseWithAccount
 import com.expenses.app.data.model.payee
 import com.expenses.app.data.repository.ExpenseRepository
@@ -85,6 +86,7 @@ class SplitViewModel(
             val linked: Boolean,
             val splittable: Boolean,
             val cardBill: Boolean = false,
+            val lent: Boolean = false,
         ) : Basis
 
         data object Gone : Basis
@@ -163,6 +165,8 @@ class SplitViewModel(
         if (basis !is Basis.Ready) return SplitUiState.CannotSplit(CannotSplitReason.GONE)
         val busy = choices.saving || choices.finished
         if (!busy && basis.linked) return SplitUiState.CannotSplit(CannotSplitReason.ALREADY_SPLIT)
+        // Marked as lent (A 22): from an old notification or Add to expenses opened before it was lent.
+        if (!busy && basis.lent) return SplitUiState.CannotSplit(CannotSplitReason.LENT)
         // A card bill payment is not spending, so it is never split (Home's card and the notification leave Split out;
         // an older notification or a rejected split tried again still lands here).
         if (basis.cardBill) return SplitUiState.CannotSplit(CannotSplitReason.CARD_BILL)
@@ -244,6 +248,7 @@ class SplitViewModel(
             linked = expense.groupExpenseId != null,
             splittable = expense.direction == Direction.DEBIT && expense.currency == Expense.INR,
             cardBill = !expense.category.countsAsSpending,
+            lent = expense.status == ExpenseStatus.LENT,
         )
     }
 

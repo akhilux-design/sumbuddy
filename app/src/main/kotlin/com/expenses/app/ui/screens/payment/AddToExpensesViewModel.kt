@@ -77,8 +77,11 @@ class AddToExpensesViewModel(
             edits.added || (edits.saving && expense?.status == ExpenseStatus.ADDED) ->
                 AddToExpensesUiState.Added(expenseId)
             expense == null -> AddToExpensesUiState.Gone
-            expense.status != ExpenseStatus.DETECTED ->
-                AddToExpensesUiState.AlreadySorted(expenseId, added = expense.status == ExpenseStatus.ADDED)
+            expense.status != ExpenseStatus.DETECTED -> AddToExpensesUiState.AlreadySorted(
+                expenseId,
+                added = expense.status == ExpenseStatus.ADDED,
+                lent = expense.status == ExpenseStatus.LENT,
+            )
             else -> AddToExpensesUiState.Form(
                 amountMinor = expense.amountMinor,
                 time = PaymentTime.of(expense.occurredAt, clock),
@@ -107,7 +110,9 @@ class AddToExpensesViewModel(
             is AddToExpensesEvent.NoteChanged -> edits.update { it.copy(note = event.text) }
             is AddToExpensesEvent.AlwaysThisCategoryChanged -> edits.update { it.copy(alwaysThisCategory = event.on) }
             AddToExpensesEvent.Add -> add()
-            AddToExpensesEvent.Split, AddToExpensesEvent.MoreCategories, AddToExpensesEvent.SeeExpense, AddToExpensesEvent.Back -> Unit
+            AddToExpensesEvent.Split, AddToExpensesEvent.Lend, AddToExpensesEvent.MoreCategories, AddToExpensesEvent.SeeExpense,
+            AddToExpensesEvent.Back,
+            -> Unit
         }
     }
 

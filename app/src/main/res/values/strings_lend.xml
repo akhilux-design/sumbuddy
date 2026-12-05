@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Money lent to friends (0.4.0, build/keep/v0.4.0/spec.md; design/spec/v0.4.0). Part A: marking a payment as lent. -->
+
+    <!-- The entry, on Home's payment card, Add to expenses and Expense detail (A 00 to A 05). Also the screen reader
+         name of Review's "Lent" button. -->
+    <string name="lend_action">Lent to a friend</string>
+    <!-- Review payments' footer (A 02): the short word between Ignore and Add. -->
+    <string name="lend_review_button">Lent</string>
+
+    <!-- Lent to a friend (A 06 to A 10) -->
+    <string name="lend_pick_title">Lent to a friend</string>
+    <!-- Under the amount: "Paid to Priya Nair". -->
+    <string name="lend_pick_paid_to">Paid to %1$s</string>
+    <string name="lend_pick_heading">Who did you lend it to?</string>
+    <string name="lend_pick_name">Name</string>
+    <string name="lend_pick_name_hint">Type a name</string>
+    <string name="lend_pick_people">People</string>
+    <string name="lend_pick_matches">Matches the name on the payment</string>
+    <!-- "₹6,500 still to come back" -->
+    <string name="lend_pick_still_out">%1$s still to come back</string>
+    <string name="lend_pick_paid_back">Paid back everything</string>
+    <string name="lend_pick_from_groups">From your groups</string>
+    <!-- A typed name nobody has: "Add “Sneha”" / "New person" (A 07). -->
+    <string name="lend_pick_add_new">Add “%1$s”</string>
+    <string name="lend_pick_new_person">New person</string>
+    <!-- Nobody known yet (A 08). -->
+    <string name="lend_pick_nobody_yet">Type the name of the person you lent it to.</string>
+    <!-- Mark as lent with nobody chosen (A 09). -->
+    <string name="lend_pick_choose_someone">Choose who you lent it to.</string>
+    <string name="lend_pick_note">Note (optional)</string>
+    <string name="lend_pick_note_hint">What was it for?</string>
+    <string name="lend_pick_not_counted_title">Not counted as spending</string>
+    <string name="lend_pick_not_counted_body">Lent money comes back, so it stays out of your month.</string>
+    <string name="lend_pick_mark">Mark as lent</string>
+
+    <!-- Nothing to mark here (A 12) -->
+    <string name="lend_cannot_title">Nothing to mark here</string>
+    <string name="lend_cannot_gone">This payment is not here any more.</string>
+    <string name="lend_cannot_split">This payment is split. Delete the split first, then mark it as lent.</string>
+    <string name="lend_cannot_card_bill">A card bill payment is not lent to anyone.</string>
+    <string name="lend_cannot_already">This payment is already marked as lent.</string>
+    <string name="lend_cannot_not_rupees">Only payments in rupees can be marked as lent.</string>
+    <string name="lend_cannot_go_back">Go back</string>
+
+    <!-- Lent (result, A 13) -->
+    <!-- "Lent to Priya" -->
+    <string name="lend_added_title">Lent to %1$s</string>
+    <!-- "₹2,500 is left out of your November spending." -->
+    <string name="lend_added_body">%1$s is left out of your %2$s spending.</string>
+    <string name="lend_added_still_out">still to come back</string>
+    <string name="lend_added_see_all">See everything you lent</string>
+    <string name="lend_added_see_all_where">On Home and under You</string>
+    <string name="lend_added_done">Done</string>
+    <string name="lend_added_undo">Undo</string>
+
+    <!-- Expense detail of a lent payment (A 14, A 15) -->
+    <string name="lend_detail_not_counted">Not counted: lent to a friend</string>
+    <string name="lend_detail_not_counted_why">It is not spending. It comes back.</string>
+    <!-- "Lent to Priya" -->
+    <string name="lend_detail_lent_to">Lent to %1$s</string>
+    <!-- "₹2,500 · not repaid" -->
+    <string name="lend_detail_not_repaid">%1$s · not repaid</string>
+    <!-- "₹3,000 of ₹5,000 still out" -->
+    <string name="lend_detail_part_repaid">%1$s of %2$s still out</string>
+    <!-- "₹5,000 · repaid" -->
+    <string name="lend_detail_repaid">%1$s · repaid</string>
+    <string name="lend_detail_not_lent">Not lent</string>
+    <string name="lend_detail_not_lent_title">Not lent after all?</string>
+    <!-- Priya, ₹2,500 -->
+    <string name="lend_detail_not_lent_waiting">The loan to %1$s is removed. The %2$s payment waits on Home again, to add or ignore.</string>
+    <!-- Priya, ₹2,500, November -->
+    <string name="lend_detail_not_lent_added">The loan to %1$s is removed. The %2$s payment counts in %3$s again.</string>
+    <!-- Priya, ₹2,500 -->
+    <string name="lend_detail_not_lent_ignored">The loan to %1$s is removed. The %2$s payment goes back to Ignored.</string>
+    <plurals name="lend_detail_not_lent_repayments">
+        <item quantity="one">Its %1$d repayment is removed too.</item>
+        <item quantity="other">Its %1$d repayments are removed too.</item>
+    </plurals>
+    <string name="lend_detail_not_lent_keep">Keep it</string>
+
+    <!-- A lent payment's row in Activity, Home's Latest and Month view (A 16, A 17, A 18): "Lent to Priya · UPI". -->
+    <string name="lend_row_lent_to">Lent to %1$s · %2$s</string>
+
+    <!-- Month view, Not counted in spending (A 18) -->
+    <string name="lend_month_lent">Lent</string>
+    <string name="lend_month_note_both">Left out of the month\'s total: a card bill is already counted, and lent money comes back.</string>
+    <string name="lend_month_note_lent">Left out of the month\'s total: lent money comes back.</string>
+
+    <!-- Review payments, All sorted (A 19): "Lent 1" / "Not counted. Listed under Lent." -->
+    <string name="lend_review_sorted_lent">Lent %1$d</string>
+    <string name="lend_review_sorted_lent_body">Not counted. Listed under Lent.</string>
+
+    <!-- Add to expenses, already sorted (A 20) -->
+    <string name="lend_add_sorted_lent">You marked this payment as lent.</string>
+
+    <!-- Split it of a lent payment (A 22) -->
+    <string name="lend_split_cannot">This payment is marked as lent, so it is not split.</string>
+</resources>

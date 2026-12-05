@@ -66,6 +66,12 @@ private val PersonAvatarColors: List<AvatarColor> =
     listOf(AvatarColor.Green, AvatarColor.Pink, AvatarColor.Blue, AvatarColor.Orange, AvatarColor.Yellow)
 
 /**
+ * The [index]th colour given to other people, from 0 ([PersonAvatarColors]: green, pink, blue, orange, yellow, then green
+ * again). For people outside groups, such as those the person lent money to (0.4.0).
+ */
+fun personAvatarColor(index: Int): AvatarColor = PersonAvatarColors[Math.floorMod(index, PersonAvatarColors.size)]
+
+/**
  * The colours of named groups, in the order they are given out: the oldest group is green, the next yellow, the third
  * blue (the design draws Flat 302 green, Goa trip yellow and Office lunch blue on 02-everyday/20, 44 and 85), then
  * pink and orange, then green again.
@@ -127,6 +133,9 @@ class AvatarColors private constructor(
      * themself is known by gives [SelfAvatarColor].
      */
     fun ofPerson(personKey: String): AvatarColor = people[personKey] ?: UnknownAvatarColor
+
+    /** True when the person known by [personKey] is in one of the groups on this phone, so [ofPerson] knows them. */
+    fun knows(personKey: String): Boolean = personKey in people
 
     /** The colour of the group [groupId]. */
     fun ofGroup(groupId: String): AvatarColor = groups[groupId] ?: UnknownAvatarColor

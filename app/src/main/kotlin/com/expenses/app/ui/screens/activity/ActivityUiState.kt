@@ -236,6 +236,16 @@ sealed interface ActivityItemDetail {
      */
     data class Ignored(val category: Category, val paidWith: PaidWithLabel) : ActivityItemDetail
 
+    /**
+     * A payment the person marked as lent to a friend (design/spec/v0.4.0 A 16): listed with the cash icon, "Lent to
+     * Priya · UPI" and "Not spending" under the amount, never counted. Listed under All and Me, never under Family,
+     * Splits or Ignored.
+     *
+     * @param friend the friend's short name, or null while it is not read yet ("Lent to a friend").
+     * @param paidWith how it was paid.
+     */
+    data class Lent(val friend: String?, val paidWith: PaidWithLabel) : ActivityItemDetail
+
     /** A payment the app could not read fully. The row is outlined and asks the user to check it. */
     data object NeedsReview : ActivityItemDetail
 }

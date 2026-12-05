@@ -9,6 +9,7 @@ import com.expenses.app.data.model.ExpenseScope
 import com.expenses.app.data.model.ExpenseSource
 import com.expenses.app.data.model.ExpenseStatus
 import com.expenses.app.data.model.PaidWith
+import com.expenses.app.lend.LoanStatus
 import com.expenses.parser.Direction
 import com.expenses.splits.SplitMethod
 import java.time.LocalDate
@@ -38,6 +39,11 @@ sealed interface ExpenseDetailUiState {
      * @param customCategories the person's own categories, for the chip of one chosen in the edit form.
      * @param samePayee "Change the others too?", asked after the category changed (v0.3.3 76, 78), or null.
      * @param moved the bar after "Move all" with its Undo (v0.3.3 77), or null.
+     * @param lendable true when "Lent to a friend" shows (design/spec/v0.4.0 A 04, A 05): a payment of the person's own
+     * that is added or ignored and can be lent ([com.expenses.app.lend.LendMath.canLend]): not split, not a card bill
+     * payment, not money in, not a friend's expense.
+     * @param lent the loan of a payment marked as lent (A 14), or null.
+     * @param confirmingNotLent true while "Not lent after all?" is asked (A 15).
      */
     @Immutable
     data class Shown(
@@ -49,6 +55,9 @@ sealed interface ExpenseDetailUiState {
         val customCategories: List<CustomCategory> = emptyList(),
         val samePayee: SamePayeeOffer? = null,
         val moved: MovedOthers? = null,
+        val lendable: Boolean = false,
+        val lent: LentInfo? = null,
+        val confirmingNotLent: Boolean = false,
     ) : ExpenseDetailUiState {
         /**
          * True when "Split this expense" shows: a counted rupee debit that is not part of a split and not a card bill
@@ -59,6 +68,29 @@ sealed interface ExpenseDetailUiState {
                 details.currency == Expense.INR && !details.linked && details.category.countsAsSpending
     }
 }
+
+/**
+ * The loan of a payment marked as lent, as Expense detail says it (design/spec/v0.4.0 A 14, A 15): "Lent to Priya" /
+ * "₹2,500 · not repaid".
+ *
+ * @param loanId the loan.
+ * @param friend the friend's short name.
+ * @param status where the loan stands.
+ * @param amountMinor the loan, in paise.
+ * @param outMinor what is still out on it.
+ * @param before what the payment was before it was lent, which "Not lent" puts back: waiting, added or ignored.
+ * @param repayments how many repayments "Not lent" removes too.
+ */
+@Immutable
+data class LentInfo(
+    val loanId: Long,
+    val friend: String,
+    val status: LoanStatus,
+    val amountMinor: Long,
+    val outMinor: Long,
+    val before: ExpenseStatus,
+    val repayments: Int,
+)
 
 /**
  * "Change the others too?" (v0.3.3 76, 78; flow lane 05, suggestion 3): the category of this payment was just changed,
@@ -293,6 +325,21 @@ sealed interface ExpenseDetailEvent {
 
     /** The back button. */
     data object Back : ExpenseDetailEvent
+
+    /** "Lent to a friend" (A 04, A 05): open Lent to a friend. Handled by the caller. */
+    data object Lend : ExpenseDetailEvent
+
+    /** "Not lent" on a lent payment (A 14): ask first (A 15). */
+    data object NotLent : ExpenseDetailEvent
+
+    /** "Not lent" in the question: the loan goes, and the payment is as it was before it was lent. */
+    data object ConfirmNotLent : ExpenseDetailEvent
+
+    /** "Keep it" in the question, or the question was dismissed. */
+    data object DismissNotLent : ExpenseDetailEvent
+
+    /** The "Lent to Priya" row: open the loan ([loanId]). Handled by the caller. */
+    data class OpenLoan(val loanId: Long) : ExpenseDetailEvent
 
     /** The "Pays the HDFC Millennia bill" row: open the Card bill view of [billId]. Handled by the caller. */
     data class OpenCardBill(val billId: Long) : ExpenseDetailEvent

@@ -16,6 +16,8 @@ import com.expenses.app.groups.M_RAHUL2
 import com.expenses.app.groups.RAHUL_USER
 import com.expenses.app.groups.data.MemberEntity
 import com.expenses.app.groups.data.SplitRule
+import com.expenses.app.lend.LendRepository
+import com.expenses.app.lend.PersonChoice
 import com.expenses.app.ui.components.SelfAvatarColor
 import com.expenses.app.ui.components.AvatarColor
 import com.expenses.splits.SplitMethod
@@ -82,6 +84,21 @@ class SplitViewModelTest {
         // Priya second: pink): the same colours as on the Group page and the settle screens, whatever the order of
         // the rows.
         assertEquals(listOf(SelfAvatarColor, AvatarColor.Pink, AvatarColor.Green), form.people.map { it.avatar })
+    }
+
+    @Test fun aLentPaymentIsNotSplitAndSaysWhy() = runTest {
+        // Opened from an older "Payment detected" notification after the payment was marked as lent (design/spec/v0.4.0 A 22).
+        env.seedGroup()
+        val payment = env.smsPayment(250_000, "Priya Nair")
+        val loans = LendRepository(env.db.lendDao(), env.expenses, env.transactions, env.clock)
+        val loanId = loans.lendPayment(payment, PersonChoice.Typed("Priya"), null)!!
+        val vm = splitOf(SplitSource.Payment(payment))
+
+        assertEquals(SplitUiState.CannotSplit(CannotSplitReason.LENT), vm.state.first { it is SplitUiState.CannotSplit })
+        assertEquals(ExpenseStatus.LENT, env.expenses.get(payment)!!.status)
+        // Not lent after all: it can be split again.
+        loans.deleteLoan(loanId)
+        assertTrue(vm.form { it.people.size == 3 }.canSplit)
     }
 
     @Test fun aCardBillPaymentIsNotSplitAndSaysWhy() = runTest {

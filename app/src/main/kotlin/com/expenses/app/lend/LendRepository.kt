@@ -364,6 +364,10 @@ class LendRepository(
     /** One loan's page; null once it is deleted. */
     fun observeLoan(loanId: Long): Flow<LoanDetail?> = snapshot.map { it.loan(loanId) }.distinctUntilChanged()
 
+    /** The loan made from payment [expenseId] (Expense detail of a lent payment, A 14); null when it has none. */
+    fun observeLoanOfPayment(expenseId: Long): Flow<LoanDetail?> =
+        snapshot.map { data -> data.loans.firstOrNull { it.expenseId == expenseId }?.let { data.loan(it.id) } }.distinctUntilChanged()
+
     /** Every loan with something out, oldest first (day, then id), with its person and its payment's payee. */
     fun observeOpenLoans(): Flow<List<OpenLoan>> = snapshot.map { it.openLoans() }.distinctUntilChanged()
 
@@ -372,6 +376,10 @@ class LendRepository(
      * that paid loans back ([LendLabel.PaidBack]).
      */
     fun observePaymentLabels(): Flow<Map<Long, LendLabel>> = snapshot.map { it.labels() }.distinctUntilChanged()
+
+    /** Everyone lent to, in the order they were first lent to (their avatar colours follow it, [lendAvatarColors]). */
+    fun observePeopleByFirstLent(): Flow<List<LendPerson>> =
+        dao.observePeople().map { people -> people.sortedWith(compareBy({ it.createdAt }, { it.id })) }.distinctUntilChanged()
 
     private fun today(): LocalDate = LocalDate.now(clock)
 
@@ -492,7 +500,7 @@ private data class LendSnapshot(
             val id = loan.expenseId ?: continue
             val person = peopleById[loan.personId] ?: continue
             val view = view(loan)
-            labels[id] = LendLabel.Lent(person.id, person.name, shortNameOf(person), loan.id, view.status, view.outMinor)
+            labels[id] = LendLabel.Lent(person.id, person.name, shortNameOf(person), loan.id, view.status, view.outMinor, loan.note)
         }
         val loansById = loans.associateBy { it.id }
         repayments.filter { it.creditExpenseId != null }.groupBy { it.creditExpenseId!! }.forEach { (creditId, parts) ->

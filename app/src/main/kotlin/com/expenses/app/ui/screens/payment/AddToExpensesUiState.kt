@@ -19,9 +19,10 @@ sealed interface AddToExpensesUiState {
      * The payment was already added or ignored, for example from the notification.
      *
      * @param expenseId the payment's id.
-     * @param added true when it is in the expenses, false when it was ignored.
+     * @param added true when it is in the expenses, false when it was ignored or lent.
+     * @param lent true when it was marked as lent to a friend (design/spec/v0.4.0 A 20).
      */
-    data class AlreadySorted(val expenseId: Long, val added: Boolean) : AddToExpensesUiState
+    data class AlreadySorted(val expenseId: Long, val added: Boolean, val lent: Boolean = false) : AddToExpensesUiState
 
     /**
      * The person just added the payment; the screen moves on to Expense added.
@@ -92,6 +93,9 @@ sealed interface AddToExpensesEvent {
 
     /** "Split it instead" was tapped: open Split it for the payment. Handled by the caller. */
     data object Split : AddToExpensesEvent
+
+    /** "Lent to a friend" was tapped: open Lent to a friend for the payment (A 03). Handled by the caller. */
+    data object Lend : AddToExpensesEvent
 
     /** "See expense" on an already added payment was tapped. */
     data object SeeExpense : AddToExpensesEvent

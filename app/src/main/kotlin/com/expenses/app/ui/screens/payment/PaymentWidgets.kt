@@ -115,9 +115,11 @@ internal fun PaymentPage(
  * @param tagTone the tag's colours.
  * @param amount the formatted amount, "₹450".
  * @param caption the line under it, "Today 9:12 · HDFC card ••4521".
+ * @param line one more line under the caption in Body/M, or null for none: "Paid to Priya Nair" on Lent to a friend
+ * (design/spec/v0.4.0 A 06).
  */
 @Composable
-internal fun AmountHeader(tag: String, tagTone: TagTone, amount: String, caption: String) {
+internal fun AmountHeader(tag: String, tagTone: TagTone, amount: String, caption: String, line: String? = null) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -134,6 +136,9 @@ internal fun AmountHeader(tag: String, tagTone: TagTone, amount: String, caption
             color = AppTheme.colors.textSecondary,
             textAlign = TextAlign.Center,
         )
+        if (line != null) {
+            AppText(text = line, style = AppTheme.type.bodyM, color = AppTheme.colors.textSecondary, textAlign = TextAlign.Center)
+        }
     }
 }
 

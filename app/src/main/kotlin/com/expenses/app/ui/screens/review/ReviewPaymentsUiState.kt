@@ -52,6 +52,8 @@ sealed interface ReviewPaymentsUiState {
      * (Undo on "Split. Sorted." takes a split back, not this screen), so Undo is hidden as on the stack.
      * @param notCountedCount how many of the payments added pay a card bill: added, but not counted in [addedMinor];
      * the screen says so in words.
+     * @param lentCount payments marked as lent to a friend in this run (design/spec/v0.4.0 A 19): "Lent 1" / "Not
+     * counted. Listed under Lent."
      */
     @Immutable
     data class Sorted(
@@ -63,9 +65,10 @@ sealed interface ReviewPaymentsUiState {
         val monthTotalMinor: Long,
         val canUndo: Boolean = true,
         val notCountedCount: Int = 0,
+        val lentCount: Int = 0,
     ) : ReviewPaymentsUiState {
         /** Every payment decided in this review. */
-        val sortedCount: Int get() = addedCount + ignoredCount
+        val sortedCount: Int get() = addedCount + ignoredCount + lentCount
 
         /** The payments added that count as spending, so [addedMinor] is said only when there is one. */
         val countedCount: Int get() = addedCount - notCountedCount
@@ -89,6 +92,8 @@ sealed interface ReviewPaymentsUiState {
  * with the family without the person seeing it (a "Do this every time" rule can make it wait as Family).
  * @param note the person's note, or null; shown as a "Note" row when set.
  * @param custom the person's own category, shown in place of [category] (Other); null for a built-in one.
+ * @param lendable true when the payment can be lent ([com.expenses.app.lend.LendMath.canLend]): the footer has "Lent"
+ * (design/spec/v0.4.0 A 02). False for a card bill payment, whose footer stays Ignore and Add.
  */
 @Immutable
 data class ReviewCard(
@@ -102,6 +107,7 @@ data class ReviewCard(
     val scope: ExpenseScope = ExpenseScope.ME,
     val note: String? = null,
     val custom: CustomCategory? = null,
+    val lendable: Boolean = true,
 )
 
 /**
@@ -150,6 +156,12 @@ enum class ReviewDecision {
 
     /** Swiped left or "Ignore": not counted. */
     Ignore,
+
+    /**
+     * "Lent", then "Mark as lent" on Lent to a friend (design/spec/v0.4.0 A 02): not counted, listed under Lent. Never a
+     * swipe; it becomes a decision once the payment is lent.
+     */
+    Lent,
 }
 
 /** Everything the person can do on Review payments. */
@@ -208,6 +220,12 @@ sealed interface ReviewPaymentsEvent {
      * split), and the caller opens Split it.
      */
     data class Split(val paymentId: Long) : ReviewPaymentsEvent
+
+    /**
+     * "Lent" on [paymentId], or its TalkBack action "Lent to a friend" (design/spec/v0.4.0 A 02): the payment becomes
+     * one of the run's lent payments (a decision once it is lent), and the caller opens Lent to a friend.
+     */
+    data class Lend(val paymentId: Long) : ReviewPaymentsEvent
 
     /** The back button. Handled by the caller. */
     data object Back : ReviewPaymentsEvent

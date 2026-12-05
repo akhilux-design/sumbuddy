@@ -32,6 +32,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -432,7 +433,8 @@ internal fun HighlightCard(content: @Composable ColumnScope.() -> Unit) {
 }
 
 /**
- * The payment found in SMS with its Add, Split and Ignore buttons (no Split for a card bill payment).
+ * The payment found in SMS with its Add, Split and Ignore buttons (no Split for a card bill payment), and "Lent to a
+ * friend" under them for a payment that can be lent (design/spec/v0.4.0 A 00).
  *
  * @param payment the payment to decide on.
  * @param onEvent receives the choice.
@@ -507,6 +509,16 @@ private fun DetectedPaymentCard(payment: DetectedPayment, onEvent: (HomeEvent) -
                 size = ButtonSize.Medium,
             )
         }
+        // Lent to a friend (design/spec/v0.4.0 A 00, A 01): full width under the three, above "Review all".
+        if (payment.lendable) {
+            AppButton(
+                label = stringResource(R.string.lend_action),
+                onClick = { onEvent(HomeEvent.LendDetectedPayment(payment.id)) },
+                modifier = Modifier.fillMaxWidth(),
+                style = ButtonStyle.Ghost,
+                size = ButtonSize.Medium,
+            )
+        }
         if (payment.othersWaiting > 0) {
             // Several wait: a line under the actions, then "Review all N" opens them as a stack (design 33).
             Box(
@@ -568,30 +580,32 @@ private fun TrackingTipCard(onTurnOn: () -> Unit, onNotNow: () -> Unit) {
     }
 }
 
-/** The two passes of [EqualActions]: the unplaced copy that gives natural widths, then the buttons shown. */
+/** The two passes of [EqualActions]: the unplaced copy that gives the widest label, then the buttons shown. */
 private enum class EqualActionsSlot { Probe, Buttons }
 
 /**
  * Buttons side by side in equal widths, top aligned, as the design draws the card actions. When one label does
  * not fit its share on one line (a large font size), the buttons are stacked at full width instead, so no word is
- * broken.
+ * broken. Review payments' footer uses it too (Ignore, Lent, Add; design/spec/v0.4.0 A 02).
  *
  * @param spacing the space between two buttons, across or down.
  * @param content the buttons, in order.
  */
 @Composable
-private fun EqualActions(spacing: Dp, content: @Composable () -> Unit) {
+internal fun EqualActions(spacing: Dp, content: @Composable () -> Unit) {
     SubcomposeLayout(modifier = Modifier.fillMaxWidth()) { constraints ->
         val gap = spacing.roundToPx()
         val width = constraints.maxWidth
-        // A copy of the buttons measured at their natural width only to choose the arrangement; it is never
-        // placed. Intrinsic measurements are not used because they keep the fallback font after the app font loads.
-        val natural = subcompose(EqualActionsSlot.Probe, content).map { it.measure(Constraints()) }
-        val count = natural.size
+        // A copy of the buttons in one column, measured at their natural width only to choose the arrangement: the
+        // column is as wide as the widest label. It is never placed, and screen readers and tests never see it.
+        // Intrinsic measurements are not used because they keep the fallback font after the app font loads.
+        val widest = subcompose(EqualActionsSlot.Probe) { Column(Modifier.clearAndSetSemantics {}) { content() } }
+            .maxOfOrNull { it.measure(Constraints()).width } ?: 0
+        val measurables = subcompose(EqualActionsSlot.Buttons, content)
+        val count = measurables.size
         if (count == 0) return@SubcomposeLayout layout(width, 0) {}
         val share = (width - gap * (count - 1)) / count
-        val fits = natural.all { it.width <= share }
-        val measurables = subcompose(EqualActionsSlot.Buttons, content)
+        val fits = widest <= share
         if (fits) {
             // The last button takes the pixels left over by the division, so the row ends exactly at the edge.
             val last = width - (share + gap) * (count - 1)

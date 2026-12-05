@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.expenses.app.data.model.CategoryTotal
 import com.expenses.app.data.repository.ExpenseRepository
 import com.expenses.app.groups.data.SplitLabel
+import com.expenses.app.lend.LendLabel
 import com.expenses.app.ui.screens.activity.groupByDay
 import com.expenses.app.ui.screens.activity.toActivityItem
 import java.time.Clock
@@ -38,6 +39,9 @@ import kotlinx.coroutines.flow.stateIn
  * as they do on Activity ("Travel · your share of ₹558", the group's name).
  * @param trackingStart when the app started reading bank SMS (`AppSettings.trackingStartAt`), or null before it was
  * chosen: Previous reaches its month even when nothing was added in it.
+ * @param lendLabels what lending says about each payment (`LendRepository.observePaymentLabels`): the month's payments
+ * marked as lent are listed in its days ("Lent to Priya · UPI") and summed on the "Lent" line under "Not counted in
+ * spending" (design/spec/v0.4.0 A 18); they never count.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class MonthViewModel(
@@ -47,6 +51,7 @@ class MonthViewModel(
     private val clock: Clock,
     private val splitLabels: Flow<Map<String, SplitLabel>> = flowOf(emptyMap()),
     trackingStart: Flow<Instant?> = flowOf(null),
+    private val lendLabels: Flow<Map<Long, LendLabel>> = flowOf(emptyMap()),
 ) : ViewModel() {
     private val shownMonth = savedState.getStateFlow(KEY_MONTH, openedMonth.toString()).map(YearMonth::parse)
 
@@ -74,12 +79,14 @@ class MonthViewModel(
 
     /** One month as the screen shows it, read again whenever its expenses change. */
     private fun observe(month: YearMonth): Flow<MonthUiState> {
-        val days = combine(expenses.observeMonth(month), splitLabels) { added, labels ->
+        val lent = expenses.observeLentMonth(month)
+        val days = combine(expenses.observeMonth(month), lent, splitLabels, lendLabels) { added, lentRows, labels, lend ->
+            val lentLine = if (lentRows.isEmpty()) null else MonthLent(lentRows.size, lentRows.sumOf { it.expense.amountMinor })
             groupByDay(
-                items = added.map { it.toActivityItem(labels) to it.expense.occurredAt },
+                items = (added + lentRows).map { it.toActivityItem(labels, lend) to it.expense.occurredAt },
                 zone = clock.zone,
                 today = LocalDate.now(clock),
-            )
+            ) to lentLine
         }
         return combine(
             expenses.observeMonthTotal(month),
@@ -87,13 +94,14 @@ class MonthViewModel(
             expenses.observeNotCountedTotals(month),
             days,
             firstMonth.filterNotNull(),
-        ) { spent, categories, notCounted, byDay, first ->
+        ) { spent, categories, notCounted, (byDay, lentLine), first ->
             val now = YearMonth.now(clock)
             MonthUiState(
                 month = month,
                 spentMinor = spent,
                 categories = categories.map { it.toMonthCategory(spent) },
                 notCounted = notCounted.map { MonthCategory(it.category, it.count, it.totalMinor, percent = 0) },
+                lent = lentLine,
                 days = byDay,
                 canGoPrevious = month > first,
                 canGoNext = month < now,

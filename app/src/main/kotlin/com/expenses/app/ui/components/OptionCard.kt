@@ -91,6 +91,49 @@ fun OptionCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    ChoiceCard(title, subtitle, selected, onClick, modifier, verticalPadding = Space.s16) { IconBubble(icon = icon) }
+}
+
+/**
+ * Person Choice (design/spec/v0.4.0, A 06 to A 10): an [OptionCard] with the person's [Avatar] in place of the icon
+ * bubble and 12dp above and below the content, for picking one person ("Priya" / "Matches the name on the payment").
+ * Its face, outline, edge, radio mark, motion, haptics and screen reader role are the Option Card's. The avatar says
+ * nothing to screen readers: the name does.
+ *
+ * @param name the person's name.
+ * @param subtitle one line about them, for example "₹6,500 still to come back".
+ * @param initial the letter in the avatar.
+ * @param avatarColor the colour of the avatar circle.
+ * @param selected true when this person is the chosen one.
+ * @param onClick called when the user taps the card.
+ * @param modifier layout changes from the caller, applied to the whole card including the edge space.
+ */
+@Composable
+fun PersonChoice(
+    name: String,
+    subtitle: String,
+    initial: String,
+    avatarColor: AvatarColor,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    ChoiceCard(name, subtitle, selected, onClick, modifier, verticalPadding = Space.s12) {
+        Avatar(initial = initial, color = avatarColor)
+    }
+}
+
+/** The face of [OptionCard] and [PersonChoice], with [leading] at the start. */
+@Composable
+private fun ChoiceCard(
+    title: String,
+    subtitle: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier,
+    verticalPadding: Dp,
+    leading: @Composable () -> Unit,
+) {
     val colors = AppTheme.colors
     val haptics = LocalAppHaptics.current
     val source = remember { MutableInteractionSource() }
@@ -137,11 +180,11 @@ fun OptionCard(
             contentAlignment = Alignment.Center,
         ) {
             Row(
-                modifier = Modifier.padding(strokeWidth + Space.s16),
+                modifier = Modifier.padding(horizontal = strokeWidth + Space.s16, vertical = strokeWidth + verticalPadding),
                 horizontalArrangement = Arrangement.spacedBy(Space.s12),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                IconBubble(icon = icon)
+                leading()
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.s2)) {
                     AppText(text = title, style = AppTheme.type.title, color = colors.textPrimary)
                     AppText(text = subtitle, style = AppTheme.type.caption, color = colors.textSecondary)

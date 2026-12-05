@@ -538,6 +538,40 @@ data class StatisticsCategory(
     val customId: Long? = null,
 )
 
+/**
+ * Lent to a friend (design/spec/v0.4.0 A 06 to A 10, A 12): who a payment was lent to, and a note. A modal, opened from
+ * Home's payment card, Review payments, Add to expenses and Expense detail. Owned by the lend feature.
+ *
+ * @param expenseId the payment to mark as lent.
+ */
+@Serializable
+data class LendPayment(val expenseId: Long)
+
+/**
+ * Lent (result) (design/spec/v0.4.0 A 13): "Lent to Priya" with Done and Undo, after "Mark as lent".
+ *
+ * @param loanId the loan just made.
+ */
+@Serializable
+data class LoanAdded(val loanId: Long)
+
+/**
+ * The Lent section (design/spec/v0.4.0 C 54): everyone lent to and what is still to come back. A push screen, entered
+ * from Home, You and the "See everything you lent" row of [LoanAdded]. Registered by the Lent section (part C).
+ */
+@Serializable
+data object Lent
+
+/**
+ * A loan's page (design/spec/v0.4.0 C 62 to C 66): who, how much, what is back and the payment it came from. A push
+ * screen, opened from the "Lent to Priya" row of a lent payment's Expense detail (A 14) and from a person's page.
+ * Registered by the Lent section (part C); until then the row only informs.
+ *
+ * @param loanId the loan.
+ */
+@Serializable
+data class LoanPage(val loanId: Long)
+
 /** The route of each main tab. */
 val MainTab.route: Any
     get() = when (this) {

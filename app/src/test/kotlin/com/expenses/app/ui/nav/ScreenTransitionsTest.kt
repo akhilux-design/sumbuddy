@@ -67,6 +67,10 @@ class ScreenTransitionsTest {
         Statistics::class to Push,
         StatisticsCategory::class to Push,
         AppUpdate::class to Push,
+        LendPayment::class to Modal,
+        LoanAdded::class to Result,
+        Lent::class to Push,
+        LoanPage::class to Push,
     )
 
     @Test fun everyRouteMapsToItsKind() {

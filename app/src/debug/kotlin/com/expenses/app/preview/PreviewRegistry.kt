@@ -28,6 +28,7 @@ import com.expenses.app.preview.screens.groupPageScreenPreviews
 import com.expenses.app.preview.screens.groupsScreenPreviews
 import com.expenses.app.preview.screens.homeScreenPreviews
 import com.expenses.app.preview.screens.joinScreenPreviews
+import com.expenses.app.preview.screens.lendScreenPreviews
 import com.expenses.app.preview.screens.onboardingScreenPreviews
 import com.expenses.app.preview.screens.paymentScreenPreviews
 import com.expenses.app.preview.screens.profilePictureScreenPreviews
@@ -83,6 +84,7 @@ object PreviewRegistry {
             groupsScreenPreviews,
             homeScreenPreviews,
             joinScreenPreviews,
+            lendScreenPreviews,
             onboardingScreenPreviews,
             paymentScreenPreviews,
             profilePictureScreenPreviews,

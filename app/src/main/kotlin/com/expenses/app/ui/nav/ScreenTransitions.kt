@@ -103,9 +103,13 @@ val Move.previewsBack: Boolean
 private val TabRoutes: Set<KClass<*>> = setOf(Home::class, Groups::class, Activity::class, You::class)
 
 private val ModalRoutes: Set<KClass<*>> =
-    setOf(SignIn::class, AddExpense::class, ChooseCategory::class, NewGroup::class, AddFriend::class, ImportSplitwise::class)
+    setOf(
+        SignIn::class, AddExpense::class, ChooseCategory::class, NewGroup::class, AddFriend::class, ImportSplitwise::class,
+        LendPayment::class,
+    )
 
-private val ResultRoutes: Set<KClass<*>> = setOf(ExpenseAdded::class, SplitAdded::class, BalanceCleared::class, GroupImported::class)
+private val ResultRoutes: Set<KClass<*>> =
+    setOf(ExpenseAdded::class, SplitAdded::class, BalanceCleared::class, GroupImported::class, LoanAdded::class)
 
 /** Screens drawn inside [SignInGate]: signed out, they draw nothing and open Sign in once resumed. */
 private val GateRoutes: Set<KClass<*>> =

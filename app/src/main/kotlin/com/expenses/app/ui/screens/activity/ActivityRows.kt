@@ -21,10 +21,12 @@ import com.expenses.app.data.model.ExpenseWithAccount
 import com.expenses.app.data.model.PaidWith
 import com.expenses.app.data.model.payee
 import com.expenses.app.groups.data.SplitLabel
+import com.expenses.app.lend.LendLabel
 import com.expenses.app.ui.components.ExpenseRow
 import com.expenses.app.ui.components.ExpenseRowKind
 import com.expenses.app.ui.components.SectionLabel
 import com.expenses.app.ui.format.formatRupees
+import com.expenses.app.ui.icons.AppIcon
 import com.expenses.app.ui.theme.Space
 import com.expenses.parser.Direction
 import java.time.Instant
@@ -48,10 +50,26 @@ internal val SectionExtraGap = Space.s12 - Space.s8
  *
  * @param splitLabels `GroupsRepository.observeSplitLabels()`, so every list that shows rows (Activity, Home, Month
  * view) shows a split the same way. Empty when the person is signed out or splits nothing.
+ * @param lendLabels `LendRepository.observePaymentLabels()`: a payment marked as lent ([ExpenseStatus.LENT]) comes
+ * first of all cases, as [ActivityItemDetail.Lent] naming its friend (design/spec/v0.4.0 A 16).
  */
-internal fun ExpenseWithAccount.toActivityItem(splitLabels: Map<String, SplitLabel> = emptyMap()): ActivityItem {
+internal fun ExpenseWithAccount.toActivityItem(
+    splitLabels: Map<String, SplitLabel> = emptyMap(),
+    lendLabels: Map<Long, LendLabel> = emptyMap(),
+): ActivityItem {
     val paidWith = paidWithLabel()
     val split = expense.groupExpenseId?.let(splitLabels::get)
+    if (expense.status == ExpenseStatus.LENT) {
+        // Lent to a friend (design/spec/v0.4.0 A 16): its whole amount, the cash icon, never counted.
+        val friend = (lendLabels[expense.id] as? LendLabel.Lent)?.shortName
+        return ActivityItem(
+            id = ActivityItemId.Expense(expense.id),
+            title = expense.payee,
+            icon = AppIcon.Cash,
+            amountPaise = expense.amountMinor,
+            detail = ActivityItemDetail.Lent(friend, paidWith),
+        )
+    }
     val detail = when {
         expense.direction == Direction.CREDIT -> ActivityItemDetail.MoneyIn(paidWith)
         expense.status == ExpenseStatus.IGNORED -> ActivityItemDetail.Ignored(expense.category, paidWith)
@@ -207,6 +225,16 @@ private fun ActivityItemDetail.rowText(ownCategory: String?): ActivityRowText = 
     is ActivityItemDetail.Ignored -> ActivityRowText(
         subtitle = stringResource(R.string.activity_row_paid_with, categoryText(category, ownCategory), paidWith.text()),
         meta = stringResource(R.string.activity_row_ignored),
+        kind = ExpenseRowKind.Personal,
+    )
+
+    is ActivityItemDetail.Lent -> ActivityRowText(
+        subtitle = if (friend != null) {
+            stringResource(R.string.lend_row_lent_to, friend, paidWith.text())
+        } else {
+            stringResource(R.string.activity_row_paid_with, stringResource(R.string.lend_action), paidWith.text())
+        },
+        meta = stringResource(R.string.activity_row_not_spending),
         kind = ExpenseRowKind.Personal,
     )
 

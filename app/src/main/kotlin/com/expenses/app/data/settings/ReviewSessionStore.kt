@@ -24,22 +24,27 @@ import kotlinx.serialization.json.Json
  * ended: All sorted was left another way than Done (a notification or a link opened, the app swiped away). It still
  * offers Undo when the screen comes back to it, and ends as soon as a payment that is not of the run waits, so a later
  * review never carries it.
+ * @param lentIds the payments of this run whose "Lent" was tapped and that are not lent yet (Lent to a friend is open
+ * over the stack, or was left). Once such a payment is lent it is a decision of the run ([ReviewSessionDecision.lent]),
+ * which Undo takes back; while it still waits it is still a card (0.4.0).
  */
 @Serializable
 data class ReviewSession(
     val decisions: List<ReviewSessionDecision> = emptyList(),
     val splitIds: List<Long> = emptyList(),
     val sorted: Boolean = false,
+    val lentIds: List<Long> = emptyList(),
 )
 
 /**
  * One decision of a [ReviewSession]: one swipe or button, or Add all.
  *
- * @param added true for Add (or Add all), false for Ignore.
+ * @param added true for Add (or Add all), false for Ignore or Lent.
  * @param ids the payments it decided.
+ * @param lent true for a payment marked as lent to a friend from the stack (0.4.0; [added] is then false).
  */
 @Serializable
-data class ReviewSessionDecision(val added: Boolean, val ids: List<Long>)
+data class ReviewSessionDecision(val added: Boolean, val ids: List<Long>, val lent: Boolean = false)
 
 /**
  * Where the current [ReviewSession] is kept (a DataStore file of its own, on this phone only; backups are off).
