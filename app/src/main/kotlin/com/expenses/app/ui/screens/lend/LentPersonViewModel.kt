@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.expenses.app.data.model.PaidWith
 import com.expenses.app.data.model.payee
+import com.expenses.app.lend.LendReminder
 import com.expenses.app.lend.LendRepository
 import com.expenses.app.lend.LoanStatus
 import com.expenses.app.lend.LoanView
@@ -15,7 +16,8 @@ import java.time.Clock
 import java.time.LocalDate
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 
 /** What a person's page in Lent (design/spec/v0.4.0 C 60, C 61) shows. */
@@ -39,6 +41,7 @@ sealed interface LentPersonUiState {
      * @param backMinor the sum of their repayments.
      * @param loans their loans, newest first (day, then id).
      * @param today today, for the years of the loans' days.
+     * @param reminding true while the reminder sheet is open (C 72).
      */
     @Immutable
     data class Shown(
@@ -50,9 +53,21 @@ sealed interface LentPersonUiState {
         val backMinor: Long,
         val loans: List<PersonLoan>,
         val today: LocalDate,
+        val reminding: Boolean = false,
     ) : LentPersonUiState {
         /** True while something is still to come back: the footer shows "Remind Rahul". */
         val canRemind: Boolean get() = outMinor > 0
+
+        /**
+         * The reminder "Remind Rahul" sends (C 72): about the one loan still open, or about everything still out when
+         * several are; null when nothing is out.
+         */
+        val reminder: LendReminder?
+            get() = LendReminder.forPerson(
+                shortName,
+                loans.filter { it.outMinor > 0 }.map { LendReminder.OpenFace(it.amountMinor, it.lentOn, it.outMinor) },
+                today,
+            )
     }
 }
 
@@ -115,11 +130,17 @@ sealed interface LentPersonEvent {
     /** A loan's row: open its page. Handled by the caller. */
     data class OpenLoan(val loanId: Long) : LentPersonEvent
 
-    /** "Add" in the top bar: Add a loan with this person chosen (part D). Handled by the caller. */
+    /** "Add" in the top bar: Add a loan with this person chosen (C 73). Handled by the caller. */
     data object AddLoan : LentPersonEvent
 
-    /** "Remind Rahul": the reminder sheet for this person (C 72, part D). Handled by the caller. */
+    /** "Remind Rahul": the reminder sheet for this person (C 72). */
     data object Remind : LentPersonEvent
+
+    /** "Share reminder": the caller opens Android's share sheet with [text]; the sheet closes. */
+    data class ShareReminder(val text: String) : LentPersonEvent
+
+    /** "Cancel", Back, a tap on the scrim or a drag down: the reminder sheet closes. */
+    data object CloseRemind : LentPersonEvent
 }
 
 /**
@@ -135,8 +156,11 @@ class LentPersonViewModel(
     loans: LendRepository,
     private val clock: Clock,
 ) : ViewModel() {
+    /** True while the reminder sheet is open. */
+    private val reminding = MutableStateFlow(false)
+
     /** The screen's state; [LentPersonUiState.Loading] until the first read. */
-    val state: StateFlow<LentPersonUiState> = loans.observePerson(personId).map { detail ->
+    val state: StateFlow<LentPersonUiState> = combine(loans.observePerson(personId), reminding) { detail, reminding ->
         if (detail == null) {
             LentPersonUiState.Gone
         } else {
@@ -149,9 +173,20 @@ class LentPersonViewModel(
                 backMinor = detail.backMinor,
                 loans = detail.loans.map { it.toPersonLoan() },
                 today = LocalDate.now(clock),
+                // Nothing out (paid back meanwhile): the sheet has nothing to say.
+                reminding = reminding && detail.outMinor > 0,
             )
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), LentPersonUiState.Loading)
+
+    /** Handles what the person did. Back, a loan's row, Add and the sharing of the reminder are the caller's. */
+    fun onEvent(event: LentPersonEvent) {
+        when (event) {
+            LentPersonEvent.Remind -> if ((state.value as? LentPersonUiState.Shown)?.canRemind == true) reminding.value = true
+            is LentPersonEvent.ShareReminder, LentPersonEvent.CloseRemind -> reminding.value = false
+            LentPersonEvent.Back, is LentPersonEvent.OpenLoan, LentPersonEvent.AddLoan -> Unit
+        }
+    }
 
     private companion object {
         const val STOP_TIMEOUT_MILLIS = 5_000L

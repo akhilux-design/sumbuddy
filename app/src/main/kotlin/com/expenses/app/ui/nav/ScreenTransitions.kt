@@ -105,7 +105,7 @@ private val TabRoutes: Set<KClass<*>> = setOf(Home::class, Groups::class, Activi
 private val ModalRoutes: Set<KClass<*>> =
     setOf(
         SignIn::class, AddExpense::class, ChooseCategory::class, NewGroup::class, AddFriend::class, ImportSplitwise::class,
-        LendPayment::class,
+        LendPayment::class, AddLoan::class, EditLoan::class,
     )
 
 private val ResultRoutes: Set<KClass<*>> =

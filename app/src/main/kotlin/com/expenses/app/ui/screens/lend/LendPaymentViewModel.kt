@@ -12,9 +12,6 @@ import com.expenses.app.lend.LendPerson
 import com.expenses.app.lend.LendRepository
 import com.expenses.app.lend.PersonChoice
 import com.expenses.app.lend.PickerPerson
-import com.expenses.app.lend.PickerSource
-import com.expenses.app.lend.lendAvatarColors
-import com.expenses.app.lend.newLendAvatarColor
 import com.expenses.app.ui.components.AvatarColors
 import com.expenses.app.ui.screens.payment.PaymentAccount
 import com.expenses.app.ui.screens.payment.PaymentTime
@@ -150,20 +147,11 @@ class LendPaymentViewModel(
         }
     }
 
-    /**
-     * The Name field changed: a name equal to a listed person's chooses them; any other name is the new person, chosen;
-     * a blank field leaves a listed person chosen, and nobody when the new person was.
-     */
+    /** The Name field changed: see [PickerChoices.chosenAfterTyping]. */
     private fun typed(text: String) {
         val listed = people.value.orEmpty()
-        val name = text.trim()
-        val same = listed.firstOrNull { it.name.trim().equals(name, ignoreCase = true) || it.shortName.equals(name, ignoreCase = true) }
         local.update {
-            val chosen = when {
-                name.isEmpty() -> it.chosenKey.takeUnless { key -> key == NEW_KEY }
-                same != null -> keyOf(same)
-                else -> NEW_KEY
-            }
+            val chosen = PickerChoices.chosenAfterTyping(listed, text, it.chosenKey)
             it.copy(query = text, chosenKey = chosen, showError = it.showError && chosen == null)
         }
     }
@@ -190,53 +178,14 @@ class LendPaymentViewModel(
     }
 
     /** Who [local] has chosen, as the repository takes it; null for nobody. */
-    private fun choiceOf(local: Local): PersonChoice? = when (val key = local.chosenKey) {
-        null -> null
-        NEW_KEY -> LendMath.cleanName(local.query)?.let { PersonChoice.Typed(it) }
-        else -> people.value.orEmpty().firstOrNull { keyOf(it) == key }?.choice
-    }
+    private fun choiceOf(local: Local): PersonChoice? = PickerChoices.choiceOf(people.value.orEmpty(), local.query, local.chosenKey)
 
     private fun pickerState(
         listed: List<PickerPerson>,
         local: Local,
         lentTo: List<LendPerson>,
         colors: AvatarColors,
-    ): PersonPickerState {
-        val avatars = lendAvatarColors(lentTo, colors)
-        val name = local.query.trim()
-        val shown = if (name.isEmpty()) {
-            listed
-        } else {
-            listed.filter { it.name.contains(name, ignoreCase = true) }
-        }
-        val same = listed.any { it.name.trim().equals(name, ignoreCase = true) || it.shortName.equals(name, ignoreCase = true) }
-        return PersonPickerState(
-            query = local.query,
-            rows = shown.map { person ->
-                val choice = person.choice
-                PickerRow(
-                    key = keyOf(person),
-                    name = person.shortName,
-                    initial = initialOf(person.name),
-                    avatarColor = when (choice) {
-                        is PersonChoice.Existing -> avatars[choice.personId] ?: newLendAvatarColor(null, lentTo, colors)
-                        is PersonChoice.Known -> newLendAvatarColor(choice.key, lentTo, colors)
-                        is PersonChoice.Typed -> newLendAvatarColor(null, lentTo, colors)
-                    },
-                    line = when {
-                        person.matchesPayment -> PickerLine.MatchesPayment
-                        person.source == PickerSource.GROUP -> PickerLine.FromGroups
-                        person.outMinor > 0 -> PickerLine.StillOut(person.outMinor)
-                        else -> PickerLine.PaidBack
-                    },
-                    chosen = keyOf(person) == local.chosenKey,
-                )
-            },
-            newName = name.takeIf { it.isNotEmpty() && !same },
-            newChosen = local.chosenKey == NEW_KEY && name.isNotEmpty() && !same,
-            nobodyYet = listed.isEmpty() && name.isEmpty(),
-        )
-    }
+    ): PersonPickerState = PickerChoices.stateOf(listed, local.query, local.chosenKey, lentTo, colors)
 
     private companion object {
         const val STOP_TIMEOUT_MILLIS = 5_000L
@@ -245,14 +194,10 @@ class LendPaymentViewModel(
         const val NOTE_KEY = "lend_note"
 
         /** The key of the new person typed in the Name field. */
-        const val NEW_KEY = "new"
+        const val NEW_KEY = PickerChoices.NEW_PERSON_KEY
 
         /** The key of a picker row: the person lent to before, or the group friend. */
-        fun keyOf(person: PickerPerson): String = when (val choice = person.choice) {
-            is PersonChoice.Existing -> "p:${choice.personId}"
-            is PersonChoice.Known -> "k:${choice.key}"
-            is PersonChoice.Typed -> "t:${choice.name.lowercase()}"
-        }
+        fun keyOf(person: PickerPerson): String = PickerChoices.pickerKeyOf(person)
 
         /** A friend's expense or money in has no sentence of its own on Nothing to mark here (questions.md D4). */
         fun CannotLend.shown(): CannotLend = if (this == CannotLend.NOT_A_PAYMENT) CannotLend.GONE else this

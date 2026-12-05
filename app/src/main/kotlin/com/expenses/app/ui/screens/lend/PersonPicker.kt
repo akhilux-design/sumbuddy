@@ -33,13 +33,15 @@ import com.expenses.app.ui.theme.Space
  * line "Type the name of the person you lent it to." (nobody known yet, A 08) or the PEOPLE label with one Person
  * Choice per person, "Add “Sneha”" first for a typed name nobody has (A 07). With [showError], "Choose who you lent it
  * to." follows the list in `color/status/negative` with the alert icon (A 09). Placed in a column 12dp apart, as the
- * design lays out the form; used by Lent to a friend, and again by Add a loan and Edit loan.
+ * design lays out the form; used by Lent to a friend, and again by Add a loan and Edit loan (C 73 to C 77).
  *
  * @param state the field and the people.
  * @param showError true to show that nobody is chosen.
  * @param onQueryChange called with the Name field's new text.
  * @param onPick called with the key of the person tapped.
  * @param onPickNew called when "Add “Sneha”" is tapped.
+ * @param nameInput false leaves the Name field out: Edit loan of a loan from a payment lists the people only (C 76).
+ * @param compactError true draws the error as Add a loan does (C 75): the 16dp icon and Caption.
  */
 @Composable
 internal fun PersonPicker(
@@ -48,6 +50,8 @@ internal fun PersonPicker(
     onQueryChange: (String) -> Unit,
     onPick: (String) -> Unit,
     onPickNew: () -> Unit,
+    nameInput: Boolean = true,
+    compactError: Boolean = false,
 ) {
     val colors = AppTheme.colors
     AppText(
@@ -57,14 +61,16 @@ internal fun PersonPicker(
             .fillMaxWidth()
             .semantics { heading() },
     )
-    AppInput(
-        value = state.query,
-        onValueChange = onQueryChange,
-        label = stringResource(R.string.lend_pick_name),
-        modifier = Modifier.fillMaxWidth(),
-        placeholder = stringResource(R.string.lend_pick_name_hint),
-        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
-    )
+    if (nameInput) {
+        AppInput(
+            value = state.query,
+            onValueChange = onQueryChange,
+            label = stringResource(R.string.lend_pick_name),
+            modifier = Modifier.fillMaxWidth(),
+            placeholder = stringResource(R.string.lend_pick_name_hint),
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
+        )
+    }
     if (state.nobodyYet) {
         AppText(
             text = stringResource(R.string.lend_pick_nobody_yet),
@@ -103,15 +109,16 @@ internal fun PersonPicker(
             }
         }
     }
-    if (showError) LendErrorLine(stringResource(R.string.lend_pick_choose_someone))
+    if (showError) LendErrorLine(stringResource(R.string.lend_pick_choose_someone), compact = compactError)
 }
 
 /**
- * An error of the lending screens: the 20dp alert icon and [text] in `color/status/negative`, 8dp apart ("Choose who you
- * lent it to.", A 09; "Choose a loan.", B 38, [centred]). Read out when it appears. The words carry the state.
+ * An error of the lending screens: the 20dp alert icon and [text] (Body/M) in `color/status/negative`, 8dp apart ("Choose
+ * who you lent it to.", A 09; "Choose a loan.", B 38, [centred]); [compact], the 16dp icon and Caption, as the forms of
+ * part D draw it (C 69, C 75). Read out when it appears. The words carry the state.
  */
 @Composable
-internal fun LendErrorLine(text: String, centred: Boolean = false) {
+internal fun LendErrorLine(text: String, centred: Boolean = false, compact: Boolean = false) {
     val colors = AppTheme.colors
     Row(
         modifier = Modifier
@@ -120,8 +127,13 @@ internal fun LendErrorLine(text: String, centred: Boolean = false) {
         horizontalArrangement = Arrangement.spacedBy(Space.s8, if (centred) Alignment.CenterHorizontally else Alignment.Start),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        LineIcon(icon = AppIcon.Alert, size = Space.s20, tint = colors.statusNegative)
-        AppText(text = text, style = AppTheme.type.bodyM, color = colors.statusNegative)
+        LineIcon(icon = AppIcon.Alert, size = if (compact) Space.s16 else Space.s20, tint = colors.statusNegative)
+        AppText(
+            text = text,
+            style = if (compact) AppTheme.type.caption else AppTheme.type.bodyM,
+            modifier = Modifier.weight(1f, fill = false),
+            color = colors.statusNegative,
+        )
     }
 }
 

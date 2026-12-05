@@ -20,6 +20,7 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -111,5 +112,35 @@ class LentPersonViewModelTest {
         val shown = open(sample.priya).shown()
         assertEquals(LoanSource.PaymentGone, shown.loans.single().source)
         assertEquals(250_000L, shown.loans.single().amountMinor)
+    }
+    @Test fun remindRahulOpensTheSheetAboutEverythingStillOut() = runTest {
+        val sample = test.writeLentSample()
+        val vm = open(sample.rahul)
+        vm.shown()
+        vm.onEvent(LentPersonEvent.Remind)
+        val shown = vm.state.first { (it as? LentPersonUiState.Shown)?.reminding == true } as LentPersonUiState.Shown
+        assertEquals(com.expenses.app.lend.LendReminder.Person("Rahul", 450_000), shown.reminder)
+        vm.onEvent(LentPersonEvent.CloseRemind)
+        vm.state.first { (it as? LentPersonUiState.Shown)?.reminding == false }
+    }
+
+    @Test fun withOneLoanOpenTheReminderIsAboutThatLoan() = runTest {
+        val sample = test.writeLentSample()
+        test.loans.markRepaid(sample.bikeRepair)
+        val shown = open(sample.rahul).shown()
+        assertEquals(
+            com.expenses.app.lend.LendReminder.OneLoan("Rahul", 150_000, java.time.LocalDate.of(2026, 11, 14), 150_000, java.time.LocalDate.of(2026, 11, 16)),
+            shown.reminder,
+        )
+    }
+
+    @Test fun nothingOutOffersNoReminder() = runTest {
+        val sample = test.writeLentSample()
+        val vm = open(sample.kiran)
+        vm.shown()
+        vm.onEvent(LentPersonEvent.Remind)
+        val shown = vm.shown()
+        assertFalse(shown.reminding)
+        assertNull(shown.reminder)
     }
 }

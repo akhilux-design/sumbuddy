@@ -1,7 +1,10 @@
 package com.expenses.app.ui.screens.lend
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
@@ -9,6 +12,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import com.expenses.app.R
 import com.expenses.app.lend.LoanStatus
 import com.expenses.app.ui.components.AppButton
@@ -23,6 +27,7 @@ import com.expenses.app.ui.components.PlaceholderRow
 import com.expenses.app.ui.components.PlaceholderRowCount
 import com.expenses.app.ui.components.SectionLabel
 import com.expenses.app.ui.format.formatRupees
+import com.expenses.app.ui.motion.AnimatedOverlay
 import com.expenses.app.ui.motion.FadeThroughContent
 import com.expenses.app.ui.screens.payment.shortDate
 import com.expenses.app.ui.screens.payment.sourceText
@@ -33,7 +38,8 @@ import java.time.LocalDate
  * A person's page in Lent (design/spec/v0.4.0 C 60, C 61): a push screen with their whole name and "Add" in the top
  * bar; the card "RAHUL STILL OWES YOU" "₹4,500" "lent ₹6,500 · got back ₹2,000" (green), or once everything is back
  * "KIRAN HAS PAID YOU BACK" "₹3,000" "1 loan · nothing still out" (grey); LOANS, newest first, one Loan Row each, which
- * opens the loan; and "Remind Rahul" at the bottom while something is still out.
+ * opens the loan; and "Remind Rahul" at the bottom while something is still out, which opens the reminder sheet (C 72).
+ * While the sheet is open, Back closes it and screen readers see only the sheet.
  *
  * @param state what to show.
  * @param onEvent what the person did.
@@ -47,7 +53,18 @@ fun LentPersonScreen(state: LentPersonUiState, onEvent: (LentPersonEvent) -> Uni
     val drawn = if (state == LentPersonUiState.Gone) last.value ?: state else state
     FadeThroughContent(targetState = drawn, contentKey = { it::class }, isLoading = { it is LentPersonUiState.Loading }) { shown ->
         when (shown) {
-            is LentPersonUiState.Shown -> PersonPage(shown, onEvent, modifier)
+            is LentPersonUiState.Shown -> Box(modifier = modifier.fillMaxSize()) {
+                PersonPage(shown, onEvent, if (shown.reminding) Modifier.clearAndSetSemantics {} else Modifier)
+                if (shown.reminding) BackHandler { onEvent(LentPersonEvent.CloseRemind) }
+                AnimatedOverlay(shown.reminder?.takeIf { shown.reminding }) { reminder ->
+                    RemindSheet(
+                        reminder = reminder,
+                        onShare = { onEvent(LentPersonEvent.ShareReminder(it)) },
+                        onDismiss = { onEvent(LentPersonEvent.CloseRemind) },
+                        overlay = this,
+                    )
+                }
+            }
             else -> PageFrame(title = "", onBack = { onEvent(LentPersonEvent.Back) }, modifier = modifier) {
                 if (shown == LentPersonUiState.Loading) {
                     PlaceholderCard(description = stringResource(R.string.lend_person_loading))

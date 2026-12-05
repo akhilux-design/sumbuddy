@@ -353,4 +353,68 @@
     <string name="lend_loan_add_repayment">Add a repayment</string>
     <string name="lend_loan_remind">Remind</string>
     <string name="lend_loan_loading">Loading the loan</string>
+    <!-- Part D: by hand (design/spec/v0.4.0 C 67 to C 78). -->
+
+    <!-- Mark as repaid, asked (C 67). Rahul, ₹3,000 -->
+    <string name="lend_mark_repaid_title">Mark as repaid?</string>
+    <string name="lend_mark_repaid_body">%1$s gave back the %2$s still out. You can take this back on the loan.</string>
+    <string name="lend_mark_repaid_confirm">Mark as repaid</string>
+    <string name="lend_mark_repaid_keep">Not yet</string>
+
+    <!-- Add a repayment (C 68, C 69). "Rahul · ₹3,000 still to come back" -->
+    <string name="lend_repayment_title">Add a repayment</string>
+    <string name="lend_repayment_subtitle">%1$s · %2$s still to come back</string>
+    <string name="lend_repayment_amount">Amount</string>
+    <string name="lend_repayment_add">Add repayment</string>
+    <string name="lend_repayment_cancel">Cancel</string>
+    <!-- ₹3,000 -->
+    <string name="lend_repayment_too_much">That is more than the %1$s still to come back.</string>
+
+    <!-- Remove this repayment, asked (C 70). ₹2,000 -->
+    <string name="lend_remove_title">Remove this repayment?</string>
+    <string name="lend_remove_body">%1$s goes back to still to come back.</string>
+    <string name="lend_remove_body_sms">The money in stays in Activity.</string>
+    <string name="lend_remove_confirm">Remove</string>
+    <string name="lend_remove_keep">Keep it</string>
+
+    <!-- Remind (C 71, C 72). "Remind Rahul" -->
+    <string name="lend_remind_title">Remind %1$s</string>
+    <!-- Rahul, ₹5,000, 12 Nov, ₹3,000 -->
+    <string name="lend_remind_one">Hi %1$s, a reminder about the %2$s I lent you on %3$s. %4$s is still to come back. Thanks!</string>
+    <!-- Nothing back yet. Rahul, ₹1,500, 14 Nov -->
+    <string name="lend_remind_one_nothing_back">Hi %1$s, a reminder about the %2$s I lent you on %3$s. Thanks!</string>
+    <!-- A person with several open loans. Rahul, ₹4,500 -->
+    <string name="lend_remind_person">Hi %1$s, a reminder about the money I lent you. %2$s is still to come back. Thanks!</string>
+    <!-- The app's name (app_name) -->
+    <string name="lend_remind_how">You choose the app to send it with. No link, and nothing goes through %1$s.</string>
+    <string name="lend_remind_share">Share reminder</string>
+    <string name="lend_remind_cancel">Cancel</string>
+
+    <!-- Add a loan and Edit loan (C 73 to C 78) -->
+    <string name="lend_form_add_title">Add a loan</string>
+    <string name="lend_form_edit_title">Edit loan</string>
+    <string name="lend_form_amount">Amount</string>
+    <string name="lend_form_date">Date</string>
+    <!-- "Today, 16 Nov", "Yesterday, 15 Nov"; other days are "14 Nov". -->
+    <string name="lend_form_today">Today, %1$s</string>
+    <string name="lend_form_yesterday">Yesterday, %1$s</string>
+    <string name="lend_form_date_change">Tap to change the date</string>
+    <string name="lend_form_not_spending">A loan is not spending. It is not added to your month.</string>
+    <string name="lend_form_add">Add loan</string>
+    <string name="lend_form_save">Save changes</string>
+    <string name="lend_form_delete">Delete loan</string>
+    <!-- Blank or 0, on Add a loan, Edit loan and Add a repayment (C 69, C 75). -->
+    <string name="lend_form_above_zero">Type an amount above ₹0.</string>
+    <!-- Not a number, or more than ₹1,00,00,000. -->
+    <string name="lend_form_not_right">That does not look right.</string>
+    <!-- Edit loan, by hand, an amount below what is back (C 77). Rahul, ₹2,000 -->
+    <string name="lend_form_below_back">%1$s has already paid back %2$s. The loan cannot be less.</string>
+    <!-- Edit loan from a payment (C 76): "12 Nov · HDFC Bank ••4521. The amount and date come from the payment." -->
+    <string name="lend_form_from_payment">%1$s. The amount and date come from the payment.</string>
+    <!-- Delete this loan?, asked (C 78). ₹1,500, Rahul, 14 Nov -->
+    <string name="lend_delete_title">Delete this loan?</string>
+    <string name="lend_delete_body">The %1$s lent to %2$s on %3$s is removed from Lent.</string>
+    <string name="lend_delete_cannot_undo">This cannot be undone.</string>
+    <string name="lend_delete_confirm">Delete loan</string>
+    <string name="lend_delete_keep">Keep it</string>
 </resources>

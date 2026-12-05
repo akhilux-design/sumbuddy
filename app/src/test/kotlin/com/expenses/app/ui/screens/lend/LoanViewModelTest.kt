@@ -145,4 +145,159 @@ class LoanViewModelTest {
         test.loans.deleteLoan(sample.bikeRepair)
         assertEquals(LoanUiState.Gone, vm.state.first { it !is LoanUiState.Shown })
     }
+    // Part D: by hand (C 67 to C 71).
+
+    private suspend fun LoanViewModel.shown(check: (LoanUiState.Shown) -> Boolean): LoanUiState.Shown =
+        state.first { it is LoanUiState.Shown && check(it) } as LoanUiState.Shown
+
+    @Test fun markAsRepaidAsksThenWritesWhatIsStillOutTodayAndTheFooterGoes() = runTest {
+        val sample = test.writeLentSample()
+        val vm = open(sample.bikeRepair)
+        vm.shown()
+        vm.onEvent(LoanEvent.MarkRepaid)
+        assertEquals(LoanQuestion.MarkRepaid, vm.shown { it.asking != null }.asking)
+        vm.onEvent(LoanEvent.DismissQuestion)
+        vm.shown { it.asking == null }
+        assertEquals(LoanStatus.PART_REPAID, vm.shown().status)
+        vm.onEvent(LoanEvent.MarkRepaid)
+        vm.onEvent(LoanEvent.ConfirmMarkRepaid)
+        val repaid = vm.shown { it.status == LoanStatus.REPAID }
+        assertFalse(repaid.open)
+        assertNull(repaid.asking)
+        assertEquals(1, repaid.done)
+        val last = repaid.repayments.last()
+        assertEquals(300_000L, last.amountMinor)
+        assertEquals(LocalDate.of(2026, 11, 16), last.paidOn)
+        assertFalse(last.fromSms)
+    }
+
+    @Test fun addARepaymentOpensWithWhatIsStillOutAndToday() = runTest {
+        val sample = test.writeLentSample()
+        val vm = open(sample.bikeRepair)
+        vm.shown()
+        vm.onEvent(LoanEvent.AddRepayment)
+        val sheet = vm.shown { it.sheet != null }.sheet as LoanSheet.AddRepayment
+        assertEquals("3,000", sheet.amountText)
+        assertEquals(LocalDate.of(2026, 11, 16), sheet.date)
+        assertNull(sheet.error)
+    }
+
+    @Test fun aBlankOrZeroRepaymentIsRefused() = runTest {
+        val sample = test.writeLentSample()
+        val vm = open(sample.bikeRepair)
+        vm.shown()
+        vm.onEvent(LoanEvent.AddRepayment)
+        vm.onEvent(LoanEvent.RepaymentAmountChanged(""))
+        vm.onEvent(LoanEvent.SaveRepayment)
+        val blank = vm.shown { (it.sheet as? LoanSheet.AddRepayment)?.refusedSubmits == 1 }.sheet as LoanSheet.AddRepayment
+        assertEquals(AmountError.AboveZero, blank.error)
+        vm.onEvent(LoanEvent.RepaymentAmountChanged("0"))
+        assertNull((vm.shown { (it.sheet as? LoanSheet.AddRepayment)?.amountText == "0" }.sheet as LoanSheet.AddRepayment).error)
+        vm.onEvent(LoanEvent.SaveRepayment)
+        val zero = vm.shown { (it.sheet as? LoanSheet.AddRepayment)?.refusedSubmits == 2 }.sheet as LoanSheet.AddRepayment
+        assertEquals(AmountError.AboveZero, zero.error)
+        assertEquals(1, vm.shown().repayments.size)
+    }
+
+    @Test fun moreThanIsStillOutIsRefusedWithWhatIsOut() = runTest {
+        val sample = test.writeLentSample()
+        val vm = open(sample.bikeRepair)
+        vm.shown()
+        vm.onEvent(LoanEvent.AddRepayment)
+        vm.onEvent(LoanEvent.RepaymentAmountChanged("3500"))
+        vm.onEvent(LoanEvent.SaveRepayment)
+        val sheet = vm.shown { (it.sheet as? LoanSheet.AddRepayment)?.error != null }.sheet as LoanSheet.AddRepayment
+        assertEquals(AmountError.MoreThanOut(300_000), sheet.error)
+        assertEquals(1, vm.shown().repayments.size)
+    }
+
+    @Test fun exactlyWhatIsOutOnAnEarlierDayRepaysTheLoanAndClosesTheSheet() = runTest {
+        val sample = test.writeLentSample()
+        val vm = open(sample.concert)
+        vm.shown()
+        vm.onEvent(LoanEvent.AddRepayment)
+        vm.onEvent(LoanEvent.PickRepaymentDate)
+        assertTrue((vm.shown { (it.sheet as? LoanSheet.AddRepayment)?.pickingDate == true }.sheet as LoanSheet.AddRepayment).pickingDate)
+        vm.onEvent(LoanEvent.RepaymentDatePicked(LocalDate.of(2026, 11, 15)))
+        vm.onEvent(LoanEvent.SaveRepayment)
+        val repaid = vm.shown { it.status == LoanStatus.REPAID }
+        assertNull(repaid.sheet)
+        assertEquals(1, repaid.done)
+        assertEquals(LocalDate.of(2026, 11, 15), repaid.repaidOn)
+    }
+
+    @Test fun aPartRepaymentLeavesThePageOpen() = runTest {
+        val sample = test.writeLentSample()
+        val vm = open(sample.priyaLoan)
+        vm.shown()
+        vm.onEvent(LoanEvent.AddRepayment)
+        vm.onEvent(LoanEvent.RepaymentAmountChanged("₹1,000"))
+        vm.onEvent(LoanEvent.SaveRepayment)
+        val shown = vm.shown { it.status == LoanStatus.PART_REPAID }
+        assertEquals(150_000L, shown.outMinor)
+        assertTrue(shown.open)
+        assertNull(shown.sheet)
+    }
+
+    @Test fun aRepaymentDayAfterTodayBecomesToday() = runTest {
+        val sample = test.writeLentSample()
+        val vm = open(sample.concert)
+        vm.shown()
+        vm.onEvent(LoanEvent.AddRepayment)
+        vm.onEvent(LoanEvent.RepaymentDatePicked(LocalDate.of(2026, 12, 2)))
+        assertEquals(
+            LocalDate.of(2026, 11, 16),
+            (vm.shown { (it.sheet as? LoanSheet.AddRepayment)?.pickingDate == false }.sheet as LoanSheet.AddRepayment).date,
+        )
+    }
+
+    @Test fun removeAsksThenRemovesThatRepaymentOnly() = runTest {
+        val sample = test.writeLentSample()
+        val vm = open(sample.bikeRepair)
+        val paid = vm.shown().repayments.single()
+        vm.onEvent(LoanEvent.RemoveRepayment(paid.repaymentId))
+        assertEquals(LoanQuestion.RemoveRepayment(paid.repaymentId, 200_000, fromSms = true), vm.shown { it.asking != null }.asking)
+        vm.onEvent(LoanEvent.ConfirmRemove)
+        val shown = vm.shown { it.repayments.isEmpty() }
+        assertEquals(LoanStatus.NOT_REPAID, shown.status)
+        assertNull(shown.asking)
+        // The money in itself stays listed.
+        assertEquals(com.expenses.app.data.model.ExpenseStatus.ADDED, test.expenses.get(sample.rahulCredit)!!.status)
+    }
+
+    @Test fun aRepaidLoanCanStillHaveARepaymentRemoved() = runTest {
+        val sample = test.writeLentSample()
+        val vm = open(sample.kiranLoan)
+        val paid = vm.shown().repayments.single()
+        vm.onEvent(LoanEvent.RemoveRepayment(paid.repaymentId))
+        assertEquals(LoanQuestion.RemoveRepayment(paid.repaymentId, 300_000, fromSms = false), vm.shown { it.asking != null }.asking)
+        vm.onEvent(LoanEvent.ConfirmRemove)
+        assertTrue(vm.shown { it.status == LoanStatus.NOT_REPAID }.open)
+    }
+
+    @Test fun remindOpensTheSheetAboutThisLoanAndSharingClosesIt() = runTest {
+        val sample = test.writeLentSample()
+        val vm = open(sample.bikeRepair)
+        vm.shown()
+        vm.onEvent(LoanEvent.Remind)
+        val shown = vm.shown { it.sheet == LoanSheet.Remind }
+        assertEquals(
+            com.expenses.app.lend.LendReminder.OneLoan("Rahul", 500_000, LocalDate.of(2026, 11, 12), 300_000, LocalDate.of(2026, 11, 16)),
+            shown.reminder(),
+        )
+        vm.onEvent(LoanEvent.ShareReminder("text"))
+        vm.shown { it.sheet == null }
+    }
+
+    @Test fun aRepaidLoanOffersNothingToMarkOrRemind() = runTest {
+        val sample = test.writeLentSample()
+        val vm = open(sample.kiranLoan)
+        vm.shown()
+        vm.onEvent(LoanEvent.MarkRepaid)
+        vm.onEvent(LoanEvent.AddRepayment)
+        vm.onEvent(LoanEvent.Remind)
+        val shown = vm.shown()
+        assertNull(shown.asking)
+        assertNull(shown.sheet)
+    }
 }

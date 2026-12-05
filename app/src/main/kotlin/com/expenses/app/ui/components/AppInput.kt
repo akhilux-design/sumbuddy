@@ -117,6 +117,9 @@ private const val AppInputSelectionAlpha = 0.4f
  * @param interactionSource pass one to watch the field's focus from outside; leave null otherwise.
  * @param trailingIcon a 24dp line icon at the end of the field in `color/text/primary`, or null for none: the search
  * icon of Activity's Search field (v0.3.3 72). It only shows what the field is for; it is not a button.
+ * @param errorDescription in the error state without a [helper]: what screen readers report as the error, in place of
+ * the label, and no alert mark is drawn at the field's end. For a form that says what is wrong in its own line under
+ * the field, with the alert icon (Add a repayment, design/spec/v0.4.0 C 69). Null for the usual look.
  */
 @Composable
 fun AppInput(
@@ -133,6 +136,7 @@ fun AppInput(
     visualTransformation: VisualTransformation = VisualTransformation.None,
     interactionSource: MutableInteractionSource? = null,
     trailingIcon: AppIcon? = null,
+    errorDescription: String? = null,
 ) {
     val source = interactionSource ?: remember { MutableInteractionSource() }
     val hasFocus by source.collectIsFocusedAsState()
@@ -174,7 +178,7 @@ fun AppInput(
             modifier = modifier
                 .onSizeChanged { height.px = it.height }
                 .bringIntoViewRequester(bring)
-                .then(if (isError) Modifier.semantics { error(errorMessage ?: label) } else Modifier),
+                .then(if (isError) Modifier.semantics { error(errorMessage ?: errorDescription ?: label) } else Modifier),
             textStyle = AppTheme.type.bodyL.copy(color = colors.textPrimary),
             keyboardOptions = keyboardOptions,
             keyboardActions = keyboardActions,
@@ -188,7 +192,7 @@ fun AppInput(
                     AppInputField(
                         look = look,
                         placeholder = placeholder.takeIf { shown.isEmpty() && it.isNotEmpty() },
-                        showAlert = isError && errorMessage == null,
+                        showAlert = isError && errorMessage == null && errorDescription == null,
                         singleLine = singleLine,
                         innerTextField = innerTextField,
                         trailingIcon = trailingIcon,

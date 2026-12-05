@@ -6,6 +6,10 @@ import com.expenses.app.ui.screens.activity.ActivityScreen
 import com.expenses.app.ui.screens.activity.ActivityUiState
 import com.expenses.app.ui.screens.home.HomeScreen
 import com.expenses.app.ui.screens.home.HomeUiState
+import com.expenses.app.ui.screens.lend.AddLoanScreen
+import com.expenses.app.ui.screens.lend.AddLoanUiState
+import com.expenses.app.ui.screens.lend.EditLoanScreen
+import com.expenses.app.ui.screens.lend.EditLoanUiState
 import com.expenses.app.ui.screens.lend.LendPaymentScreen
 import com.expenses.app.ui.screens.lend.LendSamples
 import com.expenses.app.ui.screens.lend.LentPersonScreen
@@ -27,10 +31,12 @@ import com.expenses.app.ui.screens.you.YouScreen
 import com.expenses.app.ui.shell.MainScaffold
 
 /**
- * Money lent to friends, parts A to C (design/spec/v0.4.0/README.md): one entry per drawn state, named after its design
+ * Money lent to friends, parts A to D (design/spec/v0.4.0/README.md): one entry per drawn state, named after its design
  * number, "lend-a00-home-payment-waiting" to "lend-a22-split-it-lent-payment", "lend-b31-money-received-a-loan-part"
  * to "lend-b46-expense-detail-money-in-repays-two-loans" and "lend-c50-home-lent-card" to
- * "lend-c80-lent-long-names-large-amounts" (C 53 is "lend-c53-you-more-lent-to-friends" scrolled to its end). The loan
+ * "lend-c80-lent-long-names-large-amounts" (C 53 is "lend-c53-you-more-lent-to-friends" scrolled to its end; C 74, C 76
+ * and C 77 are drawn scrolled to their ends). Part D's states not drawn: "lend-c69-loan-add-a-repayment-blank",
+ * "lend-c77-edit-loan-below-back" and "lend-c78-edit-loan-not-lent-asked" (Delete loan on a loan from a payment). The loan
  * row of Expense detail ends in a chevron, as drawn: it opens the loan page. Not drawn:
  * "lend-a14-expense-detail-lent-part-repaid" (the row's second line for a loan with some back),
  * "lend-a15-expense-detail-not-lent-asked-added" (the text for an added payment with one repayment) and
@@ -145,14 +151,42 @@ val lendScreenPreviews: List<PreviewEntry> = listOf(
     loanPreview("lend-c65-loan-by-hand-not-repaid", LendSamples.loanRahulByHand),
     loanPreview("lend-c66-loan-payment-no-longer-on-this-phone", LendSamples.loanPaymentGone),
     lentPreview("lend-c80-lent-long-names-large-amounts", LendSamples.lentLongNames),
+    // Part D (C 79, What's new, is the version step's).
+    loanPreview("lend-c67-loan-mark-as-repaid-asked", LendSamples.loanMarkRepaidAsked),
+    loanPreview("lend-c68-loan-add-a-repayment", LendSamples.loanAddRepayment),
+    loanPreview("lend-c69-loan-add-a-repayment-not-valid", LendSamples.loanAddRepaymentTooMuch),
+    loanPreview("lend-c69-loan-add-a-repayment-blank", LendSamples.loanAddRepaymentBlank),
+    loanPreview("lend-c70-loan-remove-a-repayment-asked", LendSamples.loanRemoveAsked),
+    loanPreview("lend-c71-remind-one-loan", LendSamples.loanRemind),
+    PreviewEntry(name = "lend-c72-remind-a-person-several-loans", fullScreen = true) {
+        LentPersonScreen(state = LendSamples.personRemind, onEvent = {})
+    },
+    addLoanPreview("lend-c73-add-a-loan", LendSamples.addLoan),
+    addLoanPreview("lend-c74-add-a-loan-filled", LendSamples.addLoanFilled),
+    addLoanPreview("lend-c75-add-a-loan-not-valid", LendSamples.addLoanNotValid),
+    editLoanPreview("lend-c76-edit-loan-from-a-payment", LendSamples.editLoanFromPayment),
+    editLoanPreview("lend-c77-edit-loan-by-hand", LendSamples.editLoanByHand),
+    editLoanPreview("lend-c77-edit-loan-below-back", LendSamples.editLoanBelowBack),
+    editLoanPreview("lend-c78-edit-loan-delete-asked", LendSamples.editLoanDeleteAsked),
+    editLoanPreview("lend-c78-edit-loan-not-lent-asked", LendSamples.editLoanNotLentAsked),
 )
+
+/** A full-screen preview of Add a loan in [state] (C 73 to C 75), with no keyboard. */
+private fun addLoanPreview(name: String, state: AddLoanUiState): PreviewEntry = PreviewEntry(name = name, fullScreen = true) {
+    AddLoanScreen(state = state, onEvent = {}, focusAmount = false)
+}
+
+/** A full-screen preview of Edit loan in [state] (C 76 to C 78). */
+private fun editLoanPreview(name: String, state: EditLoanUiState): PreviewEntry = PreviewEntry(name = name, fullScreen = true) {
+    EditLoanScreen(state = state, onEvent = {})
+}
 
 /** A full-screen preview of the Lent screen in [state] (C 54 to C 59, C 80). */
 private fun lentPreview(name: String, state: LentUiState): PreviewEntry = PreviewEntry(name = name, fullScreen = true) {
     LentScreen(state = state, onEvent = {})
 }
 
-/** A full-screen preview of a loan's page in [state] (C 62 to C 66). */
+/** A full-screen preview of a loan's page in [state] (C 62 to C 71). */
 private fun loanPreview(name: String, state: LoanUiState): PreviewEntry = PreviewEntry(name = name, fullScreen = true) {
     LoanScreen(state = state, onEvent = {})
 }

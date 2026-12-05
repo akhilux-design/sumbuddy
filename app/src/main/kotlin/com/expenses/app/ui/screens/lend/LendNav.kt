@@ -18,6 +18,9 @@ import androidx.navigation.toRoute
 import com.expenses.app.di.appViewModel
 import com.expenses.app.groups.match.observeGroupDetails
 import com.expenses.app.lend.LendNotifications
+import com.expenses.app.lend.LendRemindShare
+import com.expenses.app.ui.nav.AddLoan
+import com.expenses.app.ui.nav.EditLoan
 import com.expenses.app.ui.nav.AddToExpenses
 import com.expenses.app.ui.nav.ExpenseDetail
 import com.expenses.app.ui.nav.LendPayment
@@ -36,7 +39,7 @@ import com.expenses.app.ui.theme.LocalAppHaptics
 /**
  * Registers the screens of money lent to friends (0.4.0, build/keep/v0.4.0/spec.md (e)): Lent to a friend, a modal,
  * and Lent (result); Money received for a loan and Paid back (result); the Lent section's push screens Lent, a
- * person's page and a loan's page. Owned by the lend feature.
+ * person's page and a loan's page; Add a loan and Edit loan, modals. Owned by the lend feature.
  */
 fun NavGraphBuilder.lendDestinations(navController: NavController) {
     composable<LendPayment> { entry -> LendPaymentRoute(navController, entry) }
@@ -46,18 +49,11 @@ fun NavGraphBuilder.lendDestinations(navController: NavController) {
     composable<Lent> { entry -> LentRoute(navController, entry) }
     composable<LentPerson> { entry -> LentPersonRoute(navController, entry) }
     composable<LoanPage> { entry -> LoanPageRoute(navController, entry) }
+    composable<AddLoan> { entry -> AddLoanRoute(navController, entry) }
+    composable<EditLoan> { entry -> EditLoanRoute(navController, entry) }
 }
 
-/**
- * What part D (by hand: Add a loan, Edit loan, Add a repayment, Mark as repaid, Remove, Remind) opens from the Lent
- * section. Until part D is in the app these buttons are shown as drawn and do nothing; part D replaces each call.
- */
-private fun partDNotBuiltYet() = Unit
-
-/**
- * The Lent screen with its ViewModel (design/spec/v0.4.0 C 54 to C 59). A row opens the person's page; "Add" and "Add a
- * loan" open Add a loan, which part D builds ([partDNotBuiltYet]).
- */
+/** The Lent screen with its ViewModel (design/spec/v0.4.0 C 54 to C 59). A row opens the person's page; "Add" and "Add a loan" open Add a loan. */
 @Composable
 private fun LentRoute(navController: NavController, entry: NavBackStackEntry) {
     val viewModel = appViewModel { app ->
@@ -71,7 +67,7 @@ private fun LentRoute(navController: NavController, entry: NavBackStackEntry) {
             when (event) {
                 LentEvent.Back -> navController.leave(entry)
                 is LentEvent.OpenPerson -> once { navController.navigate(LentPerson(event.personId)) { launchSingleTop = true } }
-                LentEvent.AddLoan -> partDNotBuiltYet()
+                LentEvent.AddLoan -> once { navController.navigate(AddLoan()) { launchSingleTop = true } }
                 is LentEvent.Filter -> viewModel.onEvent(event)
             }
         },
@@ -79,8 +75,9 @@ private fun LentRoute(navController: NavController, entry: NavBackStackEntry) {
 }
 
 /**
- * A person's page with its ViewModel (C 60, C 61). A loan's row opens its page; "Add" and "Remind Rahul" belong to part
- * D ([partDNotBuiltYet]). Once the person has no loan left the page goes back, to Lent when it came from there.
+ * A person's page with its ViewModel (C 60, C 61, C 72). A loan's row opens its page; "Add" opens Add a loan with them
+ * chosen; "Remind Rahul" opens the reminder sheet, whose "Share reminder" opens Android's share sheet. Once the person
+ * has no loan left the page goes back, to Lent when it came from there.
  */
 @Composable
 private fun LentPersonRoute(navController: NavController, entry: NavBackStackEntry) {
@@ -90,40 +87,147 @@ private fun LentPersonRoute(navController: NavController, entry: NavBackStackEnt
     val state by viewModel.state.collectAsStateWithLifecycle()
     LeaveWhenGone(navController, entry, gone = state == LentPersonUiState.Gone)
     val once = rememberNavigateOnce()
+    val context = LocalContext.current
     LentPersonScreen(
         state = state,
         onEvent = { event ->
             when (event) {
                 LentPersonEvent.Back -> navController.leave(entry)
                 is LentPersonEvent.OpenLoan -> once { navController.navigate(LoanPage(event.loanId)) { launchSingleTop = true } }
-                LentPersonEvent.AddLoan, LentPersonEvent.Remind -> partDNotBuiltYet()
+                LentPersonEvent.AddLoan -> (state as? LentPersonUiState.Shown)?.let { shown ->
+                    once { navController.navigate(AddLoan(shown.personId)) { launchSingleTop = true } }
+                }
+                is LentPersonEvent.ShareReminder -> {
+                    viewModel.onEvent(event)
+                    LendRemindShare.share(context, event.text)
+                }
+                else -> viewModel.onEvent(event)
             }
         },
     )
 }
 
 /**
- * A loan's page with its ViewModel (C 62 to C 66). The payment row opens its Expense detail; Edit and the footer's and
- * the repayments' actions belong to part D ([partDNotBuiltYet]). Once the loan is deleted ("Not lent" on its payment,
- * or Delete loan) the page goes back: to the person's page, which goes back to Lent in turn when they have no loan
- * left.
+ * A loan's page with its ViewModel (C 62 to C 71). The payment row opens its Expense detail; Edit opens Edit loan; a
+ * repayment written by hand plays `haptic/confirm`, a refused one `haptic/reject`; "Share reminder" opens Android's share
+ * sheet. Once the loan is deleted ("Not lent" on its payment, or Delete loan) the page goes back: to the person's page,
+ * which goes back to Lent in turn when they have no loan left.
  */
 @Composable
 private fun LoanPageRoute(navController: NavController, entry: NavBackStackEntry) {
+    val loanId = entry.toRoute<LoanPage>().loanId
     val viewModel = appViewModel { app ->
         LoanViewModel(createSavedStateHandle().toRoute<LoanPage>().loanId, app.loans, app.clock, app.groups.observeAvatarColors())
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
     LeaveWhenGone(navController, entry, gone = state == LoanUiState.Gone)
     val once = rememberNavigateOnce()
+    val haptics = LocalAppHaptics.current
+    val context = LocalContext.current
+    val shown = state as? LoanUiState.Shown
+    val done = shown?.done ?: 0
+    LaunchedEffect(done) { if (done > 0) haptics.confirm() }
+    val refused = (shown?.sheet as? LoanSheet.AddRepayment)?.refusedSubmits ?: 0
+    LaunchedEffect(refused) { if (refused > 0) haptics.reject() }
     LoanScreen(
         state = state,
         onEvent = { event ->
             when (event) {
                 LoanEvent.Back -> navController.leave(entry)
                 is LoanEvent.OpenPayment -> once { navController.navigate(ExpenseDetail(event.expenseId)) { launchSingleTop = true } }
-                LoanEvent.Edit, LoanEvent.MarkRepaid, LoanEvent.AddRepayment, LoanEvent.Remind, is LoanEvent.RemoveRepayment ->
-                    partDNotBuiltYet()
+                LoanEvent.Edit -> once { navController.navigate(EditLoan(loanId)) { launchSingleTop = true } }
+                is LoanEvent.ShareReminder -> {
+                    viewModel.onEvent(event)
+                    LendRemindShare.share(context, event.text)
+                }
+                else -> viewModel.onEvent(event)
+            }
+        },
+    )
+}
+
+/**
+ * Add a loan with its ViewModel (C 73 to C 75). "Add loan" plays `haptic/confirm` and replaces the screen with the new
+ * loan's page; a refused one plays `haptic/reject`.
+ */
+@Composable
+private fun AddLoanRoute(navController: NavController, entry: NavBackStackEntry) {
+    val viewModel = appViewModel { app ->
+        val savedState = createSavedStateHandle()
+        AddLoanViewModel(
+            personId = savedState.toRoute<AddLoan>().personId,
+            loans = app.loans,
+            clock = app.clock,
+            savedState = savedState,
+            groupColors = app.groups.observeAvatarColors(),
+        )
+    }
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val haptics = LocalAppHaptics.current
+    val added = state as? AddLoanUiState.Added
+    LaunchedEffect(added) {
+        if (added == null || !navController.isCurrent(entry)) return@LaunchedEffect
+        haptics.confirm()
+        navController.navigate(LoanPage(added.loanId)) { popUpTo<AddLoan> { inclusive = true } }
+    }
+    val refused = (state as? AddLoanUiState.Form)?.form?.refusedSubmits ?: 0
+    LaunchedEffect(refused) { if (refused > 0) haptics.reject() }
+    AddLoanScreen(
+        state = state,
+        onEvent = { event ->
+            when (event) {
+                LoanFormEvent.Back -> navController.leave(entry)
+                else -> viewModel.onEvent(event)
+            }
+        },
+    )
+}
+
+/**
+ * Edit loan with its ViewModel (C 76 to C 78). "Save changes" plays `haptic/confirm` and goes back to the loan. After
+ * "Delete loan" (or "Not lent") the loan's page goes too: the app is back on the person's page, which leaves for Lent in
+ * turn when they have no loan left (spec "Behaviour not drawn"), or wherever the loan was opened from. A loan deleted
+ * elsewhere meanwhile just closes the screen.
+ */
+@Composable
+private fun EditLoanRoute(navController: NavController, entry: NavBackStackEntry) {
+    val loanId = entry.toRoute<EditLoan>().loanId
+    val viewModel = appViewModel { app ->
+        val savedState = createSavedStateHandle()
+        EditLoanViewModel(
+            loanId = savedState.toRoute<EditLoan>().loanId,
+            loans = app.loans,
+            clock = app.clock,
+            savedState = savedState,
+            groupColors = app.groups.observeAvatarColors(),
+        )
+    }
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val haptics = LocalAppHaptics.current
+    LaunchedEffect(state) {
+        if (!navController.isCurrent(entry)) return@LaunchedEffect
+        when (state) {
+            EditLoanUiState.Saved -> {
+                haptics.confirm()
+                navController.leave(entry)
+            }
+            EditLoanUiState.Deleted -> {
+                haptics.confirm()
+                // The loan's page goes with this screen when it is right under it.
+                if (!navController.popBackStack(LoanPage(loanId), inclusive = true)) navController.leave(entry)
+            }
+            EditLoanUiState.Gone -> navController.leave(entry)
+            else -> Unit
+        }
+    }
+    val refused = (state as? EditLoanUiState.Form)?.form?.refusedSubmits ?: 0
+    LaunchedEffect(refused) { if (refused > 0) haptics.reject() }
+    EditLoanScreen(
+        state = state,
+        onEvent = { event ->
+            when (event) {
+                LoanFormEvent.Back -> navController.leave(entry)
+                else -> viewModel.onEvent(event)
             }
         },
     )

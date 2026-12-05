@@ -55,7 +55,7 @@ import java.time.LocalDateTime
 import java.time.YearMonth
 
 /**
- * Sample states of money lent to friends, parts A to C (design/spec/v0.4.0 A 00 to A 22, B 31 to B 46, C 50 to C 80), with the
+ * Sample states of money lent to friends, parts A to D (design/spec/v0.4.0 A 00 to A 22, B 31 to B 46, C 50 to C 80), with the
  * design's data: Monday 16 Nov 2026, ₹2,500 paid by UPI to "Priya Nair" from HDFC Bank ••4521 at 9:12; Rahul still owes
  * ₹6,500 (₹5,000 Bike repair of 12 Nov, ₹1,500 Concert tickets of 14 Nov) and Kiran has paid back everything; in part B
  * Rahul's ₹2,000 arrives. For previews.
@@ -719,6 +719,86 @@ object LendSamples {
 
     /** C 66 "Loan (payment no longer on this phone)": Priya's loan after its payment row was deleted. */
     val loanPaymentGone: LoanUiState.Shown = loanPriya.copy(source = LoanSource.PaymentGone)
+
+    // Part D: by hand (C 67 to C 78).
+
+    /** C 67 "Loan (mark as repaid, asked)": over Rahul's Bike repair, ₹3,000 still out. */
+    val loanMarkRepaidAsked: LoanUiState.Shown = loanRahulPart.copy(asking = LoanQuestion.MarkRepaid)
+
+    /** C 68 "Loan (add a repayment)": the sheet with what is still out, ₹3,000, and today. */
+    val loanAddRepayment: LoanUiState.Shown = loanRahulPart.copy(sheet = LoanSheet.AddRepayment(amountText = "3,000", date = today))
+
+    /** C 69 "Loan (add a repayment, not valid)": ₹3,500 is more than the ₹3,000 still out. */
+    val loanAddRepaymentTooMuch: LoanUiState.Shown = loanRahulPart.copy(
+        sheet = LoanSheet.AddRepayment(amountText = "3,500", date = today, error = AmountError.MoreThanOut(300_000), refusedSubmits = 1),
+    )
+
+    /** C 69's other words (not drawn): blank or 0, "Type an amount above ₹0.". */
+    val loanAddRepaymentBlank: LoanUiState.Shown = loanRahulPart.copy(
+        sheet = LoanSheet.AddRepayment(amountText = "", date = today, error = AmountError.AboveZero, refusedSubmits = 1),
+    )
+
+    /** C 70 "Loan (remove a repayment, asked)": the ₹2,000 from SMS. */
+    val loanRemoveAsked: LoanUiState.Shown = loanRahulPart.copy(
+        asking = LoanQuestion.RemoveRepayment(repaymentId = 1, amountMinor = 200_000, fromSms = true),
+    )
+
+    /** C 71 "Remind (one loan)": the reminder about the ₹5,000 of 12 Nov, ₹3,000 still out. */
+    val loanRemind: LoanUiState.Shown = loanRahulPart.copy(sheet = LoanSheet.Remind)
+
+    /** C 72 "Remind (a person, several loans)": Rahul owes ₹4,500 over two loans. */
+    val personRemind: LentPersonUiState.Shown = personRahul.copy(reminding = true)
+
+    private val rahulToPick = PickerRow(
+        key = "p:1", name = "Rahul", initial = "R", avatarColor = AvatarColor.Green, line = PickerLine.StillOut(450_000), chosen = false,
+    )
+    private val priyaToPick = PickerRow(
+        key = "p:2", name = "Priya", initial = "P", avatarColor = AvatarColor.Pink, line = PickerLine.StillOut(250_000), chosen = false,
+    )
+    private val kiranToPick = PickerRow(
+        key = "p:3", name = "Kiran", initial = "K", avatarColor = AvatarColor.Blue, line = PickerLine.PaidBack, chosen = false,
+    )
+    private val nobodyChosen = PersonPickerState(query = "", rows = listOf(rahulToPick, priyaToPick, kiranToPick))
+    private val rahulChosen = nobodyChosen.copy(rows = listOf(rahulToPick.copy(chosen = true), priyaToPick, kiranToPick))
+
+    private val emptyLoanForm = LoanForm(amountText = "", picker = nobodyChosen, date = today, today = today)
+
+    /** C 73 "Add a loan": nothing typed, nobody chosen, today. */
+    val addLoan: AddLoanUiState.Form = AddLoanUiState.Form(emptyLoanForm)
+
+    /** C 74 "Add a loan (filled)": ₹1,500 to Rahul on 14 Nov, "Concert tickets". */
+    val addLoanFilled: AddLoanUiState.Form = AddLoanUiState.Form(
+        emptyLoanForm.copy(amountText = "1,500", picker = rahulChosen, date = nov14, note = "Concert tickets"),
+    )
+
+    /** C 75 "Add a loan (not valid)": no amount and nobody chosen. */
+    val addLoanNotValid: AddLoanUiState.Form = AddLoanUiState.Form(
+        emptyLoanForm.copy(amountError = AmountError.AboveZero, showPersonError = true, refusedSubmits = 1),
+    )
+
+    /** C 76 "Edit loan (from a payment)": Rahul's Bike repair; the amount and day are the payment's. */
+    val editLoanFromPayment: EditLoanUiState.Form = EditLoanUiState.Form(
+        form = emptyLoanForm.copy(amountText = "5,000", picker = rahulChosen, date = nov12, note = "Bike repair"),
+        fromPayment = FromPayment(amountMinor = 500_000, lentOn = nov12, source = bikeRepairPayment),
+    )
+
+    /** C 77 "Edit loan (by hand)": Rahul's Concert tickets, every field of Add a loan, filled. */
+    val editLoanByHand: EditLoanUiState.Form = EditLoanUiState.Form(form = addLoanFilled.form)
+
+    /** C 77's error (not drawn): ₹1,500 is less than the ₹2,000 Rahul has already paid back on this loan. */
+    val editLoanBelowBack: EditLoanUiState.Form = EditLoanUiState.Form(
+        form = addLoanFilled.form.copy(amountError = AmountError.BelowBack("Rahul", 200_000), refusedSubmits = 1),
+    )
+
+    /** C 78 "Edit loan (delete, asked)": "Delete this loan?" for the ₹1,500 of 14 Nov. */
+    val editLoanDeleteAsked: EditLoanUiState.Form = editLoanByHand.copy(
+        deleting = DeleteQuestion.ByHand(friend = "Rahul", amountMinor = 150_000, lentOn = nov14, repayments = 0),
+    )
+
+    /** C 78 for a loan from a payment (A 15's question): the Bike repair payment goes back to Activity with its repayment. */
+    val editLoanNotLentAsked: EditLoanUiState.Form = editLoanFromPayment.copy(
+        deleting = DeleteQuestion.NotLent(friend = "Rahul", amountMinor = 500_000, month = november, before = ExpenseStatus.ADDED, repayments = 1),
+    )
 
     /** C 53 "You (More, Lent to friends)": the first row of MORE, "₹7,000 still to come back"; App version 0.4.0. */
     val youMoreLent: YouUiState = YouSamples.default.copy(

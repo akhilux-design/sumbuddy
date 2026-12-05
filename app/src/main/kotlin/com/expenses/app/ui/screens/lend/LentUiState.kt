@@ -94,6 +94,6 @@ sealed interface LentEvent {
     /** A person's row: open their page. Handled by the caller. */
     data class OpenPerson(val personId: Long) : LentEvent
 
-    /** "Add" in the top bar or "Add a loan" on the empty card: open Add a loan (part D). Handled by the caller. */
+    /** "Add" in the top bar or "Add a loan" on the empty card: open Add a loan (C 73). Handled by the caller. */
     data object AddLoan : LentEvent
 }

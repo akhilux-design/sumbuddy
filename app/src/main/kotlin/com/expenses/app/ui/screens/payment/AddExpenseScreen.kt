@@ -193,20 +193,26 @@ fun AddExpenseScreen(
 /**
  * The AMOUNT label and the amount in `Amount/XL`, centred, typed with the number keyboard. When the amount is wrong
  * an alert mark and "That does not look right." show under it, so the error is not shown by colour alone. The message
- * opens down (Reveal), and each refused Add shakes the amount and plays the reject haptic ([shakeOn]).
+ * opens down (Reveal), and each refused Add shakes the amount and plays the reject haptic ([shakeOn]). Add a loan and
+ * Edit loan use it too (design/spec/v0.4.0 C 73 to C 77), with their own words and the 16dp mark 8dp from them
+ * ([compactError], C 75).
+ *
+ * @param error what is wrong, or null for "That does not look right.".
  */
 @Composable
-private fun AmountField(
+internal fun AmountField(
     text: String,
     showError: Boolean,
     refusedSubmits: Int,
     onChange: (String) -> Unit,
     focusOnStart: Boolean,
+    error: String? = null,
+    compactError: Boolean = false,
 ) {
     val focusRequester = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
     val label = stringResource(R.string.payment_manual_amount_label)
-    val errorText = stringResource(R.string.payment_error_amount)
+    val errorText = error ?: stringResource(R.string.payment_error_amount)
     val colors = AppTheme.colors
     val amountStyle = AppTheme.type.amountXL.copy(color = colors.textPrimary, textAlign = TextAlign.Center)
     val currency = stringResource(R.string.payment_manual_currency)
@@ -251,10 +257,10 @@ private fun AmountField(
         Reveal(visible = showError) {
             Row(
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                horizontalArrangement = Arrangement.spacedBy(Space.s4),
+                horizontalArrangement = Arrangement.spacedBy(if (compactError) Space.s8 else Space.s4),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                LineIcon(icon = AppIcon.Alert, size = Space.s20, tint = colors.statusNegative)
+                LineIcon(icon = AppIcon.Alert, size = if (compactError) Space.s16 else Space.s20, tint = colors.statusNegative)
                 AppText(text = errorText, style = AppTheme.type.caption, color = colors.statusNegative)
             }
         }
@@ -262,7 +268,7 @@ private fun AmountField(
 }
 
 /** Draws [prefix] before the typed text without making it part of the value, so "600" shows as "₹600". */
-private class PrefixTransformation(private val prefix: String) : VisualTransformation {
+internal class PrefixTransformation(private val prefix: String) : VisualTransformation {
     override fun filter(text: AnnotatedString): TransformedText = TransformedText(
         text = AnnotatedString(prefix) + text,
         offsetMapping = object : OffsetMapping {

@@ -1,7 +1,10 @@
 package com.expenses.app.ui.screens.lend
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
@@ -10,6 +13,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import com.expenses.app.R
@@ -30,7 +34,9 @@ import com.expenses.app.ui.components.SurfaceCard
 import com.expenses.app.ui.components.core.AppText
 import com.expenses.app.ui.format.formatRupees
 import com.expenses.app.ui.icons.AppIcon
+import com.expenses.app.ui.motion.AnimatedOverlay
 import com.expenses.app.ui.motion.FadeThroughContent
+import com.expenses.app.ui.screens.payment.SystemDatePicker
 import com.expenses.app.ui.screens.payment.accountText
 import com.expenses.app.ui.screens.payment.shortDate
 import com.expenses.app.ui.theme.AppTheme
@@ -50,6 +56,10 @@ private val LentOnDate: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMM y
  * "Remove", or "Nothing back yet.". While something is still out the footer has "Mark as repaid", then "Add a
  * repayment" and "Remind" side by side; a repaid loan has no footer.
  *
+ * Over the page (part D): the questions "Mark as repaid?" (C 67) and "Remove this repayment?" (C 70), and the sheets
+ * "Add a repayment" (C 68, C 69, with the phone's date picker) and "Remind Rahul" (C 71). While a sheet is open, Back
+ * closes it and screen readers see only the sheet.
+ *
  * @param state what to show.
  * @param onEvent what the person did.
  * @param modifier layout changes from the caller.
@@ -62,7 +72,10 @@ fun LoanScreen(state: LoanUiState, onEvent: (LoanEvent) -> Unit, modifier: Modif
     val drawn = if (state == LoanUiState.Gone) last.value ?: state else state
     FadeThroughContent(targetState = drawn, contentKey = { it::class }, isLoading = { it is LoanUiState.Loading }) { shown ->
         when (shown) {
-            is LoanUiState.Shown -> LoanPage(shown, onEvent, modifier)
+            is LoanUiState.Shown -> Box(modifier = modifier.fillMaxSize()) {
+                LoanPage(shown, onEvent, if (shown.sheet != null) Modifier.clearAndSetSemantics {} else Modifier)
+                LoanOverlays(shown, onEvent)
+            }
             else -> PageFrame(title = stringResource(R.string.lend_loan_title), onBack = { onEvent(LoanEvent.Back) }, modifier = modifier) {
                 if (shown == LoanUiState.Loading) {
                     PlaceholderCard(description = stringResource(R.string.lend_loan_loading))
@@ -112,6 +125,56 @@ private fun LoanPage(state: LoanUiState.Shown, onEvent: (LoanEvent) -> Unit, mod
                 }
             }
         }
+    }
+}
+
+/** The question or the sheet open over the page, and the phone's date picker of "Add a repayment". */
+@Composable
+private fun LoanOverlays(state: LoanUiState.Shown, onEvent: (LoanEvent) -> Unit) {
+    if (state.sheet != null) BackHandler { onEvent(LoanEvent.CloseSheet) }
+    AnimatedOverlay(state.sheet?.let { it to state }) { (sheet, shown) ->
+        when (sheet) {
+            is LoanSheet.AddRepayment -> AddRepaymentSheet(
+                sheet = sheet,
+                friend = shown.shortName,
+                outMinor = shown.outMinor,
+                today = shown.today,
+                onEvent = onEvent,
+                overlay = this,
+            )
+            LoanSheet.Remind -> RemindSheet(
+                reminder = shown.reminder(),
+                onShare = { onEvent(LoanEvent.ShareReminder(it)) },
+                onDismiss = { onEvent(LoanEvent.CloseSheet) },
+                overlay = this,
+            )
+        }
+    }
+    AnimatedOverlay(state.asking?.let { it to state }) { (asking, shown) ->
+        when (asking) {
+            LoanQuestion.MarkRepaid -> MarkRepaidDialog(
+                friend = shown.shortName,
+                outMinor = shown.outMinor,
+                onConfirm = { onEvent(LoanEvent.ConfirmMarkRepaid) },
+                onDismiss = { onEvent(LoanEvent.DismissQuestion) },
+                overlay = this,
+            )
+            is LoanQuestion.RemoveRepayment -> RemoveRepaymentDialog(
+                question = asking,
+                onConfirm = { onEvent(LoanEvent.ConfirmRemove) },
+                onDismiss = { onEvent(LoanEvent.DismissQuestion) },
+                overlay = this,
+            )
+        }
+    }
+    val picking = (state.sheet as? LoanSheet.AddRepayment)?.takeIf { it.pickingDate }
+    if (picking != null) {
+        SystemDatePicker(
+            initial = picking.date,
+            latest = state.today,
+            onPicked = { onEvent(LoanEvent.RepaymentDatePicked(it)) },
+            onDismiss = { onEvent(LoanEvent.RepaymentDatePickerClosed) },
+        )
     }
 }
 

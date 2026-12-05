@@ -38,6 +38,7 @@ import com.expenses.app.ui.format.categoryName
 import com.expenses.app.ui.format.formatRupees
 import com.expenses.app.ui.icons.AppIcon
 import com.expenses.app.ui.motion.AnimatedOverlay
+import com.expenses.app.ui.screens.lend.NotLentDialog
 import com.expenses.app.ui.motion.FadeThroughContent
 import com.expenses.app.ui.motion.OverlayScope
 import com.expenses.app.ui.motion.RevealValue
@@ -241,21 +242,12 @@ private fun loanLine(lent: LentInfo): String {
  */
 @Composable
 private fun NotLentQuestion(lent: LentInfo, details: ExpenseDetails, onEvent: (ExpenseDetailEvent) -> Unit, overlay: OverlayScope) {
-    val amount = formatRupees(details.amountMinor)
-    val what = when (lent.before) {
-        ExpenseStatus.ADDED -> stringResource(R.string.lend_detail_not_lent_added, lent.friend, amount, monthName(details.month))
-        ExpenseStatus.IGNORED -> stringResource(R.string.lend_detail_not_lent_ignored, lent.friend, amount)
-        ExpenseStatus.DETECTED, ExpenseStatus.LENT -> stringResource(R.string.lend_detail_not_lent_waiting, lent.friend, amount)
-    }
-    val repaid = lent.repayments.takeIf { it > 0 }?.let {
-        pluralStringResource(R.plurals.lend_detail_not_lent_repayments, it, it)
-    }
-    ChoiceDialog(
-        icon = AppIcon.Cash,
-        title = stringResource(R.string.lend_detail_not_lent_title),
-        body = listOfNotNull(what, repaid).joinToString(" "),
-        confirmLabel = stringResource(R.string.lend_detail_not_lent),
-        dismissLabel = stringResource(R.string.lend_detail_not_lent_keep),
+    NotLentDialog(
+        friend = lent.friend,
+        amountMinor = details.amountMinor,
+        month = details.month,
+        before = lent.before,
+        repayments = lent.repayments,
         onConfirm = { onEvent(ExpenseDetailEvent.ConfirmNotLent) },
         onDismiss = { onEvent(ExpenseDetailEvent.DismissNotLent) },
         overlay = overlay,

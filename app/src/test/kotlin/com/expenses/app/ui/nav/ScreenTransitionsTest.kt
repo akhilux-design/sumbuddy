@@ -74,6 +74,8 @@ class ScreenTransitionsTest {
         RepaidMatch::class to Push,
         LoanRepaid::class to Result,
         LentPerson::class to Push,
+        AddLoan::class to Modal,
+        EditLoan::class to Modal,
     )
 
     @Test fun everyRouteMapsToItsKind() {

@@ -602,6 +602,25 @@ data class LoanRepaid(val creditExpenseId: Long)
 @Serializable
 data class LentPerson(val personId: Long)
 
+/**
+ * Add a loan (design/spec/v0.4.0 C 73 to C 75): money lent by hand, with no payment behind it. A modal, opened from
+ * "Add" on Lent and on a person's page and from "Add a loan" on Lent's empty card; "Add loan" replaces it with the new
+ * loan's page. Owned by the lend feature.
+ *
+ * @param personId the person chosen to start with ("Add" on their page), or null for nobody.
+ */
+@Serializable
+data class AddLoan(val personId: Long? = null)
+
+/**
+ * Edit loan (design/spec/v0.4.0 C 76 to C 78): who, the note and, for a loan added by hand, the amount and the day;
+ * "Delete loan". A modal, opened from "Edit" on a loan's page. Owned by the lend feature.
+ *
+ * @param loanId the loan.
+ */
+@Serializable
+data class EditLoan(val loanId: Long)
+
 /** The route of each main tab. */
 val MainTab.route: Any
     get() = when (this) {
