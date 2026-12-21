@@ -72,7 +72,7 @@ class EditLoanViewModelTest {
         val sample = test.writeLentSample()
         val dollars = loans.addLoan(PersonChoice.Existing(sample.kiran), 5_000, LocalDate.of(2026, 11, 15), null, LoanDirection.LENT, "USD")!!
         val lines = open(dollars).form().form.picker.rows.associate { it.name to it.line }
-        assertEquals(mapOf("Kiran" to PickerLine.StillOut(5_000), "Rahul" to PickerLine.PaidBack, "Priya" to PickerLine.PaidBack), lines)
+        assertEquals(mapOf("Kiran" to PickerLine.StillOut(5_000, "USD"), "Rahul" to PickerLine.PaidBack, "Priya" to PickerLine.PaidBack), lines)
         // A rupee loan still lists rupees.
         val rupees = open(sample.concert).form().form.picker.rows.associate { it.name to it.line }
         assertEquals(PickerLine.StillOut(450_000), rupees["Rahul"])

@@ -18,7 +18,7 @@ import com.expenses.app.ui.components.InfoRow
 import com.expenses.app.ui.components.StickerTile
 import com.expenses.app.ui.components.StickerTone
 import com.expenses.app.ui.components.core.AppText
-import com.expenses.app.ui.format.formatRupees
+import com.expenses.app.ui.format.formatMoney
 import com.expenses.app.ui.icons.AppIcon
 import com.expenses.app.ui.motion.keptWhileLeaving
 import com.expenses.app.ui.screens.payment.PaymentGone
@@ -83,7 +83,7 @@ private fun LoanRepaidContent(state: LoanRepaidUiState.Shown, onEvent: (LoanRepa
             text = if (state.allRepaid) {
                 stringResource(R.string.lend_paid_back_title, state.friend)
             } else {
-                stringResource(R.string.lend_paid_back_part_title, formatRupees(state.placedMinor), state.friend)
+                stringResource(R.string.lend_paid_back_part_title, formatMoney(state.placedMinor, state.currency), state.friend)
             },
             style = AppTheme.type.displayL,
             modifier = Modifier
@@ -91,12 +91,12 @@ private fun LoanRepaidContent(state: LoanRepaidUiState.Shown, onEvent: (LoanRepa
                 .semantics { heading() },
         )
         BodyLine(lineText(state.line, state))
-        if (state.leftoverMinor > 0) BodyLine(stringResource(R.string.lend_paid_back_left_over, formatRupees(state.leftoverMinor)))
+        if (state.leftoverMinor > 0) BodyLine(stringResource(R.string.lend_paid_back_left_over, formatMoney(state.leftoverMinor, state.currency)))
         val settled = state.stillOutMinor <= 0
         BalanceRow(
             name = state.friend,
             detail = stringResource(if (settled) R.string.lend_paid_back_nothing_out else R.string.lend_paid_back_still_to_come),
-            amount = if (settled) formatRupees(0) else "+" + formatRupees(state.stillOutMinor),
+            amount = if (settled) formatMoney(0, state.currency) else "+" + formatMoney(state.stillOutMinor, state.currency),
             initial = state.initial,
             direction = if (settled) BalanceRowDirection.Settled else BalanceRowDirection.OwesYou,
             avatarColor = state.avatarColor,
@@ -120,12 +120,16 @@ private fun BodyLine(text: String) {
 /** What the money did to the loans. */
 @Composable
 private fun lineText(line: RepaidLine, state: LoanRepaidUiState.Shown): String = when (line) {
-    is RepaidLine.InFull -> stringResource(R.string.lend_paid_back_in_full, formatRupees(line.loanMinor), shortDate(line.lentOn, state.today))
-    is RepaidLine.StillOut -> stringResource(
-        R.string.lend_paid_back_still_out,
-        formatRupees(line.outMinor),
-        formatRupees(line.loanMinor),
+    is RepaidLine.InFull -> stringResource(
+        R.string.lend_paid_back_in_full,
+        formatMoney(line.loanMinor, state.currency),
         shortDate(line.lentOn, state.today),
     )
-    is RepaidLine.Spread -> spreadText(line.parts, state.today)
+    is RepaidLine.StillOut -> stringResource(
+        R.string.lend_paid_back_still_out,
+        formatMoney(line.outMinor, state.currency),
+        formatMoney(line.loanMinor, state.currency),
+        shortDate(line.lentOn, state.today),
+    )
+    is RepaidLine.Spread -> spreadText(line.parts, state.today, state.currency)
 }

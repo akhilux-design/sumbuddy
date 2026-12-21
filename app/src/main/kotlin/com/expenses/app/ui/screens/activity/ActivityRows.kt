@@ -26,7 +26,8 @@ import com.expenses.app.lend.LendLabel
 import com.expenses.app.ui.components.ExpenseRow
 import com.expenses.app.ui.components.ExpenseRowKind
 import com.expenses.app.ui.components.SectionLabel
-import com.expenses.app.ui.format.formatRupees
+import com.expenses.app.ui.format.CurrencyInfo
+import com.expenses.app.ui.format.formatMoney
 import com.expenses.app.ui.icons.AppIcon
 import com.expenses.app.ui.theme.Space
 import com.expenses.parser.Direction
@@ -70,6 +71,7 @@ internal fun ExpenseWithAccount.toActivityItem(
             icon = AppIcon.Cash,
             amountPaise = expense.amountMinor,
             detail = ActivityItemDetail.Lent(friend, paidWith),
+            currency = expense.currency,
         )
     }
     val paidBack = (lendLabels[expense.id] as? LendLabel.PaidBack)?.takeIf { expense.direction == Direction.CREDIT }
@@ -92,6 +94,7 @@ internal fun ExpenseWithAccount.toActivityItem(
         amountPaise = if (expense.direction == Direction.CREDIT) expense.amountMinor else expense.myShareMinor,
         detail = detail,
         categoryName = customCategory?.name,
+        currency = expense.currency,
     )
 }
 
@@ -162,8 +165,8 @@ internal fun LazyListScope.activityDays(days: List<ActivityDay>, onItemClick: (A
 @Composable
 internal fun ActivityItemRow(item: ActivityItem, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val detail = item.detail
-    val text = detail.rowText(item.categoryName)
-    val amount = item.amountPaise?.let { formatRupees(it) } ?: stringResource(R.string.activity_row_amount_unknown)
+    val text = detail.rowText(item.categoryName, item.currency)
+    val amount = item.amountPaise?.let { formatMoney(it, item.currency) } ?: stringResource(R.string.activity_row_amount_unknown, CurrencyInfo.of(item.currency).mark.trimEnd())
     ExpenseRow(
         title = item.title ?: stringResource(detail.untitled()),
         subtitle = if (item.title == null && detail is ActivityItemDetail.MoneyIn) detail.paidWith.text() else text.subtitle,
@@ -188,9 +191,12 @@ private class ActivityRowText(val subtitle: String, val meta: String, val kind: 
 @Composable
 private fun categoryText(category: Category, ownCategory: String?): String = ownCategory ?: stringResource(category.label)
 
-/** The row's texts; [ownCategory] is the name of the person's own category, said in place of the built-in one. */
+/**
+ * The row's texts; [ownCategory] is the name of the person's own category, said in place of the built-in one; [currency]
+ * is the payment's, for the whole bill of a split.
+ */
 @Composable
-private fun ActivityItemDetail.rowText(ownCategory: String?): ActivityRowText = when (this) {
+private fun ActivityItemDetail.rowText(ownCategory: String?, currency: String): ActivityRowText = when (this) {
     is ActivityItemDetail.Personal -> ActivityRowText(
         subtitle = stringResource(R.string.activity_row_paid_with, categoryText(category, ownCategory), paidWith.text()),
         meta = stringResource(R.string.activity_row_just_you),
@@ -201,7 +207,7 @@ private fun ActivityItemDetail.rowText(ownCategory: String?): ActivityRowText = 
         subtitle = stringResource(
             R.string.activity_row_your_share,
             categoryText(category, ownCategory),
-            formatRupees(totalPaise),
+            formatMoney(totalPaise, currency),
         ),
         meta = groupName,
         kind = ExpenseRowKind.Shared,

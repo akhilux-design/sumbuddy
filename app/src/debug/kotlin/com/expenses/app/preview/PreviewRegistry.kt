@@ -23,6 +23,7 @@ import com.expenses.app.preview.components.topBarPreviews
 import com.expenses.app.preview.screens.activityScreenPreviews
 import com.expenses.app.preview.screens.cardBillScreenPreviews
 import com.expenses.app.preview.screens.categoryScreenPreviews
+import com.expenses.app.preview.screens.currencyPreviews
 import com.expenses.app.preview.screens.familyScreenPreviews
 import com.expenses.app.preview.screens.groupPageScreenPreviews
 import com.expenses.app.preview.screens.groupsScreenPreviews
@@ -82,6 +83,8 @@ object PreviewRegistry {
             activityScreenPreviews,
             cardBillScreenPreviews,
             categoryScreenPreviews,
+            // 1.0.0 part G step 1 (S5): the money look with a fake open currency.
+            currencyPreviews,
             familyScreenPreviews,
             groupPageScreenPreviews,
             groupsScreenPreviews,

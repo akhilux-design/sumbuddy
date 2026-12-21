@@ -104,7 +104,8 @@ class YouViewModel(
             },
             theme = appSettings.theme,
             themeSheetOpen = sheetOpen,
-            lent = lent,
+            // The loans are read in the open currency (YouNav); their amount is written with its mark (1.0.0).
+            lent = (lent as? YouLent.StillOut)?.copy(currency = appSettings.openCurrency.code) ?: lent,
             quickTileAdded = appSettings.quickTileAdded,
             quickAdd = quickAdd?.let { sheet ->
                 quickAddPage(

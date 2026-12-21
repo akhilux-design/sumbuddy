@@ -51,7 +51,7 @@ enum class BalanceCardTone {
  * stays on one line and whole: if it is too long for the card at full size it is drawn smaller, never cut.
  *
  * @param label what the amount is, for example "Spent in November". Shown in upper case.
- * @param amount the amount as it should be shown, for example "₹18,240" (see `formatRupees`).
+ * @param amount the amount as it should be shown, for example "₹18,240" (see `formatMoney`).
  * @param caption the detail under the amount, for example "from 4 friends".
  * @param modifier outer modifier. The 5dp band under the card is part of the card's height.
  * @param tone which of the three colours to use.

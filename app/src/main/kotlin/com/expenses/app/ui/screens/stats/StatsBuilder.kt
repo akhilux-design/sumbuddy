@@ -18,6 +18,7 @@ import com.expenses.app.groups.data.MemberBalance
 import com.expenses.app.groups.data.SplitLabel
 import com.expenses.app.groups.data.StatsGroup
 import com.expenses.app.ui.components.AvatarColor
+import com.expenses.app.ui.format.CurrencyInfo
 import com.expenses.app.ui.format.shortName
 import com.expenses.app.ui.screens.month.MonthCategory
 import com.expenses.app.ui.screens.onboarding.AccountItem
@@ -73,6 +74,8 @@ internal object StatsBuilder {
         currency: String = Expense.INR,
     ): StatsContent {
         val counted = rows.filter { counts(it.expense, currency) }
+        // Averages in whole units of the open currency (1.0.0, spec-G.md b2): whole rupees, whole dollars, whole yen.
+        val unit = CurrencyInfo.of(currency).minorPerMajor
         val total = counted.sumOf { it.expense.myShareMinor }
         val days = StatsMath.countedDays(range.from, range.to, trackingStart, today)
         val dayOf = { row: ExpenseWithAccount -> row.expense.occurredAt.atZone(zone).toLocalDate() }
@@ -133,7 +136,7 @@ internal object StatsBuilder {
         return StatsContent(
             totalMinor = total,
             count = counted.size,
-            perDayMinor = StatsMath.perDay(total, days),
+            perDayMinor = StatsMath.perDay(total, days, unit),
             countedDays = days,
             categories = categories,
             people = StatsPeople.Me(
@@ -148,7 +151,7 @@ internal object StatsBuilder {
                 },
                 nobodyToCompare = !hasFamily && groups.isEmpty(),
             ),
-            time = timeOf(range, total, days, counted.map { dayOf(it) to it.expense.myShareMinor }, biggest),
+            time = timeOf(range, total, days, counted.map { dayOf(it) to it.expense.myShareMinor }, biggest, unit),
             rows = counted
                 .sortedWith(compareBy<ExpenseWithAccount> { it.expense.occurredAt }.thenBy { it.expense.id })
                 .map { row ->
@@ -165,6 +168,7 @@ internal object StatsBuilder {
                         note = expense.note?.takeIf { it.isNotBlank() },
                     )
                 },
+            currency = currency,
         )
     }
 
@@ -369,6 +373,7 @@ internal object StatsBuilder {
         days: Long,
         amounts: List<Pair<LocalDate, Long>>,
         biggest: List<BiggestRow>,
+        minorPerMajor: Long = CurrencyInfo.Rupees.minorPerMajor,
     ): StatsTime {
         val size = StatsMath.bucketSizeOf(range.from, range.to)
         val buckets = StatsMath.buckets(range.from, range.to, size, amounts)
@@ -376,7 +381,7 @@ internal object StatsBuilder {
             size = size,
             buckets = buckets,
             chosen = StatsMath.tallest(buckets),
-            averageMinor = StatsMath.perBucket(total, days, size),
+            averageMinor = StatsMath.perBucket(total, days, size, minorPerMajor),
             biggest = biggest,
         )
     }

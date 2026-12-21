@@ -12,7 +12,8 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.expenses.app.MainActivity
 import com.expenses.app.R
-import com.expenses.app.ui.format.formatRupees
+import com.expenses.app.data.model.Expense
+import com.expenses.app.ui.format.formatMoney
 import com.expenses.app.ui.nav.AppLink
 import com.expenses.app.ui.theme.appLook
 
@@ -21,8 +22,11 @@ import com.expenses.app.ui.theme.appLook
  * friend's short name and amounts, never anything of the SMS.
  */
 sealed interface RepaidNotice {
-    /** What arrived, in paise. */
+    /** What arrived, in minor units of [currency]. */
     val amountMinor: Long
+
+    /** 1.0.0: the money in's currency (an ISO 4217 code), whose mark the amounts are written with. */
+    val currency: String
 
     /**
      * The SMS names a friend who owes the person: "Was this Rahul paying you back?" / "₹2,000 arrived. Rahul still owes
@@ -31,13 +35,18 @@ sealed interface RepaidNotice {
      * @param friend the friend's short name.
      * @param owedMinor everything they still owe, before this money.
      */
-    data class SameName(override val amountMinor: Long, val friend: String, val owedMinor: Long) : RepaidNotice
+    data class SameName(
+        override val amountMinor: Long,
+        val friend: String,
+        val owedMinor: Long,
+        override val currency: String = Expense.INR,
+    ) : RepaidNotice
 
     /** The amount is what one friend still owes: "₹2,500 arrived. It matches what Priya still owes you.". */
-    data class SameAmount(override val amountMinor: Long, val friend: String) : RepaidNotice
+    data class SameAmount(override val amountMinor: Long, val friend: String, override val currency: String = Expense.INR) : RepaidNotice
 
     /** Several friends may have sent it: "Was this a friend paying you back?" / "₹1,000 arrived. Tap to say who it was from.". */
-    data class Several(override val amountMinor: Long) : RepaidNotice
+    data class Several(override val amountMinor: Long, override val currency: String = Expense.INR) : RepaidNotice
 }
 
 /**
@@ -62,9 +71,10 @@ object LendNotifications {
 
     /** The words of [notice]: the line under its title. */
     fun body(context: Context, notice: RepaidNotice): String {
-        val amount = formatRupees(notice.amountMinor)
+        val amount = formatMoney(notice.amountMinor, notice.currency)
         return when (notice) {
-            is RepaidNotice.SameName -> context.getString(R.string.lend_notify_same_name, amount, notice.friend, formatRupees(notice.owedMinor))
+            is RepaidNotice.SameName ->
+                context.getString(R.string.lend_notify_same_name, amount, notice.friend, formatMoney(notice.owedMinor, notice.currency))
             is RepaidNotice.SameAmount -> context.getString(R.string.lend_notify_same_amount, amount, notice.friend)
             is RepaidNotice.Several -> context.getString(R.string.lend_notify_several, amount)
         }

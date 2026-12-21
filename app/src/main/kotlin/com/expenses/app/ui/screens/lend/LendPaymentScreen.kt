@@ -18,7 +18,7 @@ import com.expenses.app.ui.components.ButtonStyle
 import com.expenses.app.ui.components.EmptyState
 import com.expenses.app.ui.components.InfoRow
 import com.expenses.app.ui.components.TagTone
-import com.expenses.app.ui.format.formatRupees
+import com.expenses.app.ui.format.formatMoney
 import com.expenses.app.ui.icons.AppIcon
 import com.expenses.app.ui.screens.payment.AmountHeader
 import com.expenses.app.ui.screens.payment.PaymentLoading
@@ -105,7 +105,7 @@ private fun LendHeaderBlock(header: LendHeader) {
     AmountHeader(
         tag = stringResource(if (header.typed) R.string.payment_tag_by_hand else R.string.payment_tag_from_sms),
         tagTone = if (header.typed) TagTone.Purple else TagTone.Blue,
-        amount = formatRupees(header.amountMinor),
+        amount = formatMoney(header.amountMinor, header.currency),
         caption = whenAndSourceText(header.time, header.account, header.paidWith),
         line = header.payee?.takeIf(String::isNotBlank)?.let { stringResource(R.string.lend_pick_paid_to, it) },
     )

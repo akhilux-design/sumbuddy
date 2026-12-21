@@ -32,7 +32,7 @@ import com.expenses.app.ui.components.RepaymentRow
 import com.expenses.app.ui.components.SectionLabel
 import com.expenses.app.ui.components.SurfaceCard
 import com.expenses.app.ui.components.core.AppText
-import com.expenses.app.ui.format.formatRupees
+import com.expenses.app.ui.format.formatMoney
 import com.expenses.app.ui.icons.AppIcon
 import com.expenses.app.ui.motion.AnimatedOverlay
 import com.expenses.app.ui.motion.FadeThroughContent
@@ -109,7 +109,7 @@ private fun LoanPage(state: LoanUiState.Shown, onEvent: (LoanEvent) -> Unit, mod
                 subtitle = stringResource(R.string.lend_loan_note),
                 icon = AppIcon.Edit,
             )
-            LoanSourceRow(state.amountMinor, state.source, onEvent)
+            LoanSourceRow(state.amountMinor, state.currency, state.source, onEvent)
         }
         SectionLabel(text = stringResource(R.string.lend_loan_paid_back))
         if (state.repayments.isEmpty()) {
@@ -121,7 +121,7 @@ private fun LoanPage(state: LoanUiState.Shown, onEvent: (LoanEvent) -> Unit, mod
         } else {
             Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.s8)) {
                 state.repayments.forEach { paid ->
-                    key(paid.repaymentId) { Repayment(paid, state.today, onEvent) }
+                    key(paid.repaymentId) { Repayment(paid, state.today, state.currency, onEvent) }
                 }
             }
         }
@@ -141,6 +141,7 @@ private fun LoanOverlays(state: LoanUiState.Shown, onEvent: (LoanEvent) -> Unit)
                 today = shown.today,
                 onEvent = onEvent,
                 overlay = this,
+                currency = shown.currency,
             )
             LoanSheet.Remind -> RemindSheet(
                 reminder = shown.reminder(),
@@ -158,12 +159,14 @@ private fun LoanOverlays(state: LoanUiState.Shown, onEvent: (LoanEvent) -> Unit)
                 onConfirm = { onEvent(LoanEvent.ConfirmMarkRepaid) },
                 onDismiss = { onEvent(LoanEvent.DismissQuestion) },
                 overlay = this,
+                currency = shown.currency,
             )
             is LoanQuestion.RemoveRepayment -> RemoveRepaymentDialog(
                 question = asking,
                 onConfirm = { onEvent(LoanEvent.ConfirmRemove) },
                 onDismiss = { onEvent(LoanEvent.DismissQuestion) },
                 overlay = this,
+                currency = shown.currency,
             )
         }
     }
@@ -199,7 +202,7 @@ private fun LoanHeader(state: LoanUiState.Shown) {
             color = AppTheme.colors.textSecondary,
             textAlign = TextAlign.Center,
         )
-        AppText(text = formatRupees(state.amountMinor), style = AppTheme.type.amountXL, color = AppTheme.colors.textPrimary, maxLines = 1)
+        AppText(text = formatMoney(state.amountMinor, state.currency), style = AppTheme.type.amountXL, color = AppTheme.colors.textPrimary, maxLines = 1)
         LoanStatusPill(status = state.status)
     }
 }
@@ -215,9 +218,13 @@ private fun LoanStateRow(state: LoanUiState.Shown) {
         )
     } else {
         InfoRow(
-            title = stringResource(R.string.lend_loan_still_out, formatRupees(state.outMinor)),
+            title = stringResource(R.string.lend_loan_still_out, formatMoney(state.outMinor, state.currency)),
             subtitle = if (state.backMinor > 0) {
-                stringResource(R.string.lend_loan_part_back, formatRupees(state.backMinor), formatRupees(state.amountMinor))
+                stringResource(
+                    R.string.lend_loan_part_back,
+                    formatMoney(state.backMinor, state.currency),
+                    formatMoney(state.amountMinor, state.currency),
+                )
             } else {
                 stringResource(R.string.lend_loan_nothing_back)
             },
@@ -232,10 +239,10 @@ private fun LoanStateRow(state: LoanUiState.Shown) {
  * stays as it is" (receipt). The last two open nothing.
  */
 @Composable
-private fun LoanSourceRow(amountMinor: Long, source: LoanSource, onEvent: (LoanEvent) -> Unit) {
+private fun LoanSourceRow(amountMinor: Long, currency: String, source: LoanSource, onEvent: (LoanEvent) -> Unit) {
     when (source) {
         is LoanSource.Payment -> {
-            val amount = formatRupees(amountMinor)
+            val amount = formatMoney(amountMinor, currency)
             val account = source.account?.let { accountText(it) }
             InfoRow(
                 title = source.payee?.let { stringResource(source.payeeWording.amountAndPayee, amount, it) } ?: amount,
@@ -260,8 +267,8 @@ private fun LoanSourceRow(amountMinor: Long, source: LoanSource, onEvent: (LoanE
 
 /** "₹2,000" / "16 Nov · from SMS · HDFC ••4521" (or "1 Nov · by hand") with "Remove". */
 @Composable
-private fun Repayment(paid: LoanRepaymentRow, today: LocalDate, onEvent: (LoanEvent) -> Unit) {
-    val amount = formatRupees(paid.amountMinor)
+private fun Repayment(paid: LoanRepaymentRow, today: LocalDate, currency: String, onEvent: (LoanEvent) -> Unit) {
+    val amount = formatMoney(paid.amountMinor, currency)
     val day = shortDate(paid.paidOn, today)
     val account = paid.account?.let { accountText(it) }
     val subtitle = when {

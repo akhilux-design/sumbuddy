@@ -200,9 +200,9 @@ class StatsViewModel(
         scope,
         range,
         view,
-        combine(sheet, exportMessage) { open, message -> open to message },
+        combine(sheet, exportMessage, sources.openCurrency) { open, message, currency -> Triple(open, message, currency.code) },
         content,
-    ) { (shown, all), r, v, (open, message), (c, earliest) ->
+    ) { (shown, all), r, v, (open, message, currency), (c, earliest) ->
         val group = (shown as? StatsScope.Group)?.let { g -> all?.firstOrNull { it.scope == g } }
         StatsUiState(
             scope = shown,
@@ -215,6 +215,7 @@ class StatsViewModel(
             sheet = open,
             earliest = earliest,
             exportMessage = message,
+            currency = currency,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), null)
 

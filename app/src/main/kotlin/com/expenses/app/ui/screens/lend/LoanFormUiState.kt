@@ -2,6 +2,7 @@ package com.expenses.app.ui.screens.lend
 
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.SavedStateHandle
+import com.expenses.app.data.model.Expense
 import com.expenses.app.data.model.ExpenseStatus
 import com.expenses.app.lend.LendMath
 import com.expenses.app.lend.LendPerson
@@ -25,6 +26,8 @@ import java.time.YearMonth
  * @param saving true while the loan is written; the main button does nothing more meanwhile.
  * @param refusedSubmits how many times the main button was refused; each one shakes the amount and plays the reject
  * haptic.
+ * @param currency 1.0.0: the loan's currency (an ISO 4217 code): the open one for a new loan, the loan's own on Edit
+ * loan. The amount is typed by its decimals and drawn after its mark (spec-G.md b2).
  */
 @Immutable
 data class LoanForm(
@@ -38,6 +41,7 @@ data class LoanForm(
     val note: String = "",
     val saving: Boolean = false,
     val refusedSubmits: Int = 0,
+    val currency: String = Expense.INR,
 )
 
 /** What Add a loan (C 73 to C 75) shows. */
@@ -180,9 +184,9 @@ internal data class LoanFormInput(
     val saving: Boolean = false,
     val refused: Int = 0,
 ) {
-    /** This input after [event]; events that are not about a field leave it as it is. */
-    fun after(event: LoanFormEvent, listed: List<PickerPerson>, today: LocalDate): LoanFormInput = when (event) {
-        is LoanFormEvent.AmountChanged -> copy(amountText = LoanForms.cleanAmountText(event.text), amountError = null)
+    /** This input after [event]; events that are not about a field leave it as it is. The amount is in [currency]. */
+    fun after(event: LoanFormEvent, listed: List<PickerPerson>, today: LocalDate, currency: String = Expense.INR): LoanFormInput = when (event) {
+        is LoanFormEvent.AmountChanged -> copy(amountText = LoanForms.cleanAmountText(event.text, currency), amountError = null)
         is LoanFormEvent.QueryChanged -> {
             val text = event.text.take(LendMath.MAX_NAME)
             val chosen = PickerChoices.chosenAfterTyping(listed, text, chosenKey)
@@ -200,11 +204,17 @@ internal data class LoanFormInput(
     /** Who is chosen, as the repository takes it; null for nobody. */
     fun choice(listed: List<PickerPerson>): PersonChoice? = PickerChoices.choiceOf(listed, query, chosenKey)
 
-    /** The fields as they show. */
-    fun form(listed: List<PickerPerson>, lentTo: List<LendPerson>, colors: AvatarColors, today: LocalDate): LoanForm = LoanForm(
+    /** The fields as they show; the amount is in [currency]. */
+    fun form(
+        listed: List<PickerPerson>,
+        lentTo: List<LendPerson>,
+        colors: AvatarColors,
+        today: LocalDate,
+        currency: String = Expense.INR,
+    ): LoanForm = LoanForm(
         amountText = amountText,
         amountError = amountError,
-        picker = PickerChoices.stateOf(listed, query, chosenKey, lentTo, colors),
+        picker = PickerChoices.stateOf(listed, query, chosenKey, lentTo, colors, currency),
         showPersonError = showPersonError,
         date = date,
         today = today,
@@ -212,6 +222,7 @@ internal data class LoanFormInput(
         note = note,
         saving = saving,
         refusedSubmits = refused,
+        currency = currency,
     )
 
     /** Writes the fields worth keeping into [saved]. */

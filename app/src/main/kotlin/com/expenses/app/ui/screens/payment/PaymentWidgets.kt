@@ -64,6 +64,8 @@ private const val QuickCategoryCount = 3
  * @param actionLabel text of the top bar's action, or null for none.
  * @param onAction called when the action is tapped, or null for none.
  * @param footer the buttons at the bottom, or null for no footer.
+ * @param currencyTag 1.0.0: the open currency's code under the title while it is not rupees (Review payments,
+ * build/keep/v1.0.0/plan-1.0.md 2.7), else null; see [TopBar].
  * @param body the content of the scrolling body, top to bottom.
  */
 @Composable
@@ -74,6 +76,7 @@ internal fun PaymentPage(
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null,
     footer: (@Composable ColumnScope.() -> Unit)? = null,
+    currencyTag: String? = null,
     body: @Composable ColumnScope.() -> Unit,
 ) {
     Column(
@@ -83,7 +86,7 @@ internal fun PaymentPage(
             .safeDrawingPadding(),
     ) {
         if (title != null) {
-            TopBar(title = title, onBack = onBack, actionLabel = actionLabel, onAction = onAction)
+            TopBar(title = title, onBack = onBack, actionLabel = actionLabel, onAction = onAction, currencyTag = currencyTag)
         }
         Column(
             modifier = Modifier

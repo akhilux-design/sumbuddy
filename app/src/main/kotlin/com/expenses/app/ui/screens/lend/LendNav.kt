@@ -63,9 +63,11 @@ private fun LentRoute(navController: NavController, entry: NavBackStackEntry) {
         LentViewModel(app.loans, app.clock, createSavedStateHandle(), app.groups.observeAvatarColors(), app.settings.openCurrency)
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val currency by viewModel.currency.collectAsStateWithLifecycle()
     val once = rememberNavigateOnce()
     LentScreen(
         state = state,
+        currency = currency,
         onEvent = { event ->
             when (event) {
                 LentEvent.Back -> navController.leave(entry)

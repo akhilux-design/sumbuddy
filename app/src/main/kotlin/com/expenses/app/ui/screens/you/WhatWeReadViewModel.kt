@@ -58,6 +58,7 @@ class WhatWeReadViewModel(
         },
         receivedAt = (expense.smsReceivedAt ?: expense.occurredAt).atZone(clock.zone).toLocalDateTime(),
         amountMinor = expense.amountMinor,
+        currency = expense.currency,
     )
 
     private companion object {

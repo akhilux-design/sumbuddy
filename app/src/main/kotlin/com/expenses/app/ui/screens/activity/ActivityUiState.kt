@@ -2,6 +2,7 @@ package com.expenses.app.ui.screens.activity
 
 import androidx.compose.runtime.Immutable
 import com.expenses.app.data.category.Category
+import com.expenses.app.data.model.Expense
 import com.expenses.app.data.model.PaidWith
 import com.expenses.app.ui.icons.AppIcon
 import java.time.LocalDate
@@ -18,6 +19,8 @@ import java.time.YearMonth
  * @param content the list of payments, or [ActivityContent.Empty] when there is nothing to list yet. While searching,
  * only the payments that match both the filter and the search.
  * @param search the Search field and what it found, or null while search is closed.
+ * @param currency 1.0.0: the open currency (an ISO 4217 code) the tiles and the search total are in; another than rupees
+ * shows its Tag after the title (build/keep/v1.0.0/plan-1.0.md 2.7).
  */
 @Immutable
 data class ActivityUiState(
@@ -26,6 +29,7 @@ data class ActivityUiState(
     val fromSplitsPaise: Long,
     val content: ActivityContent,
     val search: ActivitySearch? = null,
+    val currency: String = Expense.INR,
 )
 
 /**
@@ -150,6 +154,8 @@ sealed interface ActivityItemId {
  * @param detail what sort of payment it is and the facts the row shows about it; see [ActivityItemDetail].
  * @param categoryName the name of the person's own category the payment is in ("Pets"), shown in place of the
  * detail's built-in category (Other); null for a built-in one.
+ * @param currency 1.0.0: the payment's own currency (an ISO 4217 code): its amount is written with its mark ("$15.49"
+ * on a card payment abroad listed under rupees, spec-G.md decision 14), never with the rupee sign.
  */
 @Immutable
 data class ActivityItem(
@@ -159,6 +165,7 @@ data class ActivityItem(
     val amountPaise: Long?,
     val detail: ActivityItemDetail,
     val categoryName: String? = null,
+    val currency: String = Expense.INR,
 )
 
 /** How a payment was made, as the second line of a row names it. */

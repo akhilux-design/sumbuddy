@@ -23,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -84,6 +85,10 @@ fun SectionLabel(text: String, modifier: Modifier = Modifier) {
  * @param modifier outer modifier. The header fills the width it is given.
  * @param extraAction drawn left of the button, 8dp from it (the design's Actions frame), or null for none: the round
  * search button on Activity (v0.3.3 73).
+ * @param currencyTag 1.0.0: the code of the open currency ("USD") while it is not rupees, else null
+ * ([com.expenses.app.ui.format.currencyTag]). It shows as a Neutral [Tag] 8 after the title, centred on it (G 206,
+ * build/keep/v1.0.0/plan-1.0.md 2.7); screen readers read one heading, "Activity, US dollars". Null draws the header
+ * exactly as before.
  */
 @Composable
 fun TabHeader(
@@ -92,17 +97,35 @@ fun TabHeader(
     onAction: () -> Unit,
     modifier: Modifier = Modifier,
     extraAction: (@Composable () -> Unit)? = null,
+    currencyTag: String? = null,
 ) {
     val style = AppTheme.type.displayL
     Row(modifier = modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        AppText(
-            text = title,
-            style = style,
-            modifier = Modifier
-                .weight(1f)
-                .semantics { heading() },
-            color = AppTheme.colors.textPrimary,
-        )
+        if (currencyTag == null) {
+            AppText(
+                text = title,
+                style = style,
+                modifier = Modifier
+                    .weight(1f)
+                    .semantics { heading() },
+                color = AppTheme.colors.textPrimary,
+            )
+        } else {
+            val spoken = currencyHeading(title, currencyTag)
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .clearAndSetSemantics {
+                        heading()
+                        contentDescription = spoken
+                    },
+                horizontalArrangement = Arrangement.spacedBy(Space.s8),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                AppText(text = title, style = style, modifier = Modifier.weight(1f, fill = false), color = AppTheme.colors.textPrimary)
+                Tag(label = currencyTag, tone = TagTone.Neutral)
+            }
+        }
         if (extraAction != null) {
             extraAction()
             Spacer(Modifier.width(Space.s8))

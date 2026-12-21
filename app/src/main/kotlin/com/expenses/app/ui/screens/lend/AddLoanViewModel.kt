@@ -3,6 +3,7 @@ package com.expenses.app.ui.screens.lend
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.expenses.app.data.model.Expense
 import com.expenses.app.data.model.OpenCurrency
 import com.expenses.app.lend.LendRepository
 import com.expenses.app.lend.LoanDirection
@@ -55,13 +56,20 @@ class AddLoanViewModel(
     /** The people the picker lists, read once; null until read. */
     private val people = MutableStateFlow<List<PickerPerson>?>(null)
 
+    /** The loan's currency: the open one, read once with [people] (1.0.0, spec-G.md b10). */
+    private val currency = MutableStateFlow(Expense.INR)
+
     /** The new loan, once written. */
     private val added = MutableStateFlow<Long?>(null)
 
     init {
         savedState.keepForm(viewModelScope, input) { it.saveTo(this) }
         // What is still out on each person is in the open currency, the one the loan is written in (plan-1.0.md 1.3).
-        viewModelScope.launch { people.value = loans.pickerPeople(payee = null, vpa = null, currency = openCurrency.first().code) }
+        viewModelScope.launch {
+            val code = openCurrency.first().code
+            currency.value = code
+            people.value = loans.pickerPeople(payee = null, vpa = null, currency = code)
+        }
     }
 
     /** The screen's state. */
@@ -69,7 +77,7 @@ class AddLoanViewModel(
         when {
             added != null -> AddLoanUiState.Added(added)
             listed == null -> AddLoanUiState.Loading
-            else -> AddLoanUiState.Form(input.form(listed, lentTo, colors, today()))
+            else -> AddLoanUiState.Form(input.form(listed, lentTo, colors, today(), currency.value))
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), AddLoanUiState.Loading)
 
@@ -80,14 +88,15 @@ class AddLoanViewModel(
             return
         }
         val listed = people.value.orEmpty()
-        input.update { it.after(event, listed, today()) }
+        input.update { it.after(event, listed, today(), currency.value) }
     }
 
     private fun add() {
         val now = input.value
         val listed = people.value ?: return
         if (now.saving || added.value != null) return
-        val read = LoanForms.read(now.amountText)
+        val code = currency.value
+        val read = LoanForms.read(now.amountText, code)
         val who = now.choice(listed)
         if (read is LoanForms.Result.Wrong || who == null) {
             input.update {
@@ -102,9 +111,8 @@ class AddLoanViewModel(
         val amount = (read as LoanForms.Result.Amount).minor
         input.update { it.copy(saving = true, amountError = null, showPersonError = false) }
         viewModelScope.launch {
-            // A loan typed by hand is in the open currency (1.0.0, spec-G.md b10).
-            val currency = openCurrency.first().code
-            val loanId = loans.addLoan(who, amount, minOf(now.date, today()), now.note, LoanDirection.LENT, currency)
+            // A loan typed by hand is in the open currency (1.0.0, spec-G.md b10), read with the people.
+            val loanId = loans.addLoan(who, amount, minOf(now.date, today()), now.note, LoanDirection.LENT, code)
             if (loanId != null) {
                 added.value = loanId
             } else {

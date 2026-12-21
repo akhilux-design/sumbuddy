@@ -20,7 +20,7 @@ import com.expenses.app.ui.components.ExpenseRowKind
 import com.expenses.app.ui.components.InfoRow
 import com.expenses.app.ui.components.SectionLabel
 import com.expenses.app.ui.format.formatCount
-import com.expenses.app.ui.format.formatRupees
+import com.expenses.app.ui.format.formatMoney
 import com.expenses.app.ui.icons.AppIcon
 import com.expenses.app.ui.theme.Space
 import java.time.LocalDate
@@ -100,7 +100,7 @@ private fun UsedMessageRow(message: UsedMessage, today: LocalDate, onClick: () -
     ExpenseRow(
         title = message.title ?: stringResource(R.string.you_read_unknown_bank),
         subtitle = stringResource(R.string.you_read_subtitle, kind, receivedLabel(message, today)),
-        amount = formatRupees(message.amountMinor),
+        amount = formatMoney(message.amountMinor, message.currency),
         meta = stringResource(R.string.you_read_used),
         icon = if (message.kind == UsedMessageKind.Card) AppIcon.Card else AppIcon.Bank,
         kind = ExpenseRowKind.Personal,

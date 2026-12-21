@@ -4,6 +4,7 @@ import androidx.compose.runtime.Immutable
 import com.expenses.app.cardbill.BillPaidNotice
 import com.expenses.app.cardbill.CardBillSummary
 import com.expenses.app.data.model.CategoryTotal
+import com.expenses.app.data.model.Expense
 import com.expenses.app.groups.data.FamilyPersonTotal
 import com.expenses.app.groups.data.FamilyRow
 import com.expenses.app.groups.data.LoadState
@@ -48,6 +49,8 @@ import java.time.YearMonth
  * @param note the note about the banks' SMS for small payments (build/keep/v1.0.0/spec.md b9; design/spec/v1.0.0 D 70
  * to D 80): a banner right above the spent card, under "Updated to 1.0.0", that opens the note as a sheet; on both
  * sides, after onboarding, until "Got it". Null for none.
+ * @param currency 1.0.0: the currency [spentMinor] and [lent] are in: the open one on the Me side, rupees on the Family
+ * side (Family is rupees only, spec-G.md decision 7).
  */
 @Immutable
 data class HomeUiState(
@@ -67,6 +70,7 @@ data class HomeUiState(
     val ringAmounts: List<Long> = emptyList(),
     val lent: LentEntry? = null,
     val note: SmsCutNote? = null,
+    val currency: String = Expense.INR,
 )
 
 /**
@@ -133,9 +137,10 @@ sealed interface PaymentNotificationsNote {
  * @param stillOutMinor what friends still owe, above 0.
  * @param people how many people still owe something.
  * @param onlyName the short name of the one person who still owes, or null when it is not exactly one.
+ * @param currency 1.0.0: the open currency, the loans' (spec-G.md b10).
  */
 @Immutable
-data class LentEntry(val stillOutMinor: Long, val people: Int, val onlyName: String?)
+data class LentEntry(val stillOutMinor: Long, val people: Int, val onlyName: String?, val currency: String = Expense.INR)
 
 /**
  * What's new on Home (suggestion 5): the bar "Updated to 0.3.3" / "See what's new" with See (v0.3.3 81), and the sheet
@@ -153,7 +158,8 @@ data class WhatsNewBar(val whatsNew: WhatsNew, val sheetOpen: Boolean = false)
  * @param paymentId the expense id of the payment, sent back with Undo.
  * @param merchant who was paid, or null when the SMS names nobody.
  * @param payeeWording how the amount and [merchant] read together ("₹450 at Swiggy", "₹350 to Ramesh").
- * @param amountMinor the amount paid, in paise.
+ * @param amountMinor the amount paid, in minor units of [currency].
+ * @param currency 1.0.0: the payment's own currency, whose mark the bar writes.
  */
 @Immutable
 data class IgnoredPayment(
@@ -161,6 +167,7 @@ data class IgnoredPayment(
     val merchant: String?,
     val payeeWording: PayeeWording = PayeeWording.AT,
     val amountMinor: Long,
+    val currency: String = Expense.INR,
 )
 
 /** The Family card on Home's Family side (docs/family.md 1.5): a raised card with a Tag, a title, a line and a button. */
@@ -308,6 +315,8 @@ data class SplitTotals(val owedToYouMinor: Long, val youOweMinor: Long)
  * Review card leaves out "Split it instead".
  * @param lendable true when the payment can be marked as lent to a friend ([com.expenses.app.lend.LendMath.canLend]):
  * "Lent to a friend" shows under the buttons (design/spec/screens/02-everyday 00). False for a card bill payment.
+ * @param currency 1.0.0: the payment's own currency (an ISO 4217 code), whose mark the card writes: "$12.99", never
+ * "₹12.99" (spec-G.md decision 14).
  */
 @Immutable
 data class DetectedPayment(
@@ -321,6 +330,7 @@ data class DetectedPayment(
     val othersWaiting: Int,
     val splittable: Boolean = true,
     val lendable: Boolean = true,
+    val currency: String = Expense.INR,
 )
 
 /** How long ago a payment was seen, as the payment card writes it. */

@@ -36,6 +36,7 @@ import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import com.expenses.app.R
+import com.expenses.app.data.model.Expense
 import com.expenses.app.ui.components.AppButton
 import com.expenses.app.ui.components.AppChip
 import com.expenses.app.ui.components.AppInput
@@ -43,6 +44,7 @@ import com.expenses.app.ui.components.AppSwitch
 import com.expenses.app.ui.components.SectionLabel
 import com.expenses.app.ui.components.SettingRow
 import com.expenses.app.ui.components.core.AppText
+import com.expenses.app.ui.format.CurrencyInfo
 import com.expenses.app.ui.icons.AppIcon
 import com.expenses.app.ui.icons.LineIcon
 import com.expenses.app.ui.motion.Reveal
@@ -198,6 +200,7 @@ fun AddExpenseScreen(
  * mark 8dp from them ([compactError], C 75).
  *
  * @param error what is wrong, or null for "That does not look right.".
+ * @param currency 1.0.0: the amount's currency (an ISO 4217 code), whose mark is drawn before it ("₹", "$", "CHF").
  */
 @Composable
 internal fun AmountField(
@@ -208,6 +211,7 @@ internal fun AmountField(
     focusOnStart: Boolean,
     error: String? = null,
     compactError: Boolean = false,
+    currency: String = Expense.INR,
 ) {
     val focusRequester = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
@@ -215,8 +219,8 @@ internal fun AmountField(
     val errorText = error ?: stringResource(R.string.payment_error_amount)
     val colors = AppTheme.colors
     val amountStyle = AppTheme.type.amountXL.copy(color = colors.textPrimary, textAlign = TextAlign.Center)
-    val currency = stringResource(R.string.payment_manual_currency)
-    val placeholder = currency + stringResource(R.string.payment_manual_amount_placeholder)
+    val mark = CurrencyInfo.of(currency).mark
+    val placeholder = mark + stringResource(R.string.payment_manual_amount_placeholder)
     if (focusOnStart) {
         LaunchedEffect(focusRequester) { focusRequester.requestFocus() }
     }
@@ -243,7 +247,7 @@ internal fun AmountField(
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
             keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) }),
-            visualTransformation = if (text.isEmpty()) VisualTransformation.None else PrefixTransformation(currency),
+            visualTransformation = if (text.isEmpty()) VisualTransformation.None else PrefixTransformation(mark),
             cursorBrush = SolidColor(colors.brandPrimary),
             decorationBox = { inner ->
                 Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {

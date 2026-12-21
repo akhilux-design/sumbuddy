@@ -1,6 +1,7 @@
 package com.expenses.app.ui.screens.lend
 
 import androidx.compose.runtime.Immutable
+import com.expenses.app.data.model.Expense
 import com.expenses.app.ui.components.AvatarColor
 import java.time.LocalDate
 
@@ -39,6 +40,7 @@ sealed interface LentUiState {
      * @param open the people of [filter] who still owe, most first; empty on Repaid.
      * @param repaid the people of [filter] who paid everything back, latest repaid first; empty on Open.
      * @param today today, for the years of the days the rows name.
+     * @param currency 1.0.0: the open currency every amount here is in (an ISO 4217 code).
      */
     @Immutable
     data class Shown(
@@ -51,6 +53,7 @@ sealed interface LentUiState {
         val open: List<LentRow>,
         val repaid: List<LentRow>,
         val today: LocalDate,
+        val currency: String = Expense.INR,
     ) : LentUiState {
         /** True when the chosen chip lists nobody: Open says "Nothing still out", Repaid "Nobody has repaid yet". */
         val nobody: Boolean get() = open.isEmpty() && repaid.isEmpty()

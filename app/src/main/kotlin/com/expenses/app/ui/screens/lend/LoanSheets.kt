@@ -19,6 +19,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.VisualTransformation
 import com.expenses.app.R
+import com.expenses.app.data.model.Expense
 import com.expenses.app.lend.LendReminder
 import com.expenses.app.ui.components.AppButton
 import com.expenses.app.ui.components.AppInput
@@ -28,7 +29,8 @@ import com.expenses.app.ui.components.ButtonSize
 import com.expenses.app.ui.components.ButtonStyle
 import com.expenses.app.ui.components.SettingRow
 import com.expenses.app.ui.components.core.AppText
-import com.expenses.app.ui.format.formatRupees
+import com.expenses.app.ui.format.CurrencyInfo
+import com.expenses.app.ui.format.formatMoney
 import com.expenses.app.ui.icons.AppIcon
 import com.expenses.app.ui.motion.OverlayScope
 import com.expenses.app.ui.motion.Reveal
@@ -55,9 +57,10 @@ internal fun AddRepaymentSheet(
     today: LocalDate,
     onEvent: (LoanEvent) -> Unit,
     overlay: OverlayScope,
+    currency: String = Expense.INR,
 ) {
-    val currency = stringResource(R.string.payment_manual_currency)
-    val errorText = sheet.error?.text()
+    val mark = CurrencyInfo.of(currency).mark
+    val errorText = sheet.error?.text(currency)
     // The last words stay while the line closes.
     var lastError by remember { mutableStateOf(errorText.orEmpty()) }
     if (errorText != null) lastError = errorText
@@ -65,7 +68,7 @@ internal fun AddRepaymentSheet(
         title = stringResource(R.string.lend_repayment_title),
         onDismiss = { onEvent(LoanEvent.CloseSheet) },
         overlay = overlay,
-        subtitle = stringResource(R.string.lend_repayment_subtitle, friend, formatRupees(outMinor)),
+        subtitle = stringResource(R.string.lend_repayment_subtitle, friend, formatMoney(outMinor, currency)),
     ) {
         Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.s12)) {
             AppInput(
@@ -77,7 +80,7 @@ internal fun AddRepaymentSheet(
                     .shakeOn(sheet.refusedSubmits),
                 state = if (errorText != null) AppInputState.Error else AppInputState.Default,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
-                visualTransformation = if (sheet.amountText.isEmpty()) VisualTransformation.None else PrefixTransformation(currency),
+                visualTransformation = if (sheet.amountText.isEmpty()) VisualTransformation.None else PrefixTransformation(mark),
                 errorDescription = errorText,
             )
             Reveal(visible = errorText != null) {

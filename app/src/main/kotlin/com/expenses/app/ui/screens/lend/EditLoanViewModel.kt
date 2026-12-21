@@ -70,7 +70,7 @@ class EditLoanViewModel(
             // The picker reads the loan's own side and currency: what is still out on each person, in the loan's money.
             val people = loans.pickerPeople(payee = null, vpa = null, direction = loan.direction, currency = loan.currency)
             input.value = LoanFormInput.restore(savedState, today()) ?: LoanFormInput(
-                amountText = LoanForms.fieldText(loan.amountMinor),
+                amountText = LoanForms.fieldText(loan.amountMinor, loan.currency),
                 chosenKey = PickerChoices.keyOfPerson(detail.person.id),
                 date = loan.lentOn,
                 note = loan.note.orEmpty(),
@@ -95,7 +95,7 @@ class EditLoanViewModel(
             opened == null || input == null -> EditLoanUiState.Loading
             now == null -> EditLoanUiState.Gone
             else -> EditLoanUiState.Form(
-                form = input.form(opened.people, lentTo, colors, today()),
+                form = input.form(opened.people, lentTo, colors, today(), opened.detail.loan.currency),
                 fromPayment = if (now.view.byHand) null else FromPayment(now.loan.amountMinor, now.loan.lentOn, now.view.sourceOf()),
                 deleting = if (deleting) questionOf(now) else null,
             )
@@ -110,8 +110,8 @@ class EditLoanViewModel(
             LoanFormEvent.DismissDelete -> deleting.value = false
             LoanFormEvent.ConfirmDelete -> delete()
             else -> {
-                val listed = opened.value?.people ?: return
-                input.update { it?.after(event, listed, today()) }
+                val opened = opened.value ?: return
+                input.update { it?.after(event, opened.people, today(), opened.detail.loan.currency) }
             }
         }
     }
@@ -124,7 +124,7 @@ class EditLoanViewModel(
         if (now.saving || outcome.value != null) return
         val byHand = shown.fromPayment == null
         val who = now.choice(listed)
-        val read = if (byHand) LoanForms.read(now.amountText) else null
+        val read = if (byHand) LoanForms.read(now.amountText, shown.form.currency) else null
         val amount = (read as? LoanForms.Result.Amount)?.minor
         input.update { it?.copy(saving = true) }
         viewModelScope.launch {

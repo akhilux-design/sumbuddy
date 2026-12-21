@@ -62,7 +62,8 @@ import com.expenses.app.ui.components.TopBar
 import com.expenses.app.ui.components.core.AppText
 import com.expenses.app.ui.format.categoryIcon
 import com.expenses.app.ui.format.categoryName
-import com.expenses.app.ui.format.formatRupees
+import com.expenses.app.ui.format.currencyTag
+import com.expenses.app.ui.format.formatMoney
 import com.expenses.app.ui.icons.AppIcon
 import com.expenses.app.ui.motion.AnimatedItem
 import com.expenses.app.ui.motion.AnimatedOverlay
@@ -110,6 +111,7 @@ fun StatsScreen(
         Column(modifier = Modifier.fillMaxSize().safeDrawingPadding()) {
             TopBar(
                 title = stringResource(R.string.stats_title),
+                currencyTag = currencyTag(state.currency),
                 onBack = { onEvent(StatsEvent.Back) },
                 trailing = if (state.showsPicker) {
                     {
@@ -296,8 +298,8 @@ private fun LazyListScope.statsItems(state: StatsUiState, content: StatsContent,
         )
         val aDay = stringResource(R.string.stats_a_day)
         StatTilePair(
-            first = { StatTile(label = spent, value = formatRupees(content.totalMinor)) },
-            second = { StatTile(label = aDay, value = formatRupees(content.perDayMinor)) },
+            first = { StatTile(label = spent, value = formatMoney(content.totalMinor, content.currency)) },
+            second = { StatTile(label = aDay, value = formatMoney(content.perDayMinor, content.currency)) },
             modifier = Modifier.padding(horizontal = Space.s16).padding(top = SectionExtraGap),
         )
     }
@@ -364,16 +366,16 @@ private fun LazyListScope.categoryItems(content: StatsContent, onEvent: (StatsEv
     label("by-category") { stringResource(R.string.stats_by_category) }
     // Every own category is Other underneath, so its id keeps the keys apart.
     items(content.categories, key = { "category-${it.category}-${it.custom?.id}" }) { category ->
-        AnimatedItem { CategoryShareRow(category, content.totalMinor) { onEvent(StatsEvent.CategoryTapped(category)) } }
+        AnimatedItem { CategoryShareRow(category, content.totalMinor, content.currency) { onEvent(StatsEvent.CategoryTapped(category)) } }
     }
 }
 
 @Composable
-private fun CategoryShareRow(category: MonthCategory, totalMinor: Long, onClick: () -> Unit) {
+private fun CategoryShareRow(category: MonthCategory, totalMinor: Long, currency: String, onClick: () -> Unit) {
     ShareRow(
         title = categoryName(category.category, category.custom),
         subtitle = pluralStringResource(R.plurals.stats_expense_count, category.count, category.count),
-        amount = formatRupees(category.totalMinor),
+        amount = formatMoney(category.totalMinor, currency),
         percent = stringResource(R.string.stats_percent, category.percent),
         amountMinor = category.totalMinor,
         totalMinor = totalMinor,
@@ -401,12 +403,12 @@ private fun LazyListScope.peopleItems(content: StatsContent) {
             } else {
                 label("by-group") { stringResource(R.string.stats_by_group) }
                 items(people.groups, key = { "group-${it.kind.rowKey()}" }) { share ->
-                    AnimatedItem { GroupShareRow(share, content.totalMinor) }
+                    AnimatedItem { GroupShareRow(share, content.totalMinor, content.currency) }
                 }
             }
             label("by-account") { stringResource(R.string.stats_by_account) }
             items(people.accounts, key = { "account-${it.account?.id}" }) { share ->
-                AnimatedItem { AccountShareRow(share, content.totalMinor) }
+                AnimatedItem { AccountShareRow(share, content.totalMinor, content.currency) }
             }
             if (people.friendsInNoAccount) note("no-account-note") { stringResource(R.string.stats_no_account_note) }
         }
@@ -414,7 +416,7 @@ private fun LazyListScope.peopleItems(content: StatsContent) {
             label("family-people") { stringResource(R.string.stats_family_people) }
             items(people.people, key = { "person-${it.memberId}" }) { person ->
                 AnimatedItem {
-                    PersonShareRow(person, content.totalMinor, pluralStringResource(R.plurals.stats_expense_count, person.count, person.count))
+                    PersonShareRow(person, content.totalMinor, content.currency, pluralStringResource(R.plurals.stats_expense_count, person.count, person.count))
                 }
             }
             note("family-note") { stringResource(R.string.stats_family_note) }
@@ -422,7 +424,9 @@ private fun LazyListScope.peopleItems(content: StatsContent) {
         is StatsPeople.Group -> {
             label("group-people") { stringResource(R.string.stats_group_people) }
             items(people.people, key = { "person-${it.memberId}" }) { person ->
-                AnimatedItem { PersonShareRow(person, content.totalMinor, stringResource(R.string.stats_paid, formatRupees(person.paidMinor))) }
+                AnimatedItem {
+                    PersonShareRow(person, content.totalMinor, content.currency, stringResource(R.string.stats_paid, formatMoney(person.paidMinor, content.currency)))
+                }
             }
             note("group-note") { stringResource(R.string.stats_group_note) }
         }
@@ -437,7 +441,7 @@ private fun GroupShareKind.rowKey(): String = when (this) {
 }
 
 @Composable
-private fun GroupShareRow(share: GroupShare, totalMinor: Long) {
+private fun GroupShareRow(share: GroupShare, totalMinor: Long, currency: String) {
     val (title, leading) = when (val kind = share.kind) {
         GroupShareKind.JustYou -> stringResource(R.string.stats_just_you) to ShareRowLeading.Icon(AppIcon.User)
         GroupShareKind.Family -> stringResource(R.string.stats_family_row) to ShareRowLeading.Icon(AppIcon.Users)
@@ -446,7 +450,7 @@ private fun GroupShareRow(share: GroupShare, totalMinor: Long) {
     ShareRow(
         title = title,
         subtitle = pluralStringResource(R.plurals.stats_expense_count, share.count, share.count),
-        amount = formatRupees(share.totalMinor),
+        amount = formatMoney(share.totalMinor, currency),
         percent = stringResource(R.string.stats_percent, share.percent),
         amountMinor = share.totalMinor,
         totalMinor = totalMinor,
@@ -456,12 +460,12 @@ private fun GroupShareRow(share: GroupShare, totalMinor: Long) {
 }
 
 @Composable
-private fun AccountShareRow(share: AccountShare, totalMinor: Long) {
+private fun AccountShareRow(share: AccountShare, totalMinor: Long, currency: String) {
     val account = share.account
     ShareRow(
         title = if (account != null) accountName(account) else stringResource(R.string.stats_no_account),
         subtitle = if (account != null) accountDetail(account) else stringResource(R.string.stats_no_account_detail),
-        amount = formatRupees(share.totalMinor),
+        amount = formatMoney(share.totalMinor, currency),
         percent = stringResource(R.string.stats_percent, share.percent),
         amountMinor = share.totalMinor,
         totalMinor = totalMinor,
@@ -471,11 +475,11 @@ private fun AccountShareRow(share: AccountShare, totalMinor: Long) {
 }
 
 @Composable
-private fun PersonShareRow(person: PersonShare, totalMinor: Long, subtitle: String) {
+private fun PersonShareRow(person: PersonShare, totalMinor: Long, currency: String, subtitle: String) {
     ShareRow(
         title = if (person.isMe) stringResource(R.string.stats_you, person.name) else person.name,
         subtitle = subtitle,
-        amount = formatRupees(person.amountMinor),
+        amount = formatMoney(person.amountMinor, currency),
         percent = stringResource(R.string.stats_percent, person.percent),
         amountMinor = person.amountMinor,
         totalMinor = totalMinor,
@@ -503,7 +507,7 @@ private fun LazyListScope.timeItems(state: StatsUiState, content: StatsContent, 
     if (time.biggest.isNotEmpty()) {
         label("biggest") { stringResource(R.string.stats_biggest) }
         items(time.biggest, key = { it.key }) { row ->
-            AnimatedItem { BiggestExpenseRow(row, state.today, onEvent) }
+            AnimatedItem { BiggestExpenseRow(row, state.today, content.currency, onEvent) }
         }
     }
 }
@@ -519,7 +523,7 @@ private fun ChartCard(state: StatsUiState, content: StatsContent, modifier: Modi
     // The tallest bar is chosen first; a tap or a drag chooses another until the bars change.
     var chosen by remember(time.buckets) { mutableIntStateOf(time.chosen) }
     val spansYears = state.range.from.year != state.range.to.year
-    val amounts = time.buckets.map { formatRupees(it.totalMinor) }
+    val amounts = time.buckets.map { formatMoney(it.totalMinor, content.currency) }
     val resources = LocalContext.current.resources
     val whens = time.buckets.map { bucket ->
         when (time.size) {
@@ -580,7 +584,7 @@ private fun ChartCard(state: StatsUiState, content: StatsContent, modifier: Modi
                     pathEffect = PathEffect.dashPathEffect(floatArrayOf(dash, dash)),
                 )
             }
-            val average = formatRupees(time.averageMinor)
+            val average = formatMoney(time.averageMinor, content.currency)
             AppText(
                 text = when (time.size) {
                     BucketSize.DAY -> stringResource(
@@ -598,9 +602,9 @@ private fun ChartCard(state: StatsUiState, content: StatsContent, modifier: Modi
     }
 }
 
-/** One of "Biggest expenses": "Rent" / "1 Nov · Rent and bills" / "₹6,000" / "Flat 302". */
+/** One of "Biggest expenses": "Rent" / "1 Nov · Rent and bills" / "₹6,000" / "Flat 302", in [currency], the figures'. */
 @Composable
-private fun BiggestExpenseRow(row: BiggestRow, today: LocalDate, onEvent: (StatsEvent) -> Unit) {
+private fun BiggestExpenseRow(row: BiggestRow, today: LocalDate, currency: String, onEvent: (StatsEvent) -> Unit) {
     val (meta, kind) = when (val m = row.meta) {
         BiggestMeta.JustYou -> stringResource(R.string.stats_just_you) to ExpenseRowKind.Personal
         BiggestMeta.Family -> stringResource(R.string.stats_family_row) to ExpenseRowKind.Shared
@@ -612,7 +616,7 @@ private fun BiggestExpenseRow(row: BiggestRow, today: LocalDate, onEvent: (Stats
     ExpenseRow(
         title = row.title ?: stringResource(R.string.activity_row_untitled),
         subtitle = stringResource(R.string.stats_biggest_subtitle, rowDate(row.date, today), categoryName(row.category, row.custom)),
-        amount = formatRupees(row.amountMinor),
+        amount = formatMoney(row.amountMinor, currency),
         meta = meta,
         modifier = Modifier.padding(horizontal = Space.s16),
         icon = categoryIcon(row.category, row.custom),

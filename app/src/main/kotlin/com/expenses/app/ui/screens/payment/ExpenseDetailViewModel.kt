@@ -246,6 +246,7 @@ class ExpenseDetailViewModel(
         outMinor = detail.view.outMinor,
         before = detail.loan.priorStatus ?: ExpenseStatus.DETECTED,
         repayments = detail.repayments.size,
+        currency = detail.loan.currency,
     )
 
     /** What money in paid back, as Expense detail says it (B 42, B 46). */
@@ -259,6 +260,7 @@ class ExpenseDetailViewModel(
             loanId = first.id,
             loanMinor = first.amountMinor,
             lentOn = first.lentOn,
+            currency = first.currency,
         )
     }
 
@@ -429,7 +431,7 @@ class ExpenseDetailViewModel(
                 moved = null,
                 edit = ExpenseEdit(
                     // A split's amount is the group's: it is not changed here.
-                    amountText = if (details.source == ExpenseSource.MANUAL && !details.linked) amountFieldText(details.amountMinor) else null,
+                    amountText = if (details.source == ExpenseSource.MANUAL && !details.linked) amountFieldText(details.amountMinor, details.currency) else null,
                     amountError = false,
                     payee = details.merchant.orEmpty(),
                     note = details.note.orEmpty(),
@@ -445,7 +447,9 @@ class ExpenseDetailViewModel(
     private fun saveEdit() {
         val edit = local.value.edit ?: return
         if (edit.saving) return
-        val typedAmount = edit.amountText?.let(::parseAmountMinor)
+        // In the payment's own currency (1.0.0, spec-G.md b2): its decimals and its cap.
+        val currency = (state.value as? ExpenseDetailUiState.Shown)?.details?.currency ?: Expense.INR
+        val typedAmount = edit.amountText?.let { parseAmountMinor(it, currency) }
         if (edit.amountText != null && typedAmount == null) {
             updateEdit { it.copy(amountError = true, refusedSubmits = it.refusedSubmits + 1) }
             return

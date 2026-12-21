@@ -80,7 +80,8 @@ import com.expenses.app.ui.components.core.AppText
 import com.expenses.app.ui.components.core.EdgeHeight
 import com.expenses.app.ui.format.categoryIcon
 import com.expenses.app.ui.format.categoryName
-import com.expenses.app.ui.format.formatRupees
+import com.expenses.app.ui.format.currencyTag
+import com.expenses.app.ui.format.formatMoney
 import com.expenses.app.ui.format.upiIdLineBreaks
 import com.expenses.app.ui.icons.AppIcon
 import com.expenses.app.ui.icons.ArtIcon
@@ -349,6 +350,7 @@ private fun ReviewingContent(
         PaymentPage(
             title = stringResource(R.string.review_title),
             onBack = { onEvent(ReviewPaymentsEvent.Back) },
+            currencyTag = currencyTag(state.currency),
             // While the sheet is open, screen readers see only the sheet.
             modifier = if (sheetOpen) Modifier.clearAndSetSemantics {} else Modifier,
             actionLabel = stringResource(R.string.review_add_all),
@@ -516,6 +518,7 @@ private fun ReviewingContent(
         AnimatedOverlay(state.addAll) { summary ->
             AddAllSheet(
                 summary = summary,
+                currency = state.currency,
                 onConfirm = guard { onEvent(ReviewPaymentsEvent.ConfirmAddAll) },
                 onCancel = { onEvent(ReviewPaymentsEvent.CancelAddAll) },
                 overlay = this,
@@ -631,7 +634,7 @@ private fun DrawScope.drawNextCards(cardsBehind: Int, shift: Float, backAlpha: F
  * total, the note, "Add all N" and "Cancel". A tap on the scrim, or a drag down past the dismiss line, cancels.
  */
 @Composable
-private fun AddAllSheet(summary: AddAllSummary, onConfirm: () -> Unit, onCancel: () -> Unit, overlay: OverlayScope) {
+private fun AddAllSheet(summary: AddAllSummary, currency: String, onConfirm: () -> Unit, onCancel: () -> Unit, overlay: OverlayScope) {
     BottomSheet(
         title = pluralStringResource(R.plurals.review_add_all_title, summary.count, summary.count),
         onDismiss = onCancel,
@@ -644,7 +647,7 @@ private fun AddAllSheet(summary: AddAllSummary, onConfirm: () -> Unit, onCancel:
                 .padding(Space.s12),
             verticalArrangement = Arrangement.spacedBy(Space.s12),
         ) {
-            summary.byCategory.forEach { BreakdownRow(it) }
+            summary.byCategory.forEach { BreakdownRow(it, currency) }
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -659,7 +662,7 @@ private fun AddAllSheet(summary: AddAllSummary, onConfirm: () -> Unit, onCancel:
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 AppText(text = stringResource(R.string.review_add_all_total), style = AppTheme.type.title)
-                AppText(text = formatRupees(summary.totalMinor), style = AppTheme.type.amountM)
+                AppText(text = formatMoney(summary.totalMinor, currency), style = AppTheme.type.amountM)
             }
         }
         AppText(
@@ -702,7 +705,7 @@ private fun EditSheet(edit: ReviewEdit, onEvent: (ReviewPaymentsEvent) -> Unit, 
         overlay = overlay,
         subtitle = stringResource(
             R.string.review_edit_payment,
-            formatRupees(card.amountMinor),
+            formatMoney(card.amountMinor, card.currency),
             whenAndSourceText(card.time, card.account, card.paidWith),
         ),
     ) {
@@ -778,9 +781,9 @@ private fun EditSheet(edit: ReviewEdit, onEvent: (ReviewPaymentsEvent) -> Unit, 
     }
 }
 
-/** One category of the breakdown: its 3D icon, name and count, and how much. */
+/** One category of the breakdown: its 3D icon, name and count, and how much, in [currency] (the open one). */
 @Composable
-private fun BreakdownRow(total: CategoryTotal) {
+private fun BreakdownRow(total: CategoryTotal, currency: String) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -797,7 +800,7 @@ private fun BreakdownRow(total: CategoryTotal) {
                 color = AppTheme.colors.textSecondary,
             )
         }
-        AppText(text = formatRupees(total.totalMinor), style = AppTheme.type.bodyMStrong)
+        AppText(text = formatMoney(total.totalMinor, currency), style = AppTheme.type.bodyMStrong)
     }
 }
 
@@ -853,7 +856,7 @@ private fun SortedContent(
             color = AppTheme.colors.textSecondary,
         )
         if (state.addedCount > 0) {
-            val amount = formatRupees(state.addedMinor)
+            val amount = formatMoney(state.addedMinor, state.currency)
             // Card bill payments are added but not counted: said in words, and left out of the amount (as of "so far").
             val counted = when {
                 state.countedCount <= 0 -> null
@@ -886,7 +889,7 @@ private fun SortedContent(
         }
         StatTile(
             label = stringResource(R.string.review_sorted_month_so_far, month),
-            value = formatRupees(state.monthTotalMinor),
+            value = formatMoney(state.monthTotalMinor, state.currency),
             modifier = Modifier.fillMaxWidth(),
         )
     }

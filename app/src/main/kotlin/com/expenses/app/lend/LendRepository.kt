@@ -314,7 +314,7 @@ class LendRepository(
     /**
      * Adds a loan by hand: no payment behind it, never an expense.
      *
-     * @param amountMinor 1 paisa to [LendMath.MAX_AMOUNT_MINOR].
+     * @param amountMinor 1 minor unit to [LendMath.maxAmountMinor] of [currency].
      * @param lentOn not after today.
      * @param direction 1.0.0: lent (as 0.4.0) or borrowed (spec-E.md b10).
      * @param currency 1.0.0: the open currency (part G); rupees when not given.
@@ -328,7 +328,7 @@ class LendRepository(
         direction: LoanDirection = LoanDirection.LENT,
         currency: String = Expense.INR,
     ): Long? {
-        if (amountMinor !in 1..LendMath.MAX_AMOUNT_MINOR || lentOn.isAfter(today())) return null
+        if (amountMinor !in 1..LendMath.maxAmountMinor(currency) || lentOn.isAfter(today())) return null
         return transactions.run {
             personIdFor(who)?.let { personId ->
                 dao.insertLoan(
@@ -351,7 +351,7 @@ class LendRepository(
      * with no loan is removed). For a loan made from a payment, and (1.0.0, spec-E.md b10, E 149) for the lent loan
      * made from what a paying-back payment paid over ([Loan.fromDebitId]), the amount and day are the payment's:
      * [amountMinor] and [lentOn] are left alone. By hand, the amount cannot be less than what is already back nor above
-     * [LendMath.MAX_AMOUNT_MINOR], and the day cannot be after today.
+     * [LendMath.maxAmountMinor] of its currency, and the day cannot be after today.
      *
      * @param amountMinor the new amount, or null to keep it.
      * @param lentOn the new day, or null to keep it.
@@ -388,7 +388,7 @@ class LendRepository(
         val back = LendMath.backOf(repayments)
         // A loan from a payment keeps the payment's day, which an SMS may print as tomorrow: only a day typed by hand is
         // checked, so its friend and note can still change.
-        if (amount !in 1..LendMath.MAX_AMOUNT_MINOR || amount < back || (typed && day.isAfter(today()))) return false
+        if (amount !in 1..LendMath.maxAmountMinor(loan.currency) || amount < back || (typed && day.isAfter(today()))) return false
         val side = direction ?: loan.direction
         val canMove = byHand && loan.expenseId == null && loan.fromDebitId == null && repayments.all { it.creditExpenseId == null }
         if (side != loan.direction && !canMove) return false

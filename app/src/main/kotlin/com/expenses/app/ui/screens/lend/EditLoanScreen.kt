@@ -61,7 +61,7 @@ fun EditLoanScreen(state: EditLoanUiState, onEvent: (LoanFormEvent) -> Unit, mod
     ) {
         val fromPayment = shown.fromPayment
         if (fromPayment != null) {
-            FromPaymentAmount(fromPayment, form.today)
+            FromPaymentAmount(fromPayment, form.today, form.currency)
             LoanPersonAndDate(form, events, nameInput = false, withDate = false)
             LoanNote(form, events)
         } else {
@@ -83,6 +83,7 @@ fun EditLoanScreen(state: EditLoanUiState, onEvent: (LoanFormEvent) -> Unit, mod
                 onConfirm = { events(LoanFormEvent.ConfirmDelete) },
                 onDismiss = { events(LoanFormEvent.DismissDelete) },
                 overlay = this,
+                currency = form.currency,
             )
             is DeleteQuestion.NotLent -> NotLentDialog(
                 friend = question.friend,
@@ -93,6 +94,7 @@ fun EditLoanScreen(state: EditLoanUiState, onEvent: (LoanFormEvent) -> Unit, mod
                 onConfirm = { events(LoanFormEvent.ConfirmDelete) },
                 onDismiss = { events(LoanFormEvent.DismissDelete) },
                 overlay = this,
+                currency = form.currency,
             )
         }
     }

@@ -1,6 +1,7 @@
 package com.expenses.app.ui.screens.you
 
 import androidx.compose.runtime.Immutable
+import com.expenses.app.data.model.Expense
 import com.expenses.app.ui.screens.onboarding.AccountItem
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -88,7 +89,9 @@ data class WhatWeReadUiState(
  * says "Bank".
  * @param kind what sort of alert it was.
  * @param receivedAt when the message arrived, in the phone's time zone.
- * @param amountMinor the amount it reported, in paise.
+ * @param amountMinor the amount it reported, in minor units of [currency].
+ * @param currency 1.0.0: the currency it reported (an ISO 4217 code): What we've read lists every currency, each row
+ * with its own mark ("$12.99", never "₹12.99"; spec-G.md decision 14).
  */
 @Immutable
 data class UsedMessage(
@@ -97,6 +100,7 @@ data class UsedMessage(
     val kind: UsedMessageKind,
     val receivedAt: LocalDateTime,
     val amountMinor: Long,
+    val currency: String = Expense.INR,
 )
 
 /** What sort of bank alert a used message was. */

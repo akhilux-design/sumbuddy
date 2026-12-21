@@ -8,6 +8,7 @@ import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -23,12 +24,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.expenses.app.R
 import com.expenses.app.ui.components.core.AppText
+import com.expenses.app.ui.format.CurrencyInfo
 import com.expenses.app.ui.icons.TintedIcon
 import com.expenses.app.ui.theme.AppTheme
 import com.expenses.app.ui.theme.Radius
@@ -36,6 +39,12 @@ import com.expenses.app.ui.theme.Space
 
 /** Height of the bar in the design: 12 padding, the 40 back button, 12 padding. Kept when the button is hidden. */
 private val TopBarMinHeight = 64.dp
+
+/**
+ * Height of the bar with a currency Tag under the title (1.0.0, `Top Bar with Tag`, build/keep/v1.0.0/plan-1.0.md 2.7):
+ * 12 padding, the 24 title, 4, the 24 Tag, 12 padding is 76; the bar grows from 64 to 80.
+ */
+private val TopBarWithTagMinHeight = 80.dp
 
 /** Diameter of the round back button. */
 private val TopBarBackCircle = 40.dp
@@ -77,6 +86,11 @@ private val TopBarActionIconGap = Space.s8
  * Null for a text action.
  * @param trailing something else in the Action slot on the right, in place of a text action: Statistics' Scope Picker
  * (v0.3.3 40). It keeps its own touch area; null for none.
+ * @param currencyTag 1.0.0: the code of the open currency ("USD") while it is not rupees, else null
+ * ([com.expenses.app.ui.format.currencyTag]). It shows as a Neutral [Tag] under the title, 4 below it and left-aligned
+ * with it, and the bar grows from 64 to 80 (`Top Bar with Tag`, build/keep/v1.0.0/plan-1.0.md 2.7: beside the title it
+ * would not fit with "Add" or "Add all"). Screen readers read the title and the currency as one heading, "Lent and
+ * borrowed, US dollars". Null draws the bar exactly as before.
  */
 @Composable
 fun TopBar(
@@ -88,11 +102,12 @@ fun TopBar(
     onAction: (() -> Unit)? = null,
     @DrawableRes actionIcon: Int? = null,
     trailing: (@Composable () -> Unit)? = null,
+    currencyTag: String? = null,
 ) {
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = TopBarMinHeight)
+            .heightIn(min = if (currencyTag == null) TopBarMinHeight else TopBarWithTagMinHeight)
             .padding(horizontal = Space.s16, vertical = Space.s12),
         horizontalArrangement = Arrangement.spacedBy(Space.s12),
         verticalAlignment = Alignment.CenterVertically,
@@ -100,13 +115,29 @@ fun TopBar(
         if (onBack != null) {
             TopBarBackButton(description = backDescription, onClick = onBack)
         }
-        AppText(
-            text = title,
-            style = AppTheme.type.headingM,
-            modifier = Modifier.weight(1f).semantics { heading() },
-            color = AppTheme.colors.textPrimary,
-            maxLines = 2,
-        )
+        if (currencyTag == null) {
+            AppText(
+                text = title,
+                style = AppTheme.type.headingM,
+                modifier = Modifier.weight(1f).semantics { heading() },
+                color = AppTheme.colors.textPrimary,
+                maxLines = 2,
+            )
+        } else {
+            val titleWithCurrency = currencyHeading(title, currencyTag)
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .clearAndSetSemantics {
+                        heading()
+                        contentDescription = titleWithCurrency
+                    },
+                verticalArrangement = Arrangement.spacedBy(Space.s4),
+            ) {
+                AppText(text = title, style = AppTheme.type.headingM, color = AppTheme.colors.textPrimary, maxLines = 2)
+                Tag(label = currencyTag, tone = TagTone.Neutral)
+            }
+        }
         if (actionLabel != null && onAction != null) {
             TopBarAction(label = actionLabel, icon = actionIcon, onClick = onAction)
         } else if (trailing != null) {
@@ -114,6 +145,14 @@ fun TopBar(
         }
     }
 }
+
+/**
+ * What a screen reader says for a title with a currency Tag (1.0.0, spec-G.md "Accessibility names"): "Activity, US
+ * dollars" for [title] "Activity" and [currencyTag] "USD".
+ */
+@Composable
+internal fun currencyHeading(title: String, currencyTag: String): String =
+    stringResource(R.string.currency_title_with_tag, title, CurrencyInfo.of(currencyTag).namePlural)
 
 /**
  * The round back button: a 40dp circle with the arrow, inside a 48dp touch area.

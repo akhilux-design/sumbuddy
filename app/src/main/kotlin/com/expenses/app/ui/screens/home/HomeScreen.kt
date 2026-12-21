@@ -43,6 +43,7 @@ import com.expenses.app.R
 import com.expenses.app.cardbill.BillState
 import com.expenses.app.cardbill.BillPaidNotice
 import com.expenses.app.cardbill.CardBillSummary
+import com.expenses.app.data.model.Expense
 import com.expenses.app.ui.motion.AnimatedItem
 import com.expenses.app.ui.motion.AnimatedOverlay
 import com.expenses.app.ui.components.AppButton
@@ -68,7 +69,7 @@ import com.expenses.app.ui.components.Tag
 import com.expenses.app.ui.components.TagTone
 import com.expenses.app.ui.components.core.AppText
 import com.expenses.app.ui.components.core.RaisedSurface
-import com.expenses.app.ui.format.formatRupees
+import com.expenses.app.ui.format.formatMoney
 import com.expenses.app.ui.format.readAs
 import com.expenses.app.ui.format.upiIdLineBreaks
 import com.expenses.app.ui.icons.AppIcon
@@ -178,7 +179,7 @@ fun HomeScreen(
                     )
                     BalanceCard(
                         label = if (caption != null) familySpentLabel(caption, month) else stringResource(R.string.home_spent_label, month),
-                        amount = formatRupees(state.spentMinor),
+                        amount = formatMoney(state.spentMinor, state.currency),
                         caption = if (caption != null) familyCaptionText(caption) else stringResource(state.content.spentCaption),
                         onClick = { onEvent(HomeEvent.SpentClicked) },
                         fadeKey = state.view,
@@ -311,7 +312,7 @@ private fun LazyListScope.lentItems(lent: LentEntry?, onEvent: (HomeEvent) -> Un
         AnimatedItem {
             SurfaceCard {
                 InfoRow(
-                    title = stringResource(R.string.lend_home_still_out, formatRupees(lent.stillOutMinor)),
+                    title = stringResource(R.string.lend_home_still_out, formatMoney(lent.stillOutMinor, lent.currency)),
                     subtitle = if (lent.onlyName != null) {
                         stringResource(R.string.lend_home_from_one, lent.onlyName)
                     } else {
@@ -452,7 +453,7 @@ private fun IgnoredBanner(payment: IgnoredPayment, onUndo: () -> Unit) {
     val merchant = payment.merchant ?: stringResource(R.string.home_detected_no_merchant)
     Banner(
         title = stringResource(R.string.home_ignored_title),
-        subtitle = stringResource(payment.payeeWording.amountAndPayee, formatRupees(payment.amountMinor), merchant),
+        subtitle = stringResource(payment.payeeWording.amountAndPayee, formatMoney(payment.amountMinor, payment.currency), merchant),
         icon = AppIcon.EyeOff,
     ) {
         AppButton(
@@ -526,7 +527,7 @@ private fun DetectedPaymentCard(payment: DetectedPayment, onEvent: (HomeEvent) -
                 // "uberindia.rides@" / "hdfcbank"), never in the middle; screen readers read the plain sentence.
                 val shownMerchant = upiIdLineBreaks(merchant)
                 val isUpiId = shownMerchant != merchant
-                val amount = formatRupees(payment.amountMinor)
+                val amount = formatMoney(payment.amountMinor, payment.currency)
                 val headline = stringResource(payment.payeeWording.amountAndPayee, amount, merchant)
                 AppText(
                     text = stringResource(payment.payeeWording.amountAndPayee, amount, shownMerchant),
@@ -708,7 +709,8 @@ private fun SplitTotalTiles(totals: SplitTotals, onClick: () -> Unit) {
         first = {
             StatTile(
                 label = owedToYouLabel,
-                value = formatRupees(totals.owedToYouMinor),
+                // Splits are in rupees only (spec-G.md decision 7).
+                value = formatMoney(totals.owedToYouMinor, Expense.INR),
                 modifier = tileModifier,
                 tone = if (totals.owedToYouMinor > 0) StatTileTone.Positive else StatTileTone.Neutral,
             )
@@ -716,7 +718,7 @@ private fun SplitTotalTiles(totals: SplitTotals, onClick: () -> Unit) {
         second = {
             StatTile(
                 label = youOweLabel,
-                value = formatRupees(totals.youOweMinor),
+                value = formatMoney(totals.youOweMinor, Expense.INR),
                 modifier = tileModifier,
                 tone = if (totals.youOweMinor > 0) StatTileTone.Negative else StatTileTone.Neutral,
             )
@@ -789,7 +791,8 @@ private fun CardBillsCard(bills: List<CardBillSummary>, onOpen: (Long) -> Unit) 
 /** "₹24,300 due in 5 days", "₹24,300 was due 14 Nov", "₹24,300 to pay", then " · friends owe ₹8,200" when they do. */
 @Composable
 private fun cardBillLine(bill: CardBillSummary): String {
-    val amount = formatRupees(bill.totalMinor)
+    // Card bills are in rupees only (spec-G.md decision 7).
+    val amount = formatMoney(bill.totalMinor, Expense.INR)
     val line = when (val state = bill.state) {
         is BillState.DueIn -> pluralStringResource(R.plurals.cardbill_home_due_in, state.days, amount, state.days)
         BillState.DueToday -> stringResource(R.string.cardbill_home_due_today, amount)
@@ -798,6 +801,6 @@ private fun cardBillLine(bill: CardBillSummary): String {
         // Paid bills are not on Home; the line still reads as a bill to pay.
         BillState.NoDate, is BillState.Paid -> stringResource(R.string.cardbill_home_no_date, amount)
     }
-    return if (bill.friendsMinor > 0) stringResource(R.string.cardbill_home_friends, line, formatRupees(bill.friendsMinor)) else line
+    return if (bill.friendsMinor > 0) stringResource(R.string.cardbill_home_friends, line, formatMoney(bill.friendsMinor, Expense.INR)) else line
 }
 

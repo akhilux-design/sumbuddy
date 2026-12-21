@@ -1,6 +1,7 @@
 package com.expenses.app.ui.screens.lend
 
 import androidx.compose.runtime.Immutable
+import com.expenses.app.data.model.Expense
 import com.expenses.app.lend.LoanStatus
 import com.expenses.app.lend.MatchReason
 import com.expenses.app.ui.components.AvatarColor
@@ -50,6 +51,7 @@ sealed interface RepaidMatchUiState {
  * @param minutesAgo how long ago it arrived, in whole minutes.
  * @param olderDay the day it arrived when that is more than a day ago (said in place of "N hours ago"), else null.
  * @param today the day today, for [olderDay]'s year.
+ * @param currency 1.0.0: the money in's currency, the one of every loan this screen offers (spec-G.md R3).
  */
 @Immutable
 data class MoneyInHeader(
@@ -59,6 +61,7 @@ data class MoneyInHeader(
     val minutesAgo: Long,
     val olderDay: LocalDate? = null,
     val today: LocalDate,
+    val currency: String = Expense.INR,
 )
 
 /** The question Money received asks. */

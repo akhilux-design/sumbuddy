@@ -3,6 +3,7 @@ package com.expenses.app.ui.screens.lend
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.expenses.app.data.model.Expense
 import com.expenses.app.data.repository.ExpenseRepository
 import com.expenses.app.lend.CreditRepayment
 import com.expenses.app.lend.LendRepository
@@ -45,6 +46,7 @@ sealed interface LoanRepaidUiState {
      * @param leftoverMinor what stays plain money in ("The other ₹500 stays as money in."), 0 for none.
      * @param stillOutMinor everything the friend still owes now: 0 shows the Settled row "nothing still out".
      * @param today the day today, for the years of the loans' days.
+     * @param currency 1.0.0: the money in's currency, the one of its loans (spec-G.md b10).
      */
     @Immutable
     data class Shown(
@@ -57,6 +59,7 @@ sealed interface LoanRepaidUiState {
         val leftoverMinor: Long,
         val stillOutMinor: Long,
         val today: LocalDate,
+        val currency: String = Expense.INR,
     ) : LoanRepaidUiState
 }
 
@@ -117,6 +120,7 @@ class LoanRepaidViewModel(
             repaid == null && undoing -> LoanRepaidUiState.Undone
             repaid == null -> LoanRepaidUiState.Gone
             else -> shownOf(repaid, credit?.expense?.amountMinor ?: repaid.placedMinor, avatars[repaid.person.id] ?: AvatarColor.Green)
+                .copy(currency = credit?.expense?.currency ?: repaid.parts.first().view.loan.currency)
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), LoanRepaidUiState.Loading)
 

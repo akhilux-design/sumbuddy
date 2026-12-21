@@ -5,7 +5,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.res.Resources
 import com.expenses.app.R
-import com.expenses.app.ui.format.formatRupees
+import com.expenses.app.data.model.Expense
+import com.expenses.app.ui.format.formatMoney
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
@@ -27,6 +28,7 @@ sealed interface LendReminder {
      * @param lentOn the day it was lent; a day of another year than [today] carries its year ("12 Nov 2025").
      * @param outMinor what is still out on it.
      * @param today today, for the year.
+     * @param currency 1.0.0: the loan's currency, whose mark the amounts are written with.
      */
     data class OneLoan(
         override val friend: String,
@@ -34,6 +36,7 @@ sealed interface LendReminder {
         val lentOn: LocalDate,
         val outMinor: Long,
         val today: LocalDate,
+        val currency: String = Expense.INR,
     ) : LendReminder
 
     /**
@@ -41,34 +44,37 @@ sealed interface LendReminder {
      * back. Thanks!" (C 72).
      *
      * @param outMinor everything they still owe.
+     * @param currency 1.0.0: the currency of their loans (one currency at a time, spec-G.md b10).
      */
-    data class Person(override val friend: String, val outMinor: Long) : LendReminder
+    data class Person(override val friend: String, val outMinor: Long, val currency: String = Expense.INR) : LendReminder
 
     /** The message, in the app's words. */
     fun text(res: Resources): String = when (this) {
         is OneLoan -> {
-            val amount = formatRupees(amountMinor)
+            val amount = formatMoney(amountMinor, currency)
             val day = lentOn.format(if (lentOn.year == today.year) DayMonth else DayMonthYear)
             if (outMinor >= amountMinor) {
                 res.getString(R.string.lend_remind_one_nothing_back, friend, amount, day)
             } else {
-                res.getString(R.string.lend_remind_one, friend, amount, day, formatRupees(outMinor))
+                res.getString(R.string.lend_remind_one, friend, amount, day, formatMoney(outMinor, currency))
             }
         }
-        is Person -> res.getString(R.string.lend_remind_person, friend, formatRupees(outMinor))
+        is Person -> res.getString(R.string.lend_remind_person, friend, formatMoney(outMinor, currency))
     }
 
     /** Making the reminder of a loan or of a person. */
     companion object {
         /**
          * The reminder for [friend] about their loans still open, [open] (amount, day, what is out): with one, that
-         * loan's message; with more, the person's, for everything still out. Null when nothing is out.
+         * loan's message; with more, the person's, for everything still out. Null when nothing is out. The loans are all
+         * in [currency] (1.0.0).
          */
-        fun forPerson(friend: String, open: List<OpenFace>, today: LocalDate): LendReminder? = when (open.size) {
-            0 -> null
-            1 -> open.single().let { OneLoan(friend, it.amountMinor, it.lentOn, it.outMinor, today) }
-            else -> Person(friend, open.sumOf { it.outMinor })
-        }
+        fun forPerson(friend: String, open: List<OpenFace>, today: LocalDate, currency: String = Expense.INR): LendReminder? =
+            when (open.size) {
+                0 -> null
+                1 -> open.single().let { OneLoan(friend, it.amountMinor, it.lentOn, it.outMinor, today, currency) }
+                else -> Person(friend, open.sumOf { it.outMinor }, currency)
+            }
     }
 
     /**

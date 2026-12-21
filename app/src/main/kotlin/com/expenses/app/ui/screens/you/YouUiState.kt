@@ -1,6 +1,7 @@
 package com.expenses.app.ui.screens.you
 
 import androidx.compose.runtime.Immutable
+import com.expenses.app.data.model.Expense
 import com.expenses.app.data.settings.ThemeChoice
 import com.expenses.app.ui.components.AvatarColor
 import java.time.LocalDate
@@ -94,8 +95,8 @@ sealed interface YouLent {
     /** Loans exist and everyone has paid back: "Nothing still to come back". */
     data object NothingOut : YouLent
 
-    /** "₹7,000 still to come back". */
-    data class StillOut(val amountMinor: Long) : YouLent
+    /** "₹7,000 still to come back", in [currency], the open one (1.0.0). */
+    data class StillOut(val amountMinor: Long, val currency: String = Expense.INR) : YouLent
 }
 
 /**

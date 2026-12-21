@@ -1,5 +1,6 @@
 package com.expenses.app.ui.screens.lend
 
+import com.expenses.app.data.model.Expense
 import com.expenses.app.lend.LendMath
 import com.expenses.app.lend.LendPerson
 import com.expenses.app.lend.PersonChoice
@@ -57,6 +58,7 @@ internal object PickerChoices {
      *
      * @param lentTo everyone lent to, in the order first lent to (their avatar colours follow it).
      * @param colors the avatar colours of the person's groups.
+     * @param currency 1.0.0: the currency [listed] was read in, for "₹6,500 still to come back".
      */
     fun stateOf(
         listed: List<PickerPerson>,
@@ -64,6 +66,7 @@ internal object PickerChoices {
         chosenKey: String?,
         lentTo: List<LendPerson>,
         colors: AvatarColors,
+        currency: String = Expense.INR,
     ): PersonPickerState {
         val avatars = lendAvatarColors(lentTo, colors)
         val name = query.trim()
@@ -85,7 +88,7 @@ internal object PickerChoices {
                     line = when {
                         person.matchesPayment -> PickerLine.MatchesPayment
                         person.source == PickerSource.GROUP -> PickerLine.FromGroups
-                        person.outMinor > 0 -> PickerLine.StillOut(person.outMinor)
+                        person.outMinor > 0 -> PickerLine.StillOut(person.outMinor, currency)
                         else -> PickerLine.PaidBack
                     },
                     chosen = pickerKeyOf(person) == chosenKey,

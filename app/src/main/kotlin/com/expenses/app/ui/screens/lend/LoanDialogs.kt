@@ -4,9 +4,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import com.expenses.app.R
+import com.expenses.app.data.model.Expense
 import com.expenses.app.data.model.ExpenseStatus
 import com.expenses.app.ui.components.ChoiceDialog
-import com.expenses.app.ui.format.formatRupees
+import com.expenses.app.ui.format.formatMoney
 import com.expenses.app.ui.icons.AppIcon
 import com.expenses.app.ui.motion.OverlayScope
 import com.expenses.app.ui.screens.payment.monthName
@@ -19,11 +20,18 @@ import java.time.YearMonth
 
 /** "Mark as repaid?" (C 67): "Rahul gave back the ₹3,000 still out. You can take this back on the loan." */
 @Composable
-internal fun MarkRepaidDialog(friend: String, outMinor: Long, onConfirm: () -> Unit, onDismiss: () -> Unit, overlay: OverlayScope) {
+internal fun MarkRepaidDialog(
+    friend: String,
+    outMinor: Long,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+    overlay: OverlayScope,
+    currency: String = Expense.INR,
+) {
     ChoiceDialog(
         icon = AppIcon.CheckCircle,
         title = stringResource(R.string.lend_mark_repaid_title),
-        body = stringResource(R.string.lend_mark_repaid_body, friend, formatRupees(outMinor)),
+        body = stringResource(R.string.lend_mark_repaid_body, friend, formatMoney(outMinor, currency)),
         confirmLabel = stringResource(R.string.lend_mark_repaid_confirm),
         dismissLabel = stringResource(R.string.lend_mark_repaid_keep),
         onConfirm = onConfirm,
@@ -37,8 +45,14 @@ internal fun MarkRepaidDialog(friend: String, outMinor: Long, onConfirm: () -> U
  * stays in Activity."
  */
 @Composable
-internal fun RemoveRepaymentDialog(question: LoanQuestion.RemoveRepayment, onConfirm: () -> Unit, onDismiss: () -> Unit, overlay: OverlayScope) {
-    val back = stringResource(R.string.lend_remove_body, formatRupees(question.amountMinor))
+internal fun RemoveRepaymentDialog(
+    question: LoanQuestion.RemoveRepayment,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+    overlay: OverlayScope,
+    currency: String = Expense.INR,
+) {
+    val back = stringResource(R.string.lend_remove_body, formatMoney(question.amountMinor, currency))
     ChoiceDialog(
         icon = AppIcon.Trash,
         title = stringResource(R.string.lend_remove_title),
@@ -66,9 +80,10 @@ internal fun DeleteLoanDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
     overlay: OverlayScope,
+    currency: String = Expense.INR,
 ) {
     val body = listOfNotNull(
-        stringResource(R.string.lend_delete_body, formatRupees(amountMinor), friend, shortDate(lentOn, today)),
+        stringResource(R.string.lend_delete_body, formatMoney(amountMinor, currency), friend, shortDate(lentOn, today)),
         repayments.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.lend_detail_not_lent_repayments, it, it) },
         stringResource(R.string.lend_delete_cannot_undo),
     ).joinToString(" ")
@@ -99,8 +114,9 @@ internal fun NotLentDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
     overlay: OverlayScope,
+    currency: String = Expense.INR,
 ) {
-    val amount = formatRupees(amountMinor)
+    val amount = formatMoney(amountMinor, currency)
     val what = when (before) {
         ExpenseStatus.ADDED -> stringResource(R.string.lend_detail_not_lent_added, friend, amount, monthName(month))
         ExpenseStatus.IGNORED -> stringResource(R.string.lend_detail_not_lent_ignored, friend, amount)

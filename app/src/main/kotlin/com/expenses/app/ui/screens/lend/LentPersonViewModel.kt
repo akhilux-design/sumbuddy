@@ -3,6 +3,7 @@ package com.expenses.app.ui.screens.lend
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.expenses.app.data.model.Expense
 import com.expenses.app.data.model.OpenCurrency
 import com.expenses.app.data.model.PaidWith
 import com.expenses.app.data.model.payee
@@ -24,6 +25,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
 /** What a person's page in Lent (design/spec/screens/03-getting-paid-back 42, 45) shows. */
@@ -48,6 +50,7 @@ sealed interface LentPersonUiState {
      * @param loans their loans, newest first (day, then id).
      * @param today today, for the years of the loans' days.
      * @param reminding true while the reminder sheet is open (C 72).
+     * @param currency 1.0.0: the open currency, the one of every amount here (an ISO 4217 code).
      */
     @Immutable
     data class Shown(
@@ -60,6 +63,7 @@ sealed interface LentPersonUiState {
         val loans: List<PersonLoan>,
         val today: LocalDate,
         val reminding: Boolean = false,
+        val currency: String = Expense.INR,
     ) : LentPersonUiState {
         /** True while something is still to come back: the footer shows "Remind Rahul". */
         val canRemind: Boolean get() = outMinor > 0
@@ -73,6 +77,7 @@ sealed interface LentPersonUiState {
                 shortName,
                 loans.filter { it.outMinor > 0 }.map { LendReminder.OpenFace(it.amountMinor, it.lentOn, it.outMinor) },
                 today,
+                currency,
             )
     }
 }
@@ -170,10 +175,12 @@ class LentPersonViewModel(
     private val reminding = MutableStateFlow(false)
 
     /** The person's lent loans in the open currency (1.0.0): what the page and Remind sum (spec-E.md R5). */
-    private val person = openCurrency.distinctUntilChanged().flatMapLatest { loans.observePerson(personId, it.code) }
+    private val person = openCurrency.distinctUntilChanged().flatMapLatest { open ->
+        loans.observePerson(personId, open.code).map { open.code to it }
+    }
 
     /** The screen's state; [LentPersonUiState.Loading] until the first read. */
-    val state: StateFlow<LentPersonUiState> = combine(person, reminding) { detail, reminding ->
+    val state: StateFlow<LentPersonUiState> = combine(person, reminding) { (currency, detail), reminding ->
         if (detail == null) {
             LentPersonUiState.Gone
         } else {
@@ -188,6 +195,7 @@ class LentPersonViewModel(
                 today = LocalDate.now(clock),
                 // Nothing out (paid back meanwhile): the sheet has nothing to say.
                 reminding = reminding && detail.outMinor > 0,
+                currency = currency,
             )
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), LentPersonUiState.Loading)

@@ -124,8 +124,9 @@ class LendPaymentViewModel(
                     paidWith = expense.paidWith,
                     payee = expense.payee,
                     typed = expense.source == ExpenseSource.MANUAL,
+                    currency = expense.currency,
                 ),
-                picker = pickerState(listed, local, lentTo, colors),
+                picker = pickerState(listed, local, lentTo, colors, expense.currency),
                 note = local.note,
                 showError = local.showError,
                 saving = local.saving,
@@ -186,7 +187,8 @@ class LendPaymentViewModel(
         local: Local,
         lentTo: List<LendPerson>,
         colors: AvatarColors,
-    ): PersonPickerState = PickerChoices.stateOf(listed, local.query, local.chosenKey, lentTo, colors)
+        currency: String,
+    ): PersonPickerState = PickerChoices.stateOf(listed, local.query, local.chosenKey, lentTo, colors, currency)
 
     private companion object {
         const val STOP_TIMEOUT_MILLIS = 5_000L

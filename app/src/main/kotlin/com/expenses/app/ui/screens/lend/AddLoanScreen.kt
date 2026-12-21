@@ -18,6 +18,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import com.expenses.app.R
+import com.expenses.app.data.model.Expense
 import com.expenses.app.ui.components.AppButton
 import com.expenses.app.ui.components.AppInput
 import com.expenses.app.ui.components.ButtonSize
@@ -25,7 +26,7 @@ import com.expenses.app.ui.components.ButtonStyle
 import com.expenses.app.ui.components.SectionLabel
 import com.expenses.app.ui.components.SettingRow
 import com.expenses.app.ui.components.core.AppText
-import com.expenses.app.ui.format.formatRupees
+import com.expenses.app.ui.format.formatMoney
 import com.expenses.app.ui.icons.AppIcon
 import com.expenses.app.ui.screens.payment.AmountField
 import com.expenses.app.ui.screens.payment.PaymentLoading
@@ -84,7 +85,7 @@ fun AddLoanScreen(state: AddLoanUiState, onEvent: (LoanFormEvent) -> Unit, modif
 /** The amount typed in large type (Add expense's field, C 73), with its error under it (C 75). */
 @Composable
 internal fun LoanAmountField(form: LoanForm, onEvent: (LoanFormEvent) -> Unit, focusOnStart: Boolean) {
-    val error = form.amountError?.text()
+    val error = form.amountError?.text(form.currency)
     // The last words stay while the line closes.
     var lastError by remember { mutableStateOf(error.orEmpty()) }
     if (error != null) lastError = error
@@ -96,6 +97,7 @@ internal fun LoanAmountField(form: LoanForm, onEvent: (LoanFormEvent) -> Unit, f
         focusOnStart = focusOnStart,
         error = lastError,
         compactError = true,
+        currency = form.currency,
     )
 }
 
@@ -104,7 +106,7 @@ internal fun LoanAmountField(form: LoanForm, onEvent: (LoanFormEvent) -> Unit, f
  * ••4521. The amount and date come from the payment." Read as one item.
  */
 @Composable
-internal fun FromPaymentAmount(fromPayment: FromPayment, today: LocalDate) {
+internal fun FromPaymentAmount(fromPayment: FromPayment, today: LocalDate, currency: String = Expense.INR) {
     val day = shortDate(fromPayment.lentOn, today)
     Column(
         modifier = Modifier
@@ -116,7 +118,7 @@ internal fun FromPaymentAmount(fromPayment: FromPayment, today: LocalDate) {
     ) {
         SectionLabel(text = stringResource(R.string.lend_form_amount))
         AppText(
-            text = formatRupees(fromPayment.amountMinor),
+            text = formatMoney(fromPayment.amountMinor, currency),
             style = AppTheme.type.amountXL,
             color = AppTheme.colors.textPrimary,
             textAlign = TextAlign.Center,

@@ -95,6 +95,7 @@ class AddToExpensesViewModel(
                 alwaysThisCategory = edits.alwaysThisCategory,
                 month = YearMonth.from(expense.occurredAt.atZone(clock.zone)),
                 saving = edits.saving,
+                currency = expense.currency,
             )
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), AddToExpensesUiState.Loading)

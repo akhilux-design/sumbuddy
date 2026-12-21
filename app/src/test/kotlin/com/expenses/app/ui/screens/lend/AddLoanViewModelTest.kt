@@ -81,7 +81,7 @@ class AddLoanViewModelTest {
         val vm = viewModels.keep { AddLoanViewModel(null, loans, test.clock, openCurrency = flowOf(dollars)) }
         backgroundScope.launch { vm.state.collect {} }
         val lines = vm.form().picker.rows.associate { it.name to it.line }
-        assertEquals(mapOf("Kiran" to PickerLine.StillOut(5_000), "Rahul" to PickerLine.PaidBack, "Priya" to PickerLine.PaidBack), lines)
+        assertEquals(mapOf("Kiran" to PickerLine.StillOut(5_000, "USD"), "Rahul" to PickerLine.PaidBack, "Priya" to PickerLine.PaidBack), lines)
 
         vm.onEvent(LoanFormEvent.AmountChanged("20"))
         vm.onEvent(LoanFormEvent.PersonPicked(PickerChoices.keyOfPerson(sample.rahul)))

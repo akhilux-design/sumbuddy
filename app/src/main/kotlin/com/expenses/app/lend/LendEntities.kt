@@ -49,7 +49,7 @@ enum class LoanDirection {
  *
  * @param id row id, 0 before the row is inserted.
  * @param personId the [LendPerson] it was lent to, or borrowed from. A person with a loan cannot be deleted.
- * @param amountMinor the amount in minor units of [currency], from 1 to [LendMath.MAX_AMOUNT_MINOR]. For a loan from a
+ * @param amountMinor the amount in minor units of [currency], from 1 to [LendMath.maxAmountMinor]. For a loan from a
  * payment it is the payment's whole amount.
  * @param lentOn the day the money moved, either way, in India time: the payment's day, or the day the person picked.
  * The name stays from 0.4.0 (a rename would rebuild the table).

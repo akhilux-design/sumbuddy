@@ -7,6 +7,7 @@ import com.expenses.app.data.model.Expense
 import com.expenses.app.data.model.ExpenseSource
 import com.expenses.app.data.model.ExpenseStatus
 import com.expenses.app.data.model.PaidWith
+import com.expenses.app.ui.format.MAX_AMOUNT_MINOR_OTHER
 import com.expenses.app.ui.format.PayeeKinds
 import com.expenses.parser.Banks
 import com.expenses.parser.Direction
@@ -17,8 +18,14 @@ import com.expenses.parser.Direction
  * only ever meet loans and payments of that currency (spec-G.md b10): callers pass loans of one currency.
  */
 object LendMath {
-    /** The largest loan: ₹1,00,00,000 in paise, as Add expense allows. */
+    /** The largest loan in rupees: ₹1,00,00,000 in paise, as Add expense allows. */
     const val MAX_AMOUNT_MINOR: Long = 1_000_000_000L
+
+    /**
+     * The largest loan in [currency], in its minor units (1.0.0, spec-G.md b2): [MAX_AMOUNT_MINOR] in rupees, the cap of
+     * every other currency ([com.expenses.app.ui.format.MAX_AMOUNT_MINOR_OTHER]) otherwise, as typing allows.
+     */
+    fun maxAmountMinor(currency: String): Long = if (currency == Expense.INR) MAX_AMOUNT_MINOR else MAX_AMOUNT_MINOR_OTHER
 
     /** The longest name of a person lent to. */
     const val MAX_NAME: Int = 40

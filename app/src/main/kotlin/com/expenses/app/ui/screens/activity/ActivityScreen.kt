@@ -52,7 +52,8 @@ import com.expenses.app.ui.components.StatTile
 import com.expenses.app.ui.components.StatTilePair
 import com.expenses.app.ui.components.TabHeader
 import com.expenses.app.ui.components.core.AppText
-import com.expenses.app.ui.format.formatRupees
+import com.expenses.app.ui.format.currencyTag
+import com.expenses.app.ui.format.formatMoney
 import com.expenses.app.ui.icons.AppIcon
 import com.expenses.app.ui.theme.AppTheme
 import com.expenses.app.ui.theme.Radius
@@ -184,6 +185,7 @@ private fun ActivityTop(
         val searchLabel = stringResource(R.string.activity_search_open)
         TabHeader(
             title = stringResource(R.string.activity_title),
+            currencyTag = currencyTag(state.currency),
             actionLabel = stringResource(R.string.activity_add),
             onAction = { onEvent(ActivityEvent.AddClicked) },
             extraAction = if (content is ActivityContent.Days && search == null) {
@@ -221,7 +223,7 @@ private fun ActivityTop(
         val found = search?.found
         if (found != null && found.count > 0) {
             AppText(
-                text = found.text(),
+                text = found.text(state.currency),
                 style = AppTheme.type.bodyM,
                 color = AppTheme.colors.textSecondary,
                 // Said again as the person types, wherever the screen reader is.
@@ -272,12 +274,15 @@ private fun ActivitySearchField(
     )
 }
 
-/** "3 expenses match · ₹750 in all" (72), or only "2 expenses match" when they count for nothing. */
+/**
+ * "3 expenses match · ₹750 in all" (72), or only "2 expenses match" when they count for nothing; the total in [currency],
+ * the open one.
+ */
 @Composable
-private fun ActivityFound.text(): String {
+private fun ActivityFound.text(currency: String): String {
     val matches = pluralStringResource(R.plurals.activity_search_count, count, count)
     return if (countedPaise > 0) {
-        stringResource(R.string.activity_search_count_total, matches, formatRupees(countedPaise))
+        stringResource(R.string.activity_search_count_total, matches, formatMoney(countedPaise, currency))
     } else {
         matches
     }
@@ -320,9 +325,9 @@ private fun ActivityStats(state: ActivityUiState, onClick: () -> Unit, modifier:
         .clickable(onClickLabel = openLabel, role = Role.Button, onClick = onClick)
     StatTilePair(
         modifier = modifier,
-        first = { StatTile(label = spentLabel, value = formatRupees(state.spentPaise), modifier = tileModifier) },
+        first = { StatTile(label = spentLabel, value = formatMoney(state.spentPaise, state.currency), modifier = tileModifier) },
         second = {
-            StatTile(label = splitsLabel, value = formatRupees(state.fromSplitsPaise), modifier = tileModifier)
+            StatTile(label = splitsLabel, value = formatMoney(state.fromSplitsPaise, state.currency), modifier = tileModifier)
         },
     )
 }

@@ -22,7 +22,7 @@ import com.expenses.app.ui.components.GhostButtonPair
 import com.expenses.app.ui.components.SettingRow
 import com.expenses.app.ui.components.TagTone
 import com.expenses.app.ui.format.categoryName
-import com.expenses.app.ui.format.formatRupees
+import com.expenses.app.ui.format.formatMoney
 import com.expenses.app.ui.format.upiIdLineBreaks
 import com.expenses.app.ui.icons.AppIcon
 import com.expenses.app.ui.theme.Space
@@ -105,7 +105,7 @@ private fun AddToExpensesForm(
         AmountHeader(
             tag = stringResource(R.string.payment_tag_from_sms),
             tagTone = TagTone.Blue,
-            amount = formatRupees(state.amountMinor),
+            amount = formatMoney(state.amountMinor, state.currency),
             caption = whenAndSourceText(state.time, state.account, state.paidWith),
         )
         AppInput(

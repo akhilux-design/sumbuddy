@@ -26,7 +26,7 @@ import com.expenses.app.ui.components.PlaceholderCard
 import com.expenses.app.ui.components.PlaceholderRow
 import com.expenses.app.ui.components.PlaceholderRowCount
 import com.expenses.app.ui.components.SectionLabel
-import com.expenses.app.ui.format.formatRupees
+import com.expenses.app.ui.format.formatMoney
 import com.expenses.app.ui.motion.AnimatedOverlay
 import com.expenses.app.ui.motion.FadeThroughContent
 import com.expenses.app.ui.screens.payment.shortDate
@@ -101,7 +101,7 @@ private fun PersonPage(state: LentPersonUiState.Shown, onEvent: (LentPersonEvent
         SectionLabel(text = stringResource(R.string.lend_person_loans))
         Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.s8)) {
             state.loans.forEach { loan ->
-                key(loan.loanId) { PersonLoanRow(loan, state.today, onClick = { onEvent(LentPersonEvent.OpenLoan(loan.loanId)) }) }
+                key(loan.loanId) { PersonLoanRow(loan, state.today, state.currency, onClick = { onEvent(LentPersonEvent.OpenLoan(loan.loanId)) }) }
             }
         }
     }
@@ -113,15 +113,19 @@ private fun PersonCard(state: LentPersonUiState.Shown) {
     if (state.canRemind) {
         BalanceCard(
             label = stringResource(R.string.lend_person_owes, state.shortName),
-            amount = formatRupees(state.outMinor),
-            caption = stringResource(R.string.lend_person_owes_caption, formatRupees(state.lentMinor), formatRupees(state.backMinor)),
+            amount = formatMoney(state.outMinor, state.currency),
+            caption = stringResource(
+                R.string.lend_person_owes_caption,
+                formatMoney(state.lentMinor, state.currency),
+                formatMoney(state.backMinor, state.currency),
+            ),
             tone = BalanceCardTone.Positive,
         )
     } else {
         val loans = pluralStringResource(R.plurals.lend_lent_loans, state.loans.size, state.loans.size)
         BalanceCard(
             label = stringResource(R.string.lend_person_paid_back, state.shortName),
-            amount = formatRupees(state.lentMinor),
+            amount = formatMoney(state.lentMinor, state.currency),
             caption = stringResource(R.string.lend_person_paid_back_caption, loans),
             tone = BalanceCardTone.Neutral,
         )
@@ -134,15 +138,15 @@ private fun PersonCard(state: LentPersonUiState.Shown) {
  * ₹5,000, ₹3,000 still out".
  */
 @Composable
-private fun PersonLoanRow(loan: PersonLoan, today: LocalDate, onClick: () -> Unit) {
+private fun PersonLoanRow(loan: PersonLoan, today: LocalDate, currency: String, onClick: () -> Unit) {
     val title = loan.note ?: stringResource(R.string.lend_person_untitled)
     val day = shortDate(loan.lentOn, today)
-    val stillOut = stringResource(R.string.lend_person_still_out, formatRupees(loan.outMinor))
+    val stillOut = stringResource(R.string.lend_person_still_out, formatMoney(loan.outMinor, currency))
     val subtitle = when {
         loan.status == LoanStatus.PART_REPAID -> stringResource(R.string.lend_lent_row_detail, day, stillOut)
         else -> loanDayAndSource(day, loan.source)
     }
-    val amount = formatRupees(loan.amountMinor)
+    val amount = formatMoney(loan.amountMinor, currency)
     val stateWords = if (loan.status == LoanStatus.PART_REPAID) stillOut else stringResource(loan.status.words)
     LoanRow(
         title = title,

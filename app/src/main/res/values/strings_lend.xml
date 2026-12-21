@@ -405,7 +405,8 @@
     <string name="lend_form_save">Save changes</string>
     <string name="lend_form_delete">Delete loan</string>
     <!-- Blank or 0, on Add a loan, Edit loan and Add a repayment (C 69, C 75). -->
-    <string name="lend_form_above_zero">Type an amount above ₹0.</string>
+    <!-- %1$s is zero in the loan's currency: "₹0", "$0". -->
+    <string name="lend_form_above_zero">Type an amount above %1$s.</string>
     <!-- Not a number, or more than ₹1,00,00,000. -->
     <string name="lend_form_not_right">That does not look right.</string>
     <!-- Edit loan, by hand, an amount below what is back (C 77). Rahul, ₹2,000 -->

@@ -466,8 +466,10 @@ class HomeViewModel(
             // Without a family the Family side has no Family statistics to open, so no ring.
             ringAmounts = if (family) emptyList() else ringAmountsOf(thisMonth.added, thisMonth.currency),
             // Loans are the person's own: on the Me side only, while something is still to come back (C 50).
-            lent = side.lent.takeIf { !family && it.stillOutMinor > 0 }?.let { LentEntry(it.stillOutMinor, it.openPeople, it.onlyOpenName) },
+            lent = side.lent.takeIf { !family && it.stillOutMinor > 0 }?.let { LentEntry(it.stillOutMinor, it.openPeople, it.onlyOpenName, thisMonth.currency) },
             note = note,
+            // Family is rupees only (spec-G.md decision 7).
+            currency = if (family) Expense.INR else thisMonth.currency,
         )
     }
 
@@ -571,6 +573,7 @@ class HomeViewModel(
             othersWaiting = othersWaiting,
             splittable = splittable,
             lendable = LendMath.canLend(expense),
+            currency = expense.currency,
         )
     }
 
@@ -650,7 +653,7 @@ class HomeViewModel(
     }
 
     private fun DetectedPayment.toIgnored() =
-        IgnoredPayment(paymentId = id, merchant = merchant, payeeWording = payeeWording, amountMinor = amountMinor)
+        IgnoredPayment(paymentId = id, merchant = merchant, payeeWording = payeeWording, amountMinor = amountMinor, currency = currency)
 
     /** The family on this phone ([info]) and its month this month; both null without a family. */
     private data class FamilyData(val info: FamilyInfo?, val month: FamilyMonth?)

@@ -3,6 +3,7 @@ package com.expenses.app.ui.screens.lend
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.expenses.app.data.model.Expense
 import com.expenses.app.lend.LendReminder
 import com.expenses.app.lend.LendRepository
 import com.expenses.app.lend.LoanDetail
@@ -84,11 +85,14 @@ class LoanViewModel(
                 local.update {
                     it.copy(
                         asking = null,
-                        sheet = LoanSheet.AddRepayment(amountText = LoanForms.fieldText(shown.outMinor), date = today()),
+                        sheet = LoanSheet.AddRepayment(amountText = LoanForms.fieldText(shown.outMinor, shown.currency), date = today()),
                     )
                 }
             }
-            is LoanEvent.RepaymentAmountChanged -> updateRepayment { it.copy(amountText = LoanForms.cleanAmountText(event.text), error = null) }
+            is LoanEvent.RepaymentAmountChanged -> {
+                val currency = (state.value as? LoanUiState.Shown)?.currency ?: Expense.INR
+                updateRepayment { it.copy(amountText = LoanForms.cleanAmountText(event.text, currency), error = null) }
+            }
             LoanEvent.PickRepaymentDate -> updateRepayment { it.copy(pickingDate = true) }
             is LoanEvent.RepaymentDatePicked -> updateRepayment { it.copy(date = minOf(event.date, today()), pickingDate = false) }
             LoanEvent.RepaymentDatePickerClosed -> updateRepayment { it.copy(pickingDate = false) }
@@ -121,7 +125,7 @@ class LoanViewModel(
         val sheet = local.value.sheet as? LoanSheet.AddRepayment ?: return
         val shown = state.value as? LoanUiState.Shown ?: return
         if (sheet.saving) return
-        val error = when (val read = LoanForms.read(sheet.amountText)) {
+        val error = when (val read = LoanForms.read(sheet.amountText, shown.currency)) {
             is LoanForms.Result.Wrong -> read.error
             is LoanForms.Result.Amount -> AmountError.MoreThanOut(shown.outMinor).takeIf { read.minor > shown.outMinor }
         }
@@ -129,7 +133,7 @@ class LoanViewModel(
             updateRepayment { it.copy(error = error, refusedSubmits = it.refusedSubmits + 1) }
             return
         }
-        val amount = (LoanForms.read(sheet.amountText) as LoanForms.Result.Amount).minor
+        val amount = (LoanForms.read(sheet.amountText, shown.currency) as LoanForms.Result.Amount).minor
         updateRepayment { it.copy(saving = true) }
         viewModelScope.launch {
             val written = loans.addRepayment(loanId, amount, minOf(sheet.date, today()))
@@ -214,6 +218,7 @@ class LoanViewModel(
                     )
                 },
             today = today(),
+            currency = detail.loan.currency,
         )
     }
 
@@ -263,4 +268,4 @@ class LoanViewModel(
 
 /** The reminder of a loan's page (C 71): about this loan, with what is still out. */
 internal fun LoanUiState.Shown.reminder(): LendReminder =
-    LendReminder.OneLoan(shortName, amountMinor, lentOn, outMinor, today)
+    LendReminder.OneLoan(shortName, amountMinor, lentOn, outMinor, today, currency)

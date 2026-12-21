@@ -52,7 +52,7 @@ import com.expenses.app.ui.components.core.EdgeHeight
 import com.expenses.app.ui.components.core.RaisedSurface
 import com.expenses.app.ui.format.categoryIcon
 import com.expenses.app.ui.format.categoryName
-import com.expenses.app.ui.format.formatRupees
+import com.expenses.app.ui.format.formatMoney
 import com.expenses.app.ui.format.readAs
 import com.expenses.app.ui.format.upiIdLineBreaks
 import com.expenses.app.ui.icons.AppIcon
@@ -188,7 +188,7 @@ fun SwipeCard(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 AppText(
-                    text = formatRupees(card.amountMinor),
+                    text = formatMoney(card.amountMinor, card.currency),
                     style = AppTheme.type.amountXL,
                     textAlign = TextAlign.Center,
                 )

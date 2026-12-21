@@ -123,6 +123,16 @@ class StatsMathTest {
         assertEquals(0L, StatsMath.perDay(0, 27))
     }
 
+    @Test fun averagesAreRoundedToWholeUnitsOfTheirCurrency() {
+        // 1.0.0 (spec-G.md b2): $412.50 over 27 days is $15.28: $15, in cents.
+        assertEquals(1_500L, StatsMath.perDay(41_250, 27, minorPerMajor = 100))
+        // Yen have no smaller unit: ¥4,500 over 4 days is ¥1,125, not rounded to hundreds.
+        assertEquals(1_125L, StatsMath.perDay(4_500, 4, minorPerMajor = 1))
+        // Kuwaiti dinars round to whole dinars (1,000 fils): KWD 7.5 over 3 days is KWD 2.5, so KWD 3.
+        assertEquals(3_000L, StatsMath.perDay(7_500, 3, minorPerMajor = 1_000))
+        assertEquals(7_000L, StatsMath.perBucket(3_000, 3, BucketSize.WEEK, minorPerMajor = 1_000))
+    }
+
     @Test fun theTallestBarIsChosenTheLatestOfEquals() {
         val bars = listOf(
             StatsBucket(nov(1), nov(1), 5),

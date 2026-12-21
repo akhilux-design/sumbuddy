@@ -12,6 +12,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import com.expenses.app.R
+import com.expenses.app.data.model.Expense
 import com.expenses.app.ui.components.AppButton
 import com.expenses.app.ui.components.AppChip
 import com.expenses.app.ui.components.BalanceCard
@@ -29,7 +30,8 @@ import com.expenses.app.ui.components.SectionLabel
 import com.expenses.app.ui.components.StatTile
 import com.expenses.app.ui.components.StatTilePair
 import com.expenses.app.ui.components.core.AppText
-import com.expenses.app.ui.format.formatRupees
+import com.expenses.app.ui.format.currencyTag
+import com.expenses.app.ui.format.formatMoney
 import com.expenses.app.ui.icons.AppIcon
 import com.expenses.app.ui.motion.FadeThroughContent
 import com.expenses.app.ui.screens.payment.shortDate
@@ -51,9 +53,11 @@ private const val NameLines = 2
  * @param state what to show.
  * @param onEvent what the person did.
  * @param modifier layout changes from the caller.
+ * @param currency 1.0.0: the open currency (an ISO 4217 code); another than rupees shows its Tag under the title
+ * (build/keep/v1.0.0/plan-1.0.md 2.7).
  */
 @Composable
-fun LentScreen(state: LentUiState, onEvent: (LentEvent) -> Unit, modifier: Modifier = Modifier) {
+fun LentScreen(state: LentUiState, onEvent: (LentEvent) -> Unit, modifier: Modifier = Modifier, currency: String = Expense.INR) {
     FadeThroughContent(targetState = state, contentKey = { it::class }, isLoading = { it is LentUiState.Loading }) { shown ->
         PageFrame(
             title = stringResource(R.string.lend_lent_title),
@@ -61,6 +65,7 @@ fun LentScreen(state: LentUiState, onEvent: (LentEvent) -> Unit, modifier: Modif
             modifier = modifier,
             actionLabel = stringResource(R.string.lend_lent_add),
             onAction = { onEvent(LentEvent.AddLoan) },
+            currencyTag = currencyTag(currency),
         ) {
             when (shown) {
                 LentUiState.Loading -> LentLoading()
@@ -87,8 +92,8 @@ fun LentScreen(state: LentUiState, onEvent: (LentEvent) -> Unit, modifier: Modif
 private fun LentContent(state: LentUiState.Shown, onEvent: (LentEvent) -> Unit) {
     LentTotalCard(state)
     StatTilePair(
-        first = { StatTile(label = stringResource(R.string.lend_lent_in_all), value = formatRupees(state.lentInAllMinor)) },
-        second = { StatTile(label = stringResource(R.string.lend_lent_got_back), value = formatRupees(state.gotBackMinor)) },
+        first = { StatTile(label = stringResource(R.string.lend_lent_in_all), value = formatMoney(state.lentInAllMinor, state.currency)) },
+        second = { StatTile(label = stringResource(R.string.lend_lent_got_back), value = formatMoney(state.gotBackMinor, state.currency)) },
     )
     LentFilters(selected = state.filter, onSelect = { onEvent(LentEvent.Filter(it)) })
     when {
@@ -96,16 +101,16 @@ private fun LentContent(state: LentUiState.Shown, onEvent: (LentEvent) -> Unit) 
         state.filter == LentFilter.All -> {
             if (state.open.isNotEmpty()) {
                 SectionLabel(text = stringResource(R.string.lend_lent_still_owe_you, state.open.size))
-                LentRows(state.open, state.today, onEvent)
+                LentRows(state.open, state.today, state.currency, onEvent)
             }
             if (state.repaid.isNotEmpty()) {
                 SectionLabel(text = stringResource(R.string.lend_lent_paid_you_back, state.repaid.size))
-                LentRows(state.repaid, state.today, onEvent)
+                LentRows(state.repaid, state.today, state.currency, onEvent)
             }
         }
         else -> {
             SectionLabel(text = stringResource(R.string.lend_lent_people))
-            LentRows(state.open + state.repaid, state.today, onEvent)
+            LentRows(state.open + state.repaid, state.today, state.currency, onEvent)
         }
     }
     AppText(
@@ -125,7 +130,7 @@ private fun LentTotalCard(state: LentUiState.Shown) {
     val nothingOut = state.stillOutMinor == 0L
     BalanceCard(
         label = stringResource(R.string.lend_lent_card_label),
-        amount = formatRupees(state.stillOutMinor),
+        amount = formatMoney(state.stillOutMinor, state.currency),
         caption = when {
             nothingOut -> stringResource(R.string.lend_lent_card_all_back)
             state.onlyOpenName != null -> stringResource(R.string.lend_lent_card_from_one, state.onlyOpenName)
@@ -170,9 +175,9 @@ private fun LentNobody(filter: LentFilter) {
 
 /** One Balance Row a person, 8dp apart. */
 @Composable
-private fun LentRows(rows: List<LentRow>, today: LocalDate, onEvent: (LentEvent) -> Unit) {
+private fun LentRows(rows: List<LentRow>, today: LocalDate, currency: String, onEvent: (LentEvent) -> Unit) {
     Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.s8)) {
-        rows.forEach { row -> key(row.personId) { LentPersonBalance(row, today, onEvent) } }
+        rows.forEach { row -> key(row.personId) { LentPersonBalance(row, today, currency, onEvent) } }
     }
 }
 
@@ -181,15 +186,15 @@ private fun LentRows(rows: List<LentRow>, today: LocalDate, onEvent: (LentEvent)
  * readers hear "Rahul, still owes you ₹4,500, 2 loans, ₹2,000 back". Opens the person's page.
  */
 @Composable
-private fun LentPersonBalance(row: LentRow, today: LocalDate, onEvent: (LentEvent) -> Unit) {
+private fun LentPersonBalance(row: LentRow, today: LocalDate, currency: String, onEvent: (LentEvent) -> Unit) {
     val loans = pluralStringResource(R.plurals.lend_lent_loans, row.loanCount, row.loanCount)
     val open = row.outMinor > 0
     val state = when {
         !open -> stringResource(R.string.lend_lent_row_repaid_on, row.repaidOn?.let { shortDate(it, today) }.orEmpty())
-        row.backMinor > 0 -> stringResource(R.string.lend_lent_row_back, formatRupees(row.backMinor))
+        row.backMinor > 0 -> stringResource(R.string.lend_lent_row_back, formatMoney(row.backMinor, currency))
         else -> stringResource(R.string.lend_lent_row_not_repaid)
     }
-    val amount = if (open) "+${formatRupees(row.outMinor)}" else formatRupees(0)
+    val amount = if (open) "+${formatMoney(row.outMinor, currency)}" else formatMoney(0, currency)
     BalanceRow(
         name = row.name,
         detail = stringResource(R.string.lend_lent_row_detail, loans, state),
@@ -200,7 +205,7 @@ private fun LentPersonBalance(row: LentRow, today: LocalDate, onEvent: (LentEven
         onClick = { onEvent(LentEvent.OpenPerson(row.personId)) },
         nameMaxLines = NameLines,
         description = if (open) {
-            stringResource(R.string.lend_lent_read_open, row.name, formatRupees(row.outMinor), loans, state)
+            stringResource(R.string.lend_lent_read_open, row.name, formatMoney(row.outMinor, currency), loans, state)
         } else {
             stringResource(R.string.lend_lent_read_repaid, row.name, loans, state)
         },

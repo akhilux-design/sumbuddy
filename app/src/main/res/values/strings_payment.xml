@@ -45,8 +45,6 @@
     <string name="payment_gone_title">This payment is not here any more</string>
     <string name="payment_gone_body">It may have been removed. Your other expenses are unchanged.</string>
     <string name="payment_go_back">Go back</string>
-    <!-- An amount in a currency other than rupees: "USD 12.50". -->
-    <string name="payment_amount_foreign">%1$s %2$s</string>
 
     <!-- Add to expenses (05) -->
     <string name="payment_add_title">Add to expenses</string>

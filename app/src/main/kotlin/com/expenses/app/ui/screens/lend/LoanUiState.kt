@@ -1,6 +1,7 @@
 package com.expenses.app.ui.screens.lend
 
 import androidx.compose.runtime.Immutable
+import com.expenses.app.data.model.Expense
 import com.expenses.app.lend.LoanStatus
 import com.expenses.app.ui.components.AvatarColor
 import com.expenses.app.ui.screens.payment.PaymentAccount
@@ -38,6 +39,8 @@ sealed interface LoanUiState {
      * @param sheet the sheet open over the page (C 68, C 69, C 71), or null.
      * @param done how many repayments the page has written (Mark as repaid, Add a repayment); each plays the confirm
      * haptic.
+     * @param currency 1.0.0: the loan's currency (an ISO 4217 code): its amounts, its repayments and the typed repayment
+     * are in it (spec-G.md b10).
      */
     @Immutable
     data class Shown(
@@ -59,6 +62,7 @@ sealed interface LoanUiState {
         val asking: LoanQuestion? = null,
         val sheet: LoanSheet? = null,
         val done: Int = 0,
+        val currency: String = Expense.INR,
     ) : LoanUiState {
         /** True while something is still out: the footer offers Mark as repaid, Add a repayment and Remind (C 62). */
         val open: Boolean get() = status != LoanStatus.REPAID

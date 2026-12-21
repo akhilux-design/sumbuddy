@@ -14,6 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.expenses.app.R
+import com.expenses.app.data.model.Expense
 import com.expenses.app.ui.components.ExpenseRow
 import com.expenses.app.ui.components.ExpenseRowKind
 import com.expenses.app.ui.components.SectionLabel
@@ -23,7 +24,7 @@ import com.expenses.app.ui.components.TopBar
 import com.expenses.app.ui.components.core.AppText
 import com.expenses.app.ui.format.categoryName
 import com.expenses.app.ui.format.formatCount
-import com.expenses.app.ui.format.formatRupees
+import com.expenses.app.ui.format.formatMoney
 import com.expenses.app.ui.motion.AnimatedItem
 import com.expenses.app.ui.screens.activity.ActivityItemId
 import com.expenses.app.ui.screens.activity.SectionExtraGap
@@ -78,7 +79,7 @@ fun StatsCategoryScreen(
                 val spent = stringResource(R.string.stats_spent)
                 val expenses = stringResource(R.string.stats_expenses)
                 StatTilePair(
-                    first = { StatTile(label = spent, value = formatRupees(state.totalMinor)) },
+                    first = { StatTile(label = spent, value = formatMoney(state.totalMinor, state.currency)) },
                     second = { StatTile(label = expenses, value = formatCount(state.count)) },
                     modifier = Modifier.padding(top = SectionExtraGap),
                 )
@@ -112,7 +113,8 @@ private fun SharedExpenseRow(row: SharedRow, onOpen: (StatsTarget) -> Unit) {
                 stringResource(row.category.label),
                 if (row.paidByMe) stringResource(R.string.stats_you_paid) else stringResource(R.string.stats_someone_paid, row.payerName),
             ),
-            amount = formatRupees(row.amountMinor),
+            // Groups are in rupees only (spec-G.md decision 7).
+            amount = formatMoney(row.amountMinor, Expense.INR),
             meta = row.groupName,
             icon = row.category.icon,
             kind = ExpenseRowKind.Shared,

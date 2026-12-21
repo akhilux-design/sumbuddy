@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.expenses.app.data.category.Category
 import com.expenses.app.data.category.CustomCategory
+import com.expenses.app.data.model.Expense
 import com.expenses.app.data.model.ExpenseScope
 import com.expenses.app.data.model.ExpenseSource
 import com.expenses.app.data.model.ExpenseStatus
@@ -58,6 +59,7 @@ sealed interface ExpenseAddedUiState {
      * @param month the month it counts in.
      * @param monthTotalMinor what is spent in that month so far, this expense included, in paise.
      * @param custom the person's own category it is in, shown in place of [category]; null for a built-in one.
+     * @param currency 1.0.0: the saved row's currency (spec-G.md R6): the amount and the month's total are in it.
      */
     @Immutable
     data class Shown(
@@ -72,6 +74,7 @@ sealed interface ExpenseAddedUiState {
         val month: YearMonth,
         val monthTotalMinor: Long,
         val custom: CustomCategory? = null,
+        val currency: String = Expense.INR,
     ) : ExpenseAddedUiState
 }
 
@@ -128,6 +131,7 @@ class ExpenseAddedViewModel(
                     month = month,
                     monthTotalMinor = total,
                     custom = row.customCategory,
+                    currency = expense.currency,
                 )
             }
         }

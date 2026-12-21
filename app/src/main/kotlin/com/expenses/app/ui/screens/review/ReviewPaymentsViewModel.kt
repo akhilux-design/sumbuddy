@@ -558,6 +558,7 @@ class ReviewPaymentsViewModel(
                 canUndo = local.decisions.isNotEmpty(),
                 addAll = if (local.sheetOpen) addAllSummary(visible) else null,
                 edit = editing,
+                currency = currency,
             )
             // Nothing decided here stands (none yet, or each was taken back, or handled elsewhere at the same moment)
             // and nothing waits. While a write runs, the stack may still change: wait for it.
@@ -576,6 +577,7 @@ class ReviewPaymentsViewModel(
                     canUndo = local.decisions.isNotEmpty(),
                     notCountedCount = cardBills.size,
                     lentCount = lentCount,
+                    currency = currency,
                 )
             }
         }
@@ -631,6 +633,7 @@ class ReviewPaymentsViewModel(
         note = expense.note?.takeIf { it.isNotBlank() },
         custom = customCategory,
         lendable = loans != null && LendMath.canLend(expense),
+        currency = expense.currency,
     )
 
     /**

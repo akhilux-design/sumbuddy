@@ -36,7 +36,7 @@ import com.expenses.app.ui.components.TagTone
 import com.expenses.app.ui.components.core.AppText
 import com.expenses.app.ui.format.categoryIcon
 import com.expenses.app.ui.format.categoryName
-import com.expenses.app.ui.format.formatRupees
+import com.expenses.app.ui.format.formatMoney
 import com.expenses.app.ui.icons.AppIcon
 import com.expenses.app.ui.motion.AnimatedOverlay
 import com.expenses.app.ui.screens.lend.NotLentDialog
@@ -131,13 +131,13 @@ fun ExpenseDetailScreen(
  */
 @Composable
 private fun PaidBackRow(paidBack: PaidBackInfo, today: LocalDate, onEvent: (ExpenseDetailEvent) -> Unit, canOpenLoan: Boolean, canOpenPerson: Boolean) {
-    val placed = formatRupees(paidBack.placedMinor)
+    val placed = formatMoney(paidBack.placedMinor, paidBack.currency)
     val one = paidBack.loans == 1
     val opens = if (one) canOpenLoan else canOpenPerson
     InfoRow(
         title = stringResource(R.string.lend_detail_paid_back, paidBack.friend),
         subtitle = if (one) {
-            stringResource(R.string.lend_detail_paid_back_one, placed, formatRupees(paidBack.loanMinor), shortDate(paidBack.lentOn, today))
+            stringResource(R.string.lend_detail_paid_back_one, placed, formatMoney(paidBack.loanMinor, paidBack.currency), shortDate(paidBack.lentOn, today))
         } else {
             pluralStringResource(R.plurals.lend_detail_paid_back_several, paidBack.loans, placed, paidBack.loans)
         },
@@ -160,7 +160,7 @@ private fun NotRepaymentQuestion(paidBack: PaidBackInfo, onEvent: (ExpenseDetail
     ChoiceDialog(
         icon = AppIcon.Cash,
         title = stringResource(R.string.lend_detail_not_repayment_title),
-        body = stringResource(R.string.lend_detail_not_repayment_body, formatRupees(paidBack.placedMinor), paidBack.friend),
+        body = stringResource(R.string.lend_detail_not_repayment_body, formatMoney(paidBack.placedMinor, paidBack.currency), paidBack.friend),
         confirmLabel = stringResource(R.string.lend_detail_not_repayment),
         dismissLabel = stringResource(R.string.lend_detail_not_repayment_keep),
         onConfirm = { onEvent(ExpenseDetailEvent.ConfirmNotRepayment) },
@@ -232,10 +232,10 @@ private fun LentView(
 /** "₹2,500 · not repaid", "₹3,000 of ₹5,000 still out" or "₹5,000 · repaid": where the loan stands, in words. */
 @Composable
 private fun loanLine(lent: LentInfo): String {
-    val amount = formatRupees(lent.amountMinor)
+    val amount = formatMoney(lent.amountMinor, lent.currency)
     return when (lent.status) {
         LoanStatus.NOT_REPAID -> stringResource(R.string.lend_detail_not_repaid, amount)
-        LoanStatus.PART_REPAID -> stringResource(R.string.lend_detail_part_repaid, formatRupees(lent.outMinor), amount)
+        LoanStatus.PART_REPAID -> stringResource(R.string.lend_detail_part_repaid, formatMoney(lent.outMinor, lent.currency), amount)
         LoanStatus.REPAID -> stringResource(R.string.lend_detail_repaid, amount)
     }
 }
@@ -255,6 +255,7 @@ private fun NotLentQuestion(lent: LentInfo, details: ExpenseDetails, onEvent: (E
         onConfirm = { onEvent(ExpenseDetailEvent.ConfirmNotLent) },
         onDismiss = { onEvent(ExpenseDetailEvent.DismissNotLent) },
         overlay = overlay,
+        currency = details.currency,
     )
 }
 
@@ -333,7 +334,8 @@ private fun DetailView(
 private fun CardBillRow(bill: PaysCardBill, onOpen: (Long) -> Unit) {
     when (bill) {
         is PaysCardBill.Bill -> {
-            val amount = formatRupees(bill.totalMinor)
+            // Card bills are in rupees only (spec-G.md decision 7).
+            val amount = formatMoney(bill.totalMinor, Expense.INR)
             val due = bill.dueDate?.let { stringResource(R.string.payment_detail_pays_bill_due, amount, dayMonth(it)) }
                 ?: stringResource(R.string.cardbill_home_no_date, amount)
             InfoRow(
@@ -393,7 +395,8 @@ private fun DetailHeader(details: ExpenseDetails, split: ExpenseSplit?) {
  */
 @Composable
 private fun SplitRow(split: ExpenseSplit, onOpenRule: () -> Unit) {
-    val share = formatRupees(split.myShareMinor)
+    // Splits are in rupees only (spec-G.md decision 7).
+    val share = formatMoney(split.myShareMinor, Expense.INR)
     val how = stringResource(
         when (split.method) {
             SplitMethod.EQUAL -> R.string.payment_detail_split_equally
@@ -613,7 +616,7 @@ private fun DeleteQuestion(
             icon = AppIcon.Trash,
             title = stringResource(R.string.payment_detail_confirm_split_title, merchantText(details.merchant), split.groupName),
             body = if (split.myShareMinor > 0) {
-                stringResource(R.string.payment_detail_confirm_split_body, formatRupees(split.myShareMinor), month)
+                stringResource(R.string.payment_detail_confirm_split_body, formatMoney(split.myShareMinor, Expense.INR), month)
             } else {
                 stringResource(R.string.payment_detail_confirm_split_body_no_share)
             },
@@ -724,11 +727,8 @@ private val ExpenseScope.icon: AppIcon
         ExpenseScope.FAMILY -> AppIcon.Users
     }
 
-/** The amount in rupees ("₹450"), or with its currency code for a payment in another currency ("USD 12.50"). */
-@Composable
-private fun amountText(amountMinor: Long, currency: String): String =
-    if (currency == Expense.INR) {
-        formatRupees(amountMinor)
-    } else {
-        stringResource(R.string.payment_amount_foreign, currency, amountFieldText(amountMinor))
-    }
+/**
+ * The amount with its own currency's mark: "₹450", "$12.50", "JP¥4,500" (1.0.0, spec-G.md decision 14: was "USD 12.50",
+ * and a yen amount read as hundredths, "JPY 45").
+ */
+private fun amountText(amountMinor: Long, currency: String): String = formatMoney(amountMinor, currency)

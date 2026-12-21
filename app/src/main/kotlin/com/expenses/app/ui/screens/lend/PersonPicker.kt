@@ -22,7 +22,7 @@ import com.expenses.app.ui.components.OptionCard
 import com.expenses.app.ui.components.PersonChoice
 import com.expenses.app.ui.components.SectionLabel
 import com.expenses.app.ui.components.core.AppText
-import com.expenses.app.ui.format.formatRupees
+import com.expenses.app.ui.format.formatMoney
 import com.expenses.app.ui.icons.AppIcon
 import com.expenses.app.ui.icons.LineIcon
 import com.expenses.app.ui.theme.AppTheme
@@ -142,7 +142,7 @@ internal fun LendErrorLine(text: String, centred: Boolean = false, compact: Bool
 @Composable
 private fun PickerLine.text(): String = when (this) {
     PickerLine.MatchesPayment -> stringResource(R.string.lend_pick_matches)
-    is PickerLine.StillOut -> stringResource(R.string.lend_pick_still_out, formatRupees(outMinor))
+    is PickerLine.StillOut -> stringResource(R.string.lend_pick_still_out, formatMoney(outMinor, currency))
     PickerLine.PaidBack -> stringResource(R.string.lend_pick_paid_back)
     PickerLine.FromGroups -> stringResource(R.string.lend_pick_from_groups)
 }

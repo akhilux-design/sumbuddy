@@ -139,14 +139,18 @@ object StatsMath {
         return daysIn(first, last).coerceAtLeast(1)
     }
 
-    /** [totalMinor] spread over [days] days, rounded half up to whole rupees ("A day ₹676"). */
-    fun perDay(totalMinor: Long, days: Long): Long = perDays(totalMinor, days, 1)
+    /**
+     * [totalMinor] spread over [days] days, rounded half up to whole rupees ("A day ₹676"); 1.0.0 (spec-G.md b2): to
+     * whole units of the currency, which has [minorPerMajor] minor units in one ("A day $26", "A day JP¥1,250").
+     */
+    fun perDay(totalMinor: Long, days: Long, minorPerMajor: Long = PAISE_IN_A_RUPEE): Long = perDays(totalMinor, days, 1, minorPerMajor)
 
     /**
      * The average a bar of [size] stands for, for the dashed line and its legend: [totalMinor] over [days] days times the
-     * days of one bar (1, 7 or 30), rounded half up to whole rupees ("Average ₹4,504 a week").
+     * days of one bar (1, 7 or 30), rounded half up to whole rupees ("Average ₹4,504 a week"), or whole units of a
+     * currency with [minorPerMajor] minor units in one.
      */
-    fun perBucket(totalMinor: Long, days: Long, size: BucketSize): Long = perDays(
+    fun perBucket(totalMinor: Long, days: Long, size: BucketSize, minorPerMajor: Long = PAISE_IN_A_RUPEE): Long = perDays(
         totalMinor,
         days,
         when (size) {
@@ -154,13 +158,14 @@ object StatsMath {
             BucketSize.WEEK -> DAYS_A_WEEK
             BucketSize.MONTH -> DAYS_A_MONTH
         },
+        minorPerMajor,
     )
 
-    private fun perDays(totalMinor: Long, days: Long, daysEach: Long): Long {
+    private fun perDays(totalMinor: Long, days: Long, daysEach: Long, minorPerMajor: Long): Long {
         if (days <= 0 || totalMinor <= 0) return 0
-        val unit = days * PAISE_IN_A_RUPEE
+        val unit = days * minorPerMajor
         val scaled = totalMinor * daysEach
-        return (scaled + unit / 2) / unit * PAISE_IN_A_RUPEE
+        return (scaled + unit / 2) / unit * minorPerMajor
     }
 
     /** The bar chosen when the Time view opens: the tallest, the latest of equals; -1 when every bar is 0. */

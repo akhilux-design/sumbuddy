@@ -1,6 +1,7 @@
 package com.expenses.app.ui.screens.lend
 
 import androidx.compose.runtime.Immutable
+import com.expenses.app.data.model.Expense
 import com.expenses.app.data.model.PaidWith
 import com.expenses.app.lend.CannotLend
 import com.expenses.app.ui.components.AvatarColor
@@ -59,6 +60,7 @@ sealed interface LendPaymentUiState {
  * @param paidWith how it was paid, named when there is no account.
  * @param payee who was paid, or null when the payment names nobody (the "Paid to" line is then left out).
  * @param typed true for a payment typed in by hand: the tag reads "Added by hand".
+ * @param currency 1.0.0: the payment's currency, the loan's (spec-G.md b10).
  */
 @Immutable
 data class LendHeader(
@@ -68,6 +70,7 @@ data class LendHeader(
     val paidWith: PaidWith,
     val payee: String?,
     val typed: Boolean = false,
+    val currency: String = Expense.INR,
 )
 
 /**
@@ -119,8 +122,8 @@ sealed interface PickerLine {
     /** "Matches the name on the payment". */
     data object MatchesPayment : PickerLine
 
-    /** "₹6,500 still to come back" ([outMinor] in paise). */
-    data class StillOut(val outMinor: Long) : PickerLine
+    /** "₹6,500 still to come back" ([outMinor] in minor units of [currency], 1.0.0). */
+    data class StillOut(val outMinor: Long, val currency: String = Expense.INR) : PickerLine
 
     /** "Paid back everything". */
     data object PaidBack : PickerLine

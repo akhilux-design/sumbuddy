@@ -3,6 +3,7 @@ package com.expenses.app.ui.screens.lend
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.expenses.app.data.model.Expense
 import com.expenses.app.data.model.OpenCurrency
 import com.expenses.app.lend.LendRepository
 import com.expenses.app.lend.LentPersonRow
@@ -20,6 +21,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
 /**
@@ -52,10 +54,10 @@ class LentViewModel(
      * the rows show (spec b2), so the card, the tiles and the rows never disagree for a moment.
      */
     val state: StateFlow<LentUiState> = combine(
-        openCurrency.distinctUntilChanged().flatMapLatest { loans.observePeople(LoanDirection.LENT, it.code) },
+        openCurrency.distinctUntilChanged().flatMapLatest { open -> loans.observePeople(LoanDirection.LENT, open.code).map { open.code to it } },
         colors,
         filter,
-    ) { people, avatars, chosen ->
+    ) { (currency, people), avatars, chosen ->
         if (people.isEmpty()) {
             LentUiState.Empty
         } else {
@@ -72,9 +74,17 @@ class LentViewModel(
                 open = if (shownFilter == LentFilter.Repaid) emptyList() else rows.filter { it.outMinor > 0 },
                 repaid = if (shownFilter == LentFilter.Open) emptyList() else rows.filter { it.outMinor == 0L },
                 today = LocalDate.now(clock),
+                currency = currency,
             )
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), LentUiState.Loading)
+
+    /**
+     * The open currency (an ISO 4217 code), for the Tag under the title on every state, the empty one too
+     * (build/keep/v1.0.0/plan-1.0.md 2.7).
+     */
+    val currency: StateFlow<String> = openCurrency.map { it.code }.distinctUntilChanged()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), Expense.INR)
 
     /** Handles the chips; Back, the rows and Add are handled by the caller. */
     fun onEvent(event: LentEvent) {

@@ -16,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import com.expenses.app.R
+import com.expenses.app.data.model.Expense
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.AnimatedContentTransitionScope.SlideDirection
 import androidx.compose.animation.ContentTransform
@@ -36,7 +37,8 @@ import com.expenses.app.ui.components.ExpenseRowKind
 import com.expenses.app.ui.components.MonthCard
 import com.expenses.app.ui.components.SectionLabel
 import com.expenses.app.ui.components.TopBar
-import com.expenses.app.ui.format.formatRupees
+import com.expenses.app.ui.format.currencyTag
+import com.expenses.app.ui.format.formatMoney
 import com.expenses.app.ui.icons.AppIcon
 import com.expenses.app.ui.screens.activity.SectionExtraGap
 import com.expenses.app.ui.screens.activity.activityDays
@@ -75,6 +77,7 @@ fun MonthScreen(
         // none (v0.3.3 00, 04).
         TopBar(
             title = stringResource(R.string.month_title),
+            currencyTag = currencyTag(state.currency),
             onBack = { onEvent(MonthEvent.Back) },
             actionLabel = stringResource(R.string.stats_title).takeIf { state.days.isNotEmpty() },
             actionIcon = R.drawable.ic_chart_line,
@@ -112,7 +115,7 @@ private fun MonthPage(shown: MonthUiState, onEvent: (MonthEvent) -> Unit) {
                     month = monthName(shown.month),
                     hint = monthHintText(shown.hint),
                     label = stringResource(R.string.month_spent),
-                    amount = formatRupees(shown.spentMinor),
+                    amount = formatMoney(shown.spentMinor, shown.currency),
                     count = monthCount(shown.count, nothingListed = shown.days.isEmpty()),
                     canGoPrevious = shown.canGoPrevious,
                     canGoNext = shown.canGoNext,
@@ -145,11 +148,11 @@ private fun MonthPage(shown: MonthUiState, onEvent: (MonthEvent) -> Unit) {
             // Every own category is Other underneath, so its id keeps the keys apart.
             items(shown.categories, key = { "category-${it.category}-${it.custom?.id}" }) { category ->
                 AnimatedItem {
-                    CategoryRow(category)
+                    CategoryRow(category, shown.currency)
                 }
             }
         }
-        if (shown.notCounted.isNotEmpty() || shown.lent != null) notCountedRows(shown.notCounted, shown.lent)
+        if (shown.notCounted.isNotEmpty() || shown.lent != null) notCountedRows(shown.notCounted, shown.lent, shown.currency)
         activityDays(days = shown.days, onItemClick = { onEvent(MonthEvent.ItemClicked(it)) })
     }
 }
@@ -158,7 +161,7 @@ private fun MonthPage(shown: MonthUiState, onEvent: (MonthEvent) -> Unit) {
  * Card bill payments under their own heading, "Not counted" in place of a percent, and a line that says why (v0.3.3
  * 31-month-view-your-own-category-and-card-bill): 12 dp around the heading and the line, as around "By category".
  */
-private fun LazyListScope.notCountedRows(rows: List<MonthCategory>, lent: MonthLent?) {
+private fun LazyListScope.notCountedRows(rows: List<MonthCategory>, lent: MonthLent?, currency: String) {
     item(key = "not-counted") {
         AnimatedItem {
             SectionLabel(
@@ -168,10 +171,10 @@ private fun LazyListScope.notCountedRows(rows: List<MonthCategory>, lent: MonthL
         }
     }
     items(rows, key = { "not-counted-${it.category}" }) { row ->
-        AnimatedItem { NotCountedRow(row) }
+        AnimatedItem { NotCountedRow(row, currency) }
     }
     // Payments marked as lent (design/spec/screens/02-everyday 275): one line after the card bills.
-    if (lent != null) item(key = "not-counted-lent") { AnimatedItem { LentRow(lent) } }
+    if (lent != null) item(key = "not-counted-lent") { AnimatedItem { LentRow(lent, currency) } }
     item(key = "not-counted-note") {
         AnimatedItem {
             AppText(
@@ -190,13 +193,13 @@ private fun LazyListScope.notCountedRows(rows: List<MonthCategory>, lent: MonthL
     }
 }
 
-/** A category that is not spending: "Card bill · 1 payment · ₹24,300 · Not counted". */
+/** A category that is not spending: "Card bill · 1 payment · ₹24,300 · Not counted", in the month's [currency]. */
 @Composable
-private fun NotCountedRow(row: MonthCategory) {
+private fun NotCountedRow(row: MonthCategory, currency: String) {
     ExpenseRow(
         title = stringResource(row.category.label),
         subtitle = pluralStringResource(R.plurals.month_not_counted_count, row.count, row.count),
-        amount = formatRupees(row.totalMinor),
+        amount = formatMoney(row.totalMinor, currency),
         meta = stringResource(R.string.month_not_counted_meta),
         icon = row.category.icon,
         kind = ExpenseRowKind.Personal,
@@ -208,11 +211,11 @@ private fun NotCountedRow(row: MonthCategory) {
  * 275).
  */
 @Composable
-private fun LentRow(lent: MonthLent) {
+private fun LentRow(lent: MonthLent, currency: String) {
     ExpenseRow(
         title = stringResource(R.string.lend_month_lent),
         subtitle = pluralStringResource(R.plurals.month_not_counted_count, lent.count, lent.count),
-        amount = formatRupees(lent.totalMinor),
+        amount = formatMoney(lent.totalMinor, currency),
         meta = stringResource(R.string.month_not_counted_meta),
         icon = AppIcon.Cash,
         kind = ExpenseRowKind.Personal,
@@ -234,14 +237,14 @@ internal fun monthCount(count: Int, nothingListed: Boolean): String =
 
 /**
  * One category: its icon and name, how many expenses, the total and its share of the month. A category of the
- * person's own shows its own name and icon. Also Month view (Family)'s.
+ * person's own shows its own name and icon. Also Month view (Family)'s, in rupees. The total is in [currency], the month's.
  */
 @Composable
-internal fun CategoryRow(category: MonthCategory) {
+internal fun CategoryRow(category: MonthCategory, currency: String = Expense.INR) {
     ExpenseRow(
         title = categoryName(category.category, category.custom),
         subtitle = pluralStringResource(R.plurals.month_category_count, category.count, category.count),
-        amount = formatRupees(category.totalMinor),
+        amount = formatMoney(category.totalMinor, currency),
         meta = stringResource(R.string.month_category_percent, category.percent),
         icon = categoryIcon(category.category, category.custom),
         kind = ExpenseRowKind.Personal,

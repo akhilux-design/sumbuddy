@@ -13,6 +13,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import com.expenses.app.R
+import com.expenses.app.data.model.Expense
 import com.expenses.app.ui.components.AppButton
 import com.expenses.app.ui.components.BalanceRow
 import com.expenses.app.ui.components.BalanceRowDirection
@@ -24,6 +25,7 @@ import com.expenses.app.ui.components.PageFrame
 import com.expenses.app.ui.components.Tag
 import com.expenses.app.ui.components.TagTone
 import com.expenses.app.ui.components.core.AppText
+import com.expenses.app.ui.format.formatMoney
 import com.expenses.app.ui.format.formatRupees
 import com.expenses.app.ui.format.readAs
 import com.expenses.app.ui.format.upiIdLineBreaks
@@ -129,9 +131,18 @@ private fun PaymentMatchContent(state: PaymentMatchUiState.Shown, title: String,
  * @param accountLast4 the account's last digits, or null.
  * @param minutesAgo how long ago it arrived, in whole minutes.
  * @param day for money in older than a day, the day it arrived ("12 Nov"), said in place of "N hours ago"; else null.
+ * @param currency 1.0.0: the money in's currency; rupees for settling up (groups are in rupees only), the money in's own
+ * on the lending screens.
  */
 @Composable
-internal fun MoneyReceivedHeader(amountMinor: Long, accountName: String?, accountLast4: String?, minutesAgo: Long, day: String? = null) {
+internal fun MoneyReceivedHeader(
+    amountMinor: Long,
+    accountName: String?,
+    accountLast4: String?,
+    minutesAgo: Long,
+    day: String? = null,
+    currency: String = Expense.INR,
+) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -142,7 +153,7 @@ internal fun MoneyReceivedHeader(amountMinor: Long, accountName: String?, accoun
     ) {
         Tag(label = stringResource(R.string.settle_match_tag), tone = TagTone.Blue)
         AppText(
-            text = stringResource(R.string.settle_match_amount, formatRupees(amountMinor)),
+            text = stringResource(R.string.settle_match_amount, formatMoney(amountMinor, currency)),
             style = AppTheme.type.amountXL,
             color = AppTheme.colors.statusPositive,
             maxLines = 1,

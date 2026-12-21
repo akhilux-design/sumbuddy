@@ -88,6 +88,7 @@ sealed interface ExpenseDetailUiState {
  * @param outMinor what is still out on it.
  * @param before what the payment was before it was lent, which "Not lent" puts back: waiting, added or ignored.
  * @param repayments how many repayments "Not lent" removes too.
+ * @param currency 1.0.0: the loan's currency, the payment's (spec-G.md b10).
  */
 @Immutable
 data class LentInfo(
@@ -98,6 +99,7 @@ data class LentInfo(
     val outMinor: Long,
     val before: ExpenseStatus,
     val repayments: Int,
+    val currency: String = Expense.INR,
 )
 
 /**
@@ -112,6 +114,7 @@ data class LentInfo(
  * @param loanId the first loan it went to: the one the row opens when [loans] is 1.
  * @param loanMinor that loan's amount.
  * @param lentOn the day that loan was lent.
+ * @param currency 1.0.0: the currency of the money in and its loans (spec-G.md b10).
  */
 @Immutable
 data class PaidBackInfo(
@@ -122,6 +125,7 @@ data class PaidBackInfo(
     val loanId: Long,
     val loanMinor: Long,
     val lentOn: LocalDate,
+    val currency: String = Expense.INR,
 )
 
 /**

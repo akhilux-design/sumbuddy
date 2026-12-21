@@ -164,9 +164,6 @@ sealed interface AddExpenseEvent {
 /** The ways of paying offered on Add expense, in the design's order. */
 internal val ManualPaidWith: List<PaidWith> = listOf(PaidWith.CASH, PaidWith.UPI, PaidWith.CARD)
 
-/** The longest amount text kept: "1000000000.00" and a little room for commas. */
-private const val MAX_AMOUNT_TEXT = 16
-
 /**
  * Add expense: stores an expense the person typed in by hand. It counts at once (status ADDED, source MANUAL). With
  * "Split this" on, nothing is stored here: "Next: choose split" hands the typed expense to Split it
@@ -340,14 +337,6 @@ class AddExpenseViewModel(
             splitThis = savedState[SPLIT_KEY] ?: (groupId != null),
             paidBy = savedState[PAID_BY_KEY],
         )
-    }
-
-    /** Keeps only digits, commas and one decimal point, so a stray character cannot end up in the amount. */
-    private fun cleanAmountText(text: String): String {
-        val kept = text.filter { it.isDigit() || it == '.' || it == ',' }
-        val point = kept.indexOf('.')
-        val onePoint = if (point < 0) kept else kept.substring(0, point + 1) + kept.substring(point + 1).replace(".", "")
-        return onePoint.take(MAX_AMOUNT_TEXT)
     }
 
     private companion object {

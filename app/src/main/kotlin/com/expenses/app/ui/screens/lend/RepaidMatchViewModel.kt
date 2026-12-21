@@ -329,6 +329,7 @@ class RepaidMatchViewModel(
             minutesAgo = minutes,
             olderDay = receivedAt.atZone(clock.zone).toLocalDate().takeIf { minutes >= MINUTES_PER_DAY },
             today = today,
+            currency = row.expense.currency,
         )
     }
 

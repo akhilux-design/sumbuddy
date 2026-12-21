@@ -36,6 +36,8 @@ import com.expenses.app.ui.theme.Space
  * frame has none (Split it, 02-everyday/09 to 11).
  * @param scrollState the body's scroll position, for a screen that brings something back into view (the Group
  * page shows a result banner at the top of the body).
+ * @param currencyTag 1.0.0: the open currency's code under the title while it is not rupees
+ * (build/keep/v1.0.0/plan-1.0.md 2.7), else null; see [TopBar].
  * @param body the content of the scrolling body, top to bottom.
  */
 @Composable
@@ -48,6 +50,7 @@ fun PageFrame(
     footer: (@Composable ColumnScope.() -> Unit)? = null,
     bodyTopPadding: Dp = Space.s8,
     scrollState: ScrollState = rememberScrollState(),
+    currencyTag: String? = null,
     body: @Composable ColumnScope.() -> Unit,
 ) {
     Column(
@@ -57,7 +60,7 @@ fun PageFrame(
             .safeDrawingPadding(),
     ) {
         if (title != null) {
-            TopBar(title = title, onBack = onBack, actionLabel = actionLabel, onAction = onAction)
+            TopBar(title = title, onBack = onBack, actionLabel = actionLabel, onAction = onAction, currencyTag = currencyTag)
         }
         Column(
             modifier = Modifier

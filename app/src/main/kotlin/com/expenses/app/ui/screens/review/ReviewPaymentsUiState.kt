@@ -5,6 +5,7 @@ import com.expenses.app.data.category.Category
 import com.expenses.app.data.category.CategoryChoice
 import com.expenses.app.data.category.CustomCategory
 import com.expenses.app.data.model.CategoryTotal
+import com.expenses.app.data.model.Expense
 import com.expenses.app.data.model.ExpenseScope
 import com.expenses.app.data.model.PaidWith
 import com.expenses.app.ui.screens.payment.PaymentAccount
@@ -26,6 +27,8 @@ sealed interface ReviewPaymentsUiState {
      * @param canUndo true when there is a decision to take back.
      * @param addAll what the Add all sheet shows while it is open, or null when it is closed.
      * @param edit what the Edit payment sheet shows while it is open (v0.3.3 design 09), or null when it is closed.
+     * @param currency 1.0.0: the open currency (an ISO 4217 code); another than rupees shows its Tag under the title
+     * (build/keep/v1.0.0/plan-1.0.md 2.7) and the Add all total is in it. Each card keeps its own ([ReviewCard.currency]).
      */
     @Immutable
     data class Reviewing(
@@ -36,6 +39,7 @@ sealed interface ReviewPaymentsUiState {
         val canUndo: Boolean,
         val addAll: AddAllSummary?,
         val edit: ReviewEdit? = null,
+        val currency: String = Expense.INR,
     ) : ReviewPaymentsUiState
 
     /**
@@ -54,6 +58,7 @@ sealed interface ReviewPaymentsUiState {
      * the screen says so in words.
      * @param lentCount payments marked as lent to a friend in this run (design/spec/screens/02-everyday 252): "Lent 1"
      * / "Not counted. Listed under Lent."
+     * @param currency 1.0.0: the open currency [addedMinor] and [monthTotalMinor] are in.
      */
     @Immutable
     data class Sorted(
@@ -66,6 +71,7 @@ sealed interface ReviewPaymentsUiState {
         val canUndo: Boolean = true,
         val notCountedCount: Int = 0,
         val lentCount: Int = 0,
+        val currency: String = Expense.INR,
     ) : ReviewPaymentsUiState {
         /** Every payment decided in this review. */
         val sortedCount: Int get() = addedCount + ignoredCount + lentCount
@@ -94,6 +100,8 @@ sealed interface ReviewPaymentsUiState {
  * @param custom the person's own category, shown in place of [category] (Other); null for a built-in one.
  * @param lendable true when the payment can be lent ([com.expenses.app.lend.LendMath.canLend]): the footer has "Lent"
  * (design/spec/screens/02-everyday 34). False for a card bill payment, whose footer stays Ignore and Add.
+ * @param currency 1.0.0: the payment's own currency (an ISO 4217 code), whose mark the card writes: "$12.99", never
+ * "₹12.99" (spec-G.md decision 14).
  */
 @Immutable
 data class ReviewCard(
@@ -108,6 +116,7 @@ data class ReviewCard(
     val note: String? = null,
     val custom: CustomCategory? = null,
     val lendable: Boolean = true,
+    val currency: String = Expense.INR,
 )
 
 /**

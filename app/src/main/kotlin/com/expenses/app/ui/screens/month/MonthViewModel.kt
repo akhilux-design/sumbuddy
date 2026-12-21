@@ -120,6 +120,7 @@ class MonthViewModel(
                 canGoPrevious = month > first,
                 canGoNext = month < now,
                 hint = MonthHint.of(month, now),
+                currency = currency.code,
             )
         }
     }

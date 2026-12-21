@@ -3,6 +3,7 @@ package com.expenses.app.ui.screens.lend
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.expenses.app.data.model.Expense
 import com.expenses.app.lend.LendRepository
 import com.expenses.app.lend.lendAvatarColors
 import com.expenses.app.ui.components.AvatarColor
@@ -40,6 +41,7 @@ sealed interface LoanAddedUiState {
      * @param amountMinor the loan, in paise.
      * @param month the month the payment is left out of.
      * @param stillOutMinor everything the friend still owes now, this loan included.
+     * @param currency 1.0.0: the loan's currency; [stillOutMinor] counts the friend's loans in it only (spec-G.md b10).
      */
     @Immutable
     data class Shown(
@@ -49,6 +51,7 @@ sealed interface LoanAddedUiState {
         val amountMinor: Long,
         val month: YearMonth,
         val stillOutMinor: Long,
+        val currency: String = Expense.INR,
     ) : LoanAddedUiState
 }
 
@@ -102,6 +105,7 @@ class LoanAddedViewModel(
                     amountMinor = detail.loan.amountMinor,
                     month = YearMonth.from(detail.loan.lentOn),
                     stillOutMinor = person?.outMinor ?: detail.view.outMinor,
+                    currency = detail.loan.currency,
                 )
             }
         }

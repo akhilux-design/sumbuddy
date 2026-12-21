@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Part G, multiple currencies (1.0.0, build/keep/v1.0.0/spec-G.md). Every name starts with currency_ (BuildRulesTest). -->
+<resources>
+    <!-- What a screen reader says for a title with the currency Tag: "Activity, US dollars". %1$s the title, %2$s the
+         currency's name for many (CurrencyInfo.namePlural). -->
+    <string name="currency_title_with_tag">%1$s, %2$s</string>
+</resources>

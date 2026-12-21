@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.expenses.app.data.category.Category
 import com.expenses.app.data.category.CustomCategory
+import com.expenses.app.data.model.Expense
 import com.expenses.app.groups.data.FamilyRow
 import com.expenses.app.ui.format.shortName
 import com.expenses.app.ui.screens.activity.ActivityDate
@@ -43,6 +44,7 @@ import kotlinx.coroutines.launch
  * @param totalMinor what they add up to (the person's share for Me, full amounts otherwise).
  * @param count how many expenses.
  * @param days the expenses by day.
+ * @param currency 1.0.0: the currency [totalMinor] is in: the open one for Me, rupees for Family and groups.
  */
 @Immutable
 data class StatsCategoryUiState(
@@ -55,6 +57,7 @@ data class StatsCategoryUiState(
     val totalMinor: Long,
     val count: Int,
     val days: StatsCategoryDays,
+    val currency: String = Expense.INR,
 )
 
 /** The expenses of [StatsCategoryUiState] by day: the person's own rows as Activity draws them, or shared rows. */
@@ -162,8 +165,8 @@ class StatsCategoryViewModel(
     val state: StateFlow<StatsCategoryUiState?> = combine(today.distinctUntilChanged(), custom) { day, own -> day to own }
         .flatMapLatest { (day, own) ->
             val last = minOf(to, day)
-            fun shown(name: String?, total: Long, count: Int, days: StatsCategoryDays) =
-                StatsCategoryUiState(category, own, scope, name, from, last, total, count, days)
+            fun shown(name: String?, total: Long, count: Int, days: StatsCategoryDays, currency: String = Expense.INR) =
+                StatsCategoryUiState(category, own, scope, name, from, last, total, count, days, currency)
             when (scope) {
                 StatsScope.Me -> combine(sources.personal(from, to), sources.splitLabels, sources.openCurrency) { rows, labels, open ->
                     val mine = rows.filter {
@@ -177,6 +180,7 @@ class StatsCategoryViewModel(
                         days = StatsCategoryDays.Personal(
                             groupByDay(mine.map { it.toActivityItem(labels) to it.expense.occurredAt }, clock.zone, day),
                         ),
+                        currency = open.code,
                     )
                 }
                 StatsScope.Family -> sources.familyRange(from, to).map { data ->

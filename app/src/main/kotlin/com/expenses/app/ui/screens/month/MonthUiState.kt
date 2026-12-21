@@ -1,6 +1,7 @@
 package com.expenses.app.ui.screens.month
 
 import androidx.compose.runtime.Immutable
+import com.expenses.app.data.model.Expense
 import com.expenses.app.data.category.Category
 import com.expenses.app.data.category.CustomCategory
 import com.expenses.app.ui.screens.activity.ActivityDay
@@ -23,6 +24,8 @@ import java.time.YearMonth
  * counted in spending" with no percent (v0.3.3 31). Empty when there are none.
  * @param lent the month's payments marked as lent, as one line "Lent · 2 payments · ₹7,500 · Not counted" under "Not
  * counted in spending" (design/spec/screens/02-everyday 275); null when there are none.
+ * @param currency 1.0.0: the open currency the month is counted in (an ISO 4217 code); another than rupees shows its
+ * Tag under the title (build/keep/v1.0.0/plan-1.0.md 2.7). Each row of [days] keeps its own.
  */
 @Immutable
 data class MonthUiState(
@@ -35,6 +38,7 @@ data class MonthUiState(
     val hint: MonthHint,
     val notCounted: List<MonthCategory> = emptyList(),
     val lent: MonthLent? = null,
+    val currency: String = Expense.INR,
 ) {
     /**
      * How many expenses make up [spentMinor] (the month card's "42 expenses"): those of [categories], so card bill

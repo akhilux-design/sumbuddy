@@ -57,14 +57,14 @@ class LendMatcher(
         if (at.isBefore(clock.instant().minus(SettlementMatcher.CREDIT_WINDOW))) return
         val notice = when (val suggestion = loans.suggestionFor(credit.id)) {
             RepaidSuggestion.None -> return
-            is RepaidSuggestion.Several -> RepaidNotice.Several(stored.expense.amountMinor)
+            is RepaidSuggestion.Several -> RepaidNotice.Several(stored.expense.amountMinor, credit.currency)
             is RepaidSuggestion.One -> {
                 // The lent figure only, in the money in's currency (1.0.0, spec-E.md R6): never what is borrowed from them.
                 val friend = loans.observePeople(LoanDirection.LENT, credit.currency).first()
                     .firstOrNull { it.person.id == suggestion.personId } ?: return
                 when (suggestion.reason) {
-                    MatchReason.SAME_NAME -> RepaidNotice.SameName(stored.expense.amountMinor, friend.shortName, friend.outMinor)
-                    MatchReason.SAME_AMOUNT -> RepaidNotice.SameAmount(stored.expense.amountMinor, friend.shortName)
+                    MatchReason.SAME_NAME -> RepaidNotice.SameName(stored.expense.amountMinor, friend.shortName, friend.outMinor, credit.currency)
+                    MatchReason.SAME_AMOUNT -> RepaidNotice.SameAmount(stored.expense.amountMinor, friend.shortName, credit.currency)
                 }
             }
         }

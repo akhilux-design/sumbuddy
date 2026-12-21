@@ -17,6 +17,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import com.expenses.app.R
+import com.expenses.app.data.model.Expense
 import com.expenses.app.lend.MatchReason
 import com.expenses.app.ui.components.AppButton
 import com.expenses.app.ui.components.BalanceRow
@@ -30,7 +31,7 @@ import com.expenses.app.ui.components.OptionCard
 import com.expenses.app.ui.components.PageFrame
 import com.expenses.app.ui.components.SectionLabel
 import com.expenses.app.ui.components.core.AppText
-import com.expenses.app.ui.format.formatRupees
+import com.expenses.app.ui.format.formatMoney
 import com.expenses.app.ui.icons.AppIcon
 import com.expenses.app.ui.screens.payment.shortDate
 import com.expenses.app.ui.screens.settle.MoneyReceivedHeader
@@ -87,7 +88,7 @@ private fun RepaidPage(state: RepaidMatchUiState.Shown, title: String, onEvent: 
         title = title,
         onBack = back,
         modifier = modifier,
-        footer = { RepaidFooter(step, state.saving, state.header.today, onEvent) },
+        footer = { RepaidFooter(step, state.saving, state.header.today, state.header.currency, onEvent) },
     ) {
         val header = state.header
         MoneyReceivedHeader(
@@ -96,11 +97,12 @@ private fun RepaidPage(state: RepaidMatchUiState.Shown, title: String, onEvent: 
             accountLast4 = header.accountLast4,
             minutesAgo = header.minutesAgo,
             day = header.olderDay?.let { shortDate(it, header.today) },
+            currency = header.currency,
         )
         when (step) {
-            is RepaidStep.Question -> QuestionBody(step, header.today, onEvent)
+            is RepaidStep.Question -> QuestionBody(step, header.today, header.currency, onEvent)
             is RepaidStep.LoanOrGroup -> LoanOrGroupBody(step, header.amountMinor, onEvent)
-            is RepaidStep.Choose -> ChooseBody(step, header.today, onEvent)
+            is RepaidStep.Choose -> ChooseBody(step, header.today, header.currency, onEvent)
         }
     }
 }
@@ -119,14 +121,14 @@ private fun StepHeading(text: String) {
 
 /** B 31 to B 34: the loan suggested, "Another loan or person" and why it was suggested. */
 @Composable
-private fun QuestionBody(step: RepaidStep.Question, today: LocalDate, onEvent: (RepaidMatchEvent) -> Unit) {
+private fun QuestionBody(step: RepaidStep.Question, today: LocalDate, currency: String, onEvent: (RepaidMatchEvent) -> Unit) {
     val loan = step.loan
     StepHeading(stringResource(R.string.lend_repaid_question, loan.friend))
     SectionLabel(text = stringResource(R.string.lend_repaid_money_you_lent))
     BalanceRow(
         name = loan.friend,
-        detail = stringResource(R.string.lend_repaid_lent_on, formatRupees(loan.amountMinor), shortDate(loan.lentOn, today)),
-        amount = stringResource(R.string.settle_match_amount, formatRupees(loan.outMinor)),
+        detail = stringResource(R.string.lend_repaid_lent_on, formatMoney(loan.amountMinor, currency), shortDate(loan.lentOn, today)),
+        amount = stringResource(R.string.settle_match_amount, formatMoney(loan.outMinor, currency)),
         initial = loan.initial,
         direction = BalanceRowDirection.OwesYou,
         avatarColor = loan.avatarColor,
@@ -155,8 +157,10 @@ private fun QuestionBody(step: RepaidStep.Question, today: LocalDate, onEvent: (
 /** B 35: "Paying back a loan" or "Settling up in Flat 302", and why the app asks. */
 @Composable
 private fun LoanOrGroupBody(step: RepaidStep.LoanOrGroup, amountMinor: Long, onEvent: (RepaidMatchEvent) -> Unit) {
-    val amount = formatRupees(amountMinor)
-    val groupOwed = formatRupees(step.groupOwedMinor)
+    // Only money in rupees can settle a group (groups are in rupees only, spec-G.md decision 7): every amount here is in
+    // rupees.
+    val amount = formatMoney(amountMinor, Expense.INR)
+    val groupOwed = formatMoney(step.groupOwedMinor, Expense.INR)
     StepHeading(
         step.sameFriend?.let { stringResource(R.string.lend_repaid_which, amount, it) }
             ?: stringResource(R.string.lend_repaid_which_no_name, amount),
@@ -167,7 +171,7 @@ private fun LoanOrGroupBody(step: RepaidStep.LoanOrGroup, amountMinor: Long, onE
             .selectableGroup(),
         verticalArrangement = Arrangement.spacedBy(Space.s12),
     ) {
-        val loanOwed = formatRupees(step.loanOwedMinor)
+        val loanOwed = formatMoney(step.loanOwedMinor, Expense.INR)
         OptionCard(
             title = stringResource(R.string.lend_repaid_paying_loan),
             subtitle = step.loanFriend?.let { stringResource(R.string.lend_repaid_paying_loan_body, it, loanOwed) }
@@ -208,7 +212,7 @@ private fun LoanOrGroupBody(step: RepaidStep.LoanOrGroup, amountMinor: Long, onE
 
 /** B 36: one card per open loan. */
 @Composable
-private fun ChooseBody(step: RepaidStep.Choose, today: LocalDate, onEvent: (RepaidMatchEvent) -> Unit) {
+private fun ChooseBody(step: RepaidStep.Choose, today: LocalDate, currency: String, onEvent: (RepaidMatchEvent) -> Unit) {
     StepHeading(stringResource(R.string.lend_repaid_who))
     Column(
         modifier = Modifier
@@ -218,9 +222,9 @@ private fun ChooseBody(step: RepaidStep.Choose, today: LocalDate, onEvent: (Repa
     ) {
         step.loans.forEach { loan ->
             val day = shortDate(loan.lentOn, today)
-            val out = formatRupees(loan.outMinor)
+            val out = formatMoney(loan.outMinor, currency)
             OptionCard(
-                title = stringResource(R.string.lend_repaid_option_title, loan.friend, formatRupees(loan.amountMinor)),
+                title = stringResource(R.string.lend_repaid_option_title, loan.friend, formatMoney(loan.amountMinor, currency)),
                 subtitle = loan.note?.let { stringResource(R.string.lend_repaid_option_note, day, it, out) }
                     ?: stringResource(R.string.lend_repaid_option, day, out),
                 icon = AppIcon.Cash,
@@ -234,10 +238,16 @@ private fun ChooseBody(step: RepaidStep.Choose, today: LocalDate, onEvent: (Repa
 
 /** The buttons of each step, and above them what the loan becomes (B 31 to B 34) or "Choose a loan." (B 38). */
 @Composable
-private fun ColumnScope.RepaidFooter(step: RepaidStep, saving: Boolean, today: LocalDate, onEvent: (RepaidMatchEvent) -> Unit) {
+private fun ColumnScope.RepaidFooter(
+    step: RepaidStep,
+    saving: Boolean,
+    today: LocalDate,
+    currency: String,
+    onEvent: (RepaidMatchEvent) -> Unit,
+) {
     val (label, event) = when (step) {
         is RepaidStep.Question -> {
-            OutcomeBlock(step.outcome, today)
+            OutcomeBlock(step.outcome, today, currency)
             stringResource(R.string.lend_repaid_yes) to RepaidMatchEvent.Yes
         }
         is RepaidStep.LoanOrGroup -> stringResource(R.string.lend_repaid_continue) to RepaidMatchEvent.Continue
@@ -257,7 +267,7 @@ private fun ColumnScope.RepaidFooter(step: RepaidStep, saving: Boolean, today: L
 
 /** The Loan Status pill of what the loan becomes and the line under it, centred, 8dp apart (B 31 to B 34). */
 @Composable
-private fun OutcomeBlock(outcome: RepaidOutcome, today: LocalDate) {
+private fun OutcomeBlock(outcome: RepaidOutcome, today: LocalDate, currency: String) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -267,7 +277,7 @@ private fun OutcomeBlock(outcome: RepaidOutcome, today: LocalDate) {
     ) {
         LoanStatusPill(status = outcome.status)
         AppText(
-            text = outcomeText(outcome, today),
+            text = outcomeText(outcome, today, currency),
             style = AppTheme.type.bodyM,
             color = AppTheme.colors.textSecondary,
             textAlign = TextAlign.Center,
@@ -278,23 +288,23 @@ private fun OutcomeBlock(outcome: RepaidOutcome, today: LocalDate) {
 
 /** The line of what marking does: B 31 to B 34. */
 @Composable
-private fun outcomeText(outcome: RepaidOutcome, today: LocalDate): String = when (outcome) {
-    is RepaidOutcome.StillOut -> stringResource(R.string.lend_repaid_still_out, formatRupees(outcome.outAfterMinor))
+private fun outcomeText(outcome: RepaidOutcome, today: LocalDate, currency: String): String = when (outcome) {
+    is RepaidOutcome.StillOut -> stringResource(R.string.lend_repaid_still_out, formatMoney(outcome.outAfterMinor, currency))
     RepaidOutcome.InFull -> stringResource(R.string.lend_repaid_in_full)
-    is RepaidOutcome.Spread -> spreadText(outcome.parts, today)
+    is RepaidOutcome.Spread -> spreadText(outcome.parts, today, currency)
     is RepaidOutcome.LeftOver -> stringResource(
         R.string.lend_repaid_left_over,
         outcome.friend,
-        formatRupees(outcome.owedMinor),
-        formatRupees(outcome.leftoverMinor),
+        formatMoney(outcome.owedMinor, currency),
+        formatMoney(outcome.leftoverMinor, currency),
     )
 }
 
 /** "₹5,000 repays the loan of 12 Nov. ₹1,000 goes to the loan of 14 Nov.": the first loan, then each next one. */
 @Composable
-internal fun spreadText(parts: List<PartFace>, today: LocalDate): String = parts.mapIndexed { index, part ->
+internal fun spreadText(parts: List<PartFace>, today: LocalDate, currency: String = Expense.INR): String = parts.mapIndexed { index, part ->
     val day = shortDate(part.lentOn, today)
-    val amount = formatRupees(part.amountMinor)
+    val amount = formatMoney(part.amountMinor, currency)
     if (index == 0) {
         stringResource(R.string.lend_repaid_repays_loan_of, amount, day)
     } else {

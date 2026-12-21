@@ -41,4 +41,40 @@ class BuildRulesTest {
             .map { it.path.replace(File.separatorChar, '/') }
         assertEquals(listOf("src/main/res/values/strings.xml"), found)
     }
+
+    /**
+     * 1.0.0 part G (build/keep/v1.0.0/spec-G.md (e)): an amount is written with `formatMoney` and its currency;
+     * `formatRupees` stays only where money is in rupees by nature: groups, splits, settling up, Family, card bills,
+     * Import from Splitwise, Needs review, Welcome, and Money.kt itself. `sms/PaymentNotifications.kt` waits for part G's
+     * step 2 (S6).
+     */
+    @Test fun formatRupeesOnlyWhereMoneyIsRupees() {
+        val rupeeOnly = listOf(
+            "com/expenses/app/groups/", "com/expenses/app/cardbill/",
+            "com/expenses/app/ui/screens/groups/", "com/expenses/app/ui/screens/grouppage/", "com/expenses/app/ui/screens/join/",
+            "com/expenses/app/ui/screens/split/", "com/expenses/app/ui/screens/settle/", "com/expenses/app/ui/screens/family/",
+            "com/expenses/app/ui/screens/cardbill/", "com/expenses/app/ui/screens/splitwise/",
+            "com/expenses/app/ui/screens/payment/NeedsReviewScreen.kt", "com/expenses/app/ui/screens/onboarding/WelcomeScreen.kt",
+            "com/expenses/app/ui/format/Money.kt", "com/expenses/app/sms/PaymentNotifications.kt",
+        )
+        val used = Regex("""\bformatRupees\(""")
+        val wrong = kotlinSources().filter { (path, code) -> used.containsMatchIn(code) && rupeeOnly.none { it in path } }.map { it.first }
+        assertEquals(emptyList<String>(), wrong)
+    }
+
+    /** The rupee sign is written in code only where marks are made (Money.kt, CurrencyInfo.kt); text has it in resources. */
+    @Test fun theRupeeSignIsWrittenOnlyWhereMarksAreMade() {
+        val allowed = setOf("com/expenses/app/ui/format/Money.kt", "com/expenses/app/ui/format/CurrencyInfo.kt")
+        val wrong = kotlinSources().filter { (path, code) -> '\u20B9' in code && allowed.none { path.endsWith(it) } }.map { it.first }
+        assertEquals(emptyList<String>(), wrong)
+    }
+
+    /** The app's Kotlin sources, by path, each without its comments (KDoc examples may write "₹450"). */
+    private fun kotlinSources(): List<Pair<String, String>> {
+        val root = File("src/main/kotlin")
+        val files = root.walkTopDown().filter { it.isFile && it.extension == "kt" }.toList()
+        assertTrue("no sources found from ${File(".").absolutePath}", files.size > 100)
+        val comments = Regex("""/\*[\s\S]*?\*/|//[^\n]*""")
+        return files.map { it.relativeTo(root).path.replace(File.separatorChar, '/') to it.readText().replace(comments, "") }
+    }
 }

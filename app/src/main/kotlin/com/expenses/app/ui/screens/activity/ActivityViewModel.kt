@@ -95,7 +95,7 @@ class ActivityViewModel(
         .distinctUntilChanged()
         .flatMapLatest { (month, currency) ->
             combine(expenses.observeMonthTotal(month, currency), expenses.observeMonth(month, currency)) { spent, added ->
-                MonthNumbers(month, spent, added.sumOf { it.expense.splitShare(currency.code) })
+                MonthNumbers(month, spent, added.sumOf { it.expense.splitShare(currency.code) }, currency.code)
             }
         }
 
@@ -121,7 +121,7 @@ class ActivityViewModel(
 
     /** The tab without the Search field's text: worked out on [compute], as a search reads many payments at each key. */
     private val shown: Flow<Shown> = combine(header, lists, choices) { (instant, numbers), read, (selected, typed) ->
-        val query = typed?.let(ActivitySearchQuery::parse)
+        val query = typed?.let { ActivitySearchQuery.parse(it, read.currency) }
         val (content, found) = content(read, selected, instant.atZone(clock.zone).toLocalDate(), query)
         Shown(numbers, content, found)
     }.flowOn(compute)
@@ -138,6 +138,7 @@ class ActivityViewModel(
             fromSplitsPaise = tab.numbers.fromSplitsPaise,
             content = tab.content,
             search = typed?.let { ActivitySearch(query = it, found = tab.found.takeIf { _ -> it.isNotBlank() }) },
+            currency = tab.numbers.currency,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), null)
 
@@ -210,6 +211,7 @@ class ActivityViewModel(
         return query.matches(
             texts = listOf(expense.payee, expense.note, category, loan?.name, loan?.note, paidBack?.name),
             amountsPaise = listOf(expense.amountMinor, expense.myShareMinor, splitTotal),
+            currency = expense.currency,
         )
     }
 
@@ -249,8 +251,8 @@ class ActivityViewModel(
     /** The tab worked out from the database, the filter and the search: all but the Search field's text. */
     private data class Shown(val numbers: MonthNumbers, val content: ActivityContent, val found: ActivityFound?)
 
-    /** The month, what it counts as spent and the part of that from split payments, in paise. */
-    private data class MonthNumbers(val month: YearMonth, val spentPaise: Long, val fromSplitsPaise: Long)
+    /** The month, what it counts as spent and the part of that from split payments, in minor units of [currency]. */
+    private data class MonthNumbers(val month: YearMonth, val spentPaise: Long, val fromSplitsPaise: Long, val currency: String)
 
     /** Everything the list is made from. */
     private data class Lists(

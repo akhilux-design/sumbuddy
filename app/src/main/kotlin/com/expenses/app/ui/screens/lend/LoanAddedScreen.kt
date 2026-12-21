@@ -18,7 +18,7 @@ import com.expenses.app.ui.components.InfoRow
 import com.expenses.app.ui.components.StickerTile
 import com.expenses.app.ui.components.StickerTone
 import com.expenses.app.ui.components.core.AppText
-import com.expenses.app.ui.format.formatRupees
+import com.expenses.app.ui.format.formatMoney
 import com.expenses.app.ui.icons.AppIcon
 import com.expenses.app.ui.motion.keptWhileLeaving
 import com.expenses.app.ui.screens.payment.PaymentGone
@@ -85,7 +85,7 @@ private fun LoanAddedContent(state: LoanAddedUiState.Shown, onEvent: (LoanAddedE
                 .semantics { heading() },
         )
         AppText(
-            text = stringResource(R.string.lend_added_body, formatRupees(state.amountMinor), monthName(state.month)),
+            text = stringResource(R.string.lend_added_body, formatMoney(state.amountMinor, state.currency), monthName(state.month)),
             style = AppTheme.type.bodyL,
             modifier = Modifier.fillMaxWidth(),
             color = AppTheme.colors.textSecondary,
@@ -93,7 +93,7 @@ private fun LoanAddedContent(state: LoanAddedUiState.Shown, onEvent: (LoanAddedE
         BalanceRow(
             name = state.name,
             detail = stringResource(R.string.lend_added_still_out),
-            amount = "+" + formatRupees(state.stillOutMinor),
+            amount = "+" + formatMoney(state.stillOutMinor, state.currency),
             initial = state.initial,
             direction = BalanceRowDirection.OwesYou,
             avatarColor = state.avatarColor,

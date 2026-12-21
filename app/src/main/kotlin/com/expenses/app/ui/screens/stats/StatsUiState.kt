@@ -3,6 +3,7 @@ package com.expenses.app.ui.screens.stats
 import androidx.compose.runtime.Immutable
 import com.expenses.app.data.category.Category
 import com.expenses.app.data.category.CustomCategory
+import com.expenses.app.data.model.Expense
 import com.expenses.app.ui.components.AvatarColor
 import com.expenses.app.ui.screens.month.MonthCategory
 import com.expenses.app.ui.screens.onboarding.AccountItem
@@ -174,6 +175,8 @@ sealed interface StatsSheet {
  * @param earliest the first day Choose dates offers (the first expense of the scope, or the tracking start), or null
  * for no limit.
  * @param exportMessage the bar above "Export as CSV" after Share or Save to Downloads (v0.3.3 89, 90), or null.
+ * @param currency 1.0.0: the open currency (an ISO 4217 code); another than rupees shows its Tag under the title
+ * (build/keep/v1.0.0/plan-1.0.md 2.7). The figures are in [StatsContent.currency].
  */
 @Immutable
 data class StatsUiState(
@@ -187,6 +190,7 @@ data class StatsUiState(
     val sheet: StatsSheet? = null,
     val earliest: LocalDate? = null,
     val exportMessage: StatsExportMessage? = null,
+    val currency: String = Expense.INR,
 ) {
     /** True when the top bar shows the picker: there is more than Me to choose. */
     val showsPicker: Boolean get() = choices.size > 1
@@ -207,6 +211,8 @@ data class StatsUiState(
  * @param people the People view.
  * @param time the Time view.
  * @param rows the [count] expenses as Export as CSV writes them, oldest first.
+ * @param currency 1.0.0: the currency the figures are in: the open one for Me, rupees for Family and groups (rupees
+ * only, spec-G.md decision 7).
  */
 @Immutable
 data class StatsContent(
@@ -218,6 +224,7 @@ data class StatsContent(
     val people: StatsPeople,
     val time: StatsTime,
     val rows: List<StatsExportRow> = emptyList(),
+    val currency: String = Expense.INR,
 ) {
     /** True when nothing was spent in the range: "Nothing in these dates" (v0.3.3 51). */
     val isEmpty: Boolean get() = count == 0
