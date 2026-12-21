@@ -8,6 +8,37 @@ data class SmsMessage(
     val receivedAtMillis: Long,
 )
 
+/** The kind of a listed app whose notifications are read (1.0.0, build/keep/v1.0.0/spec.md b1 and b3). */
+enum class AppKind {
+    /** Gmail, Outlook: read only when the email names a bank ([Banks.fromText]). */
+    EMAIL,
+
+    /** Google Pay, PhonePe, Paytm, BHIM, Amazon Pay, CRED: never a bank by itself. */
+    PAYMENT_APP,
+
+    /** A bank's own app: its bank is [AppNotification.bankHint]. */
+    BANK_APP,
+}
+
+/**
+ * One notification of a listed app, as read in memory by the app's listener. Nothing here is stored, logged or sent
+ * off the device; only what [NotificationParser.parse] gives is kept.
+ */
+data class AppNotification(
+    val kind: AppKind,
+    /** The bank of a bank app, one of [Banks]'s names ("ICICI Bank"); null for email and payment apps. */
+    val bankHint: String?,
+    /** The notification's title: the sender's name for an email, often the payment itself for a payment app. */
+    val title: String,
+    /** The big text, else the text, then the text lines joined with new lines. Blank lines separate paragraphs. */
+    val text: String,
+    /** When the app posted it, epoch millis. */
+    val postedAtMillis: Long,
+) {
+    /** Leaves the title and text out, so a stray log line or crash report cannot carry them. */
+    override fun toString(): String = "AppNotification(kind=$kind, bankHint=$bankHint, postedAtMillis=$postedAtMillis)"
+}
+
 enum class Direction { DEBIT, CREDIT }
 
 enum class Channel { UPI, CARD, NET_BANKING, IMPS, NEFT, RTGS, ATM, WALLET, AUTOPAY, CHEQUE, UNKNOWN }
@@ -72,7 +103,10 @@ data class ParsedPayment(
     val referenceId: String?,
     /** Balance after the payment, in paise, when the message states it. */
     val balanceMinor: Long?,
-    /** Time of the payment if the message states a date; otherwise null and the app uses the SMS time. */
+    /**
+     * Time of the payment if an SMS states a date; otherwise null and the app uses the SMS time. Always set for a
+     * notification ([NotificationParser]): the printed date and time, or the post time.
+     */
     val occurredAtMillis: Long?,
     val confidence: Confidence,
     /**

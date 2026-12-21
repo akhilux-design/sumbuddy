@@ -1,7 +1,8 @@
 # SMS parser
 
-Pure Kotlin. Turns one bank or UPI SMS into a `ParseResult` (see `Model.kt`). No Android classes, no I/O,
-no network, and it never logs message text.
+Pure Kotlin. Turns one bank or UPI SMS into a `ParseResult` (see `Model.kt`), and since 1.0.0 one notification of a
+listed app too (`NotificationParser`, below). No Android classes, no I/O, no network, and it never logs message or
+notification text.
 
 ## Rules (the contract)
 
@@ -35,6 +36,19 @@ optional two-letter operator prefix and hyphen (`VM-HDFCBK`) and an optional suf
   When a message has several amounts, the payment amount is the one tied to the action word, never the balance.
 - Card spends in a foreign currency use that currency's code and minor units, unless the message also prints the
   rupee amount, in which case the rupee amount is used.
+- **Money signs and codes (1.0.0)** are one table, `MoneySigns` (public `MoneySigns.currencyOf(token)`, which the app
+  also uses for a photographed bill): `Rs`, `INR`, `Rupees` and `₹` are rupees; `$` is US dollars unless glued to a
+  prefix (`US$` USD, `S$` SGD, `A$` and `AU$` AUD, `C$` and `CA$` CAD, `HK$` HKD, `NZ$` NZD; any other prefix, such as
+  `R$`, is not read); `€` euros; `£` pounds; `¥` is not read (yen or yuan), the codes `JPY` and `CNY` are; 66 foreign
+  codes in capitals before the amount (`USD 12.50`) or after it (`12.50 USD`). `Rs` and `INR` after an amount are not
+  read. A decimal comma is read only in another currency: one comma with one or two digits after it at the end, and
+  no dot (`€45,00` is 45.00 euros); every other comma groups digits, and rupees read as before (`Rs 12,50` is 1,250
+  rupees). A number before a code is not an amount when it continues a date or time (`16-11-26 USD`, `10:15 USD`) or
+  when the code starts the next amount (`2026 USD 12.50` is USD 12.50).
+- **Debit words of banks abroad (1.0.0):** "charged" and "transaction of" are debit words only with an amount in
+  another currency ("was charged $45.00", "USD 18.00 charged", "A transaction of EUR 45,00"). With rupees they read as
+  before ("Rs 412.00 charged to your Simpl account" is not a payment). "Purchase" was a debit word already. The sender
+  gate does not change: a foreign bank's letters-only sender is read, a phone number is not.
 - `counterparty` is cleaned for display: no "VPA", no reference numbers, no trailing punctuation.
   Text in ALL CAPS becomes Title Case (`SWIGGY` becomes `Swiggy`). Null when the message does not say.
 - `vpa` is the other side's UPI address when printed.
@@ -161,3 +175,37 @@ during testing on a phone should be added here (with names and numbers changed) 
 - **Duplicates:** `Duplicates.keepBankCopies` drops a second report of the same payment: same direction, exactly the
   same amount and currency, within 15 minutes or with the same reference number. The bank's SMS always wins. Two bank
   SMS with the same amount but different references are two real payments and both are kept.
+- **Duplicates with notifications (1.0.0):** each report has a `Reporter` (`BankSms`, `OtherSms`, `App(packageName)`)
+  and `Duplicates.compare(earlier, later)` gives `Keep.BOTH`, `FIRST` or `SECOND`; `keepBankCopies` uses it, so SMS
+  against SMS gives exactly the answers above. Two notifications of the same app are one payment only with the same
+  reference (two ₹20 teas stay two); a notification and an SMS that is not a bank's, or two different apps, keep the
+  first; a bank SMS wins in either order.
+
+## Payment notifications (1.0.0)
+
+`NotificationParser.parse(AppNotification(kind, bankHint, title, text, postedAtMillis))`, for the listed apps of
+`build/keep/v1.0.0/spec.md` b1: `AppKind.EMAIL` (Gmail, Outlook), `PAYMENT_APP` (Google Pay, PhonePe, Paytm, BHIM,
+Amazon Pay, CRED) and `BANK_APP` (a bank's own app, with its bank as `bankHint`). It reads with the SMS readers, with
+these differences (the KDoc of `NotificationParser` is the full list):
+
+- No sender gate. An email is read only when its title (the sender's name) or text names a bank (`Banks.fromText`);
+  any other email is `Skipped(NOT_FINANCIAL)`. No biller rule: "Payment successful" is the payment.
+- The title and the paragraphs (blank-line separated) up to the first that prints an amount decide the skips, the
+  direction and the amount, so an email footer with offers, T&C or "failed transactions" does not.
+- "Rahul Menon paid you", "sent you", "received" (tied to the person or the amount) and "credited to your" are money
+  in; "paid", "sent", "debited", "spent", "payment (or recharge) ... successful" are money out, besides every SMS word.
+- Skipped as SMS are (OTP, offers, failed, requests and "pending", upcoming, self transfers, balances, points), plus
+  cashback or a reward won ("You won ₹25 cashback") as `REWARD_POINTS`. A card statement or due reminder is
+  `Skipped(BALANCE_INFO)`: card bills are not read from notifications.
+- No amount: `Unreadable`, and so is "Sensitive notification content hidden". An amount in another currency is read.
+- Bank: the one the text names, else the bank app's `bankHint`; a payment app named in the text (Amazon Pay, Paytm,
+  PhonePe, CRED) is never the bank. A payment towards a credit card's bill whose only card is the one paid ("Payment
+  of ₹12,345 towards your HDFC Bank Credit Card XX4521") sets `paysCardLast4`, not the card paid with.
+- Channel UPI for a payment app's notification that prints no other way. Confidence HIGH with a payee (name, UPI
+  address or the card paid) or a bank with last digits. `occurredAtMillis` is always set: the printed date and time,
+  else the post time (a printed date alone on the day it was posted gives the post time).
+- Only the first 300 characters of the title and 3,000 of the text are read, cut at a space, so a long email stays
+  quick to read. `AppNotification.toString()` leaves the title and text out.
+
+Samples: `src/test/resources/notifications.json` (same `expect` keys as the SMS samples; each case has `kind`,
+`bankHint`, `title`, `text` and `postedAt`), made up from the apps' formats, never a real notification.

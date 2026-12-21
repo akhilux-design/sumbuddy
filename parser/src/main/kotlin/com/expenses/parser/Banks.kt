@@ -46,6 +46,12 @@ object Banks {
     /** Issuers whose money sits in a wallet rather than a bank account. */
     val WALLETS: Set<String> = setOf(AMAZON_PAY, PAYTM, PHONEPE)
 
+    /**
+     * Payment apps named in the text of their own notifications and emails ("Paid using PhonePe", "Amazon Pay ICICI
+     * card"). A notification that names only one of these has no bank ([NotificationParser]).
+     */
+    val PAYMENT_APPS: Set<String> = setOf(AMAZON_PAY, PAYTM, PHONEPE, CRED)
+
     /** DLT header code (the part after the operator prefix, without suffix), upper case. */
     private val HEADERS: Map<String, String> = buildMap {
         fun add(name: String, vararg codes: String) { for (code in codes) this[code] = name }
@@ -154,9 +160,16 @@ object Banks {
     fun fromSender(sender: String): String? = HEADERS[headerCode(sender)]
 
     /** First bank named in the text, or null. */
-    fun fromText(text: String): String? {
+    fun fromText(text: String): String? = fromText(text, emptySet())
+
+    /**
+     * First bank named in the text, leaving out the names in [except] (as if the text did not name them), or null. A
+     * payment notification passes the payment apps ([PAYMENT_APPS]): a payment app alone is never a bank.
+     */
+    fun fromText(text: String, except: Set<String>): String? {
         var best: Pair<Int, String>? = null
         for ((regex, name) in TEXT_NAMES) {
+            if (name in except) continue
             val match = regex.find(text) ?: continue
             if (best == null || match.range.first < best.first) best = match.range.first to name
         }

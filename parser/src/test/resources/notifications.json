@@ -1,0 +1,475 @@
+[
+  {
+    "id": "gpay-money-received",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Rahul Menon paid you ₹200.00",
+    "text": "Tap to view.",
+    "postedAt": "2026-11-16T10:15:00+05:30",
+    "expect": {
+      "type": "payment", "direction": "CREDIT", "amountMinor": 20000, "currency": "INR", "counterparty": "Rahul Menon",
+      "bank": null, "channel": "UPI", "confidence": "HIGH", "occurredAt": "2026-11-16T10:15:00+05:30"
+    }
+  },
+  {
+    "id": "gpay-sent-you",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Priya Nair sent you ₹50",
+    "text": "Money received in your bank account.",
+    "postedAt": "2026-11-16T11:00:00+05:30",
+    "expect": { "type": "payment", "direction": "CREDIT", "amountMinor": 5000, "counterparty": "Priya Nair", "confidence": "HIGH" }
+  },
+  {
+    "id": "gpay-autopay-done",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "AutoPay successful",
+    "text": "₹149.00 paid to Netflix for your monthly plan. UPI Ref 632011110001.",
+    "postedAt": "2026-11-16T07:00:00+05:30",
+    "expect": {
+      "type": "payment", "direction": "DEBIT", "amountMinor": 14900, "counterparty": "Netflix", "channel": "UPI",
+      "referenceId": "632011110001", "confidence": "HIGH", "bank": null
+    }
+  },
+  {
+    "id": "phonepe-paid-from-bank",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Paid ₹180 to Swiggy",
+    "text": "From HDFC Bank a/c XX4521. Transaction ID T2611161015001234.",
+    "postedAt": "2026-11-16T13:05:00+05:30",
+    "expect": {
+      "type": "payment", "direction": "DEBIT", "amountMinor": 18000, "counterparty": "Swiggy", "bank": "HDFC Bank",
+      "instrumentType": "BANK_ACCOUNT", "instrumentLast4": "4521", "channel": "UPI",
+      "referenceId": "T2611161015001234", "confidence": "HIGH"
+    }
+  },
+  {
+    "id": "phonepe-received",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Received ₹500 from Priya Nair",
+    "text": "Credited to your SBI a/c XX7788.",
+    "postedAt": "2026-11-16T19:40:00+05:30",
+    "expect": {
+      "type": "payment", "direction": "CREDIT", "amountMinor": 50000, "counterparty": "Priya Nair",
+      "bank": "State Bank of India", "instrumentLast4": "7788", "confidence": "HIGH"
+    }
+  },
+  {
+    "id": "paytm-payment-successful",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Payment of ₹500 to Swiggy successful",
+    "text": "Get 10% cashback on your next order. T&C apply.",
+    "postedAt": "2026-11-16T20:10:00+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 50000, "counterparty": "Swiggy", "channel": "UPI" }
+  },
+  {
+    "id": "phonepe-wallet-is-not-a-bank",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Paid ₹99 to Zomato",
+    "text": "Paid using your PhonePe Wallet.",
+    "postedAt": "2026-11-16T21:00:00+05:30",
+    "expect": {
+      "type": "payment", "direction": "DEBIT", "amountMinor": 9900, "counterparty": "Zomato", "bank": null,
+      "instrumentType": "WALLET", "channel": "WALLET"
+    }
+  },
+  {
+    "id": "amazon-pay-card-bank-is-the-card-issuer",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Payment successful",
+    "text": "₹640.00 paid to Fresh Mart using Amazon Pay ICICI Credit Card XX8890.",
+    "postedAt": "2026-11-16T18:20:00+05:30",
+    "expect": {
+      "type": "payment", "direction": "DEBIT", "amountMinor": 64000, "counterparty": "Fresh Mart", "bank": "ICICI Bank",
+      "instrumentType": "CREDIT_CARD", "instrumentLast4": "8890", "channel": "CARD", "confidence": "HIGH"
+    }
+  },
+  {
+    "id": "cred-card-bill-payment",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Payment successful",
+    "text": "Payment of ₹12,345 towards your HDFC Bank Credit Card XX4521 is successful.",
+    "postedAt": "2026-11-16T16:00:00+05:30",
+    "expect": {
+      "type": "payment", "direction": "DEBIT", "amountMinor": 1234500, "paysCardLast4": "4521", "bank": null,
+      "instrumentType": "UNKNOWN", "instrumentLast4": null, "counterparty": null, "channel": "UPI", "confidence": "HIGH"
+    }
+  },
+  {
+    "id": "bank-app-card-bill-payment-from-an-account",
+    "kind": "BANK_APP",
+    "bankHint": "HDFC Bank",
+    "title": "Payment successful",
+    "text": "₹5,000.00 paid towards your HDFC Bank Credit Card XX4521 from a/c XX1234.",
+    "postedAt": "2026-11-16T16:05:00+05:30",
+    "expect": {
+      "type": "payment", "direction": "DEBIT", "amountMinor": 500000, "paysCardLast4": "4521", "bank": "HDFC Bank",
+      "instrumentType": "BANK_ACCOUNT", "instrumentLast4": "1234"
+    }
+  },
+  {
+    "id": "card-spend-paid-to-a-shop-is-not-a-card-bill",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Payment successful",
+    "text": "₹100 paid to Zomato using ICICI Credit Card XX8890.",
+    "postedAt": "2026-11-16T16:10:00+05:30",
+    "expect": {
+      "type": "payment", "direction": "DEBIT", "amountMinor": 10000, "paysCardLast4": null, "counterparty": "Zomato",
+      "instrumentType": "CREDIT_CARD", "instrumentLast4": "8890", "channel": "CARD"
+    }
+  },
+  {
+    "id": "paytm-recharge-successful",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Recharge successful",
+    "text": "₹299 recharge for 98XXXXXX10 done.",
+    "postedAt": "2026-11-16T16:15:00+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 29900, "confidence": "LOW" }
+  },
+  {
+    "id": "gpay-paid-to-name-before-amount",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Paid to Rahul Menon ₹40",
+    "text": "",
+    "postedAt": "2026-11-16T16:20:00+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 4000, "counterparty": "Rahul Menon" }
+  },
+  {
+    "id": "icici-card-email-one-paragraph-with-an-offer",
+    "kind": "EMAIL",
+    "bankHint": null,
+    "title": "ICICI Bank",
+    "text": "Transaction alert for your ICICI Bank Credit Card\nDear Customer, Your ICICI Bank Credit Card XX8890 has been used for a transaction of INR 260.00 on Nov 16, 2026 at 12:05:40. Info: THIRD WAVE. Get 5% cashback on flights. T&C apply.",
+    "postedAt": "2026-11-16T12:06:00+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 26000, "counterparty": "Third Wave", "instrumentLast4": "8890" }
+  },
+  {
+    "id": "paytm-collect-request",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Payment request",
+    "text": "Rahul Menon has requested ₹350.00 from you. Pay or decline in the app.",
+    "postedAt": "2026-11-16T12:00:00+05:30",
+    "expect": { "type": "skipped", "reason": "REQUEST" }
+  },
+  {
+    "id": "paytm-payment-pending",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Payment pending",
+    "text": "Your payment of ₹300 to Swiggy is pending. We will update you soon.",
+    "postedAt": "2026-11-16T12:05:00+05:30",
+    "expect": { "type": "skipped", "reason": "REQUEST" }
+  },
+  {
+    "id": "gpay-cashback-won",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "You won ₹25 cashback!",
+    "text": "It has been credited to your bank account.",
+    "postedAt": "2026-11-16T12:10:00+05:30",
+    "expect": { "type": "skipped", "reason": "REWARD_POINTS" }
+  },
+  {
+    "id": "gpay-cashback-of-credited",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Cashback of ₹15 credited",
+    "text": "From your scratch card. Tap to view.",
+    "postedAt": "2026-11-16T12:11:00+05:30",
+    "expect": { "type": "skipped", "reason": "REWARD_POINTS" }
+  },
+  {
+    "id": "gpay-received-with-a-scratch-card-is-money-in",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Rahul Menon paid you ₹300.00",
+    "text": "You also got a scratch card!",
+    "postedAt": "2026-11-16T12:12:00+05:30",
+    "expect": { "type": "payment", "direction": "CREDIT", "amountMinor": 30000, "counterparty": "Rahul Menon" }
+  },
+  {
+    "id": "gpay-offer",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Win up to ₹1,000 cashback",
+    "text": "Pay any electricity bill this week. T&C apply.",
+    "postedAt": "2026-11-16T09:00:00+05:30",
+    "expect": { "type": "skipped", "reason": "PROMOTION" }
+  },
+  {
+    "id": "paytm-payment-failed",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Payment failed",
+    "text": "Your payment of ₹200 to Swiggy failed. Any amount debited will be refunded.",
+    "postedAt": "2026-11-16T09:30:00+05:30",
+    "expect": { "type": "skipped", "reason": "FAILED" }
+  },
+  {
+    "id": "gpay-autopay-reminder",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "AutoPay reminder",
+    "text": "₹149 will be debited on 20 Dec 2026 for Netflix.",
+    "postedAt": "2026-11-16T09:45:00+05:30",
+    "expect": { "type": "skipped", "reason": "UPCOMING" }
+  },
+  {
+    "id": "phonepe-upi-lite-top-up",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "UPI Lite",
+    "text": "₹500 added to your UPI Lite balance from HDFC Bank a/c XX4521.",
+    "postedAt": "2026-11-16T08:00:00+05:30",
+    "expect": { "type": "skipped", "reason": "SELF_TRANSFER" }
+  },
+  {
+    "id": "gpay-received-no-amount",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "You received money",
+    "text": "Tap to see who sent it.",
+    "postedAt": "2026-11-16T08:30:00+05:30",
+    "expect": { "type": "unreadable" }
+  },
+  {
+    "id": "gpay-content-hidden",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Google Pay",
+    "text": "Sensitive notification content hidden",
+    "postedAt": "2026-11-16T08:35:00+05:30",
+    "expect": { "type": "unreadable" }
+  },
+  {
+    "id": "payment-app-not-about-money",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Your KYC is complete",
+    "text": "You can now use every feature of the app.",
+    "postedAt": "2026-11-16T08:40:00+05:30",
+    "expect": { "type": "skipped", "reason": "NOT_FINANCIAL" }
+  },
+  {
+    "id": "hdfc-upi-email",
+    "kind": "EMAIL",
+    "bankHint": null,
+    "title": "HDFC Bank InstaAlerts",
+    "text": "You have done a UPI txn. Check details!\nDear Customer,\n\nRs.250.00 has been debited from account **4521 to VPA rahul.menon@okaxis RAHUL MENON on 16-11-26. Your UPI transaction reference number is 632011112222.\n\nIf you did not authorize this transaction, please report it immediately by calling 18002586161.\n\nWarm Regards,\nHDFC Bank",
+    "postedAt": "2026-11-16T14:20:00+05:30",
+    "expect": {
+      "type": "payment", "direction": "DEBIT", "amountMinor": 25000, "currency": "INR", "counterparty": "Rahul Menon",
+      "vpa": "rahul.menon@okaxis", "bank": "HDFC Bank", "instrumentType": "BANK_ACCOUNT", "instrumentLast4": "4521",
+      "channel": "UPI", "referenceId": "632011112222", "confidence": "HIGH", "occurredAt": "2026-11-16T14:20:00+05:30"
+    }
+  },
+  {
+    "id": "icici-card-email",
+    "kind": "EMAIL",
+    "bankHint": null,
+    "title": "ICICI Bank",
+    "text": "Transaction alert for your ICICI Bank Credit Card\nDear Customer,\n\nYour ICICI Bank Credit Card XX8890 has been used for a transaction of INR 180.00 on Nov 16, 2026 at 08:15:22. Info: SWIGGY.\n\nThe Available Credit Limit on your card is INR 1,20,000.00 and Total Credit Limit is INR 1,50,000.00.\n\nIn case you have not done this transaction, please call us on 18001080.",
+    "postedAt": "2026-11-16T08:16:00+05:30",
+    "expect": {
+      "type": "payment", "direction": "DEBIT", "amountMinor": 18000, "counterparty": "Swiggy", "bank": "ICICI Bank",
+      "instrumentType": "CREDIT_CARD", "instrumentLast4": "8890", "channel": "CARD", "balanceMinor": null,
+      "confidence": "HIGH", "occurredAt": "2026-11-16T08:15:22+05:30"
+    }
+  },
+  {
+    "id": "icici-card-email-footer-offers-and-failed",
+    "kind": "EMAIL",
+    "bankHint": null,
+    "title": "ICICI Bank",
+    "text": "Transaction alert for your ICICI Bank Credit Card\nDear Customer,\n\nYour ICICI Bank Credit Card XX8890 has been used for a transaction of INR 420.00 on Nov 16, 2026 at 13:02:10. Info: BLUE TOKAI.\n\nGet 5% cashback on travel bookings this month. T&C apply.\n\nIn case of failed transactions, the amount will be reversed within 5 working days.",
+    "postedAt": "2026-11-16T13:03:00+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 42000, "counterparty": "Blue Tokai", "bank": "ICICI Bank" }
+  },
+  {
+    "id": "axis-debit-subject-only",
+    "kind": "EMAIL",
+    "bankHint": null,
+    "title": "Axis Bank Alerts",
+    "text": "INR 500.00 was debited from your A/c no. XX6612",
+    "postedAt": "2026-11-16T15:00:00+05:30",
+    "expect": {
+      "type": "payment", "direction": "DEBIT", "amountMinor": 50000, "counterparty": null, "bank": "Axis Bank",
+      "instrumentType": "BANK_ACCOUNT", "instrumentLast4": "6612", "confidence": "HIGH",
+      "occurredAt": "2026-11-16T15:00:00+05:30"
+    }
+  },
+  {
+    "id": "axis-card-subject-and-body",
+    "kind": "EMAIL",
+    "bankHint": null,
+    "title": "Axis Bank Alerts",
+    "text": "INR 1,249.00 spent on credit card no. XX3321\nDear Customer,\n\nINR 1,249.00 was spent on your Axis Bank Credit Card no. XX3321 at DECATHLON on 16-11-2026 at 17:45:10 IST.\n\nNot you? Call 18604195555 to block your card.",
+    "postedAt": "2026-11-16T17:46:00+05:30",
+    "expect": {
+      "type": "payment", "direction": "DEBIT", "amountMinor": 124900, "counterparty": "Decathlon", "bank": "Axis Bank",
+      "instrumentType": "CREDIT_CARD", "instrumentLast4": "3321", "channel": "CARD",
+      "occurredAt": "2026-11-16T17:45:10+05:30"
+    }
+  },
+  {
+    "id": "sbi-card-email",
+    "kind": "EMAIL",
+    "bankHint": null,
+    "title": "SBI Card",
+    "text": "Transaction Alert\nDear Cardholder,\n\nRs.1,500.00 spent on your SBI Credit Card ending 1234 at CROMA RETAIL on 15/11/26.\n\nIf not done by you, call 18001801290.",
+    "postedAt": "2026-11-16T09:00:00+05:30",
+    "expect": {
+      "type": "payment", "direction": "DEBIT", "amountMinor": 150000, "counterparty": "Croma Retail", "bank": "SBI Card",
+      "instrumentType": "CREDIT_CARD", "instrumentLast4": "1234", "confidence": "HIGH",
+      "occurredAt": "2026-11-15T00:00:00+05:30"
+    }
+  },
+  {
+    "id": "kotak-card-email",
+    "kind": "EMAIL",
+    "bankHint": null,
+    "title": "Kotak Mahindra Bank",
+    "text": "Transaction alert\nRs.649.00 spent at BIGBASKET on 16-Nov-2026 using your Kotak Credit Card XX4321.",
+    "postedAt": "2026-11-16T19:10:00+05:30",
+    "expect": {
+      "type": "payment", "direction": "DEBIT", "amountMinor": 64900, "counterparty": "Bigbasket",
+      "bank": "Kotak Mahindra Bank", "instrumentType": "CREDIT_CARD", "instrumentLast4": "4321", "confidence": "HIGH",
+      "occurredAt": "2026-11-16T19:10:00+05:30"
+    }
+  },
+  {
+    "id": "hdfc-card-email-in-dollars",
+    "kind": "EMAIL",
+    "bankHint": null,
+    "title": "HDFC Bank InstaAlerts",
+    "text": "Alert: Card transaction\nUSD 12.50 spent on HDFC Bank Credit Card XX4521 at BLUE BOTTLE COFFEE on 2026-11-16:20:15:32.",
+    "postedAt": "2026-11-16T20:16:00+05:30",
+    "expect": {
+      "type": "payment", "direction": "DEBIT", "amountMinor": 1250, "currency": "USD", "counterparty": "Blue Bottle Coffee",
+      "bank": "HDFC Bank", "instrumentLast4": "4521"
+    }
+  },
+  {
+    "id": "bank-app-card-in-dirhams",
+    "kind": "BANK_APP",
+    "bankHint": "ICICI Bank",
+    "title": "iMobile",
+    "text": "AED 45.00 spent on your Debit Card XX5521 at CAREEM on 16-Nov-26.",
+    "postedAt": "2026-11-16T22:00:00+05:30",
+    "expect": {
+      "type": "payment", "direction": "DEBIT", "amountMinor": 4500, "currency": "AED", "counterparty": "Careem",
+      "bank": "ICICI Bank", "instrumentType": "DEBIT_CARD", "instrumentLast4": "5521", "confidence": "HIGH"
+    }
+  },
+  {
+    "id": "bank-app-bank-from-the-app",
+    "kind": "BANK_APP",
+    "bankHint": "Kotak Mahindra Bank",
+    "title": "Debit alert",
+    "text": "₹1,000.00 debited from a/c XX1102 to swiggy@icici on 16-11-26. UPI Ref 632011113333.",
+    "postedAt": "2026-11-16T11:30:00+05:30",
+    "expect": {
+      "type": "payment", "direction": "DEBIT", "amountMinor": 100000, "vpa": "swiggy@icici",
+      "bank": "Kotak Mahindra Bank", "instrumentLast4": "1102", "channel": "UPI", "referenceId": "632011113333",
+      "confidence": "HIGH"
+    }
+  },
+  {
+    "id": "bank-app-text-names-another-bank",
+    "kind": "BANK_APP",
+    "bankHint": "ICICI Bank",
+    "title": "iMobile Pay",
+    "text": "₹2,000 sent to Priya Nair from your SBI a/c XX9012 via UPI.",
+    "postedAt": "2026-11-16T11:35:00+05:30",
+    "expect": {
+      "type": "payment", "direction": "DEBIT", "amountMinor": 200000, "counterparty": "Priya Nair",
+      "bank": "State Bank of India", "instrumentLast4": "9012"
+    }
+  },
+  {
+    "id": "bank-app-credit",
+    "kind": "BANK_APP",
+    "bankHint": "HDFC Bank",
+    "title": "Money received",
+    "text": "₹5,000.00 credited to your a/c XX4521 by NEFT from ORBIT LOGISTICS.",
+    "postedAt": "2026-11-16T10:00:00+05:30",
+    "expect": {
+      "type": "payment", "direction": "CREDIT", "amountMinor": 500000, "bank": "HDFC Bank", "instrumentLast4": "4521",
+      "channel": "NEFT"
+    }
+  },
+  {
+    "id": "bank-app-otp",
+    "kind": "BANK_APP",
+    "bankHint": "ICICI Bank",
+    "title": "iMobile",
+    "text": "OTP for transaction of ₹2,500.00 at AMAZON is 482913. Do not share it with anyone.",
+    "postedAt": "2026-11-16T10:05:00+05:30",
+    "expect": { "type": "skipped", "reason": "OTP" }
+  },
+  {
+    "id": "gmail-from-a-person",
+    "kind": "EMAIL",
+    "bankHint": null,
+    "title": "Anita Rao",
+    "text": "Dinner on Saturday?\nHi, I paid ₹1,200 for the table. Let me know your share!",
+    "postedAt": "2026-11-16T21:30:00+05:30",
+    "expect": { "type": "skipped", "reason": "NOT_FINANCIAL" }
+  },
+  {
+    "id": "bank-newsletter-offers",
+    "kind": "EMAIL",
+    "bankHint": null,
+    "title": "HDFC Bank",
+    "text": "Festive offers just for you\nGet 10% cashback up to ₹1,500 on HDFC Bank Credit Card spends. T&C apply.",
+    "postedAt": "2026-11-16T07:30:00+05:30",
+    "expect": { "type": "skipped", "reason": "PROMOTION" }
+  },
+  {
+    "id": "bank-email-content-hidden",
+    "kind": "EMAIL",
+    "bankHint": null,
+    "title": "ICICI Bank",
+    "text": "Sensitive notification content hidden",
+    "postedAt": "2026-11-16T07:35:00+05:30",
+    "expect": { "type": "unreadable" }
+  },
+  {
+    "id": "card-statement-email",
+    "kind": "EMAIL",
+    "bankHint": null,
+    "title": "HDFC Bank",
+    "text": "Your HDFC Bank Credit Card Statement for November 2026\nDear Cardmember,\n\nYour statement for the card ending 4521 is ready. Total Amount Due: Rs.12,345.00. Minimum Amount Due: Rs.620.00. Payment Due Date: 05-12-2026.\n\nPay on time to avoid late fees.",
+    "postedAt": "2026-11-16T06:00:00+05:30",
+    "expect": { "type": "skipped", "reason": "BALANCE_INFO" }
+  },
+  {
+    "id": "outlook-bank-balance",
+    "kind": "EMAIL",
+    "bankHint": null,
+    "title": "Kotak Mahindra Bank",
+    "text": "Your account balance\nThe available balance in your a/c XX1102 is Rs.24,500.00 as on 16-11-26.",
+    "postedAt": "2026-11-16T06:30:00+05:30",
+    "expect": { "type": "skipped", "reason": "BALANCE_INFO" }
+  },
+  {
+    "id": "empty-notification",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "",
+    "text": "  ",
+    "postedAt": "2026-11-16T06:31:00+05:30",
+    "expect": { "type": "skipped", "reason": "NOT_FINANCIAL" }
+  }
+]

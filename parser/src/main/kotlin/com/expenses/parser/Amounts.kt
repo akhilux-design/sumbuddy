@@ -14,17 +14,11 @@ internal data class Amount(
     val end: Int,
 )
 
-/** Reads money amounts ("Rs.1,23,456.78", "INR450", "USD 12.99", "Rs:900.00", "Rs.15,000/-", "OMR 4.125"). */
+/**
+ * Reads money amounts ("Rs.1,23,456.78", "INR450", "USD 12.99", "Rs:900.00", "Rs.15,000/-", "OMR 4.125", "$12.50",
+ * "S$8.20", "€45,00", "12.50 USD"). The signs and codes are [MoneySigns]'s table.
+ */
 internal object Amounts {
-    /** Currencies Indian cards are commonly used in abroad. Matched in upper case only, so words such as "try" never count. */
-    private val FOREIGN = setOf(
-        "USD", "EUR", "GBP", "AED", "SGD", "JPY", "AUD", "CAD", "CHF", "THB", "MYR", "HKD", "SAR", "QAR",
-        "NZD", "CNY", "OMR", "KWD", "BHD", "LKR", "NPR", "IDR", "ZAR", "SEK", "KRW", "VND", "MVR", "TRY",
-        "EGP", "PHP", "DKK", "NOK", "PLN", "CZK", "HUF", "ILS", "KES", "MUR", "BDT", "PKR", "TWD", "MXN",
-        "BRL", "RUB", "KZT", "UZS", "GEL", "AZN", "JOD", "MAD", "TZS", "UGX", "ARS", "CLP", "COP", "PEN",
-        "ISK", "RON", "BGN", "MMK", "KHR", "LAK", "BTN", "FJD", "SCR", "MOP",
-    )
-
     /**
      * A number: up to 16 digits and commas, up to 3 decimals, and nothing numeric straight after it. A longer number
      * is not cut short and accepted; it simply does not match, so the message becomes Unreadable.
@@ -32,13 +26,20 @@ internal object Amounts {
     const val NUMBER = "(\\d[\\d,]{0,15}(?:\\.\\d{1,3})?)(?![\\d])(?!,\\d)(?!\\.\\d)"
 
     /**
-     * A currency token: rupee forms in any case, or a code from [FOREIGN] in capitals. The codes are checked by a
-     * fixed-width lookbehind after three capitals, which is much cheaper than trying every code at every position.
+     * A currency token: rupee forms in any case, a sign ("$", "US$", "S$", "€", "£"), or a foreign code in capitals
+     * ([MoneySigns.TOKEN]).
      */
-    val TOKEN = "(?:Rs|INR|Rupees|(?-i:[A-Z]{3})(?<=(?-i:${FOREIGN.joinToString("|")})))"
+    val TOKEN = MoneySigns.TOKEN
 
+    /**
+     * An amount: a token and then the number ("USD 12.50", "$12.50"), or the number and then a foreign code ("12.50
+     * USD", "45,00 EUR"; never "Rs" or "INR" after the number, as before 1.0.0). The number of the second form does
+     * not continue a number, a date or a time ("16-11-26", "10:15"), and its code is not the start of the next amount
+     * ("2026 USD 12.50" is USD 12.50).
+     */
     private val CURRENCY_AMOUNT = Regex(
-        "(?<![A-Za-z])($TOKEN)\\.?\\s?:?\\s?$NUMBER",
+        "(?<![A-Za-z])($TOKEN)\\.?\\s?:?\\s?$NUMBER" +
+            "|(?<![\\d.,A-Za-z])(?<!\\d[:/-])$NUMBER\\s?(${MoneySigns.CODE})(?![A-Za-z])(?!\\.?\\s?:?\\s?\\d)",
         RegexOption.IGNORE_CASE,
     )
 
@@ -66,8 +67,10 @@ internal object Amounts {
         val result = ArrayList<Amount>()
         var previousEnd = 0
         for (match in CURRENCY_AMOUNT.findAll(text)) {
-            val currency = currencyCode(match.groupValues[1])
-            val minor = toMinor(match.groupValues[2], currency) ?: continue
+            // Groups 1 and 2: the token and the number; 3 and 4: the number and the code after it.
+            val tokenFirst = match.groups[1] != null
+            val currency = currencyCode(if (tokenFirst) match.groupValues[1] else match.groupValues[4])
+            val minor = minorOf(if (tokenFirst) match.groupValues[2] else match.groupValues[3], currency) ?: continue
             val start = match.range.first
             val end = match.range.last + 1
             result += Amount(minor, currency, kindOf(text, maxOf(previousEnd, start - CONTEXT), start), start, end)
@@ -108,10 +111,18 @@ internal object Amounts {
 
     fun balance(amounts: List<Amount>): Long? = amounts.firstOrNull { it.kind == AmountKind.BALANCE }?.minor
 
-    private fun currencyCode(token: String): String {
-        val upper = token.uppercase()
-        return if (upper == "RS" || upper == "INR" || upper == "RUPEES") "INR" else upper
-    }
+    private fun currencyCode(token: String): String = MoneySigns.currencyOf(token) ?: token.uppercase()
+
+    /** One comma with one or two digits after it at the end, and no dot: "45,00", "12,5". */
+    private val DECIMAL_COMMA = Regex("^\\d+,\\d{1,2}$")
+
+    /**
+     * [toMinor], with one difference for a currency other than rupees: a decimal comma ([DECIMAL_COMMA]) is read as
+     * the decimal point ("45,00 EUR" is 4500 cents; spec-G.md b2 and b8). Every other comma groups digits, and rupees
+     * read exactly as before ("Rs 12,50" is still 1,250 rupees).
+     */
+    fun minorOf(number: String, currency: String): Long? =
+        toMinor(if (currency != MoneySigns.INR && DECIMAL_COMMA.matches(number)) number.replace(',', '.') else number, currency)
 
     /**
      * "1,23,456.78" in INR gives 12345678. Minor units follow ISO 4217 (JPY 0, OMR 3). Null when the number cannot

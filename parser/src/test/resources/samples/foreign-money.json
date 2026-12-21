@@ -1,0 +1,184 @@
+[
+  {
+    "id": "fx-dollar-sign-indian-bank",
+    "sender": "VM-HDFCBK",
+    "body": "$12.99 spent on HDFC Bank Card XX4521 at NETFLIX.COM on 16-11-26. Not you? Block the card in the app.",
+    "receivedAt": "2026-11-16T10:15:00+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 1299, "currency": "USD", "bank": "HDFC Bank", "instrumentLast4": "4521" }
+  },
+  {
+    "id": "fx-us-dollar-sign",
+    "sender": "AD-ICICIB",
+    "body": "US$25.00 spent on ICICI Bank Card XX9012 on 16-Nov-26 at GITHUB. Avl Lmt: INR 1,47,650.00.",
+    "receivedAt": "2026-11-16T10:16:00+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 2500, "currency": "USD", "counterparty": "Github", "balanceMinor": null }
+  },
+  {
+    "id": "fx-singapore-dollar-sign",
+    "sender": "JD-AXISBK",
+    "body": "S$8.20 spent on your Axis Bank Credit Card XX3321 at KAYA TOAST HOUSE on 16-11-26.",
+    "receivedAt": "2026-11-16T10:17:00+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 820, "currency": "SGD", "instrumentType": "CREDIT_CARD" }
+  },
+  {
+    "id": "fx-australian-dollar-sign",
+    "sender": "VM-HDFCBK",
+    "body": "A$32.40 spent on HDFC Bank Card XX4521 at HARBOUR FERRIES on 16-11-26.",
+    "receivedAt": "2026-11-16T10:18:00+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 3240, "currency": "AUD" }
+  },
+  {
+    "id": "fx-australian-dollar-sign-long",
+    "sender": "VM-HDFCBK",
+    "body": "AU$32.40 spent on HDFC Bank Card XX4521 at HARBOUR FERRIES on 16-11-26.",
+    "receivedAt": "2026-11-16T10:18:30+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 3240, "currency": "AUD" }
+  },
+  {
+    "id": "fx-canadian-dollar-sign",
+    "sender": "VM-HDFCBK",
+    "body": "CA$40.00 spent on HDFC Bank Card XX4521 at MAPLE MART on 16-11-26.",
+    "receivedAt": "2026-11-16T10:19:00+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 4000, "currency": "CAD" }
+  },
+  {
+    "id": "fx-canadian-dollar-sign-short",
+    "sender": "VM-HDFCBK",
+    "body": "C$40.00 spent on HDFC Bank Card XX4521 at MAPLE MART on 16-11-26.",
+    "receivedAt": "2026-11-16T10:19:30+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 4000, "currency": "CAD" }
+  },
+  {
+    "id": "fx-hong-kong-dollar-sign",
+    "sender": "AD-ICICIB",
+    "body": "HK$120.00 spent on ICICI Bank Card XX9012 on 16-Nov-26 at STAR FERRY PIER.",
+    "receivedAt": "2026-11-16T10:20:00+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 12000, "currency": "HKD" }
+  },
+  {
+    "id": "fx-new-zealand-dollar-sign",
+    "sender": "AD-ICICIB",
+    "body": "NZ$18.50 spent on ICICI Bank Card XX9012 on 16-Nov-26 at KIWI CAFE.",
+    "receivedAt": "2026-11-16T10:20:30+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 1850, "currency": "NZD" }
+  },
+  {
+    "id": "fx-euro-sign-decimal-comma",
+    "sender": "VM-HDFCBK",
+    "body": "€45,00 spent on HDFC Bank Card x4521 at CAFE LUMIERE PARIS on 16-11-26.",
+    "receivedAt": "2026-11-16T10:21:00+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 4500, "currency": "EUR", "counterparty": "Cafe Lumiere Paris" }
+  },
+  {
+    "id": "fx-euro-sign-decimal-point",
+    "sender": "VM-HDFCBK",
+    "body": "€1,245.50 spent on HDFC Bank Card x4521 at GARE DU NORD on 16-11-26.",
+    "receivedAt": "2026-11-16T10:21:30+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 124550, "currency": "EUR" }
+  },
+  {
+    "id": "fx-pound-sign",
+    "sender": "AD-AMEXIN",
+    "body": "Alert: You've spent £12.50 on your AMEX card ** 41006 at PRET A MANGER on 16 November 2026 at 02:15 PM IST.",
+    "receivedAt": "2026-11-16T14:16:00+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 1250, "currency": "GBP", "occurredAt": "2026-11-16T14:15:00+05:30" }
+  },
+  {
+    "id": "fx-code-after-amount",
+    "sender": "AD-ICICIB",
+    "body": "12.50 USD spent on ICICI Bank Card XX5521 on 16-Nov-26 at STEAM GAMES.",
+    "receivedAt": "2026-11-16T10:22:00+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 1250, "currency": "USD", "counterparty": "Steam Games" }
+  },
+  {
+    "id": "fx-code-after-amount-decimal-comma",
+    "sender": "VM-HDFCBK",
+    "body": "45,00 EUR spent on HDFC Bank Card x4521 at BOULANGERIE MARIE on 16-11-26.",
+    "receivedAt": "2026-11-16T10:23:00+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 4500, "currency": "EUR" }
+  },
+  {
+    "id": "fx-comma-with-three-digits-groups",
+    "sender": "VM-HDFCBK",
+    "body": "$1,500 spent on HDFC Bank Card XX4521 at APPLE STORE on 16-11-26.",
+    "receivedAt": "2026-11-16T10:24:00+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 150000, "currency": "USD" }
+  },
+  {
+    "id": "fx-rupees-with-the-foreign-amount-win",
+    "sender": "VM-HDFCBK",
+    "body": "$50.00 (Rs 4,220.15) spent on HDFC Bank Card XX4521 at OPENAI on 16-11-26.",
+    "receivedAt": "2026-11-16T10:25:00+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 422015, "currency": "INR" }
+  },
+  {
+    "id": "fx-yen-code-is-read",
+    "sender": "AD-ICICIB",
+    "body": "JPY 4,500 spent on ICICI Bank Card XX9012 at UNIQLO GINZA on 16-Nov-26.",
+    "receivedAt": "2026-11-16T10:26:00+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 4500, "currency": "JPY" }
+  },
+  {
+    "id": "fx-yen-sign-is-not-read",
+    "sender": "AD-ICICIB",
+    "body": "¥4,500 spent on ICICI Bank Card XX9012 at UNIQLO GINZA on 16-Nov-26.",
+    "receivedAt": "2026-11-16T10:27:00+05:30",
+    "expect": { "type": "unreadable" }
+  },
+  {
+    "id": "fx-dollar-glued-to-another-prefix-is-not-read",
+    "sender": "VM-HDFCBK",
+    "body": "R$50.00 spent on HDFC Bank Card XX4521 at PADARIA SOL on 16-11-26.",
+    "receivedAt": "2026-11-16T10:28:00+05:30",
+    "expect": { "type": "unreadable" }
+  },
+  {
+    "id": "fx-abroad-bank-charged",
+    "sender": "HRBRBK",
+    "body": "Harbour Bank: Your card ending 4821 was charged $45.00 at CORNER MARKET.",
+    "receivedAt": "2026-11-16T10:29:00+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 4500, "currency": "USD", "counterparty": "Corner Market", "instrumentLast4": "4821" }
+  },
+  {
+    "id": "fx-abroad-bank-amount-charged",
+    "sender": "HRBRBK",
+    "body": "Harbour Bank: USD 18.00 charged to your card ending 4821 at CITY CABS.",
+    "receivedAt": "2026-11-16T10:30:00+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 1800, "currency": "USD", "counterparty": "City Cabs" }
+  },
+  {
+    "id": "fx-abroad-bank-transaction-of",
+    "sender": "NRDBNK",
+    "body": "A transaction of EUR 45,00 at CAFE LUMIERE with card ...1234 was approved.",
+    "receivedAt": "2026-11-16T10:31:00+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 4500, "currency": "EUR", "instrumentLast4": "1234" }
+  },
+  {
+    "id": "fx-abroad-bank-purchase",
+    "sender": "HRBRBK",
+    "body": "Purchase of USD 30.00 at BLUE BOTTLE COFFEE approved on card ending 4821.",
+    "receivedAt": "2026-11-16T10:32:00+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 3000, "currency": "USD" }
+  },
+  {
+    "id": "fx-abroad-bank-will-be-charged",
+    "sender": "HRBRBK",
+    "body": "Harbour Bank: your card ending 4821 will be charged $9.99 on 01/12/2026 for your subscription.",
+    "receivedAt": "2026-11-16T10:33:00+05:30",
+    "expect": { "type": "skipped", "reason": "UPCOMING" }
+  },
+  {
+    "id": "fx-abroad-phone-number-sender",
+    "sender": "+14155550123",
+    "body": "Your card ending 4821 was charged $45.00 at CORNER MARKET.",
+    "receivedAt": "2026-11-16T10:34:00+05:30",
+    "expect": { "type": "skipped", "reason": "NOT_FINANCIAL" }
+  },
+  {
+    "id": "fx-date-before-a-code-is-not-an-amount",
+    "sender": "AD-ICICIB",
+    "body": "Spent on 16 Nov 2026 USD 12.50 at GITHUB using ICICI Bank Card XX9012.",
+    "receivedAt": "2026-11-16T10:35:00+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 1250, "currency": "USD" }
+  }
+]

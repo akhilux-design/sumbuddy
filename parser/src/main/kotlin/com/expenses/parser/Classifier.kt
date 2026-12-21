@@ -166,7 +166,7 @@ internal object Classifier {
         !NOT_DONE_BEFORE.containsMatchIn(text.substring(maxOf(0, at - NOT_DONE_REACH), at))
 
     /** The first match of [regex] that is not hypothetical or negated. */
-    private fun firstDone(regex: Regex, text: String): MatchResult? = regex.findAll(text).firstOrNull { isDone(text, it.range.first) }
+    fun firstDone(regex: Regex, text: String): MatchResult? = regex.findAll(text).firstOrNull { isDone(text, it.range.first) }
 
     /** Completed action words, with the shared word boundary factored out so most positions fail at once. */
     private const val PAST =
@@ -183,7 +183,10 @@ internal object Classifier {
     private val STRONG = setOf("debited", "credited", "spent", "withdrawn", "deducted")
 
     /** A completed payment action tied to an amount: where it starts and the action word. */
-    class Completed(val start: Int, val word: String)
+    class Completed(val start: Int, val word: String) {
+        /** A bank word strong enough to override a request or mandate mention ("debited", "credited"). */
+        val strong: Boolean get() = word in STRONG
+    }
 
     /** The first completed action tied to an amount ("Rs.450 debited", "Paid Rs 20"), or null. */
     fun completedAction(text: String): Completed? {
@@ -210,7 +213,7 @@ internal object Classifier {
      */
     fun earlySkip(text: String, completed: Completed?): SkipReason? {
         val lower = text.lowercase()
-        val strong = completed != null && completed.word in STRONG
+        val strong = completed?.strong == true
         return when {
             OTP_GATE.matches(lower, text) -> SkipReason.OTP
             completed == null && PROMOTION_GATE.matches(lower, text) -> SkipReason.PROMOTION
@@ -240,6 +243,20 @@ internal object Classifier {
     /** "Rs.500.00 sent to x@ybl": "sent" after the amount. Runs only when the text says "sent". */
     private val SENT_AFTER_AMOUNT = rx("$AMT\\s(?:has been\\s|was\\s|is\\s)?sent\\b")
 
+    /** An amount in another currency, sign or code first or code after ("$45.00", "USD 12.50", "45,00 EUR"). */
+    private val FOREIGN_AMT = "(?:(?<![A-Za-z])${MoneySigns.FOREIGN_TOKEN}\\.?\\s?:?\\s?\\d[\\d,]{0,15}(?:\\.\\d{1,3})?" +
+        "|(?<![\\d.,A-Za-z])\\d[\\d,]{0,15}(?:\\.\\d{1,3})?\\s?${MoneySigns.CODE}(?![A-Za-z]))"
+
+    /**
+     * Debit words of banks abroad, read only with an amount in another currency: "was charged $45.00", "A transaction
+     * of EUR 45,00", "USD 30.00 charged" (spec-G.md b8). A rupee message with these words reads as before 1.0.0 ("Rs
+     * 412.00 charged to your Simpl account" is not a payment). Runs only when the text says "charged" or "transaction".
+     */
+    private val FOREIGN_DEBIT = rx(
+        "\\b(?:charged|transaction\\s+of)\\s+(?:an?\\s+amount\\s+of\\s+)?$FOREIGN_AMT" +
+            "|$FOREIGN_AMT\\s(?:has been\\s|was\\s|is\\s)?charged\\b",
+    )
+
     private val CREDIT = rx(
         "\\b(?:credited|refunded|deposited|disbursed|added to|credit ho|has a credit|refund|reversal|reversed\\s+(?:to|in|into|back)" +
             "|Cr\\.?\\s+to)\\b|क्रेडिट|जमा",
@@ -253,12 +270,16 @@ internal object Classifier {
     /** A biller or insurer saying it received the user's money: that is the user's spend, not income. */
     private val BILLER_RECEIPT = rx("\\b(?:premium|policy|bill(?!\\s*pay)|invoice|consumer|order)\\b")
 
-    /** Direction from the earliest action word that is not hypothetical or negated, or null when the text has none. */
-    fun direction(text: String): Direction? {
+    /** Where the earliest debit and credit words start (each not hypothetical or negated), or null when there is none. */
+    data class Sides(val debit: Int?, val credit: Int?)
+
+    /** The earliest debit and credit words of [text] (see [direction]). */
+    fun sides(text: String): Sides {
         val lower = text.lowercase()
         val debit = listOfNotNull(
             firstDone(DEBIT, text)?.range?.first,
             if (lower.contains("sent")) firstDone(SENT_AFTER_AMOUNT, text)?.range?.first else null,
+            if (lower.contains("charged") || lower.contains("transaction")) firstDone(FOREIGN_DEBIT, text)?.range?.first else null,
         ).minOrNull()
         val credit = listOfNotNull(
             firstDone(CREDIT, text)?.range?.first,
@@ -268,6 +289,12 @@ internal object Classifier {
                 null
             },
         ).minOrNull()
+        return Sides(debit, credit)
+    }
+
+    /** Direction from the earliest action word that is not hypothetical or negated, or null when the text has none. */
+    fun direction(text: String): Direction? {
+        val (debit, credit) = sides(text)
         return when {
             debit == null && credit == null -> null
             credit == null -> Direction.DEBIT
