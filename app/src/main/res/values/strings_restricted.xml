@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- "Allow restricted settings" help (build/keep/v1.0.0/spec.md b8 and part C; design/spec/v1.0.0 C 50 to C 56). -->
+<resources>
+    <!-- Android's own words, as App info shows them (C 58): the page and its menu item. Used in the picture beside the
+         tile, in step 2 and in C 52's warning. -->
+    <string name="restricted_app_info">App info</string>
+    <string name="restricted_menu_item">Allow restricted settings</string>
+
+    <!-- The main button and step 1's title (C 50, C 52, C 53, C 55). -->
+    <string name="restricted_open_app_info">Open App info</string>
+    <!-- Step 2's title. %1$s: Android's menu item, "Allow restricted settings". -->
+    <string name="restricted_step_menu_title">Tap the three dots at the top right, then %1$s</string>
+    <!-- Step 3's title. %1$s: the main button's label once back from App info, "Allow SMS access" or "Allow
+         notification access". -->
+    <string name="restricted_step_back_title">Come back and tap %1$s</string>
+
+    <!-- One more step for SMS (C 50 to C 53). -->
+    <string name="restricted_sms_title">One more step for SMS</string>
+    <string name="restricted_sms_body">Android locks SMS access for apps installed from a downloaded file, until you unlock it once. That is what Android\'s message meant.</string>
+    <!-- %1$s: the app's name. -->
+    <string name="restricted_sms_step_open_body">Tap the button below. It opens %1$s\'s page in Settings.</string>
+    <string name="restricted_sms_step_menu_body">Android may ask for your PIN or fingerprint.</string>
+    <string name="restricted_sms_step_back_body">This time Android asks as usual. Choose Allow.</string>
+    <!-- C 52, above the buttons. %1$s: Android's menu item, "Allow restricted settings". -->
+    <string name="restricted_sms_still_off">SMS access is still off. In App info, check %1$s. If Android asked and you chose Don\'t allow, tap Permissions, then SMS, then Allow.</string>
+
+    <!-- One more step for notification access (C 55, C 56), for Payment notifications. -->
+    <string name="restricted_notification_top_bar">Payment notifications</string>
+    <string name="restricted_notification_title">One more step for notification access</string>
+    <string name="restricted_notification_body">Android locks notification access for apps installed from a downloaded file, until you unlock it once.</string>
+    <string name="restricted_notification_step_open_body">Tap the button below.</string>
+    <!-- %1$s: the app's name. -->
+    <string name="restricted_notification_step_menu_body">Not there? Go back to Notification access, tap %1$s once, then try again.</string>
+    <!-- %1$s: the app's name. -->
+    <string name="restricted_notification_step_back_body">Then turn %1$s on.</string>
+    <!-- The main button back from App info (C 56); it opens Android's Notification access page again. -->
+    <string name="restricted_notification_allow">Allow notification access</string>
+</resources>

@@ -34,7 +34,52 @@ internal enum class SmsAccessResult {
 
     /** Android will not show the dialog again ("don't ask again"): only Settings can turn SMS access on. */
     Blocked,
+
+    /**
+     * Android refused by itself: the app was installed from a downloaded file and Android 15 or later locks SMS
+     * access until the person allows restricted settings in App info ("App was denied access to SMS"). Also a "no"
+     * Android does not explain on such an install (build/keep/v1.0.0/spec.md b8).
+     */
+    Restricted,
 }
+
+/**
+ * Pure, for tests: the answer to one ask for SMS access, or null when it is not known yet (a dialog closed without
+ * an answer, the first time). See [rememberSmsAccessRequest].
+ *
+ * @param granted Android allowed SMS access.
+ * @param explainedNow Android would now explain the request: the person tapped Don't allow on the real dialog.
+ * @param explainedBefore Android would have explained the request before this ask.
+ * @param unanswered how many asks in a row ended without an answer.
+ * @param askedBefore the person said no to the dialog before, in an earlier screen or session.
+ * @param restricted Android locks SMS access for this install ([restrictedByAndroid] with [Guarded.SMS]).
+ */
+internal fun smsAnswer(
+    granted: Boolean,
+    explainedNow: Boolean,
+    explainedBefore: Boolean,
+    unanswered: Int,
+    askedBefore: Boolean,
+    restricted: Boolean,
+): SmsAccessResult? = when {
+    granted -> SmsAccessResult.Granted
+    explainedNow -> SmsAccessResult.Denied
+    restricted -> SmsAccessResult.Restricted
+    explainedBefore || unanswered > 0 || askedBefore -> SmsAccessResult.Blocked
+    else -> null
+}
+
+/**
+ * Pure, for tests: whether the answer is known before asking, without showing Android's dialog. Only "don't ask
+ * again" is: the person said no before and Android would not explain the request. Never on an install Android locks,
+ * where Android must show its own message each time for its "Allow restricted settings" to appear.
+ */
+internal fun smsAnswerBeforeAsking(
+    granted: Boolean,
+    explainedBefore: Boolean,
+    askedBefore: Boolean,
+    restricted: Boolean,
+): SmsAccessResult? = if (!granted && askedBefore && !explainedBefore && !restricted) SmsAccessResult.Blocked else null
 
 /** True when the app may read SMS. */
 internal fun Context.hasSmsAccess(): Boolean =
@@ -67,8 +112,13 @@ internal fun Context.openAppSettings() {
  * [onAnswered]): when they did and Android would not explain the request, Android shows no dialog any more, so the
  * answer is [SmsAccessResult.Blocked] at once, without a silent first tap.
  *
+ * On an install Android locks (Android 15 and later, installed from a downloaded file) every tap shows Android's
+ * request, and a "no" Android does not explain is [SmsAccessResult.Restricted]: Android showed its own message
+ * instead of the dialog, or the person still has to allow restricted settings ([smsAnswer]).
+ *
  * @param askedBefore true when the person said no to the dialog before.
- * @param onAnswered called when the person said no to the dialog, to remember it.
+ * @param onAnswered called when the person said no to the dialog ([SmsAccessResult.Denied] or
+ * [SmsAccessResult.Blocked]), to remember it.
  * @param onResult called with the answer.
  */
 @Composable
@@ -84,29 +134,32 @@ internal fun rememberSmsAccessRequest(
     var explainedBefore by rememberSaveable { mutableStateOf(false) }
     var unanswered by rememberSaveable { mutableIntStateOf(0) }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { answers ->
-        val explainedNow = activity?.shouldExplainSms() == true
-        val result = when {
-            answers[Manifest.permission.READ_SMS] == true -> SmsAccessResult.Granted
-            explainedNow -> SmsAccessResult.Denied
-            explainedBefore || unanswered > 0 || currentAskedBefore -> SmsAccessResult.Blocked
-            else -> null
-        }
+        val result = smsAnswer(
+            granted = answers[Manifest.permission.READ_SMS] == true,
+            explainedNow = activity?.shouldExplainSms() == true,
+            explainedBefore = explainedBefore,
+            unanswered = unanswered,
+            askedBefore = currentAskedBefore,
+            restricted = activity?.isRestrictedByAndroid(Guarded.SMS) == true,
+        )
         if (result == null) {
             unanswered++
         } else {
             unanswered = 0
-            if (result != SmsAccessResult.Granted) currentOnAnswered()
+            // Android's own lock is not the person's no: an install that is no longer locked still shows the dialog.
+            if (result == SmsAccessResult.Denied || result == SmsAccessResult.Blocked) currentOnAnswered()
             currentOnResult(result)
         }
     }
     return {
-        val granted = activity?.hasSmsAccess() == true
         explainedBefore = activity?.shouldExplainSms() == true
-        if (!granted && currentAskedBefore && !explainedBefore) {
-            currentOnResult(SmsAccessResult.Blocked)
-        } else {
-            launcher.launch(SmsPermissions)
-        }
+        val known = smsAnswerBeforeAsking(
+            granted = activity?.hasSmsAccess() == true,
+            explainedBefore = explainedBefore,
+            askedBefore = currentAskedBefore,
+            restricted = activity?.isRestrictedByAndroid(Guarded.SMS) == true,
+        )
+        if (known != null) currentOnResult(known) else launcher.launch(SmsPermissions)
     }
 }
 

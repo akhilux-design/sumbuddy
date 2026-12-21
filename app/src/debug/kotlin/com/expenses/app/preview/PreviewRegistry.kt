@@ -33,6 +33,7 @@ import com.expenses.app.preview.screens.onboardingScreenPreviews
 import com.expenses.app.preview.screens.paymentScreenPreviews
 import com.expenses.app.preview.screens.profilePictureScreenPreviews
 import com.expenses.app.preview.screens.quickAddScreenPreviews
+import com.expenses.app.preview.screens.restrictedScreenPreviews
 import com.expenses.app.preview.screens.reviewScreenPreviews
 import com.expenses.app.preview.screens.settleScreenPreviews
 import com.expenses.app.preview.screens.signInScreenPreviews
@@ -90,6 +91,7 @@ object PreviewRegistry {
             paymentScreenPreviews,
             profilePictureScreenPreviews,
             quickAddScreenPreviews,
+            restrictedScreenPreviews,
             reviewScreenPreviews,
             settleScreenPreviews,
             signInScreenPreviews,

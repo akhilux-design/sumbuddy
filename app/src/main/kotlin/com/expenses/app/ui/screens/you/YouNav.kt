@@ -24,6 +24,7 @@ import com.expenses.app.ui.nav.Lent
 import com.expenses.app.ui.nav.SetUpFamily
 import com.expenses.app.ui.nav.SignIn
 import com.expenses.app.ui.nav.TrackingStartDate
+import com.expenses.app.ui.nav.TurnOnSmsRestricted
 import com.expenses.app.ui.nav.TurnOnSmsTracking
 import com.expenses.app.ui.nav.WhatWeHaveRead
 import com.expenses.app.ui.nav.You
@@ -40,8 +41,9 @@ import com.expenses.app.ui.screens.signin.ActionProblemHaptic
 import com.expenses.app.ui.theme.LocalAppHaptics
 
 /**
- * Registers the You tab, Accounts and cards, What we've read, Tracking start date and Account. Owned by the you
- * feature (the you-and-join area of docs/groups-build-plan.md).
+ * Registers the You tab, Accounts and cards, What we've read, Tracking start date, Account, and turning SMS tracking
+ * on (the Privacy promise and One more step for SMS). Owned by the you feature (the you-and-join area of
+ * docs/groups-build-plan.md).
  */
 fun NavGraphBuilder.youDestinations(navController: NavController) {
     mainTab<You>(MainTab.You, navController) { padding ->
@@ -64,7 +66,23 @@ fun NavGraphBuilder.youDestinations(navController: NavController) {
         )
     }
     composable<TurnOnSmsTracking> { entry ->
-        TurnOnSmsTrackingRoute(onDone = { navController.leave(entry) })
+        TurnOnSmsTrackingRoute(
+            onDone = { navController.leave(entry) },
+            // Android's answer arrives before this screen is resumed again, so this is not rememberNavigateOnce.
+            onRestricted = {
+                if (navController.isCurrent(entry)) {
+                    navController.navigate(TurnOnSmsRestricted) { launchSingleTop = true }
+                }
+            },
+        )
+    }
+    composable<TurnOnSmsRestricted> { entry ->
+        TurnOnSmsRestrictedRoute(
+            onBack = { navController.leave(entry) },
+            onDone = {
+                if (navController.isCurrent(entry)) navController.popBackStack<TurnOnSmsTracking>(inclusive = true)
+            },
+        )
     }
     composable<AccountsAndCards> { entry ->
         val viewModel = appViewModel { app -> AccountsViewModel(app.accounts) }

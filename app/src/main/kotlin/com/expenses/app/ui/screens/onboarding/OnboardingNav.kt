@@ -22,6 +22,7 @@ import com.expenses.app.ui.nav.PrivacyPromise
 import com.expenses.app.ui.nav.Scanning
 import com.expenses.app.ui.nav.SignIn
 import com.expenses.app.ui.nav.SmsPermission
+import com.expenses.app.ui.nav.SmsRestricted
 import com.expenses.app.ui.nav.Welcome
 import com.expenses.app.ui.nav.YourName
 import com.expenses.app.ui.nav.finishOnboarding
@@ -31,11 +32,12 @@ import com.expenses.app.ui.nav.rememberNavigateOnce
 import com.expenses.app.ui.screens.payment.SystemDatePicker
 
 /**
- * Registers the onboarding graph: Welcome, Your name, Privacy promise (with the system SMS dialog, and SMS access
- * blocked when Android no longer asks), Allow notifications (Android 13 and later), How far back, Scanning SMS,
- * then Nothing found or Confirm accounts, and Home. Not allowing SMS access, or choosing to type expenses in,
- * finishes onboarding in manual mode. Onboarding has no sign-in; Welcome's "I already have an account" opens Sign in
- * (a destination of the sign-in feature), which comes back to Privacy promise. Owned by the onboarding feature.
+ * Registers the onboarding graph: Welcome, Your name, Privacy promise (with the system SMS dialog, SMS access
+ * blocked when Android no longer asks, and One more step for SMS when Android locks SMS access), Allow notifications
+ * (Android 13 and later), How far back, Scanning SMS, then Nothing found or Confirm accounts, and Home. Not allowing
+ * SMS access, or choosing to type expenses in, finishes onboarding in manual mode. Onboarding has no sign-in;
+ * Welcome's "I already have an account" opens Sign in (a destination of the sign-in feature), which comes back to
+ * Privacy promise. Owned by the onboarding feature.
  */
 fun NavGraphBuilder.onboardingGraph(navController: NavController) {
     navigation<OnboardingGraph>(startDestination = Welcome) {
@@ -54,6 +56,9 @@ fun NavGraphBuilder.onboardingGraph(navController: NavController) {
         }
         composable<SmsPermission> {
             SmsBlockedRoute(navController)
+        }
+        composable<SmsRestricted> { entry ->
+            SmsRestrictedRoute(navController, entry)
         }
         composable<NotificationPermission> {
             AllowNotificationsRoute(navController)
@@ -86,7 +91,8 @@ private fun YourNameRoute(navController: NavController, entry: NavBackStackEntry
 
 /**
  * Privacy promise. Allow SMS access shows the real system dialog over it: allowed goes on, Don't allow finishes
- * onboarding in manual mode, and "don't ask again" opens SMS access blocked.
+ * onboarding in manual mode, "don't ask again" opens SMS access blocked, and Android's own lock (an install from a
+ * downloaded file, Android 15 and later) opens One more step for SMS.
  */
 @Composable
 private fun PrivacyPromiseRoute(navController: NavController) {
@@ -99,9 +105,42 @@ private fun PrivacyPromiseRoute(navController: NavController) {
             SmsAccessResult.Granted -> navController.navigate(context.stepAfterSmsAccess())
             SmsAccessResult.Denied -> viewModel.useManualMode()
             SmsAccessResult.Blocked -> navController.navigate(SmsPermission)
+            SmsAccessResult.Restricted -> navController.navigate(SmsRestricted) { launchSingleTop = true }
         }
     }
     PrivacyPromiseScreen(onAllow = requestSms, onTypeByHand = viewModel::useManualMode)
+}
+
+/**
+ * One more step for SMS (C 50 to C 52). Open App info opens the app's page in Settings; back from there the main
+ * button asks Android again, and a second no shows the warning. It moves on by itself whenever the person comes back
+ * with access on; "Not now, I'll type them in" finishes onboarding in manual mode. Back returns to Privacy promise.
+ */
+@Composable
+private fun SmsRestrictedRoute(navController: NavController, entry: NavBackStackEntry) {
+    val context = LocalContext.current
+    val viewModel = appViewModel { app -> SmsAccessViewModel(app.settings) }
+    val askedBefore by viewModel.askedBefore.collectAsStateWithLifecycle()
+    CollectEffects(viewModel.manualModeStored) { navController.finishOnboarding() }
+    val toNextStep = {
+        if (navController.isCurrent(entry)) {
+            navController.navigate(context.stepAfterSmsAccess()) { popUpTo<SmsRestricted> { inclusive = true } }
+        }
+    }
+    val help = rememberRestrictedHelp(hasAccess = { context.hasSmsAccess() }, onAccessOn = toNextStep)
+    val requestSms = rememberSmsAccessRequest(askedBefore = askedBefore, onAnswered = viewModel::onAnswered) { result ->
+        if (result == SmsAccessResult.Granted) help.accessOn(toNextStep) else help.refused()
+    }
+    RestrictedHelpScreen(
+        kind = RestrictedHelpKind.SmsOnboarding,
+        step = help.step,
+        onOpenAppInfo = {
+            help.leaveFor(RestrictedHelpAway.AppInfo)
+            context.openAppSettings()
+        },
+        onAllow = requestSms,
+        onNotNow = viewModel::useManualMode,
+    )
 }
 
 /** SMS access blocked. It moves on by itself when the person comes back from Settings with access on. */

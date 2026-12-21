@@ -49,11 +49,16 @@ Obtainium or Orion installed it, they bring the updates and the app's own check 
 1. Download only from the links above (GitHub, `github.com/akhilux-design/sumbuddy`), or let Obtainium do it.
 2. Open the file. Android asks once to let your browser or file manager "install unknown apps": allow it for that one
    app, and turn it off again afterwards if you like (Settings > Apps > Special app access > Install unknown apps).
-3. Updates install over the old version only when they are signed with the same key, so a tampered APK cannot
+3. On Android 13 and later, Android locks some settings for an app installed from a downloaded file: notification
+   access, and on Android 15 and later SMS access too. When SumBuddy asks for one, Android may say "Restricted
+   setting" or "App was denied access". Then open Settings > Apps > SumBuddy, tap the three dots (⋮) at the top
+   right, then Allow restricted settings (Android shows this item only after that message), confirm, and go back to
+   SumBuddy; the app shows these steps when it happens. Installs through Obtainium are usually not locked this way.
+4. Updates install over the old version only when they are signed with the same key, so a tampered APK cannot
    replace SumBuddy quietly. To check a download yourself, compare its SHA-256 with `SHA256SUMS` on the release page,
    or compare the signing certificate with the fingerprint in [`docs/releasing.md`](docs/releasing.md) (for example
    with the AppVerifier app, or `apksigner verify --print-certs sumbuddy.apk`).
-4. Play Protect may warn about an app it has not seen before. That is expected for apps from outside Google Play.
+5. Play Protect may warn about an app it has not seen before. That is expected for apps from outside Google Play.
 
 ## What it reads, and what never leaves your phone
 
@@ -67,7 +72,8 @@ Obtainium or Orion installed it, they bring the updates and the app's own check 
 | A Splitwise export file | Read once, never saved | Only the group it holds (names, expenses, amounts, dates), as for any group |
 
 - **Permissions:** read and receive SMS (to find payments; you can say no and add payments by hand), notifications
-  (to tell you about a new payment, or money that looks like a friend paying you back), internet (for sign-in, splitting, Family and Import from Splitwise, and a daily
+  (to tell you about a new payment, or money that looks like a friend paying you back), notification access
+  (optional, given in Android's settings, to find payments in bank emails and payment apps), internet (for sign-in, splitting, Family and Import from Splitwise, and a daily
   check for a new version on GitHub) and installing an update you chose to download.
   The full list, with the ones the libraries add, is under [Permissions](#permissions).
 - **Without signing in** SumBuddy is a tracker that works fully offline, and nothing about you is stored on the
@@ -96,6 +102,11 @@ Every permission in the release APK's merged manifest:
 | `FOREGROUND_SERVICE` | WorkManager | On Android 11 and older, urgent background work (reading SMS, an update you chose to download) runs as a short foreground service with a quiet notification that shows no message content. |
 | `com.google.android.c2dm.permission.RECEIVE` | Firebase Cloud Messaging | Receives push messages ("group X changed") through Google Play services, only after you sign in. |
 | `com.akhilux.xpense.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` | AndroidX Core | The app's own signature permission, which keeps its internal broadcast receivers private on older Android versions. No other app can hold it. |
+
+Two services Android binds to, which are not permissions the app holds: the notification listener
+(`BIND_NOTIFICATION_LISTENER_SERVICE`, only after you give notification access) and the Quick Settings tile
+(`BIND_QUICK_SETTINGS_TILE`). The manifest's `<queries>` names the apps Payment notifications can read, so the app can
+tell which are installed.
 
 The Credential Manager library would also add `USE_BIOMETRIC` and `USE_FINGERPRINT` (for passkeys). SumBuddy signs
 in with Google only, so `app/src/main/AndroidManifest.xml` removes both.

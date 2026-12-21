@@ -55,6 +55,13 @@ data object PrivacyPromise
 @Serializable
 data object SmsPermission
 
+/**
+ * One more step for SMS (design/spec/v1.0.0 C 50 to C 52): Android 15 or later refused SMS access by itself because
+ * the app was installed from a downloaded file, and the person must allow restricted settings in App info once.
+ */
+@Serializable
+data object SmsRestricted
+
 /** Allow notifications (design 01-onboarding/07-allow-notifications); skipped below Android 13. */
 @Serializable
 data object NotificationPermission
@@ -231,6 +238,13 @@ data object TrackingStartDate
  */
 @Serializable
 data object TurnOnSmsTracking
+
+/**
+ * One more step for SMS (design/spec/v1.0.0 C 53) after [TurnOnSmsTracking], when Android refused SMS access by itself
+ * because the app was installed from a downloaded file. Tracking turns on once access is allowed.
+ */
+@Serializable
+data object TurnOnSmsRestricted
 
 // ---- Groups and splitting (docs/groups-build-plan.md). Ids are the server's lowercase UUID strings. ----
 
