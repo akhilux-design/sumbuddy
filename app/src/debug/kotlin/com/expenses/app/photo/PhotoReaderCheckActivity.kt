@@ -31,8 +31,10 @@ import com.expenses.app.ExpensesApplication
 import com.expenses.app.R
 import com.expenses.app.ui.components.AppButton
 import com.expenses.app.ui.components.core.AppText
+import com.expenses.app.ui.format.formatMoney
 import com.expenses.app.ui.theme.AppTheme
 import com.expenses.app.ui.theme.Space
+import com.expenses.parser.MoneySigns
 import java.io.File
 import java.io.FileOutputStream
 import java.time.LocalDate
@@ -110,7 +112,7 @@ class PhotoReaderCheckActivity : ComponentActivity() {
                     AppText(
                         stringResource(
                             R.string.photo_check_amount,
-                            read.amountMinor?.toString() ?: none,
+                            read.amountMinor?.let { formatMoney(it, read.billCurrency ?: MoneySigns.INR) } ?: none,
                             read.billCurrency ?: none,
                             read.printedPrice.toString(),
                         ),
