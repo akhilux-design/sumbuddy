@@ -1,6 +1,9 @@
 package com.expenses.app.ui.format
 
+import android.content.res.Resources
+import com.expenses.app.R
 import com.expenses.app.data.model.Expense
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.abs
 
 /**
@@ -46,6 +49,80 @@ fun formatMoney(amountMinor: Long, currency: CurrencyInfo, alwaysShowMinor: Bool
         sb.append('.').append(minor.toString().padStart(currency.scale, '0'))
     }
     return sb.toString()
+}
+
+/**
+ * What a screen reader says for an amount held in minor units of [currency] outside rupees (1.0.0,
+ * build/keep/v1.0.0/spec-G.md "Accessibility names"): the number and the currency's name from [CurrencyInfo], "1,240
+ * UAE dirhams", "1 US dollar"; the minor units after it in their own word where the app knows one ("54 US dollars 10
+ * cents", "1 Kuwaiti dinar 250 fils"), else the decimals before the name ("12.50 Swiss francs"). A negative amount
+ * starts "minus". Null for rupees: they are read as written, as before 1.0.0.
+ */
+fun spokenMoney(resources: Resources, amountMinor: Long, currency: String): String? {
+    val info = CurrencyInfo.of(currency)
+    if (info.isRupees) return null
+    val value = abs(amountMinor)
+    val major = value / info.minorPerMajor
+    val minor = value % info.minorPerMajor
+    val whole = groupThrees(major)
+    val name = if (major == 1L) info.nameSingular else info.namePlural
+    val minorWords = MinorUnitWords[info.code]
+    val spoken = when {
+        minor == 0L -> resources.getString(R.string.currency_spoken_amount, whole, name)
+        minorWords != null -> resources.getString(
+            R.string.currency_spoken_amount_and_minor,
+            whole,
+            name,
+            resources.getQuantityString(minorWords, minor.toInt(), minor.toString()),
+        )
+        else -> resources.getString(
+            R.string.currency_spoken_amount,
+            "$whole.${minor.toString().padStart(info.scale, '0')}",
+            info.namePlural,
+        )
+    }
+    return if (amountMinor < 0) resources.getString(R.string.currency_spoken_minus, spoken) else spoken
+}
+
+/**
+ * [text] as a screen reader should say it when it holds amounts [formatMoney] wrote in [currency]: each of them read by
+ * name with [spokenMoney] ("You lent JP¥4,500" is said "You lent 4,500 Japanese yen"), the rest as it is. Null for
+ * rupees and when [text] holds no such amount, so it is read as written.
+ */
+fun spokenMoneyIn(resources: Resources, text: String, currency: String): String? {
+    val info = CurrencyInfo.of(currency)
+    if (info.isRupees) return null
+    val written = writtenAmount(info)
+    if (!written.containsMatchIn(text)) return null
+    return written.replace(text) { match ->
+        val (sign, digits, decimals) = match.destructured
+        val major = digits.replace(",", "").toLongOrNull() ?: return@replace match.value
+        val minor = decimals.ifEmpty { "0" }.toLong()
+        val amount = major * info.minorPerMajor + minor
+        spokenMoney(resources, if (sign.isEmpty()) amount else -amount, info.code) ?: match.value
+    }
+}
+
+/**
+ * An amount as [formatMoney] writes it in [info]'s currency: an optional minus, the mark (not right after a letter or a
+ * digit, so "$" is not found in "CA$12"), the whole part grouped in threes and the decimals of its scale.
+ */
+private fun writtenAmount(info: CurrencyInfo): Regex = WrittenAmounts.getOrPut(info.code) {
+    val decimals = if (info.scale > 0) """(?:\.(\d{${info.scale}}))?""" else "()"
+    Regex("""(?<![\p{L}\p{N}])(-?)${Regex.escape(info.mark)}(\d{1,3}(?:,\d{3})*)$decimals(?!\d)""")
+}
+
+private val WrittenAmounts = ConcurrentHashMap<String, Regex>()
+
+/**
+ * The word for the minor units of the currencies whose minor units have a well-known English name; every other
+ * currency is read with its decimals (build/keep/v1.0.0/questions.md BW2-2).
+ */
+private val MinorUnitWords: Map<String, Int> = buildMap {
+    listOf("USD", "EUR", "CAD", "AUD", "NZD", "SGD", "HKD").forEach { put(it, R.plurals.currency_spoken_cents) }
+    put("GBP", R.plurals.currency_spoken_pence)
+    listOf("AED", "KWD", "BHD").forEach { put(it, R.plurals.currency_spoken_fils) }
+    put("SAR", R.plurals.currency_spoken_halalas)
 }
 
 /** Formats a count with Indian digit grouping, the same as amounts: 1902 becomes "1,902", 123456 "1,23,456". */

@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.expenses.app.R
@@ -15,6 +16,7 @@ import com.expenses.app.ui.components.MainTab
 import com.expenses.app.ui.components.TopBar
 import com.expenses.app.ui.components.core.AppText
 import com.expenses.app.ui.format.CurrencyInfo
+import com.expenses.app.ui.format.LocalOpenCurrency
 import com.expenses.app.ui.format.formatMoney
 import com.expenses.app.ui.icons.AppIcon
 import com.expenses.app.ui.screens.activity.ActivityContent
@@ -40,6 +42,7 @@ import com.expenses.app.ui.screens.payment.ExpenseDetailUiState
 import com.expenses.app.ui.screens.payment.PaymentSamples
 import com.expenses.app.ui.screens.review.ReviewPaymentsSamples
 import com.expenses.app.ui.screens.review.ReviewPaymentsScreen
+import com.expenses.app.ui.screens.review.ReviewPaymentsUiState
 import com.expenses.app.ui.screens.stats.StatsSamples
 import com.expenses.app.ui.screens.stats.StatsScreen
 import com.expenses.app.ui.shell.MainScaffold
@@ -54,25 +57,52 @@ import java.time.YearMonth
  * "Your month"), "currency-stats-usd" (G 211), "currency-lent-usd" (G 213's Tag and amounts on today's Lent screen),
  * "currency-review-usd" (G 215: the Tag under "Review payments" and a dollar card), "currency-expense-detail-usd"
  * (G 220's amount), "currency-expense-detail-jpy" (the yen bug fixed: "JP¥4,500", was "JPY 45"),
- * "currency-activity-foreign-row" (G 222: a yen row in the rupee list keeps its own mark), "currency-top-bar" (the
+ * "currency-activity-foreign-row" (G 222: a yen row in the rupee list keeps its own mark), "currency-review-loading-usd"
+ * and "currency-lent-loading-usd" (the loading frames with the Tag), "currency-review-add-all-other-currency" (not
+ * drawn: Add all says a card in another currency is not counted), "currency-top-bar" (the
  * Top Bar with Tag under the plain one) and "currency-marks" (what Android's ICU gives in en-IN for each kind of
  * currency: mark, decimals, names, the cap).
  */
 val currencyPreviews: List<PreviewEntry> = listOf(
-    PreviewEntry(name = "currency-activity-usd", fullScreen = true) { ActivityTab(UsdActivity) },
+    PreviewEntry(name = "currency-activity-usd", fullScreen = true) { InUsd { ActivityTab(UsdActivity) } },
     PreviewEntry(name = "currency-activity-foreign-row", fullScreen = true) { ActivityTab(ForeignRowActivity) },
-    PreviewEntry(name = "currency-month-usd", fullScreen = true) { MonthScreen(state = UsdMonth) },
+    PreviewEntry(name = "currency-month-usd", fullScreen = true) { InUsd { MonthScreen(state = UsdMonth) } },
     PreviewEntry(name = "currency-stats-usd", fullScreen = true) {
-        StatsScreen(state = StatsSamples.default.copy(currency = USD, content = StatsSamples.default.content?.copy(currency = USD)))
+        InUsd {
+            StatsScreen(state = StatsSamples.default.copy(currency = USD, content = StatsSamples.default.content?.copy(currency = USD)))
+        }
     },
-    PreviewEntry(name = "currency-lent-usd", fullScreen = true) { LentScreen(state = UsdLent, onEvent = {}, currency = USD) },
+    PreviewEntry(name = "currency-lent-usd", fullScreen = true) { InUsd { LentScreen(state = UsdLent, onEvent = {}, currency = USD) } },
     PreviewEntry(name = "currency-review-usd", fullScreen = true) {
-        val sample = ReviewPaymentsSamples.reviewing
+        InUsd {
+            val sample = ReviewPaymentsSamples.reviewing
+            ReviewPaymentsScreen(
+                state = sample.copy(
+                    currency = USD,
+                    card = sample.card.copy(amountMinor = 5_410, payee = "Whole Foods", category = Category.GROCERIES, currency = USD),
+                ),
+                onEvent = {},
+                reduceMotion = false,
+            )
+        }
+    },
+    // W2 review fixes: the frames before the first read already carry the open currency's Tag (G 213, G 215), so the
+    // Top Bar is 80 from the start.
+    PreviewEntry(name = "currency-review-loading-usd", fullScreen = true) {
+        InUsd {
+            ReviewPaymentsScreen(state = ReviewPaymentsUiState.Loading, onEvent = {}, reduceMotion = false, currency = USD)
+        }
+    },
+    PreviewEntry(name = "currency-lent-loading-usd", fullScreen = true) {
+        InUsd {
+            LentScreen(state = LentUiState.Loading, onEvent = {}, currency = USD)
+        }
+    },
+    // Not drawn: Add all with rupees open and one card in dollars: added, not in the Total (build/keep/v1.0.0/not-drawn.md).
+    PreviewEntry(name = "currency-review-add-all-other-currency", fullScreen = true) {
+        val sample = ReviewPaymentsSamples.addAll
         ReviewPaymentsScreen(
-            state = sample.copy(
-                currency = USD,
-                card = sample.card.copy(amountMinor = 5_410, payee = "Whole Foods", category = Category.GROCERIES, currency = USD),
-            ),
+            state = sample.copy(addAll = sample.addAll?.copy(count = 15, otherCurrencyCount = 1)),
             onEvent = {},
             reduceMotion = false,
         )
@@ -97,6 +127,15 @@ val currencyPreviews: List<PreviewEntry> = listOf(
 )
 
 private const val USD = "USD"
+
+/**
+ * [content] with dollars open, as the app's root provides it (`AppRoot`): screen readers then say the open currency's
+ * amounts by name ("$54.10" as "54 US dollars 10 cents").
+ */
+@Composable
+private fun InUsd(content: @Composable () -> Unit) {
+    CompositionLocalProvider(LocalOpenCurrency provides USD, content = content)
+}
 
 private val november: YearMonth = YearMonth.of(2026, 11)
 

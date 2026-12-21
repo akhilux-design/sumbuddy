@@ -19,6 +19,7 @@ import com.expenses.app.di.appViewModel
 import com.expenses.app.groups.match.observeGroupDetails
 import com.expenses.app.lend.LendNotifications
 import com.expenses.app.lend.LendRemindShare
+import com.expenses.app.ui.format.LocalOpenCurrency
 import com.expenses.app.ui.nav.AddLoan
 import com.expenses.app.ui.nav.EditLoan
 import com.expenses.app.ui.nav.AddToExpenses
@@ -59,8 +60,12 @@ fun NavGraphBuilder.lendDestinations(navController: NavController) {
  */
 @Composable
 private fun LentRoute(navController: NavController, entry: NavBackStackEntry) {
+    val open = LocalOpenCurrency.current
     val viewModel = appViewModel { app ->
-        LentViewModel(app.loans, app.clock, createSavedStateHandle(), app.groups.observeAvatarColors(), app.settings.openCurrency)
+        LentViewModel(
+            app.loans, app.clock, createSavedStateHandle(), app.groups.observeAvatarColors(), app.settings.openCurrency,
+            initialCurrency = open,
+        )
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val currency by viewModel.currency.collectAsStateWithLifecycle()

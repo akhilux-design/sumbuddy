@@ -64,6 +64,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.expenses.app.R
 import com.expenses.app.data.model.CategoryTotal
+import com.expenses.app.data.model.Expense
 import com.expenses.app.data.model.ExpenseScope
 import com.expenses.app.ui.components.AppButton
 import com.expenses.app.ui.components.AppInput
@@ -82,6 +83,7 @@ import com.expenses.app.ui.format.categoryIcon
 import com.expenses.app.ui.format.categoryName
 import com.expenses.app.ui.format.currencyTag
 import com.expenses.app.ui.format.formatMoney
+import com.expenses.app.ui.format.ReadAmountsIn
 import com.expenses.app.ui.format.upiIdLineBreaks
 import com.expenses.app.ui.icons.AppIcon
 import com.expenses.app.ui.icons.ArtIcon
@@ -149,6 +151,9 @@ private val BreakdownIconSize = 32.dp
  * follows the finger without tilting, does not fly, and the next one simply takes its place. Haptics still play.
  * @param initialDrag where the top card starts, dragged this far (right when positive), for previews of the
  * dragging states.
+ * @param currency 1.0.0: the open currency's code, for the Tag of the frame drawn while the stack is read and when
+ * nothing waits ([ReviewPaymentsViewModel.currency]), so the Top Bar is 80 high from the first frame in another currency
+ * than rupees (G 215) and never grows when the cards come. The stack and All sorted carry their own.
  */
 @Composable
 fun ReviewPaymentsScreen(
@@ -157,6 +162,7 @@ fun ReviewPaymentsScreen(
     modifier: Modifier = Modifier,
     reduceMotion: Boolean = LocalReducedMotion.current,
     initialDrag: Dp = 0.dp,
+    currency: String = Expense.INR,
 ) {
     // The caller leaves when nothing is waiting: the last screen shown stays drawn while it goes, and ignores taps.
     val last = remember { LastShown() }
@@ -176,6 +182,7 @@ fun ReviewPaymentsScreen(
             ReviewPaymentsUiState.Loading, ReviewPaymentsUiState.NothingWaiting -> PaymentPage(
                 title = stringResource(R.string.review_title),
                 onBack = { events(ReviewPaymentsEvent.Back) },
+                currencyTag = currencyTag(currency),
             ) {}
             is ReviewPaymentsUiState.Reviewing -> ReviewingContent(current, events, reduceMotion, initialDrag, Modifier)
             is ReviewPaymentsUiState.Sorted -> SortedContent(current, events, Modifier)
@@ -631,7 +638,9 @@ private fun DrawScope.drawNextCards(cardsBehind: Int, shift: Float, backAlpha: F
 
 /**
  * The Add all sheet (design 37), a [BottomSheet] shown in [overlay]: the question, the breakdown by category with the
- * total, the note, "Add all N" and "Cancel". A tap on the scrim, or a drag down past the dismiss line, cancels.
+ * total, the note, "Add all N" and "Cancel". A tap on the scrim, or a drag down past the dismiss line, cancels. The
+ * breakdown and the total are in [currency], the open one; payments in another currency are added too, and a line under
+ * the total says they are not counted (1.0.0, not drawn).
  */
 @Composable
 private fun AddAllSheet(summary: AddAllSummary, currency: String, onConfirm: () -> Unit, onCancel: () -> Unit, overlay: OverlayScope) {
@@ -663,6 +672,17 @@ private fun AddAllSheet(summary: AddAllSummary, currency: String, onConfirm: () 
             ) {
                 AppText(text = stringResource(R.string.review_add_all_total), style = AppTheme.type.title)
                 AppText(text = formatMoney(summary.totalMinor, currency), style = AppTheme.type.amountM)
+            }
+            // 1.0.0 (not drawn): payments in another currency are added but not in the Total, so the sheet says why the
+            // lines count fewer than the title.
+            val other = summary.otherCurrencyCount
+            if (other > 0) {
+                AppText(
+                    text = pluralStringResource(R.plurals.review_add_all_other_currency, other, other),
+                    style = AppTheme.type.caption,
+                    modifier = Modifier.fillMaxWidth(),
+                    color = AppTheme.colors.textSecondary,
+                )
             }
         }
         AppText(
@@ -699,84 +719,87 @@ private fun AddAllSheet(summary: AddAllSummary, currency: String, onConfirm: () 
 private fun EditSheet(edit: ReviewEdit, onEvent: (ReviewPaymentsEvent) -> Unit, overlay: OverlayScope) {
     val card = edit.card
     val category = categoryName(edit.category, edit.custom)
-    BottomSheet(
-        title = stringResource(R.string.review_edit_title),
-        onDismiss = { onEvent(ReviewPaymentsEvent.CancelEdit) },
-        overlay = overlay,
-        subtitle = stringResource(
-            R.string.review_edit_payment,
-            formatMoney(card.amountMinor, card.currency),
-            whenAndSourceText(card.time, card.account, card.paidWith),
-        ),
-    ) {
-        Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.s12)) {
-            AppInput(
-                value = edit.payee,
-                onValueChange = { onEvent(ReviewPaymentsEvent.EditPayee(it)) },
-                label = stringResource(R.string.payment_input_paid_to),
-                modifier = Modifier.fillMaxWidth(),
-                keyboardOptions = KeyboardOptions(
-                    capitalization = KeyboardCapitalization.Words,
-                    imeAction = ImeAction.Next,
-                ),
-            )
-            CategoryPicker(
-                selected = edit.choice,
-                onSelect = { onEvent(ReviewPaymentsEvent.EditCategory(it.category, it.customId)) },
-                onMore = { onEvent(ReviewPaymentsEvent.EditMoreCategories) },
-                customCategories = listOfNotNull(edit.custom),
-            )
-            // A card bill payment counts for nobody: no Count it in, as on Add to expenses and Expense detail's edit.
-            if (edit.category.countsAsSpending) {
-                ScopePicker(selected = edit.scope, onSelect = { onEvent(ReviewPaymentsEvent.EditScope(it)) })
+    // Its line is read in the payment's own currency (spec-G.md "Accessibility names").
+    ReadAmountsIn(card.currency) {
+        BottomSheet(
+            title = stringResource(R.string.review_edit_title),
+            onDismiss = { onEvent(ReviewPaymentsEvent.CancelEdit) },
+            overlay = overlay,
+            subtitle = stringResource(
+                R.string.review_edit_payment,
+                formatMoney(card.amountMinor, card.currency),
+                whenAndSourceText(card.time, card.account, card.paidWith),
+            ),
+        ) {
+            Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.s12)) {
+                AppInput(
+                    value = edit.payee,
+                    onValueChange = { onEvent(ReviewPaymentsEvent.EditPayee(it)) },
+                    label = stringResource(R.string.payment_input_paid_to),
+                    modifier = Modifier.fillMaxWidth(),
+                    keyboardOptions = KeyboardOptions(
+                        capitalization = KeyboardCapitalization.Words,
+                        imeAction = ImeAction.Next,
+                    ),
+                )
+                CategoryPicker(
+                    selected = edit.choice,
+                    onSelect = { onEvent(ReviewPaymentsEvent.EditCategory(it.category, it.customId)) },
+                    onMore = { onEvent(ReviewPaymentsEvent.EditMoreCategories) },
+                    customCategories = listOfNotNull(edit.custom),
+                )
+                // A card bill payment counts for nobody: no Count it in, as on Add to expenses and Expense detail's edit.
+                if (edit.category.countsAsSpending) {
+                    ScopePicker(selected = edit.scope, onSelect = { onEvent(ReviewPaymentsEvent.EditScope(it)) })
+                }
+                AppInput(
+                    value = edit.note,
+                    onValueChange = { onEvent(ReviewPaymentsEvent.EditNote(it)) },
+                    label = stringResource(R.string.payment_input_note),
+                    modifier = Modifier.fillMaxWidth(),
+                    keyboardOptions = KeyboardOptions(
+                        capitalization = KeyboardCapitalization.Sentences,
+                        imeAction = ImeAction.Done,
+                    ),
+                )
+                val payee = edit.payee.trim()
+                SettingRow(
+                    title = stringResource(R.string.payment_add_always_title),
+                    subtitle = if (payee.isEmpty()) {
+                        stringResource(R.string.payment_add_always_subtitle_no_merchant)
+                    } else {
+                        // What it will do, Family included: "Swiggy is always Food · Family", as on Add to expenses.
+                        stringResource(
+                            if (countedScope(edit.category, edit.scope) == ExpenseScope.FAMILY) {
+                                R.string.payment_add_always_subtitle_family
+                            } else {
+                                R.string.payment_add_always_subtitle
+                            },
+                            upiIdLineBreaks(payee),
+                            category,
+                        )
+                    },
+                    icon = AppIcon.Repeat,
+                    checked = edit.alwaysThisCategory,
+                    onCheckedChange = { onEvent(ReviewPaymentsEvent.EditAlways(it)) },
+                    trailing = { AppSwitch(checked = edit.alwaysThisCategory, onCheckedChange = null) },
+                )
             }
-            AppInput(
-                value = edit.note,
-                onValueChange = { onEvent(ReviewPaymentsEvent.EditNote(it)) },
-                label = stringResource(R.string.payment_input_note),
-                modifier = Modifier.fillMaxWidth(),
-                keyboardOptions = KeyboardOptions(
-                    capitalization = KeyboardCapitalization.Sentences,
-                    imeAction = ImeAction.Done,
-                ),
-            )
-            val payee = edit.payee.trim()
-            SettingRow(
-                title = stringResource(R.string.payment_add_always_title),
-                subtitle = if (payee.isEmpty()) {
-                    stringResource(R.string.payment_add_always_subtitle_no_merchant)
-                } else {
-                    // What it will do, Family included: "Swiggy is always Food · Family", as on Add to expenses.
-                    stringResource(
-                        if (countedScope(edit.category, edit.scope) == ExpenseScope.FAMILY) {
-                            R.string.payment_add_always_subtitle_family
-                        } else {
-                            R.string.payment_add_always_subtitle
-                        },
-                        upiIdLineBreaks(payee),
-                        category,
-                    )
-                },
-                icon = AppIcon.Repeat,
-                checked = edit.alwaysThisCategory,
-                onCheckedChange = { onEvent(ReviewPaymentsEvent.EditAlways(it)) },
-                trailing = { AppSwitch(checked = edit.alwaysThisCategory, onCheckedChange = null) },
-            )
-        }
-        Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.s12)) {
-            AppButton(
-                label = stringResource(R.string.review_edit_save),
-                onClick = overlay.guard { onEvent(ReviewPaymentsEvent.SaveEdit) },
-                modifier = Modifier.fillMaxWidth(),
-                enabled = !edit.saving,
-            )
-            AppButton(
-                label = stringResource(R.string.review_edit_cancel),
-                onClick = overlay.guard { onEvent(ReviewPaymentsEvent.CancelEdit) },
-                modifier = Modifier.fillMaxWidth(),
-                style = ButtonStyle.Ghost,
-                size = ButtonSize.Medium,
-            )
+            Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.s12)) {
+                AppButton(
+                    label = stringResource(R.string.review_edit_save),
+                    onClick = overlay.guard { onEvent(ReviewPaymentsEvent.SaveEdit) },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = !edit.saving,
+                )
+                AppButton(
+                    label = stringResource(R.string.review_edit_cancel),
+                    onClick = overlay.guard { onEvent(ReviewPaymentsEvent.CancelEdit) },
+                    modifier = Modifier.fillMaxWidth(),
+                    style = ButtonStyle.Ghost,
+                    size = ButtonSize.Medium,
+                )
+            }
         }
     }
 }

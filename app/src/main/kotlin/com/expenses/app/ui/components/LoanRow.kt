@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.Constraints
 import com.expenses.app.lend.LoanStatus
 import com.expenses.app.ui.components.core.AppText
 import com.expenses.app.ui.components.core.IconBubble
+import com.expenses.app.ui.format.spokenMoneyText
 import com.expenses.app.ui.icons.AppIcon
 import com.expenses.app.ui.theme.AppTheme
 import com.expenses.app.ui.theme.Space
@@ -59,12 +60,13 @@ fun LoanRow(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
 ) {
+    val spoken = spokenMoneyText(description)
     Row(
         modifier = modifier
             .flatRowSurface(AppTheme.colors.bgSurface)
             .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
             .clearAndSetSemantics {
-                contentDescription = description
+                contentDescription = spoken
                 if (onClick != null) role = Role.Button
             }
             .padding(Space.s12),

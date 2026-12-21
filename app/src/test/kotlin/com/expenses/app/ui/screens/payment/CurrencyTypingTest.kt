@@ -70,7 +70,11 @@ class CurrencyTypingTest {
 
     @Test fun typingKeepsNoMoreDecimalsThanTheCurrencyHas() {
         assertEquals("12.99", cleanAmountText("12.999", "USD"))
-        assertEquals("455", cleanAmountText("45.5", "JPY"))
+        // Yen: the point and every digit after it go, never joining the whole part (45.5 is not 455).
+        assertEquals("45", cleanAmountText("45.5", "JPY"))
+        assertEquals("4,500", cleanAmountText("4,500.00", "JPY"))
+        assertEquals(LoanForms.Result.Amount(4_500), LoanForms.read(cleanAmountText("4,500.00", "JPY"), "JPY"))
+        assertEquals("12", cleanAmountText("12.", "JPY"))
         assertEquals("1.234", cleanAmountText("1.23456", "KWD"))
         assertEquals("1,2.3", cleanAmountText("1,2a.3.", "USD"))
         // Rupees as before 1.0.0: extra decimals are refused on save, not while typing.

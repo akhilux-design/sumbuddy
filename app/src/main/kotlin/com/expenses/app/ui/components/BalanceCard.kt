@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.dp
 import com.expenses.app.ui.components.core.AppText
 import com.expenses.app.ui.components.core.RaisedSurface
 import com.expenses.app.ui.components.core.designLineHeight
+import com.expenses.app.ui.format.spokenMoneyOrNull
 import com.expenses.app.ui.motion.FadeThroughContent
 import com.expenses.app.ui.theme.AppColors
 import com.expenses.app.ui.theme.AppTheme
@@ -153,15 +154,19 @@ private fun BalanceCardContent(text: BalanceCardText, color: Color, onRingClick:
 
 /**
  * The big amount in `Amount/XL`. It keeps to one line: when the amount is too wide for the card (a large sum,
- * or a large font size setting) the text is drawn smaller, down to the `Heading/L` size, so no digit is lost.
+ * or a large font size setting) the text is drawn smaller, down to the `Heading/L` size, so no digit is lost. As
+ * `AppText`, an amount in another currency than rupees is read by its currency's name ("50 US dollars").
  */
 @Composable
 private fun BalanceAmount(amount: String, color: Color, modifier: Modifier = Modifier) {
     val type = AppTheme.type
+    val spoken = spokenMoneyOrNull(amount)
     BasicText(
         text = amount,
         // The box is the 56dp Amount/XL line, as in the design, at every step of the size.
-        modifier = modifier.designLineHeight(type.amountXL),
+        modifier = modifier
+            .then(if (spoken == null) Modifier else Modifier.semantics { contentDescription = spoken })
+            .designLineHeight(type.amountXL),
         style = type.amountXL.copy(color = color),
         maxLines = 1,
         softWrap = false,

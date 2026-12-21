@@ -141,11 +141,18 @@ object ReceiptRules {
         "\\b(?:gstin|gst no|gst in|fssai|cin|pan|tin|batch|b no|mfg|mfd|lic|licence|license|d l no|txn|transaction id|" +
             "ref no|rrn|upi ref|tid|mid|terminal|approval|auth code|card no|a c no|account no|ph|phone|tel|mob|mobile|" +
             "contact|call|whatsapp|customer care|helpline)\\b|" +
-            "\\b(?:bill|invoice|inv|receipt|order|token|kot|table|voucher|serial|sr)\\s+(?:no\\s+|number\\s+|id\\s+)?\\d",
+            // "Bill 4821" is a bill's number; "Total Bill 612.40" is its total.
+            "(?<!(?:total|net|grand) )\\b(?:bill|invoice|inv|receipt|order|token|kot|table|voucher|serial|sr)\\s+" +
+            "(?:no\\s+|number\\s+|id\\s+)?\\d",
     )
 
-    /** A "Tendered" or "Cash" line: numbers below it are cash given and change, not the bill. */
-    private val TENDER_LINE = Regex("\\btendered\\b|^cash\\b(?!\\s+(?:memo|bill|invoice|sale|sales|receipt))")
+    /**
+     * A "Tendered" or "Cash" line: numbers below it are cash given and change, not the bill. "Cash" alone, or the cash
+     * given ("Cash Paid", "Cash Received 500"); never "Cash Memo", "Cash Discount", "Cash Counter 2" or "Cash/Card".
+     */
+    private val TENDER_LINE = Regex(
+        "\\btendered\\b|^cash(?:\\s+(?:tender|paid|received|recd|rcvd|given|amount|amt))?(?:\\s+(?:rs|inr|rupees))?(?:\\s+\\d|$)",
+    )
 
     /**
      * A currency token printed before a number: a sign glued to up to three capitals ("US$", "S$", "R$"), "$", "€", "£",
@@ -405,7 +412,8 @@ object ReceiptRules {
             val found = candidates(infos, keys, ignored)
             if (found.isEmpty()) continue
             totalLineExists = true
-            val usable = found.filter { tender == null || it.line <= tender }
+            // Of several of the same trust, none after the cash given (b8); one alone is the total wherever it is.
+            val usable = if (found.size > 1) found.filter { tender == null || it.line <= tender } else found
             usable.maxByOrNull { it.value }?.let { return BillAmount(it, totalLineExists = true) }
         }
         return BillAmount(null, totalLineExists || infos.any { info -> !info.isId && hasKey(info.rest, levels.flatten(), ignored) })
@@ -439,7 +447,8 @@ object ReceiptRules {
             if (hasKey(info.rest, keys, ignored)) {
                 val right = rightOf(infos, info)?.takeUnless { it.isId } ?: continue
                 val money = right.amounts.firstOrNull() ?: continue
-                found += Candidate(info.index, money.value, money.currency ?: labelCurrency(right, 0))
+                // A bare number in a column takes the currency its key names ("Total Amount (AED)" | "10.24").
+                found += Candidate(info.index, money.value, money.currency ?: labelCurrency(right, 0) ?: restCurrency(info))
             }
         }
         return found
@@ -462,6 +471,16 @@ object ReceiptRules {
         val money = info.amounts.getOrNull(i) ?: return null
         val start = if (i == 0) 0 else info.amounts[i - 1].end
         val raw = info.line.text.substring(start.coerceAtMost(money.numberStart), money.numberStart)
+        return LABEL_TOKEN.findAll(raw).mapNotNull { currencyOfToken(it.value) }.lastOrNull()
+    }
+
+    /**
+     * The currency the words after the last amount of [info] name: a total's label whose number is in the next column
+     * ("Total Amount (AED)", "Grand Total (Rs.)"), or null.
+     */
+    private fun restCurrency(info: LineInfo): String? {
+        val text = info.line.text
+        val raw = text.substring((info.amounts.lastOrNull()?.end ?: 0).coerceAtMost(text.length))
         return LABEL_TOKEN.findAll(raw).mapNotNull { currencyOfToken(it.value) }.lastOrNull()
     }
 

@@ -28,6 +28,7 @@ import com.expenses.app.ui.components.ExpenseRowKind
 import com.expenses.app.ui.components.SectionLabel
 import com.expenses.app.ui.format.CurrencyInfo
 import com.expenses.app.ui.format.formatMoney
+import com.expenses.app.ui.format.ReadAmountsIn
 import com.expenses.app.ui.icons.AppIcon
 import com.expenses.app.ui.theme.Space
 import com.expenses.parser.Direction
@@ -167,20 +168,23 @@ internal fun ActivityItemRow(item: ActivityItem, onClick: () -> Unit, modifier: 
     val detail = item.detail
     val text = detail.rowText(item.categoryName, item.currency)
     val amount = item.amountPaise?.let { formatMoney(it, item.currency) } ?: stringResource(R.string.activity_row_amount_unknown, CurrencyInfo.of(item.currency).mark.trimEnd())
-    ExpenseRow(
-        title = item.title ?: stringResource(detail.untitled()),
-        subtitle = if (item.title == null && detail is ActivityItemDetail.MoneyIn) detail.paidWith.text() else text.subtitle,
-        amount = if (detail is ActivityItemDetail.MoneyIn || detail is ActivityItemDetail.PaidBack) {
-            stringResource(R.string.activity_row_money_in_amount, amount)
-        } else {
-            amount
-        },
-        meta = text.meta,
-        modifier = modifier,
-        icon = item.icon,
-        kind = text.kind,
-        onClick = onClick,
-    )
+    // A payment in another currency than the open one (a yen row among rupee rows) is read in its own (spec-G.md).
+    ReadAmountsIn(item.currency) {
+        ExpenseRow(
+            title = item.title ?: stringResource(detail.untitled()),
+            subtitle = if (item.title == null && detail is ActivityItemDetail.MoneyIn) detail.paidWith.text() else text.subtitle,
+            amount = if (detail is ActivityItemDetail.MoneyIn || detail is ActivityItemDetail.PaidBack) {
+                stringResource(R.string.activity_row_money_in_amount, amount)
+            } else {
+                amount
+            },
+            meta = text.meta,
+            modifier = modifier,
+            icon = item.icon,
+            kind = text.kind,
+            onClick = onClick,
+        )
+    }
 }
 
 /** The second line, the note under the amount and the look of one payment row. */

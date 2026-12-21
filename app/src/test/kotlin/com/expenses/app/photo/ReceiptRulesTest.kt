@@ -125,6 +125,34 @@ class ReceiptRulesTest {
         assertEquals(42_000L, read.amountMinor)
     }
 
+    @Test fun aLoneTotalAfterACashDiscountOrCounterLineIsStillTheTotal() = runTest {
+        // b8's "not after Cash" chooses among several totals; one alone is the total, and "Cash Discount", "Cash
+        // Counter 2" or "Cash/Card" are not cash given.
+        val pharmacy = read(
+            photo {
+                line("SHARMA PHARMACY")
+                row("Sub Total", "622.40")
+                row("Cash Discount", "10.00")
+                row("Grand Total", "612.40")
+            },
+        )
+        assertEquals(61_240L, pharmacy.amountMinor)
+        assertEquals(61_240L, read(photo { line("KUMAR STORES"); line("Cash Counter 2"); row("Total", "612.40") }).amountMinor)
+        assertEquals(61_240L, read(photo { line("KUMAR STORES"); line("CASH/CARD 1"); row("Total", "612.40") }).amountMinor)
+    }
+
+    @Test fun aCashLineStillPassesOverTheTotalsAfterIt() = runTest {
+        val read = read(
+            photo {
+                line("SHARMA STORES")
+                row("Total", "420.00")
+                row("Cash Received", "500.00")
+                row("Total", "500.00")
+            },
+        )
+        assertEquals(42_000L, read.amountMinor)
+    }
+
     @Test fun theTotalMrpOfASupermarketBillIsNotTheTotal() = runTest {
         val read = read(
             photo {
@@ -155,6 +183,15 @@ class ReceiptRulesTest {
             },
         )
         assertNull(read.amountMinor)
+    }
+
+    @Test fun aTotalBillLineIsTheTotalNotABillNumber() = runTest {
+        assertEquals(61_240L, read(photo { line("SHARMA SWEETS"); line("Kaju Katli 500.00"); line("Total Bill: 612.40") }).amountMinor)
+        assertEquals(61_240L, read(photo { line("SHARMA SWEETS"); line("Kaju Katli 500.00"); line("Total Bill ₹612.40") }).amountMinor)
+        // A bill's own number is still never its amount.
+        val numbered = read(photo { line("SHARMA SWEETS"); line("Bill No 4821"); row("Total", "612.40") })
+        assertEquals(61_240L, numbered.amountMinor)
+        assertNull(read(photo { line("SHARMA SWEETS"); line("Bill 4821") }).amountMinor)
     }
 
     @Test fun aNumberThatIsADateOrTimeIsNotRead() = runTest {
@@ -236,6 +273,25 @@ class ReceiptRulesTest {
         val read = read(photo { line("TOKYO RAMEN"); row("Total", "¥1,200") })
         assertEquals(ReceiptRules.UNKNOWN_CURRENCY, read.billCurrency)
         assertNull(read.amountIn("INR"))
+    }
+
+    @Test fun aTotalsColumnTakesTheCurrencyItsLabelNames() = runTest {
+        // ML Kit gives a label and its number as two lines of one row: the label's "(AED)" is the number's currency.
+        val dirhams = read(
+            photo {
+                line("CARREFOUR")
+                row("Water 1.5L", "3.50")
+                row("VAT 5%", "0.49")
+                row("Total Amount (AED)", "10.24")
+            },
+        )
+        assertEquals("AED", dirhams.billCurrency)
+        assertNull(dirhams.amountIn("INR"))
+        assertEquals(1_024L, dirhams.amountIn("AED"))
+        // And the other way: a rupee bill on a dollar form is never filled as dollars.
+        val rupees = read(photo { line("SHARMA STORES"); row("Grand Total (Rs.)", "612.40") }, currency = "USD")
+        assertEquals("INR", rupees.billCurrency)
+        assertNull(rupees.amountIn("USD"))
     }
 
     @Test fun aBillWithNoSignIsInTheFormsCurrency() = runTest {

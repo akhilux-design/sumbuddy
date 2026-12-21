@@ -28,7 +28,8 @@ sealed interface ReviewPaymentsUiState {
      * @param addAll what the Add all sheet shows while it is open, or null when it is closed.
      * @param edit what the Edit payment sheet shows while it is open (v0.3.3 design 09), or null when it is closed.
      * @param currency 1.0.0: the open currency (an ISO 4217 code); another than rupees shows its Tag under the title
-     * (build/keep/v1.0.0/plan-1.0.md 2.7) and the Add all total is in it. Each card keeps its own ([ReviewCard.currency]).
+     * (build/keep/v1.0.0/plan-1.0.md 2.7), and the Add all total and lines count only the payments in it. Each card
+     * keeps its own ([ReviewCard.currency]).
      */
     @Immutable
     data class Reviewing(
@@ -150,13 +151,21 @@ data class ReviewEdit(
 /**
  * What the Add all sheet shows.
  *
- * @param count how many payments it adds.
- * @param totalMinor their amounts together, in paise.
- * @param byCategory per category in Choose category order, how many payments and how much; the person's own
- * categories after the built-in ones.
+ * @param count how many payments it adds, every card on the stack.
+ * @param totalMinor the amounts of those in the open currency together, in its minor units (paise for rupees).
+ * @param byCategory per category in Choose category order, how many payments in the open currency and how much; the
+ * person's own categories after the built-in ones.
+ * @param otherCurrencyCount 1.0.0: how many of them are in another currency (with rupees open, one not added yet: spec-G.md
+ * b1). They are added, and listed, but never counted, so they are in neither [totalMinor] nor [byCategory]; the sheet says
+ * so in words.
  */
 @Immutable
-data class AddAllSummary(val count: Int, val totalMinor: Long, val byCategory: List<CategoryTotal>)
+data class AddAllSummary(
+    val count: Int,
+    val totalMinor: Long,
+    val byCategory: List<CategoryTotal>,
+    val otherCurrencyCount: Int = 0,
+)
 
 /** Which way a payment was decided. */
 enum class ReviewDecision {

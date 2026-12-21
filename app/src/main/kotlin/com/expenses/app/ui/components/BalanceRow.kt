@@ -8,6 +8,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import com.expenses.app.ui.components.core.AppText
+import com.expenses.app.ui.format.spokenMoneyText
 import com.expenses.app.ui.theme.AppTheme
 import com.expenses.app.ui.theme.Space
 
@@ -67,6 +68,7 @@ fun BalanceRow(
     nameMaxLines: Int = Int.MAX_VALUE,
     description: String? = null,
 ) {
+    val spoken = description?.let { spokenMoneyText(it) }
     FlatRow(
         title = name,
         subtitle = detail,
@@ -74,7 +76,7 @@ fun BalanceRow(
         modifier = modifier
             .flatRowSurface(AppTheme.colors.bgSurface)
             .rowClick(onClick)
-            .then(if (description != null) Modifier.clearAndSetSemantics { contentDescription = description } else Modifier)
+            .then(if (spoken != null) Modifier.clearAndSetSemantics { contentDescription = spoken } else Modifier)
             .padding(Space.s12),
         titleMaxLines = nameMaxLines,
         trailing = {

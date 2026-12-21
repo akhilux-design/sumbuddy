@@ -4,4 +4,31 @@
     <!-- What a screen reader says for a title with the currency Tag: "Activity, US dollars". %1$s the title, %2$s the
          currency's name for many (CurrencyInfo.namePlural). -->
     <string name="currency_title_with_tag">%1$s, %2$s</string>
+
+    <!-- What a screen reader says for an amount outside rupees (spec-G.md "Accessibility names"; rupees are read as
+         written). "1,240 UAE dirhams": %1$s the number, %2$s the currency's name (CurrencyInfo). -->
+    <string name="currency_spoken_amount">%1$s %2$s</string>
+    <!-- "54 US dollars 10 cents": %1$s the whole number, %2$s the currency's name, %3$s the minor units in words
+         (currency_spoken_cents and the like). -->
+    <string name="currency_spoken_amount_and_minor">%1$s %2$s %3$s</string>
+    <!-- A negative amount: "minus 12 US dollars 50 cents". -->
+    <string name="currency_spoken_minus">minus %1$s</string>
+    <!-- The minor units of the currencies the app names them for; any other is read with its decimals
+         ("12.50 Swiss francs"). %1$s the number. -->
+    <plurals name="currency_spoken_cents">
+        <item quantity="one">%1$s cent</item>
+        <item quantity="other">%1$s cents</item>
+    </plurals>
+    <plurals name="currency_spoken_pence">
+        <item quantity="one">%1$s penny</item>
+        <item quantity="other">%1$s pence</item>
+    </plurals>
+    <plurals name="currency_spoken_fils">
+        <item quantity="one">%1$s fils</item>
+        <item quantity="other">%1$s fils</item>
+    </plurals>
+    <plurals name="currency_spoken_halalas">
+        <item quantity="one">%1$s halala</item>
+        <item quantity="other">%1$s halalas</item>
+    </plurals>
 </resources>

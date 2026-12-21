@@ -7,6 +7,7 @@ import androidx.exifinterface.media.ExifInterface
 import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.FileOutputStream
+import java.io.IOException
 import java.nio.file.Files
 import java.time.Clock
 import java.time.Instant
@@ -140,6 +141,56 @@ class PhotoFilesTest {
         assertEquals(KeepResult.Failed, files.keep(camera.name))
         assertEquals(KeepResult.Failed, files.keep("0f8fad5b-d9cb-469f-a165-70867728950e.jpg"))
         assertTrue(File(root, "files/expense-photos").listFiles().orEmpty().isEmpty())
+    }
+
+    /** Photo files whose kept photos' writes fail with [error] while the folder has [free] bytes left. */
+    private fun filesWritingInto(error: IOException?, free: Long) = DevicePhotoFiles(
+        cacheRoot = File(root, "cache"),
+        filesRoot = File(root, "files"),
+        io = Dispatchers.Unconfined,
+        clock = Clock.fixed(now, ZoneOffset.UTC),
+        open = { null },
+        uriOf = { file -> "content://test.photos/photos/${file.name}" },
+        writeSynced = { file, bytes ->
+            // Some bytes land before the disk is full, as on a phone.
+            file.writeBytes(bytes.copyOf(minOf(bytes.size, 16)))
+            if (error != null) throw error
+            file.writeBytes(bytes)
+        },
+        usableSpace = { free },
+    )
+
+    /** A drawn photo in the photo cache of [files], ready to keep; its name. */
+    private suspend fun cameraPhoto(files: DevicePhotoFiles): String {
+        val camera = files.newCameraFile()!!
+        drawnPhoto(files.cacheFile(camera.name)!!, width = 800, height = 600)
+        return camera.name
+    }
+
+    @Test fun aFullPhoneWhileTheKeptPhotoIsWrittenIsNoSpace() = runTest {
+        // What FileOutputStream throws when the disk fills (b9's "this phone is full", edge case 20). Bitmap.compress
+        // would swallow it, so the photo is encoded in memory first and this write is where it shows.
+        val full = filesWritingInto(IOException("write failed: ENOSPC (No space left on device)"), free = 0)
+        assertEquals(KeepResult.NoSpace, full.keep(cameraPhoto(full)))
+        assertTrue("nothing half-written is left", File(root, "files/expense-photos").listFiles().orEmpty().isEmpty())
+    }
+
+    @Test fun aWriteThatFailsInAFullFolderIsNoSpaceWhateverItSays() = runTest {
+        // 0 bytes left in a folder that exists is a full phone, not "not known".
+        val full = filesWritingInto(IOException("I/O error"), free = 0)
+        assertEquals(KeepResult.NoSpace, full.keep(cameraPhoto(full)))
+    }
+
+    @Test fun aWriteThatFailsWithRoomLeftIsFailed() = runTest {
+        val roomy = filesWritingInto(IOException("I/O error"), free = 1L shl 32)
+        assertEquals(KeepResult.Failed, roomy.keep(cameraPhoto(roomy)))
+    }
+
+    @Test fun lessThanTwoMegabytesLeftIsNoSpaceBeforeAnythingIsWritten() = runTest {
+        val almostFull = filesWritingInto(error = null, free = 1_024)
+        assertEquals(KeepResult.NoSpace, almostFull.keep(cameraPhoto(almostFull)))
+        val roomy = filesWritingInto(error = null, free = 1L shl 32)
+        assertTrue(roomy.keep(cameraPhoto(roomy)) is KeepResult.Kept)
     }
 
     @Test fun theSweepDeletesOrphansAndKeepsNamedFiles() = runTest {

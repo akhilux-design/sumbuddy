@@ -53,6 +53,7 @@ import com.expenses.app.ui.components.core.RaisedSurface
 import com.expenses.app.ui.format.categoryIcon
 import com.expenses.app.ui.format.categoryName
 import com.expenses.app.ui.format.formatMoney
+import com.expenses.app.ui.format.ReadAmountsIn
 import com.expenses.app.ui.format.readAs
 import com.expenses.app.ui.format.upiIdLineBreaks
 import com.expenses.app.ui.icons.AppIcon
@@ -187,11 +188,14 @@ fun SwipeCard(
                 verticalArrangement = Arrangement.spacedBy(Space.s4),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                AppText(
-                    text = formatMoney(card.amountMinor, card.currency),
-                    style = AppTheme.type.amountXL,
-                    textAlign = TextAlign.Center,
-                )
+                // Read in the payment's own currency, which may not be the open one (spec-G.md "Accessibility names").
+                ReadAmountsIn(card.currency) {
+                    AppText(
+                        text = formatMoney(card.amountMinor, card.currency),
+                        style = AppTheme.type.amountXL,
+                        textAlign = TextAlign.Center,
+                    )
+                }
                 // A payee known only by its UPI ID is shown whole and breaks only after its "@" ("rahul.kumar@" /
                 // "okaxis"), never in the middle; screen readers read the plain ID.
                 val payee = merchantText(card.payee)

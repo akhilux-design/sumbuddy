@@ -91,6 +91,8 @@ import kotlinx.coroutines.launch
  * footer.
  * @param openCurrency 1.0.0: the open currency (`SettingsRepository.openCurrency`; rupees until part G): the stack and
  * the month's total are in it.
+ * @param initialCurrency 1.0.0: the open currency's code as already known when the screen opens
+ * ([com.expenses.app.ui.format.LocalOpenCurrency]), so the loading frame has its Tag from the first frame ([currency]).
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class ReviewPaymentsViewModel(
@@ -102,9 +104,17 @@ class ReviewPaymentsViewModel(
     customCategories: Flow<List<CustomCategory>> = flowOf(emptyList()),
     private val loans: LendRepository? = null,
     openCurrency: Flow<OpenCurrency> = flowOf(OpenCurrency.Rupees),
+    initialCurrency: String = Expense.INR,
 ) : ViewModel() {
     /** The open currency, read once per change. */
     private val open = openCurrency.distinctUntilChanged()
+
+    /**
+     * The open currency's code, for the Tag of the frames drawn before the stack is read (loading) and when nothing waits
+     * (plan-1.0.md 2.7, G 215); [initialCurrency] until the settings say, so the bar never grows once they do.
+     */
+    val currency: StateFlow<String> = open.map { it.code }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), initialCurrency)
 
     private val local = MutableStateFlow(LocalState(edit = savedState.editDraft()))
     private val nextToken = AtomicLong()
@@ -556,7 +566,7 @@ class ReviewPaymentsViewModel(
                 position = decided + 1,
                 total = decided + visible.size,
                 canUndo = local.decisions.isNotEmpty(),
-                addAll = if (local.sheetOpen) addAllSummary(visible) else null,
+                addAll = if (local.sheetOpen) addAllSummary(visible, currency) else null,
                 edit = editing,
                 currency = currency,
             )
@@ -603,14 +613,20 @@ class ReviewPaymentsViewModel(
         lastSorted = false
     }
 
-    private fun addAllSummary(payments: List<ExpenseWithAccount>): AddAllSummary {
+    /**
+     * The Add all sheet for [payments], every card on the stack. Only the ones in the [open] currency are summed and
+     * listed by category, as All sorted and the month count them ([DecidedPayment.spentMinor]): with rupees open, a
+     * payment in a currency not added yet waits on the stack too, and is added, listed but never counted (spec-G.md b1).
+     */
+    private fun addAllSummary(payments: List<ExpenseWithAccount>, open: String): AddAllSummary {
+        val (counted, other) = payments.partition { it.expense.currency == open }
         // The person's own categories are each a line of their own, after the built-in ones (a gone one is Other).
-        val (own, builtIn) = payments.partition { it.customCategory != null }
+        val (own, builtIn) = counted.partition { it.customCategory != null }
         val byCategory = builtIn.groupBy { it.expense.category }
         val byOwn = own.groupBy { it.customCategory!! }.entries.sortedBy { it.key.id }
         return AddAllSummary(
             count = payments.size,
-            totalMinor = payments.sumOf { it.expense.amountMinor },
+            totalMinor = counted.sumOf { it.expense.amountMinor },
             byCategory = Category.entries.mapNotNull { category ->
                 byCategory[category]?.let { list ->
                     CategoryTotal(category, list.size, list.sumOf { it.expense.amountMinor })
@@ -618,6 +634,7 @@ class ReviewPaymentsViewModel(
             } + byOwn.map { (custom, list) ->
                 CategoryTotal(Category.OTHER, list.size, list.sumOf { it.expense.amountMinor }, custom)
             },
+            otherCurrencyCount = other.size,
         )
     }
 

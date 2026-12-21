@@ -5,16 +5,23 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import com.expenses.app.ui.format.spokenMoneyOrNull
 import com.expenses.app.ui.theme.AppTheme
 
 /**
  * Text in one of the app's text styles. Always pass a style from `AppTheme.type` and a colour from `AppTheme.colors`.
  * Text scales with the phone's font size setting, so never put it in a fixed-height box.
  * Each line takes exactly the style's line height, as in the design (see [designLineHeight]).
+ *
+ * An amount in it that is not in rupees is read by its currency's name ("JP¥4,500" as "4,500 Japanese yen", 1.0.0
+ * spec-G.md "Accessibility names"; [spokenMoneyOrNull]): in the open currency, or in the one a row or a page provides
+ * ([com.expenses.app.ui.format.ReadAmountsIn]). Rupees are read as written.
  */
 @Composable
 fun AppText(
@@ -28,7 +35,7 @@ fun AppText(
 ) {
     BasicText(
         text = text,
-        modifier = modifier.designLineHeight(style),
+        modifier = modifier.spokenAs(spokenMoneyOrNull(text)).designLineHeight(style),
         style = style.copy(color = color, textAlign = textAlign),
         maxLines = maxLines,
         overflow = overflow,
@@ -48,12 +55,16 @@ fun AppText(
 ) {
     BasicText(
         text = text,
-        modifier = modifier.designLineHeight(style),
+        modifier = modifier.spokenAs(spokenMoneyOrNull(text.text)).designLineHeight(style),
         style = style.copy(color = color, textAlign = textAlign),
         maxLines = maxLines,
         overflow = overflow,
     )
 }
+
+/** What a screen reader says for the text in place of what it shows, when [spoken] is not null. */
+private fun Modifier.spokenAs(spoken: String?): Modifier =
+    if (spoken == null) this else semantics { contentDescription = spoken }
 
 /**
  * Makes a text box exactly as tall as the design draws it: the line height of [style] for each line.

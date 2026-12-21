@@ -21,6 +21,7 @@ import com.expenses.app.ui.components.InfoRow
 import com.expenses.app.ui.components.SectionLabel
 import com.expenses.app.ui.format.formatCount
 import com.expenses.app.ui.format.formatMoney
+import com.expenses.app.ui.format.ReadAmountsIn
 import com.expenses.app.ui.icons.AppIcon
 import com.expenses.app.ui.theme.Space
 import java.time.LocalDate
@@ -97,15 +98,18 @@ private fun UsedMessageRow(message: UsedMessage, today: LocalDate, onClick: () -
             UsedMessageKind.Credit -> R.string.you_read_kind_credit
         },
     )
-    ExpenseRow(
-        title = message.title ?: stringResource(R.string.you_read_unknown_bank),
-        subtitle = stringResource(R.string.you_read_subtitle, kind, receivedLabel(message, today)),
-        amount = formatMoney(message.amountMinor, message.currency),
-        meta = stringResource(R.string.you_read_used),
-        icon = if (message.kind == UsedMessageKind.Card) AppIcon.Card else AppIcon.Bank,
-        kind = ExpenseRowKind.Personal,
-        onClick = onClick,
-    )
+    // A message in another currency is read in its own (spec-G.md "Accessibility names").
+    ReadAmountsIn(message.currency) {
+        ExpenseRow(
+            title = message.title ?: stringResource(R.string.you_read_unknown_bank),
+            subtitle = stringResource(R.string.you_read_subtitle, kind, receivedLabel(message, today)),
+            amount = formatMoney(message.amountMinor, message.currency),
+            meta = stringResource(R.string.you_read_used),
+            icon = if (message.kind == UsedMessageKind.Card) AppIcon.Card else AppIcon.Bank,
+            kind = ExpenseRowKind.Personal,
+            onClick = onClick,
+        )
+    }
 }
 
 /** When a message came, as the row writes it: "today 9:12", "yesterday" or "12 Nov". */

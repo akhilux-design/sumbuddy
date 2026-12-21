@@ -1,6 +1,8 @@
 package com.expenses.app.ui.screens.lend
 
 import androidx.lifecycle.SavedStateHandle
+import com.expenses.app.data.model.Expense
+import com.expenses.app.data.model.OpenCurrency
 import com.expenses.app.data.repository.TestDatabase
 import com.expenses.app.lend.PersonChoice
 import com.expenses.app.ui.components.AvatarColor
@@ -8,6 +10,7 @@ import com.expenses.app.ui.screens.family.ClearedViewModels
 import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -50,6 +53,18 @@ class LentViewModelTest {
 
     private suspend fun LentViewModel.shown(predicate: (LentUiState.Shown) -> Boolean = { true }): LentUiState.Shown =
         state.first { it is LentUiState.Shown && predicate(it) } as LentUiState.Shown
+
+    @Test fun itsFirstFrameIsInTheCurrencyTheAppAlreadyKnows() = runTest {
+        // The settings not read yet: the Tag is drawn with the loading frame, never popped in later (G 213).
+        val settings = MutableSharedFlow<OpenCurrency>()
+        val vm = viewModels.keep { LentViewModel(test.loans, test.clock, openCurrency = settings, initialCurrency = "USD") }
+        backgroundScope.launch { vm.currency.collect {} }
+        assertEquals(LentUiState.Loading, vm.state.value)
+        assertEquals("USD", vm.currency.value)
+        settings.subscriptionCount.first { it > 0 }
+        settings.emit(OpenCurrency.Rupees)
+        assertEquals(Expense.INR, vm.currency.value)
+    }
 
     @Test fun itStartsLoadingAndWithNothingLentItIsTheEmptyCard() = runTest {
         val vm = viewModels.keep { LentViewModel(test.loans, test.clock) }

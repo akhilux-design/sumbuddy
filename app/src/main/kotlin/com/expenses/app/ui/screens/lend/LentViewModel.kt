@@ -36,6 +36,8 @@ import kotlinx.coroutines.flow.stateIn
  * @param groupColors the avatar colours of the person's groups: a friend from groups has their colour from there.
  * @param openCurrency 1.0.0: the open currency (`SettingsRepository.openCurrency`; rupees until part G): the loans and
  * totals are in it.
+ * @param initialCurrency 1.0.0: the open currency's code as already known when the screen opens
+ * ([com.expenses.app.ui.format.LocalOpenCurrency]), so the loading frame has its Tag from the first frame ([currency]).
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class LentViewModel(
@@ -44,6 +46,7 @@ class LentViewModel(
     private val savedState: SavedStateHandle = SavedStateHandle(),
     groupColors: Flow<AvatarColors> = flowOf(AvatarColors.None),
     openCurrency: Flow<OpenCurrency> = flowOf(OpenCurrency.Rupees),
+    initialCurrency: String = Expense.INR,
 ) : ViewModel() {
     private val filter = savedState.getStateFlow(FILTER_KEY, LentFilter.Open.name)
 
@@ -80,11 +83,11 @@ class LentViewModel(
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), LentUiState.Loading)
 
     /**
-     * The open currency (an ISO 4217 code), for the Tag under the title on every state, the empty one too
-     * (build/keep/v1.0.0/plan-1.0.md 2.7).
+     * The open currency (an ISO 4217 code), for the Tag under the title on every state, the loading and empty ones too
+     * (build/keep/v1.0.0/plan-1.0.md 2.7); [initialCurrency] until the settings say, so the bar never grows once they do.
      */
     val currency: StateFlow<String> = openCurrency.map { it.code }.distinctUntilChanged()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), Expense.INR)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), initialCurrency)
 
     /** Handles the chips; Back, the rows and Add are handled by the caller. */
     fun onEvent(event: LentEvent) {

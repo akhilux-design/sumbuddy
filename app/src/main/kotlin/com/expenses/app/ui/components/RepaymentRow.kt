@@ -24,6 +24,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.expenses.app.ui.components.core.AppText
 import com.expenses.app.ui.components.core.IconBubble
+import com.expenses.app.ui.format.spokenMoneyText
 import com.expenses.app.ui.icons.AppIcon
 import com.expenses.app.ui.theme.AppTheme
 import com.expenses.app.ui.theme.Radius
@@ -57,6 +58,7 @@ fun RepaymentRow(
     onAction: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val spoken = spokenMoneyText(description)
     Row(
         modifier = modifier
             .flatRowSurface(AppTheme.colors.bgSurface)
@@ -65,7 +67,7 @@ fun RepaymentRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Row(
-            modifier = Modifier.weight(1f).clearAndSetSemantics { contentDescription = description },
+            modifier = Modifier.weight(1f).clearAndSetSemantics { contentDescription = spoken },
             horizontalArrangement = Arrangement.spacedBy(Space.s12),
             verticalAlignment = Alignment.CenterVertically,
         ) {

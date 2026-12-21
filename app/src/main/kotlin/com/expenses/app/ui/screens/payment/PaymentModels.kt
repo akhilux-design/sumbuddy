@@ -133,8 +133,9 @@ fun amountFieldText(amountMinor: Long, currency: String = Expense.INR): String {
 /**
  * Keeps only digits, commas and one decimal point of a typed amount, so a stray character cannot end up in it, and at
  * most [maxLength] characters (1.0.0, spec-G.md b2: [AMOUNT_TEXT_MAX] fits the longest amount allowed with 0, 2 and 3
- * decimals, commas included). Outside rupees a currency without decimals takes no point, and no more decimals than
- * [currency] has can be typed; rupees keep what they did before 1.0.0 (the extra decimals are refused on save).
+ * decimals, commas included). Outside rupees a currency without decimals takes no point (the point and the digits after
+ * it are dropped), and no more decimals than [currency] has can be typed; rupees keep what they did before 1.0.0 (the
+ * extra decimals are refused on save).
  */
 fun cleanAmountText(text: String, currency: String = Expense.INR, maxLength: Int = AMOUNT_TEXT_MAX): String {
     val info = CurrencyInfo.of(currency)
@@ -143,7 +144,8 @@ fun cleanAmountText(text: String, currency: String = Expense.INR, maxLength: Int
     val onePoint = if (point < 0) kept else kept.substring(0, point + 1) + kept.substring(point + 1).replace(".", "")
     val scaled = when {
         info.isRupees || point < 0 -> onePoint
-        info.scale == 0 -> onePoint.replace(".", "")
+        // No decimals: the point and every digit after it go, so "4,500.00" pasted in yen stays 4,500, never 450,000.
+        info.scale == 0 -> onePoint.substring(0, point)
         else -> onePoint.substring(0, point + 1) + onePoint.substring(point + 1).filter { it.isDigit() }.take(info.scale)
     }
     return scaled.take(maxLength)

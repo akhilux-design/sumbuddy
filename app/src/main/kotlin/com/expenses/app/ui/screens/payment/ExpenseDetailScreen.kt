@@ -37,6 +37,8 @@ import com.expenses.app.ui.components.core.AppText
 import com.expenses.app.ui.format.categoryIcon
 import com.expenses.app.ui.format.categoryName
 import com.expenses.app.ui.format.formatMoney
+import com.expenses.app.ui.format.LocalOpenCurrency
+import com.expenses.app.ui.format.ReadAmountsIn
 import com.expenses.app.ui.icons.AppIcon
 import com.expenses.app.ui.motion.AnimatedOverlay
 import com.expenses.app.ui.screens.lend.NotLentDialog
@@ -92,36 +94,41 @@ fun ExpenseDetailScreen(
 ) {
     val leaving = state == ExpenseDetailUiState.Removed
     val events: (ExpenseDetailEvent) -> Unit = if (leaving) ({ }) else onEvent
-    when (val drawn = keptWhileLeaving(state, leaving) { it is ExpenseDetailUiState.Shown }) {
-        ExpenseDetailUiState.Loading, ExpenseDetailUiState.Removed -> PaymentLoading()
-        ExpenseDetailUiState.Gone -> PaymentGone(onBack = { onEvent(ExpenseDetailEvent.Back) })
-        // Viewing and editing swap with a fade-through, keyed by the mode (never by typed text).
-        is ExpenseDetailUiState.Shown -> FadeThroughContent(targetState = drawn, contentKey = { it.edit == null }) { shown ->
-            val edit = shown.edit
-            if (edit == null) {
-                if (shown.details.status == ExpenseStatus.LENT) {
-                    LentView(shown, events, modifier, canOpenLoan)
+    val drawn = keptWhileLeaving(state, leaving) { it is ExpenseDetailUiState.Shown }
+    // The page and its questions are read in the payment's own currency, which may not be the open one (spec-G.md
+    // "Accessibility names").
+    ReadAmountsIn((drawn as? ExpenseDetailUiState.Shown)?.details?.currency ?: LocalOpenCurrency.current) {
+        when (drawn) {
+            ExpenseDetailUiState.Loading, ExpenseDetailUiState.Removed -> PaymentLoading()
+            ExpenseDetailUiState.Gone -> PaymentGone(onBack = { onEvent(ExpenseDetailEvent.Back) })
+            // Viewing and editing swap with a fade-through, keyed by the mode (never by typed text).
+            is ExpenseDetailUiState.Shown -> FadeThroughContent(targetState = drawn, contentKey = { it.edit == null }) { shown ->
+                val edit = shown.edit
+                if (edit == null) {
+                    if (shown.details.status == ExpenseStatus.LENT) {
+                        LentView(shown, events, modifier, canOpenLoan)
+                    } else {
+                        DetailView(shown, events, modifier, canOpenLoan, canOpenPerson)
+                    }
                 } else {
-                    DetailView(shown, events, modifier, canOpenLoan, canOpenPerson)
+                    val current = transition.targetState == EnterExitState.Visible
+                    DetailEdit(shown.details, shown.split, edit, events, modifier, backEnabled = current, shown.customCategories)
                 }
-            } else {
-                val current = transition.targetState == EnterExitState.Visible
-                DetailEdit(shown.details, shown.split, edit, events, modifier, backEnabled = current, shown.customCategories)
             }
         }
-    }
-    // Outside the state's branches, so the question leaves with motion also when the expense is removed.
-    AnimatedOverlay((state as? ExpenseDetailUiState.Shown)?.takeIf { it.confirmingDelete }) { shown ->
-        DeleteQuestion(shown.details, shown.split, onEvent, overlay = this)
-    }
-    AnimatedOverlay((state as? ExpenseDetailUiState.Shown)?.takeIf { it.edit == null }?.samePayee) { offer ->
-        SamePayeeQuestion(offer, onEvent, overlay = this)
-    }
-    AnimatedOverlay((state as? ExpenseDetailUiState.Shown)?.takeIf { it.confirmingNotLent }) { shown ->
-        shown.lent?.let { NotLentQuestion(it, shown.details, onEvent, overlay = this) }
-    }
-    AnimatedOverlay((state as? ExpenseDetailUiState.Shown)?.takeIf { it.confirmingNotRepayment }) { shown ->
-        shown.paidBack?.let { NotRepaymentQuestion(it, onEvent, overlay = this) }
+        // Outside the state's branches, so the question leaves with motion also when the expense is removed.
+        AnimatedOverlay((state as? ExpenseDetailUiState.Shown)?.takeIf { it.confirmingDelete }) { shown ->
+            DeleteQuestion(shown.details, shown.split, onEvent, overlay = this)
+        }
+        AnimatedOverlay((state as? ExpenseDetailUiState.Shown)?.takeIf { it.edit == null }?.samePayee) { offer ->
+            SamePayeeQuestion(offer, onEvent, overlay = this)
+        }
+        AnimatedOverlay((state as? ExpenseDetailUiState.Shown)?.takeIf { it.confirmingNotLent }) { shown ->
+            shown.lent?.let { NotLentQuestion(it, shown.details, onEvent, overlay = this) }
+        }
+        AnimatedOverlay((state as? ExpenseDetailUiState.Shown)?.takeIf { it.confirmingNotRepayment }) { shown ->
+            shown.paidBack?.let { NotRepaymentQuestion(it, onEvent, overlay = this) }
+        }
     }
 }
 

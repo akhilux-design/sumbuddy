@@ -11,6 +11,7 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import com.expenses.app.data.category.CategoryChoice
 import com.expenses.app.di.appViewModel
+import com.expenses.app.ui.format.LocalOpenCurrency
 import com.expenses.app.ui.nav.CHOSEN_CATEGORY_KEY
 import com.expenses.app.ui.nav.ChooseCategory
 import com.expenses.app.ui.nav.Home
@@ -38,15 +39,18 @@ fun NavGraphBuilder.reviewDestinations(navController: NavController) {
  */
 @Composable
 private fun ReviewPaymentsRoute(navController: NavController, entry: NavBackStackEntry) {
+    val open = LocalOpenCurrency.current
     val viewModel = appViewModel { app ->
         ReviewPaymentsViewModel(
             app.expenses, app.clock, app.reviewSession, app.appScope, createSavedStateHandle(),
             customCategories = app.customCategories.observeAll(),
             loans = app.loans,
             openCurrency = app.settings.openCurrency,
+            initialCurrency = open,
         )
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val currency by viewModel.currency.collectAsStateWithLifecycle()
     val once = rememberNavigateOnce()
     LaunchedEffect(state) {
         if (state == ReviewPaymentsUiState.NothingWaiting) navController.leave(entry)
@@ -61,6 +65,7 @@ private fun ReviewPaymentsRoute(navController: NavController, entry: NavBackStac
     }
     ReviewPaymentsScreen(
         state = state,
+        currency = currency,
         onEvent = { event ->
             when (event) {
                 ReviewPaymentsEvent.Back -> navController.leave(entry)

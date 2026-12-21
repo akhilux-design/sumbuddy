@@ -41,6 +41,12 @@
         <item quantity="other">%d payments</item>
     </plurals>
     <string name="review_add_all_total">Total</string>
+    <!-- 1.0.0 (not drawn): under Total when some payments on the stack are in another currency (rupees open, that
+         currency not added). They are added, listed, never counted, so the Total and the lines leave them out. -->
+    <plurals name="review_add_all_other_currency">
+        <item quantity="one">Not counted: %d is in another currency.</item>
+        <item quantity="other">Not counted: %d are in other currencies.</item>
+    </plurals>
     <string name="review_add_all_note">Each payment gets the category shown. You can change it later in Activity.</string>
     <plurals name="review_add_all_confirm">
         <item quantity="one">Add %d</item>

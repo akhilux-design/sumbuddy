@@ -3,6 +3,7 @@ package com.expenses.app.photo
 import android.graphics.Bitmap
 import android.system.ErrnoException
 import android.system.OsConstants
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
@@ -94,6 +95,8 @@ interface PhotoFiles {
  * @param clock for the age of cache files.
  * @param open opens a `content://` address of the photo picker, or null.
  * @param uriOf the `content://` address of a photo cache file for the camera app ([PhotoFileProvider]).
+ * @param writeSynced writes a kept photo's bytes to a file and syncs it to the disk; a full phone throws (ENOSPC).
+ * @param usableSpace the bytes the app may still write in a folder ([File.getUsableSpace]; 0 when not known).
  */
 class DevicePhotoFiles(
     cacheRoot: File,
@@ -102,6 +105,8 @@ class DevicePhotoFiles(
     private val clock: Clock,
     private val open: (String) -> InputStream?,
     private val uriOf: (File) -> String,
+    private val writeSynced: (File, ByteArray) -> Unit = ::writeAndSync,
+    private val usableSpace: (File) -> Long = File::getUsableSpace,
 ) : PhotoFiles {
     /** The photo cache (`res/xml/photo_paths.xml` names it for [PhotoFileProvider]). */
     val cacheDir: File = File(cacheRoot, CACHE_FOLDER)
@@ -157,22 +162,26 @@ class DevicePhotoFiles(
     override suspend fun keep(name: String): KeepResult = withContext(io) {
         val source = cacheFile(name)?.takeIf { it.isFile && it.length() > 0 } ?: return@withContext KeepResult.Failed
         if (!keptDir.isDirectory && !keptDir.mkdirs()) return@withContext KeepResult.Failed
-        // 0 means "not known" (File.getUsableSpace); a full phone then fails the write with ENOSPC below.
-        if (keptDir.usableSpace in 1 until MIN_FREE_BYTES) return@withContext KeepResult.NoSpace
+        // 0 may mean "not known" here; a full phone then fails the write below, and is told apart there.
+        if (usableSpace(keptDir) in 1 until MIN_FREE_BYTES) return@withContext KeepResult.NoSpace
         val bitmap = PhotoImage.decodeUpright(source, PhotoImage.TEXT_LONG_SIDE) ?: return@withContext KeepResult.Failed
         val kept = File(keptDir, newName())
         val partial = File(keptDir, kept.name + PARTIAL)
         try {
-            FileOutputStream(partial).use { output ->
-                if (!bitmap.compress(Bitmap.CompressFormat.JPEG, KEPT_QUALITY, output)) throw IOException("not encoded")
-                output.fd.sync()
+            // Encoded in memory first: Bitmap.compress swallows an error of the stream it writes to (it only returns
+            // false), so a full phone would look like a photo that cannot be encoded. Writing the bytes throws ENOSPC.
+            val bytes = ByteArrayOutputStream().use { buffer ->
+                if (!bitmap.compress(Bitmap.CompressFormat.JPEG, KEPT_QUALITY, buffer)) throw IOException("not encoded")
+                buffer.toByteArray()
             }
+            writeSynced(partial, bytes)
             if (!partial.renameTo(kept)) throw IOException("not renamed")
             KeepResult.Kept(kept.name)
         } catch (e: IOException) {
             partial.delete()
             kept.delete()
-            if (isNoSpace(e)) KeepResult.NoSpace else KeepResult.Failed
+            // The folder exists, so no room in it now is a full phone, whatever the error said (b9, edge case 20).
+            if (isNoSpace(e) || usableSpace(keptDir) < MIN_FREE_BYTES) KeepResult.NoSpace else KeepResult.Failed
         } finally {
             bitmap.recycle()
         }
@@ -233,6 +242,14 @@ class DevicePhotoFiles(
 
         /** True for a name this class makes: `<uuid>.jpg`, so no name can reach another folder. */
         fun isOurs(name: String): Boolean = OUR_NAME.matches(name)
+
+        /** Writes [bytes] to [file] and syncs them to the disk before the file is renamed into place. */
+        private fun writeAndSync(file: File, bytes: ByteArray) {
+            FileOutputStream(file).use { output ->
+                output.write(bytes)
+                output.fd.sync()
+            }
+        }
 
         /** True when [e], or what caused it, says the phone ran out of space. */
         private fun isNoSpace(e: Throwable): Boolean = generateSequence(e) { it.cause }.take(MAX_CAUSES).any { cause ->

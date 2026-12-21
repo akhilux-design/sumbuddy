@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.expenses.app.ui.components.core.AppText
+import com.expenses.app.ui.format.spokenMoneyText
 import com.expenses.app.ui.theme.AppTheme
 import com.expenses.app.ui.theme.LocalAppHaptics
 import com.expenses.app.ui.theme.LocalReducedMotion
@@ -129,6 +130,8 @@ fun BarChart(
         }
     }
     val max = values.maxOrNull()?.coerceAtLeast(1L) ?: 1L
+    // An amount outside rupees is read by its currency's name (1.0.0, spec-G.md "Accessibility names").
+    val spoken = descriptions.map { spokenMoneyText(it) }
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(AxisGap)) {
         BoxWithConstraints(modifier = Modifier.fillMaxWidth().height(PlotHeight)) {
             val density = LocalDensity.current
@@ -199,7 +202,7 @@ fun BarChart(
                         .offset { IntOffset((geometry.centre(i) - geometry.slot / 2f).roundToInt(), 0) }
                         .size(width = slot, height = PlotHeight)
                         .clearAndSetSemantics {
-                            contentDescription = descriptions[i]
+                            contentDescription = spoken[i]
                             role = Role.Button
                             selected = i == chosen
                             onClick { choose(i); true }
