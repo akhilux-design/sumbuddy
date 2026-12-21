@@ -12,6 +12,7 @@ import com.expenses.app.data.model.Account
 import com.expenses.app.data.model.CardBill
 import com.expenses.app.data.model.CategoryRule
 import com.expenses.app.data.model.Expense
+import com.expenses.app.data.model.ReadNotification
 import com.expenses.app.data.model.ReadSms
 import com.expenses.app.data.model.ReviewItem
 import com.expenses.app.groups.data.ExpenseShareEntity
@@ -67,6 +68,14 @@ import java.time.LocalDate
  *   and the status `LENT` (stored by name, so no column changes). New tables only: automatic migration, nothing lent.
  *   No foreign key to `expenses`, so it is not rebuilt: deletes clear the ids themselves
  *   ([com.expenses.app.lend.LendDao.clearMissingPayments]).
+ * - 11: 1.0.0 (build/keep/v1.0.0/plan-1.0.md 1.1): payment notifications (`expenses.notificationApp`, the table
+ *   `read_notifications`, the outcome `UNREADABLE`), money borrowed (`lend_loans.direction`, `lend_loans.fromDebitId`,
+ *   `lend_repayments.priorStatus`, the status `GAVE_BACK`), currencies (`lend_loans.currency`, `expenses.movedTo`,
+ *   `expenses.statusBeforeMove`, the status `MOVED`) and kept photos (`expenses.photoFile`). Nullable columns, two
+ *   columns with a default and a new table with its index; enum values stored by name: automatic migration, no table
+ *   is rebuilt (only ALTER TABLE ADD COLUMN, CREATE TABLE and CREATE INDEX), every old loan is LENT in INR and every
+ *   new column is empty. `fromDebitId` has no index: Room rebuilds a table whose indices change, and a loans table holds
+ *   tens of rows (build/keep/v1.0.0/questions.md, Build S1).
  */
 @Database(
     entities = [
@@ -74,15 +83,15 @@ import java.time.LocalDate
         GroupEntity::class, MemberEntity::class, GroupExpenseEntity::class, ExpenseShareEntity::class,
         SettlementEntity::class, OutboxEntry::class, LinkEntity::class, SplitRuleEntity::class,
         PendingUpiEntity::class, RejectedChangeEntity::class, LinkPriorEntity::class, ImportEntity::class,
-        CustomCategory::class, LendPerson::class, Loan::class, LoanRepayment::class,
+        CustomCategory::class, LendPerson::class, Loan::class, LoanRepayment::class, ReadNotification::class,
     ],
-    version = 10,
+    version = 11,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4),
         AutoMigration(from = 4, to = 5), AutoMigration(from = 5, to = 6),
         AutoMigration(from = 6, to = 7), AutoMigration(from = 7, to = 8), AutoMigration(from = 8, to = 9),
-        AutoMigration(from = 9, to = 10),
+        AutoMigration(from = 9, to = 10), AutoMigration(from = 10, to = 11),
     ],
 )
 @TypeConverters(TimeConverters::class)
@@ -110,6 +119,9 @@ abstract class AppDatabase : RoomDatabase() {
 
     /** Money lent to friends: people, loans and repayments. */
     abstract fun lendDao(): LendDao
+
+    /** Notifications already read (1.0.0, payment notifications): hashes and outcomes, never text. */
+    abstract fun readNotificationDao(): ReadNotificationDao
 
     /** Groups, members, group expenses and settlements. */
     abstract fun groupDao(): GroupDao

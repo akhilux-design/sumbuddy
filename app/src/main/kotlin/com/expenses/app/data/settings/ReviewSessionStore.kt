@@ -39,12 +39,20 @@ data class ReviewSession(
 /**
  * One decision of a [ReviewSession]: one swipe or button, or Add all.
  *
- * @param added true for Add (or Add all), false for Ignore or Lent.
+ * @param added true for Add (or Add all), false for Ignore, Lent or paid back.
  * @param ids the payments it decided.
  * @param lent true for a payment marked as lent to a friend from the stack (0.4.0; [added] is then false).
+ * @param paidBack true for a payment marked as paying back money the person borrowed (1.0.0,
+ * build/keep/v1.0.0/spec-E.md b8 step 6 and R10; [added] is then false). Read with its default, so a run saved by
+ * 0.4.0 still reads.
  */
 @Serializable
-data class ReviewSessionDecision(val added: Boolean, val ids: List<Long>, val lent: Boolean = false)
+data class ReviewSessionDecision(
+    val added: Boolean,
+    val ids: List<Long>,
+    val lent: Boolean = false,
+    val paidBack: Boolean = false,
+)
 
 /**
  * Where the current [ReviewSession] is kept (a DataStore file of its own, on this phone only; backups are off).

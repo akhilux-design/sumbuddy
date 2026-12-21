@@ -17,6 +17,7 @@ import com.expenses.app.lend.CreditRepayment
 import com.expenses.app.lend.LendMath
 import com.expenses.app.lend.LendRepository
 import com.expenses.app.lend.LentPersonRow
+import com.expenses.app.lend.LoanDirection
 import com.expenses.app.lend.OpenLoan
 import com.expenses.app.lend.RepaidSuggestion
 import com.expenses.app.lend.lendAvatarColors
@@ -29,12 +30,16 @@ import com.expenses.parser.Direction
 import java.time.Clock
 import java.time.Duration
 import java.time.LocalDate
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -69,6 +74,7 @@ import kotlinx.coroutines.launch
  * for B 35.
  * @param groupColors the avatar colours of the person's groups, so a group friend has the colour they have there.
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 class RepaidMatchViewModel(
     private val creditId: Long,
     expenses: ExpenseRepository,
@@ -118,12 +124,16 @@ class RepaidMatchViewModel(
 
     private val colors = combine(loans.observePeopleByFirstLent(), groupColors) { people, groups -> lendAvatarColors(people, groups) }
 
-    private val lend: Flow<Lend> = combine(
-        loans.observeOpenLoans(),
-        loans.observePeople(),
-        loans.observeCreditRepayment(creditId),
-        colors,
-    ) { open, people, repaid, avatars -> Lend(open, people.associateBy { it.person.id }, repaid, avatars) }
+    /** Lent loans in the money in's own currency only (1.0.0, spec-G.md R3; spec-E.md b11: never a borrowed one). */
+    private val lend: Flow<Lend> = expenses.observe(creditId).map { it?.expense?.currency ?: Expense.INR }.distinctUntilChanged()
+        .flatMapLatest { currency ->
+            combine(
+                loans.observeOpenLoans(LoanDirection.LENT, currency),
+                loans.observePeople(LoanDirection.LENT, currency),
+                loans.observeCreditRepayment(creditId),
+                colors,
+            ) { open, people, repaid, avatars -> Lend(open, people.associateBy { it.person.id }, repaid, avatars) }
+        }
 
     /** The screen's state. */
     val state: StateFlow<RepaidMatchUiState> = combine(expenses.observe(creditId), lend, groupDetails, local) { row, lend, details, local ->

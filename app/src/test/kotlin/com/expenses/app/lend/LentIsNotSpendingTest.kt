@@ -101,10 +101,10 @@ class LentIsNotSpendingTest {
         assertEquals(listOf(added), expenses.olderToSamePayee(expenses.get(later)!!).map { it.id })
 
         // The lent lists: newest first, the month's only in its month.
-        assertEquals(listOf(fromAdded, fromIgnored, fromWaiting), expenses.observeLentMonth(november).first().ids())
-        assertEquals(listOf(october), expenses.observeLentMonth(YearMonth.of(2026, 10)).first().ids())
-        assertEquals(listOf(fromAdded, fromIgnored, fromWaiting, october), expenses.observeLatestLent(10).first().ids())
-        assertEquals(listOf(fromAdded, fromIgnored), expenses.observeLatestLent(2).first().ids())
+        assertEquals(listOf(fromAdded, fromIgnored, fromWaiting), expenses.observeSetAsideMonth(november).first().ids())
+        assertEquals(listOf(october), expenses.observeSetAsideMonth(YearMonth.of(2026, 10)).first().ids())
+        assertEquals(listOf(fromAdded, fromIgnored, fromWaiting, october), expenses.observeLatestSetAside(10).first().ids())
+        assertEquals(listOf(fromAdded, fromIgnored), expenses.observeLatestSetAside(2).first().ids())
     }
 
     @Test fun aMonthWithOnlyALentPaymentHasNoFirstAddedDay() = runTest {
@@ -126,7 +126,7 @@ class LentIsNotSpendingTest {
         assertEquals(0L, expenses.observeMonthTotal(november).first())
         test.loans.deleteLoan(loan)
         assertEquals(250_000L, expenses.observeMonthTotal(november).first())
-        assertTrue(expenses.observeLatestLent(10).first().isEmpty())
+        assertTrue(expenses.observeLatestSetAside(10).first().isEmpty())
     }
 
     @Test fun statisticsAndSplitCountNothingLent() {

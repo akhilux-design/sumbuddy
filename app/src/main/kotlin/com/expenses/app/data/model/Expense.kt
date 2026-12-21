@@ -19,7 +19,8 @@ import java.time.LocalDate
  * One payment: read from a bank SMS or typed in by hand.
  *
  * A debit read from SMS starts as [ExpenseStatus.DETECTED] and waits for the person to tap Add, Split or Ignore.
- * Only [ExpenseStatus.ADDED] debits in rupees count in the month, by [myShareMinor]; a [ExpenseStatus.LENT] one never does.
+ * Only [ExpenseStatus.ADDED] debits in the open currency count in the month, by [myShareMinor]; a
+ * [ExpenseStatus.LENT], [ExpenseStatus.GAVE_BACK] or [ExpenseStatus.MOVED] one never does.
  *
  * @param id row id, 0 before the row is inserted.
  * @param amountMinor the whole payment in minor units (paise for rupees). Always positive.
@@ -60,6 +61,15 @@ import java.time.LocalDate
  * @param customCategoryId the person's own category it is in ([CustomCategory], version 9), or null for a built-in one.
  * [category] is then the fallback [Category.OTHER], which is all that ever leaves the phone. Change both together
  * ([withCategory], [CategoryChoice]).
+ * @param notificationApp 1.0.0 (version 11, payment notifications): the package of the listed app whose notification
+ * reported this payment, or null for an SMS, a typed payment or a group row. Cleared when a bank SMS of the same
+ * payment rewrites the row.
+ * @param photoFile 1.0.0 (version 11, photo entry): the file name of the kept photo in `filesDir/expense-photos/`, or
+ * null when no photo is kept. The photo never leaves the phone.
+ * @param movedTo 1.0.0 (version 11, currencies): the currency code this rupee payment was moved to (a forex card load,
+ * buying currency; status [ExpenseStatus.MOVED]), or null.
+ * @param statusBeforeMove 1.0.0 (version 11, currencies): the status the payment had before "Moved to …", which "Not
+ * moved" puts back; null when it is not moved.
  */
 @Entity(
     tableName = "expenses",
@@ -111,6 +121,10 @@ data class Expense(
     val paysCardLast4: String? = null,
     @ColumnInfo(defaultValue = "0") val billMatchUndone: Boolean = false,
     val customCategoryId: Long? = null,
+    val notificationApp: String? = null,
+    val photoFile: String? = null,
+    val movedTo: String? = null,
+    val statusBeforeMove: ExpenseStatus? = null,
 ) {
     /** The category as one value: the built-in one, or the person's own with its fallback. */
     val categoryChoice: CategoryChoice
@@ -165,6 +179,20 @@ enum class ExpenseStatus {
      * Its loan is in `lend_loans` ([com.expenses.app.lend.Loan]), which remembers the status it had before.
      */
     LENT,
+
+    /**
+     * Gives back money the person borrowed (1.0.0, version 11; build/keep/v1.0.0/spec-E.md b8): not spending and never
+     * counted, as every total asks for ADDED. Its parts are in `lend_repayments` ([com.expenses.app.lend.LoanRepayment]),
+     * each remembering the status the payment had before. Listed with [LENT] and [MOVED], never counted.
+     */
+    GAVE_BACK,
+
+    /**
+     * A rupee payment moved to another currency (1.0.0, version 11; spec-G.md b9): a forex card load or cash bought for a
+     * trip. Not spending and never counted; [Expense.movedTo] names the currency and [Expense.statusBeforeMove] keeps
+     * the status "Not moved" puts back. Listed with [LENT] and [GAVE_BACK], never counted.
+     */
+    MOVED,
 }
 
 /** Who an [Expense] counts for. */

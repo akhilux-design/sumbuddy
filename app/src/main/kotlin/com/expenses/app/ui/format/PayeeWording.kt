@@ -2,12 +2,9 @@ package com.expenses.app.ui.format
 
 import androidx.annotation.StringRes
 import com.expenses.app.R
-import com.expenses.app.data.category.Category
-import com.expenses.app.data.category.CategoryGuesser
 import com.expenses.app.data.model.Expense
 import com.expenses.app.data.model.ExpenseSource
 import com.expenses.app.data.model.PaidWith
-import java.text.Normalizer
 
 /**
  * How a payment's amount and payee read together. The design's merchants read "₹450 at Swiggy"; that reads wrong for
@@ -50,40 +47,15 @@ fun Expense.payeeWording(): PayeeWording = when {
     else -> PayeeWording.TO
 }
 
-/** A run of 6 or more digits: a phone or account number, as in a person's UPI ID. */
-private val LONG_DIGITS = Regex("[0-9]{6,}")
-
-/** Words of a shop's or company's name, matched as whole words of [CategoryGuesser.merchantKey]. */
-private val SHOP_WORDS = Regex(
-    "\\b(?:" + listOf(
-        "store", "stores", "shop", "shoppe", "stall", "mart", "kirana", "bazaar", "bazar", "super", "supermarket",
-        "market", "general", "provisions", "traders", "trading", "enterprises", "enterprise", "agency", "agencies",
-        "limited", "ltd", "pvt", "private", "llp", "company", "corporation", "corp", "industries", "services",
-        "solutions", "retail", "india", "sports", "motors", "electronics", "mobiles", "fashion", "garments",
-        "collection", "emporium", "depot", "centre", "center", "pharmacy", "chemist", "chemists", "medical",
-        "medicals", "medicos", "clinic", "hospital", "diagnostics", "hotel", "hotels", "restaurant", "cafe", "bakery",
-        "bakers", "sweets", "foods", "kitchen", "dhaba", "canteen", "tea", "chai", "coffee", "juice", "dairy",
-        "fuels", "petroleum", "station", "salon", "studio", "travels", "tours",
-    ).joinToString("|") + ")\\b",
-)
-
-/** The start of the UPI ID of a shop's QR code or payment gateway, before "@". */
-private val SHOP_UPI_ID = Regex("^(?:paytmqr|paytm-|bharatpe|gpay-|q[0-9]{6,}|razorpay|rzp|cashfree|payu|billdesk|mab\\.)")
-
 /** True when the payee shown is a UPI ID or holds a phone or account number: money sent to an address. */
 private fun Expense.payeeIsAddress(): Boolean {
     val name = counterparty ?: return counterpartyVpa != null
-    return name.contains('@') || LONG_DIGITS.containsMatchIn(name)
+    return name.contains('@') || PayeeKinds.hasLongDigits(name)
 }
 
-/** Accents and other combining marks, dropped so "CAFÉ DE FLORE" reads as "cafe de flore". */
-private val MARKS = Regex("\\p{M}+")
-
-/** True when the payee's name, or the UPI ID it was paid on, is a shop's. */
+/** True when the payee's name, or the UPI ID it was paid on, is a shop's ([PayeeKinds]). */
 private fun Expense.looksLikeShop(): Boolean {
-    val name = counterparty?.let { Normalizer.normalize(it, Normalizer.Form.NFD).replace(MARKS, "") } ?: return false
-    if (CategoryGuesser.guess(name, counterpartyVpa) != Category.OTHER) return true
-    if (SHOP_WORDS.containsMatchIn(CategoryGuesser.merchantKey(name))) return true
-    val vpa = counterpartyVpa?.lowercase() ?: return false
-    return SHOP_UPI_ID.containsMatchIn(vpa.substringBefore('@')) || vpa.substringAfter('@').startsWith("okbiz")
+    val name = counterparty ?: return false
+    if (PayeeKinds.nameIsShop(name, counterpartyVpa)) return true
+    return counterpartyVpa?.let(PayeeKinds::upiIdIsShop) ?: false
 }

@@ -7,7 +7,11 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
+import com.expenses.app.data.model.Expense
+import com.expenses.app.data.model.OpenCurrency
 import java.time.Instant
+import java.time.LocalDate
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
@@ -69,6 +73,17 @@ enum class ThemeChoice {
  * @param smsCutNoteDismissed true once the person tapped "Got it" on the note about the banks' SMS for small payments
  * (build/keep/v1.0.0/spec.md b9; design/spec/v1.0.0 D 70 to D 80): Home shows it after onboarding until then, and never
  * again on this install.
+ * @param paymentNotificationsOn 1.0.0 part A (spec.md b6): true while the person wants payments read from payment
+ * notifications. Off until they turn it on.
+ * @param paymentNotificationsSince 1.0.0 part A: the moment the feature was last turned on; notifications posted before
+ * it are never read. Null until it is first turned on.
+ * @param paymentNotificationsAppsOff 1.0.0 part A: the packages of the listed apps the person switched off on the
+ * feature's settings screen; empty, so every app found is read.
+ * @param photoSweepDay 1.0.0 part F (spec-F.md): the day the app last swept kept photos whose rows are gone, or null
+ * before the first sweep. Once a day at app start.
+ * @param currentCurrency 1.0.0 part G (spec-G.md b1): the open currency's code; rupees when the stored one is not in
+ * [currencies] or nothing is stored.
+ * @param currencies 1.0.0 part G: the currencies the person added; always holds rupees.
  */
 data class AppSettings(
     val userName: String? = null,
@@ -81,12 +96,22 @@ data class AppSettings(
     val smsAskedBefore: Boolean = false,
     val quickTileAdded: Boolean = false,
     val smsCutNoteDismissed: Boolean = false,
-)
+    val paymentNotificationsOn: Boolean = false,
+    val paymentNotificationsSince: Instant? = null,
+    val paymentNotificationsAppsOff: Set<String> = emptySet(),
+    val photoSweepDay: LocalDate? = null,
+    val currentCurrency: String = Expense.INR,
+    val currencies: Set<String> = setOf(Expense.INR),
+) {
+    /** The open currency and the added ones, as every per-currency list and total takes them. */
+    val openCurrency: OpenCurrency get() = OpenCurrency.of(currentCurrency, currencies)
+}
 
 /** Reads and writes [AppSettings] in a Preferences DataStore. Writes are main-safe. */
 class SettingsRepository(private val store: DataStore<Preferences>) {
     /** The current settings; emits again on every change. */
     val settings: Flow<AppSettings> = store.data.map { prefs ->
+        val open = OpenCurrency.of(prefs[CURRENT_CURRENCY], prefs[CURRENCIES])
         AppSettings(
             userName = prefs[USER_NAME],
             onboardingDone = prefs[ONBOARDING_DONE] ?: false,
@@ -99,8 +124,20 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
             smsAskedBefore = prefs[SMS_ASKED_BEFORE] ?: false,
             quickTileAdded = prefs[QUICK_TILE_ADDED] ?: false,
             smsCutNoteDismissed = prefs[SMS_CUT_NOTE_DISMISSED] ?: false,
+            paymentNotificationsOn = prefs[PAYMENT_NOTIFICATIONS_ON] ?: false,
+            paymentNotificationsSince = prefs[PAYMENT_NOTIFICATIONS_SINCE]?.let(Instant::ofEpochMilli),
+            paymentNotificationsAppsOff = prefs[PAYMENT_NOTIFICATIONS_APPS_OFF] ?: emptySet(),
+            photoSweepDay = prefs[PHOTO_SWEEP_DAY]?.let(LocalDate::ofEpochDay),
+            currentCurrency = open.code,
+            currencies = open.added,
         )
     }.distinctUntilChanged()
+
+    /**
+     * The open currency and the added ones (1.0.0, plan-1.0.md 1.3); emits again when either changes. Every ViewModel
+     * that reads a per-currency list or total passes it; rupees until part G lets it change.
+     */
+    val openCurrency: Flow<OpenCurrency> = settings.map { it.openCurrency }.distinctUntilChanged()
 
     /** Stores the person's name, trimmed; blank removes it. */
     suspend fun setUserName(name: String) {
@@ -151,6 +188,45 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
         store.edit { it[SMS_CUT_NOTE_DISMISSED] = true }
     }
 
+    // ---- 1.0.0 (plan-1.0.md 1.3): every key of the release, added by the Data step, each used by its own part. ----
+
+    /**
+     * Turns reading payment notifications on or off (part A, spec.md b6). Turning it on sets
+     * [AppSettings.paymentNotificationsSince] to [now], so nothing posted before is read; turning it off keeps it.
+     */
+    suspend fun setPaymentNotificationsOn(on: Boolean, now: Instant) {
+        store.edit { prefs ->
+            prefs[PAYMENT_NOTIFICATIONS_ON] = on
+            if (on) prefs[PAYMENT_NOTIFICATIONS_SINCE] = now.toEpochMilli()
+        }
+    }
+
+    /** Switches one listed app ([packageName]) off or back on for payment notifications (part A). */
+    suspend fun setPaymentNotificationAppOff(packageName: String, off: Boolean) {
+        store.edit { prefs ->
+            val now = prefs[PAYMENT_NOTIFICATIONS_APPS_OFF] ?: emptySet()
+            prefs[PAYMENT_NOTIFICATIONS_APPS_OFF] = if (off) now + packageName else now - packageName
+        }
+    }
+
+    /** Remembers the day kept photos were last swept (part F). */
+    suspend fun setPhotoSweepDay(day: LocalDate) {
+        store.edit { it[PHOTO_SWEEP_DAY] = day.toEpochDay() }
+    }
+
+    /**
+     * Opens currency [code] (part G, spec-G.md b5). A code that is not added is stored as asked and read as rupees
+     * ([AppSettings.currentCurrency]).
+     */
+    suspend fun setCurrentCurrency(code: String) {
+        store.edit { it[CURRENT_CURRENCY] = code }
+    }
+
+    /** Stores the currencies the person added (part G); rupees are always kept. */
+    suspend fun setCurrencies(codes: Set<String>) {
+        store.edit { it[CURRENCIES] = codes + Expense.INR }
+    }
+
     /** Marks onboarding finished, so the app opens on Home from now on. */
     suspend fun completeOnboarding() {
         store.edit { it[ONBOARDING_DONE] = true }
@@ -194,5 +270,13 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
         val WHATS_NEW_SHOWN = intPreferencesKey("whats_new_shown")
         val QUICK_TILE_ADDED = booleanPreferencesKey("quick_tile_added")
         val SMS_CUT_NOTE_DISMISSED = booleanPreferencesKey("sms_cut_note_dismissed")
+
+        // 1.0.0 (plan-1.0.md 1.3).
+        val PAYMENT_NOTIFICATIONS_ON = booleanPreferencesKey("payment_notifications_on")
+        val PAYMENT_NOTIFICATIONS_SINCE = longPreferencesKey("payment_notifications_since")
+        val PAYMENT_NOTIFICATIONS_APPS_OFF = stringSetPreferencesKey("payment_notifications_apps_off")
+        val PHOTO_SWEEP_DAY = longPreferencesKey("photo_sweep_day")
+        val CURRENT_CURRENCY = stringPreferencesKey("current_currency")
+        val CURRENCIES = stringSetPreferencesKey("currencies")
     }
 }

@@ -1,0 +1,31 @@
+package com.expenses.app.data.repository
+
+import com.expenses.app.data.db.ReadNotificationDao
+import com.expenses.app.data.model.ReadNotification
+import com.expenses.app.data.model.ReadOutcome
+import java.time.Instant
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+
+/**
+ * Which payment notifications were already read (1.0.0, part A; build/keep/v1.0.0/spec.md b5 and (c)), so each post is
+ * handled exactly once and the same alert posted again is not a second payment. Holds hashed keys and outcomes, never
+ * the notification's text.
+ */
+class ReadNotificationRepository(private val dao: ReadNotificationDao) {
+    /** True when post [postKey] of app [packageName] was read before (step 1 of spec.md b5). */
+    suspend fun wasRead(packageName: String, postKey: String): Boolean = dao.exists(packageName, postKey)
+
+    /**
+     * The notification of [packageName] read in slot [slotKey] with the same facts [factsKey] and posted at [after] or
+     * later (step 2 of spec.md b5: the same alert again), or null.
+     */
+    suspend fun repostOf(packageName: String, slotKey: String, factsKey: String?, after: Instant): ReadNotification? =
+        dao.repostOf(packageName, slotKey, factsKey, after)
+
+    /** Records one notification as read with its outcome (step 6). Fails when that post is already recorded. */
+    suspend fun record(row: ReadNotification) = dao.insert(row)
+
+    /** How many notifications were read, by outcome, for the settings screen's counts; outcomes never seen are left out. */
+    fun observeCounts(): Flow<Map<ReadOutcome, Int>> = dao.observeCounts().map { rows -> rows.associate { it.outcome to it.count } }
+}

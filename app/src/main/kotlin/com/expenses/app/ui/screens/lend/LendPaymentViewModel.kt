@@ -3,6 +3,7 @@ package com.expenses.app.ui.screens.lend
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.expenses.app.data.model.Expense
 import com.expenses.app.data.model.ExpenseSource
 import com.expenses.app.data.model.payee
 import com.expenses.app.data.repository.ExpenseRepository
@@ -90,7 +91,7 @@ class LendPaymentViewModel(
         }
         viewModelScope.launch {
             val payment = expenses.get(expenseId)
-            val listed = loans.pickerPeople(payment?.payee, payment?.counterpartyVpa)
+            val listed = loans.pickerPeople(payment?.payee, payment?.counterpartyVpa, currency = payment?.currency ?: Expense.INR)
             if (!restored) {
                 // The person the payment names is chosen to start with (A 06); with nobody named, nobody is (A 09).
                 listed.firstOrNull { it.matchesPayment }?.let { first -> local.update { it.copy(chosenKey = keyOf(first)) } }

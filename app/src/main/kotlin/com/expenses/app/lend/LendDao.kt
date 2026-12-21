@@ -8,7 +8,10 @@ import androidx.room.Update
 import com.expenses.app.data.model.ExpenseWithAccount
 import kotlinx.coroutines.flow.Flow
 
-/** Database access for loans, repayments and the people lent to (version 10). Use [LendRepository] instead. */
+/**
+ * Database access for loans, repayments and the people lent to or borrowed from (version 10; both directions and
+ * currencies from version 11, 1.0.0). Use [LendRepository] instead.
+ */
 @Dao
 interface LendDao {
     // ---- People ----
@@ -54,6 +57,19 @@ interface LendDao {
     /** The loan made from payment [expenseId], or null. */
     @Query("SELECT * FROM lend_loans WHERE expenseId = :expenseId")
     suspend fun loanOfPayment(expenseId: Long): Loan?
+
+    /**
+     * The lent loan made from what paying-back payment [debitId] paid over ([Loan.fromDebitId]; 1.0.0, spec-E.md b8),
+     * or null.
+     */
+    @Query("SELECT * FROM lend_loans WHERE fromDebitId = :debitId")
+    suspend fun loanFromDebit(debitId: Long): Loan?
+
+    /** True when the person with key [personKey] has any loan, either way (1.0.0, spec-E.md R11). */
+    @Query(
+        "SELECT EXISTS(SELECT 1 FROM lend_loans l JOIN lend_people p ON p.id = l.personId WHERE p.personKey = :personKey)",
+    )
+    suspend fun hasLoansWith(personKey: String): Boolean
 
     /** Every loan of person [personId], oldest first (day, then id). */
     @Query("SELECT * FROM lend_loans WHERE personId = :personId ORDER BY lentOn, id")
@@ -112,12 +128,14 @@ interface LendDao {
     // ---- The payments behind them ----
 
     /**
-     * The payments loans were made from and the money in repayments came from, with their accounts; emits again on
-     * every change. What the loan page, the person page and the lists' labels show of them.
+     * The payments loans were made from (a payment lent, money in borrowed, a paying-back payment's rest) and the
+     * payments repayments came from (money in, or a paying-back payment), with their accounts; emits again on every
+     * change. What the loan page, the person page and the lists' labels show of them.
      */
     @Transaction
     @Query(
         "SELECT * FROM expenses WHERE id IN (SELECT expenseId FROM lend_loans WHERE expenseId IS NOT NULL) " +
+            "OR id IN (SELECT fromDebitId FROM lend_loans WHERE fromDebitId IS NOT NULL) " +
             "OR id IN (SELECT creditExpenseId FROM lend_repayments WHERE creditExpenseId IS NOT NULL)",
     )
     fun observeLinkedPayments(): Flow<List<ExpenseWithAccount>>
@@ -133,17 +151,31 @@ interface LendDao {
     )
     suspend fun clearMissingLoanPayments()
 
-    /** Clears the ids of money in that is no longer stored: the repayment stays, made by no payment. */
+    /**
+     * Clears [Loan.fromDebitId] of lent loans whose paying-back payment is no longer stored (1.0.0, spec-E.md b14): the
+     * loan stays.
+     */
     @Query(
-        "UPDATE lend_repayments SET creditExpenseId = NULL " +
+        "UPDATE lend_loans SET fromDebitId = NULL " +
+            "WHERE fromDebitId IS NOT NULL AND fromDebitId NOT IN (SELECT id FROM expenses)",
+    )
+    suspend fun clearMissingFromDebits()
+
+    /**
+     * Clears the ids of money in (or, 1.0.0, of a paying-back payment) that is no longer stored: the repayment stays,
+     * made by no payment, and loses the status that payment had ([LoanRepayment.priorStatus]).
+     */
+    @Query(
+        "UPDATE lend_repayments SET creditExpenseId = NULL, priorStatus = NULL " +
             "WHERE creditExpenseId IS NOT NULL AND creditExpenseId NOT IN (SELECT id FROM expenses)",
     )
     suspend fun clearMissingCredits()
 
-    /** Both clears, for [com.expenses.app.data.repository.ExpenseRepository]'s deletes (call inside their transaction). */
+    /** Every clear, for [com.expenses.app.data.repository.ExpenseRepository]'s deletes (call inside their transaction). */
     @Transaction
     suspend fun clearMissingPayments() {
         clearMissingLoanPayments()
+        clearMissingFromDebits()
         clearMissingCredits()
     }
 }

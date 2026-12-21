@@ -175,7 +175,7 @@ class ExpenseDetailViewModel(
     /** What this money in paid back, while it is a repayment (B 42); null otherwise. */
     private val repaid: Flow<CreditRepayment?> = loans?.observeCreditRepayment(expenseId) ?: flowOf(null)
 
-    /** Whether any loan is open, for "Mark as repaid" on money in (B 41). */
+    /** Whether a lent loan is open in rupees, for "Mark as repaid" on money in (B 41; 1.0.0, spec-E.md b11: lent only). */
     private val anyOpen: Flow<Boolean> = loans?.observeOpenLoans()?.map { it.isNotEmpty() }?.distinctUntilChanged() ?: flowOf(false)
 
     /** What lending says about this row, read together. */
@@ -229,7 +229,9 @@ class ExpenseDetailViewModel(
                 lent = loan?.takeIf { expense.status == ExpenseStatus.LENT }?.let(::lentInfo),
                 confirmingNotLent = local.confirmingNotLent && expense.status == ExpenseStatus.LENT,
                 paidBack = lending.repaid?.takeIf { expense.direction == Direction.CREDIT }?.let(::paidBackInfo),
-                canMarkRepaid = loans != null && lending.anyOpen && lending.repaid == null && isListedRupeeCredit(expense),
+                // Money in marked as borrowed (1.0.0, spec-E.md b11) has a loan of its own and is never offered it.
+                canMarkRepaid = loans != null && lending.anyOpen && lending.repaid == null && lending.loan == null &&
+                    isListedRupeeCredit(expense),
                 confirmingNotRepayment = local.confirmingNotRepayment && lending.repaid != null,
             )
         }

@@ -43,6 +43,7 @@ private fun ReviewPaymentsRoute(navController: NavController, entry: NavBackStac
             app.expenses, app.clock, app.reviewSession, app.appScope, createSavedStateHandle(),
             customCategories = app.customCategories.observeAll(),
             loans = app.loans,
+            openCurrency = app.settings.openCurrency,
         )
     }
     val state by viewModel.state.collectAsStateWithLifecycle()

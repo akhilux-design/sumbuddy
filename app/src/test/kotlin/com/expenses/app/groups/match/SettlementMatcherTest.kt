@@ -28,6 +28,7 @@ import com.expenses.app.groups.data.SettlementEntity
 import com.expenses.app.groups.data.SyncState
 import com.expenses.app.ingest.IngestResult
 import com.expenses.app.lend.LendRepository
+import com.expenses.app.lend.LoanDirection
 import com.expenses.app.lend.PersonChoice
 import com.expenses.app.ui.nav.AppLink
 import java.time.Duration
@@ -296,6 +297,28 @@ class SettlementMatcherTest {
         assertEquals(setOf(credit), stepping.onNewPayments(credits(credit)))
         assertEquals(1, settlements().size)
         assertEquals("Rahul paid you ₹1,200", notifications().single().title())
+    }
+
+    /** 1.0.0 (build/keep/v1.0.0/spec-E.md R11): a clear match with a friend the person has a loan with asks instead. */
+    @Test fun aClearMatchWithAFriendWithALoanEitherWayAsksAndSettlesNothing() = runTest {
+        env.seedGroup()
+        env.groupExpense(G1, M_ME, 240_000, listOf(M_ME, M_RAHUL))
+        val rahul = env.groups.observeFriends().first().single { it.name == "Rahul" }
+        val loans = LendRepository(env.db.lendDao(), env.expenses, env.transactions, clock)
+        // Borrowed from Rahul: no lent loan may match, so only the loan check can stop the clear match.
+        loans.addLoan(PersonChoice.Known(rahul.key, "Rahul"), 500_000, LocalDate.of(2026, 11, 12), null, LoanDirection.BORROWED)
+        val asking = SettlementMatcher(
+            context, env.groups, env.expenses, extras, env.signedIn, clock, loanMayMatch = loans::mayMatch, hasLoansWith = loans::hasLoansWith,
+        )
+        val credit = env.smsCredit(120_000, "Rahul")
+
+        assertTrue(asking.onNewPayments(credits(credit)).isEmpty())
+
+        assertTrue(settlements().isEmpty())
+        val posted = notifications().single()
+        assertEquals("Was this Rahul paying you back?", posted.title())
+        assertTrue(posted.opens(AppLink.MoneyReceived(credit)))
+        assertEquals(ExpenseStatus.ADDED, env.expenses.get(credit)!!.status)
     }
 
     @Test fun anUnclearNameAsksAndSettlesNothing() = runTest {

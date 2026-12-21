@@ -104,7 +104,10 @@ internal fun NotLentDialog(
     val what = when (before) {
         ExpenseStatus.ADDED -> stringResource(R.string.lend_detail_not_lent_added, friend, amount, monthName(month))
         ExpenseStatus.IGNORED -> stringResource(R.string.lend_detail_not_lent_ignored, friend, amount)
-        ExpenseStatus.DETECTED, ExpenseStatus.LENT -> stringResource(R.string.lend_detail_not_lent_waiting, friend, amount)
+        // A loan never keeps a set-aside status as its payment's status before; "Not lent" puts such a payment back to
+        // waiting ([com.expenses.app.data.repository.ExpenseRepository.unmarkLent]).
+        ExpenseStatus.DETECTED, ExpenseStatus.LENT, ExpenseStatus.GAVE_BACK, ExpenseStatus.MOVED ->
+            stringResource(R.string.lend_detail_not_lent_waiting, friend, amount)
     }
     val repaid = repayments.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.lend_detail_not_lent_repayments, it, it) }
     ChoiceDialog(

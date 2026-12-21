@@ -12,6 +12,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import com.expenses.app.R
 import com.expenses.app.data.category.Category
+import com.expenses.app.data.repository.ExpenseRepository
 import com.expenses.app.ui.format.categoryIcon
 import com.expenses.app.ui.motion.AnimatedItem
 import com.expenses.app.data.model.AccountType
@@ -76,7 +77,10 @@ internal fun ExpenseWithAccount.toActivityItem(
         paidBack != null -> ActivityItemDetail.PaidBack(paidBack.shortName, paidWith)
         expense.direction == Direction.CREDIT -> ActivityItemDetail.MoneyIn(paidWith)
         expense.status == ExpenseStatus.IGNORED -> ActivityItemDetail.Ignored(expense.category, paidWith)
-        !expense.category.countsAsSpending -> ActivityItemDetail.CardBill(expense.category, paidWith)
+        // 1.0.0 (plan-1.0.md 1.4): paying back money borrowed, or moved to another currency: listed, "Not counted", until
+        // parts E and G give these rows their own words ("Paid Sneha back", "Moved to US dollars").
+        !expense.category.countsAsSpending || expense.status in ExpenseRepository.SET_ASIDE ->
+            ActivityItemDetail.CardBill(expense.category, paidWith)
         expense.scope == ExpenseScope.FAMILY -> ActivityItemDetail.Pooled(expense.category, paidWith, groupName = null)
         split != null -> ActivityItemDetail.Split(expense.category, split.totalMinor, split.groupName)
         else -> ActivityItemDetail.Personal(expense.category, paidWith)

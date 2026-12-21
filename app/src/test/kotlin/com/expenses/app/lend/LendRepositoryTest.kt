@@ -2,6 +2,7 @@ package com.expenses.app.lend
 
 import com.expenses.app.data.category.Category
 import com.expenses.app.data.model.Expense
+import com.expenses.app.data.model.OpenCurrency
 import com.expenses.app.data.model.ExpenseSource
 import com.expenses.app.data.model.ExpenseStatus
 import com.expenses.app.data.model.PaidWith
@@ -475,5 +476,263 @@ class LendRepositoryTest {
         val plain = credit(100_000)
         loans.repayFromCredit(money, loan)
         assertEquals(listOf(plain), test.db.expenseDao().untouchedSmsMoneyIn().map { it.id })
+    }
+
+    // ---- 1.0.0: money borrowed (build/keep/v1.0.0/spec-E.md b3 to b14) and loans per currency (spec-G.md b10) ----
+
+    private suspend fun borrowedByHand(amount: Long, name: String = "Sneha Rao", on: LocalDate = day(2), currency: String = Expense.INR): Long =
+        loans.addLoan(PersonChoice.Typed(name), amount, on, null, LoanDirection.BORROWED, currency)!!
+
+    @Test fun moneyInMarkedAsBorrowedIsALoanOfItsOwnAndTheMoneyInIsNotTouched() = runTest {
+        val id = credit(300_000, payee = "SNEHA RAO")
+        val before = expenses.get(id)!!
+        assertNull(loans.borrowRefusalFor(id))
+        val loanId = loans.borrowPayment(id, PersonChoice.Typed("Sneha Rao"), "  rent  ")!!
+
+        assertEquals(before, expenses.get(id))
+        val loan = dao.loan(loanId)!!
+        assertEquals(LoanDirection.BORROWED, loan.direction)
+        assertEquals(300_000L, loan.amountMinor)
+        assertEquals(day(16), loan.lentOn)
+        assertEquals("rent", loan.note)
+        assertEquals(ExpenseStatus.ADDED, loan.priorStatus)
+        assertEquals(Expense.INR, loan.currency)
+        // Not again, and never asked "paying you back?" nor offered as a friend's repayment.
+        assertEquals(BorrowRefusal.ALREADY, loans.borrowRefusalFor(id))
+        assertNull(loans.borrowPayment(id, PersonChoice.Typed("Sneha Rao"), null))
+        loans.addLoan(PersonChoice.Typed("Rahul Menon"), 300_000, day(1), null)
+        assertEquals(RepaidSuggestion.None, loans.suggestionFor(id))
+        assertNull(loans.repayFromCredit(id, loans.openLoans().single().loan.id))
+        assertTrue(loans.observePaymentLabels().first()[id] is LendLabel.Borrowed)
+
+        // "Not borrowed": the loan goes, the money in stays plain money in.
+        assertTrue(loans.deleteLoan(loanId))
+        assertEquals(before, expenses.get(id))
+        assertNull(loans.borrowRefusalFor(id))
+    }
+
+    @Test fun moneyInThatIsALentRepaymentARefundOrDeletedCannotBeBorrowed() = runTest {
+        val rahulLoan = loans.addLoan(PersonChoice.Typed("Rahul Menon"), 200_000, day(1), null)!!
+        val repayment = credit(200_000)
+        loans.repayFromCredit(repayment, rahulLoan)
+        assertEquals(BorrowRefusal.REPAYMENT, loans.borrowRefusalFor(repayment))
+        val refund = credit(5_000, paidWith = PaidWith.CARD)
+        assertEquals(BorrowRefusal.REFUND, loans.borrowRefusalFor(refund))
+        val deleted = credit(5_000)
+        expenses.ignore(deleted)
+        assertEquals(BorrowRefusal.DELETED, loans.borrowRefusalFor(deleted))
+        assertEquals(BorrowRefusal.GONE, loans.borrowRefusalFor(9_999))
+        assertNull(loans.borrowPayment(refund, PersonChoice.Typed("Sneha"), null))
+    }
+
+    @Test fun payingBackPlacesTheMoneyOldestFirstAndNotARepaymentPutsItAllBack() = runTest {
+        val first = borrowedByHand(100_000, on = day(1))
+        val second = borrowedByHand(200_000, on = day(5))
+        val id = debit(250_000, status = ExpenseStatus.ADDED, payee = "Sneha Rao")
+
+        assertEquals(PayBackSuggestion.One(dao.loan(first)!!.personId, first, MatchReason.SAME_NAME), loans.payBackSuggestionFor(id))
+        val done = loans.repayFromDebit(id, second, extra = null) as PayBackResult.Done
+        assertEquals(listOf(AllocationPart(second, 200_000), AllocationPart(first, 50_000)), done.parts)
+        assertNull(done.extraLoanId)
+        assertEquals(ExpenseStatus.GAVE_BACK, status(id))
+        assertTrue(dao.repaymentsOfCredit(id).all { it.priorStatus == ExpenseStatus.ADDED && it.paidOn == day(16) })
+        val summary = loans.observeLendSummary().first()
+        assertEquals(50_000L, summary.borrowed.stillOutMinor)
+        assertEquals(300_000L, summary.borrowed.lentInAllMinor)
+        assertEquals(250_000L, summary.borrowed.gotBackMinor)
+        // The lent side never sees a borrowed loan.
+        assertTrue(summary.lent.nothingLent)
+        assertEquals(LentSummary.Empty, loans.observeSummary().first())
+        val repaid = loans.observeDebitRepayment(id).first()!!
+        assertEquals(250_000L, repaid.placedMinor)
+        assertEquals(50_000L, repaid.personOutMinor)
+        assertTrue(loans.observePaymentLabels().first()[id] is LendLabel.GaveBack)
+        assertEquals(PayBackRefusal.ALREADY, loans.payBackRefusalFor(id))
+
+        assertTrue(loans.unmarkDebit(id))
+        assertEquals(ExpenseStatus.ADDED, status(id))
+        assertTrue(dao.repaymentsOfCredit(id).isEmpty())
+        assertEquals(300_000L, loans.observeLendSummary().first().borrowed.stillOutMinor)
+        assertNull(loans.observeDebitRepayment(id).first())
+        assertFalse(loans.unmarkDebit(id))
+    }
+
+    @Test fun payingBackMoreThanIsOwedAsksWhatTheRestWasAndCanLendIt() = runTest {
+        val loanId = borrowedByHand(100_000)
+        val id = debit(150_000, payee = "Sneha Rao")
+
+        assertEquals(PayBackResult.NeedsAnswer(50_000), loans.repayFromDebit(id, loanId, extra = null))
+        assertEquals(ExpenseStatus.DETECTED, status(id))
+        assertTrue(dao.repaymentsOfCredit(id).isEmpty())
+
+        val done = loans.repayFromDebit(id, loanId, ExtraAnswer.LEND_IT) as PayBackResult.Done
+        val extra = dao.loan(done.extraLoanId!!)!!
+        assertEquals(LoanDirection.LENT, extra.direction)
+        assertEquals(50_000L, extra.amountMinor)
+        assertEquals(id, extra.fromDebitId)
+        assertNull(extra.expenseId)
+        assertNull(extra.priorStatus)
+        assertEquals(dao.loan(loanId)!!.personId, extra.personId)
+        assertEquals(50_000L, loans.observeSummary().first().stillOutMinor)
+        assertEquals(extra.id, loans.observeDebitRepayment(id).first()!!.extraLoan!!.loan.id)
+
+        // "Not a repayment" takes the lent rest away too, and the payment waits again.
+        assertTrue(loans.unmarkDebit(id))
+        assertNull(dao.loan(extra.id))
+        assertEquals(ExpenseStatus.DETECTED, status(id))
+        assertTrue(loans.observeSummary().first().nothingLent)
+
+        val left = loans.repayFromDebit(id, loanId, ExtraAnswer.LEAVE_OUT) as PayBackResult.Done
+        assertNull(left.extraLoanId)
+        assertEquals(0L, loans.observeLendSummary().first().borrowed.stillOutMinor)
+        // Deleting the lent rest alone keeps the payment paying back.
+        val again = debit(80_000, payee = "Sneha Rao")
+        borrowedByHand(20_000)
+        val withRest = loans.repayFromDebit(again, loans.openLoans(LoanDirection.BORROWED).single().loan.id, ExtraAnswer.LEND_IT) as PayBackResult.Done
+        assertTrue(loans.deleteLoan(withRest.extraLoanId!!))
+        assertEquals(ExpenseStatus.GAVE_BACK, status(again))
+    }
+
+    @Test fun aPaymentCannotPayBackALoanThatIsClosedLentOrInAnotherCurrency() = runTest {
+        val id = debit(10_000)
+        assertEquals(PayBackResult.CannotMark(PayBackRefusal.NOTHING_OPEN), loans.repayFromDebit(id, 1, null))
+        val lent = loans.addLoan(PersonChoice.Typed("Sneha Rao"), 10_000, day(1), null)!!
+        assertEquals(PayBackResult.CannotMark(PayBackRefusal.NOTHING_OPEN), loans.repayFromDebit(id, lent, null))
+        val dollars = borrowedByHand(10_000, currency = "USD")
+        assertEquals(PayBackResult.CannotMark(PayBackRefusal.NOTHING_OPEN), loans.repayFromDebit(id, dollars, null))
+        val rupees = borrowedByHand(10_000)
+        assertEquals(PayBackResult.CannotMark(PayBackRefusal.LOAN_CLOSED), loans.repayFromDebit(id, dollars, null))
+        assertEquals(PayBackResult.CannotMark(PayBackRefusal.LOAN_CLOSED), loans.repayFromDebit(id, lent, null))
+        assertTrue(loans.repayFromDebit(id, rupees, null) is PayBackResult.Done)
+    }
+
+    @Test fun deletingABorrowedLoanOrRemovingAPaymentsPartTakesTheWholePaymentBack() = runTest {
+        val a = borrowedByHand(100_000, on = day(1))
+        val b = borrowedByHand(100_000, on = day(3))
+        val id = debit(150_000, status = ExpenseStatus.IGNORED, payee = "Sneha Rao")
+        loans.repayFromDebit(id, a, null)
+        loans.addRepayment(b, 10_000, day(10))
+
+        // Remove on one part of the payment: every part goes, on every loan; the by-hand repayment stays.
+        val partOnB = dao.repaymentsOf(b).first { it.creditExpenseId == id }
+        assertTrue(loans.removeRepayment(partOnB.id))
+        assertEquals(ExpenseStatus.IGNORED, status(id))
+        assertTrue(dao.repaymentsOfCredit(id).isEmpty())
+        assertEquals(1, dao.repaymentsOf(b).size)
+
+        loans.repayFromDebit(id, a, null)
+        assertTrue(loans.deleteLoan(a))
+        assertEquals(ExpenseStatus.IGNORED, status(id))
+        assertTrue(dao.repaymentsOfCredit(id).isEmpty())
+        assertEquals(listOf(10_000L), dao.repaymentsOf(b).map { it.amountMinor })
+    }
+
+    @Test fun aDeletedPaymentLeavesItsLoansAndForgetsItsLinks() = runTest {
+        val loanId = borrowedByHand(100_000)
+        val id = debit(150_000, payee = "Sneha Rao")
+        val done = loans.repayFromDebit(id, loanId, ExtraAnswer.LEND_IT) as PayBackResult.Done
+        expenses.delete(id)
+        val part = dao.repaymentsOf(loanId).single()
+        assertNull(part.creditExpenseId)
+        assertNull(part.priorStatus)
+        assertNull(dao.loan(done.extraLoanId!!)!!.fromDebitId)
+        assertEquals(0L, loans.observeLendSummary().first().borrowed.stillOutMinor)
+    }
+
+    @Test fun eachSideAndEachCurrencyHasItsOwnPeopleTotalsAndPage() = runTest {
+        val rahul = loans.addLoan(PersonChoice.Typed("Rahul"), 700_000, day(1), null)!!
+        val personId = dao.loan(rahul)!!.personId
+        loans.addLoan(PersonChoice.Existing(personId), 350_000, day(2), null, LoanDirection.BORROWED)
+        loans.addLoan(PersonChoice.Existing(personId), 5_000, day(3), null, LoanDirection.LENT, "USD")
+
+        assertEquals(700_000L, loans.observeSummary().first().stillOutMinor)
+        assertEquals(5_000L, loans.observeSummary("USD").first().stillOutMinor)
+        assertEquals(350_000L, loans.observeLendSummary().first().borrowed.stillOutMinor)
+        assertEquals(listOf(700_000L), loans.observePeople().first().map { it.outMinor })
+        assertEquals(listOf(350_000L), loans.observePeople(LoanDirection.BORROWED).first().map { it.outMinor })
+        assertEquals(listOf(5_000L), loans.observePeople(LoanDirection.LENT, "USD").first().map { it.outMinor })
+        // The lent page (and Remind) sums lent loans in the currency only (R5).
+        assertEquals(700_000L, loans.observePerson(personId).first()!!.outMinor)
+        val both = loans.observePersonDetail(personId).first()!!
+        assertEquals(700_000L, both.lent!!.outMinor)
+        assertEquals(350_000L, both.borrowed!!.outMinor)
+        assertEquals(Overall.TheyOwe(350_000), both.overall)
+        val dollars = loans.observePersonDetail(personId, "USD").first()!!
+        assertNull(dollars.borrowed)
+        assertNull(dollars.overall)
+        assertNull(loans.observePersonDetail(personId, "EUR").first())
+        assertEquals(1, loans.observeOpenLoans(LoanDirection.BORROWED).first().size)
+        assertEquals(1, loans.observeOpenLoans(LoanDirection.LENT, "USD").first().size)
+        assertTrue(loans.hasLoansWith("name:rahul"))
+        assertFalse(loans.hasLoansWith("name:priya"))
+    }
+
+    @Test fun moneyInMatchesOnlyLentLoansOfItsOwnCurrency() = runTest {
+        test.openCurrency.value = OpenCurrency("INR", setOf("INR", "USD"))
+        val rupees = loans.addLoan(PersonChoice.Typed("Rahul Menon"), 500_000, day(1), null)!!
+        val dollars = loans.addLoan(PersonChoice.Typed("Rahul Menon"), 5_000, day(2), null, LoanDirection.LENT, "USD")!!
+        val inDollars = expenses.insert(expenses.get(credit(5_000))!!.copy(id = 0, currency = "USD", smsId = nextSms++))
+        val inRupees = credit(5_000)
+
+        assertEquals(RepaidSuggestion.One(dao.loan(dollars)!!.personId, dollars, MatchReason.SAME_NAME), loans.suggestionFor(inDollars))
+        assertNull(loans.repayFromCredit(inRupees, dollars))
+        val placed = loans.repayFromCredit(inRupees, rupees)!!
+        assertEquals(listOf(AllocationPart(rupees, 5_000)), placed.parts)
+        assertEquals(5_000L, loans.observeSummary("USD").first().stillOutMinor)
+    }
+
+    @Test fun thePickerListsEachSideFirstAndMatchesTheNameOnMoneyIn() = runTest {
+        loans.addLoan(PersonChoice.Typed("Rahul Menon"), 100_000, day(1), null)
+        loans.addLoan(PersonChoice.Typed("Sneha Rao"), 50_000, day(2), null, LoanDirection.BORROWED)
+        test.knownPeople.value = listOf(Person("u-arjun", "Arjun Das", "u-arjun", null))
+
+        val lent = loans.pickerPeople(null, null)
+        assertEquals(listOf("Rahul Menon", "Sneha Rao", "Arjun Das"), lent.map { it.name })
+        assertEquals(listOf(PickerSource.LENT_BEFORE, PickerSource.BORROWED_BEFORE, PickerSource.GROUP), lent.map { it.source })
+        assertEquals(listOf(100_000L, 50_000L, 0L), lent.map { it.outMinor })
+
+        val borrowed = loans.pickerPeople(null, null, LoanDirection.BORROWED)
+        assertEquals(listOf("Sneha Rao", "Rahul Menon", "Arjun Das"), borrowed.map { it.name })
+        assertTrue(borrowed.none { it.matchesPayment })
+        val named = loans.pickerPeople("MR. ARJUN DAS", null, LoanDirection.BORROWED)
+        assertEquals("Arjun Das", named.first().name)
+        assertTrue(named.first().matchesPayment)
+        assertEquals(1, named.count { it.matchesPayment })
+    }
+
+    @Test fun onlyALoanTypedByHandWithNoPaymentBehindItChangesSide() = runTest {
+        val byHand = loans.addLoan(PersonChoice.Typed("Sneha"), 50_000, day(2), null)!!
+        loans.addRepayment(byHand, 10_000, day(3))
+        assertTrue(loans.canChangeSide(byHand))
+        assertTrue(loans.editLoan(byHand, PersonChoice.Typed("Sneha"), null, null, null, LoanDirection.BORROWED))
+        assertEquals(LoanDirection.BORROWED, dao.loan(byHand)!!.direction)
+        assertEquals(1, dao.repaymentsOf(byHand).size)
+
+        val id = debit(20_000, payee = "Sneha")
+        loans.repayFromDebit(id, byHand, null)
+        assertFalse(loans.canChangeSide(byHand))
+        assertFalse(loans.editLoan(byHand, PersonChoice.Typed("Sneha"), null, null, null, LoanDirection.LENT))
+        assertEquals(LoanDirection.BORROWED, dao.loan(byHand)!!.direction)
+        // A change of name or note still saves.
+        assertTrue(loans.editLoan(byHand, PersonChoice.Typed("Sneha"), null, null, "cash"))
+
+        val fromPayment = loans.lendPayment(debit(30_000), PersonChoice.Typed("Priya"), null)!!
+        assertFalse(loans.canChangeSide(fromPayment))
+        assertFalse(loans.editLoan(fromPayment, PersonChoice.Typed("Priya"), null, null, null, LoanDirection.BORROWED))
+    }
+
+    @Test fun recentMoneyInOffersOnlyUnlinkedMoneyInThatCanBeBorrowed() = runTest {
+        val fresh = credit(20_000, at = nov(14))
+        val old = credit(20_000, at = nov(16).minusSeconds(31L * 86_400))
+        val refund = credit(20_000, at = nov(15), paidWith = PaidWith.CARD)
+        val borrowed = credit(20_000, at = nov(13))
+        loans.borrowPayment(borrowed, PersonChoice.Typed("Sneha"), null)
+        val repaid = credit(20_000, at = nov(12))
+        loans.repayFromCredit(repaid, loans.addLoan(PersonChoice.Typed("Rahul"), 20_000, day(1), null)!!)
+
+        assertEquals(listOf(fresh), loans.recentUnlinkedMoneyIn().map { it.expense.id })
+        assertTrue(loans.recentUnlinkedMoneyIn(currency = "USD").isEmpty())
+        assertTrue(old !in loans.recentUnlinkedMoneyIn().map { it.expense.id })
+        assertTrue(refund !in loans.recentUnlinkedMoneyIn().map { it.expense.id })
     }
 }

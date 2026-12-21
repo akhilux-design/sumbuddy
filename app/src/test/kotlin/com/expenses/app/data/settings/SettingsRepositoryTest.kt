@@ -1,9 +1,11 @@
 package com.expenses.app.data.settings
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import com.expenses.app.data.model.OpenCurrency
 import java.io.File
 import java.nio.file.Files
 import java.time.Instant
+import java.time.LocalDate
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
@@ -104,5 +106,45 @@ class SettingsRepositoryTest {
         assertFalse(repo.claimWhatsNew(5))
         assertTrue(repo.claimWhatsNew(7))
         assertFalse(repo.claimWhatsNew(6))
+    }
+
+    /** 1.0.0 (build/keep/v1.0.0/plan-1.0.md 1.3): every new key with its default, and what each setter stores. */
+    @Test fun theKeysOfVersion100StartEmptyAndRoundTrip() = runTest {
+        val repo = repository()
+        val fresh = repo.settings.first()
+        assertFalse(fresh.paymentNotificationsOn)
+        assertNull(fresh.paymentNotificationsSince)
+        assertEquals(emptySet<String>(), fresh.paymentNotificationsAppsOff)
+        assertNull(fresh.photoSweepDay)
+        assertEquals("INR", fresh.currentCurrency)
+        assertEquals(setOf("INR"), fresh.currencies)
+        assertEquals(OpenCurrency.Rupees, repo.openCurrency.first())
+
+        val on = Instant.parse("2026-12-01T06:30:00Z")
+        repo.setPaymentNotificationsOn(true, on)
+        repo.setPaymentNotificationsOn(false, on.plusSeconds(60))
+        repo.setPaymentNotificationAppOff("com.phonepe.app", off = true)
+        repo.setPaymentNotificationAppOff("in.gpay", off = true)
+        repo.setPaymentNotificationAppOff("in.gpay", off = false)
+        repo.setPhotoSweepDay(LocalDate.of(2026, 12, 2))
+        val read = repo.settings.first()
+        assertFalse(read.paymentNotificationsOn)
+        // Turning it off keeps the moment it was last turned on.
+        assertEquals(on, read.paymentNotificationsSince)
+        assertEquals(setOf("com.phonepe.app"), read.paymentNotificationsAppsOff)
+        assertEquals(LocalDate.of(2026, 12, 2), read.photoSweepDay)
+    }
+
+    /** spec-G.md b1: rupees are always added, and an open currency that is not added reads as rupees. */
+    @Test fun theOpenCurrencyFallsBackToRupees() = runTest {
+        val repo = repository()
+        repo.setCurrentCurrency("USD")
+        assertEquals(OpenCurrency.Rupees, repo.openCurrency.first())
+        repo.setCurrencies(setOf("USD"))
+        assertEquals(OpenCurrency("USD", setOf("INR", "USD")), repo.openCurrency.first())
+        assertEquals(setOf("INR", "USD"), repo.settings.first().currencies)
+        repo.setCurrencies(emptySet())
+        assertEquals("INR", repo.settings.first().currentCurrency)
+        assertEquals(setOf("INR"), repo.settings.first().currencies)
     }
 }

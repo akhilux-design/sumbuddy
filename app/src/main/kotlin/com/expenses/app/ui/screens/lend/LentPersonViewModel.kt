@@ -3,6 +3,7 @@ package com.expenses.app.ui.screens.lend
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.expenses.app.data.model.OpenCurrency
 import com.expenses.app.data.model.PaidWith
 import com.expenses.app.data.model.payee
 import com.expenses.app.lend.LendReminder
@@ -14,10 +15,15 @@ import com.expenses.app.ui.format.payeeWording
 import com.expenses.app.ui.screens.payment.PaymentAccount
 import java.time.Clock
 import java.time.LocalDate
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 
 /** What a person's page in Lent (design/spec/screens/03-getting-paid-back 42, 45) shows. */
@@ -150,17 +156,24 @@ sealed interface LentPersonEvent {
  *
  * @param loans everything lent.
  * @param clock for today, so the loans' days carry a year only when it is not this one.
+ * @param openCurrency 1.0.0: the open currency (`SettingsRepository.openCurrency`; rupees until part G): the person's
+ * lent loans in it.
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 class LentPersonViewModel(
     personId: Long,
     loans: LendRepository,
     private val clock: Clock,
+    openCurrency: Flow<OpenCurrency> = flowOf(OpenCurrency.Rupees),
 ) : ViewModel() {
     /** True while the reminder sheet is open. */
     private val reminding = MutableStateFlow(false)
 
+    /** The person's lent loans in the open currency (1.0.0): what the page and Remind sum (spec-E.md R5). */
+    private val person = openCurrency.distinctUntilChanged().flatMapLatest { loans.observePerson(personId, it.code) }
+
     /** The screen's state; [LentPersonUiState.Loading] until the first read. */
-    val state: StateFlow<LentPersonUiState> = combine(loans.observePerson(personId), reminding) { detail, reminding ->
+    val state: StateFlow<LentPersonUiState> = combine(person, reminding) { detail, reminding ->
         if (detail == null) {
             LentPersonUiState.Gone
         } else {

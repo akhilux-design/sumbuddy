@@ -8,6 +8,7 @@ import com.expenses.app.data.category.CustomCategory
 import com.expenses.app.data.model.ExpenseScope
 import com.expenses.app.data.model.ExpenseSource
 import com.expenses.app.data.model.ExpenseStatus
+import com.expenses.app.data.model.OpenCurrency
 import com.expenses.app.data.model.PaidWith
 import com.expenses.app.data.model.payee
 import com.expenses.app.data.repository.ExpenseRepository
@@ -113,7 +114,8 @@ class ExpenseAddedViewModel(
             flowOf(ExpenseAddedUiState.Gone)
         } else {
             val month = YearMonth.from(expense.occurredAt.atZone(clock.zone))
-            expenses.observeMonthTotal(month).map { total ->
+            // The saved row's own currency (1.0.0, spec-G.md R6), not the open one: what it adds to is in its currency.
+            expenses.observeMonthTotal(month, OpenCurrency.of(expense.currency, setOf(expense.currency))).map { total ->
                 ExpenseAddedUiState.Shown(
                     expenseId = expense.id,
                     merchant = expense.payee,

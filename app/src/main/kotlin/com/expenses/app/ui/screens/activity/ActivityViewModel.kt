@@ -7,6 +7,7 @@ import com.expenses.app.data.model.Expense
 import com.expenses.app.data.model.ExpenseScope
 import com.expenses.app.data.model.ExpenseStatus
 import com.expenses.app.data.model.ExpenseWithAccount
+import com.expenses.app.data.model.OpenCurrency
 import com.expenses.app.data.model.payee
 import com.expenses.app.data.model.ReviewItem
 import com.expenses.app.data.repository.ExpenseRepository
@@ -59,6 +60,10 @@ import kotlinx.coroutines.flow.stateIn
  * @param lendLabels what lending says about each payment (`LendRepository.observePaymentLabels`). Payments marked as
  * lent (design/spec/screens/02-everyday 274) are listed under All and Me as "Lent to Priya · UPI", never under Family,
  * Splits or Ignored, and count for nothing; search finds them by the friend's name and the loan's note too (A 21).
+ * 1.0.0 (plan-1.0.md 1.4): payments paying back money borrowed and payments moved to another currency are listed the
+ * same way: under All and Me whatever their scope, never counted.
+ * @param openCurrency 1.0.0: the open currency (`SettingsRepository.openCurrency`; rupees until part G): the lists and
+ * the month's figures are in it.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class ActivityViewModel(
@@ -69,8 +74,12 @@ class ActivityViewModel(
     categoryName: (Category) -> String = { it.name },
     compute: CoroutineDispatcher = Dispatchers.Default,
     lendLabels: Flow<Map<Long, LendLabel>> = flowOf(emptyMap()),
+    openCurrency: Flow<OpenCurrency> = flowOf(OpenCurrency.Rupees),
 ) : ViewModel() {
     private val filter = MutableStateFlow(ActivityFilter.All)
+
+    /** The open currency, read once per change. */
+    private val open = openCurrency.distinctUntilChanged()
 
     /** What is typed in the Search field, or null while search is closed. */
     private val search = MutableStateFlow<String?>(null)
@@ -82,26 +91,30 @@ class ActivityViewModel(
     private val now = minuteTicks(clock).shareIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), 1)
 
     /** The current month with its spending and the part of it from splits, read again when the month changes. */
-    private val month: Flow<MonthNumbers> = now.months(clock).flatMapLatest { month ->
-        combine(expenses.observeMonthTotal(month), expenses.observeMonth(month)) { spent, added ->
-            MonthNumbers(month, spent, added.sumOf { it.expense.splitShare() })
+    private val month: Flow<MonthNumbers> = combine(now.months(clock), open) { month, currency -> month to currency }
+        .distinctUntilChanged()
+        .flatMapLatest { (month, currency) ->
+            combine(expenses.observeMonthTotal(month, currency), expenses.observeMonth(month, currency)) { spent, added ->
+                MonthNumbers(month, spent, added.sumOf { it.expense.splitShare(currency.code) })
+            }
         }
-    }
 
     private val header = combine(now, month) { instant, numbers -> instant to numbers }
 
     /** How many payments the list reads: more while searching, so older ones are found too. */
     private val limit = search.map { if (it != null) SEARCH_LIMIT else LIST_LIMIT }.distinctUntilChanged()
 
-    private val lists = limit.flatMapLatest { limit ->
-        val lent = combine(expenses.observeLatestLent(limit), lendLabels) { rows, labels -> rows to labels }
+    private val lists = combine(limit, open) { limit, currency -> limit to currency }.flatMapLatest { (limit, currency) ->
+        val lent = combine(expenses.observeLatestSetAside(limit, currency), lendLabels) { rows, labels -> rows to labels }
         combine(
-            expenses.observeLatest(limit),
-            expenses.observeIgnored(limit),
+            expenses.observeLatest(limit, currency),
+            expenses.observeIgnored(limit, currency),
             reviews.observeOpen(),
             splitLabels,
             lent,
-        ) { added, ignored, openReviews, labels, (lentRows, lend) -> Lists(added, ignored, openReviews, labels, lentRows, lend) }
+        ) { added, ignored, openReviews, labels, (lentRows, lend) ->
+            Lists(added, ignored, openReviews, labels, lentRows, lend, currency.code)
+        }
     }
 
     private val choices = combine(filter, search) { selected, typed -> selected to typed }
@@ -173,7 +186,7 @@ class ActivityViewModel(
             reviewRows.map { it.toActivityItem() to it.receivedAt }
         val content = ActivityContent.Days(selectedFilter = selected, days = groupByDay(rows, clock.zone, today))
         val found = query?.let {
-            ActivityFound(count = rows.size, countedPaise = expenseRows.sumOf { (row, _) -> row.expense.countedShare() })
+            ActivityFound(count = rows.size, countedPaise = expenseRows.sumOf { (row, _) -> row.expense.countedShare(lists.currency) })
         }
         return content to found
     }
@@ -200,9 +213,9 @@ class ActivityViewModel(
         )
     }
 
-    /** What a row counts as spent for the person, as the month counts it: the share of an added rupee debit. */
-    private fun Expense.countedShare(): Long =
-        if (status == ExpenseStatus.ADDED && direction == Direction.DEBIT && category.countsAsSpending && currency == Expense.INR) {
+    /** What a row counts as spent for the person, as the month counts it: the share of an added debit in [open]. */
+    private fun Expense.countedShare(open: String): Long =
+        if (status == ExpenseStatus.ADDED && direction == Direction.DEBIT && category.countsAsSpending && currency == open) {
             myShareMinor
         } else {
             0
@@ -210,14 +223,16 @@ class ActivityViewModel(
 
     private fun matches(row: ExpenseWithAccount, item: ActivityItem, filter: ActivityFilter): Boolean = when (filter) {
         ActivityFilter.All, ActivityFilter.Ignored -> true
-        ActivityFilter.Me -> row.expense.scope == ExpenseScope.ME || item.detail is ActivityItemDetail.Lent
+        // Set aside (lent, paying back, moved) is the person's own whatever its scope (plan-1.0.md 1.4, R10).
+        ActivityFilter.Me -> row.expense.scope == ExpenseScope.ME || item.detail is ActivityItemDetail.Lent ||
+            row.expense.status in ExpenseRepository.SET_ASIDE
         ActivityFilter.Family -> row.expense.scope == ExpenseScope.FAMILY
         ActivityFilter.Splits -> item.detail is ActivityItemDetail.Split
     }
 
-    /** What a row of the month adds to "From splits": the counted share of a split rupee debit, else nothing. */
-    private fun Expense.splitShare(): Long =
-        if (groupExpenseId != null && status == ExpenseStatus.ADDED && direction == Direction.DEBIT && currency == Expense.INR) {
+    /** What a row of the month adds to "From splits": the counted share of a split debit in [open], else nothing. */
+    private fun Expense.splitShare(open: String): Long =
+        if (groupExpenseId != null && status == ExpenseStatus.ADDED && direction == Direction.DEBIT && currency == open) {
             myShareMinor
         } else {
             0
@@ -245,6 +260,7 @@ class ActivityViewModel(
         val splitLabels: Map<String, SplitLabel>,
         val lent: List<ExpenseWithAccount> = emptyList(),
         val lendLabels: Map<Long, LendLabel> = emptyMap(),
+        val currency: String = Expense.INR,
     )
 
     private companion object {

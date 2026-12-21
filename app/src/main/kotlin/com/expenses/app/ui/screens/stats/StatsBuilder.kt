@@ -41,9 +41,12 @@ internal object StatsBuilder {
     /** How many rows "Biggest expenses" lists. */
     const val BIGGEST: Int = 3
 
-    /** True for an expense the month rule counts: ADDED, a debit, in rupees, and spending (not a card bill payment). */
-    fun counts(expense: Expense): Boolean =
-        expense.status == ExpenseStatus.ADDED && expense.direction == Direction.DEBIT && expense.currency == Expense.INR &&
+    /**
+     * True for an expense the month rule counts: ADDED, a debit, in the open [currency] (rupees until part G), and
+     * spending (not a card bill payment).
+     */
+    fun counts(expense: Expense, currency: String = Expense.INR): Boolean =
+        expense.status == ExpenseStatus.ADDED && expense.direction == Direction.DEBIT && expense.currency == currency &&
             expense.category.countsAsSpending
 
     /**
@@ -55,6 +58,7 @@ internal object StatsBuilder {
      * @param hasFamily true when there is a family on this phone.
      * @param trackingStart the day the app started reading bank SMS, or null: "A day" counts from it.
      * @param zone the time zone that decides days.
+     * @param currency 1.0.0: the open currency (rupees until part G): only debits in it count.
      */
     fun personal(
         rows: List<ExpenseWithAccount>,
@@ -66,8 +70,9 @@ internal object StatsBuilder {
         today: LocalDate,
         trackingStart: LocalDate?,
         zone: ZoneId,
+        currency: String = Expense.INR,
     ): StatsContent {
-        val counted = rows.filter { counts(it.expense) }
+        val counted = rows.filter { counts(it.expense, currency) }
         val total = counted.sumOf { it.expense.myShareMinor }
         val days = StatsMath.countedDays(range.from, range.to, trackingStart, today)
         val dayOf = { row: ExpenseWithAccount -> row.expense.occurredAt.atZone(zone).toLocalDate() }

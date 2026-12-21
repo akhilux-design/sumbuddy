@@ -13,6 +13,7 @@ import com.expenses.app.data.repository.AccountRepository
 import com.expenses.app.data.repository.CardBillRepository
 import com.expenses.app.data.repository.CustomCategoryRepository
 import com.expenses.app.data.repository.ExpenseRepository
+import com.expenses.app.data.repository.ReadNotificationRepository
 import com.expenses.app.data.repository.ReadSmsRepository
 import com.expenses.app.data.repository.ReviewRepository
 import com.expenses.app.data.repository.RoomTransactionRunner
@@ -133,7 +134,11 @@ class AppContainer(context: Context) {
      * the picker also offers friends from the person's groups.
      */
     val loans: LendRepository by lazy {
-        LendRepository(database.lendDao(), expenses, transactions, clock, knownPeople = { groups.observeKnownPeople() })
+        LendRepository(
+            database.lendDao(), expenses, transactions, clock, knownPeople = { groups.observeKnownPeople() },
+            // 1.0.0 part E and G data (S1): which currencies money in and payments can be lent or borrowed in.
+            openCurrency = { settings.openCurrency },
+        )
     }
 
     /** The person's own categories (v0.3.3 group 05); they never leave this phone. */
@@ -378,6 +383,8 @@ class AppContainer(context: Context) {
         SettlementMatcher(
             appContext, groups, expenses, database.groupExtrasDao(), signedIn = { auth.isSignedIn() }, clock = clock,
             loanMayMatch = loans::mayMatch,
+            // 1.0.0 part E data (S1, spec-E.md R11): a friend with a loan either way is asked, never cleared.
+            hasLoansWith = loans::hasLoansWith,
         )
     }
 
@@ -462,6 +469,11 @@ class AppContainer(context: Context) {
             }
         }
     }
+
+    // ---- 1.0.0 part A data (S1) ----
+
+    /** Which payment notifications were already read (hashes and outcomes, never text). */
+    val readNotifications: ReadNotificationRepository by lazy { ReadNotificationRepository(database.readNotificationDao()) }
 
     /** Constants of the container. */
     companion object {

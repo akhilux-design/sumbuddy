@@ -3,6 +3,8 @@ package com.expenses.app.lend
 import com.expenses.app.data.model.Expense
 import com.expenses.app.data.model.ExpenseStatus
 import com.expenses.app.data.model.ExpenseWithAccount
+import com.expenses.app.data.model.OpenCurrency
+import com.expenses.app.data.model.PaidWith
 import com.expenses.app.data.repository.ExpenseRepository
 import com.expenses.app.data.repository.TransactionRunner
 import com.expenses.app.groups.data.Person
@@ -19,15 +21,24 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 
 /**
- * Money lent to friends (0.4.0, spec b and c): loans, repayments and the people lent to, kept on this phone only.
- * Nothing here is sent to the server, needs sign-in or is cleared on sign-out; SMS text is never read or stored.
+ * Money lent to friends (0.4.0, spec b and c) and, from 1.0.0, money borrowed from them (build/keep/v1.0.0/spec-E.md):
+ * loans, repayments and the people lent to or borrowed from, kept on this phone only. Nothing here is sent to the
+ * server, needs sign-in or is cleared on sign-out; SMS text is never read or stored.
  *
- * Every write runs in one transaction. A payment marked as lent gets the status LENT through [ExpenseRepository], so
- * it leaves every spending total by construction, and Family follows it there. Reads are [Flow]s that emit again on
- * every change of loans, repayments, people or the payments behind them. Days are in the time zone of [clock].
+ * Every write runs in one transaction. A payment marked as lent gets the status LENT, and one paying back money
+ * borrowed GAVE_BACK, through [ExpenseRepository], so it leaves every spending total by construction, and Family
+ * follows it there. Money in marked as borrowed is not touched. Reads are [Flow]s that emit again on every change of
+ * loans, repayments, people or the payments behind them. Days are in the time zone of [clock].
+ *
+ * Directions (spec-E.md b11): every read takes a [LoanDirection] (LENT when not given, as in 0.4.0) or returns both
+ * sides labelled. A friend paying back, the lending question and the group matcher's step-aside see lent loans only.
+ * Currencies (spec-G.md b10): the lists and totals take a currency (rupees when not given); a repayment and a "paid
+ * back" are matched only against loans in the currency of the money that moved.
  *
  * @param knownPeople friends from the person's groups (`GroupsRepository.observeKnownPeople`; none when signed out),
  * offered by the picker after the people lent to before.
+ * @param openCurrency 1.0.0: the currencies the person added (part G; rupees only until then): which money in can be
+ * borrowed and which payments can be lent or pay back (R7).
  */
 class LendRepository(
     private val dao: LendDao,
@@ -35,6 +46,7 @@ class LendRepository(
     private val transactions: TransactionRunner,
     private val clock: Clock,
     private val knownPeople: () -> Flow<List<Person>> = { flowOf(emptyList()) },
+    private val openCurrency: () -> Flow<OpenCurrency> = { flowOf(OpenCurrency.Rupees) },
 ) {
     /** Everything lent, as one value; emits again on every change. */
     private val snapshot: Flow<LendSnapshot> = combine(
@@ -61,9 +73,10 @@ class LendRepository(
     private suspend fun lendPaymentNow(expenseId: Long, who: PersonChoice, note: String?): Long? {
         if (dao.loanOfPayment(expenseId) != null) return null
         val row = expenses.get(expenseId) ?: return null
-        if (!LendMath.canLend(row)) return null
+        val added = added()
+        if (!LendMath.canLend(row, added)) return null
         val personId = personIdFor(who) ?: return null
-        val prior = expenses.markLent(expenseId)
+        val prior = expenses.markLent(expenseId, added)
         if (prior == null) {
             dao.deleteUnusedPeople()
             return null
@@ -77,15 +90,192 @@ class LendRepository(
                 expenseId = expenseId,
                 priorStatus = prior,
                 createdAt = clock.instant(),
+                currency = row.currency,
             ),
         )
     }
+
+    // ---- Marking money in as borrowed (1.0.0, spec-E.md b3, b4) ----
+
+    /**
+     * Why money in [creditId] cannot be marked as borrowed now ([LendMath.whyNotBorrow]), or null when it can: what E 107
+     * says when [borrowPayment] wrote nothing.
+     */
+    suspend fun borrowRefusalFor(creditId: Long): BorrowRefusal? = transactions.run { borrowRefusalNow(creditId) }
+
+    private suspend fun borrowRefusalNow(creditId: Long): BorrowRefusal? {
+        val credit = expenses.getWithAccount(creditId)
+        return LendMath.whyNotBorrow(
+            credit = credit?.expense,
+            accountType = credit?.account?.type,
+            isRepayment = isLentRepayment(creditId),
+            isBorrowed = dao.loanOfPayment(creditId) != null,
+            added = added(),
+        )
+    }
+
+    /**
+     * Marks money in [creditId] as borrowed from [who] with [note] (spec-E.md b4), in one transaction: a BORROWED loan of
+     * its whole amount on its day in its currency, with [Loan.priorStatus] ADDED. The money in itself is not touched.
+     * The screen cancels the lending question for it (`repaid:<creditId>`).
+     *
+     * @return the new loan's id; null when nothing was written: [borrowRefusalFor] says why, or [who] is not a person.
+     */
+    suspend fun borrowPayment(creditId: Long, who: PersonChoice, note: String?): Long? = transactions.run {
+        val credit = expenses.get(creditId)
+        if (credit == null || borrowRefusalNow(creditId) != null) {
+            null
+        } else {
+            personIdFor(who)?.let { personId ->
+                dao.insertLoan(
+                    Loan(
+                        personId = personId,
+                        amountMinor = credit.amountMinor,
+                        lentOn = dayOf(credit.occurredAt),
+                        note = LendMath.cleanNote(note),
+                        expenseId = creditId,
+                        priorStatus = ExpenseStatus.ADDED,
+                        createdAt = clock.instant(),
+                        direction = LoanDirection.BORROWED,
+                        currency = credit.currency,
+                    ),
+                )
+            }
+        }
+    }
+
+    /**
+     * Money in of the last [days] days in [currency] that could be borrowed by hand's "Came into your bank?" (spec-E.md
+     * R1): it passes [LendMath.whyNotBorrow] and is linked to no loan, newest first.
+     */
+    suspend fun recentUnlinkedMoneyIn(days: Int = 30, currency: String = Expense.INR): List<ExpenseWithAccount> {
+        val today = today()
+        val added = added()
+        val linked = dao.loans().mapNotNull { it.expenseId }.toSet() + dao.repayments().mapNotNull { it.creditExpenseId }
+        return expenses.observeAddedBetween(today.minusDays(days.toLong()), today).first()
+            .filter { row ->
+                row.expense.currency == currency && row.expense.id !in linked &&
+                    LendMath.whyNotBorrow(row.expense, row.account?.type, isRepayment = false, isBorrowed = false, added = added) == null
+            }
+            .sortedWith(compareByDescending<ExpenseWithAccount> { it.expense.occurredAt }.thenByDescending { it.expense.id })
+    }
+
+    // ---- Paying back money borrowed (1.0.0, spec-E.md b6 to b9) ----
+
+    /**
+     * Places payment [debitId] on borrowed loan [loanId] (spec-E.md b8), in one transaction: the chosen loan takes the
+     * smaller of the amount and what is out on it, then the same lender's other open borrowed loans in the payment's
+     * currency take what is left, oldest first. Each part is a repayment carrying the payment's id and day and the status
+     * it had; the payment becomes GAVE_BACK. What is left over all of that lender's loans needs [extra]: with none,
+     * nothing is written and [PayBackResult.NeedsAnswer] says how much; [ExtraAnswer.LEND_IT] also stores a lent loan of
+     * it ([Loan.fromDebitId]); [ExtraAnswer.LEAVE_OUT] leaves it in no total.
+     */
+    suspend fun repayFromDebit(debitId: Long, loanId: Long, extra: ExtraAnswer?): PayBackResult = transactions.run {
+        repayFromDebitNow(debitId, loanId, extra)
+    }
+
+    private suspend fun repayFromDebitNow(debitId: Long, loanId: Long, extra: ExtraAnswer?): PayBackResult {
+        val debit = expenses.get(debitId)
+        val added = added()
+        val open = debit?.let { openLoansNow(LoanDirection.BORROWED, it.currency) }.orEmpty()
+        LendMath.whyNotPayBack(debit, open.isNotEmpty(), added)?.let { return PayBackResult.CannotMark(it) }
+        val payment = debit ?: return PayBackResult.CannotMark(PayBackRefusal.GONE)
+        val chosen = open.firstOrNull { it.loan.id == loanId } ?: return PayBackResult.CannotMark(PayBackRefusal.LOAN_CLOSED)
+        val allocation = LendMath.allocate(payment.amountMinor, loanId, open)
+        val leftover = allocation.leftoverMinor
+        if (leftover > 0 && extra == null) return PayBackResult.NeedsAnswer(leftover)
+        val prior = expenses.markGaveBack(debitId, added) ?: return PayBackResult.CannotMark(PayBackRefusal.GONE)
+        val day = dayOf(payment.occurredAt)
+        allocation.parts.forEach { part ->
+            dao.insertRepayment(
+                LoanRepayment(
+                    loanId = part.loanId,
+                    amountMinor = part.amountMinor,
+                    paidOn = day,
+                    creditExpenseId = debitId,
+                    createdAt = clock.instant(),
+                    priorStatus = prior,
+                ),
+            )
+        }
+        val extraLoanId = if (leftover > 0 && extra == ExtraAnswer.LEND_IT) {
+            dao.insertLoan(
+                Loan(
+                    personId = chosen.person.id,
+                    amountMinor = leftover,
+                    lentOn = day,
+                    createdAt = clock.instant(),
+                    direction = LoanDirection.LENT,
+                    currency = payment.currency,
+                    fromDebitId = debitId,
+                ),
+            )
+        } else {
+            null
+        }
+        return PayBackResult.Done(allocation.parts, extraLoanId)
+    }
+
+    /**
+     * "Not a repayment" on a paying-back payment, Undo and Review's Undo (spec-E.md b9), in one transaction: every part
+     * payment [debitId] paid goes, the lent loan made from its rest goes (with its repayments, as [deleteLoan]), and the
+     * payment goes back to the status it had (DETECTED when none is kept) while it is still GAVE_BACK.
+     *
+     * @return false when it paid nothing back.
+     */
+    suspend fun unmarkDebit(debitId: Long): Boolean = transactions.run { unmarkDebitNow(debitId) }
+
+    private suspend fun unmarkDebitNow(debitId: Long): Boolean {
+        val loans = dao.loans().associateBy { it.id }
+        val parts = dao.repaymentsOfCredit(debitId).filter { loans[it.loanId]?.direction == LoanDirection.BORROWED }
+        val extraLoan = dao.loanFromDebit(debitId)
+        if (parts.isEmpty() && extraLoan == null) return false
+        parts.forEach { dao.deleteRepayment(it.id) }
+        extraLoan?.let { deleteLoanNow(it) }
+        val prior = parts.firstNotNullOfOrNull { it.priorStatus } ?: ExpenseStatus.DETECTED
+        expenses.unmarkGaveBack(debitId, prior)
+        dao.deleteUnusedPeople()
+        return true
+    }
+
+    /**
+     * Who payment [debitId] may be paying back ([LendMath.suggestPayBack]), among borrowed loans open in its currency.
+     * [PayBackSuggestion.None] when it cannot pay back ([LendMath.whyNotPayBack]).
+     */
+    suspend fun payBackSuggestionFor(debitId: Long): PayBackSuggestion {
+        val debit = expenses.get(debitId) ?: return PayBackSuggestion.None
+        val open = openLoansNow(LoanDirection.BORROWED, debit.currency)
+        if (LendMath.whyNotPayBack(debit, open.isNotEmpty(), added()) != null) return PayBackSuggestion.None
+        return LendMath.suggestPayBack(DebitFacts(debit.amountMinor, debit.counterparty, debit.counterpartyVpa, debit.paidWith), open)
+    }
+
+    /**
+     * Why payment [debitId] cannot pay back money borrowed now ([LendMath.whyNotPayBack]), or null when it can: whether
+     * "Lent or paid back" is offered, and what E 107 says.
+     */
+    suspend fun payBackRefusalFor(debitId: Long): PayBackRefusal? {
+        val debit = expenses.get(debitId)
+        val open = debit?.let { openLoansNow(LoanDirection.BORROWED, it.currency) }.orEmpty()
+        return LendMath.whyNotPayBack(debit, open.isNotEmpty(), added())
+    }
+
+    /**
+     * For the group matcher (spec-E.md R11): true when the friend with key [personKey] has any loan with the person,
+     * either way, so a group settle-up is asked, never cleared by itself.
+     */
+    suspend fun hasLoansWith(personKey: String): Boolean = dao.hasLoansWith(personKey)
+
+    // ---- Deleting ----
 
     /**
      * "Not lent", Undo and "Delete loan" (b4), in one transaction: the loan and its repayments go; its payment, when it
      * is still here, goes back to the status it had (DETECTED when none is kept); money in that was one of its
      * repayments is plain money in again, so the parts of that money in that paid the friend's other loans go too and
      * it can be marked again; a person left with no loan is removed.
+     *
+     * 1.0.0 (spec-E.md b4, b9): for a borrowed loan ("Not borrowed"), each payment that gave it back is taken back first
+     * ([unmarkDebit]), then the loan and its by-hand repayments go; its money in stays plain money in. A lent loan made
+     * from a paying-back payment's rest goes alone: the payment stays GAVE_BACK.
      *
      * @return false when the loan was already gone.
      */
@@ -94,12 +284,23 @@ class LendRepository(
         if (loan == null) {
             false
         } else {
-            dao.repaymentsOf(loanId).mapNotNull { it.creditExpenseId }.toSet().forEach { dao.deleteRepaymentsOfCredit(it) }
-            dao.deleteRepaymentsOf(loanId)
-            dao.deleteLoan(loanId)
-            loan.expenseId?.let { expenses.unmarkLent(it, loan.priorStatus ?: ExpenseStatus.DETECTED) }
+            deleteLoanNow(loan)
             dao.deleteUnusedPeople()
             true
+        }
+    }
+
+    private suspend fun deleteLoanNow(loan: Loan) {
+        val payers = dao.repaymentsOf(loan.id).mapNotNull { it.creditExpenseId }.toSet()
+        if (loan.direction == LoanDirection.BORROWED) {
+            payers.forEach { unmarkDebitNow(it) }
+        } else {
+            payers.forEach { dao.deleteRepaymentsOfCredit(it) }
+        }
+        dao.deleteRepaymentsOf(loan.id)
+        dao.deleteLoan(loan.id)
+        if (loan.direction == LoanDirection.LENT) {
+            loan.expenseId?.let { expenses.unmarkLent(it, loan.priorStatus ?: ExpenseStatus.DETECTED) }
         }
     }
 
@@ -115,9 +316,18 @@ class LendRepository(
      *
      * @param amountMinor 1 paisa to [LendMath.MAX_AMOUNT_MINOR].
      * @param lentOn not after today.
+     * @param direction 1.0.0: lent (as 0.4.0) or borrowed (spec-E.md b10).
+     * @param currency 1.0.0: the open currency (part G); rupees when not given.
      * @return the new loan's id, or null when an input is not valid (nothing is written).
      */
-    suspend fun addLoan(who: PersonChoice, amountMinor: Long, lentOn: LocalDate, note: String?): Long? {
+    suspend fun addLoan(
+        who: PersonChoice,
+        amountMinor: Long,
+        lentOn: LocalDate,
+        note: String?,
+        direction: LoanDirection = LoanDirection.LENT,
+        currency: String = Expense.INR,
+    ): Long? {
         if (amountMinor !in 1..LendMath.MAX_AMOUNT_MINOR || lentOn.isAfter(today())) return null
         return transactions.run {
             personIdFor(who)?.let { personId ->
@@ -128,6 +338,8 @@ class LendRepository(
                         lentOn = lentOn,
                         note = LendMath.cleanNote(note),
                         createdAt = clock.instant(),
+                        direction = direction,
+                        currency = currency,
                     ),
                 )
             }
@@ -143,24 +355,55 @@ class LendRepository(
      * @param amountMinor the new amount, or null to keep it.
      * @param lentOn the new day, or null to keep it.
      * @param note the note, or null or blank for none.
+     * @param direction 1.0.0 (spec-E.md b10, R15): the side to move a loan by hand to, or null to keep it. Only a loan
+     * typed by hand with no repayment from a payment or money in and not made from a paying-back payment can move.
      * @return false when nothing was written: the loan is gone or an input is not valid.
      */
-    suspend fun editLoan(loanId: Long, who: PersonChoice, amountMinor: Long?, lentOn: LocalDate?, note: String?): Boolean =
-        transactions.run { editLoanNow(loanId, who, amountMinor, lentOn, note) }
+    suspend fun editLoan(
+        loanId: Long,
+        who: PersonChoice,
+        amountMinor: Long?,
+        lentOn: LocalDate?,
+        note: String?,
+        direction: LoanDirection? = null,
+    ): Boolean = transactions.run { editLoanNow(loanId, who, amountMinor, lentOn, note, direction) }
 
-    private suspend fun editLoanNow(loanId: Long, who: PersonChoice, amountMinor: Long?, lentOn: LocalDate?, note: String?): Boolean {
+    private suspend fun editLoanNow(
+        loanId: Long,
+        who: PersonChoice,
+        amountMinor: Long?,
+        lentOn: LocalDate?,
+        note: String?,
+        direction: LoanDirection?,
+    ): Boolean {
         val loan = dao.loan(loanId) ?: return false
         val byHand = loan.priorStatus == null
         val amount = if (byHand) amountMinor ?: loan.amountMinor else loan.amountMinor
         val day = if (byHand) lentOn ?: loan.lentOn else loan.lentOn
-        val back = LendMath.backOf(dao.repaymentsOf(loanId))
+        val repayments = dao.repaymentsOf(loanId)
+        val back = LendMath.backOf(repayments)
         // A loan from a payment keeps the payment's day, which an SMS may print as tomorrow: only a day typed by hand is
         // checked, so its friend and note can still change.
         if (amount !in 1..LendMath.MAX_AMOUNT_MINOR || amount < back || (byHand && day.isAfter(today()))) return false
+        val side = direction ?: loan.direction
+        val canMove = byHand && loan.expenseId == null && loan.fromDebitId == null && repayments.all { it.creditExpenseId == null }
+        if (side != loan.direction && !canMove) return false
         val personId = personIdFor(who) ?: return false
-        dao.updateLoan(loan.copy(personId = personId, amountMinor = amount, lentOn = day, note = LendMath.cleanNote(note)))
+        dao.updateLoan(
+            loan.copy(personId = personId, amountMinor = amount, lentOn = day, note = LendMath.cleanNote(note), direction = side),
+        )
         dao.deleteUnusedPeople()
         return true
+    }
+
+    /**
+     * Whether loan [loanId] can move to the other side on Edit loan (spec-E.md b10, R15): typed by hand, with no
+     * repayment from a payment or money in, and not made from a paying-back payment. False when it is gone.
+     */
+    suspend fun canChangeSide(loanId: Long): Boolean {
+        val loan = dao.loan(loanId) ?: return false
+        return loan.priorStatus == null && loan.expenseId == null && loan.fromDebitId == null &&
+            dao.repaymentsOf(loanId).all { it.creditExpenseId == null }
     }
 
     // ---- Repayments (b5) ----
@@ -200,15 +443,21 @@ class LendRepository(
 
     /**
      * "Remove" on a repayment: only that row goes (other parts of the same money in stay); the loan's status follows.
+     * 1.0.0 (spec-E.md b9, R8): a part paid by a paying-back payment is [unmarkDebit] of that payment: every part goes,
+     * on every loan, and the payment goes back.
      *
      * @return false when it was already gone.
      */
     suspend fun removeRepayment(repaymentId: Long): Boolean = transactions.run {
-        if (dao.repayment(repaymentId) == null) {
-            false
-        } else {
-            dao.deleteRepayment(repaymentId)
-            true
+        val repayment = dao.repayment(repaymentId)
+        val debitId = repayment?.creditExpenseId?.takeIf { dao.loan(repayment.loanId)?.direction == LoanDirection.BORROWED }
+        when {
+            repayment == null -> false
+            debitId != null -> unmarkDebitNow(debitId)
+            else -> {
+                dao.deleteRepayment(repaymentId)
+                true
+            }
         }
     }
 
@@ -218,16 +467,17 @@ class LendRepository(
      * first. Each part is a repayment carrying the credit's id and day; what is left stays plain money in. The credit
      * itself does not change.
      *
-     * @return where the money went; null when nothing was written: the credit is gone, is not rupee money in that is
-     * listed (ADDED), is already a repayment, or the loan is gone or repaid (B 37).
+     * @return where the money went; null when nothing was written: the credit is gone, is not money in that is listed
+     * (ADDED) in rupees or an added currency, is already a repayment or a borrowed loan's money in (1.0.0), or the loan
+     * is gone, repaid, borrowed or in another currency (B 37).
      */
     suspend fun repayFromCredit(creditExpenseId: Long, loanId: Long): Allocation? =
         transactions.run { repayFromCreditNow(creditExpenseId, loanId) }
 
     private suspend fun repayFromCreditNow(creditExpenseId: Long, loanId: Long): Allocation? {
         val credit = expenses.get(creditExpenseId) ?: return null
-        if (!isRupeeCredit(credit) || dao.repaymentsOfCredit(creditExpenseId).isNotEmpty()) return null
-        val allocation = LendMath.allocate(credit.amountMinor, loanId, openLoansNow())
+        if (!isRepayableCredit(credit) || dao.repaymentsOfCredit(creditExpenseId).isNotEmpty()) return null
+        val allocation = LendMath.allocate(credit.amountMinor, loanId, openLoansNow(LoanDirection.LENT, credit.currency))
         if (allocation.parts.isEmpty()) return null
         val day = dayOf(credit.occurredAt)
         allocation.parts.forEach { part ->
@@ -261,8 +511,9 @@ class LendRepository(
     // ---- Suggesting (b6, b7) ----
 
     /**
-     * Who money in [creditExpenseId] may be from ([LendMath.suggest]). [RepaidSuggestion.None] when it is not rupee
-     * money in that is listed, is already a repayment, or nothing is open.
+     * Who money in [creditExpenseId] may be from ([LendMath.suggest]), among lent loans in its currency.
+     * [RepaidSuggestion.None] when it is not money in that is listed, is already a repayment or a borrowed loan's money
+     * in, or nothing is open.
      */
     suspend fun suggestionFor(creditExpenseId: Long): RepaidSuggestion {
         val credit = expenses.get(creditExpenseId) ?: return RepaidSuggestion.None
@@ -276,18 +527,22 @@ class LendRepository(
     suspend fun mayMatch(credit: Expense): Boolean = suggestionFor(credit) != RepaidSuggestion.None
 
     private suspend fun suggestionFor(credit: Expense): RepaidSuggestion {
-        if (!isRupeeCredit(credit) || dao.repaymentsOfCredit(credit.id).isNotEmpty()) return RepaidSuggestion.None
+        if (!isRepayableCredit(credit) || dao.repaymentsOfCredit(credit.id).isNotEmpty()) return RepaidSuggestion.None
         val facts = CreditFacts(credit.amountMinor, credit.counterparty, credit.counterpartyVpa, credit.paidWith)
-        return LendMath.suggest(facts, openLoansNow())
+        return LendMath.suggest(facts, openLoansNow(LoanDirection.LENT, credit.currency))
     }
 
-    /** Every loan with something out, with its person and the payee of its payment, oldest first. */
-    suspend fun openLoans(): List<OpenLoan> = openLoansNow()
+    /**
+     * Every loan of [direction] (lent when not given) with something out, in [currency] (null: every currency), with its
+     * person and the payee of its payment, oldest first.
+     */
+    suspend fun openLoans(direction: LoanDirection = LoanDirection.LENT, currency: String? = null): List<OpenLoan> =
+        openLoansNow(direction, currency)
 
-    private suspend fun openLoansNow(): List<OpenLoan> {
+    private suspend fun openLoansNow(direction: LoanDirection, currency: String?): List<OpenLoan> {
         val people = dao.people().associateBy { it.id }
         val repayments = dao.repayments().groupBy { it.loanId }
-        return dao.loans().mapNotNull { loan ->
+        return dao.loans().filter { it.direction == direction && (currency == null || it.currency == currency) }.mapNotNull { loan ->
             val out = LendMath.outOf(loan, repayments[loan.id].orEmpty())
             val person = people[loan.personId]
             if (out <= 0 || person == null) return@mapNotNull null
@@ -302,35 +557,59 @@ class LendRepository(
      * The people the picker lists (A 06, C 73), in this order: those the payment's payee [payee] (UPI ID [vpa]) names,
      * marked [PickerPerson.matchesPayment]; then people lent to before, latest loan first; then friends from the
      * person's groups not listed yet, by name. With no payee (Add a loan), nobody is marked.
+     *
+     * 1.0.0 (spec-E.md b5): [direction] BORROWED lists the mirror: matched people first ([LendMath.borrowMatches]), then
+     * people borrowed from before, then people only lent to, then group friends. Lent lists people only borrowed from
+     * after the people lent to, and keeps 0.4.0's match. What is out is in [currency] (rupees when not given).
      */
-    suspend fun pickerPeople(payee: String?, vpa: String?): List<PickerPerson> {
+    suspend fun pickerPeople(
+        payee: String?,
+        vpa: String?,
+        direction: LoanDirection = LoanDirection.LENT,
+        currency: String = Expense.INR,
+    ): List<PickerPerson> {
         val data = snapshot.first()
         val known = knownPeople().first()
-        val latest = data.loans.groupBy { it.personId }.mapValues { (_, loans) -> loans.maxWith(LOAN_ORDER) }
-        val lentBefore = data.people.filter { it.id in latest }.sortedWith(compareByDescending(LOAN_ORDER) { latest.getValue(it.id) })
+        val other = if (direction == LoanDirection.LENT) LoanDirection.BORROWED else LoanDirection.LENT
+        fun latestOf(side: LoanDirection) =
+            data.loans.filter { it.direction == side }.groupBy { it.personId }.mapValues { (_, loans) -> loans.maxWith(LOAN_ORDER) }
+        val latestSame = latestOf(direction)
+        val latestOther = latestOf(other)
+        val sameBefore = data.people.filter { it.id in latestSame }
+            .sortedWith(compareByDescending(LOAN_ORDER) { latestSame.getValue(it.id) })
+        val otherBefore = data.people.filter { it.id in latestOther && it.id !in latestSame }
+            .sortedWith(compareByDescending(LOAN_ORDER) { latestOther.getValue(it.id) })
         val keys = data.people.map { it.personKey }.toSet()
         val fromGroups = known.filter { it.key !in keys }.sortedBy { it.name.lowercase() }
-        val names = lentBefore.map { it.name } + fromGroups.map { it.name }
-        val rows = lentBefore.map { person ->
-            PickerPerson(
-                choice = PersonChoice.Existing(person.id),
-                name = person.name,
-                shortName = shortName(person.name, names),
-                source = PickerSource.LENT_BEFORE,
-                outMinor = data.outOfPerson(person.id),
-                matchesPayment = LendMath.payeeNames(person.name, payee, vpa),
-            )
-        } + fromGroups.map { friend ->
+        val names = sameBefore.map { it.name } + otherBefore.map { it.name } + fromGroups.map { it.name }
+        fun sourceOf(side: LoanDirection) = if (side == LoanDirection.LENT) PickerSource.LENT_BEFORE else PickerSource.BORROWED_BEFORE
+        fun before(person: LendPerson, side: LoanDirection) = PickerPerson(
+            choice = PersonChoice.Existing(person.id),
+            name = person.name,
+            shortName = shortName(person.name, names),
+            source = sourceOf(side),
+            outMinor = data.side(side, currency).outOfPerson(person.id),
+            matchesPayment = false,
+        )
+        val rows = sameBefore.map { before(it, direction) } + otherBefore.map { before(it, other) } + fromGroups.map { friend ->
             PickerPerson(
                 choice = PersonChoice.Known(friend.key, friend.name),
                 name = friend.name,
                 shortName = shortName(friend.name, names),
                 source = PickerSource.GROUP,
                 outMinor = 0,
-                matchesPayment = LendMath.payeeNames(friend.name, payee, vpa),
+                matchesPayment = false,
             )
         }
-        return rows.filter { it.matchesPayment } + rows.filterNot { it.matchesPayment }
+        val marked = if (direction == LoanDirection.LENT) {
+            rows.map { it.copy(matchesPayment = LendMath.payeeNames(it.name, payee, vpa)) }
+        } else {
+            val candidates = rows.map { Candidate(it.choice, it.name, (it.choice as? PersonChoice.Existing)?.let { c -> data.upiIdsOf(c.personId) }.orEmpty()) }
+            val facts = CreditFacts(0, payee, vpa, PaidWith.OTHER)
+            val matched = LendMath.borrowMatches(facts, candidates).map { it.choice }.toSet()
+            rows.map { it.copy(matchesPayment = it.choice in matched) }
+        }
+        return marked.filter { it.matchesPayment } + marked.filterNot { it.matchesPayment }
     }
 
     /**
@@ -353,17 +632,39 @@ class LendRepository(
 
     // ---- Reads ----
 
-    /** The totals of the Lent screen and of Home's and You's entries (C 50, C 53, C 54). */
-    fun observeSummary(): Flow<LentSummary> = snapshot.map { it.summary() }.distinctUntilChanged()
+    /**
+     * The totals of the Lent screen and of Home's and You's entries (C 50, C 53, C 54): lent loans in [currency] only
+     * (spec-G.md b10; rupees when not given).
+     */
+    fun observeSummary(currency: String = Expense.INR): Flow<LentSummary> =
+        snapshot.map { it.side(LoanDirection.LENT, currency).summary() }.distinctUntilChanged()
+
+    /** 1.0.0 (spec-E.md b2, b12): both sides' totals in [currency]: Home's LENT AND BORROWED card, You's row, the section. */
+    fun observeLendSummary(currency: String = Expense.INR): Flow<LendSummary> = snapshot.map { data ->
+        LendSummary(data.side(LoanDirection.LENT, currency).summary(), data.side(LoanDirection.BORROWED, currency).summary())
+    }.distinctUntilChanged()
 
     /**
-     * Everyone lent to, for the Lent screen: people with something out first, most first (then by name), then those
-     * who paid everything back, latest repaid first. Filtering keeps this order (Open, Repaid, All of C 54 to C 56).
+     * Everyone lent to (or, 1.0.0, borrowed from: [direction]) in [currency], for the Lent screen: people with something
+     * out first, most first (then by name), then those who paid everything back, latest repaid first. Filtering keeps
+     * this order (Open, Repaid, All of C 54 to C 56).
      */
-    fun observePeople(): Flow<List<LentPersonRow>> = snapshot.map { it.personRows() }.distinctUntilChanged()
+    fun observePeople(direction: LoanDirection = LoanDirection.LENT, currency: String = Expense.INR): Flow<List<LentPersonRow>> =
+        snapshot.map { it.side(direction, currency).personRows() }.distinctUntilChanged()
 
-    /** One person's page; null once they have no loan (they are removed). */
-    fun observePerson(personId: Long): Flow<LentPersonDetail?> = snapshot.map { it.person(personId) }.distinctUntilChanged()
+    /**
+     * One person's page, with their lent loans in [currency] only (Remind sums these, spec-E.md R5); null once they have
+     * no such loan.
+     */
+    fun observePerson(personId: Long, currency: String = Expense.INR): Flow<LentPersonDetail?> =
+        snapshot.map { it.side(LoanDirection.LENT, currency).person(personId) }.distinctUntilChanged()
+
+    /**
+     * 1.0.0 (spec-E.md E 133 to E 135): one person's page with both sides in [currency] and the overall line; null once
+     * they have no loan in it either way.
+     */
+    fun observePersonDetail(personId: Long, currency: String = Expense.INR): Flow<PersonDetail?> =
+        snapshot.map { it.personDetail(personId, currency) }.distinctUntilChanged()
 
     /** One loan's page; null once it is deleted. */
     fun observeLoan(loanId: Long): Flow<LoanDetail?> = snapshot.map { it.loan(loanId) }.distinctUntilChanged()
@@ -372,19 +673,31 @@ class LendRepository(
     fun observeLoanOfPayment(expenseId: Long): Flow<LoanDetail?> =
         snapshot.map { data -> data.loans.firstOrNull { it.expenseId == expenseId }?.let { data.loan(it.id) } }.distinctUntilChanged()
 
-    /** Every loan with something out, oldest first (day, then id), with its person and its payment's payee. */
-    fun observeOpenLoans(): Flow<List<OpenLoan>> = snapshot.map { it.openLoans() }.distinctUntilChanged()
+    /**
+     * Every loan of [direction] (lent when not given) in [currency] with something out, oldest first (day, then id), with
+     * its person and its payment's payee.
+     */
+    fun observeOpenLoans(direction: LoanDirection = LoanDirection.LENT, currency: String = Expense.INR): Flow<List<OpenLoan>> =
+        snapshot.map { it.side(direction, currency).openLoans() }.distinctUntilChanged()
 
     /**
      * What money in [creditExpenseId] paid back (B 39, B 40, B 42): its loans in the order the money was placed, and
-     * what the friend still owes now; null while it is no repayment.
+     * what the friend still owes now; null while it is no repayment of a lent loan.
      */
     fun observeCreditRepayment(creditExpenseId: Long): Flow<CreditRepayment?> =
         snapshot.map { it.creditRepayment(creditExpenseId) }.distinctUntilChanged()
 
     /**
+     * 1.0.0 (spec-E.md E 119 to E 122): what paying-back payment [debitId] paid, and the lent loan made from its rest;
+     * null while it pays nothing back.
+     */
+    fun observeDebitRepayment(debitId: Long): Flow<DebitRepayment?> =
+        snapshot.map { it.debitRepayment(debitId) }.distinctUntilChanged()
+
+    /**
      * What lending says about payment rows, by expense id: a payment marked as lent ([LendLabel.Lent]) and money in
-     * that paid loans back ([LendLabel.PaidBack]).
+     * that paid loans back ([LendLabel.PaidBack]); 1.0.0, money in borrowed ([LendLabel.Borrowed]) and a payment paying
+     * back money borrowed ([LendLabel.GaveBack]).
      */
     fun observePaymentLabels(): Flow<Map<Long, LendLabel>> = snapshot.map { it.labels() }.distinctUntilChanged()
 
@@ -396,9 +709,22 @@ class LendRepository(
 
     private fun dayOf(at: Instant): LocalDate = at.atZone(clock.zone).toLocalDate()
 
-    private fun isRupeeCredit(expense: Expense): Boolean =
-        expense.direction == Direction.CREDIT && expense.currency == Expense.INR && expense.status == ExpenseStatus.ADDED &&
-            expense.amountMinor > 0
+    /**
+     * Money in a friend may be paying back a lent loan with: listed (ADDED), above 0, in rupees or an added currency, and
+     * not a borrowed loan's money in (spec-E.md b11).
+     */
+    private suspend fun isRepayableCredit(expense: Expense): Boolean =
+        expense.direction == Direction.CREDIT && expense.currency in added() && expense.status == ExpenseStatus.ADDED &&
+            expense.amountMinor > 0 && dao.loanOfPayment(expense.id)?.direction != LoanDirection.BORROWED
+
+    /** True when money in [creditId] is a repayment of a lent loan. */
+    private suspend fun isLentRepayment(creditId: Long): Boolean {
+        val parts = dao.repaymentsOfCredit(creditId)
+        return parts.any { dao.loan(it.loanId)?.direction == LoanDirection.LENT }
+    }
+
+    /** The currencies the person added (rupees always among them). */
+    private suspend fun added(): Set<String> = openCurrency().first().added
 
     private companion object {
         /** Oldest first: day, then id. */
@@ -416,6 +742,17 @@ private data class LendSnapshot(
     private val byLoan: Map<Long, List<LoanRepayment>> = repayments.groupBy { it.loanId }
     private val peopleById: Map<Long, LendPerson> = people.associateBy { it.id }
     private val allNames: List<String> = people.map { it.name }
+
+    /** Only the loans of [direction] in [currency], with their repayments (spec-E.md b11, spec-G.md b10). */
+    fun side(direction: LoanDirection, currency: String): LendSnapshot {
+        val mine = loans.filter { it.direction == direction && it.currency == currency }
+        val ids = mine.map { it.id }.toSet()
+        return copy(loans = mine, repayments = repayments.filter { it.loanId in ids })
+    }
+
+    /** The UPI IDs of the money in borrowed from person [personId] and of the payments lent to them. */
+    fun upiIdsOf(personId: Long): Set<String> =
+        loans.filter { it.personId == personId }.mapNotNull { loan -> loan.expenseId?.let { payments[it]?.expense?.counterpartyVpa } }.toSet()
 
     fun shortNameOf(person: LendPerson): String = shortName(person.name, allNames)
 
@@ -497,15 +834,40 @@ private data class LendSnapshot(
         )
     }
 
+    fun personDetail(personId: Long, currency: String): PersonDetail? {
+        val person = peopleById[personId] ?: return null
+        val lent = side(LoanDirection.LENT, currency).person(personId)
+        val borrowed = side(LoanDirection.BORROWED, currency).person(personId)
+        if (lent == null && borrowed == null) return null
+        val overall = LendMath.overall(lent?.outMinor ?: 0, borrowed?.outMinor ?: 0)
+        return PersonDetail(person, shortNameOf(person), lent, borrowed, overall)
+    }
+
     fun creditRepayment(creditId: Long): CreditRepayment? {
-        val mine = repayments.filter { it.creditExpenseId == creditId }.sortedBy { it.id }
-        if (mine.isEmpty()) return null
         val loansById = loans.associateBy { it.id }
+        val mine = repayments.filter { it.creditExpenseId == creditId && loansById[it.loanId]?.direction == LoanDirection.LENT }
+            .sortedBy { it.id }
+        if (mine.isEmpty()) return null
         val parts = mine.groupBy { it.loanId }.mapNotNull { (loanId, rows) ->
             loansById[loanId]?.let { CreditPart(view(it), rows.sumOf { row -> row.amountMinor }) }
         }
-        val person = parts.firstOrNull()?.let { peopleById[it.view.loan.personId] } ?: return null
-        return CreditRepayment(person, shortNameOf(person), parts, outOfPerson(person.id))
+        val first = parts.firstOrNull()?.view?.loan ?: return null
+        val person = peopleById[first.personId] ?: return null
+        return CreditRepayment(person, shortNameOf(person), parts, side(LoanDirection.LENT, first.currency).outOfPerson(person.id))
+    }
+
+    fun debitRepayment(debitId: Long): DebitRepayment? {
+        val loansById = loans.associateBy { it.id }
+        val mine = repayments.filter { it.creditExpenseId == debitId && loansById[it.loanId]?.direction == LoanDirection.BORROWED }
+            .sortedBy { it.id }
+        if (mine.isEmpty()) return null
+        val parts = mine.groupBy { it.loanId }.mapNotNull { (loanId, rows) ->
+            loansById[loanId]?.let { CreditPart(view(it), rows.sumOf { row -> row.amountMinor }) }
+        }
+        val first = parts.firstOrNull()?.view?.loan ?: return null
+        val person = peopleById[first.personId] ?: return null
+        val extra = loans.firstOrNull { it.fromDebitId == debitId }?.let(::view)
+        return DebitRepayment(person, shortNameOf(person), parts, side(LoanDirection.BORROWED, first.currency).outOfPerson(person.id), extra)
     }
 
     fun openLoans(): List<OpenLoan> = loans.mapNotNull { loan ->
@@ -521,13 +883,24 @@ private data class LendSnapshot(
         for (loan in loans) {
             val id = loan.expenseId ?: continue
             val person = peopleById[loan.personId] ?: continue
-            val view = view(loan)
-            labels[id] = LendLabel.Lent(person.id, person.name, shortNameOf(person), loan.id, view.status, view.outMinor, loan.note)
+            labels[id] = if (loan.direction == LoanDirection.BORROWED) {
+                LendLabel.Borrowed(person.id, person.name, shortNameOf(person), loan.id, loan.note)
+            } else {
+                val view = view(loan)
+                LendLabel.Lent(person.id, person.name, shortNameOf(person), loan.id, view.status, view.outMinor, loan.note)
+            }
         }
         val loansById = loans.associateBy { it.id }
-        repayments.filter { it.creditExpenseId != null }.groupBy { it.creditExpenseId!! }.forEach { (creditId, parts) ->
-            val person = loansById[parts.first().loanId]?.let { peopleById[it.personId] } ?: return@forEach
-            labels[creditId] = LendLabel.PaidBack(person.id, person.name, shortNameOf(person), parts.map { it.loanId }, parts.sumOf { it.amountMinor })
+        repayments.filter { it.creditExpenseId != null }.groupBy { it.creditExpenseId!! }.forEach { (paymentId, parts) ->
+            val first = loansById[parts.first().loanId] ?: return@forEach
+            val person = peopleById[first.personId] ?: return@forEach
+            val loanIds = parts.map { it.loanId }
+            labels[paymentId] = if (first.direction == LoanDirection.BORROWED) {
+                val notes = loanIds.distinct().mapNotNull { loansById[it]?.note }
+                LendLabel.GaveBack(person.id, person.name, shortNameOf(person), loanIds, parts.sumOf { it.amountMinor }, notes)
+            } else {
+                LendLabel.PaidBack(person.id, person.name, shortNameOf(person), loanIds, parts.sumOf { it.amountMinor })
+            }
         }
         return labels
     }

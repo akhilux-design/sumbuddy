@@ -39,6 +39,7 @@ import com.expenses.app.ui.screens.onboarding.hasSmsAccess
 import com.expenses.app.ui.screens.payment.SystemDatePicker
 import com.expenses.app.ui.screens.signin.ActionProblemHaptic
 import com.expenses.app.ui.theme.LocalAppHaptics
+import kotlinx.coroutines.flow.flatMapLatest
 
 /**
  * Registers the You tab, Accounts and cards, What we've read, Tracking start date, Account, and turning SMS tracking
@@ -162,7 +163,7 @@ private fun YouRoute(
             app.settings, app.accounts, app.readSms, app.clock, app.auth.state, app.family.observeFamily(),
             customCategories = app.customCategories.observeAll(),
             update = app.appUpdates.overview,
-            lentSummary = app.loans.observeSummary(),
+            lentSummary = app.settings.openCurrency.flatMapLatest { app.loans.observeSummary(it.code) },
         )
     }
     val state by viewModel.state.collectAsStateWithLifecycle()

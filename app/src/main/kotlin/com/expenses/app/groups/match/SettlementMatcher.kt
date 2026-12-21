@@ -58,6 +58,9 @@ import kotlinx.coroutines.flow.first
  * @param signedIn whether someone is signed in now (`AuthRepository.isSignedIn` in the app; a plain function in tests).
  * @param loanMayMatch whether a loan to a friend may be what money in pays back (`LendRepository.mayMatch` in the app);
  * none by default.
+ * @param hasLoansWith 1.0.0 (build/keep/v1.0.0/spec-E.md R11): whether the friend with this person key has any loan with
+ * the person, either way (`LendRepository.hasLoansWith` in the app); none by default. A clear match with such a friend
+ * is asked, never settled by itself: money in from a friend who also lends may be a loan, and All square has no Undo.
  */
 class SettlementMatcher(
     private val context: Context,
@@ -67,6 +70,7 @@ class SettlementMatcher(
     private val signedIn: suspend () -> Boolean,
     private val clock: Clock,
     private val loanMayMatch: suspend (Expense) -> Boolean = { false },
+    private val hasLoansWith: suspend (String) -> Boolean = { false },
 ) : NewPaymentsHook {
     private val notifications by lazy { GroupNotifications(context) }
 
@@ -186,6 +190,10 @@ class SettlementMatcher(
                 false
             }
             is CreditMatch.Clear -> {
+                if (hasLoansWith(match.friend.key)) {
+                    notifications.postAskRepaid(credit.id, shortName(match.friend.name, everyone), credit.amountMinor)
+                    return false
+                }
                 val settled = settleCredit(groups, match.friend, credit, clock.zone)
                 if (settled.isEmpty()) return false
                 val largest = settled.maxBy { it.amountMinor }

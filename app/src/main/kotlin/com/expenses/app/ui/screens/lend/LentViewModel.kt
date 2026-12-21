@@ -3,17 +3,22 @@ package com.expenses.app.ui.screens.lend
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.expenses.app.data.model.OpenCurrency
 import com.expenses.app.lend.LendRepository
 import com.expenses.app.lend.LentPersonRow
+import com.expenses.app.lend.LoanDirection
 import com.expenses.app.lend.lendAvatarColors
 import com.expenses.app.ui.components.AvatarColor
 import com.expenses.app.ui.components.AvatarColors
 import java.time.Clock
 import java.time.LocalDate
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 
@@ -27,12 +32,16 @@ import kotlinx.coroutines.flow.stateIn
  * @param loans everything lent.
  * @param clock for today, so the rows' days carry a year only when it is not this one.
  * @param groupColors the avatar colours of the person's groups: a friend from groups has their colour from there.
+ * @param openCurrency 1.0.0: the open currency (`SettingsRepository.openCurrency`; rupees until part G): the loans and
+ * totals are in it.
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 class LentViewModel(
     loans: LendRepository,
     private val clock: Clock,
     private val savedState: SavedStateHandle = SavedStateHandle(),
     groupColors: Flow<AvatarColors> = flowOf(AvatarColors.None),
+    openCurrency: Flow<OpenCurrency> = flowOf(OpenCurrency.Rupees),
 ) : ViewModel() {
     private val filter = savedState.getStateFlow(FILTER_KEY, LentFilter.Open.name)
 
@@ -42,7 +51,11 @@ class LentViewModel(
      * The screen's state; [LentUiState.Loading] until the first read. The totals are summed from the same list of people
      * the rows show (spec b2), so the card, the tiles and the rows never disagree for a moment.
      */
-    val state: StateFlow<LentUiState> = combine(loans.observePeople(), colors, filter) { people, avatars, chosen ->
+    val state: StateFlow<LentUiState> = combine(
+        openCurrency.distinctUntilChanged().flatMapLatest { loans.observePeople(LoanDirection.LENT, it.code) },
+        colors,
+        filter,
+    ) { people, avatars, chosen ->
         if (people.isEmpty()) {
             LentUiState.Empty
         } else {

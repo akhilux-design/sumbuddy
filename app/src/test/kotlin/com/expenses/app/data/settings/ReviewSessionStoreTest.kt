@@ -113,4 +113,15 @@ class ReviewSessionStoreTest {
 
         assertEquals(listOf("slow start", "slow end", "quick"), order)
     }
+
+    /** 1.0.0 (spec-E.md b8): a "paid back" decision is kept, and a run saved before 1.0.0 reads with it false. */
+    @Test fun aPaidBackDecisionIsKeptAndAnOlderRunReadsWithout() = runTest {
+        val data = dataStore()
+        data.edit { it[stringPreferencesKey("review_session")] = """{"decisions":[{"added":false,"ids":[4],"lent":true}]}""" }
+        val store = ReviewSessionStore(data)
+        assertEquals(listOf(ReviewSessionDecision(added = false, ids = listOf(4), lent = true)), store.session.first().decisions)
+
+        store.update { it.copy(decisions = it.decisions + ReviewSessionDecision(added = false, ids = listOf(9), paidBack = true)) }
+        assertTrue(ReviewSessionStore(data).session.first().decisions.last().paidBack)
+    }
 }

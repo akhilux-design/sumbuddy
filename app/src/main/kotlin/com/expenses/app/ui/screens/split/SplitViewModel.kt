@@ -246,7 +246,9 @@ class SplitViewModel(
             payerMemberId = null,
             fixedGroupId = null,
             linked = expense.groupExpenseId != null,
-            splittable = expense.direction == Direction.DEBIT && expense.currency == Expense.INR,
+            // 1.0.0 (plan-1.0.md 1.4): a payment paying back money borrowed, or moved to another currency, is never split.
+            splittable = expense.direction == Direction.DEBIT && expense.currency == Expense.INR &&
+                expense.status != ExpenseStatus.GAVE_BACK && expense.status != ExpenseStatus.MOVED,
             cardBill = !expense.category.countsAsSpending,
             lent = expense.status == ExpenseStatus.LENT,
         )

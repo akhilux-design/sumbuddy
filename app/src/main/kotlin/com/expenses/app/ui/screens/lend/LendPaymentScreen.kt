@@ -125,6 +125,9 @@ internal fun NothingToMark(reason: CannotLend, onBack: () -> Unit, modifier: Mod
                     CannotLend.CARD_BILL -> R.string.lend_cannot_card_bill
                     CannotLend.ALREADY_LENT -> R.string.lend_cannot_already
                     CannotLend.NOT_RUPEES -> R.string.lend_cannot_not_rupees
+                    // 1.0.0: a payment paying back money borrowed or moved to another currency. Nothing can mark one
+                    // so before parts E and G add their screens, which give these their own words (questions.md Build S1).
+                    CannotLend.PAYING_BACK, CannotLend.MOVED -> R.string.lend_cannot_title
                 },
             ),
             modifier = Modifier.padding(top = Space.s16),

@@ -12,6 +12,7 @@ import com.expenses.app.data.model.ExpenseScope
 import com.expenses.app.data.model.ExpenseSource
 import com.expenses.app.data.model.ExpenseStatus
 import com.expenses.app.data.model.ExpenseWithAccount
+import com.expenses.app.data.model.OpenCurrency
 import com.expenses.app.data.model.payee
 import com.expenses.app.data.repository.ExpenseRepository
 import com.expenses.app.data.settings.ReviewSession
@@ -29,6 +30,7 @@ import java.time.Instant
 import java.time.YearMonth
 import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -36,6 +38,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
@@ -86,7 +89,10 @@ import kotlinx.coroutines.launch
  * @param customCategories the person's own categories, for the card's category chip.
  * @param loans money lent to friends: Undo of a lent decision takes its loan back. Null leaves "Lent" out of the
  * footer.
+ * @param openCurrency 1.0.0: the open currency (`SettingsRepository.openCurrency`; rupees until part G): the stack and
+ * the month's total are in it.
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 class ReviewPaymentsViewModel(
     private val expenses: ExpenseRepository,
     private val clock: Clock,
@@ -95,7 +101,11 @@ class ReviewPaymentsViewModel(
     savedState: SavedStateHandle = SavedStateHandle(),
     customCategories: Flow<List<CustomCategory>> = flowOf(emptyList()),
     private val loans: LendRepository? = null,
+    openCurrency: Flow<OpenCurrency> = flowOf(OpenCurrency.Rupees),
 ) : ViewModel() {
+    /** The open currency, read once per change. */
+    private val open = openCurrency.distinctUntilChanged()
+
     private val local = MutableStateFlow(LocalState(edit = savedState.editDraft()))
     private val nextToken = AtomicLong()
     private val month: YearMonth = YearMonth.now(clock)
@@ -113,7 +123,7 @@ class ReviewPaymentsViewModel(
      * The waiting payments. Each new list ends the stay of the payments Undo brought back that it lists, and settles
      * the run's splits before the screen sees it, so a payment just split never shows as a card in between.
      */
-    private val waiting = expenses.observeWaiting().onEach { list ->
+    private val waiting = open.flatMapLatest { expenses.observeWaiting(it) }.onEach { list ->
         val ids = list.mapTo(HashSet()) { it.expense.id }
         lastWaitingIds = ids
         local.update { it.pruneListed(ids).closeEditUnless(ids).lentWaitingAgain(ids) }
@@ -124,10 +134,10 @@ class ReviewPaymentsViewModel(
     /** The screen's state. */
     val state: StateFlow<ReviewPaymentsUiState> = combine(
         waiting,
-        expenses.observeMonthTotal(month),
+        open.flatMapLatest { currency -> expenses.observeMonthTotal(month, currency).map { it to currency.code } },
         local,
         customCategories,
-    ) { waiting, monthTotal, local, custom -> uiState(waiting, monthTotal, local, custom) }
+    ) { waiting, (monthTotal, currency), local, custom -> uiState(waiting, monthTotal, local, custom, currency) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), ReviewPaymentsUiState.Loading)
 
     /** The payments on the stack now, oldest first, as last read; Add all takes these. */
@@ -425,7 +435,7 @@ class ReviewPaymentsViewModel(
     private suspend fun restore() {
         val run = session.session.first()
         val ofRun = run.splitIds.toSet() + run.lentIds
-        if (run.sorted && expenses.observeWaiting().first().any { it.expense.id !in ofRun }) {
+        if (run.sorted && expenses.observeWaiting(open.first()).first().any { it.expense.id !in ofRun }) {
             session.clear()
             local.update { it.copy(restored = true) }
             return
@@ -521,6 +531,7 @@ class ReviewPaymentsViewModel(
         monthTotal: Long,
         local: LocalState,
         custom: List<CustomCategory>,
+        currency: String = Expense.INR,
     ): ReviewPaymentsUiState {
         if (!local.restored) return ReviewPaymentsUiState.Loading
         val hidden = local.hiddenIds
@@ -557,7 +568,7 @@ class ReviewPaymentsViewModel(
                 val (counted, cardBills) = added.partition { it.countsAsSpending }
                 ReviewPaymentsUiState.Sorted(
                     addedCount = added.size,
-                    addedMinor = counted.sumOf { it.spentMinor },
+                    addedMinor = counted.sumOf { it.spentMinor(currency) },
                     ignoredCount = decided - added.size - lentCount,
                     month = month,
                     addedAllInMonth = counted.all { YearMonth.from(it.occurredAt.atZone(clock.zone)) == month },
@@ -665,8 +676,8 @@ class ReviewPaymentsViewModel(
         /** False for a card bill payment: it is listed, never spent ([Category.countsAsSpending]). */
         val countsAsSpending: Boolean get() = payment.expense.category.countsAsSpending
 
-        /** What it adds to the person's spending: their share of a rupee payment, as the month's total counts it. */
-        val spentMinor: Long get() = if (payment.expense.currency == Expense.INR) payment.expense.myShareMinor else 0
+        /** What it adds to the person's spending: their share of a payment in [open], as the month's total counts it. */
+        fun spentMinor(open: String): Long = if (payment.expense.currency == open) payment.expense.myShareMinor else 0
     }
 
     /** One decision: a swipe or button (one payment), Add all (every payment then waiting), or one payment lent. */

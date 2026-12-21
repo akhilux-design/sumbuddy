@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.expenses.app.data.model.Account
 import com.expenses.app.data.model.ExpenseWithAccount
+import com.expenses.app.data.model.OpenCurrency
 import com.expenses.app.groups.data.FamilyInfo
 import com.expenses.app.groups.data.FamilyRange
 import com.expenses.app.groups.data.GroupDetail
@@ -30,6 +31,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -53,6 +55,8 @@ import kotlinx.coroutines.withTimeoutOrNull
  * @param trackingStart when the app started reading bank SMS, or null.
  * @param findGroupExpenseRow the person's own row of a group expense, for a Biggest row of a group
  * (`ExpenseRepository.findByGroupExpense`).
+ * @param openCurrency 1.0.0: the open currency (`SettingsRepository.openCurrency`; rupees until part G): Me counts
+ * debits in it only, and [personal] and [firstPersonalDay] list it.
  */
 class StatsSources(
     val personal: (LocalDate, LocalDate) -> Flow<List<ExpenseWithAccount>>,
@@ -66,6 +70,7 @@ class StatsSources(
     val group: (String) -> Flow<GroupDetail?>,
     val trackingStart: Flow<Instant?>,
     val findGroupExpenseRow: suspend (String) -> Long?,
+    val openCurrency: Flow<OpenCurrency> = flowOf(OpenCurrency.Rupees),
 )
 
 /** What Statistics asks the screen around it to do. */
@@ -360,8 +365,10 @@ class StatsViewModel(
             sources.accounts,
             sources.splitLabels,
             sources.groups,
-            combine(sources.family, sources.trackingStart) { family, start -> (family != null) to start },
-        ) { rows, accounts, labels, groups, (hasFamily, start) ->
+            combine(sources.family, sources.trackingStart, sources.openCurrency) { family, start, open ->
+                Triple(family != null, start, open.code)
+            },
+        ) { rows, accounts, labels, groups, (hasFamily, start, currency) ->
             StatsBuilder.personal(
                 rows = rows,
                 accounts = accounts,
@@ -372,6 +379,7 @@ class StatsViewModel(
                 today = today,
                 trackingStart = start?.atZone(clock.zone)?.toLocalDate(),
                 zone = clock.zone,
+                currency = currency,
             )
         }
         StatsScope.Family -> sources.familyRange(range.from, range.to).map { data -> data?.let { StatsBuilder.family(it, range, today) } }

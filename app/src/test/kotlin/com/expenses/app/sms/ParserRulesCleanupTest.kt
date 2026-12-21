@@ -307,6 +307,17 @@ class ParserRulesCleanupTest {
         assertEquals(1, test.db.lendDao().repaymentsOfCredit(repayment.id).size)
     }
 
+    @Test fun neverRemovesTheMoneyInOfABorrowedLoan() = runTest {
+        // 1.0.0 (build/keep/v1.0.0/spec-E.md b14): money in marked as borrowed is kept even when it reads as points.
+        val borrowed = storeAsRead(1, STORE, LOYALTY, nov(16, 12), Direction.CREDIT, 20_000)
+        val loan = test.loans.borrowPayment(borrowed.id, PersonChoice.Typed("Sneha"), null)!!
+
+        assertEquals(0, cleanup(settings()).runIfNeeded())
+
+        assertEquals(borrowed, test.expenses.get(borrowed.id))
+        assertEquals(borrowed.id, test.db.lendDao().loan(loan)!!.expenseId)
+    }
+
     @Test fun runsOncePerRulesVersion() = runTest {
         val settings = settings()
         storeAsRead(1, STORE, LOYALTY, nov(16, 12), Direction.CREDIT, 20_000)

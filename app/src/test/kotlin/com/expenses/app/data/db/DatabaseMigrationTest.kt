@@ -9,6 +9,8 @@ import com.expenses.app.data.model.CategoryRule
 import com.expenses.app.data.model.ExpenseScope
 import com.expenses.app.data.model.ExpenseSource
 import com.expenses.app.data.model.ExpenseStatus
+import com.expenses.app.data.model.ReadNotification
+import com.expenses.app.data.model.ReadOutcome
 import com.expenses.app.groups.data.GroupEntity
 import com.expenses.app.groups.data.GroupKind
 import com.expenses.app.groups.data.ImportEntity
@@ -17,10 +19,12 @@ import com.expenses.app.groups.data.LinkPriorEntity
 import com.expenses.app.groups.data.SyncState
 import com.expenses.app.lend.LendPerson
 import com.expenses.app.lend.Loan
+import com.expenses.app.lend.LoanDirection
 import com.expenses.app.lend.LoanRepayment
 import java.io.File
 import java.time.Instant
 import java.time.LocalDate
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
@@ -41,7 +45,8 @@ import org.robolectric.RuntimeEnvironment
 /**
  * Test installs have version 1 to 8 databases: the moves to version 2 (splitting), 3 (undo a join, owner label,
  * refused changes), 4 (link priors), 5 (Splitwise imports), 6 (Family), 7 (card bill reminders), 8 (card bills
- * marked as paid), 9 (categories of the person's own) and 10 (money lent to friends) must keep every row as it was.
+ * marked as paid), 9 (categories of the person's own), 10 (money lent to friends) and 11 (1.0.0) must keep every row
+ * as it was.
  *
  * The version 1 database is built from its exported schema (app/schemas, exactly what Room made for version 1), then
  * opened by the app's [AppDatabase]: Room runs the migrations and then checks every table, column, index and foreign
@@ -417,6 +422,92 @@ class DatabaseMigrationTest {
             // Deleting a loan takes its repayments (the foreign key cascades).
             lend.deleteLoan(loan)
             assertEquals(0, lend.repayments().size)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test fun version10RowsStayInVersion11AndEveryNewFieldStartsEmpty() = runTest {
+        createFromSchema(10) {
+            version1Rows()
+            execSQL("INSERT INTO lend_people (id, name, personKey, createdAt) VALUES (1, 'Rahul', 'name:rahul', 1763290000000)")
+            execSQL("UPDATE expenses SET status = 'LENT' WHERE id = 7")
+            execSQL(
+                "INSERT INTO lend_loans (id, personId, amountMinor, lentOn, note, expenseId, priorStatus, createdAt) " +
+                    "VALUES (1, 1, 45000, 20773, NULL, 7, 'ADDED', 1763290000000)",
+            )
+            execSQL(
+                "INSERT INTO lend_loans (id, personId, amountMinor, lentOn, note, expenseId, priorStatus, createdAt) " +
+                    "VALUES (2, 1, 10000, 20773, 'cash', NULL, NULL, 1763290000000)",
+            )
+            execSQL(
+                "INSERT INTO lend_repayments (id, loanId, amountMinor, paidOn, creditExpenseId, createdAt) " +
+                    "VALUES (1, 1, 20000, 20774, NULL, 1763290000000)",
+            )
+        }
+        val db = open()
+        try {
+            // Old rows: as they were, every new field empty.
+            val expense = db.expenseDao().get(7)!!
+            assertEquals(ExpenseStatus.LENT, expense.status)
+            assertEquals("INR", expense.currency)
+            assertNull(expense.notificationApp)
+            assertNull(expense.photoFile)
+            assertNull(expense.movedTo)
+            assertNull(expense.statusBeforeMove)
+            val lend = db.lendDao()
+            val loans = lend.loans().associateBy { it.id }
+            assertEquals(setOf(1L, 2L), loans.keys)
+            loans.values.forEach { loan ->
+                assertEquals(LoanDirection.LENT, loan.direction)
+                assertEquals("INR", loan.currency)
+                assertNull(loan.fromDebitId)
+            }
+            assertEquals(ExpenseStatus.ADDED, loans.getValue(1).priorStatus)
+            assertEquals(LocalDate.of(2026, 11, 16), loans.getValue(1).lentOn)
+            assertNull(loans.getValue(2).priorStatus)
+            assertNull(lend.repayments().single().priorStatus)
+            assertEquals(LocalDate.of(2026, 11, 17), lend.repayments().single().paidOn)
+            assertEquals(emptyList<Any>(), db.readNotificationDao().observeCounts().first())
+            assertEquals(ReadOutcome.PAYMENT, db.readSmsDao().observeCounts().first().single().outcome)
+
+            // New values round-trip, stored by name.
+            db.expenseDao().setStatus(7, ExpenseStatus.GAVE_BACK)
+            assertEquals(ExpenseStatus.GAVE_BACK, db.expenseDao().get(7)!!.status)
+            db.expenseDao().setMoved(7, "USD", ExpenseStatus.ADDED)
+            val moved = db.expenseDao().get(7)!!
+            assertEquals(ExpenseStatus.MOVED, moved.status)
+            assertEquals("USD", moved.movedTo)
+            assertEquals(ExpenseStatus.ADDED, moved.statusBeforeMove)
+            db.expenseDao().update(moved.copy(photoFile = "p-1.jpg", notificationApp = "com.phonepe.app"))
+            assertEquals("p-1.jpg", db.expenseDao().get(7)!!.photoFile)
+            assertEquals("com.phonepe.app", db.expenseDao().get(7)!!.notificationApp)
+            val now = Instant.ofEpochMilli(1_763_290_000_000)
+            val borrowed = lend.insertLoan(
+                Loan(
+                    personId = 1, amountMinor = 5_000, lentOn = LocalDate.of(2026, 11, 18), createdAt = now,
+                    direction = LoanDirection.BORROWED, currency = "USD", fromDebitId = 7,
+                ),
+            )
+            assertEquals(LoanDirection.BORROWED, lend.loan(borrowed)!!.direction)
+            assertEquals("USD", lend.loan(borrowed)!!.currency)
+            assertEquals(borrowed, lend.loanFromDebit(7)!!.id)
+            val part = lend.insertRepayment(
+                LoanRepayment(loanId = borrowed, amountMinor = 1_000, paidOn = LocalDate.of(2026, 11, 19), createdAt = now, priorStatus = ExpenseStatus.DETECTED),
+            )
+            assertEquals(ExpenseStatus.DETECTED, lend.repayment(part)!!.priorStatus)
+            val read = ReadNotification(
+                packageName = "com.phonepe.app", postKey = "a1", slotKey = "s1", factsKey = null, postedAt = now, readAt = now,
+                outcome = ReadOutcome.UNREADABLE,
+            )
+            db.readNotificationDao().insert(read)
+            assertTrue(db.readNotificationDao().exists("com.phonepe.app", "a1"))
+            assertEquals(ReadOutcome.UNREADABLE, db.readNotificationDao().observeCounts().first().single().outcome)
+            assertThrows(SQLiteConstraintException::class.java) { runBlocking { db.readNotificationDao().insert(read) } }
+            // One loan per payment still.
+            assertThrows(SQLiteConstraintException::class.java) {
+                runBlocking { lend.insertLoan(Loan(personId = 1, amountMinor = 1, lentOn = LocalDate.of(2026, 11, 16), expenseId = 7, createdAt = now)) }
+            }
         } finally {
             db.close()
         }

@@ -13,6 +13,7 @@ import com.expenses.app.data.model.ExpenseScope
 import com.expenses.app.data.model.ExpenseSource
 import com.expenses.app.data.model.ExpenseStatus
 import com.expenses.app.data.model.ExpenseWithAccount
+import com.expenses.app.data.model.OpenCurrency
 import com.expenses.app.data.model.OwnPayment
 import com.expenses.app.data.model.PaidWith
 import com.expenses.app.data.model.payee
@@ -34,10 +35,15 @@ import kotlinx.coroutines.flow.map
  * days are in the time zone of [clock].
  *
  * Month rule: a month's spending is the sum of [Expense.myShareMinor] over expenses that are ADDED, DEBIT and in
- * rupees, whose [Expense.occurredAt] falls in the month. DETECTED and IGNORED payments never count. Credits
- * (refunds, cashback, money received) are listed but never count, and never reduce the total. Payments of a card bill
- * (category Card bill) are listed but never count: what the card bought is already counted. Both scopes count:
- * a FAMILY expense also counts in the payer's own month.
+ * the open currency (rupees until part G), whose [Expense.occurredAt] falls in the month. DETECTED and IGNORED payments
+ * never count. Credits (refunds, cashback, money received) are listed but never count, and never reduce the total.
+ * Payments of a card bill (category Card bill) are listed but never count: what the card bought is already counted.
+ * Both scopes count: a FAMILY expense also counts in the payer's own month.
+ *
+ * Currencies (1.0.0, build/keep/v1.0.0/spec-G.md b1): every per-currency list and total takes an [OpenCurrency], which
+ * only ViewModels pass (rupees until part G). A list given null reads every currency: what the background readers use
+ * (the "Payment detected" notifications, What we've read, onboarding's scan), so a switch never changes them. A total
+ * given none counts rupees, as before 1.0.0. A row in a currency not added is listed under rupees and never counted.
  *
  * Categories of the person's own: every write checks, in its own transaction, that the one it is given still exists
  * ([live]); one deleted meanwhile (a screen still held it in a draft) is written as its fallback, Other, "Do this
@@ -48,10 +54,12 @@ import kotlinx.coroutines.flow.map
  * is shared of it, tells [personalChanges] inside its own transaction ([PersonalChangeListener.onChanged]), and
  * [delete] and [deleteSmsBefore] tell it before rows go ([PersonalChangeListener.onDeleting]).
  *
- * Lent to a friend (0.4.0): a payment marked as lent has the status [ExpenseStatus.LENT]. Every total and list above
- * asks for ADDED (or DETECTED, or IGNORED), so a lent payment is in none of them and never counts; the lists that show
- * it read [observeLentMonth] and [observeLatestLent]. [markLent] and [unmarkLent] are called by
- * [com.expenses.app.lend.LendRepository] inside its transaction.
+ * Set aside (build/keep/v1.0.0/plan-1.0.md 1.4): a payment marked as lent (0.4.0) has the status [ExpenseStatus.LENT],
+ * one marked as paying back money borrowed (1.0.0) [ExpenseStatus.GAVE_BACK], and a rupee payment moved to another
+ * currency (1.0.0) [ExpenseStatus.MOVED]. Every total and list above asks for ADDED (or DETECTED, or IGNORED), so none
+ * of them is in any and none ever counts; the lists that show them read [observeSetAsideMonth] and
+ * [observeLatestSetAside]. [markLent], [unmarkLent], [markGaveBack] and [unmarkGaveBack] are called by
+ * [com.expenses.app.lend.LendRepository] inside its transaction; [markMoved] and [unmarkMoved] by part G's screens.
  *
  * @param personalChanges the listener, read on each write (the app's is made after this repository).
  * @param afterDeleting runs inside the transaction of [delete] and [deleteSmsBefore], after the rows are gone: the app
@@ -65,16 +73,16 @@ class ExpenseRepository(
     private val personalChanges: () -> PersonalChangeListener = { PersonalChangeListener.None },
     private val afterDeleting: suspend () -> Unit = {},
 ) {
-    /** What the person spent in [month], in paise (see the month rule above). */
-    fun observeMonthTotal(month: YearMonth): Flow<Long> {
+    /** What the person spent in [month] in the open [currency], in its minor units (see the month rule above). */
+    fun observeMonthTotal(month: YearMonth, currency: OpenCurrency = OpenCurrency.Rupees): Flow<Long> {
         val (from, to) = bounds(month)
-        return expenses.observeSpent(from, to, Expense.INR)
+        return expenses.observeSpent(from, to, currency.code)
     }
 
-    /** Every ADDED expense of [month], debits and credits, newest first. */
-    fun observeMonth(month: YearMonth): Flow<List<ExpenseWithAccount>> {
+    /** Every ADDED expense of [month] listed in [currency] (null: every currency), debits and credits, newest first. */
+    fun observeMonth(month: YearMonth, currency: OpenCurrency? = null): Flow<List<ExpenseWithAccount>> {
         val (from, to) = bounds(month)
-        return expenses.observeAdded(from, to)
+        return listed(currency) { every, open, added -> expenses.observeAdded(from, to, every, open, added) }
     }
 
     /**
@@ -82,51 +90,63 @@ class ExpenseRepository(
      * credits, newest first: what Statistics counts with the month rule (v0.3.3 item 9). A month read here gives the
      * same rows as [observeMonth].
      */
-    fun observeAddedBetween(from: LocalDate, to: LocalDate): Flow<List<ExpenseWithAccount>> {
+    fun observeAddedBetween(
+        from: LocalDate,
+        to: LocalDate,
+        currency: OpenCurrency? = null,
+    ): Flow<List<ExpenseWithAccount>> {
         val (start, end) = bounds(from, to)
-        return expenses.observeAdded(start, end)
+        return listed(currency) { every, open, added -> expenses.observeAdded(start, end, every, open, added) }
     }
 
     /**
-     * The day (in the time zone of the clock) of the earliest ADDED expense, or null when nothing was added: the first
-     * day Statistics' Choose dates offers, with the tracking start.
+     * The day (in the time zone of the clock) of the earliest ADDED expense listed in [currency] (null: every
+     * currency), or null when nothing was added: the first day Statistics' Choose dates offers, with the tracking start.
      */
-    fun observeFirstAddedDay(): Flow<LocalDate?> =
-        expenses.observeFirstAddedAt().map { first -> first?.atZone(clock.zone)?.toLocalDate() }
+    fun observeFirstAddedDay(currency: OpenCurrency? = null): Flow<LocalDate?> =
+        listed(currency) { every, open, added -> expenses.observeFirstAddedAt(every, open, added) }
+            .map { first -> first?.atZone(clock.zone)?.toLocalDate() }
 
     /**
-     * The month (in the time zone of the clock) of the earliest ADDED expense, or null when nothing was added: with the
-     * tracking start, the first month Month view goes back to.
+     * The month (in the time zone of the clock) of the earliest ADDED expense listed in [currency] (null: every
+     * currency), or null when nothing was added: with the tracking start, the first month Month view goes back to.
      */
-    fun observeFirstAddedMonth(): Flow<YearMonth?> =
-        expenses.observeFirstAddedAt().map { first -> first?.let { YearMonth.from(it.atZone(clock.zone)) } }
-
-    /** The ADDED expenses of [month] grouped by day, newest day first; days with no expense are left out. */
-    fun observeByDay(month: YearMonth): Flow<List<DayExpenses>> = observeMonth(month).map { list ->
-        list.groupBy { it.expense.occurredAt.atZone(clock.zone).toLocalDate() }
-            .map { (date, items) -> DayExpenses(date, items, items.sumOf { spentShare(it.expense) }) }
-    }
+    fun observeFirstAddedMonth(currency: OpenCurrency? = null): Flow<YearMonth?> =
+        listed(currency) { every, open, added -> expenses.observeFirstAddedAt(every, open, added) }
+            .map { first -> first?.let { YearMonth.from(it.atZone(clock.zone)) } }
 
     /**
-     * The counted spending of [month] per category, largest first. Categories with nothing spent are left out, and so
-     * are card bill payments ([observeNotCountedTotals]).
+     * The ADDED expenses of [month] listed in [currency] grouped by day, newest day first; days with no expense are
+     * left out. A day's spending counts the open currency only (rupees with none given).
      */
-    fun observeCategoryTotals(month: YearMonth): Flow<List<CategoryTotal>> {
+    fun observeByDay(month: YearMonth, currency: OpenCurrency? = null): Flow<List<DayExpenses>> =
+        observeMonth(month, currency).map { list ->
+            val counted = currency?.code ?: Expense.INR
+            list.groupBy { it.expense.occurredAt.atZone(clock.zone).toLocalDate() }
+                .map { (date, items) -> DayExpenses(date, items, items.sumOf { spentShare(it.expense, counted) }) }
+        }
+
+    /**
+     * The counted spending of [month] in the open [currency] per category, largest first. Categories with nothing spent
+     * are left out, and so are card bill payments ([observeNotCountedTotals]).
+     */
+    fun observeCategoryTotals(month: YearMonth, currency: OpenCurrency = OpenCurrency.Rupees): Flow<List<CategoryTotal>> {
         val (from, to) = bounds(month)
-        return expenses.observeCategoryTotals(from, to, Expense.INR)
+        return expenses.observeCategoryTotals(from, to, currency.code)
     }
 
     /**
-     * The ADDED rupee debits of [month] in categories that are not spending (Card bill, [Category.countsAsSpending]),
-     * per category, largest first: Month view lists them under "Not counted in spending".
+     * The ADDED debits of [month] in the open [currency] in categories that are not spending (Card bill,
+     * [Category.countsAsSpending]), per category, largest first: Month view lists them under "Not counted in spending".
      */
-    fun observeNotCountedTotals(month: YearMonth): Flow<List<CategoryTotal>> {
+    fun observeNotCountedTotals(month: YearMonth, currency: OpenCurrency = OpenCurrency.Rupees): Flow<List<CategoryTotal>> {
         val (from, to) = bounds(month)
-        return expenses.observeNotCountedTotals(from, to, Expense.INR)
+        return expenses.observeNotCountedTotals(from, to, currency.code)
     }
 
-    /** The newest [limit] ADDED expenses, debits and credits. */
-    fun observeLatest(limit: Int): Flow<List<ExpenseWithAccount>> = expenses.observeLatest(limit)
+    /** The newest [limit] ADDED expenses listed in [currency] (null: every currency), debits and credits. */
+    fun observeLatest(limit: Int, currency: OpenCurrency? = null): Flow<List<ExpenseWithAccount>> =
+        listed(currency) { every, open, added -> expenses.observeLatest(limit, every, open, added) }
 
     /**
      * Every expense of account [accountId] that happened from [from] (included) to [to] (excluded), oldest first, of
@@ -151,20 +171,25 @@ class ExpenseRepository(
         ids.distinct().chunked(MAX_IDS_PER_QUERY).forEach { expenses.undoBillMatch(it) }
     }
 
-    /** The newest [limit] payments the person ignored. */
-    fun observeIgnored(limit: Int): Flow<List<ExpenseWithAccount>> = expenses.observeIgnored(limit)
+    /** The newest [limit] payments the person ignored, listed in [currency] (null: every currency). */
+    fun observeIgnored(limit: Int, currency: OpenCurrency? = null): Flow<List<ExpenseWithAccount>> =
+        listed(currency) { every, open, added -> expenses.observeIgnored(limit, every, open, added) }
 
     /**
-     * Payments read from SMS that wait for Add, Split or Ignore, newest first. Payments from an account the person
-     * switched off are left out (and come back if it is switched on again).
+     * Payments read from SMS that wait for Add, Split or Ignore, newest first, listed in [currency] (null: every
+     * currency, as the "Payment detected" notifications read them). Payments from an account the person switched off
+     * are left out (and come back if it is switched on again).
      */
-    fun observeDetected(): Flow<List<ExpenseWithAccount>> = expenses.observeDetected()
+    fun observeDetected(currency: OpenCurrency? = null): Flow<List<ExpenseWithAccount>> =
+        listed(currency) { every, open, added -> expenses.observeDetected(every, open, added) }
 
     /**
-     * The Review payments stack: debits read from SMS that wait for a decision, oldest first. Like [observeDetected],
-     * payments of an account the person switched off are left out; money in is never in it.
+     * The Review payments stack: debits read from SMS that wait for a decision, oldest first, listed in [currency]
+     * (null: every currency). Like [observeDetected], payments of an account the person switched off are left out;
+     * money in is never in it.
      */
-    fun observeWaiting(): Flow<List<ExpenseWithAccount>> = expenses.observeWaitingDebits()
+    fun observeWaiting(currency: OpenCurrency? = null): Flow<List<ExpenseWithAccount>> =
+        listed(currency) { every, open, added -> expenses.observeWaitingDebits(every, open, added) }
 
     /**
      * Adds the waiting payments [ids] to the person's expenses in one transaction, each with the category it has now
@@ -212,6 +237,9 @@ class ExpenseRepository(
 
     /** One expense, or null. */
     suspend fun get(id: Long): Expense? = expenses.get(id)
+
+    /** One expense and its account, or null, read once. */
+    suspend fun getWithAccount(id: Long): ExpenseWithAccount? = expenses.getWithAccount(id)
 
     /**
      * The personal row linked to group expense [groupExpenseId] (the person's own payment, or the mirror of their
@@ -363,16 +391,19 @@ class ExpenseRepository(
     }
 
     /**
-     * Stores an expense the person typed in: a rupee debit, ADDED straight away, with source MANUAL. Returns its id.
+     * Stores an expense the person typed in: a debit, ADDED straight away, with source MANUAL. Returns its id.
      *
-     * @param amountMinor the amount in paise, more than 0.
+     * @param amountMinor the amount in minor units of [currency], more than 0.
      * @param counterparty what it was for or who was paid, or null.
      * @param category its category.
      * @param occurredAt when it happened; now when not given.
      * @param paidWith how it was paid.
      * @param note the person's note, or null.
-     * @param scope who it counts for.
+     * @param scope who it counts for. Outside rupees it is always Just me (1.0.0, spec-G.md b1 and R12): Family is
+     * rupees only.
      * @param customCategoryId the person's own category, with [category] its fallback Other; null for a built-in one.
+     * @param currency 1.0.0 (part G): the currency chosen on Add expense, an ISO 4217 code; rupees when not given.
+     * @param photoFile 1.0.0 (part F): the file name of the photo kept with it in `filesDir/expense-photos/`, or null.
      */
     suspend fun addManual(
         amountMinor: Long,
@@ -383,6 +414,8 @@ class ExpenseRepository(
         note: String? = null,
         scope: ExpenseScope = ExpenseScope.ME,
         customCategoryId: Long? = null,
+        currency: String = Expense.INR,
+        photoFile: String? = null,
     ): Long {
         val asked = CategoryChoice(category, customCategoryId)
         require(amountMinor > 0) { "amountMinor must be more than 0" }
@@ -400,7 +433,9 @@ class ExpenseRepository(
                     status = ExpenseStatus.ADDED,
                     paidWith = paidWith,
                     note = note?.takeIf { it.isNotBlank() },
-                    scope = scope,
+                    scope = if (currency == Expense.INR) scope else ExpenseScope.ME,
+                    currency = currency,
+                    photoFile = photoFile,
                 ),
             )
             changed(listOf(id))
@@ -449,9 +484,9 @@ class ExpenseRepository(
      * @return the status it had before, for "Not lent"; null when it cannot be lent (gone, split, a card bill
      * payment, money in, already lent, another currency), and then nothing is written.
      */
-    suspend fun markLent(id: Long): ExpenseStatus? = transactions.run {
+    suspend fun markLent(id: Long, added: Set<String> = setOf(Expense.INR)): ExpenseStatus? = transactions.run {
         val row = expenses.get(id)
-        if (row == null || !LendMath.canLend(row)) {
+        if (row == null || !LendMath.canLend(row, added)) {
             null
         } else {
             expenses.setStatus(id, ExpenseStatus.LENT)
@@ -467,7 +502,7 @@ class ExpenseRepository(
      * @return true when it was put back.
      */
     suspend fun unmarkLent(id: Long, prior: ExpenseStatus): Boolean = transactions.run {
-        val back = if (prior == ExpenseStatus.LENT) ExpenseStatus.DETECTED else prior
+        val back = if (prior in SET_ASIDE) ExpenseStatus.DETECTED else prior
         if (expenses.get(id)?.status != ExpenseStatus.LENT) {
             false
         } else {
@@ -478,16 +513,95 @@ class ExpenseRepository(
     }
 
     /**
-     * The payments of [month] marked as lent, newest first, with their accounts: Month view's day lists and its
-     * "Lent" line (A 18). Never counted in any total.
+     * "Paying back" (1.0.0, spec-E.md b8 step 5), inside the caller's transaction or its own: when
+     * [LendMath.whyNotPayBack] allows it (the caller has checked that a borrowed loan is open), payment [id] becomes
+     * GAVE_BACK and nothing else of it changes (category, scope, note, payee and SMS text stay). A Family payment shared
+     * in the family month leaves it.
+     *
+     * @param added the currencies the person added (part G; rupees until then).
+     * @return the status it had before, for "Not a repayment"; null when it cannot pay back (gone, split, a card bill
+     * payment, money in, lent, moved, already paying back, not in [added]), and then nothing is written.
      */
-    fun observeLentMonth(month: YearMonth): Flow<List<ExpenseWithAccount>> {
-        val (from, to) = bounds(month)
-        return expenses.observeLent(from, to)
+    suspend fun markGaveBack(id: Long, added: Set<String> = setOf(Expense.INR)): ExpenseStatus? = transactions.run {
+        val row = expenses.get(id)
+        if (row == null || LendMath.whyNotPayBack(row, openBorrowedInCurrency = true, added = added) != null) {
+            null
+        } else {
+            expenses.setStatus(id, ExpenseStatus.GAVE_BACK)
+            changed(listOf(id))
+            row.status
+        }
     }
 
-    /** The newest [limit] payments marked as lent, with their accounts: Home's Latest and Activity (A 16, A 17). */
-    fun observeLatestLent(limit: Int): Flow<List<ExpenseWithAccount>> = expenses.observeLatestLent(limit)
+    /**
+     * "Not a repayment" on a paying-back payment (1.0.0, spec-E.md b9): payment [id] goes back to [prior] (DETECTED,
+     * ADDED or IGNORED), only while it is still GAVE_BACK. An added Family payment is shared in the family month again.
+     *
+     * @return true when it was put back.
+     */
+    suspend fun unmarkGaveBack(id: Long, prior: ExpenseStatus): Boolean = transactions.run {
+        val back = if (prior in SET_ASIDE) ExpenseStatus.DETECTED else prior
+        if (expenses.get(id)?.status != ExpenseStatus.GAVE_BACK) {
+            false
+        } else {
+            expenses.setStatus(id, back)
+            changed(listOf(id))
+            true
+        }
+    }
+
+    /**
+     * "Moved to US dollars" (1.0.0, spec-G.md b9): when [canMove] allows it, rupee payment [id] becomes MOVED to
+     * currency [to], keeping the status it had; nothing else of it changes. Never counted anywhere. A Family payment
+     * shared in the family month leaves it.
+     *
+     * @return the status it had before; null when it cannot be moved (or [to] is rupees), and then nothing is written.
+     */
+    suspend fun markMoved(id: Long, to: String): ExpenseStatus? = transactions.run {
+        val row = expenses.get(id)
+        if (row == null || !canMove(row) || to == Expense.INR || to.isBlank()) {
+            null
+        } else {
+            expenses.setMoved(id, to, row.status)
+            changed(listOf(id))
+            row.status
+        }
+    }
+
+    /**
+     * "Not moved" (1.0.0, spec-G.md b9): payment [id] goes back to the status it had before it was moved (DETECTED when
+     * none is kept) and forgets the currency, only while it is MOVED. An added Family payment is shared again.
+     *
+     * @return true when it was put back.
+     */
+    suspend fun unmarkMoved(id: Long): Boolean = transactions.run {
+        val row = expenses.get(id)
+        if (row?.status != ExpenseStatus.MOVED) {
+            false
+        } else {
+            val back = row.statusBeforeMove?.takeIf { it !in SET_ASIDE } ?: ExpenseStatus.DETECTED
+            val put = expenses.clearMoved(id, back) > 0
+            if (put) changed(listOf(id))
+            put
+        }
+    }
+
+    /**
+     * The payments of [month] set aside (lent, paying back or moved; plan-1.0.md 1.4), listed in [currency] (null:
+     * every currency), newest first, with their accounts: Month view's day lists and its "Not counted in spending"
+     * lines (A 18). Never counted in any total.
+     */
+    fun observeSetAsideMonth(month: YearMonth, currency: OpenCurrency? = null): Flow<List<ExpenseWithAccount>> {
+        val (from, to) = bounds(month)
+        return listed(currency) { every, open, added -> expenses.observeSetAside(from, to, every, open, added) }
+    }
+
+    /**
+     * The newest [limit] payments set aside (lent, paying back or moved), listed in [currency] (null: every currency),
+     * with their accounts: Home's Latest and Activity (A 16, A 17).
+     */
+    fun observeLatestSetAside(limit: Int, currency: OpenCurrency? = null): Flow<List<ExpenseWithAccount>> =
+        listed(currency) { every, open, added -> expenses.observeLatestSetAside(limit, every, open, added) }
 
     /**
      * The built-in category for a payment to [counterparty] (UPI address [vpa]): the person's "always this category"
@@ -568,14 +682,20 @@ class ExpenseRepository(
         if (ids.isNotEmpty()) personalChanges().onChanged(ids)
     }
 
-    private fun spentShare(expense: Expense): Long =
-        if (expense.status == ExpenseStatus.ADDED && expense.direction == Direction.DEBIT && expense.currency == Expense.INR &&
+    private fun spentShare(expense: Expense, currency: String): Long =
+        if (expense.status == ExpenseStatus.ADDED && expense.direction == Direction.DEBIT && expense.currency == currency &&
             expense.category.countsAsSpending
         ) {
             expense.myShareMinor
         } else {
             0
         }
+
+    /** Reads a per-currency list with [currency]'s filter, or every currency for null ([OpenCurrency]). */
+    private fun <T> listed(currency: OpenCurrency?, read: (every: Boolean, open: String, added: List<String>) -> T): T {
+        val open = currency ?: OpenCurrency.Rupees
+        return read(currency == null, open.code, open.added.sorted())
+    }
 
     private fun bounds(month: YearMonth): Pair<Instant, Instant> = bounds(month.atDay(1), month.atEndOfMonth())
 
@@ -585,8 +705,23 @@ class ExpenseRepository(
         return from.atStartOfDay(zone).toInstant() to to.plusDays(1).atStartOfDay(zone).toInstant()
     }
 
-    private companion object {
+    /** Constants and the rules of moving a payment to another currency. */
+    companion object {
         /** SQLite allows 999 bound values per statement; ids are passed in chunks below that. */
-        const val MAX_IDS_PER_QUERY = 900
+        private const val MAX_IDS_PER_QUERY = 900
+
+        /** The statuses of payments set aside: listed, never counted (plan-1.0.md 1.4). */
+        val SET_ASIDE: Set<ExpenseStatus> = setOf(ExpenseStatus.LENT, ExpenseStatus.GAVE_BACK, ExpenseStatus.MOVED)
+
+        /**
+         * Whether [expense] can be marked "Moved to …" (1.0.0, spec-G.md b9): a rupee debit of the person's own (read or
+         * typed), waiting, added or ignored, not split and not a Card bill payment. The screen offers it only while two
+         * or more currencies are added.
+         */
+        fun canMove(expense: Expense): Boolean =
+            expense.direction == Direction.DEBIT && expense.source != ExpenseSource.GROUP &&
+                expense.currency == Expense.INR && expense.groupExpenseId == null &&
+                expense.category != Category.CARD_BILL &&
+                expense.status in setOf(ExpenseStatus.DETECTED, ExpenseStatus.ADDED, ExpenseStatus.IGNORED)
     }
 }

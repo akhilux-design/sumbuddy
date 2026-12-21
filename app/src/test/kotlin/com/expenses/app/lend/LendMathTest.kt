@@ -1,6 +1,7 @@
 package com.expenses.app.lend
 
 import com.expenses.app.data.category.Category
+import com.expenses.app.data.model.AccountType
 import com.expenses.app.data.model.Expense
 import com.expenses.app.data.model.ExpenseSource
 import com.expenses.app.data.model.ExpenseStatus
@@ -196,5 +197,124 @@ class LendMathTest {
         assertNull(LendMath.cleanName("x".repeat(41)))
         assertEquals("x".repeat(40), LendMath.cleanName("x".repeat(40)))
         assertNull(LendMath.cleanNote("  "))
+    }
+
+    // ---- 1.0.0: borrowing (build/keep/v1.0.0/spec-E.md b2 to b7) and the set-aside statuses (plan-1.0.md 1.4) ----
+
+    @Test fun aPaymentPayingBackOrMovedCannotBeLentAndAnAddedCurrencyCan() {
+        assertEquals(CannotLend.PAYING_BACK, LendMath.whyNotLend(payment(status = ExpenseStatus.GAVE_BACK)))
+        assertEquals(CannotLend.MOVED, LendMath.whyNotLend(payment(status = ExpenseStatus.MOVED)))
+        // Part G (R7): a currency the person added can be lent; one not added cannot.
+        assertNull(LendMath.whyNotLend(payment(currency = "USD"), added = setOf(Expense.INR, "USD")))
+        assertEquals(CannotLend.NOT_RUPEES, LendMath.whyNotLend(payment(currency = "AED"), added = setOf(Expense.INR, "USD")))
+    }
+
+    @Test fun whichMoneyInCanBeMarkedAsBorrowed() {
+        val moneyIn = payment(status = ExpenseStatus.ADDED, direction = Direction.CREDIT).copy(paidWith = PaidWith.UPI)
+        fun why(credit: Expense?, type: AccountType? = null, repayment: Boolean = false, borrowed: Boolean = false) =
+            LendMath.whyNotBorrow(credit, type, repayment, borrowed)
+        assertNull(why(moneyIn))
+        assertEquals(BorrowRefusal.GONE, why(null))
+        assertEquals(BorrowRefusal.NOT_MONEY_IN, why(payment(status = ExpenseStatus.ADDED)))
+        assertEquals(BorrowRefusal.NOT_MONEY_IN, why(moneyIn.copy(source = ExpenseSource.GROUP)))
+        assertEquals(BorrowRefusal.NOT_MONEY_IN, why(moneyIn.copy(amountMinor = 0)))
+        assertEquals(BorrowRefusal.DELETED, why(moneyIn.copy(status = ExpenseStatus.IGNORED)))
+        assertEquals(BorrowRefusal.REFUND, why(moneyIn, type = AccountType.CREDIT_CARD))
+        assertEquals(BorrowRefusal.REFUND, why(moneyIn, type = AccountType.WALLET))
+        assertEquals(BorrowRefusal.REFUND, why(moneyIn.copy(paidWith = PaidWith.CARD)))
+        assertEquals(BorrowRefusal.REFUND, why(moneyIn.copy(paidWith = PaidWith.WALLET)))
+        assertEquals(BorrowRefusal.CURRENCY, why(moneyIn.copy(currency = "USD")))
+        assertNull(LendMath.whyNotBorrow(moneyIn.copy(currency = "USD"), null, false, false, added = setOf(Expense.INR, "USD")))
+        assertEquals(BorrowRefusal.REPAYMENT, why(moneyIn, repayment = true))
+        assertEquals(BorrowRefusal.ALREADY, why(moneyIn, borrowed = true))
+    }
+
+    @Test fun whichPaymentsCanPayBack() {
+        fun why(debit: Expense?, open: Boolean = true) = LendMath.whyNotPayBack(debit, open)
+        assertNull(why(payment(status = ExpenseStatus.DETECTED)))
+        assertNull(why(payment(status = ExpenseStatus.ADDED)))
+        assertNull(why(payment(status = ExpenseStatus.IGNORED)))
+        assertEquals(PayBackRefusal.GONE, why(null))
+        assertEquals(PayBackRefusal.NOT_A_PAYMENT, why(payment(direction = Direction.CREDIT)))
+        assertEquals(PayBackRefusal.NOT_A_PAYMENT, why(payment(source = ExpenseSource.GROUP)))
+        assertEquals(PayBackRefusal.SPLIT, why(payment(groupExpenseId = "g1")))
+        assertEquals(PayBackRefusal.CARD_BILL, why(payment(category = Category.CARD_BILL)))
+        assertEquals(PayBackRefusal.LENT, why(payment(status = ExpenseStatus.LENT)))
+        assertEquals(PayBackRefusal.ALREADY, why(payment(status = ExpenseStatus.GAVE_BACK)))
+        assertEquals(PayBackRefusal.MOVED, why(payment(status = ExpenseStatus.MOVED)))
+        assertEquals(PayBackRefusal.CURRENCY, why(payment(currency = "USD")))
+        assertEquals(PayBackRefusal.NOTHING_OPEN, why(payment(), open = false))
+    }
+
+    @Test fun theNameOnMoneyInIsCleanedAndNeverAFirmBankShopOrNumber() {
+        assertEquals("Ankit Jain", LendMath.nameFromMoneyIn("MR. ANKIT JAIN", null))
+        assertEquals("Sneha Rao", LendMath.nameFromMoneyIn("  SNEHA RAO ", null))
+        assertEquals("Lakshmi Devi", LendMath.nameFromMoneyIn("SMT SHRI LAKSHMI DEVI", null))
+        assertEquals("Rahul", LendMath.nameFromMoneyIn("Mr Mr Rahul", null))
+        assertNull(LendMath.nameFromMoneyIn("M/s Kumar And Sons", null))
+        assertNull(LendMath.nameFromMoneyIn("M/S. ANKIT", null))
+        assertNull(LendMath.nameFromMoneyIn("rahul@okicici", null))
+        assertNull(LendMath.nameFromMoneyIn("9876543210", null))
+        assertNull(LendMath.nameFromMoneyIn("A", null))
+        assertNull(LendMath.nameFromMoneyIn("x".repeat(41), null))
+        assertNull(LendMath.nameFromMoneyIn("HDFC BANK", null))
+        assertNull(LendMath.nameFromMoneyIn("CASHFREE PAYMENTS", null))
+        assertNull(LendMath.nameFromMoneyIn("ORBIT LOGISTICS", null))
+        assertNull(LendMath.nameFromMoneyIn("ACME TECHNOLOGIES", null))
+        assertNull(LendMath.nameFromMoneyIn("Sharma General Store", null))
+        assertNull(LendMath.nameFromMoneyIn("SWIGGY", null))
+        assertNull(LendMath.nameFromMoneyIn(null, "sneha@okaxis"))
+        assertNull(LendMath.nameFromMoneyIn("   ", null))
+    }
+
+    @Test fun moneyInMatchesSomeoneKnownByUpiIdNameOrAFirstNameNotContradicted() {
+        val menon = Candidate(PersonChoice.Existing(1), "Rahul Menon", setOf("rahul.menon@okhdfc"))
+        val sharma = Candidate(PersonChoice.Existing(2), "Rahul Sharma")
+        val sneha = Candidate(PersonChoice.Known("u-sneha", "Sneha Rao"), "Sneha Rao")
+        val all = listOf(menon, sharma, sneha)
+        assertEquals(listOf(menon), LendMath.borrowMatches(credit(100_000, "RAHUL MENON"), all))
+        // One word: both Rahuls, nobody contradicts it.
+        assertEquals(listOf(menon, sharma), LendMath.borrowMatches(credit(100_000, "RAHUL"), all))
+        // The UPI ID alone: Menon by his UPI ID; Sharma is contradicted by its words.
+        assertEquals(listOf(menon), LendMath.borrowMatches(credit(100_000, vpa = "rahul.menon@okhdfc"), all))
+        assertEquals(listOf(sneha), LendMath.borrowMatches(credit(100_000, "MS. SNEHA RAO"), all))
+        assertEquals(listOf(sneha), LendMath.borrowMatches(credit(100_000, vpa = "sneha@okaxis"), all))
+        assertTrue(LendMath.borrowMatches(credit(100_000, "PRIYA NAIR"), all).isEmpty())
+        assertTrue(LendMath.borrowMatches(credit(100_000), all).isEmpty())
+    }
+
+    @Test fun aPaymentOutIsSuggestedAsPayingBackByNameOrAmountNeverToAShop() {
+        val sneha = LendPerson(id = 5, name = "Sneha Rao", personKey = "u-sneha", createdAt = now)
+        val arjun = LendPerson(id = 6, name = "Arjun", personKey = "name:arjun", createdAt = now)
+        val fromSneha = loan(20, sneha, 300_000, 2).copy(direction = LoanDirection.BORROWED)
+        val fromArjun = loan(21, arjun, 150_000, 4).copy(direction = LoanDirection.BORROWED)
+        val borrowed = listOf(
+            open(fromSneha, sneha, payee = "SNEHA RAO", vpa = "sneha.rao@okaxis"),
+            open(fromArjun, arjun),
+        )
+        fun debit(amount: Long, name: String? = null, vpa: String? = null, paidWith: PaidWith = PaidWith.UPI) =
+            LendMath.suggestPayBack(DebitFacts(amount, name, vpa, paidWith), borrowed)
+        assertEquals(PayBackSuggestion.One(5, 20, MatchReason.SAME_NAME), debit(100_000, "Sneha Rao"))
+        assertEquals(PayBackSuggestion.One(5, 20, MatchReason.SAME_NAME), debit(100_000, vpa = "sneha.rao@okaxis"))
+        assertEquals(PayBackSuggestion.One(6, 21, MatchReason.SAME_AMOUNT), debit(150_000, "RAMESH K"))
+        // Everything still to give back to a lender is an amount match too.
+        assertEquals(PayBackSuggestion.One(5, 20, MatchReason.SAME_AMOUNT), debit(300_000, "RAMESH K"))
+        // Never by amount to a shop or company, by its name or its UPI ID, nor by card.
+        assertEquals(PayBackSuggestion.None, debit(150_000, "CASHFREE PAYMENTS"))
+        assertEquals(PayBackSuggestion.None, debit(150_000, "SWIGGY"))
+        assertEquals(PayBackSuggestion.None, debit(150_000, vpa = "paytmqr281005050101@paytm"))
+        assertEquals(PayBackSuggestion.None, debit(150_000, "RAMESH K", paidWith = PaidWith.CARD))
+        assertEquals(PayBackSuggestion.None, debit(99_000, "RAMESH K"))
+        val twice = borrowed + open(loan(22, priya, 150_000, 5).copy(direction = LoanDirection.BORROWED), priya)
+        assertEquals(PayBackSuggestion.Several(listOf(2, 6)), LendMath.suggestPayBack(DebitFacts(150_000, null, null, PaidWith.UPI), twice))
+        assertEquals(PayBackSuggestion.None, LendMath.suggestPayBack(DebitFacts(150_000, "Sneha Rao", null, PaidWith.UPI), emptyList()))
+    }
+
+    @Test fun theOverallLineShowsOnlyWhileSomethingIsOutBothWays() {
+        assertNull(LendMath.overall(350_000, 0))
+        assertNull(LendMath.overall(0, 50_000))
+        assertEquals(Overall.TheyOwe(350_000), LendMath.overall(700_000, 350_000))
+        assertEquals(Overall.ToGiveBack(50_000), LendMath.overall(300_000, 350_000))
+        assertEquals(Overall.Even, LendMath.overall(100_000, 100_000))
     }
 }

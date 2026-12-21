@@ -2,10 +2,12 @@ package com.expenses.app.data.repository
 
 import com.expenses.app.data.model.AccountType
 import com.expenses.app.data.model.CardBill
+import com.expenses.app.data.model.ReadNotification
 import com.expenses.app.data.model.ReadOutcome
 import com.expenses.app.data.model.ReadSms
 import com.expenses.app.data.model.ReviewItem
 import com.expenses.app.data.model.SmsKey
+import java.time.Instant
 import java.time.LocalDate
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -200,5 +202,40 @@ class RecordRepositoriesTest {
 
     private companion object {
         const val SENDER = "VM-HDFCBK"
+    }
+
+    // ---- 1.0.0 (build/keep/v1.0.0/plan-1.0.md 3.3 S1): the account lookup and the payment notifications read ----
+
+    @Test fun findReadsAnAccountAndNeverCreatesOne() = runTest {
+        assertNull(test.accounts.find("HDFC Bank", AccountType.BANK_ACCOUNT, "4521"))
+        assertTrue(test.accounts.observeAll().first().isEmpty())
+        val made = test.accounts.findOrCreate("HDFC Bank", AccountType.BANK_ACCOUNT, "4521").account
+        assertEquals(made.id, test.accounts.find("HDFC Bank", AccountType.BANK_ACCOUNT, "4521")?.id)
+        assertNull(test.accounts.find("HDFC Bank", AccountType.BANK_ACCOUNT, "9999"))
+        assertEquals(1, test.accounts.observeAll().first().size)
+    }
+
+    @Test fun aNotificationIsReadOnceAndTheSameAlertAgainIsFound() = runTest {
+        val posted = TestClock.instant()
+        fun row(post: String, slot: String = "slot-1", facts: String? = "facts-1", at: Instant = posted, outcome: ReadOutcome = ReadOutcome.PAYMENT) =
+            ReadNotification("com.phonepe.app", post, slot, facts, at, posted, outcome)
+        val repo = test.readNotifications
+        assertFalse(repo.wasRead("com.phonepe.app", "post-1"))
+        repo.record(row("post-1"))
+        assertTrue(repo.wasRead("com.phonepe.app", "post-1"))
+        assertFalse(repo.wasRead("in.gpay", "post-1"))
+        assertTrue(runCatching { repo.record(row("post-1")) }.isFailure)
+
+        // The same alert again: same app, slot and facts, posted since.
+        assertEquals("post-1", repo.repostOf("com.phonepe.app", "slot-1", "facts-1", posted.minusSeconds(60))?.postKey)
+        assertNull(repo.repostOf("com.phonepe.app", "slot-1", "facts-2", posted.minusSeconds(60)))
+        assertNull(repo.repostOf("com.phonepe.app", "slot-1", "facts-1", posted.plusSeconds(1)))
+        repo.record(row("post-2", slot = "slot-2", facts = null, outcome = ReadOutcome.UNREADABLE))
+        assertEquals("post-2", repo.repostOf("com.phonepe.app", "slot-2", null, posted)?.postKey)
+        repo.record(row("post-3", slot = "slot-3", outcome = ReadOutcome.DUPLICATE))
+        assertEquals(
+            mapOf(ReadOutcome.PAYMENT to 1, ReadOutcome.UNREADABLE to 1, ReadOutcome.DUPLICATE to 1),
+            repo.observeCounts().first(),
+        )
     }
 }

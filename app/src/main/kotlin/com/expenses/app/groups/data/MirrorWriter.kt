@@ -5,6 +5,7 @@ import com.expenses.app.data.model.Expense
 import com.expenses.app.data.model.ExpenseSource
 import com.expenses.app.data.model.ExpenseStatus
 import com.expenses.app.data.model.PaidWith
+import com.expenses.app.data.repository.ExpenseRepository
 import com.expenses.parser.Direction
 import java.time.LocalDate
 import java.time.ZoneId
@@ -78,7 +79,8 @@ class MirrorWriter(
      */
     suspend fun restore(snapshot: PersonalSnapshot) {
         val row = expenses.get(snapshot.expenseId) ?: return
-        if (row.status == ExpenseStatus.LENT) return
+        // Set aside since the snapshot (lent; 1.0.0: paying back, moved): left as it is (plan-1.0.md 1.4).
+        if (row.status in ExpenseRepository.SET_ASIDE) return
         if (snapshot.deleteRow) {
             expenses.delete(row.id)
             return

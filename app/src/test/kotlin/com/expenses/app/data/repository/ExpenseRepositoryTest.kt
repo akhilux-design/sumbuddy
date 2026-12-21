@@ -7,6 +7,8 @@ import com.expenses.app.data.model.Expense
 import com.expenses.app.data.model.ExpenseScope
 import com.expenses.app.data.model.ExpenseSource
 import com.expenses.app.data.model.ExpenseStatus
+import com.expenses.app.data.model.ExpenseWithAccount
+import com.expenses.app.data.model.OpenCurrency
 import com.expenses.app.data.model.PaidWith
 import com.expenses.parser.Direction
 import java.time.Instant
@@ -296,4 +298,79 @@ class ExpenseRepositoryTest {
         assertEquals(ExpenseScope.FAMILY, repo.get(third)!!.scope)
     }
 
+
+    // ---- 1.0.0: currencies (build/keep/v1.0.0/spec-G.md b1) and typed payments with a currency and a photo ----
+
+    @Test fun eachListAndTotalReadsTheOpenCurrencyAndNullReadsEvery() = runTest {
+        val rupees = repo.insert(sms(10_000, status = ExpenseStatus.ADDED, smsId = 1))
+        val dollars = repo.insert(sms(2_000, at = nov(11), status = ExpenseStatus.ADDED, currency = "USD", smsId = 2))
+        val dirhams = repo.insert(sms(3_000, at = nov(12), status = ExpenseStatus.ADDED, currency = "AED", smsId = 3))
+        val waitingDollars = repo.insert(sms(500, at = nov(13), currency = "USD", smsId = 4))
+        val waitingRupees = repo.insert(sms(700, at = nov(14), smsId = 5))
+        val ignoredDollars = repo.insert(sms(900, at = nov(9), status = ExpenseStatus.IGNORED, currency = "USD", smsId = 6))
+        val lentDollars = repo.insert(sms(1_100, at = nov(8), status = ExpenseStatus.LENT, currency = "USD", smsId = 7))
+        val usdAdded = OpenCurrency.of("INR", setOf("USD"))
+        val usdOpen = OpenCurrency.of("USD", setOf("USD"))
+        fun List<ExpenseWithAccount>.ids() = map { it.expense.id }.toSet()
+
+        // Rupees open, dollars added: rupees and the dirhams not added are listed; only rupees count.
+        assertEquals(setOf(rupees, dirhams), repo.observeMonth(november, usdAdded).first().ids())
+        assertEquals(10_000L, repo.observeMonthTotal(november, usdAdded).first())
+        assertEquals(setOf(waitingRupees), repo.observeWaiting(usdAdded).first().ids())
+        assertEquals(setOf(waitingRupees), repo.observeDetected(usdAdded).first().ids())
+        assertTrue(repo.observeIgnored(10, usdAdded).first().isEmpty())
+        assertTrue(repo.observeLatestSetAside(10, usdAdded).first().isEmpty())
+        assertEquals(listOf(10_000L), repo.observeCategoryTotals(november, usdAdded).first().map { it.totalMinor })
+        // Dollars open: only dollars, listed and counted.
+        assertEquals(setOf(dollars), repo.observeMonth(november, usdOpen).first().ids())
+        assertEquals(setOf(dollars), repo.observeLatest(10, usdOpen).first().ids())
+        assertEquals(2_000L, repo.observeMonthTotal(november, usdOpen).first())
+        assertEquals(listOf(2_000L), repo.observeByDay(november, usdOpen).first().map { it.spentMinor })
+        assertEquals(setOf(waitingDollars), repo.observeWaiting(usdOpen).first().ids())
+        assertEquals(setOf(ignoredDollars), repo.observeIgnored(10, usdOpen).first().ids())
+        assertEquals(setOf(lentDollars), repo.observeSetAsideMonth(november, usdOpen).first().ids())
+        assertEquals(LocalDate.of(2026, 11, 11), repo.observeFirstAddedDay(usdOpen).first())
+        // Adding dirhams moves them out of rupees; removing them moves them back.
+        val aedAdded = OpenCurrency.of("INR", setOf("USD", "AED"))
+        assertEquals(setOf(rupees), repo.observeMonth(november, aedAdded).first().ids())
+        assertEquals(setOf(dirhams), repo.observeMonth(november, OpenCurrency.of("AED", setOf("USD", "AED"))).first().ids())
+        // Rupees only (every phone until part G) lists every currency, as before 1.0.0; totals count rupees.
+        assertEquals(setOf(rupees, dollars, dirhams), repo.observeMonth(november, OpenCurrency.Rupees).first().ids())
+        assertEquals(10_000L, repo.observeMonthTotal(november).first())
+        // No currency: every row, whatever is open (the background readers, spec-G.md R1).
+        assertEquals(setOf(rupees, dollars, dirhams), repo.observeMonth(november).first().ids())
+        assertEquals(setOf(waitingRupees, waitingDollars), repo.observeDetected().first().ids())
+        assertEquals(setOf(waitingRupees, waitingDollars), repo.observeWaiting().first().ids())
+    }
+
+    @Test fun aTypedPaymentKeepsItsCurrencyAndPhotoAndOutsideRupeesIsJustMe() = runTest {
+        val rupees = repo.addManual(45_000, "Lunch", Category.FOOD, nov(10), scope = ExpenseScope.FAMILY, photoFile = "bill-1.jpg")
+        val dollars = repo.addManual(1_250, "Coffee", Category.FOOD, nov(10), scope = ExpenseScope.FAMILY, currency = "USD")
+        assertEquals(Expense.INR, repo.get(rupees)!!.currency)
+        assertEquals(ExpenseScope.FAMILY, repo.get(rupees)!!.scope)
+        assertEquals("bill-1.jpg", repo.get(rupees)!!.photoFile)
+        assertEquals("USD", repo.get(dollars)!!.currency)
+        assertEquals(ExpenseScope.ME, repo.get(dollars)!!.scope)
+        assertNull(repo.get(dollars)!!.photoFile)
+        assertEquals(1_250L, repo.observeMonthTotal(november, OpenCurrency.of("USD", setOf("USD"))).first())
+        assertEquals(45_000L, repo.observeMonthTotal(november).first())
+    }
+
+    @Test fun movedAndPayingBackMarksAreTakenBackOnlyWhileTheyStand() = runTest {
+        val id = repo.insert(sms(10_000, status = ExpenseStatus.ADDED, smsId = 1))
+        assertEquals(ExpenseStatus.ADDED, repo.markGaveBack(id))
+        assertEquals(ExpenseStatus.GAVE_BACK, repo.get(id)!!.status)
+        assertNull(repo.markGaveBack(id))
+        assertNull(repo.markMoved(id, "USD"))
+        assertTrue(repo.unmarkGaveBack(id, ExpenseStatus.ADDED))
+        assertEquals(ExpenseStatus.ADDED, repo.get(id)!!.status)
+        assertTrue(!repo.unmarkGaveBack(id, ExpenseStatus.ADDED))
+        // A set-aside status kept as "before" puts the payment back to waiting.
+        repo.markGaveBack(id)
+        repo.unmarkGaveBack(id, ExpenseStatus.LENT)
+        assertEquals(ExpenseStatus.DETECTED, repo.get(id)!!.status)
+        assertEquals(ExpenseStatus.DETECTED, repo.markMoved(id, "USD"))
+        assertNull(repo.markGaveBack(id))
+        assertNull(repo.markLent(id))
+    }
 }

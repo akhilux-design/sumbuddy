@@ -3,7 +3,9 @@ package com.expenses.app.ui.screens.lend
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.expenses.app.data.model.OpenCurrency
 import com.expenses.app.lend.LendRepository
+import com.expenses.app.lend.LoanDirection
 import com.expenses.app.lend.PickerPerson
 import com.expenses.app.ui.components.AvatarColors
 import com.expenses.app.ui.state.keepForm
@@ -14,6 +16,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -33,6 +36,8 @@ import kotlinx.coroutines.launch
  * @param loans where the loan is written and the people are read.
  * @param clock for today.
  * @param groupColors the avatar colours of the person's groups.
+ * @param openCurrency 1.0.0: the open currency (`SettingsRepository.openCurrency`; rupees until part G): the loan is in
+ * it.
  */
 class AddLoanViewModel(
     personId: Long?,
@@ -40,6 +45,7 @@ class AddLoanViewModel(
     private val clock: Clock,
     savedState: SavedStateHandle = SavedStateHandle(),
     groupColors: Flow<AvatarColors> = flowOf(AvatarColors.None),
+    private val openCurrency: Flow<OpenCurrency> = flowOf(OpenCurrency.Rupees),
 ) : ViewModel() {
     private val input = MutableStateFlow(
         LoanFormInput.restore(savedState, today())
@@ -95,7 +101,9 @@ class AddLoanViewModel(
         val amount = (read as LoanForms.Result.Amount).minor
         input.update { it.copy(saving = true, amountError = null, showPersonError = false) }
         viewModelScope.launch {
-            val loanId = loans.addLoan(who, amount, minOf(now.date, today()), now.note)
+            // A loan typed by hand is in the open currency (1.0.0, spec-G.md b10).
+            val currency = openCurrency.first().code
+            val loanId = loans.addLoan(who, amount, minOf(now.date, today()), now.note, LoanDirection.LENT, currency)
             if (loanId != null) {
                 added.value = loanId
             } else {

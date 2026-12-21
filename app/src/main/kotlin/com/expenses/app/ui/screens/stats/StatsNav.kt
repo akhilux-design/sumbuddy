@@ -27,8 +27,10 @@ import com.expenses.app.ui.nav.rememberNavigateOnce
 import com.expenses.app.ui.screens.onboarding.CollectEffects
 import com.expenses.app.ui.time.minuteTicks
 import java.time.LocalDate
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 
@@ -38,10 +40,11 @@ fun NavGraphBuilder.statsDestinations(navController: NavController) {
     composable<StatisticsCategory> { entry -> StatsCategoryRoute(navController, entry) }
 }
 
-/** Where Statistics reads from in the running app. */
+/** Where Statistics reads from in the running app: Me's rows and figures in the open currency (1.0.0). */
+@OptIn(ExperimentalCoroutinesApi::class)
 internal fun AppContainer.statsSources(): StatsSources = StatsSources(
-    personal = expenses::observeAddedBetween,
-    firstPersonalDay = expenses.observeFirstAddedDay(),
+    personal = { from, to -> settings.openCurrency.flatMapLatest { expenses.observeAddedBetween(from, to, it) } },
+    firstPersonalDay = settings.openCurrency.flatMapLatest { expenses.observeFirstAddedDay(it) },
     accounts = accounts.observeAll(),
     splitLabels = groups.observeSplitLabels(),
     groups = groups.observeStatsGroups(),
@@ -51,6 +54,7 @@ internal fun AppContainer.statsSources(): StatsSources = StatsSources(
     group = groups::observeGroup,
     trackingStart = settings.settings.map { it.trackingStartAt }.distinctUntilChanged(),
     findGroupExpenseRow = { expenses.findByGroupExpense(it)?.id },
+    openCurrency = settings.openCurrency,
 )
 
 /** The current day in India, again at each midnight. */

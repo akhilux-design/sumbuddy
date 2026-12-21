@@ -80,6 +80,7 @@ private fun ActivityRoute(
             categoryName = { resources.getString(it.label) },
             compute = app.dispatchers.default,
             lendLabels = app.loans.observePaymentLabels(),
+            openCurrency = app.settings.openCurrency,
         )
     }
     val state by viewModel.state.collectAsStateWithLifecycle()

@@ -44,11 +44,84 @@ enum class CannotLend {
     /** It is already marked as lent. */
     ALREADY_LENT,
 
-    /** Only rupee payments can be lent. */
+    /** Only rupee payments can be lent (part G: rupees or a currency the person added). */
     NOT_RUPEES,
 
     /** Money in, or a friend's expense mirrored here: not the person's payment. */
     NOT_A_PAYMENT,
+
+    /** It is marked as paying back money the person borrowed (1.0.0, GAVE_BACK): take that back first. */
+    PAYING_BACK,
+
+    /** It is marked as moved to another currency (1.0.0, MOVED): take that back first. */
+    MOVED,
+}
+
+/**
+ * Why money in cannot be marked as borrowed ([LendMath.whyNotBorrow]; 1.0.0, build/keep/v1.0.0/spec-E.md b3). E 107 has
+ * a sentence for each but [NOT_MONEY_IN], which is never offered.
+ */
+enum class BorrowRefusal {
+    /** The row is not stored any more. */
+    GONE,
+
+    /** Not money in, a friend's expense mirrored here, or nothing: "Borrowed from a friend" is never offered. */
+    NOT_MONEY_IN,
+
+    /** "Delete expense" made it IGNORED: count it again first. */
+    DELETED,
+
+    /** Money into a credit card or wallet, or one paid by card or wallet: a refund. */
+    REFUND,
+
+    /** Not rupees (part G: not rupees or a currency the person added). */
+    CURRENCY,
+
+    /** It is marked as a friend paying a lent loan back: take that back first (Not a repayment). */
+    REPAYMENT,
+
+    /** It is already the money in of a borrowed loan. */
+    ALREADY,
+}
+
+/**
+ * Why a payment cannot be marked as paying back money borrowed ([LendMath.whyNotPayBack]; 1.0.0, spec-E.md b6). E 107
+ * has a sentence for each but [NOT_A_PAYMENT], which is never offered.
+ */
+enum class PayBackRefusal {
+    /** The payment is not stored any more. */
+    GONE,
+
+    /** Money in, a friend's expense mirrored here, or nothing: never offered. */
+    NOT_A_PAYMENT,
+
+    /** It is split (by hand or by an automatic split): delete the split first. */
+    SPLIT,
+
+    /** A card bill payment does not pay back a friend. */
+    CARD_BILL,
+
+    /** It is marked as lent: take that back first (Not lent). */
+    LENT,
+
+    /** It is already marked as paying back a loan. */
+    ALREADY,
+
+    /** It is marked as moved to another currency: take that back first (Not moved). */
+    MOVED,
+
+    /** Not rupees (part G: not rupees or a currency the person added). */
+    CURRENCY,
+
+    /** Nothing borrowed is still to give back in its currency. */
+    NOTHING_OPEN,
+
+    /**
+     * The borrowed loan chosen is gone, has nothing out any more, or is in another currency, while other borrowed money
+     * is still open (a by-hand change came between the tap and the save). Build S1's own value: spec-E.md b8 step 1 has
+     * no sentence for it.
+     */
+    LOAN_CLOSED,
 }
 
 /**
@@ -86,6 +159,93 @@ data class OpenLoan(
     val payee: String? = null,
     val payeeVpa: String? = null,
 )
+
+/**
+ * What [LendMath.suggestPayBack] reads of a payment out (1.0.0, spec-E.md b7): never its SMS text.
+ *
+ * @param amountMinor the payment, in minor units of its currency.
+ * @param counterparty the payee's name as the SMS printed it or the person typed it, or null.
+ * @param counterpartyVpa the payee's UPI ID, or null.
+ * @param paidWith how it was paid: amount alone counts only for UPI, bank transfer or an unknown way.
+ */
+data class DebitFacts(
+    val amountMinor: Long,
+    val counterparty: String?,
+    val counterpartyVpa: String?,
+    val paidWith: PaidWith,
+)
+
+/**
+ * Someone money in may be borrowed from ([LendMath.borrowMatches]; 1.0.0, spec-E.md b5): a person with a loan either
+ * way, or a friend from the person's groups.
+ *
+ * @param choice what to pass to [LendRepository.borrowPayment] when they are chosen.
+ * @param name their whole name.
+ * @param upiIds the UPI IDs of money in borrowed from them and of payments lent to them, as the SMS printed them.
+ */
+data class Candidate(val choice: PersonChoice, val name: String, val upiIds: Set<String> = emptySet())
+
+/** Who a payment out may be paying back ([LendMath.suggestPayBack]; 1.0.0, spec-E.md b7): results as [RepaidSuggestion]. */
+sealed interface PayBackSuggestion {
+    /** No lender with something open in its currency matches. */
+    data object None : PayBackSuggestion
+
+    /**
+     * Exactly one lender matches: "Paying Sneha back" starts chosen.
+     *
+     * @param personId the lender.
+     * @param loanId the loan suggested: the open one whose out equals the amount, else their oldest open loan.
+     * @param reason why.
+     */
+    data class One(val personId: Long, val loanId: Long, val reason: MatchReason) : PayBackSuggestion
+
+    /** More than one lender matches ([personIds], oldest person first): "Paying a friend back" starts chosen. */
+    data class Several(val personIds: List<Long>) : PayBackSuggestion
+}
+
+/**
+ * The person page's overall line for a friend both ways (1.0.0, spec-E.md b2 and decision 11), in one currency.
+ * Display only: no total, row, card or reminder is netted.
+ */
+sealed interface Overall {
+    /** "Overall, Rahul owes you ₹3,500": more is still to come back than to give back, by [amountMinor]. */
+    data class TheyOwe(val amountMinor: Long) : Overall
+
+    /** "Overall, ₹500 to give back to Rahul": more is still to give back, by [amountMinor]. */
+    data class ToGiveBack(val amountMinor: Long) : Overall
+
+    /** "Overall, you and Rahul are even". */
+    data object Even : Overall
+}
+
+/** The answer to "What about the rest?" when a payment gives back more than is owed (1.0.0, spec-E.md b8, E 118). */
+enum class ExtraAnswer {
+    /** "Lent to Sneha": the rest becomes a lent loan linked to the payment ([Loan.fromDebitId]). */
+    LEND_IT,
+
+    /** "Not a loan": the rest is in no total and no loan. */
+    LEAVE_OUT,
+}
+
+/** What [LendRepository.repayFromDebit] did (1.0.0, spec-E.md b8). */
+sealed interface PayBackResult {
+    /**
+     * Marked: the payment is GAVE_BACK and its parts are stored.
+     *
+     * @param parts where the money went: the chosen loan first, then the lender's other open loans, oldest first.
+     * @param extraLoanId the lent loan made from the rest ([ExtraAnswer.LEND_IT]), or null.
+     */
+    data class Done(val parts: List<AllocationPart>, val extraLoanId: Long?) : PayBackResult
+
+    /**
+     * The payment is more than everything still to give back to that lender, by [leftoverMinor]: nothing was written,
+     * and the screen asks what the rest was (E 118).
+     */
+    data class NeedsAnswer(val leftoverMinor: Long) : PayBackResult
+
+    /** Nothing was written, for [reason] (E 107). */
+    data class CannotMark(val reason: PayBackRefusal) : PayBackResult
+}
 
 /**
  * What [LendMath.suggest] reads of a credit: never its SMS text.
@@ -155,7 +315,8 @@ data class LoanView(
 }
 
 /**
- * One person on the Lent screen (C 54 to C 56).
+ * One person on the Lent screen (C 54 to C 56), or (1.0.0) on the Borrowed side, where the fields read the other way:
+ * borrowed in all, gave back, still to give back.
  *
  * @param person who.
  * @param shortName their name in rows and sentences ([com.expenses.app.ui.format.shortName] among everyone lent to).
@@ -181,7 +342,9 @@ data class LentPersonRow(
 }
 
 /**
- * The totals of the Lent screen (b2): lent in all = got back + still to come back, always.
+ * The totals of the Lent screen (b2): lent in all = got back + still to come back, always. The Borrowed side (1.0.0,
+ * spec-E.md b2) has the same shape: still to give back, borrowed in all and gave back, with borrowed in all = gave back +
+ * still to give back, and [openPeople] the lenders still to be paid back.
  *
  * @param stillOutMinor the sum of what is out on every loan.
  * @param lentInAllMinor the sum of every loan ever made, repaid ones too.
@@ -210,6 +373,42 @@ data class LentSummary(
         val Empty: LentSummary = LentSummary(0, 0, 0, 0, 0, 0, null)
     }
 }
+
+/**
+ * Both sides of lending in one currency (1.0.0, spec-E.md b2 and b12): what Home's LENT AND BORROWED card, You's row and
+ * the section read. A borrowed loan never changes the lent side, and the other way round.
+ *
+ * @param lent the Lent side: still to come back, lent in all, got back.
+ * @param borrowed the Borrowed side: still to give back, borrowed in all, gave back.
+ */
+data class LendSummary(val lent: LentSummary, val borrowed: LentSummary) {
+    /** True when nothing was ever lent or borrowed in this currency. */
+    val nothingEitherWay: Boolean get() = lent.nothingLent && borrowed.nothingLent
+
+    /** Constants. */
+    companion object {
+        /** Nothing either way. */
+        val Empty: LendSummary = LendSummary(LentSummary.Empty, LentSummary.Empty)
+    }
+}
+
+/**
+ * One person's page with both sides (1.0.0, spec-E.md E 133 to E 135), in one currency.
+ *
+ * @param person who.
+ * @param shortName their short name.
+ * @param lent their lent loans and totals, or null when none was lent to them in this currency.
+ * @param borrowed their borrowed loans and totals (lent = borrowed, back = gave back, out = still to give back), or null
+ * when nothing was borrowed from them in this currency.
+ * @param overall the overall line, only while something is out on both sides ([LendMath.overall]).
+ */
+data class PersonDetail(
+    val person: LendPerson,
+    val shortName: String,
+    val lent: LentPersonDetail?,
+    val borrowed: LentPersonDetail?,
+    val overall: Overall?,
+)
 
 /**
  * One person's page (C 60, C 61).
@@ -289,6 +488,30 @@ data class CreditRepayment(
     val allRepaid: Boolean get() = parts.all { it.view.status == LoanStatus.REPAID }
 }
 
+/**
+ * What a paying-back payment paid (1.0.0, spec-E.md E 119 to E 122): the lender, each borrowed loan it went to in the
+ * order the money was placed, what is still to give back to them now, and the lent loan made from the rest.
+ *
+ * @param person the lender.
+ * @param shortName their short name.
+ * @param parts the borrowed loans, in the order the money was placed; never empty.
+ * @param personOutMinor everything still to give back to them after it, in this currency.
+ * @param extraLoan the lent loan made from what the payment paid over ([Loan.fromDebitId]), or null.
+ */
+data class DebitRepayment(
+    val person: LendPerson,
+    val shortName: String,
+    val parts: List<CreditPart>,
+    val personOutMinor: Long,
+    val extraLoan: LoanView?,
+) {
+    /** What went to borrowed loans in all. */
+    val placedMinor: Long get() = parts.sumOf { it.amountMinor }
+
+    /** True when every loan this payment went to is repaid now. */
+    val allRepaid: Boolean get() = parts.all { it.view.status == LoanStatus.REPAID }
+}
+
 /** What a payment row in Activity, Home's Latest, Month view or Expense detail says about lending (A 14, A 16, B 42). */
 sealed interface LendLabel {
     /** The person's short name. */
@@ -325,15 +548,54 @@ sealed interface LendLabel {
         val loanIds: List<Long>,
         val amountMinor: Long,
     ) : LendLabel
+
+    /**
+     * Money in marked as borrowed (1.0.0, spec-E.md b11): "Borrowed from Rahul".
+     *
+     * @param loanId its borrowed loan.
+     * @param note the loan's note, or null; Activity's search finds the money in by it.
+     */
+    data class Borrowed(
+        val personId: Long,
+        val name: String,
+        override val shortName: String,
+        val loanId: Long,
+        val note: String? = null,
+    ) : LendLabel
+
+    /**
+     * A payment marked as paying back money borrowed (1.0.0, spec-E.md b11): "Paid Sneha back".
+     *
+     * @param loanIds the borrowed loans it paid, oldest part first.
+     * @param amountMinor how much of it went to them.
+     * @param notes the notes of those loans; Activity's search finds the payment by them.
+     */
+    data class GaveBack(
+        val personId: Long,
+        val name: String,
+        override val shortName: String,
+        val loanIds: List<Long>,
+        val amountMinor: Long,
+        val notes: List<String> = emptyList(),
+    ) : LendLabel
 }
 
-/** Where a picker row comes from (A 06). */
+/** Where a picker row comes from (A 06; 1.0.0, spec-E.md b5). */
 enum class PickerSource {
-    /** Lent to before: "₹6,500 still to come back" or "Paid back everything". */
+    /**
+     * Lent to before: "₹6,500 still to come back" or "Paid back everything"; on the Borrowed side, someone only lent to:
+     * "Lent to before".
+     */
     LENT_BEFORE,
 
-    /** A friend from the person's groups never lent to: "From your groups". */
+    /** A friend from the person's groups with no loan either way: "From your groups". */
     GROUP,
+
+    /**
+     * 1.0.0: borrowed from before: "₹3,000 still to give back" or "Gave back everything"; on the Lent side, someone only
+     * borrowed from: "Borrowed from before".
+     */
+    BORROWED_BEFORE,
 }
 
 /**
@@ -343,9 +605,10 @@ enum class PickerSource {
  * @param name the whole name.
  * @param shortName the name the row shows.
  * @param source where it comes from.
- * @param outMinor what they still owe (0 for a group friend).
+ * @param outMinor what is still out with them on [source]'s side: what they still owe for [PickerSource.LENT_BEFORE],
+ * what is still to give back to them for [PickerSource.BORROWED_BEFORE], 0 for a group friend.
  * @param matchesPayment true for the person the payment's payee names: listed first, "Matches the name on the
- * payment", and chosen to start with.
+ * payment", and chosen to start with (on the Borrowed side only when exactly one matches, spec-E.md R2).
  */
 data class PickerPerson(
     val choice: PersonChoice,

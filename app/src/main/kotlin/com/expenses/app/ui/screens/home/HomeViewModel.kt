@@ -95,7 +95,8 @@ import kotlinx.coroutines.sync.withLock
  * null for none. Asked once, when the ViewModel is made.
  * @param lendLabels what lending says about each payment (`LendRepository.observePaymentLabels`): a lent payment in
  * LATEST reads "Lent to Priya · UPI" (design/spec/screens/02-everyday 246).
- * @param lentSummary what friends still owe (`LendRepository.observeSummary`): the LENT card on the Me side while
+ * @param lentSummary what friends still owe in the open currency (`LendRepository.observeSummary`): the LENT card on
+ * the Me side while
  * something is still to come back (design/spec/screens/02-everyday 248, 250), signed in or not, never on the Family
  * side.
  * @param paymentNotificationsBuilt whether payment notifications are in this build
@@ -158,17 +159,22 @@ class HomeViewModel(
     /** "Now", every minute, so the month, today's date and "5 min ago" stay right while Home stays open. */
     private val now = minuteTicks(clock).shareIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), 1)
 
-    /** The current month with its spending, read again when the month changes. */
-    private val monthData: Flow<MonthData> = now.months(clock).flatMapLatest { month ->
-        combine(expenses.observeMonthTotal(month), expenses.observeMonth(month)) { spent, added ->
-            MonthData(month, spent, added)
+    /** The open currency (1.0.0, plan-1.0.md 1.3): rupees until part G lets it change. */
+    private val open = settings.openCurrency
+
+    /** The current month with its spending in the open currency, read again when the month or the currency changes. */
+    private val monthData: Flow<MonthData> = combine(now.months(clock), open) { month, currency -> month to currency }
+        .distinctUntilChanged()
+        .flatMapLatest { (month, currency) ->
+            combine(expenses.observeMonthTotal(month, currency), expenses.observeMonth(month, currency)) { spent, added ->
+                MonthData(month, spent, added, currency.code)
+            }
         }
-    }
 
     private val timed = combine(now, monthData) { instant, data -> instant to data }
 
-    /** The payments that wait, oldest first. */
-    private val waiting = expenses.observeWaiting()
+    /** The payments that wait in the open currency, oldest first. */
+    private val waiting = open.flatMapLatest { expenses.observeWaiting(it) }
         .shareIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), 1)
 
     /** What each split payment is part of, by group expense id. */
@@ -182,12 +188,13 @@ class HomeViewModel(
     private val notices: Flow<List<BillPaidNotice>> = paidNotices(now.map { it.atZone(clock.zone).toLocalDate() }.distinctUntilChanged())
 
     /**
-     * Home's LATEST: the newest added expenses and the newest payments marked as lent (design/spec/screens/02-everyday
-     * 246), newest first, then the limit; with what lending says about each.
+     * Home's LATEST: the newest added expenses and the newest payments set aside (lent, paying back, moved;
+     * design/spec/screens/02-everyday 246) in the open currency, newest first, then the limit; with what lending says
+     * about each.
      */
     private val latest: Flow<Pair<List<ExpenseWithAccount>, Map<Long, LendLabel>>> = combine(
-        expenses.observeLatest(LATEST_LIMIT),
-        expenses.observeLatestLent(LATEST_LIMIT),
+        open.flatMapLatest { expenses.observeLatest(LATEST_LIMIT, it) },
+        open.flatMapLatest { expenses.observeLatestSetAside(LATEST_LIMIT, it) },
         lendLabels,
     ) { added, lent, labels ->
         (added + lent).sortedWith(compareByDescending<ExpenseWithAccount> { it.expense.occurredAt }.thenByDescending { it.expense.id })
@@ -457,7 +464,7 @@ class HomeViewModel(
             ignored = bar?.payment?.takeUnless { content is HomeContent.Manual },
             whatsNew = local.whatsNew,
             // Without a family the Family side has no Family statistics to open, so no ring.
-            ringAmounts = if (family) emptyList() else ringAmountsOf(thisMonth.added),
+            ringAmounts = if (family) emptyList() else ringAmountsOf(thisMonth.added, thisMonth.currency),
             // Loans are the person's own: on the Me side only, while something is still to come back (C 50).
             lent = side.lent.takeIf { !family && it.stillOutMinor > 0 }?.let { LentEntry(it.stillOutMinor, it.openPeople, it.onlyOpenName) },
             note = note,
@@ -531,10 +538,11 @@ class HomeViewModel(
 
     /**
      * The month ring's amounts on the Me side from the month's ADDED expenses [added]: Statistics' This month for Me
-     * (`StatsBuilder`), the person's share of each counted rupee debit, one amount a category or own category.
+     * (`StatsBuilder`), the person's share of each counted debit in the open [currency], one amount a category or own
+     * category.
      */
-    private fun ringAmountsOf(added: List<ExpenseWithAccount>): List<Long> = StatsBuilder.categoriesOf(
-        added.filter { StatsBuilder.counts(it.expense) }
+    private fun ringAmountsOf(added: List<ExpenseWithAccount>, currency: String): List<Long> = StatsBuilder.categoriesOf(
+        added.filter { StatsBuilder.counts(it.expense, currency) }
             .map { Triple(it.expense.category, it.customCategory, it.expense.myShareMinor) },
     ).map { it.totalMinor }.filter { it > 0 }
 
@@ -579,7 +587,12 @@ class HomeViewModel(
     }
 
     /** The current month, its counted spending and its added expenses, newest first. */
-    private data class MonthData(val month: YearMonth, val spentMinor: Long, val added: List<ExpenseWithAccount>)
+    private data class MonthData(
+        val month: YearMonth,
+        val spentMinor: Long,
+        val added: List<ExpenseWithAccount>,
+        val currency: String = Expense.INR,
+    )
 
     /**
      * The waiting payments (oldest first), the latest expenses, what each split payment is part of, the card bills and

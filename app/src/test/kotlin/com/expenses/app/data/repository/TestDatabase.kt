@@ -2,6 +2,7 @@ package com.expenses.app.data.repository
 
 import androidx.room.Room
 import com.expenses.app.data.db.AppDatabase
+import com.expenses.app.data.model.OpenCurrency
 import com.expenses.app.groups.data.Person
 import com.expenses.app.lend.LendRepository
 import java.time.Clock
@@ -34,8 +35,13 @@ class TestDatabase(val clock: Clock = TestClock) {
     /** Friends from the person's groups, as the lending picker reads them; set it in a test. */
     val knownPeople = MutableStateFlow<List<Person>>(emptyList())
 
+    /** The open currency and the added ones (1.0.0), as lending reads them; rupees only unless a test sets it. */
+    val openCurrency = MutableStateFlow(OpenCurrency.Rupees)
+
     /** Money lent to friends. */
-    val loans = LendRepository(db.lendDao(), expenses, transactions, clock, knownPeople = { knownPeople })
+    val loans = LendRepository(
+        db.lendDao(), expenses, transactions, clock, knownPeople = { knownPeople }, openCurrency = { openCurrency },
+    )
 
     /** The person's own categories; the built-in names are the English ones. */
     val customCategories = CustomCategoryRepository(db.customCategoryDao(), db.categoryRuleDao(), transactions) {
@@ -53,6 +59,9 @@ class TestDatabase(val clock: Clock = TestClock) {
 
     /** Read SMS ids. */
     val readSms = ReadSmsRepository(db.readSmsDao())
+
+    /** Read payment notifications (1.0.0). */
+    val readNotifications = ReadNotificationRepository(db.readNotificationDao())
 
     /** Closes the database. */
     fun close() = db.close()

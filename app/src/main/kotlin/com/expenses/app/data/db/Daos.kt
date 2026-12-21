@@ -22,6 +22,7 @@ import com.expenses.app.data.model.ExpenseWithAccount
 import com.expenses.app.data.model.FamilyLink
 import com.expenses.app.data.model.OutcomeCount
 import com.expenses.app.data.model.OwnPayment
+import com.expenses.app.data.model.ReadNotification
 import com.expenses.app.data.model.ReadOutcome
 import com.expenses.app.data.model.ReadSms
 import com.expenses.app.data.model.ReviewItem
@@ -30,6 +31,17 @@ import com.expenses.parser.Direction
 import java.time.Instant
 import java.time.LocalDate
 import kotlinx.coroutines.flow.Flow
+
+/**
+ * The list filter of build/keep/v1.0.0/spec-G.md b1 on `expenses e`: with [every] false, a row is listed when its
+ * currency is the open one ([open]), or rupees are open and its currency is not among the added ones ([added], which
+ * always holds INR); with [every] true, every currency (the background readers, R1). See
+ * [com.expenses.app.data.model.OpenCurrency].
+ */
+private const val LISTED_E = "(:every OR e.currency = :open OR (:open = 'INR' AND e.currency NOT IN (:added)))"
+
+/** [LISTED_E] on `expenses` without an alias. */
+private const val LISTED = "(:every OR currency = :open OR (:open = 'INR' AND currency NOT IN (:added)))"
 
 /** Database access for [Account]. Use [com.expenses.app.data.repository.AccountRepository] instead. */
 @Dao
@@ -121,6 +133,11 @@ interface ExpenseDao {
     @Query("SELECT * FROM expenses WHERE id = :id")
     fun observe(id: Long): Flow<ExpenseWithAccount?>
 
+    /** The expense with this id and its account, or null, read once (1.0.0: lending's checks inside a transaction). */
+    @Transaction
+    @Query("SELECT * FROM expenses WHERE id = :id")
+    suspend fun getWithAccount(id: Long): ExpenseWithAccount?
+
     /** Sets the status of one expense. */
     @Query("UPDATE expenses SET status = :status WHERE id = :id")
     suspend fun setStatus(id: Long, status: ExpenseStatus)
@@ -178,48 +195,73 @@ interface ExpenseDao {
     fun observeSpent(from: Instant, to: Instant, currency: String): Flow<Long>
 
     /**
-     * ADDED expenses, debits and credits, between [from] and [to], newest first. Credits of an account the person
-     * switched off are left out; debits they added stay, as they count in the month.
+     * ADDED expenses, debits and credits, between [from] and [to], newest first, listed in the open currency ([LISTED_E]).
+     * Credits of an account the person switched off are left out; debits they added stay, as they count in the month.
      */
     @Transaction
     @Query(
         "SELECT e.* FROM expenses e LEFT JOIN accounts a ON a.id = e.accountId " +
             "WHERE e.status = 'ADDED' AND e.occurredAt >= :from AND e.occurredAt < :to " +
-            "AND (e.direction = 'DEBIT' OR a.id IS NULL OR a.tracked = 1) ORDER BY e.occurredAt DESC, e.id DESC",
+            "AND (e.direction = 'DEBIT' OR a.id IS NULL OR a.tracked = 1) AND " + LISTED_E + " " +
+            "ORDER BY e.occurredAt DESC, e.id DESC",
     )
-    fun observeAdded(from: Instant, to: Instant): Flow<List<ExpenseWithAccount>>
+    fun observeAdded(from: Instant, to: Instant, every: Boolean = true, open: String = Expense.INR, added: List<String> = listOf(Expense.INR)): Flow<List<ExpenseWithAccount>>
 
     /**
-     * When the earliest ADDED expense happened (debit or credit, any currency), or null when nothing was added: the
-     * first month Month view's Previous reaches (v0.3.3 Month card, State=First month).
+     * When the earliest ADDED expense listed in the open currency happened (debit or credit; [LISTED]), or null when
+     * nothing was added: the first month Month view's Previous reaches (v0.3.3 Month card, State=First month).
      */
-    @Query("SELECT MIN(occurredAt) FROM expenses WHERE status = 'ADDED'")
-    fun observeFirstAddedAt(): Flow<Instant?>
+    @Query("SELECT MIN(occurredAt) FROM expenses WHERE status = 'ADDED' AND " + LISTED)
+    fun observeFirstAddedAt(every: Boolean = true, open: String = Expense.INR, added: List<String> = listOf(Expense.INR)): Flow<Instant?>
 
-    /** The newest ADDED expenses, debits and credits, leaving out credits of accounts the person switched off. */
+    /**
+     * The newest ADDED expenses listed in the open currency ([LISTED_E]), debits and credits, leaving out credits of
+     * accounts the person switched off.
+     */
     @Transaction
     @Query(
         "SELECT e.* FROM expenses e LEFT JOIN accounts a ON a.id = e.accountId " +
-            "WHERE e.status = 'ADDED' AND (e.direction = 'DEBIT' OR a.id IS NULL OR a.tracked = 1) " +
+            "WHERE e.status = 'ADDED' AND (e.direction = 'DEBIT' OR a.id IS NULL OR a.tracked = 1) AND " + LISTED_E + " " +
             "ORDER BY e.occurredAt DESC, e.id DESC LIMIT :limit",
     )
-    fun observeLatest(limit: Int): Flow<List<ExpenseWithAccount>>
+    fun observeLatest(limit: Int, every: Boolean = true, open: String = Expense.INR, added: List<String> = listOf(Expense.INR)): Flow<List<ExpenseWithAccount>>
 
     /**
-     * Payments marked as lent (status LENT, 0.4.0) between [from] and [to], newest first, with their accounts. Never
-     * counted: the lists that show them merge these with [observeAdded].
+     * The payments set aside, listed and never counted (build/keep/v1.0.0/plan-1.0.md 1.4): marked as lent (LENT, 0.4.0),
+     * as paying back money borrowed (GAVE_BACK, 1.0.0) or as moved to another currency (MOVED, 1.0.0), between [from]
+     * and [to], newest first, with their accounts, listed in the open currency ([LISTED]). The lists that show them merge
+     * these with [observeAdded].
      */
     @Transaction
     @Query(
-        "SELECT * FROM expenses WHERE status = 'LENT' AND occurredAt >= :from AND occurredAt < :to " +
-            "ORDER BY occurredAt DESC, id DESC",
+        "SELECT * FROM expenses WHERE status IN ('LENT', 'GAVE_BACK', 'MOVED') AND occurredAt >= :from " +
+            "AND occurredAt < :to AND " + LISTED + " ORDER BY occurredAt DESC, id DESC",
     )
-    fun observeLent(from: Instant, to: Instant): Flow<List<ExpenseWithAccount>>
+    fun observeSetAside(from: Instant, to: Instant, every: Boolean = true, open: String = Expense.INR, added: List<String> = listOf(Expense.INR)): Flow<List<ExpenseWithAccount>>
 
-    /** The newest [limit] payments marked as lent, with their accounts (see [observeLent]). */
+    /** The newest [limit] payments set aside, with their accounts (see [observeSetAside]). */
     @Transaction
-    @Query("SELECT * FROM expenses WHERE status = 'LENT' ORDER BY occurredAt DESC, id DESC LIMIT :limit")
-    fun observeLatestLent(limit: Int): Flow<List<ExpenseWithAccount>>
+    @Query(
+        "SELECT * FROM expenses WHERE status IN ('LENT', 'GAVE_BACK', 'MOVED') AND " + LISTED + " " +
+            "ORDER BY occurredAt DESC, id DESC LIMIT :limit",
+    )
+    fun observeLatestSetAside(limit: Int, every: Boolean = true, open: String = Expense.INR, added: List<String> = listOf(Expense.INR)): Flow<List<ExpenseWithAccount>>
+
+    /**
+     * Marks payment [id] as moved to currency [movedTo] (1.0.0, spec-G.md b9), keeping [prior], the status it had, for
+     * "Not moved".
+     */
+    @Query("UPDATE expenses SET status = 'MOVED', movedTo = :movedTo, statusBeforeMove = :prior WHERE id = :id")
+    suspend fun setMoved(id: Long, movedTo: String, prior: ExpenseStatus)
+
+    /**
+     * "Not moved": payment [id] goes back to [back] and forgets where it was moved, only while it is MOVED. Returns 1
+     * when it was put back, else 0.
+     */
+    @Query(
+        "UPDATE expenses SET status = :back, movedTo = NULL, statusBeforeMove = NULL WHERE id = :id AND status = 'MOVED'",
+    )
+    suspend fun clearMoved(id: Long, back: ExpenseStatus): Int
 
     /**
      * Every expense of account [accountId] with [occurredAt][Expense.occurredAt] from [from] (included) to [to]
@@ -263,10 +305,10 @@ interface ExpenseDao {
     )
     suspend fun ownPaymentsBefore(id: Long, at: Instant): List<OwnPayment>
 
-    /** The newest IGNORED payments. */
+    /** The newest IGNORED payments listed in the open currency ([LISTED]). */
     @Transaction
-    @Query("SELECT * FROM expenses WHERE status = 'IGNORED' ORDER BY occurredAt DESC, id DESC LIMIT :limit")
-    fun observeIgnored(limit: Int): Flow<List<ExpenseWithAccount>>
+    @Query("SELECT * FROM expenses WHERE status = 'IGNORED' AND " + LISTED + " ORDER BY occurredAt DESC, id DESC LIMIT :limit")
+    fun observeIgnored(limit: Int, every: Boolean = true, open: String = Expense.INR, added: List<String> = listOf(Expense.INR)): Flow<List<ExpenseWithAccount>>
 
     /**
      * Per category, the count and the person's share of ADDED debits in [currency] between [from] and [to], leaving out
@@ -295,22 +337,26 @@ interface ExpenseDao {
     )
     fun observeNotCountedTotals(from: Instant, to: Instant, currency: String): Flow<List<CategoryTotal>>
 
-    /** DETECTED expenses whose account is tracked (or unknown), newest first. */
+    /** DETECTED expenses whose account is tracked (or unknown), newest first, listed in the open currency ([LISTED_E]). */
     @Transaction
     @Query(
         "SELECT e.* FROM expenses e LEFT JOIN accounts a ON a.id = e.accountId " +
-            "WHERE e.status = 'DETECTED' AND (a.id IS NULL OR a.tracked = 1) ORDER BY e.occurredAt DESC, e.id DESC",
+            "WHERE e.status = 'DETECTED' AND (a.id IS NULL OR a.tracked = 1) AND " + LISTED_E + " " +
+            "ORDER BY e.occurredAt DESC, e.id DESC",
     )
-    fun observeDetected(): Flow<List<ExpenseWithAccount>>
+    fun observeDetected(every: Boolean = true, open: String = Expense.INR, added: List<String> = listOf(Expense.INR)): Flow<List<ExpenseWithAccount>>
 
-    /** DETECTED debits whose account is tracked (or unknown), oldest first: the Review payments stack. */
+    /**
+     * DETECTED debits whose account is tracked (or unknown), oldest first, listed in the open currency ([LISTED_E]): the
+     * Review payments stack.
+     */
     @Transaction
     @Query(
         "SELECT e.* FROM expenses e LEFT JOIN accounts a ON a.id = e.accountId " +
-            "WHERE e.status = 'DETECTED' AND e.direction = 'DEBIT' AND (a.id IS NULL OR a.tracked = 1) " +
+            "WHERE e.status = 'DETECTED' AND e.direction = 'DEBIT' AND (a.id IS NULL OR a.tracked = 1) AND " + LISTED_E + " " +
             "ORDER BY e.occurredAt ASC, e.id ASC",
     )
-    fun observeWaitingDebits(): Flow<List<ExpenseWithAccount>>
+    fun observeWaitingDebits(every: Boolean = true, open: String = Expense.INR, added: List<String> = listOf(Expense.INR)): Flow<List<ExpenseWithAccount>>
 
     /** Of the expenses [ids], those that are DETECTED debits. Pass at most 900 ids. */
     @Query("SELECT id FROM expenses WHERE id IN (:ids) AND status = 'DETECTED' AND direction = 'DEBIT'")
@@ -351,14 +397,15 @@ interface ExpenseDao {
 
     /**
      * Money in read from SMS, with its SMS text, as it was stored (CREDIT and ADDED: listed, never counted) and not acted
-     * on: no note, not split, not in Family or a group, not a repayment of a loan (0.4.0). Only these rows can be removed by
-     * [com.expenses.app.sms.ParserRulesCleanup].
+     * on: no note, not split, not in Family or a group, not a repayment of a loan (0.4.0), not the money in of a borrowed
+     * loan (1.0.0, spec-E.md b14). Only these rows can be removed by [com.expenses.app.sms.ParserRulesCleanup].
      */
     @Query(
         "SELECT * FROM expenses WHERE source = 'SMS' AND originalMessage IS NOT NULL AND smsSender IS NOT NULL " +
             "AND groupExpenseId IS NULL AND scope = 'ME' AND note IS NULL AND myShareMinor = amountMinor " +
             "AND direction = 'CREDIT' AND status = 'ADDED' " +
-            "AND id NOT IN (SELECT creditExpenseId FROM lend_repayments WHERE creditExpenseId IS NOT NULL)",
+            "AND id NOT IN (SELECT creditExpenseId FROM lend_repayments WHERE creditExpenseId IS NOT NULL) " +
+            "AND id NOT IN (SELECT expenseId FROM lend_loans WHERE expenseId IS NOT NULL)",
     )
     suspend fun untouchedSmsMoneyIn(): List<Expense>
 
@@ -612,3 +659,33 @@ data class CustomCategoryCount(
     @ColumnInfo(name = "id") val id: Long,
     @ColumnInfo(name = "count") val count: Int,
 )
+
+/**
+ * Database access for [ReadNotification] (1.0.0, payment notifications; build/keep/v1.0.0/spec.md (c)): hashes and
+ * outcomes of the notifications read, never text. Use [com.expenses.app.data.repository.ReadNotificationRepository]
+ * instead.
+ */
+@Dao
+interface ReadNotificationDao {
+    /** Records one notification as read. Fails when the same post ([ReadNotification.postKey]) of the app is stored. */
+    @Insert
+    suspend fun insert(row: ReadNotification)
+
+    /** True when post [postKey] of [packageName] was read before. */
+    @Query("SELECT EXISTS(SELECT 1 FROM read_notifications WHERE packageName = :packageName AND postKey = :postKey)")
+    suspend fun exists(packageName: String, postKey: String): Boolean
+
+    /**
+     * The latest notification of [packageName] read in slot [slotKey] with the same facts [factsKey] (nulls equal),
+     * posted at [after] or later, or null: the same alert posted again (spec.md b5 step 2).
+     */
+    @Query(
+        "SELECT * FROM read_notifications WHERE packageName = :packageName AND slotKey = :slotKey " +
+            "AND factsKey IS :factsKey AND postedAt >= :after ORDER BY postedAt DESC LIMIT 1",
+    )
+    suspend fun repostOf(packageName: String, slotKey: String, factsKey: String?, after: Instant): ReadNotification?
+
+    /** How many notifications were read, per outcome; emits again on every change. */
+    @Query("SELECT outcome, COUNT(*) AS count FROM read_notifications GROUP BY outcome")
+    fun observeCounts(): Flow<List<OutcomeCount>>
+}

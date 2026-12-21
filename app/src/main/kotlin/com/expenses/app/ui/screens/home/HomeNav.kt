@@ -36,6 +36,7 @@ import com.expenses.app.ui.screens.activity.ActivityItemId
 import com.expenses.app.ui.screens.onboarding.hasSmsAccess
 import com.expenses.app.ui.theme.LocalAppHaptics
 import com.expenses.app.ui.time.undoBarMillis
+import kotlinx.coroutines.flow.flatMapLatest
 
 /** Registers the Home tab. Owned by the home feature. */
 fun NavGraphBuilder.homeDestinations(navController: NavController) {
@@ -80,7 +81,7 @@ private fun HomeRoute(contentPadding: PaddingValues, navController: NavControlle
                 )
             },
             lendLabels = app.loans.observePaymentLabels(),
-            lentSummary = app.loans.observeSummary(),
+            lentSummary = app.settings.openCurrency.flatMapLatest { app.loans.observeSummary(it.code) },
         )
     }
     val haptics = LocalAppHaptics.current

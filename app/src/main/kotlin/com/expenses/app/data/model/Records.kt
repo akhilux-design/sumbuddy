@@ -142,7 +142,44 @@ enum class ReadOutcome {
 
     /** OTPs, promotions, personal messages and everything else that is not a payment. Not stored. */
     SKIPPED,
+
+    /**
+     * 1.0.0 (payment notifications, build/keep/v1.0.0/spec.md b5): a notification that looked like a payment but could
+     * not be read. Only counted; nothing else is stored, not even a [ReviewItem] (it would keep text). Never an SMS
+     * outcome.
+     */
+    UNREADABLE,
 }
+
+/**
+ * One notification read (1.0.0, version 11; build/keep/v1.0.0/spec.md (c)), so each is handled once. Holds no text and
+ * no notification key, only hashes: SHA-256 (hex, first 32 characters) over joined values. Nothing of a notification
+ * leaves the phone.
+ *
+ * @param packageName the listed app that posted it.
+ * @param postKey the hash of the notification's key, its time and [factsKey]: this one post. Stable for the very same
+ * post seen again (a listener reconnect), so it is read once.
+ * @param slotKey the hash of the notification's key: the same alert, posted again or updated.
+ * @param factsKey the hash of the direction, amount, currency, reference and payee read from it; null when none were
+ * read.
+ * @param postedAt when the app posted it.
+ * @param readAt when it was read.
+ * @param outcome what reading it gave.
+ */
+@Entity(
+    tableName = "read_notifications",
+    primaryKeys = ["packageName", "postKey"],
+    indices = [Index(value = ["packageName", "slotKey", "postedAt"])],
+)
+data class ReadNotification(
+    val packageName: String,
+    val postKey: String,
+    val slotKey: String,
+    val factsKey: String?,
+    val postedAt: Instant,
+    val readAt: Instant,
+    val outcome: ReadOutcome,
+)
 
 /**
  * How many messages were read, by outcome, for "What we've read".

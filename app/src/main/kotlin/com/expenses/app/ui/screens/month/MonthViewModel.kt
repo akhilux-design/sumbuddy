@@ -4,6 +4,8 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.expenses.app.data.model.CategoryTotal
+import com.expenses.app.data.model.ExpenseStatus
+import com.expenses.app.data.model.OpenCurrency
 import com.expenses.app.data.repository.ExpenseRepository
 import com.expenses.app.groups.data.SplitLabel
 import com.expenses.app.lend.LendLabel
@@ -19,6 +21,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -41,7 +44,11 @@ import kotlinx.coroutines.flow.stateIn
  * chosen: Previous reaches its month even when nothing was added in it.
  * @param lendLabels what lending says about each payment (`LendRepository.observePaymentLabels`): the month's payments
  * marked as lent are listed in its days ("Lent to Priya · UPI") and summed on the "Lent" line under "Not counted in
- * spending" (design/spec/screens/02-everyday 275); they never count.
+ * spending" (design/spec/screens/02-everyday 275); they never count. 1.0.0 (plan-1.0.md 1.4): payments paying back
+ * money borrowed or moved to another currency are listed in the days too and never count; their own lines come with
+ * their screens, so the "Lent" line still sums lent payments only.
+ * @param openCurrency 1.0.0: the open currency (`SettingsRepository.openCurrency`; rupees until part G): the month's
+ * lists and totals are in it.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class MonthViewModel(
@@ -52,11 +59,15 @@ class MonthViewModel(
     private val splitLabels: Flow<Map<String, SplitLabel>> = flowOf(emptyMap()),
     trackingStart: Flow<Instant?> = flowOf(null),
     private val lendLabels: Flow<Map<Long, LendLabel>> = flowOf(emptyMap()),
+    openCurrency: Flow<OpenCurrency> = flowOf(OpenCurrency.Rupees),
 ) : ViewModel() {
+    /** The open currency, read once per change. */
+    private val open = openCurrency.distinctUntilChanged()
+
     private val shownMonth = savedState.getStateFlow(KEY_MONTH, openedMonth.toString()).map(YearMonth::parse)
 
     /** The first month Previous reaches (see [firstMonthOf]); null until read. */
-    private val firstMonth: StateFlow<YearMonth?> = combine(expenses.observeFirstAddedMonth(), trackingStart) { first, start ->
+    private val firstMonth: StateFlow<YearMonth?> = combine(open.flatMapLatest { expenses.observeFirstAddedMonth(it) }, trackingStart) { first, start ->
         firstMonthOf(YearMonth.now(clock), first, start?.let { YearMonth.from(it.atZone(clock.zone)) })
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), null)
 
@@ -77,21 +88,24 @@ class MonthViewModel(
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), MonthsBeside())
 
-    /** One month as the screen shows it, read again whenever its expenses change. */
-    private fun observe(month: YearMonth): Flow<MonthUiState> {
-        val lent = expenses.observeLentMonth(month)
-        val days = combine(expenses.observeMonth(month), lent, splitLabels, lendLabels) { added, lentRows, labels, lend ->
+    /** One month as the screen shows it in the open currency, read again whenever its expenses or the currency change. */
+    private fun observe(month: YearMonth): Flow<MonthUiState> = open.flatMapLatest { observe(month, it) }
+
+    private fun observe(month: YearMonth, currency: OpenCurrency): Flow<MonthUiState> {
+        val setAside = expenses.observeSetAsideMonth(month, currency)
+        val days = combine(expenses.observeMonth(month, currency), setAside, splitLabels, lendLabels) { added, asideRows, labels, lend ->
+            val lentRows = asideRows.filter { it.expense.status == ExpenseStatus.LENT }
             val lentLine = if (lentRows.isEmpty()) null else MonthLent(lentRows.size, lentRows.sumOf { it.expense.amountMinor })
             groupByDay(
-                items = (added + lentRows).map { it.toActivityItem(labels, lend) to it.expense.occurredAt },
+                items = (added + asideRows).map { it.toActivityItem(labels, lend) to it.expense.occurredAt },
                 zone = clock.zone,
                 today = LocalDate.now(clock),
             ) to lentLine
         }
         return combine(
-            expenses.observeMonthTotal(month),
-            expenses.observeCategoryTotals(month),
-            expenses.observeNotCountedTotals(month),
+            expenses.observeMonthTotal(month, currency),
+            expenses.observeCategoryTotals(month, currency),
+            expenses.observeNotCountedTotals(month, currency),
             days,
             firstMonth.filterNotNull(),
         ) { spent, categories, notCounted, (byDay, lentLine), first ->

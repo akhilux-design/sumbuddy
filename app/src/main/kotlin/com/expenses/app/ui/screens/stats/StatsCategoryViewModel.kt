@@ -165,9 +165,10 @@ class StatsCategoryViewModel(
             fun shown(name: String?, total: Long, count: Int, days: StatsCategoryDays) =
                 StatsCategoryUiState(category, own, scope, name, from, last, total, count, days)
             when (scope) {
-                StatsScope.Me -> combine(sources.personal(from, to), sources.splitLabels) { rows, labels ->
+                StatsScope.Me -> combine(sources.personal(from, to), sources.splitLabels, sources.openCurrency) { rows, labels, open ->
                     val mine = rows.filter {
-                        StatsBuilder.counts(it.expense) && it.expense.category == category && it.expense.customCategoryId == customId
+                        StatsBuilder.counts(it.expense, open.code) && it.expense.category == category &&
+                            it.expense.customCategoryId == customId
                     }
                     shown(
                         name = null,

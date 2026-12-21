@@ -23,6 +23,12 @@ class AccountRepository(
     suspend fun get(id: Long): Account? = accounts.get(id)
 
     /**
+     * The stored account for [bank], [type] and [last4] (nulls match nulls), or null: never creates one (1.0.0, part A;
+     * build/keep/v1.0.0/spec.md b5). A payment notification names an account only when the phone already knows it.
+     */
+    suspend fun find(bank: String?, type: AccountType, last4: String?): Account? = accounts.find(bank, type, last4)
+
+    /**
      * The stored account for a payment's [bank], [type] and [last4] (or the person's own [upiId] when given), created
      * tracked when there is none yet. Nulls match nulls: an SMS with no last digits matches the account of that bank
      * and type that also has none.

@@ -181,8 +181,13 @@ class SmsIngestPipeline(
             category = guess.category,
             customCategoryId = guess.customId,
             occurredAt = occurredAt(payment, message),
-            // "Do this every time" with Family: the payment waits with Family pre-selected; Add still needs a tap.
-            scope = if (payment.direction == Direction.DEBIT) expenses.guessScope(payment.counterparty, payment.vpa) else ExpenseScope.ME,
+            // "Do this every time" with Family: the payment waits with Family pre-selected; Add still needs a tap. Family is
+            // rupees only: a payment in another currency is always Just me (1.0.0, spec-G.md b1, R12).
+            scope = if (payment.direction == Direction.DEBIT && payment.currency == Expense.INR) {
+                expenses.guessScope(payment.counterparty, payment.vpa)
+            } else {
+                ExpenseScope.ME
+            },
             source = ExpenseSource.SMS,
             status = if (payment.direction == Direction.DEBIT) ExpenseStatus.DETECTED else ExpenseStatus.ADDED,
             paidWith = PaidWith.from(payment.channel),
@@ -219,8 +224,9 @@ class SmsIngestPipeline(
         account: Account?,
     ): Expense {
         val paysCard = payment.paysCardLast4.takeIf { payment.direction == Direction.DEBIT }
+        // A payment the person added or set aside (lent, paying back, moved; plan-1.0.md 1.4) never becomes a card bill.
         val becomesCardBill = paysCard != null && stored.category != Category.CARD_BILL &&
-            stored.status != ExpenseStatus.ADDED && stored.status != ExpenseStatus.LENT &&
+            stored.status != ExpenseStatus.ADDED && stored.status !in ExpenseRepository.SET_ASIDE &&
             stored.categoryChoice == expenses.guessChoice(stored.counterparty, stored.counterpartyVpa)
         return (if (becomesCardBill) stored.withChoice(CategoryChoice(Category.CARD_BILL)) else stored).copy(
             counterparty = payment.counterparty ?: stored.counterparty ?: paysCard?.let { cardPayee(it) },

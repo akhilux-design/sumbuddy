@@ -83,7 +83,7 @@ class LoanAddedViewModel(
 
     /** The loan and its friend's page, read again on every change. */
     private val loan = loans.observeLoan(loanId).flatMapLatest { detail ->
-        if (detail == null) flowOf(null) else loans.observePerson(detail.person.id).map { person -> detail to person }
+        if (detail == null) flowOf(null) else loans.observePerson(detail.person.id, detail.loan.currency).map { person -> detail to person }
     }
 
     private val colors = combine(loans.observePeopleByFirstLent(), groupColors) { people, groups -> lendAvatarColors(people, groups) }

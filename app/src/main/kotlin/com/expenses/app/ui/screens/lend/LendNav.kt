@@ -60,7 +60,7 @@ fun NavGraphBuilder.lendDestinations(navController: NavController) {
 @Composable
 private fun LentRoute(navController: NavController, entry: NavBackStackEntry) {
     val viewModel = appViewModel { app ->
-        LentViewModel(app.loans, app.clock, createSavedStateHandle(), app.groups.observeAvatarColors())
+        LentViewModel(app.loans, app.clock, createSavedStateHandle(), app.groups.observeAvatarColors(), app.settings.openCurrency)
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val once = rememberNavigateOnce()
@@ -85,7 +85,7 @@ private fun LentRoute(navController: NavController, entry: NavBackStackEntry) {
 @Composable
 private fun LentPersonRoute(navController: NavController, entry: NavBackStackEntry) {
     val viewModel = appViewModel { app ->
-        LentPersonViewModel(createSavedStateHandle().toRoute<LentPerson>().personId, app.loans, app.clock)
+        LentPersonViewModel(createSavedStateHandle().toRoute<LentPerson>().personId, app.loans, app.clock, app.settings.openCurrency)
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
     LeaveWhenGone(navController, entry, gone = state == LentPersonUiState.Gone)
@@ -170,6 +170,7 @@ private fun AddLoanRoute(navController: NavController, entry: NavBackStackEntry)
             clock = app.clock,
             savedState = savedState,
             groupColors = app.groups.observeAvatarColors(),
+            openCurrency = app.settings.openCurrency,
         )
     }
     val state by viewModel.state.collectAsStateWithLifecycle()

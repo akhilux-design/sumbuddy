@@ -18,6 +18,7 @@ import com.expenses.app.data.model.Expense
 import com.expenses.app.data.model.ExpenseScope
 import com.expenses.app.data.model.ExpenseSource
 import com.expenses.app.data.model.ExpenseStatus
+import com.expenses.app.data.repository.ExpenseRepository
 import com.expenses.app.lend.LoanStatus
 import com.expenses.app.ui.components.AppButton
 import com.expenses.app.ui.components.AppInput
@@ -440,8 +441,9 @@ private fun ColumnScope.DetailActions(state: ExpenseDetailUiState.Shown, onEvent
                 )
             }
         }
-        // A lent payment has its own page (LentView).
-        ExpenseStatus.LENT -> Unit
+        // A lent payment has its own page (LentView). 1.0.0: a payment paying back money borrowed or moved to another
+        // currency has no action until parts E and G add theirs (plan-1.0.md 1.4).
+        ExpenseStatus.LENT, ExpenseStatus.GAVE_BACK, ExpenseStatus.MOVED -> Unit
         ExpenseStatus.ADDED -> if (state.paidBack != null) {
             // Money in that is a repayment: "Not a repayment" beside "Delete expense" (design/spec/screens/02-everyday
             // 270).
@@ -706,7 +708,9 @@ private fun countedText(details: ExpenseDetails): String {
     return when {
         details.direction == Direction.CREDIT -> stringResource(R.string.payment_detail_money_in)
         details.status == ExpenseStatus.DETECTED -> stringResource(R.string.payment_detail_waiting)
-        details.status == ExpenseStatus.IGNORED -> stringResource(R.string.payment_detail_not_counted, month)
+        // Ignored, or set aside (paying back, moved; plan-1.0.md 1.4): never "Counted in".
+        details.status == ExpenseStatus.IGNORED || details.status in ExpenseRepository.SET_ASIDE ->
+            stringResource(R.string.payment_detail_not_counted, month)
         details.currency != Expense.INR -> stringResource(R.string.payment_detail_foreign, month)
         details.scope == ExpenseScope.FAMILY -> stringResource(R.string.payment_detail_counted_family, month)
         else -> stringResource(R.string.payment_detail_counted_in, month)
