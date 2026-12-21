@@ -177,6 +177,24 @@
                 <action android:name="com.google.firebase.MESSAGING_EVENT" />
             </intent-filter>
         </service>
+
+        <!-- 1.0.0 part F photo core (S3, spec-F.md b4, b11, decision 11). The camera app writes the photo into one empty
+             file of the app's cache (res/xml/photo_paths.xml), through this provider only; not exported, kept photos
+             never shared. ML Kit's automatic start-up provider is taken out, so nothing of ML Kit runs before the
+             photo row's first tap (MlKitPhotoReader.prepare starts it). -->
+        <provider
+            android:name=".photo.PhotoFileProvider"
+            android:authorities="${applicationId}.photos"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/photo_paths" />
+        </provider>
+        <provider
+            android:name="com.google.mlkit.common.internal.MlKitInitProvider"
+            android:authorities="${applicationId}.mlkitinitprovider"
+            tools:node="remove" />
     </application>
 
 </manifest>

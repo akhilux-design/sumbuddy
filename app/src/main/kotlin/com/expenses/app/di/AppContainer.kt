@@ -2,6 +2,7 @@ package com.expenses.app.di
 
 import android.app.ActivityManager
 import android.content.Context
+import android.net.Uri
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.preferencesDataStoreFile
 import com.expenses.app.BuildConfig
@@ -54,6 +55,11 @@ import com.expenses.app.ingest.IngestPipeline
 import com.expenses.app.ingest.NewPaymentsHook
 import com.expenses.app.lend.LendMatcher
 import com.expenses.app.lend.LendRepository
+import com.expenses.app.photo.DevicePhotoFiles
+import com.expenses.app.photo.MlKitPhotoReader
+import com.expenses.app.photo.PhotoFileProvider
+import com.expenses.app.photo.PhotoFiles
+import com.expenses.app.photo.PhotoReader
 import com.expenses.app.sms.AndroidSmsInbox
 import com.expenses.app.sms.PagedSmsInbox
 import com.expenses.app.sms.ParserRulesCleanup
@@ -474,6 +480,30 @@ class AppContainer(context: Context) {
 
     /** Which payment notifications were already read (hashes and outcomes, never text). */
     val readNotifications: ReadNotificationRepository by lazy { ReadNotificationRepository(database.readNotificationDao()) }
+
+    // ---- 1.0.0 part F photo core (S3, spec-F.md F2) ----
+
+    /**
+     * Reads a photo of a bill, price tag or item on this phone for Add expense (spec-F.md b5, b6): Google's ML Kit
+     * through Google Play services. Making it starts nothing: ML Kit starts on the photo row's first tap
+     * ([PhotoReader.prepare]). The photo and what is read from it never leave the phone.
+     */
+    val photoReader: PhotoReader by lazy { MlKitPhotoReader(appContext, appScope, dispatchers.default) }
+
+    /**
+     * The form's photo in the cache and the photos kept with expenses (spec-F.md b4, b9, b10), in the app's private
+     * folders, never backed up or uploaded. Only the camera's one empty file is ever handed out ([PhotoFileProvider]).
+     */
+    val photoFiles: PhotoFiles by lazy {
+        DevicePhotoFiles(
+            cacheRoot = appContext.cacheDir,
+            filesRoot = appContext.filesDir,
+            io = dispatchers.io,
+            clock = clock,
+            open = { uri -> appContext.contentResolver.openInputStream(Uri.parse(uri)) },
+            uriOf = { file -> PhotoFileProvider.uriOf(appContext, file) },
+        )
+    }
 
     /** Constants of the container. */
     companion object {

@@ -5,5 +5,9 @@
         <activity
             android:name="com.expenses.app.preview.PreviewActivity"
             android:exported="true" />
+        <!-- 1.0.0 part F photo core (S3): reads a drawn, made-up bill with the real photo reader, on screen only. -->
+        <activity
+            android:name="com.expenses.app.photo.PhotoReaderCheckActivity"
+            android:exported="true" />
     </application>
 </manifest>

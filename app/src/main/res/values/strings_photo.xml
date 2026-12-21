@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 1.0.0 part F, photo entry (spec-F.md). Every name starts with photo_ (BuildRulesTest). -->
+<resources>
+    <!-- Photo core (S3, spec-F.md b8): the words "What was it for?" gets from a photo when they are not read from its
+         text. A slip that holds one thing says what it is; a photo with little or no text names what it shows, only
+         from this allow-list. -->
+    <string name="photo_word_petrol">Petrol</string>
+    <string name="photo_word_diesel">Diesel</string>
+    <string name="photo_word_movie_ticket">Movie ticket</string>
+    <string name="photo_word_coffee">Coffee</string>
+    <string name="photo_word_tea">Tea</string>
+    <string name="photo_word_juice">Juice</string>
+    <string name="photo_word_cake">Cake</string>
+    <string name="photo_word_cookies">Cookies</string>
+    <string name="photo_word_bread">Bread</string>
+    <string name="photo_word_pizza">Pizza</string>
+    <string name="photo_word_burger">Burger</string>
+    <string name="photo_word_ice_cream">Ice cream</string>
+    <string name="photo_word_vegetables">Vegetables</string>
+    <string name="photo_word_fruit">Fruit</string>
+    <string name="photo_word_shoes">Shoes</string>
+    <string name="photo_word_jeans">Jeans</string>
+    <string name="photo_word_dress">Dress</string>
+    <string name="photo_word_sari">Sari</string>
+    <string name="photo_word_jacket">Jacket</string>
+    <string name="photo_word_bag">Bag</string>
+    <string name="photo_word_sunglasses">Sunglasses</string>
+    <string name="photo_word_toy">Toy</string>
+    <string name="photo_word_phone">Phone</string>
+    <string name="photo_word_tv">TV</string>
+    <string name="photo_word_helmet">Helmet</string>
+    <string name="photo_word_plant_pot">Plant pot</string>
+    <string name="photo_word_auto_ride">Auto ride</string>
+</resources>

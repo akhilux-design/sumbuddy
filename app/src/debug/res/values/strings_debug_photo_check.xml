@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Debug builds only: PhotoReaderCheckActivity, which reads a drawn, made-up bill with the real photo reader. Not
+     translated. -->
+<resources>
+    <string name="photo_check_title" translatable="false">Photo reader check</string>
+    <string name="photo_check_note" translatable="false">Reads a made-up bill drawn on the phone. Nothing is logged or sent.</string>
+    <string name="photo_check_readiness" translatable="false">Reader: %1$s</string>
+    <string name="photo_check_lines" translatable="false">Lines read: %1$d, labels: %2$s</string>
+    <string name="photo_check_amount" translatable="false">Amount: %1$s (currency %2$s, printed price %3$s)</string>
+    <string name="photo_check_for" translatable="false">What was it for: %1$s</string>
+    <string name="photo_check_category" translatable="false">Category: %1$s</string>
+    <string name="photo_check_date" translatable="false">Date: %1$s</string>
+    <string name="photo_check_text" translatable="false">Text read: %1$s</string>
+    <string name="photo_check_none" translatable="false">none</string>
+    <string name="photo_check_result" translatable="false">Result: %1$s</string>
+    <string name="photo_check_again" translatable="false">Read again</string>
+</resources>

@@ -202,6 +202,14 @@ dependencies {
     implementation(libs.googleid)
     implementation(libs.firebase.messaging)
 
+    // 1.0.0 part F photo core (S3, spec-F.md F2): a photo of a bill or price tag is read on the phone by ML Kit through
+    // Google Play services (the models download once, on the first tap of the photo row); nothing of the photo leaves
+    // the phone. ModuleInstallClient (play-services-base) asks for that download; exifinterface straightens photos.
+    implementation(libs.mlkit.text.recognition)
+    implementation(libs.mlkit.image.labeling)
+    implementation(libs.androidx.exifinterface)
+    implementation(libs.play.services.base)
+
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.robolectric)

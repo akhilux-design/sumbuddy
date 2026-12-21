@@ -18,6 +18,7 @@ enum class AppIcon(@DrawableRes val line: Int, @DrawableRes val art: Int) {
     Box(R.drawable.ic_box_line, R.drawable.ic_box_3d),
     Calculator(R.drawable.ic_calculator_line, R.drawable.ic_calculator_3d),
     Calendar(R.drawable.ic_calendar_line, R.drawable.ic_calendar_3d),
+    Camera(R.drawable.ic_camera_line, R.drawable.ic_camera_3d),
     Car(R.drawable.ic_car_line, R.drawable.ic_car_3d),
     Card(R.drawable.ic_card_line, R.drawable.ic_card_3d),
     Cart(R.drawable.ic_cart_line, R.drawable.ic_cart_3d),

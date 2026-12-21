@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Photo entry (1.0.0 part F, spec-F.md b4): the camera app writes the photo into one empty file of the app's cache,
+     photos/, through PhotoFileProvider. Nothing else of the app, and never a kept photo (filesDir/expense-photos/), is
+     offered through it. -->
+<paths>
+    <cache-path
+        name="photos"
+        path="photos/" />
+</paths>

@@ -19,6 +19,13 @@ okhttp = "5.5.1"
 credentials = "1.6.0"
 googleid = "1.2.1"
 firebaseMessaging = "26.0.2"
+# 1.0.0 part F photo core (S3, spec-F.md F2): ML Kit text recognition and image labelling through Google Play
+# services (unbundled: the models download once through Play services), EXIF for straightening photos, and
+# play-services-base for ModuleInstallClient. No genai-prompt in 1.0.
+mlkitTextRecognition = "19.0.2"
+mlkitImageLabeling = "16.0.8"
+exifinterface = "1.4.2"
+playServicesBase = "18.9.0"
 
 [libraries]
 androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "coreKtx" }
@@ -56,6 +63,11 @@ androidx-credentials = { module = "androidx.credentials:credentials", version.re
 androidx-credentials-play-services-auth = { module = "androidx.credentials:credentials-play-services-auth", version.ref = "credentials" }
 googleid = { module = "com.google.android.libraries.identity.googleid:googleid", version.ref = "googleid" }
 firebase-messaging = { module = "com.google.firebase:firebase-messaging", version.ref = "firebaseMessaging" }
+# 1.0.0 part F photo core (S3)
+mlkit-text-recognition = { module = "com.google.android.gms:play-services-mlkit-text-recognition", version.ref = "mlkitTextRecognition" }
+mlkit-image-labeling = { module = "com.google.android.gms:play-services-mlkit-image-labeling", version.ref = "mlkitImageLabeling" }
+androidx-exifinterface = { module = "androidx.exifinterface:exifinterface", version.ref = "exifinterface" }
+play-services-base = { module = "com.google.android.gms:play-services-base", version.ref = "playServicesBase" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
