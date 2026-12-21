@@ -66,6 +66,9 @@ enum class ThemeChoice {
  * knows (spec b7): set when Android adds it (the tile's `onTileAdded`, or "added" or "already added" from the
  * add-tile dialog) and whenever Quick Settings shows it, cleared when the person removes it. You > More and its sheet
  * read it (B 34 to B 39).
+ * @param smsCutNoteDismissed true once the person tapped "Got it" on the note about the banks' SMS for small payments
+ * (build/keep/v1.0.0/spec.md b9; design/spec/v1.0.0 D 70 to D 80): Home shows it after onboarding until then, and never
+ * again on this install.
  */
 data class AppSettings(
     val userName: String? = null,
@@ -77,6 +80,7 @@ data class AppSettings(
     val remindersOn: Boolean = true,
     val smsAskedBefore: Boolean = false,
     val quickTileAdded: Boolean = false,
+    val smsCutNoteDismissed: Boolean = false,
 )
 
 /** Reads and writes [AppSettings] in a Preferences DataStore. Writes are main-safe. */
@@ -94,6 +98,7 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
             remindersOn = prefs[REMINDERS_ON] ?: true,
             smsAskedBefore = prefs[SMS_ASKED_BEFORE] ?: false,
             quickTileAdded = prefs[QUICK_TILE_ADDED] ?: false,
+            smsCutNoteDismissed = prefs[SMS_CUT_NOTE_DISMISSED] ?: false,
         )
     }.distinctUntilChanged()
 
@@ -138,6 +143,14 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
         store.edit { it[QUICK_TILE_ADDED] = added }
     }
 
+    /**
+     * "Got it" on Home's note about the banks' SMS for small payments: it is not shown again
+     * ([AppSettings.smsCutNoteDismissed]).
+     */
+    suspend fun dismissSmsCutNote() {
+        store.edit { it[SMS_CUT_NOTE_DISMISSED] = true }
+    }
+
     /** Marks onboarding finished, so the app opens on Home from now on. */
     suspend fun completeOnboarding() {
         store.edit { it[ONBOARDING_DONE] = true }
@@ -180,5 +193,6 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
         val PARSER_RULES_CLEANED = intPreferencesKey("parser_rules_cleaned")
         val WHATS_NEW_SHOWN = intPreferencesKey("whats_new_shown")
         val QUICK_TILE_ADDED = booleanPreferencesKey("quick_tile_added")
+        val SMS_CUT_NOTE_DISMISSED = booleanPreferencesKey("sms_cut_note_dismissed")
     }
 }

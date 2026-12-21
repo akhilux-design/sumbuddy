@@ -23,6 +23,8 @@ import com.expenses.app.groups.data.SplitLabel
 import com.expenses.app.lend.LendLabel
 import com.expenses.app.lend.LendMath
 import com.expenses.app.lend.LentSummary
+import com.expenses.app.notify.PaymentNotificationsFeature
+import com.expenses.app.quickadd.TileAnswer
 import com.expenses.app.ui.components.SelfAvatarColor
 import com.expenses.app.ui.format.payeeWording
 import com.expenses.app.ui.screens.activity.toActivityItem
@@ -96,6 +98,10 @@ import kotlinx.coroutines.sync.withLock
  * @param lentSummary what friends still owe (`LendRepository.observeSummary`): the LENT card on the Me side while
  * something is still to come back (design/spec/screens/02-everyday 248, 250), signed in or not, never on the Family
  * side.
+ * @param paymentNotificationsBuilt whether payment notifications are in this build
+ * ([PaymentNotificationsFeature.BUILT]): without them the note has no second row.
+ * @param paymentNotifications what the note's second row says about payment notifications: off, or on with how many
+ * apps are read (part A gives its state here).
  *
  * Ignore on the payment card puts "Payment ignored" / "₹450 at Swiggy" with Undo in the card's place (v0.3.3 70; flow
  * lane 10). With more payments waiting the next one takes the card's place under the bar (71). The bar goes when its
@@ -113,6 +119,13 @@ import kotlinx.coroutines.sync.withLock
  * "Suggestion 5"), on either side of the toggle. See opens the sheet of notes over Home (82), with the bar under it;
  * closing the sheet ends both. The bar is shown once: it goes when Home is left without See, and it never comes back
  * for that version, as the notes are claimed when it first shows.
+ *
+ * After onboarding, fresh installs and updates alike, the note about the banks' SMS for small payments shows as a
+ * banner right above the spent card, under the What's new bar, on either side of the toggle (build/keep/v1.0.0/spec.md
+ * b9; design/spec/v1.0.0 D 70 to D 80) until its "Got it", which is kept in the settings. Its words follow the date
+ * (India, before or from 1 Jan 2027) and the tracking mode; in manual mode the tip that offers automatic tracking waits
+ * until "Got it". The banner opens the note as a sheet; its first row offers the Quick add tile and turns into a tick
+ * once the tile is in Quick Settings.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class HomeViewModel(
@@ -131,6 +144,8 @@ class HomeViewModel(
     whatsNew: suspend () -> WhatsNew? = { null },
     lendLabels: Flow<Map<Long, LendLabel>> = flowOf(emptyMap()),
     lentSummary: Flow<LentSummary> = flowOf(LentSummary.Empty),
+    private val paymentNotificationsBuilt: Boolean = PaymentNotificationsFeature.BUILT,
+    paymentNotifications: Flow<PaymentNotificationsNote> = flowOf(PaymentNotificationsNote.Off),
 ) : ViewModel() {
     private val local = MutableStateFlow(LocalState())
 
@@ -222,9 +237,15 @@ class HomeViewModel(
         combine(family.observeFamily(), family.observeMonth(month)) { info, familyMonth -> FamilyData(info, familyMonth) }
     }
 
-    /** The toggle side, what only this screen decides, the family, and what friends still owe. */
-    private val side = combine(homeView, local, familyData, lentSummary.distinctUntilChanged()) { view, local, familyData, lent ->
-        Side(view, local, familyData, lent)
+    /** The toggle side, what only this screen decides, the family, what friends still owe and the note's second row. */
+    private val side = combine(
+        homeView,
+        local,
+        familyData,
+        lentSummary.distinctUntilChanged(),
+        paymentNotifications.distinctUntilChanged(),
+    ) { view, local, familyData, lent, notifications ->
+        Side(view, local, familyData, lent, notifications)
     }
 
     /** What the tab shows; null until the first read from the database and the settings. */
@@ -260,8 +281,40 @@ class HomeViewModel(
             is HomeEvent.UndoBillPaid -> viewModelScope.launch { expenses.undoBillMatch(event.paymentIds) }
             HomeEvent.SeeWhatsNew -> local.update { it.copy(whatsNew = it.whatsNew?.copy(sheetOpen = true)) }
             HomeEvent.CloseWhatsNew -> local.update { it.copy(whatsNew = null) }
+            HomeEvent.OpenNote -> local.update { it.copy(noteSheet = NoteSheet.Note) }
+            HomeEvent.CloseNote, HomeEvent.TryPaymentNotifications -> local.update { it.copy(noteSheet = null) }
+            HomeEvent.NoteGotIt -> {
+                // Gone at once; the settings keep it gone from the next start on.
+                local.update { it.copy(noteGotIt = true, noteSheet = null) }
+                viewModelScope.launch { settings.dismissSmsCutNote() }
+            }
+            // Only Android 12 and older come here, which have no add-tile dialog: the steps to add it by hand (B 37).
+            HomeEvent.NoteAddTile -> local.update { state -> if (state.noteSheet == null) state else state.copy(noteSheet = NoteSheet.TileSteps) }
             else -> Unit
         }
+    }
+
+    /**
+     * "Add a payment in two taps" on the note, on Android 13 and later: returns true when the caller should ask Android
+     * to add the tile now (`QuickAdd.requestTile`) and give its answer to [onTileAnswer]. False while an ask is already
+     * out (a second tap, which Android would refuse as "in progress") or while the note is not open.
+     */
+    fun startTileRequest(): Boolean {
+        var start = false
+        local.update { state ->
+            start = state.noteSheet == NoteSheet.Note && !state.askingForTile
+            if (start) state.copy(askingForTile = true) else state
+        }
+        return start
+    }
+
+    /**
+     * Android's answer to the add-tile dialog asked from the note (spec b7): added or already added keeps the tile as
+     * added, so the row turns into its tick (D 72); anything else changes nothing on the note.
+     */
+    fun onTileAnswer(answer: TileAnswer) {
+        local.update { it.copy(askingForTile = false) }
+        if (answer == TileAnswer.Added) viewModelScope.launch { settings.setQuickTileAdded(true) }
     }
 
     /**
@@ -355,9 +408,10 @@ class HomeViewModel(
         )
         val today = now.atZone(clock.zone).toLocalDate()
         val info = side.family.info
+        val note = noteOf(appSettings, now, side)
         if (side.view == HomeView.Family && info != null) {
             return familyMonthState(user, today, thisMonth.month, info, side.family.month, split.offline)
-                .copy(whatsNew = side.local.whatsNew)
+                .copy(whatsNew = side.local.whatsNew, note = note)
         }
         val local = side.local
         // The payment just ignored is off the card from the tap, before the database says so, and stays off until
@@ -373,7 +427,8 @@ class HomeViewModel(
         val content = when {
             // 02 draws no split tiles, also for someone who splits (its Latest has a Flat 302 share).
             appSettings.trackingMode == TrackingMode.MANUAL -> HomeContent.Manual(
-                showTrackingTip = !local.tipDismissed,
+                // Two yellow cards never show together: the tip waits until the note's "Got it" (spec b9, D 74).
+                showTrackingTip = !local.tipDismissed && note == null,
                 latest = latestItems,
             )
             !family && detected.isEmpty() && latest.isEmpty() && lists.cardBills.isEmpty() -> HomeContent.StartFresh
@@ -405,6 +460,23 @@ class HomeViewModel(
             ringAmounts = if (family) emptyList() else ringAmountsOf(thisMonth.added),
             // Loans are the person's own: on the Me side only, while something is still to come back (C 50).
             lent = side.lent.takeIf { !family && it.stillOutMinor > 0 }?.let { LentEntry(it.stillOutMinor, it.openPeople, it.onlyOpenName) },
+            note = note,
+        )
+    }
+
+    /**
+     * The note about the banks' SMS for small payments (spec b9), or null: shown once onboarding is done, until "Got
+     * it". Its words follow [now] (India) and the tracking mode; its rows follow the Quick add tile and payment
+     * notifications.
+     */
+    private fun noteOf(appSettings: AppSettings, now: Instant, side: Side): SmsCutNote? {
+        if (!appSettings.onboardingDone || appSettings.smsCutNoteDismissed || side.local.noteGotIt) return null
+        return SmsCutNote(
+            date = noteDateAt(now),
+            manual = appSettings.trackingMode == TrackingMode.MANUAL,
+            tileAdded = appSettings.quickTileAdded,
+            notifications = side.notifications.takeIf { paymentNotificationsBuilt },
+            sheet = side.local.noteSheet,
         )
     }
 
@@ -538,12 +610,18 @@ class HomeViewModel(
      * @param ignored "Payment ignored" with Undo, or null for none.
      * @param ignoring the payments ignored here whose write has not ended yet, kept off the card meanwhile.
      * @param whatsNew "Updated to 0.3.3" and its sheet, or null for none.
+     * @param noteSheet what the note's banner opened over Home, or null for nothing.
+     * @param noteGotIt "Got it" was tapped on the note: it is gone before the settings say so.
+     * @param askingForTile Android's add-tile dialog, asked from the note, has not answered yet.
      */
     private data class LocalState(
         val tipDismissed: Boolean = false,
         val ignored: IgnoredBar? = null,
         val ignoring: Set<Long> = emptySet(),
         val whatsNew: WhatsNewBar? = null,
+        val noteSheet: NoteSheet? = null,
+        val noteGotIt: Boolean = false,
+        val askingForTile: Boolean = false,
     )
 
     /**
@@ -564,8 +642,14 @@ class HomeViewModel(
     /** The family on this phone ([info]) and its month this month; both null without a family. */
     private data class FamilyData(val info: FamilyInfo?, val month: FamilyMonth?)
 
-    /** The toggle side, what only this screen decides, the family, and what friends still owe. */
-    private data class Side(val view: HomeView, val local: LocalState, val family: FamilyData, val lent: LentSummary = LentSummary.Empty)
+    /** The toggle side, what only this screen decides, the family, what friends still owe and payment notifications. */
+    private data class Side(
+        val view: HomeView,
+        val local: LocalState,
+        val family: FamilyData,
+        val lent: LentSummary = LentSummary.Empty,
+        val notifications: PaymentNotificationsNote = PaymentNotificationsNote.Off,
+    )
 
     private companion object {
         /** How many of the newest expenses Home lists. */

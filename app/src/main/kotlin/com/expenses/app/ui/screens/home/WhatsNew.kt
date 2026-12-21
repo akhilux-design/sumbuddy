@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Immutable
 import com.expenses.app.R
+import com.expenses.app.notify.PaymentNotificationsFeature
 import com.expenses.app.ui.icons.AppIcon
 
 /**
@@ -53,11 +54,60 @@ val WhatsNew040: WhatsNew = WhatsNew(
 )
 
 /**
- * The notes this build ships. For each release write new ones (a value like [WhatsNew040], with its strings in
- * `strings_whats_new.xml`), short and plain, never leading with SMS; or set this to null for a release with nothing to
- * announce (docs/releasing.md). Notes left for an older version are never shown.
+ * 1.0.0's notes, one value each, so every part of 1.0 adds its own line (build/keep/v1.0.0/plan-1.0.md 2.6; the sheet
+ * is design/spec/v1.0.0 D 76 at its top and G 229 at its end). Their strings are `whats_new_1_0_0_<note>_title` and
+ * `_body` in `strings_whats_new.xml`.
  */
-val ShippedWhatsNew: WhatsNew? = WhatsNew040
+object WhatsNew100Notes {
+    /** `plus` "Quick add" / "Add a payment from Quick Settings or the app icon." (part B). */
+    val QuickAdd: WhatsNewNote = WhatsNewNote(
+        AppIcon.Plus,
+        R.string.whats_new_1_0_0_quick_add_title,
+        R.string.whats_new_1_0_0_quick_add_body,
+    )
+
+    /** `bell` "Payment notifications" / "Try it: payments from bank emails and app notifications." (part A). */
+    val PaymentNotifications: WhatsNewNote = WhatsNewNote(
+        AppIcon.Bell,
+        R.string.whats_new_1_0_0_payment_notifications_title,
+        R.string.whats_new_1_0_0_payment_notifications_body,
+    )
+
+    /** `help` "Help when Android blocks access" / "Clear steps for SMS and notification access." (part C). */
+    val RestrictedHelp: WhatsNewNote = WhatsNewNote(
+        AppIcon.Help,
+        R.string.whats_new_1_0_0_restricted_help_title,
+        R.string.whats_new_1_0_0_restricted_help_body,
+    )
+
+    /**
+     * The notes in the sheet's order (plan-1.0.md 2.6): money you borrowed, other currencies and fill in from a photo
+     * (parts E, G and F) go first when they are built, then Quick add, Payment notifications and the help. What nothing
+     * else announces leads; the Home note already tells everyone about quick add and payment notifications.
+     *
+     * @param paymentNotifications whether payment notifications are in this build: without them their note is left out.
+     */
+    fun inOrder(paymentNotifications: Boolean = PaymentNotificationsFeature.BUILT): List<WhatsNewNote> = listOfNotNull(
+        QuickAdd,
+        PaymentNotifications.takeIf { paymentNotifications },
+        RestrictedHelp,
+    )
+}
+
+/**
+ * 1.0.0's notes (versionCode 8): [WhatsNew100Notes.inOrder]. The bar reads "Updated to 1.0.0" (design/spec/v1.0.0
+ * D 71) and the sheet "What's new in 1.0.0" (D 76); its notes scroll above a pinned "Got it" when they are taller than
+ * the room.
+ */
+val WhatsNew100: WhatsNew = WhatsNew(versionCode = 8, versionName = "1.0.0", notes = WhatsNew100Notes.inOrder())
+
+/**
+ * The notes this build ships. For each release write new ones (a value like [WhatsNew100], with its strings in
+ * `strings_whats_new.xml`), short and plain, never leading with SMS; or set this to null for a release with nothing to
+ * announce (docs/releasing.md). Notes left for an older version are never shown, and notes for a newer one (1.0.0's
+ * while this build is still versionCode 7) wait for it.
+ */
+val ShippedWhatsNew: WhatsNew? = WhatsNew100
 
 /**
  * The notes Home announces on this open, or null (v0.3.3 flow lane 09, "Suggestion 5: what's new"). The first open of

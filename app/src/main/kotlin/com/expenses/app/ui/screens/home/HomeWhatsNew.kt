@@ -44,8 +44,10 @@ internal fun WhatsNewBanner(whatsNew: WhatsNew, onSee: () -> Unit) {
 
 /**
  * The sheet "What's new in 0.3.3" over Home (v0.3.3 82): one Info Row per note, 16 apart, then a Primary Large "Got it"
- * across the sheet, 40 above its bottom edge as drawn. Got it, a tap on the scrim and a swipe down call [onClose]; the
- * caller handles Back. The notes ship inside the app, so the sheet has no loading or error state.
+ * across the sheet, 40 above its bottom edge as drawn. When the notes are taller than the room (1.0.0's six, or a large
+ * font size; design/spec/v1.0.0 D 76, G 229), the title and the notes scroll and "Got it" stays pinned. Got it, a tap on
+ * the scrim and a swipe down call [onClose]; the caller handles Back. The notes ship inside the app, so the sheet has
+ * no loading or error state.
  *
  * @param whatsNew the notes.
  * @param onClose called when the person closes the sheet.
@@ -58,18 +60,20 @@ internal fun WhatsNewSheet(whatsNew: WhatsNew, onClose: () -> Unit, overlay: Ove
         onDismiss = onClose,
         overlay = overlay,
         bottomPadding = Space.s40,
+        footer = {
+            AppButton(
+                label = stringResource(R.string.whats_new_got_it),
+                onClick = overlay.guard(onClose),
+                modifier = Modifier.fillMaxWidth(),
+                style = ButtonStyle.Primary,
+                size = ButtonSize.Large,
+            )
+        },
     ) {
         Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.s16)) {
             whatsNew.notes.forEach { note ->
                 InfoRow(title = stringResource(note.title), subtitle = stringResource(note.body), icon = note.icon)
             }
         }
-        AppButton(
-            label = stringResource(R.string.whats_new_got_it),
-            onClick = overlay.guard(onClose),
-            modifier = Modifier.fillMaxWidth(),
-            style = ButtonStyle.Primary,
-            size = ButtonSize.Large,
-        )
     }
 }

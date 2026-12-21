@@ -73,6 +73,14 @@ class SettingsRepositoryTest {
         assertFalse(repo.settings.first().quickTileAdded)
     }
 
+    /** Home's note about the banks' SMS (spec b9): shown until "Got it", which is kept for good. */
+    @Test fun theSmsCutNoteIsKeptDismissed() = runTest {
+        val repo = repository()
+        assertFalse(repo.settings.first().smsCutNoteDismissed)
+        repo.dismissSmsCutNote()
+        assertTrue(repo.settings.first().smsCutNoteDismissed)
+    }
+
     @Test fun theThemeChoiceRoundTrips() = runTest {
         val repo = repository()
         for (choice in listOf(ThemeChoice.LIGHT, ThemeChoice.DARK, ThemeChoice.SYSTEM)) {

@@ -1,0 +1,199 @@
+package com.expenses.app.ui.screens.home
+
+import androidx.activity.ComponentActivity
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
+import com.expenses.app.ui.components.MainTab
+import com.expenses.app.ui.shell.MainScaffold
+import com.expenses.app.ui.theme.AppTheme
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/**
+ * The note about the banks' SMS on Home (design/spec/v1.0.0 D 70 to D 80): the banner above the spent card, its words,
+ * the sheet with its rows and Got it, and Back.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(qualifiers = "w360dp-h800dp")
+class SmsCutNoteViewTest {
+    @get:Rule
+    val compose = createAndroidComposeRule<ComponentActivity>()
+
+    private val events = mutableListOf<HomeEvent>()
+    private var state by mutableStateOf(SmsCutNoteSamples.home)
+
+    private fun show(shown: HomeUiState) {
+        state = shown
+        compose.setContent {
+            AppTheme(dark = false, reducedMotion = true) {
+                MainScaffold(active = MainTab.Home, onSelect = {}) { padding ->
+                    HomeScreen(state = state, contentPadding = padding, onEvent = { events += it })
+                }
+            }
+        }
+    }
+
+    private val bannerDescription = "Heads up. Fewer SMS for small payments. ₹500 or less, from January."
+
+    /** D 70: one button with the tag, title and line in words, between the greeting and the spent card. */
+    @Test fun theBannerSitsAboveTheSpentCardAndOpensTheNote() {
+        show(SmsCutNoteSamples.home)
+
+        val banner = compose.onNodeWithContentDescription(bannerDescription).assertIsDisplayed().getUnclippedBoundsInRoot()
+        val greeting = compose.onNodeWithText("Hey Arjun").getUnclippedBoundsInRoot()
+        val spent = compose.onNodeWithText("SPENT IN NOVEMBER", ignoreCase = true).getUnclippedBoundsInRoot()
+        assertTrue("banner under the greeting", banner.top > greeting.bottom)
+        assertTrue("banner above the spent card", banner.bottom < spent.top)
+
+        compose.onNodeWithContentDescription(bannerDescription).performClick()
+        assertEquals(listOf<HomeEvent>(HomeEvent.OpenNote), events)
+    }
+
+    /** D 71: under "Updated to 1.0.0". */
+    @Test fun afterAnUpdateTheBannerIsUnderWhatsNew() {
+        show(SmsCutNoteSamples.homeAfterUpdate)
+
+        val bar = compose.onNodeWithText("Updated to 1.0.0").getUnclippedBoundsInRoot()
+        val banner = compose.onNodeWithContentDescription(bannerDescription).getUnclippedBoundsInRoot()
+        assertTrue(bar.bottom < banner.top)
+    }
+
+    /** Not drawn: the banner from 1 Jan says "since January". */
+    @Test fun fromJanuaryTheBannerSaysSince() {
+        show(SmsCutNoteSamples.homeSinceJanuary)
+
+        compose.onNodeWithContentDescription("Heads up. Fewer SMS for small payments. ₹500 or less, since January.")
+            .assertIsDisplayed()
+    }
+
+    /** D 78: the words in SMS mode, both rows, and Got it ends the note. */
+    @Test fun theSheetSaysWhatChangesAndGotItEndsTheNote() {
+        show(SmsCutNoteSamples.sheet)
+
+        compose.onNodeWithText("HEADS UP").assertIsDisplayed()
+        compose.onNodeWithText(
+            "From January, many banks stop sending an SMS for payments of ₹500 or less. SumBuddy still reads every " +
+                "SMS that comes, so some small payments may not show up.",
+        ).assertIsDisplayed()
+        compose.onNodeWithText("Add a payment in two taps").assertIsDisplayed()
+        compose.onNodeWithText("Put Add payment in your Quick Settings.").assertIsDisplayed()
+        compose.onNodeWithText("Try payment notifications").assertIsDisplayed()
+
+        compose.onNodeWithText("Add a payment in two taps").performClick()
+        compose.onNodeWithText("Try payment notifications").performClick()
+        compose.onNodeWithText("Got it").performClick()
+
+        assertEquals(
+            listOf(HomeEvent.NoteAddTile, HomeEvent.TryPaymentNotifications, HomeEvent.NoteGotIt),
+            events,
+        )
+    }
+
+    /** D 79: manual mode does not say the app reads SMS. */
+    @Test fun inManualModeTheSheetOffersQuickerWays() {
+        show(SmsCutNoteSamples.manualSheet)
+
+        compose.onNodeWithText(
+            "From January, many banks stop sending an SMS for payments of ₹500 or less. These make adding small " +
+                "payments quicker:",
+        ).assertIsDisplayed()
+        assertEquals(0, compose.onAllNodesWithText("SumBuddy still reads", substring = true).fetchSemanticsNodes().size)
+    }
+
+    /** D 75: from 1 Jan the words say the change has happened. */
+    @Test fun fromJanuaryTheSheetSaysSince() {
+        show(SmsCutNoteSamples.sheetSinceJanuary)
+
+        compose.onNodeWithText("Since January, many banks no longer send an SMS", substring = true).assertIsDisplayed()
+    }
+
+    /** D 72 and D 73: the tick rows say "Done" in words; the tile's has nothing to tap, payment notifications' opens. */
+    @Test fun doneRowsSayDoneInWords() {
+        show(SmsCutNoteSamples.sheetBothDone)
+
+        compose.onNodeWithContentDescription(
+            "Done: Quick Settings tile added. Swipe down from the top to find Add payment.",
+        ).assertIsDisplayed()
+        compose.onNodeWithContentDescription("Done: Payment notifications are on. Reading 5 apps").performClick()
+        assertEquals(0, compose.onAllNodesWithText("Add a payment in two taps").fetchSemanticsNodes().size)
+
+        assertEquals(listOf<HomeEvent>(HomeEvent.TryPaymentNotifications), events)
+    }
+
+    /** Until part A is in this build, the second row is not there. */
+    @Test fun withoutPaymentNotificationsTheSheetHasOneRow() {
+        show(SmsCutNoteSamples.withoutPaymentNotifications)
+
+        compose.onNodeWithText("Add a payment in two taps").assertIsDisplayed()
+        assertEquals(0, compose.onAllNodesWithText("Try payment notifications").fetchSemanticsNodes().size)
+    }
+
+    @Test fun backClosesTheSheetAndKeepsTheNote() {
+        show(SmsCutNoteSamples.sheet)
+
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+
+        assertEquals(listOf<HomeEvent>(HomeEvent.CloseNote), events)
+    }
+
+    /** The sheet covers the dock and Home: screen readers see only the note. */
+    @Test fun theSheetCoversHome() {
+        show(SmsCutNoteSamples.sheet)
+
+        assertEquals(0, compose.onAllNodesWithContentDescription("Groups").fetchSemanticsNodes().size)
+        assertEquals(0, compose.onAllNodesWithText("Hey Arjun").fetchSemanticsNodes().size)
+    }
+
+    /** Not drawn (B 37 over Home): Android 12's steps; Done closes them. */
+    @Test fun theTileStepsCloseWithDone() {
+        show(SmsCutNoteSamples.tileSteps)
+
+        compose.onNodeWithText("Done").performClick()
+
+        assertEquals(listOf<HomeEvent>(HomeEvent.CloseNote), events)
+    }
+
+    /** D 80 (the largest text) as a short screen: the words and rows scroll and Got it stays on screen. */
+    @Config(qualifiers = "w360dp-h280dp")
+    @Test fun aTallNoteScrollsAndGotItStaysPinned() {
+        show(SmsCutNoteSamples.sheet)
+
+        compose.onNodeWithText("Got it").assertIsDisplayed()
+        compose.onNodeWithText("Try payment notifications").assertIsNotDisplayed()
+        // A swipe, as a finger does it. (Robolectric never settles after a semantics scroll on any sheet.)
+        compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange))
+            .performTouchInput { swipeUp() }
+        compose.onNodeWithText("Try payment notifications").assertIsDisplayed()
+        compose.onNodeWithText("Got it").assertIsDisplayed()
+    }
+
+    /** A drag that starts on the pinned Got it scrolls the words too, and taps nothing. */
+    @Config(qualifiers = "w360dp-h280dp")
+    @Test fun aDragOnTheFooterScrollsTheNote() {
+        show(SmsCutNoteSamples.sheet)
+
+        compose.onNodeWithText("Got it").performTouchInput { swipeUp() }
+
+        compose.onNodeWithText("Try payment notifications").assertIsDisplayed()
+        assertTrue("the drag tapped: $events", events.isEmpty())
+    }
+}

@@ -11,6 +11,7 @@ import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import com.expenses.app.BuildConfig
 import com.expenses.app.di.appViewModel
+import com.expenses.app.quickadd.QuickAdd
 import com.expenses.app.ui.components.MainTab
 import com.expenses.app.ui.nav.AddExpense
 import com.expenses.app.ui.nav.AddToExpenses
@@ -53,8 +54,9 @@ fun NavGraphBuilder.homeDestinations(navController: NavController) {
  * card opens Statistics on this month, for Me, or for Family on the Family side with a family (v0.3.3 91, 93). Each navigation runs once,
  * however fast the person taps. "Payment ignored" offers Undo for about 6 seconds (longer with Android's "Time to take
  * action", no limit with TalkBack on) and goes when Home leaves the screen; Undo plays `haptic/confirm`. After an
- * update, "Updated to 0.4.0" shows once with the notes this build ships ([ShippedWhatsNew]). The LENT card opens the Lent
- * screen (design/spec/screens/02-everyday 248).
+ * update, "Updated to <version>" shows once with the notes this build ships ([ShippedWhatsNew]). The LENT card opens the Lent
+ * screen (design/spec/screens/02-everyday 248). The note about the banks' SMS for small payments opens as a sheet; its
+ * first row asks Android to add the Quick add tile (design/spec/v1.0.0 B 32) on Android 13 and later.
  *
  * @param contentPadding the space to keep clear of the status bar and the bottom navigation.
  * @param navController moves to the screens Home opens.
@@ -151,11 +153,24 @@ private fun HomeRoute(contentPadding: PaddingValues, navController: NavControlle
                         haptics.confirm()
                         viewModel.onEvent(event)
                     }
+                    // The note's first row (spec b7): Android's add-tile dialog on Android 13 and later, only while the
+                    // app is in front, its answer back to the note; the steps to add it by hand before (B 37).
+                    HomeEvent.NoteAddTile -> if (QuickAdd.canRequestTile()) {
+                        if (viewModel.startTileRequest()) QuickAdd.requestTile(context, viewModel::onTileAnswer)
+                    } else {
+                        viewModel.onEvent(event)
+                    }
+                    // The note's second row closes the sheet. Part A opens its screen here (A 02, or A 05 while on); the
+                    // row is not shown before part A is in this build (PaymentNotificationsFeature).
+                    HomeEvent.TryPaymentNotifications -> viewModel.onEvent(event)
                     is HomeEvent.ViewChanged,
                     is HomeEvent.IgnoreDetectedPayment,
                     HomeEvent.DismissTrackingTip,
                     HomeEvent.SeeWhatsNew,
                     HomeEvent.CloseWhatsNew,
+                    HomeEvent.OpenNote,
+                    HomeEvent.CloseNote,
+                    HomeEvent.NoteGotIt,
                     -> viewModel.onEvent(event)
                 }
             },

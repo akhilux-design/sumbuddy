@@ -3,6 +3,7 @@ package com.expenses.app.ui.screens.home
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.expenses.app.BuildConfig
+import com.expenses.app.notify.PaymentNotificationsFeature
 import com.expenses.app.ui.icons.AppIcon
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -14,7 +15,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
-/** Which open announces What's new (v0.3.3 81; flow lane 09, "Suggestion 5"), and the notes of 0.3.3 and 0.4.0. */
+/** Which open announces What's new (v0.3.3 81; flow lane 09, "Suggestion 5"), and the notes of 0.3.3, 0.4.0 and 1.0.0. */
 @RunWith(RobolectricTestRunner::class)
 class WhatsNewTest {
     /** The versions claimed, as `SettingsRepository.claimWhatsNew` keeps them. */
@@ -92,14 +93,51 @@ class WhatsNewTest {
         assertEquals(listOf(AppIcon.Cash, AppIcon.CheckCircle, AppIcon.Users), WhatsNew040.notes.map { it.icon })
     }
 
-    /** 0.4.0 ships its own notes, for the version this build is, and 0.3.3's are no longer announced. */
-    @Test fun thisBuildShipsTheNotesOf040() = runTest {
-        assertSame(WhatsNew040, ShippedWhatsNew)
-        assertEquals(BuildConfig.VERSION_CODE, WhatsNew040.versionCode)
-        assertEquals(BuildConfig.VERSION_NAME.removeSuffix("-debug"), WhatsNew040.versionName)
+    /**
+     * 1.0.0's notes (build/keep/v1.0.0/plan-1.0.md 2.6): Quick add, Payment notifications once part A is in this build,
+     * and the help when Android blocks access, with the plus, bell and help icons, in that order.
+     */
+    @Test fun theNotesOf100FollowThePlan() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        assertEquals(8, WhatsNew100.versionCode)
+        assertEquals("1.0.0", WhatsNew100.versionName)
+        val all = WhatsNew100Notes.inOrder(paymentNotifications = true)
+        assertEquals(
+            listOf(
+                "Quick add" to "Add a payment from Quick Settings or the app icon.",
+                "Payment notifications" to "Try it: payments from bank emails and app notifications.",
+                "Help when Android blocks access" to "Clear steps for SMS and notification access.",
+            ),
+            all.map { context.getString(it.title) to context.getString(it.body) },
+        )
+        assertEquals(listOf(AppIcon.Plus, AppIcon.Bell, AppIcon.Help), all.map { it.icon })
+        assertEquals(
+            listOf(WhatsNew100Notes.QuickAdd, WhatsNew100Notes.RestrictedHelp),
+            WhatsNew100Notes.inOrder(paymentNotifications = false),
+        )
+    }
 
-        assertSame(WhatsNew040, announce(notes = ShippedWhatsNew, installed = 7))
-        assertNull(announce(notes = WhatsNew033, installed = 7))
+    /** Payment notifications are announced only by a build that has them. */
+    @Test fun the100NotesFollowTheFlag() {
+        assertEquals(WhatsNew100Notes.inOrder(), WhatsNew100.notes)
+        assertEquals(
+            PaymentNotificationsFeature.BUILT,
+            WhatsNew100Notes.PaymentNotifications in WhatsNew100.notes,
+        )
+    }
+
+    /**
+     * This build ships 1.0.0's notes. They show on the first open of versionCode 8 after an update; until the version
+     * steps up to 1.0.0 (still 7, 0.4.0) they are neither shown nor claimed.
+     */
+    @Test fun thisBuildShipsTheNotesOf100() = runTest {
+        assertSame(WhatsNew100, ShippedWhatsNew)
+        assertTrue(BuildConfig.VERSION_CODE <= WhatsNew100.versionCode)
+
+        assertNull(announce(notes = ShippedWhatsNew, installed = 7))
+        assertTrue(claimed.isEmpty())
+        assertSame(WhatsNew100, announce(notes = ShippedWhatsNew, installed = 8))
+        assertNull(announce(notes = WhatsNew040, installed = 8))
     }
 
     /**

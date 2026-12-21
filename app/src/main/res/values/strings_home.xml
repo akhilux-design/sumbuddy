@@ -119,4 +119,38 @@
     <string name="home_family_alone_button">Invite partner</string>
     <!-- The offline banner on the Family side with a family (06-family/07). -->
     <string name="home_offline_body_family">Your own expenses still work. The family month syncs when you are back online.</string>
+    <!-- The note about the banks' SMS for small payments (build/keep/v1.0.0/spec.md b9; design/spec/v1.0.0 D 70 to
+         D 80): a banner above the spent card after onboarding, until Got it, that opens the note as a sheet. Its words
+         follow the date (before or from 1 Jan 2027) and the tracking mode. Never shown in What's new. -->
+    <string name="home_note_title">Fewer SMS for small payments</string>
+    <!-- The banner's second line, before 1 Jan 2027 (D 70) and from then on (D 75). -->
+    <string name="home_note_banner_from_january">₹500 or less, from January</string>
+    <string name="home_note_banner_since_january">₹500 or less, since January</string>
+    <!-- What screen readers say for the banner, one button: %1$s is the tag ("Heads up"), %2$s the title, %3$s the
+         second line. -->
+    <string name="home_note_banner_description">%1$s. %2$s. %3$s.</string>
+    <string name="home_note_tag">Heads up</string>
+    <!-- The note's words in SMS mode (D 78, D 75). %1$s is the app name. -->
+    <string name="home_note_body_sms_from_january">From January, many banks stop sending an SMS for payments of ₹500 or less. %1$s still reads every SMS that comes, so some small payments may not show up.</string>
+    <string name="home_note_body_sms_since_january">Since January, many banks no longer send an SMS for payments of ₹500 or less. %1$s still reads every SMS that comes, so some small payments may not show up.</string>
+    <!-- The note's words in manual mode (D 79, D 75). -->
+    <string name="home_note_body_manual_from_january">From January, many banks stop sending an SMS for payments of ₹500 or less. These make adding small payments quicker:</string>
+    <string name="home_note_body_manual_since_january">Since January, many banks no longer send an SMS for payments of ₹500 or less. These make adding small payments quicker:</string>
+    <!-- First row: offers the Quick add tile (D 78), then its tick once the tile is added (D 72). %1$s is the action's
+         name (quickadd_action_label, "Add payment"). -->
+    <string name="home_note_tile_title">Add a payment in two taps</string>
+    <string name="home_note_tile_body">Put %1$s in your Quick Settings.</string>
+    <string name="home_note_tile_added_title">Quick Settings tile added</string>
+    <string name="home_note_tile_added_body">Swipe down from the top to find %1$s.</string>
+    <!-- Second row, only once payment notifications are in the app (D 78), then its tick while they are on (D 73). -->
+    <string name="home_note_notifications_title">Try payment notifications</string>
+    <string name="home_note_notifications_body">Experimental: payments from bank emails and app notifications.</string>
+    <string name="home_note_notifications_on_title">Payment notifications are on</string>
+    <plurals name="home_note_notifications_on_body">
+        <item quantity="one">Reading %d app</item>
+        <item quantity="other">Reading %d apps</item>
+    </plurals>
+    <!-- What screen readers say for a tick row: %1$s is its title, %2$s the line under it. -->
+    <string name="home_note_done_description">Done: %1$s. %2$s</string>
+    <string name="home_note_got_it">Got it</string>
 </resources>

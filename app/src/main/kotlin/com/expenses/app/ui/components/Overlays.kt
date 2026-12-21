@@ -51,7 +51,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.rememberScrollableState
+import androidx.compose.foundation.gestures.scrollable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -316,14 +319,22 @@ private fun DialogChoice(label: String, onClick: () -> Unit) {
  * **Keyboard.** While a field of the sheet is typed in, the sheet sits on the keyboard and scrolls inside the space left,
  * so the field stays in view (v0.3.3 flow, "Sheet above the keyboard").
  *
- * @param title the sheet's heading, for example "Priya Nair".
+ * **Taller than the screen.** The sheet rises at most to the status bar, and what does not fit scrolls. With a [footer]
+ * (design/spec/v1.0.0 D 76 What's new, D 80 the note at the largest text) only the part between the handle and the
+ * footer scrolls, and the footer (Got it) stays pinned at the bottom; a drag on the handle, the footer or the sheet's
+ * padding scrolls that part too, and what it does not scroll moves the sheet.
+ *
+ * @param title the sheet's heading, for example "Priya Nair"; with a [header], only what screen readers call the sheet.
  * @param onDismiss called by a tap on the scrim, or a drag down past the dismiss line.
  * @param overlay the [AnimatedOverlay][com.expenses.app.ui.motion.AnimatedOverlay] scope this sheet is shown in, or
  * null for a sheet that only arrives.
  * @param subtitle a Caption line in `color/text/secondary` 4dp under the title (Edit payment's "₹450 · Today 9:12 ·
- * HDFC card ••4521"), or null for none.
+ * HDFC card ••4521"), or null for none. Not shown with a [header].
  * @param bottomPadding the space under the last part: 32 as most sheets draw it, 40 on the v0.3.3 sheets that draw
  * that (82 What's new). Never less than 8 above the system navigation bar.
+ * @param header drawn in place of the title, for a sheet whose heading has more parts (the note's Tag, title and
+ * words, design/spec/v1.0.0 D 78); it scrolls with [content]. Null draws [title] in Heading/L.
+ * @param footer the parts pinned under the scrolling ones (a Got it button), or null to let everything scroll.
  * @param content the parts under the title, top to bottom.
  */
 @Composable
@@ -333,6 +344,8 @@ fun BottomSheet(
     overlay: OverlayScope? = null,
     subtitle: String? = null,
     bottomPadding: Dp = Space.s32,
+    header: (@Composable ColumnScope.() -> Unit)? = null,
+    footer: (@Composable ColumnScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -365,46 +378,90 @@ fun BottomSheet(
                 else -> SheetExit
             },
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .graphicsLayer { translationY = drag.offset }
-                    .onSizeChanged { drag.height = it.height }
-                    .clip(RoundedCornerShape(topStart = Radius.xxl, topEnd = Radius.xxl))
-                    .background(AppTheme.colors.bgSurfaceRaised)
-                    // Taps on the sheet itself do not reach the scrim.
-                    .pointerInput(Unit) { detectTapGestures { } }
-                    .semantics { paneTitle = title }
-                    // A drag the content does not scroll moves the sheet.
-                    .nestedScroll(drag)
-                    .verticalScroll(rememberScrollState())
-                    // 32 (or [bottomPadding]) below the buttons, as drawn, with the gesture bar inside them (8 above it at least).
-                    .padding(start = Space.s16, top = SheetPaddingTop, end = Space.s16, bottom = maxOf(bottomPadding, navBottom + Space.s8)),
-                verticalArrangement = Arrangement.spacedBy(Space.s16),
-            ) {
-                Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    Box(
-                        modifier = Modifier
-                            .size(width = HandleWidth, height = HandleHeight)
-                            .background(AppTheme.colors.borderStrong, RoundedCornerShape(Radius.full)),
-                    )
+            val sheet = Modifier
+                .fillMaxWidth()
+                .graphicsLayer { translationY = drag.offset }
+                .onSizeChanged { drag.height = it.height }
+                .clip(RoundedCornerShape(topStart = Radius.xxl, topEnd = Radius.xxl))
+                .background(AppTheme.colors.bgSurfaceRaised)
+                // Taps on the sheet itself do not reach the scrim.
+                .pointerInput(Unit) { detectTapGestures { } }
+                .semantics { paneTitle = title }
+                // A drag the content does not scroll moves the sheet.
+                .nestedScroll(drag)
+            // 32 (or [bottomPadding]) below the buttons, as drawn, with the gesture bar inside them (8 above it at least).
+            val padding = Modifier.padding(
+                start = Space.s16,
+                top = SheetPaddingTop,
+                end = Space.s16,
+                bottom = maxOf(bottomPadding, navBottom + Space.s8),
+            )
+            val heading: @Composable ColumnScope.() -> Unit = header ?: { SheetHeading(title, subtitle) }
+            if (footer == null) {
+                Column(
+                    modifier = sheet.verticalScroll(rememberScrollState()).then(padding),
+                    verticalArrangement = Arrangement.spacedBy(Space.s16),
+                ) {
+                    SheetHandle()
+                    heading()
+                    // A Secondary button on the grey sheet takes the lighter face, so it does not look disabled.
+                    OnRaisedSurface { content() }
                 }
-                if (subtitle == null) {
-                    SheetTitle(title)
-                } else {
-                    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.s4)) {
-                        SheetTitle(title)
-                        AppText(
-                            text = subtitle,
-                            style = AppTheme.type.caption,
-                            modifier = Modifier.fillMaxWidth(),
-                            color = AppTheme.colors.textSecondary,
-                        )
+            } else {
+                val scroll = rememberScrollState()
+                // A drag that starts outside the scrolling part (the handle, the footer, the padding) scrolls it too,
+                // and what it does not scroll moves the sheet, as anywhere on a sheet without a footer.
+                val outside = rememberScrollableState { delta -> scroll.dispatchRawDelta(delta) }
+                Column(
+                    modifier = sheet.scrollable(outside, Orientation.Vertical, reverseDirection = true).then(padding),
+                    verticalArrangement = Arrangement.spacedBy(Space.s16),
+                ) {
+                    SheetHandle()
+                    // Takes what is left above the footer, and no more than it needs.
+                    Column(
+                        modifier = Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(scroll),
+                        verticalArrangement = Arrangement.spacedBy(Space.s16),
+                    ) {
+                        heading()
+                        OnRaisedSurface { content() }
+                    }
+                    OnRaisedSurface {
+                        Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.s16)) {
+                            footer()
+                        }
                     }
                 }
-                // A Secondary button on the grey sheet takes the lighter face, so it does not look disabled.
-                OnRaisedSurface { content() }
             }
+        }
+    }
+}
+
+/** The sheet's grab handle, centred: 36 by 4, `color/border/strong`. */
+@Composable
+private fun SheetHandle() {
+    Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        Box(
+            modifier = Modifier
+                .size(width = HandleWidth, height = HandleHeight)
+                .background(AppTheme.colors.borderStrong, RoundedCornerShape(Radius.full)),
+        )
+    }
+}
+
+/** The sheet's title in Heading/L, with its Caption [subtitle] 4 under it when there is one. */
+@Composable
+private fun SheetHeading(title: String, subtitle: String?) {
+    if (subtitle == null) {
+        SheetTitle(title)
+    } else {
+        Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.s4)) {
+            SheetTitle(title)
+            AppText(
+                text = subtitle,
+                style = AppTheme.type.caption,
+                modifier = Modifier.fillMaxWidth(),
+                color = AppTheme.colors.textSecondary,
+            )
         }
     }
 }

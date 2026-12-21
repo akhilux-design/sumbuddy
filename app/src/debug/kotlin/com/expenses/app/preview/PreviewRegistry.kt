@@ -37,6 +37,7 @@ import com.expenses.app.preview.screens.restrictedScreenPreviews
 import com.expenses.app.preview.screens.reviewScreenPreviews
 import com.expenses.app.preview.screens.settleScreenPreviews
 import com.expenses.app.preview.screens.signInScreenPreviews
+import com.expenses.app.preview.screens.smsCutNoteScreenPreviews
 import com.expenses.app.preview.screens.splitScreenPreviews
 import com.expenses.app.preview.screens.splitwiseScreenPreviews
 import com.expenses.app.preview.screens.statsScreenPreviews
@@ -95,6 +96,7 @@ object PreviewRegistry {
             reviewScreenPreviews,
             settleScreenPreviews,
             signInScreenPreviews,
+            smsCutNoteScreenPreviews,
             splitScreenPreviews,
             splitwiseScreenPreviews,
             statsScreenPreviews,

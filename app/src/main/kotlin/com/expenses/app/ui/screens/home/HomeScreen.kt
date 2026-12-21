@@ -75,6 +75,9 @@ import com.expenses.app.ui.icons.AppIcon
 import com.expenses.app.ui.screens.activity.ActivityItem
 import com.expenses.app.ui.screens.activity.ActivityItemRow
 import com.expenses.app.ui.screens.cardbill.dayMonth
+import com.expenses.app.ui.screens.you.QuickAddPage
+import com.expenses.app.ui.screens.you.QuickAddSheet
+import com.expenses.app.ui.screens.you.YouEvent
 import com.expenses.app.ui.shell.TabOverlay
 import com.expenses.app.ui.theme.AppTheme
 import com.expenses.app.ui.theme.Radius
@@ -98,7 +101,9 @@ private val DividerHeight = 1.dp
  * person, Top categories and Latest replace the rest (06-family/02 to 07). After an update, "Updated to 0.3.3" with See
  * sits right above the spent card (v0.3.3 81), and its sheet covers the whole scaffold, the bottom navigation included
  * (82); Back closes the sheet. With something spent, the month ring at the spent card's top right shows the month by
- * category and opens Statistics (91, 93; none with nothing spent, 92).
+ * category and opens Statistics (91, 93; none with nothing spent, 92). After onboarding, until its "Got it", the note
+ * about the banks' SMS for small payments is a banner in the same place, under "Updated to 1.0.0" (design/spec/v1.0.0
+ * D 70, D 71); it opens the note as a sheet over the whole scaffold (D 78), and Back closes that sheet.
  *
  * The screen draws only what lies between the status bar and the bottom navigation; the body scrolls and runs
  * under the bottom navigation.
@@ -152,6 +157,11 @@ fun HomeScreen(
             // Right above the spent card (v0.3.3 81).
             item(key = "whats-new") { AnimatedItem { WhatsNewBanner(bar.whatsNew, onSee = { onEvent(HomeEvent.SeeWhatsNew) }) } }
         }
+        state.note?.let { note ->
+            // Under "Updated to 1.0.0", right above the spent card (design/spec/v1.0.0 D 70, D 71). "Got it" removes it
+            // with the list's motion.
+            item(key = "sms-cut-note") { AnimatedItem { SmsCutNoteBanner(note, onOpen = { onEvent(HomeEvent.OpenNote) }) } }
+        }
         if ((state.content as? HomeContent.FamilyMonth)?.loading == true) {
             // The first pull of the family month: the card's placeholder (06-family/06).
             item(key = "spent-loading") {
@@ -203,10 +213,22 @@ fun HomeScreen(
         }
     }
     val whatsNewSheet = state.whatsNew?.takeIf { it.sheetOpen }?.whatsNew
+    val noteSheet = state.note?.takeIf { it.sheet == NoteSheet.Note }
+    val tileSteps = state.note?.takeIf { it.sheet == NoteSheet.TileSteps }
     BackHandler(enabled = whatsNewSheet != null) { onEvent(HomeEvent.CloseWhatsNew) }
-    TabOverlay(modal = whatsNewSheet != null) {
+    BackHandler(enabled = state.note?.sheet != null) { onEvent(HomeEvent.CloseNote) }
+    TabOverlay(modal = whatsNewSheet != null || state.note?.sheet != null) {
         AnimatedOverlay(whatsNewSheet) { whatsNew ->
             WhatsNewSheet(whatsNew, onClose = { onEvent(HomeEvent.CloseWhatsNew) }, overlay = this)
+        }
+        // The note (D 78), and after its first row on Android 12 and older the steps to add the tile by hand (B 37).
+        AnimatedOverlay(noteSheet) { note -> SmsCutNoteSheet(note, onEvent = onEvent, overlay = this) }
+        AnimatedOverlay(tileSteps) {
+            QuickAddSheet(
+                page = QuickAddPage.Steps,
+                onEvent = { event -> if (event == YouEvent.CloseQuickAdd) onEvent(HomeEvent.CloseNote) },
+                overlay = this,
+            )
         }
     }
 }

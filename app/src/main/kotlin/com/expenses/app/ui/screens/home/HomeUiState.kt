@@ -45,6 +45,9 @@ import java.time.YearMonth
  * family, which has no Family statistics to open.
  * @param lent the LENT card between CARD BILLS and LATEST (design/spec/screens/02-everyday 248, 250): what friends
  * still owe, on the Me side only, while something is still to come back; null for none.
+ * @param note the note about the banks' SMS for small payments (build/keep/v1.0.0/spec.md b9; design/spec/v1.0.0 D 70
+ * to D 80): a banner right above the spent card, under "Updated to 1.0.0", that opens the note as a sheet; on both
+ * sides, after onboarding, until "Got it". Null for none.
  */
 @Immutable
 data class HomeUiState(
@@ -63,7 +66,65 @@ data class HomeUiState(
     val whatsNew: WhatsNewBar? = null,
     val ringAmounts: List<Long> = emptyList(),
     val lent: LentEntry? = null,
+    val note: SmsCutNote? = null,
 )
+
+/**
+ * Home's note about the banks' SMS for small payments (spec b9; design/spec/v1.0.0 D 70 to D 80): from January 2027
+ * many banks stop sending an SMS for payments of ₹500 or less. The banner "Fewer SMS for small payments" / "₹500 or
+ * less, from January" opens the note as a sheet ([sheet]) with the words for the date and the tracking mode, a row that
+ * offers the Quick add tile, a row that offers payment notifications, and "Got it", which ends it for good.
+ *
+ * @param date which words the date calls for: "from January" before 1 Jan 2027 in India, "since January" from then
+ * (D 75).
+ * @param manual true in manual mode: the sheet does not say the app still reads every SMS (D 79).
+ * @param tileAdded true while the Quick add tile is in Quick Settings: the first row is the tick "Quick Settings tile
+ * added" with nothing to tap (D 72) instead of "Add a payment in two taps" (D 78).
+ * @param notifications the second row, or null to leave it out (payment notifications are not in this build:
+ * [com.expenses.app.notify.PaymentNotificationsFeature]).
+ * @param sheet what is open over Home: the note, the steps to add the tile by hand (B 37, Android 12 and older), or
+ * nothing.
+ */
+@Immutable
+data class SmsCutNote(
+    val date: NoteDate,
+    val manual: Boolean,
+    val tileAdded: Boolean,
+    val notifications: PaymentNotificationsNote?,
+    val sheet: NoteSheet? = null,
+)
+
+/** The words of the note follow the date (spec b9): the banks' change starts on 1 January 2027. */
+enum class NoteDate {
+    /** Before 1 Jan 2027: "₹500 or less, from January"; "From January, many banks stop sending ..." (D 70, D 78). */
+    FromJanuary,
+
+    /** From 1 Jan 2027: "₹500 or less, since January"; "Since January, many banks no longer send ..." (D 75). */
+    SinceJanuary,
+}
+
+/** What the note's banner has opened over Home. */
+enum class NoteSheet {
+    /** The note itself (D 78, D 79, D 72, D 73, D 75, D 80). */
+    Note,
+
+    /** The Quick add sheet's steps to add the tile by hand (B 37), for Android 12 and older, which have no add-tile dialog. */
+    TileSteps,
+}
+
+/** The note's second row, about payment notifications (spec part A; D 78, D 73). */
+@Immutable
+sealed interface PaymentNotificationsNote {
+    /** Not on: "Try payment notifications" / "Experimental: payments from bank emails and app notifications." (D 78). */
+    data object Off : PaymentNotificationsNote
+
+    /**
+     * On: the tick "Payment notifications are on" / "Reading 5 apps", still with its chevron (D 73).
+     *
+     * @param apps how many listed apps are read.
+     */
+    data class On(val apps: Int) : PaymentNotificationsNote
+}
 
 /**
  * Home's LENT card (design/spec/screens/02-everyday 248): "₹7,000 still to come back" / "From 2 people" ("From Rahul"
@@ -366,4 +427,26 @@ sealed interface HomeEvent {
 
     /** "Got it", Back, a tap on the scrim or a swipe down on What's new: the sheet and the bar go for this version. */
     data object CloseWhatsNew : HomeEvent
+
+    /** The note's banner "Fewer SMS for small payments": open the note as a sheet (design/spec/v1.0.0 D 78). */
+    data object OpenNote : HomeEvent
+
+    /**
+     * Back, a tap above the sheet or a swipe down on the note, or Done on its tile steps (B 37): the sheet closes and the
+     * banner stays.
+     */
+    data object CloseNote : HomeEvent
+
+    /** "Got it" on the note: the sheet and the banner go, for good (spec b9). */
+    data object NoteGotIt : HomeEvent
+
+    /**
+     * "Add a payment in two taps" on the note: offer the Quick add tile (spec b7). On Android 13 and later the caller
+     * asks Android with its own dialog ([HomeViewModel.startTileRequest]); on Android 12 and older the steps to add it
+     * by hand open over Home (B 37).
+     */
+    data object NoteAddTile : HomeEvent
+
+    /** The note's second row: open payment notifications (A 02, or A 05 while they are on). The sheet closes. */
+    data object TryPaymentNotifications : HomeEvent
 }
