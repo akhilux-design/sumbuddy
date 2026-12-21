@@ -24,8 +24,8 @@ import com.expenses.app.ui.theme.Space
  * add is, the two ways in (the Quick Settings tile and the app icon's shortcut), then what fits the [page]:
  * - [QuickAddPage.Offer] (B 35): Primary Large "Add tile to Quick Settings", which asks Android with its own dialog
  *   (B 32), and Ghost "Close".
- * - [QuickAddPage.Added] (B 36): the first row reads "Tile added" with the tick; Secondary Large "Done" only.
- * - [QuickAddPage.Steps] (B 37, Android 12 and older): TO ADD THE TILE and three steps; "Done".
+ * - [QuickAddPage.Added] (B 36): the first row reads "Tile added" with the tick; Primary Large "Done" only.
+ * - [QuickAddPage.Steps] (B 37, Android 12 and older): TO ADD THE TILE and three steps; Primary Large "Done".
  * - [QuickAddPage.NotAdded] (B 38): "Android did not add the tile. You can add it yourself:", the steps, Primary
  *   "Try again" (asks once more) and Ghost "Close".
  * The rows only inform. Close, Done, a tap on the scrim and a drag down send [YouEvent.CloseQuickAdd]; the caller
@@ -108,12 +108,13 @@ internal fun QuickAddSheet(page: QuickAddPage, onEvent: (YouEvent) -> Unit, over
                         size = ButtonSize.Medium,
                     )
                 }
-                // On the grey sheet the Secondary face takes the lighter colour, so "Done" does not look disabled.
+                // The sheet's one closing action is Primary, as the note's Got it (D 78): a face the colour of the
+                // sheet reads as disabled.
                 QuickAddPage.Added, QuickAddPage.Steps -> AppButton(
                     label = stringResource(R.string.quickadd_done),
                     onClick = close,
                     modifier = Modifier.fillMaxWidth(),
-                    style = ButtonStyle.Secondary,
+                    style = ButtonStyle.Primary,
                     size = ButtonSize.Large,
                 )
             }
