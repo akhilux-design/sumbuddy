@@ -64,6 +64,30 @@ object YouSamples {
     /** Not drawn as a frame: the FAMILY row signed in with no family ("Share a monthly total with your partner"). */
     val familyNone: YouUiState = default.copy(family = YouFamily.None)
 
+    /**
+     * design/spec/v1.0.0 B 34: You (MORE) with its second row, Quick add, "Add a payment from Quick Settings"; ₹7,000
+     * still lent and "1.0.0 · Up to date" as the design draws them.
+     */
+    val quickAddRow: YouUiState = default.copy(
+        lent = YouLent.StillOut(700_000),
+        update = YouUpdate(installedName = "1.0.0", newVersion = null, checksOn = true),
+    )
+
+    /** B 39: the tile is in Quick Settings, so the row reads "Tile added to Quick Settings". */
+    val quickAddRowTileAdded: YouUiState = quickAddRow.copy(quickTileAdded = true)
+
+    /** B 35: the Quick add sheet over You, offering "Add tile to Quick Settings" (Android 13 and later). */
+    val quickAddSheet: YouUiState = quickAddRow.copy(quickAdd = QuickAddPage.Offer)
+
+    /** B 36: Android added the tile (or it was there already): "Tile added" and Done. */
+    val quickAddTileAdded: YouUiState = quickAddRowTileAdded.copy(quickAdd = QuickAddPage.Added)
+
+    /** B 37: Android 12 or older, with no add-tile dialog: the steps to add it by hand. */
+    val quickAddSteps: YouUiState = quickAddRow.copy(quickAdd = QuickAddPage.Steps)
+
+    /** B 38: Android did not add the tile: the steps, "Try again" and Close. */
+    val quickAddNotAdded: YouUiState = quickAddRow.copy(quickAdd = QuickAddPage.NotAdded)
+
     /** design/spec/screens/04-you/02-account: Arjun, his phone number and UPI ID. */
     val account: YouAccountUiState = YouAccountUiState(name = "Arjun", phone = "+91 98765 43210", upiId = "arjun@okhdfc")
 

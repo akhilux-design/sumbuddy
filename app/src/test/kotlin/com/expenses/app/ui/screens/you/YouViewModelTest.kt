@@ -11,6 +11,7 @@ import com.expenses.app.groups.data.FamilyInfo
 import com.expenses.app.groups.data.FamilyMember
 import com.expenses.app.groups.data.LoadState
 import com.expenses.app.lend.PersonChoice
+import com.expenses.app.quickadd.TileAnswer
 import com.expenses.app.ui.components.AvatarColor
 import com.expenses.app.ui.screens.family.ClearedViewModels
 import java.io.File
@@ -152,5 +153,98 @@ class YouViewModelTest {
 
         test.loans.markRepaid(loan)
         assertEquals(YouLent.NothingOut, vm.state.filterNotNull().first { it.lent == YouLent.NothingOut }.lent)
+    }
+
+    /**
+     * Quick add (spec b7; B 34 to B 39): the row's second line follows whether the tile is in Quick Settings; the sheet
+     * offers the tile, asks Android once at a time, and shows "Tile added" or the steps with "Try again" after its
+     * answer. Closing forgets the answer.
+     */
+    @Test fun theQuickAddSheetFollowsAndroidsAnswer() = runTest {
+        val settings = SettingsRepository(PreferenceDataStoreFactory.create(scope = backgroundScope) { File(folder, "settings.preferences_pb") })
+        val vm = viewModels.keep {
+            YouViewModel(settings, test.accounts, test.readSms, TestClock, MutableStateFlow(AuthState.SignedOut), canRequestTile = true)
+        }
+        backgroundScope.launch { vm.state.collect {} }
+        val first = vm.state.filterNotNull().first()
+        assertFalse(first.quickTileAdded)
+        assertNull(first.quickAdd)
+        // Closed, there is nothing to ask for.
+        assertFalse(vm.startTileRequest())
+
+        vm.onEvent(YouEvent.OpenQuickAdd)
+        assertEquals(QuickAddPage.Offer, vm.state.filterNotNull().first { it.quickAdd != null }.quickAdd)
+        assertTrue(vm.startTileRequest())
+        // A second tap while Android's dialog is up asks nothing (Android would answer "in progress").
+        assertFalse(vm.startTileRequest())
+
+        vm.onTileAnswer(TileAnswer.NotAdded)
+        assertEquals(QuickAddPage.NotAdded, vm.state.filterNotNull().first { it.quickAdd == QuickAddPage.NotAdded }.quickAdd)
+        assertFalse(settings.settings.first().quickTileAdded)
+
+        // "Try again" asks once more; this time the tile is added, and kept as added.
+        assertTrue(vm.startTileRequest())
+        vm.onTileAnswer(TileAnswer.Added)
+        val added = vm.state.filterNotNull().first { it.quickAdd == QuickAddPage.Added && it.quickTileAdded }
+        assertEquals(QuickAddPage.Added, added.quickAdd)
+        assertTrue(settings.settings.first { it.quickTileAdded }.quickTileAdded)
+
+        vm.onEvent(YouEvent.CloseQuickAdd)
+        val closed = vm.state.filterNotNull().first { it.quickAdd == null }
+        assertTrue("B 39: the row says the tile is added", closed.quickTileAdded)
+
+        // Opened again while the tile is there: "Tile added" at once.
+        vm.onEvent(YouEvent.OpenQuickAdd)
+        assertEquals(QuickAddPage.Added, vm.state.filterNotNull().first { it.quickAdd != null }.quickAdd)
+        vm.onEvent(YouEvent.CloseQuickAdd)
+
+        // Edge case 22: the person removed the tile; the row and the sheet offer it again.
+        settings.setQuickTileAdded(false)
+        vm.state.filterNotNull().first { !it.quickTileAdded }
+        vm.onEvent(YouEvent.OpenQuickAdd)
+        assertEquals(QuickAddPage.Offer, vm.state.filterNotNull().first { it.quickAdd != null }.quickAdd)
+    }
+
+    /** A closed sheet forgets Android's last "no": opened again it offers the tile, not the steps. */
+    @Test fun closingTheQuickAddSheetForgetsTheLastAnswer() = runTest {
+        val settings = SettingsRepository(PreferenceDataStoreFactory.create(scope = backgroundScope) { File(folder, "settings.preferences_pb") })
+        val vm = viewModels.keep {
+            YouViewModel(settings, test.accounts, test.readSms, TestClock, MutableStateFlow(AuthState.SignedOut), canRequestTile = true)
+        }
+        backgroundScope.launch { vm.state.collect {} }
+        vm.onEvent(YouEvent.OpenQuickAdd)
+        assertTrue(vm.startTileRequest())
+        vm.onTileAnswer(TileAnswer.NotAdded)
+        vm.state.filterNotNull().first { it.quickAdd == QuickAddPage.NotAdded }
+
+        vm.onEvent(YouEvent.CloseQuickAdd)
+        vm.state.filterNotNull().first { it.quickAdd == null }
+        vm.onEvent(YouEvent.OpenQuickAdd)
+        assertEquals(QuickAddPage.Offer, vm.state.filterNotNull().first { it.quickAdd != null }.quickAdd)
+    }
+
+    /** B 37: on Android 12 and older the sheet shows the steps, and there is no dialog to ask for. */
+    @Test fun withoutAndroidsDialogTheSheetShowsTheSteps() = runTest {
+        val settings = SettingsRepository(PreferenceDataStoreFactory.create(scope = backgroundScope) { File(folder, "settings.preferences_pb") })
+        val vm = viewModels.keep {
+            YouViewModel(settings, test.accounts, test.readSms, TestClock, MutableStateFlow(AuthState.SignedOut), canRequestTile = false)
+        }
+        backgroundScope.launch { vm.state.collect {} }
+        vm.onEvent(YouEvent.OpenQuickAdd)
+        assertEquals(QuickAddPage.Steps, vm.state.filterNotNull().first { it.quickAdd != null }.quickAdd)
+        assertFalse(vm.startTileRequest())
+
+        // The tile added by hand (the tile itself says so when Quick Settings shows it): "Tile added".
+        settings.setQuickTileAdded(true)
+        assertEquals(QuickAddPage.Added, vm.state.filterNotNull().first { it.quickTileAdded }.quickAdd)
+    }
+
+    /** Which page of the Quick add sheet fits (spec b7). */
+    @Test fun theQuickAddPageFitsThePhoneAndTheAnswer() {
+        assertEquals(QuickAddPage.Offer, quickAddPage(tileAdded = false, canRequestTile = true, refused = false))
+        assertEquals(QuickAddPage.NotAdded, quickAddPage(tileAdded = false, canRequestTile = true, refused = true))
+        assertEquals(QuickAddPage.Steps, quickAddPage(tileAdded = false, canRequestTile = false, refused = false))
+        assertEquals(QuickAddPage.Added, quickAddPage(tileAdded = true, canRequestTile = true, refused = true))
+        assertEquals(QuickAddPage.Added, quickAddPage(tileAdded = true, canRequestTile = false, refused = false))
     }
 }

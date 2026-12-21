@@ -12,6 +12,7 @@ import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import com.expenses.app.di.appViewModel
+import com.expenses.app.quickadd.QuickAdd
 import com.expenses.app.ui.components.MainTab
 import com.expenses.app.ui.nav.AccountsAndCards
 import com.expenses.app.ui.nav.AppUpdate
@@ -106,7 +107,8 @@ fun NavGraphBuilder.youDestinations(navController: NavController) {
 /**
  * The You tab with its ViewModel. Switching SMS tracking on opens the Privacy promise, which asks for SMS access
  * right after it; when access is already allowed, tracking turns on at once. Signed in, the name opens Account;
- * signed out, "Sign in with Google" opens Sign in, which comes back here.
+ * signed out, "Sign in with Google" opens Sign in, which comes back here. The Quick add sheet's "Add tile to Quick
+ * Settings" asks Android to add the tile (design/spec/v1.0.0 B 32) and shows its answer (B 36 or B 38).
  *
  * @param contentPadding the space to keep clear of the status bar and the bottom navigation.
  * @param onOpenAccounts opens Accounts and cards.
@@ -169,8 +171,13 @@ private fun YouRoute(
                         context.hasSmsAccess() -> viewModel.onSmsAccessGranted()
                         else -> onTurnOnTracking()
                     }
-                    is YouEvent.SetReminders, YouEvent.OpenTheme, is YouEvent.ChooseTheme, YouEvent.CloseTheme ->
-                        viewModel.onEvent(event)
+                    // Android's add-tile dialog (B 32), only while the app is in front; its answer goes to the sheet.
+                    YouEvent.AddQuickTile -> if (QuickAdd.canRequestTile() && viewModel.startTileRequest()) {
+                        QuickAdd.requestTile(context, viewModel::onTileAnswer)
+                    }
+                    is YouEvent.SetReminders, YouEvent.OpenTheme, is YouEvent.ChooseTheme, YouEvent.CloseTheme,
+                    YouEvent.OpenQuickAdd, YouEvent.CloseQuickAdd,
+                    -> viewModel.onEvent(event)
                 }
             },
         )

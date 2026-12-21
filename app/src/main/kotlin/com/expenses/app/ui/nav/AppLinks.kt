@@ -1,14 +1,15 @@
 package com.expenses.app.ui.nav
 
 import androidx.navigation.NavController
+import androidx.navigation.NavDestination.Companion.hasRoute
 import com.expenses.app.ExpensesApplication
 import com.expenses.app.ui.screens.home.HomeView
 import kotlinx.serialization.Serializable
 
 /**
- * A screen the app opens from outside the navigation: a notification tap or action, or a friend's pay link. Read by
- * `MainActivity` (notification links only through its non-exported `NotificationTarget` alias; pay links from the
- * App Link intent filter) and followed by [openLink] once onboarding is done.
+ * A screen the app opens from outside the navigation: a notification tap or action, a friend's pay link, or Quick add.
+ * Read by `MainActivity` (notification links only through its non-exported `NotificationTarget` alias; pay links from
+ * the App Link intent filter; Quick add from its action) and followed by [openLink] once onboarding is done.
  */
 @Serializable
 sealed interface AppLink {
@@ -66,6 +67,14 @@ sealed interface AppLink {
      */
     @Serializable
     data class Update(val install: Boolean = false) : AppLink
+
+    /**
+     * Quick add (spec b7; design/spec/v1.0.0 B 33): the launcher shortcut or the Quick Settings tile "Add payment" opens
+     * Add expense, with the amount focused and the keyboard up. When Add expense is already the screen on top,
+     * [openLink] leaves it as it is, with what was typed.
+     */
+    @Serializable
+    data object AddExpense : AppLink
 }
 
 /** The screen [link] opens. */
@@ -79,18 +88,23 @@ fun AppLink.route(): Any = when (this) {
     is AppLink.CardBill -> CardBillView(billId, remind)
     AppLink.Family -> Home
     is AppLink.Update -> AppUpdate(install)
+    AppLink.AddExpense -> AddExpense()
 }
 
 /**
  * Opens [link] the way a notification or a link should: on a fresh stack above Home, so Back from it goes to Home
  * whatever screen was open before (the screens above Home are saved as a tab switch saves them). Before this, a
  * notification's Split opened on top of whatever was open, and Back went there.
+ *
+ * Quick add ([AppLink.AddExpense]) while Add expense is already the screen on top changes nothing: the amount and
+ * whatever else was typed stay (spec b7, edge case 19).
  */
 fun NavController.openLink(link: AppLink) {
     if (link == AppLink.Family) {
         openFamilyMonth(keepScreens = true)
         return
     }
+    if (link == AppLink.AddExpense && currentDestination?.hasRoute<AddExpense>() == true) return
     navigate(link.route()) {
         popUpTo<Home> { saveState = true }
     }

@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Quick add (build/keep/v1.0.0/spec.md b7; design/spec/v1.0.0 B 30 to B 40). -->
+<resources>
+    <!-- The action's name, written once: the launcher shortcut's short and long label, the Quick Settings tile's label,
+         the add-tile dialog, and every sentence below that names the action. Rename it here only. -->
+    <string name="quickadd_action_label">Add payment</string>
+
+    <!-- You > More, second row (B 34, B 39), and the sheet's title (B 35 to B 38). -->
+    <string name="quickadd_title">Quick add</string>
+    <string name="quickadd_you_subtitle">Add a payment from Quick Settings</string>
+    <string name="quickadd_you_subtitle_added">Tile added to Quick Settings</string>
+
+    <!-- The sheet. %1$s: the app's name. -->
+    <string name="quickadd_sheet_body">Add a payment in two taps, without opening %1$s first.</string>
+    <string name="quickadd_tile_title">Quick Settings tile</string>
+    <string name="quickadd_tile_added_title">Tile added</string>
+    <!-- %1$s: the action's name, "Add payment". -->
+    <string name="quickadd_tile_body">Swipe down from the top and tap %1$s.</string>
+    <string name="quickadd_icon_title">From the app icon</string>
+    <!-- %1$s: the app's name; %2$s: the action's name, "Add payment". -->
+    <string name="quickadd_icon_body">Touch and hold the %1$s icon, then tap %2$s.</string>
+    <!-- B 38: Android answered "not added", or the request failed. -->
+    <string name="quickadd_not_added">Android did not add the tile. You can add it yourself:</string>
+    <!-- B 37 and B 38: the steps to add the tile by hand. -->
+    <string name="quickadd_steps_label">To add the tile</string>
+    <string name="quickadd_step_open_title">Swipe down twice from the top</string>
+    <string name="quickadd_step_open_body">All your tiles open.</string>
+    <string name="quickadd_step_edit_title">Tap the pencil</string>
+    <string name="quickadd_step_edit_body">On some phones, under the three dots.</string>
+    <!-- %1$s: the action's name, "Add payment". -->
+    <string name="quickadd_step_drag_title">Drag %1$s into your tiles</string>
+    <string name="quickadd_step_drag_body">Then tap Done or go back.</string>
+    <!-- Buttons. -->
+    <string name="quickadd_add_tile">Add tile to Quick Settings</string>
+    <string name="quickadd_try_again">Try again</string>
+    <string name="quickadd_close">Close</string>
+    <string name="quickadd_done">Done</string>
+</resources>

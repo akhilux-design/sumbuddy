@@ -19,6 +19,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.expenses.app.cardbill.CardBillNotifications
 import com.expenses.app.data.settings.ThemeMirror
 import com.expenses.app.groups.sync.GroupNotifications
+import com.expenses.app.quickadd.QuickAdd
 import com.expenses.app.ui.nav.AppLink
 import com.expenses.app.ui.nav.PayLinks
 import com.expenses.app.ui.shell.AppRoot
@@ -42,7 +43,7 @@ import kotlinx.serialization.json.Json
  * app night mode [ThemeMirror] sets on Android 12 and later restarts it; Compose reads the new night mode from its
  * configuration. The first frame uses the choice kept by [ThemeMirror], as the settings are not loaded yet.
  *
- * Screens are opened from outside in two ways, each an [AppLink]:
+ * Screens are opened from outside in three ways, each an [AppLink]:
  * - The app's own notifications, built with [openLinkIntent] (or [openExpenseIntent]). The activity is exported as the
  *   launcher, so it reads a link from extras only on intents sent to the non-exported `NotificationTarget` alias,
  *   which no other app can start. A "Groups" notification is told that it was tapped ([GroupNotifications]).
@@ -51,6 +52,9 @@ import kotlinx.serialization.json.Json
  *   group. The token is never logged. A friend who installed the app from
  *   the link goes through onboarding first: the link waits (also across recreation, in the saved state) and Join
  *   group opens when onboarding is done ([AppRoot]).
+ * - Quick add: the launcher shortcut and the Quick Settings tile "Add payment" start the activity with
+ *   [QuickAdd.ACTION_ADD_EXPENSE], which opens Add expense ([AppLink.AddExpense]) once onboarding is done; before that
+ *   the app opens where it was.
  *
  * The activity is single top, so a tap while the app is open arrives in [onNewIntent]. A start from Recents carries
  * the intent that first started the task; its link was handled then, so it is not followed again.
@@ -133,23 +137,6 @@ class MainActivity : ComponentActivity() {
         if (link is AppLink.CardBill) CardBillNotifications.cancel(this, link.billId)
     }
 
-    private fun linkOf(intent: Intent?): AppLink? {
-        if (intent == null) return null
-        // Opened again from Recents: the task's first intent comes back, and its screen was already shown.
-        if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return null
-        if (intent.action == Intent.ACTION_VIEW) {
-            val data = intent.data ?: return null
-            val token = PayLinks.tokenOf(data.scheme, data.host, data.path, LINK_HOSTS) ?: return null
-            return AppLink.Join(token)
-        }
-        if (intent.component?.className != NOTIFICATION_TARGET) return null
-        intent.getStringExtra(EXTRA_LINK)?.let { text ->
-            return runCatching { LinkJson.decodeFromString(AppLink.serializer(), text) }.getOrNull()
-        }
-        val id = intent.getLongExtra(EXTRA_OPEN_EXPENSE_ID, NO_ID)
-        return if (id != NO_ID) AppLink.Payment(id, split = intent.getBooleanExtra(EXTRA_SPLIT, false)) else null
-    }
-
     /** Intents that open the app at a given screen. */
     companion object {
         /** Intent extra: the [AppLink] to open, as JSON. */
@@ -173,6 +160,29 @@ class MainActivity : ComponentActivity() {
         private val LINK_HOSTS = setOf(BuildConfig.LINK_HOST, BuildConfig.OLD_LINK_HOST)
 
         private val LinkJson = Json { ignoreUnknownKeys = true }
+
+        /**
+         * The screen [intent] asks for, or null for none: a friend's pay link ([Intent.ACTION_VIEW]), Quick add (the
+         * launcher shortcut's or the tile's [QuickAdd.ACTION_ADD_EXPENSE]), or a link in the extras of an intent sent
+         * to the `NotificationTarget` alias (the app's own notifications). A start from Recents gives none.
+         */
+        internal fun linkOf(intent: Intent?): AppLink? {
+            if (intent == null) return null
+            // Opened again from Recents: the task's first intent comes back, and its screen was already shown.
+            if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return null
+            if (intent.action == Intent.ACTION_VIEW) {
+                val data = intent.data ?: return null
+                val token = PayLinks.tokenOf(data.scheme, data.host, data.path, LINK_HOSTS) ?: return null
+                return AppLink.Join(token)
+            }
+            if (intent.action == QuickAdd.ACTION_ADD_EXPENSE) return AppLink.AddExpense
+            if (intent.component?.className != NOTIFICATION_TARGET) return null
+            intent.getStringExtra(EXTRA_LINK)?.let { text ->
+                return runCatching { LinkJson.decodeFromString(AppLink.serializer(), text) }.getOrNull()
+            }
+            val id = intent.getLongExtra(EXTRA_OPEN_EXPENSE_ID, NO_ID)
+            return if (id != NO_ID) AppLink.Payment(id, split = intent.getBooleanExtra(EXTRA_SPLIT, false)) else null
+        }
 
         /**
          * An intent that opens [link] once onboarding is done, for notification taps and actions.

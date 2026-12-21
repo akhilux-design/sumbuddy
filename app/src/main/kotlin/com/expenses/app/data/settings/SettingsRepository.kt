@@ -62,6 +62,10 @@ enum class ThemeChoice {
  * (docs/card-bills.md 2.7).
  * @param smsAskedBefore true once the person said no to Android's SMS dialog at least once, so the app can tell
  * when Android will no longer show it.
+ * @param quickTileAdded true while the Quick add tile "Add payment" is in the person's Quick Settings, as far as the app
+ * knows (spec b7): set when Android adds it (the tile's `onTileAdded`, or "added" or "already added" from the
+ * add-tile dialog) and whenever Quick Settings shows it, cleared when the person removes it. You > More and its sheet
+ * read it (B 34 to B 39).
  */
 data class AppSettings(
     val userName: String? = null,
@@ -72,6 +76,7 @@ data class AppSettings(
     val theme: ThemeChoice = ThemeChoice.SYSTEM,
     val remindersOn: Boolean = true,
     val smsAskedBefore: Boolean = false,
+    val quickTileAdded: Boolean = false,
 )
 
 /** Reads and writes [AppSettings] in a Preferences DataStore. Writes are main-safe. */
@@ -88,6 +93,7 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
                 ?: ThemeChoice.SYSTEM,
             remindersOn = prefs[REMINDERS_ON] ?: true,
             smsAskedBefore = prefs[SMS_ASKED_BEFORE] ?: false,
+            quickTileAdded = prefs[QUICK_TILE_ADDED] ?: false,
         )
     }.distinctUntilChanged()
 
@@ -125,6 +131,11 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
     /** Remembers that the person said no to Android's SMS dialog. */
     suspend fun markSmsAsked() {
         store.edit { it[SMS_ASKED_BEFORE] = true }
+    }
+
+    /** Stores whether the Quick add tile is in Quick Settings ([AppSettings.quickTileAdded]). */
+    suspend fun setQuickTileAdded(added: Boolean) {
+        store.edit { it[QUICK_TILE_ADDED] = added }
     }
 
     /** Marks onboarding finished, so the app opens on Home from now on. */
@@ -168,5 +179,6 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
         val SMS_ASKED_BEFORE = booleanPreferencesKey("sms_asked_before")
         val PARSER_RULES_CLEANED = intPreferencesKey("parser_rules_cleaned")
         val WHATS_NEW_SHOWN = intPreferencesKey("whats_new_shown")
+        val QUICK_TILE_ADDED = booleanPreferencesKey("quick_tile_added")
     }
 }

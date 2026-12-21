@@ -63,6 +63,16 @@ class SettingsRepositoryTest {
     }
 
     /** v0.3.3 Theme switch: Light and Dark are kept by name, and following the phone can be stored again. */
+    /** Quick add (spec b7): whether the tile is in Quick Settings, set by the tile itself and by Android's answer. */
+    @Test fun theQuickTileFlagRoundTrips() = runTest {
+        val repo = repository()
+        assertFalse(repo.settings.first().quickTileAdded)
+        repo.setQuickTileAdded(true)
+        assertTrue(repo.settings.first().quickTileAdded)
+        repo.setQuickTileAdded(false)
+        assertFalse(repo.settings.first().quickTileAdded)
+    }
+
     @Test fun theThemeChoiceRoundTrips() = runTest {
         val repo = repository()
         for (choice in listOf(ThemeChoice.LIGHT, ThemeChoice.DARK, ThemeChoice.SYSTEM)) {

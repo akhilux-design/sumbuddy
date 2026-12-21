@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Quick add (design/spec/v1.0.0 B 40). The Quick Settings tile's icon is the plus line icon itself (24, white;
+     Android tints it for the tile's state): one source, design/icons/svg/plus_line.svg, under the tile's own name. -->
+<resources>
+    <drawable name="ic_tile_add">@drawable/ic_plus_line</drawable>
+</resources>

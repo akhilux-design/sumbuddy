@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -57,18 +58,20 @@ private val ProfileAvatarSize = 56.dp
  * The You tab (design 04-you/00-you; 06-you-not-signed-in; v0.3.3 32-you, 33, 34): the person's name and whether they
  * are signed in with the round theme button at the end of that row, then the tracking settings and what was read on
  * this phone. Signed in, the name opens Account; signed out, the "Sign in with Google" card under it opens Sign in.
- * Under PRIVACY, "See the code" opens the public repository in the browser; under MORE, "Import from Splitwise" opens
- * the import (04-you/00) and "App version" opens App update (v0.3.3 58, 59). While a newer version is known, a banner
+ * Under PRIVACY, "See the code" opens the public repository in the browser; under MORE, "Quick add" opens the Quick add
+ * sheet (design/spec/v1.0.0 B 34 to B 39), "Import from Splitwise" opens the import (04-you/00) and "App version"
+ * opens App update (v0.3.3 58, 59). While a newer version is known, a banner
  * above the profile row says so (57). You has no THEME section: the round button opens the Theme sheet (85, 86, 157).
  * Plus is left out (docs/product.md).
  * The page draws only what is between the status bar and the bottom navigation, and scrolls; the Theme sheet and its
- * scrim cover the whole tab, the dock included ([TabOverlay]), and Back closes the sheet.
+ * scrim cover the whole tab, the dock included ([TabOverlay]), and Back closes the sheet; so does the Quick add sheet.
  *
  * @param state what to show; see [YouUiState].
  * @param modifier layout changes from the caller, applied to the scrolling column.
  * @param contentPadding the space to keep clear of the status bar (top) and the bottom navigation (bottom), as
  * given by the main scaffold. The list scrolls under the bottom navigation and ends above it.
  * @param onEvent called with what the person tapped; see [YouEvent].
+ * @param scrollState the page's scroll position; previews pass one scrolled to MORE, as the design draws its sheets.
  */
 @Composable
 fun YouScreen(
@@ -76,11 +79,12 @@ fun YouScreen(
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(),
     onEvent: (YouEvent) -> Unit = {},
+    scrollState: ScrollState = rememberScrollState(),
 ) {
     Column(
         modifier = modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(scrollState)
             .padding(
                 start = Space.s16,
                 end = Space.s16,
@@ -156,6 +160,15 @@ fun YouScreen(
                 icon = AppIcon.Cash,
                 onClick = { onEvent(YouEvent.OpenLent) },
             )
+            // Second in MORE (design/spec/v1.0.0 B 34, B 39): opens the Quick add sheet. No chevron: no row here has one.
+            InfoRow(
+                title = stringResource(R.string.quickadd_title),
+                subtitle = stringResource(
+                    if (state.quickTileAdded) R.string.quickadd_you_subtitle_added else R.string.quickadd_you_subtitle,
+                ),
+                icon = AppIcon.Plus,
+                onClick = { onEvent(YouEvent.OpenQuickAdd) },
+            )
             InfoRow(
                 title = stringResource(R.string.you_categories_title),
                 subtitle = if (state.customCategoryCount == 0) {
@@ -189,10 +202,16 @@ fun YouScreen(
         }
     }
     BackHandler(enabled = state.themeSheetOpen) { onEvent(YouEvent.CloseTheme) }
-    TabOverlay(modal = state.themeSheetOpen) {
+    BackHandler(enabled = state.quickAdd != null) { onEvent(YouEvent.CloseQuickAdd) }
+    // One overlay per tab: the Theme sheet and the Quick add sheet (design/spec/v1.0.0 B 35 to B 38) share it.
+    TabOverlay(modal = state.themeSheetOpen || state.quickAdd != null) {
         // The tick reads the settings as they are now, so while the sheet leaves it moves to the choice just made.
         AnimatedOverlay(Unit.takeIf { state.themeSheetOpen }) {
             ThemeSheet(chosen = state.theme, onEvent = onEvent, overlay = this)
+        }
+        // The page it closed on stays drawn while it leaves.
+        AnimatedOverlay(state.quickAdd) { page ->
+            QuickAddSheet(page = page, onEvent = onEvent, overlay = this)
         }
     }
 }

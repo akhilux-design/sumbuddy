@@ -6,10 +6,13 @@ import android.content.Intent
 import android.net.Uri
 import com.expenses.app.BuildConfig
 import com.expenses.app.MainActivity
+import com.expenses.app.quickadd.QuickAdd
+import com.expenses.app.quickadd.QuickAddTileService
 import com.expenses.app.ui.nav.AppLink
 import com.expenses.app.ui.nav.PayLinks
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -74,5 +77,36 @@ class LinkDeliveryTest {
         assertEquals(LinkAction.Drop, linkAction(AppLink.Payment(7, split = true), onboardingDone = false))
         assertEquals(LinkAction.Open, linkAction(AppLink.Join(token), onboardingDone = true))
         assertEquals(LinkAction.Open, linkAction(AppLink.Group("g"), onboardingDone = true))
+    }
+
+    /** Quick add (spec b7): the shortcut's and the tile's intent opens Add expense; a plain start and Recents open none. */
+    @Test fun quickAddOpensAddExpenseOnce() {
+        val quickAdd = QuickAdd.addExpenseIntent(context)
+        assertEquals(AppLink.AddExpense, MainActivity.linkOf(quickAdd))
+        assertEquals(MainActivity::class.java.name, quickAdd.component?.className)
+        assertTrue(quickAdd.flags and Intent.FLAG_ACTIVITY_NEW_TASK != 0)
+        assertTrue(quickAdd.flags and Intent.FLAG_ACTIVITY_SINGLE_TOP != 0)
+        // Recents brings back the task's first intent: its Add expense was already shown, so nothing opens again.
+        assertNull(MainActivity.linkOf(Intent(quickAdd).addFlags(Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY)))
+        val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setClass(context, MainActivity::class.java)
+        assertNull(MainActivity.linkOf(launcher))
+        assertNull(MainActivity.linkOf(null))
+    }
+
+    /** Edge case 21: before onboarding is done, quick add opens the app where it was (at its onboarding step). */
+    @Test fun quickAddBeforeOnboardingOpensTheAppAsItWas() {
+        assertEquals(LinkAction.Drop, linkAction(AppLink.AddExpense, onboardingDone = false))
+        assertEquals(LinkAction.Open, linkAction(AppLink.AddExpense, onboardingDone = true))
+    }
+
+    /** Quick Settings finds the tile "Add payment"; only the system may bind it. */
+    @Test fun theTileIsOfferedToQuickSettings() {
+        val services = context.packageManager.queryIntentServices(
+            Intent("android.service.quicksettings.action.QS_TILE").setPackage(context.packageName), 0,
+        )
+        val tile = services.single { it.serviceInfo.name == QuickAddTileService::class.java.name }.serviceInfo
+        assertEquals("android.permission.BIND_QUICK_SETTINGS_TILE", tile.permission)
+        assertTrue(tile.exported)
+        assertEquals("Add payment", context.getString(tile.labelRes))
     }
 }

@@ -50,13 +50,15 @@ class AppLinksTest {
         assertEquals(CardBillView(3, remind = true), AppLink.CardBill(3, remind = true).route())
         // "Meera joined Home": Home, with the Family side chosen by openLink.
         assertEquals(Home, AppLink.Family.route())
+        // Quick add (the launcher shortcut and the Quick Settings tile, spec b7): Add expense on its own (B 33).
+        assertEquals(AddExpense(), AppLink.AddExpense.route())
     }
 
     @Test fun linksSurviveTheNotificationExtra() {
         val json = Json { ignoreUnknownKeys = true }
         val links = listOf(
             AppLink.Payment(7, split = true), AppLink.Group("g"), AppLink.AllSquare("g", "m", 5), AppLink.Join(token), AppLink.Family,
-            AppLink.CardBill(3), AppLink.CardBill(3, remind = true),
+            AppLink.CardBill(3), AppLink.CardBill(3, remind = true), AppLink.AddExpense,
         )
         for (link in links) {
             assertEquals(link, json.decodeFromString(AppLink.serializer(), json.encodeToString(AppLink.serializer(), link)))

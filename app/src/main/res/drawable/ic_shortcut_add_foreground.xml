@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The foreground of ic_shortcut_add (design/spec/v1.0.0 B 40): ic_plus_line (design/icons/svg/plus_line.svg) on a
+     108 canvas, scaled 1.5x about its centre, so the glyph is 36 across with the stroke 3, as the design draws it. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+  <group
+      android:scaleX="1.5"
+      android:scaleY="1.5"
+      android:translateX="36"
+      android:translateY="36">
+    <path
+        android:pathData="M12,5V19"
+        android:strokeLineJoin="round"
+        android:strokeWidth="2"
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round"/>
+    <path
+        android:pathData="M5,12H19"
+        android:strokeLineJoin="round"
+        android:strokeWidth="2"
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round"/>
+  </group>
+</vector>

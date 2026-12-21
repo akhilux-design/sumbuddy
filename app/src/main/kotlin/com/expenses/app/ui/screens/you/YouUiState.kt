@@ -30,6 +30,9 @@ import java.time.LocalDate
  * names it to screen readers.
  * @param themeSheetOpen true while the Theme sheet the round button opens is over You.
  * @param lent what the first row under MORE, "Lent to friends", says (design/spec/screens/04-you 24).
+ * @param quickTileAdded true while the Quick add tile is in Quick Settings: MORE's second row, Quick add, reads "Tile
+ * added to Quick Settings" (design/spec/v1.0.0 B 39) instead of "Add a payment from Quick Settings" (B 34).
+ * @param quickAdd the page of the Quick add sheet while it is open over You (B 35 to B 38), or null while it is closed.
  */
 @Immutable
 data class YouUiState(
@@ -48,7 +51,39 @@ data class YouUiState(
     val theme: ThemeChoice = ThemeChoice.SYSTEM,
     val themeSheetOpen: Boolean = false,
     val lent: YouLent = YouLent.NoneYet,
+    val quickTileAdded: Boolean = false,
+    val quickAdd: QuickAddPage? = null,
 )
+
+/** What the Quick add sheet over You shows (design/spec/v1.0.0 B 35 to B 38; spec b7). */
+enum class QuickAddPage {
+    /** B 35: the two ways in, with "Add tile to Quick Settings" (Android 13 and later) and Close. */
+    Offer,
+
+    /** B 36: the tile is in Quick Settings: "Tile added", and Done. */
+    Added,
+
+    /** B 37: Android 12 and older have no add-tile dialog: the steps to add it by hand, and Done. */
+    Steps,
+
+    /**
+     * B 38: Android did not add the tile (the person said no, Android refused by itself, or the request failed): the
+     * steps, "Try again" and Close.
+     */
+    NotAdded,
+}
+
+/**
+ * The page of the Quick add sheet (spec b7): [QuickAddPage.Added] while the tile is in Quick Settings ([tileAdded]);
+ * otherwise the steps on a phone without Android's add-tile dialog ([canRequestTile] false, Android 12 and older), the
+ * steps with "Try again" after Android's last answer was no ([refused]), and the offer before that.
+ */
+fun quickAddPage(tileAdded: Boolean, canRequestTile: Boolean, refused: Boolean): QuickAddPage = when {
+    tileAdded -> QuickAddPage.Added
+    !canRequestTile -> QuickAddPage.Steps
+    refused -> QuickAddPage.NotAdded
+    else -> QuickAddPage.Offer
+}
 
 /** What "Lent to friends" under MORE says under its title (design/spec/screens/04-you 24). The row is always there. */
 @Immutable
@@ -148,6 +183,18 @@ sealed interface YouEvent {
 
     /** The update banner, its Update button or the "App version" row under MORE: open App update (v0.3.3 60). */
     data object OpenAppUpdate : YouEvent
+
+    /** The "Quick add" row under MORE was tapped: open the Quick add sheet (design/spec/v1.0.0 B 35). */
+    data object OpenQuickAdd : YouEvent
+
+    /**
+     * "Add tile to Quick Settings" (B 35) or "Try again" (B 38) on the Quick add sheet: ask Android to add the tile with
+     * its own dialog (B 32). The caller asks Android; see [YouViewModel.startTileRequest].
+     */
+    data object AddQuickTile : YouEvent
+
+    /** The Quick add sheet was closed: Close, Done, a tap on the scrim, a drag down, or Back. */
+    data object CloseQuickAdd : YouEvent
 
     /** The "Import from Splitwise" row under MORE was tapped: open Import from Splitwise (Sign in first if needed). */
     data object OpenImport : YouEvent

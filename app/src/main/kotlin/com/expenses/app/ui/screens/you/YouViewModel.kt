@@ -12,6 +12,8 @@ import com.expenses.app.groups.auth.AuthState
 import com.expenses.app.groups.data.FamilyInfo
 import com.expenses.app.groups.data.FamilyState
 import com.expenses.app.lend.LentSummary
+import com.expenses.app.quickadd.QuickAdd
+import com.expenses.app.quickadd.TileAnswer
 import com.expenses.app.ui.components.SelfAvatarColor
 import com.expenses.app.update.UpdateOverview
 import java.time.Clock
@@ -23,6 +25,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
@@ -41,6 +44,8 @@ import kotlinx.coroutines.launch
  * @param update the app's update (`AppUpdates.overview`), for the banner and the App version row; null leaves both out.
  * @param lentSummary what friends still owe (`LendRepository.observeSummary`), for "Lent to friends" under MORE
  * (design/spec/screens/04-you 24).
+ * @param canRequestTile whether Android can show its add-tile dialog ([QuickAdd.canRequestTile]; Android 13 and later):
+ * false makes the Quick add sheet show the steps to add the tile by hand (design/spec/v1.0.0 B 37).
  */
 class YouViewModel(
     private val settings: SettingsRepository,
@@ -52,9 +57,13 @@ class YouViewModel(
     customCategories: Flow<List<CustomCategory>> = flowOf(emptyList()),
     update: Flow<UpdateOverview?> = flowOf(null),
     lentSummary: Flow<LentSummary> = flowOf(LentSummary.Empty),
+    private val canRequestTile: Boolean = QuickAdd.canRequestTile(),
 ) : ViewModel() {
     /** Whether the Theme sheet is open (v0.3.3 85). It lives as long as this ViewModel, so a rotation keeps it open. */
     private val themeSheetOpen = MutableStateFlow(false)
+
+    /** The Quick add sheet while it is open (B 35 to B 38), or null. Lives as long as this ViewModel, as the Theme sheet. */
+    private val quickAddSheet = MutableStateFlow<QuickAddSheet?>(null)
 
     /** What the tab shows; null until the first read of the settings, the session and the database. */
     val state: StateFlow<YouUiState?> = combine(
@@ -62,10 +71,12 @@ class YouViewModel(
         accounts.observeAll(),
         readSms.observeCounts(),
         auth.filter { it != AuthState.Loading },
-        combine(family, customCategories, update, themeSheetOpen, lentSummary) { familyInfo, own, updates, sheet, lent ->
-            YouExtras(familyInfo, own.size, updates, sheet, lent.toYouLent())
+        combine(family, customCategories, update, combine(themeSheetOpen, quickAddSheet, ::Pair), lentSummary) {
+                familyInfo, own, updates, (themeOpen, quickAdd), lent ->
+            YouExtras(familyInfo, own.size, updates, themeOpen, quickAdd, lent.toYouLent())
         },
-    ) { appSettings, allAccounts, counts, session, (familyInfo, ownCategories, updates, sheetOpen, lent) ->
+    ) { appSettings, allAccounts, counts, session, extras ->
+        val (familyInfo, ownCategories, updates, sheetOpen, quickAdd, lent) = extras
         val signedIn = session as? AuthState.SignedIn
         YouUiState(
             // The name used on Home; saving the profile sets it too. Signed in without one, the account's name.
@@ -94,6 +105,15 @@ class YouViewModel(
             theme = appSettings.theme,
             themeSheetOpen = sheetOpen,
             lent = lent,
+            quickTileAdded = appSettings.quickTileAdded,
+            quickAdd = quickAdd?.let { sheet ->
+                quickAddPage(
+                    // Android's "added" shows at once, before the settings have it.
+                    tileAdded = appSettings.quickTileAdded || sheet.answer == TileAnswer.Added,
+                    canRequestTile = canRequestTile,
+                    refused = sheet.answer == TileAnswer.NotAdded,
+                )
+            },
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), null)
 
@@ -113,11 +133,37 @@ class YouViewModel(
                 themeSheetOpen.value = false
                 viewModelScope.launch { settings.setTheme(event.choice) }
             }
+            // A new sheet starts at the offer (or the steps, or "Tile added"); Android's last answer is forgotten.
+            YouEvent.OpenQuickAdd -> quickAddSheet.value = QuickAddSheet()
+            YouEvent.CloseQuickAdd -> quickAddSheet.value = null
             YouEvent.OpenAccountsAndCards, YouEvent.OpenTrackingStartDate, YouEvent.OpenWhatWeRead,
             YouEvent.OpenAccount, YouEvent.SignIn, YouEvent.OpenImport, YouEvent.OpenFamily, YouEvent.OpenSourceCode,
-            YouEvent.OpenCategories, YouEvent.OpenAppUpdate, YouEvent.OpenLent,
+            YouEvent.OpenCategories, YouEvent.OpenAppUpdate, YouEvent.OpenLent, YouEvent.AddQuickTile,
             -> Unit
         }
+    }
+
+    /**
+     * "Add tile to Quick Settings" or "Try again" on the Quick add sheet: returns true when the caller should ask Android
+     * now ([QuickAdd.requestTile]) and give its answer to [onTileAnswer]. False while an ask is already out (a second
+     * tap, which Android would refuse as "in progress"), while the sheet is closed, or on a phone without the dialog.
+     */
+    fun startTileRequest(): Boolean {
+        var start = false
+        quickAddSheet.update { sheet ->
+            start = sheet != null && !sheet.asking && canRequestTile
+            if (start) sheet?.copy(asking = true) else sheet
+        }
+        return start
+    }
+
+    /**
+     * Android's answer to the add-tile dialog (spec b7): added or already added keeps the tile as added and the sheet
+     * says "Tile added" (B 36); anything else shows the steps with "Try again" (B 38) and changes nothing else.
+     */
+    fun onTileAnswer(answer: TileAnswer) {
+        quickAddSheet.update { sheet -> sheet?.copy(asking = false, answer = answer) }
+        if (answer == TileAnswer.Added) viewModelScope.launch { settings.setQuickTileAdded(true) }
     }
 
     /** Turns SMS tracking on when SMS access is already allowed. */
@@ -125,14 +171,24 @@ class YouViewModel(
         viewModelScope.launch { settings.turnSmsTrackingOn(clock) }
     }
 
-    /** The parts of [state] read from the family, the own categories, the update, the Theme sheet and the loans. */
+    /**
+     * The parts of [state] read from the family, the own categories, the update, the Theme sheet, the Quick add sheet
+     * and the loans.
+     */
     private data class YouExtras(
         val family: FamilyInfo?,
         val ownCategories: Int,
         val update: UpdateOverview?,
         val themeSheetOpen: Boolean,
+        val quickAdd: QuickAddSheet?,
         val lent: YouLent,
     )
+
+    /**
+     * The open Quick add sheet: Android's last [answer] to the add-tile dialog (null before one), and whether an ask is
+     * out now ([asking]).
+     */
+    private data class QuickAddSheet(val answer: TileAnswer? = null, val asking: Boolean = false)
 
     /** What "Lent to friends" says about these loans. */
     private fun LentSummary.toYouLent(): YouLent = when {

@@ -4,6 +4,7 @@ import android.app.Application
 import com.expenses.app.data.model.ExpenseStatus
 import com.expenses.app.data.settings.TrackingMode
 import com.expenses.app.di.AppContainer
+import com.expenses.app.quickadd.QuickAdd
 import com.expenses.app.sms.IncomingSmsWorker
 import com.expenses.app.sms.PaymentNotifications
 import java.time.Instant
@@ -24,7 +25,7 @@ import kotlinx.coroutines.launch
  * removes a payment's notification once the payment stops waiting, wherever it was added or ignored, catches up
  * on SMS that arrived while nothing read them: when the app starts with SMS tracking on, and each time tracking
  * begins (onboarding done, or tracking turned on again), plans the card bill reminders (docs/card-bills.md 2.7) and
- * the daily update check (v0.3.3, App update).
+ * the daily update check (v0.3.3, App update), and publishes the launcher shortcut "Add payment" (Quick add, spec b7).
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class ExpensesApplication : Application() {
@@ -104,6 +105,18 @@ class ExpensesApplication : Application() {
                         // A broken update store must not stop the app; the next start tries again. Nothing is logged.
                     }
                 }
+        }
+        container.appScope.launch {
+            // Quick add's launcher shortcut, published on every start so it carries this build's package and the
+            // phone's language. Before onboarding is done it opens the app where it was. Android may refuse it for a
+            // while (rate limits in the background): the one published before stays.
+            try {
+                QuickAdd.publishShortcut(this@ExpensesApplication)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // No launcher shortcut this time; the next start tries again.
+            }
         }
         container.appScope.launch {
             container.settings.settings
