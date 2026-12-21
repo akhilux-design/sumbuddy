@@ -25,7 +25,7 @@ import kotlinx.coroutines.launch
  * removes a payment's notification once the payment stops waiting, wherever it was added or ignored, catches up
  * on SMS that arrived while nothing read them: when the app starts with SMS tracking on, and each time tracking
  * begins (onboarding done, or tracking turned on again), plans the card bill reminders (docs/card-bills.md 2.7) and
- * the daily update check (v0.3.3, App update), and publishes the launcher shortcut "Add payment" (Quick add, spec b7).
+ * the daily update check (v0.3.3, App update), and publishes the launcher shortcut "Add expense" (Quick add, spec b7).
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class ExpensesApplication : Application() {

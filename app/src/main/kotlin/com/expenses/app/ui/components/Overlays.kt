@@ -82,6 +82,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
@@ -124,6 +126,9 @@ private val HandleHeight = 4.dp
 
 /** Space above the handle. */
 private val SheetPaddingTop = 12.dp
+
+/** The hairline (`color/border/subtle`) over a pinned footer while the part above it is cut (D 80). */
+private val SheetFooterLineWidth = 1.dp
 
 /**
  * A confirm dialog as the design draws it (for example "Delete your account and all data?"): over a scrim, a card
@@ -322,7 +327,8 @@ private fun DialogChoice(label: String, onClick: () -> Unit) {
  * **Taller than the screen.** The sheet rises at most to the status bar, and what does not fit scrolls. With a [footer]
  * (design/spec/v1.0.0 D 76 What's new, D 80 the note at the largest text) only the part between the handle and the
  * footer scrolls, and the footer (Got it) stays pinned at the bottom; a drag on the handle, the footer or the sheet's
- * padding scrolls that part too, and what it does not scroll moves the sheet.
+ * padding scrolls that part too, and what it does not scroll moves the sheet. While that part is cut, a hairline
+ * (`color/border/subtle`) runs across the footer's top with 24 under it (D 80); when it all fits, nothing changes.
  *
  * @param title the sheet's heading, for example "Priya Nair"; with a [header], only what screen readers call the sheet.
  * @param onDismiss called by a tap on the scrim, or a drag down past the dismiss line.
@@ -425,8 +431,28 @@ fun BottomSheet(
                         heading()
                         OnRaisedSurface { content() }
                     }
+                    // D 80: while the part above is cut, a hairline across the footer's top, and 24 under it, shows
+                    // there is more. When everything fits (D 76, D 78) the footer sits 16 under it, with no line.
+                    // maxValue is Int.MAX_VALUE until the scrolling part is measured: not cut until known.
+                    val cut = scroll.maxValue in 1 until Int.MAX_VALUE
+                    val line = AppTheme.colors.borderSubtle
                     OnRaisedSurface {
-                        Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.s16)) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .then(
+                                    if (cut) {
+                                        Modifier
+                                            .drawBehind {
+                                                drawRect(line, size = Size(size.width, SheetFooterLineWidth.toPx()))
+                                            }
+                                            .padding(top = SheetFooterLineWidth + Space.s24)
+                                    } else {
+                                        Modifier
+                                    },
+                                ),
+                            verticalArrangement = Arrangement.spacedBy(Space.s16),
+                        ) {
                             footer()
                         }
                     }

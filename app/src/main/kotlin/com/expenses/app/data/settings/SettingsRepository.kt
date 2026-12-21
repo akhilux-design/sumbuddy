@@ -62,7 +62,7 @@ enum class ThemeChoice {
  * (docs/card-bills.md 2.7).
  * @param smsAskedBefore true once the person said no to Android's SMS dialog at least once, so the app can tell
  * when Android will no longer show it.
- * @param quickTileAdded true while the Quick add tile "Add payment" is in the person's Quick Settings, as far as the app
+ * @param quickTileAdded true while the Quick add tile "Add expense" is in the person's Quick Settings, as far as the app
  * knows (spec b7): set when Android adds it (the tile's `onTileAdded`, or "added" or "already added" from the
  * add-tile dialog) and whenever Quick Settings shows it, cleared when the person removes it. You > More and its sheet
  * read it (B 34 to B 39).

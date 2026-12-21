@@ -55,25 +55,25 @@ class QuickAddSheetTest {
     /** B 34 and B 39: the row's second line says whether the tile is there; a tap opens the sheet. */
     @Test fun theRowOpensTheSheet() {
         show(YouSamples.quickAddRow)
-        shows("Add a payment from Quick Settings")
+        shows("Add an expense from Quick Settings")
 
         compose.onNodeWithText("Quick add").performScrollTo().performClick()
         assertEquals(listOf<YouEvent>(YouEvent.OpenQuickAdd), events)
 
         state = YouSamples.quickAddRowTileAdded
         shows("Tile added to Quick Settings")
-        hides("Add a payment from Quick Settings")
+        hides("Add an expense from Quick Settings")
     }
 
     /** B 35: the two ways in, "Add tile to Quick Settings" and Close. */
     @Test fun theOfferAsksAndroidOrCloses() {
         show(YouSamples.quickAddSheet)
         shows(
-            "Add a payment in two taps, without opening SumBuddy first.",
+            "Add an expense in two taps, without opening SumBuddy first.",
             "Quick Settings tile",
-            "Swipe down from the top and tap Add payment.",
+            "Swipe down from the top and tap Add expense.",
             "From the app icon",
-            "Touch and hold the SumBuddy icon, then tap Add payment.",
+            "Touch and hold the SumBuddy icon, then tap Add expense.",
         )
         hides("TO ADD THE TILE", "Done", "Try again", "Tile added")
 
@@ -88,7 +88,7 @@ class QuickAddSheetTest {
     /** B 36: "Tile added" with the tick, and Done only. */
     @Test fun tileAddedHasDoneOnly() {
         show(YouSamples.quickAddTileAdded)
-        shows("Tile added", "Swipe down from the top and tap Add payment.")
+        shows("Tile added", "Swipe down from the top and tap Add expense.")
         hides("Quick Settings tile", "Add tile to Quick Settings", "Close", "TO ADD THE TILE")
 
         button("Done").performScrollTo().performClick()
@@ -102,7 +102,7 @@ class QuickAddSheetTest {
             "TO ADD THE TILE",
             "Swipe down twice from the top", "All your tiles open.",
             "Tap the pencil", "On some phones, under the three dots.",
-            "Drag Add payment into your tiles", "Then tap Done or go back.",
+            "Drag Add expense into your tiles", "Then tap Done or go back.",
         )
         hides("Android did not add the tile. You can add it yourself:", "Add tile to Quick Settings", "Try again")
 
@@ -113,7 +113,7 @@ class QuickAddSheetTest {
     /** B 38: Android did not add it: the line above the steps, "Try again" (asks once more) and Close. */
     @Test fun afterANoTheStepsAndTryAgainShow() {
         show(YouSamples.quickAddNotAdded)
-        shows("Android did not add the tile. You can add it yourself:", "TO ADD THE TILE", "Drag Add payment into your tiles")
+        shows("Android did not add the tile. You can add it yourself:", "TO ADD THE TILE", "Drag Add expense into your tiles")
         hides("Done", "Add tile to Quick Settings")
 
         button("Try again").performScrollTo().performClick()

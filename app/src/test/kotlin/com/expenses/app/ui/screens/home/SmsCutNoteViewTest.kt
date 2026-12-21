@@ -1,14 +1,18 @@
 package com.expenses.app.ui.screens.home
 
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
@@ -17,6 +21,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.unit.Density
 import com.expenses.app.ui.components.MainTab
 import com.expenses.app.ui.shell.MainScaffold
 import com.expenses.app.ui.theme.AppTheme
@@ -27,6 +32,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /**
  * The note about the banks' SMS on Home (design/spec/v1.0.0 D 70 to D 80): the banner above the spent card, its words,
@@ -41,15 +47,26 @@ class SmsCutNoteViewTest {
     private val events = mutableListOf<HomeEvent>()
     private var state by mutableStateOf(SmsCutNoteSamples.home)
 
-    private fun show(shown: HomeUiState) {
+    private fun show(shown: HomeUiState, fontScale: Float = 1f) {
         state = shown
         compose.setContent {
-            AppTheme(dark = false, reducedMotion = true) {
-                MainScaffold(active = MainTab.Home, onSelect = {}) { padding ->
-                    HomeScreen(state = state, contentPadding = padding, onEvent = { events += it })
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
+                AppTheme(dark = false, reducedMotion = true) {
+                    MainScaffold(active = MainTab.Home, onSelect = {}) { padding ->
+                        HomeScreen(state = state, contentPadding = padding, onEvent = { events += it })
+                    }
                 }
             }
         }
+    }
+
+    /** From the bottom of the scrolling words and rows to the top of Got it, in dp. */
+    private fun spaceAboveGotIt(): Float {
+        val scrolling = compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange))
+            .getUnclippedBoundsInRoot()
+        val gotIt = compose.onNode(hasText("Got it") and hasClickAction()).getUnclippedBoundsInRoot()
+        return (gotIt.top - scrolling.bottom).value
     }
 
     private val bannerDescription = "Heads up. Fewer SMS for small payments. ₹500 or less, from January."
@@ -94,11 +111,11 @@ class SmsCutNoteViewTest {
             "From January, many banks stop sending an SMS for payments of ₹500 or less. SumBuddy still reads every " +
                 "SMS that comes, so some small payments may not show up.",
         ).assertIsDisplayed()
-        compose.onNodeWithText("Add a payment in two taps").assertIsDisplayed()
-        compose.onNodeWithText("Put Add payment in your Quick Settings.").assertIsDisplayed()
+        compose.onNodeWithText("Add an expense in two taps").assertIsDisplayed()
+        compose.onNodeWithText("Put Add expense in your Quick Settings.").assertIsDisplayed()
         compose.onNodeWithText("Try payment notifications").assertIsDisplayed()
 
-        compose.onNodeWithText("Add a payment in two taps").performClick()
+        compose.onNodeWithText("Add an expense in two taps").performClick()
         compose.onNodeWithText("Try payment notifications").performClick()
         compose.onNodeWithText("Got it").performClick()
 
@@ -131,10 +148,10 @@ class SmsCutNoteViewTest {
         show(SmsCutNoteSamples.sheetBothDone)
 
         compose.onNodeWithContentDescription(
-            "Done: Quick Settings tile added. Swipe down from the top to find Add payment.",
+            "Done: Quick Settings tile added. Swipe down from the top to find Add expense.",
         ).assertIsDisplayed()
         compose.onNodeWithContentDescription("Done: Payment notifications are on. Reading 5 apps").performClick()
-        assertEquals(0, compose.onAllNodesWithText("Add a payment in two taps").fetchSemanticsNodes().size)
+        assertEquals(0, compose.onAllNodesWithText("Add an expense in two taps").fetchSemanticsNodes().size)
 
         assertEquals(listOf<HomeEvent>(HomeEvent.TryPaymentNotifications), events)
     }
@@ -143,7 +160,7 @@ class SmsCutNoteViewTest {
     @Test fun withoutPaymentNotificationsTheSheetHasOneRow() {
         show(SmsCutNoteSamples.withoutPaymentNotifications)
 
-        compose.onNodeWithText("Add a payment in two taps").assertIsDisplayed()
+        compose.onNodeWithText("Add an expense in two taps").assertIsDisplayed()
         assertEquals(0, compose.onAllNodesWithText("Try payment notifications").fetchSemanticsNodes().size)
     }
 
@@ -186,12 +203,33 @@ class SmsCutNoteViewTest {
         compose.onNodeWithText("Got it").assertIsDisplayed()
     }
 
+    /**
+     * D 80, Android's largest font size (200 %): the words and rows are cut, so a hairline runs across the footer's top
+     * and Got it sits 24 under it: 16 + 1 + 24 under the scrolling part.
+     */
+    @GraphicsMode(GraphicsMode.Mode.NATIVE) // real text sizes, so the words wrap as on a phone
+    @Test fun atTheLargestTextGotItSitsUnderTheHairline() {
+        show(SmsCutNoteSamples.sheet, fontScale = 2f)
+
+        compose.onNodeWithText("Got it").assertIsDisplayed()
+        assertEquals(16f + 1f + 24f, spaceAboveGotIt(), 0.5f)
+    }
+
+    /** D 78: everything fits, so there is no line and Got it sits 16 under the rows. */
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Test fun whenTheNoteFitsGotItSitsRightUnderTheRows() {
+        show(SmsCutNoteSamples.sheet)
+
+        assertEquals(16f, spaceAboveGotIt(), 0.5f)
+    }
+
     /** A drag that starts on the pinned Got it scrolls the words too, and taps nothing. */
     @Config(qualifiers = "w360dp-h280dp")
     @Test fun aDragOnTheFooterScrollsTheNote() {
         show(SmsCutNoteSamples.sheet)
 
-        compose.onNodeWithText("Got it").performTouchInput { swipeUp() }
+        // Two drags, each as long as the button is high: the hairline and the 24 under it leave less room above.
+        repeat(2) { compose.onNodeWithText("Got it").performTouchInput { swipeUp() } }
 
         compose.onNodeWithText("Try payment notifications").assertIsDisplayed()
         assertTrue("the drag tapped: $events", events.isEmpty())

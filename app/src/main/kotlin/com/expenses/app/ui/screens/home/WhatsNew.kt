@@ -59,7 +59,7 @@ val WhatsNew040: WhatsNew = WhatsNew(
  * `_body` in `strings_whats_new.xml`.
  */
 object WhatsNew100Notes {
-    /** `plus` "Quick add" / "Add a payment from Quick Settings or the app icon." (part B). */
+    /** `plus` "Quick add" / "Add an expense from Quick Settings or the app icon." (part B). */
     val QuickAdd: WhatsNewNote = WhatsNewNote(
         AppIcon.Plus,
         R.string.whats_new_1_0_0_quick_add_title,

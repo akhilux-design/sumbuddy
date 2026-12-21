@@ -15,14 +15,14 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * Quick add (spec b7; design/spec/v1.0.0 B 30 to B 40): the launcher shortcut "Add payment", which Android 13 and later
+ * Quick add (spec b7; design/spec/v1.0.0 B 30 to B 40): the launcher shortcut "Add expense", which Android 13 and later
  * can add the tile with its own dialog, and what each of Android's answers to that dialog means.
  */
 @RunWith(RobolectricTestRunner::class)
 class QuickAddTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
 
-    /** B 30: one dynamic shortcut "Add payment", whose id does not follow the label, opening Add expense. */
+    /** B 30: one dynamic shortcut "Add expense", whose id does not follow the label, opening Add expense. */
     @Test fun theShortcutOpensAddExpense() {
         assertTrue(QuickAdd.publishShortcut(context))
         // Published again at the next start: still the one shortcut.
@@ -30,8 +30,8 @@ class QuickAddTest {
 
         val shortcut = ShortcutManagerCompat.getDynamicShortcuts(context).single()
         assertEquals("quick_add", shortcut.id)
-        assertEquals("Add payment", shortcut.shortLabel.toString())
-        assertEquals("Add payment", shortcut.longLabel.toString())
+        assertEquals("Add expense", shortcut.shortLabel.toString())
+        assertEquals("Add expense", shortcut.longLabel.toString())
         val intent = shortcut.intent
         assertEquals(QuickAdd.ACTION_ADD_EXPENSE, intent.action)
         assertEquals(MainActivity::class.java.name, intent.component?.className)
@@ -43,7 +43,7 @@ class QuickAddTest {
     /** The one label names the shortcut, the tile and the sentences of the Quick add sheet. */
     @Test fun theActionHasOneLabel() {
         val label = context.getString(R.string.quickadd_action_label)
-        assertEquals("Add payment", label)
+        assertEquals("Add expense", label)
         assertEquals("Swipe down from the top and tap $label.", context.getString(R.string.quickadd_tile_body, label))
         assertEquals("Drag $label into your tiles", context.getString(R.string.quickadd_step_drag_title, label))
     }

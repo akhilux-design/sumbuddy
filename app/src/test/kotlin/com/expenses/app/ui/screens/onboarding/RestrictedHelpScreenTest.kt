@@ -10,6 +10,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -21,6 +22,7 @@ import androidx.compose.ui.test.performClick
 import androidx.lifecycle.Lifecycle
 import com.expenses.app.ui.theme.AppTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -72,6 +74,9 @@ class RestrictedHelpScreenTest {
     private val warning = "SMS access is still off. In App info, check Allow restricted settings. If Android asked " +
         "and you chose Don't allow, tap Permissions, then SMS, then Allow."
 
+    private val smsBody = "Android locks SMS access for apps installed from a downloaded file, until you unlock it " +
+        "once. That is what Android's message meant."
+
     /** C 50: no top bar, the SMS words and steps, "Open App info" and "Not now, I'll type them in". */
     @Test fun c50SaysWhatToDoForSms() {
         show(RestrictedHelpKind.SmsOnboarding)
@@ -112,11 +117,28 @@ class RestrictedHelpScreenTest {
         step = RestrictedHelpStep.BackFromAppInfo
         button("Allow SMS access").performClick()
         hides(warning)
+        shows(smsBody)
 
         step = RestrictedHelpStep.StillOff
         shows(warning)
+        // C 52: the warning takes the paragraph's place, and all three steps show.
+        hides(smsBody)
+        shows("Open App info", "Tap the three dots at the top right, then Allow restricted settings", "Come back and tap Allow SMS access")
         button("Open App info").performClick()
         assertEquals(listOf("allow", "app info"), calls)
+
+        step = RestrictedHelpStep.BackFromAppInfo
+        shows(smsBody)
+    }
+
+    /** C 52 on a phone screen: the third step's last line ends above the warning, nothing under it. */
+    @Test fun c52ShowsTheThirdStepWholeAboveTheWarning() {
+        step = RestrictedHelpStep.StillOff
+        show(RestrictedHelpKind.SmsOnboarding)
+        val lastLine = compose.onNodeWithText("This time Android asks as usual. Choose Allow.", useUnmergedTree = true)
+            .getUnclippedBoundsInRoot()
+        val warningTop = compose.onNodeWithText(warning, useUnmergedTree = true).getUnclippedBoundsInRoot().top
+        assertTrue("step 3 ends at ${lastLine.bottom}, the warning starts at $warningTop", lastLine.bottom <= warningTop)
     }
 
     /** C 53: under the top bar "SMS auto-tracking", the same words; "Not now" and Back. */

@@ -258,7 +258,8 @@ private val WarningIconSize = Space.s20
  *
  * The main button follows [step]: "Open App info" ([RestrictedHelpStep.Steps]); back from App info it asks again,
  * "Allow SMS access" or "Allow notification access" ([RestrictedHelpStep.BackFromAppInfo]); after a second no it is
- * "Open App info" again under the warning line ([RestrictedHelpStep.StillOff], C 52).
+ * "Open App info" again under the warning line ([RestrictedHelpStep.StillOff], C 52), and the warning takes the
+ * body's place, so the three steps show whole above it.
  *
  * @param kind SMS in onboarding (no top bar, "Not now, I'll type them in"), SMS later (Top Bar "SMS auto-tracking"),
  * or notification access (Top Bar "Payment notifications").
@@ -333,9 +334,13 @@ fun RestrictedHelpScreen(
         OnboardingHeadline(
             text = stringResource(if (sms) R.string.restricted_sms_title else R.string.restricted_notification_title),
         )
-        OnboardingBody(
-            text = stringResource(if (sms) R.string.restricted_sms_body else R.string.restricted_notification_body),
-        )
+        // C 52: after a second no the warning above the buttons takes the paragraph's place (read twice by now), so
+        // all three steps show at rest.
+        if (step != RestrictedHelpStep.StillOff) {
+            OnboardingBody(
+                text = stringResource(if (sms) R.string.restricted_sms_body else R.string.restricted_notification_body),
+            )
+        }
         InfoRow(
             title = openAppInfo,
             subtitle = if (sms) {

@@ -137,8 +137,8 @@
     <string name="home_note_body_manual_from_january">From January, many banks stop sending an SMS for payments of ₹500 or less. These make adding small payments quicker:</string>
     <string name="home_note_body_manual_since_january">Since January, many banks no longer send an SMS for payments of ₹500 or less. These make adding small payments quicker:</string>
     <!-- First row: offers the Quick add tile (D 78), then its tick once the tile is added (D 72). %1$s is the action's
-         name (quickadd_action_label, "Add payment"). -->
-    <string name="home_note_tile_title">Add a payment in two taps</string>
+         name (quickadd_action_label, "Add expense"). -->
+    <string name="home_note_tile_title">Add an expense in two taps</string>
     <string name="home_note_tile_body">Put %1$s in your Quick Settings.</string>
     <string name="home_note_tile_added_title">Quick Settings tile added</string>
     <string name="home_note_tile_added_body">Swipe down from the top to find %1$s.</string>

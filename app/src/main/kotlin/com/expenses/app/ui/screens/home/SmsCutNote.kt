@@ -75,7 +75,7 @@ internal fun SmsCutNoteBanner(note: SmsCutNote, onOpen: () -> Unit) {
 /**
  * The note as a sheet over Home (D 78; D 79 manual mode, D 72 tile added, D 73 both done, D 75 from 1 Jan, D 80 the
  * largest text): Tag "Heads up" (Yellow), "Fewer SMS for small payments" in Heading/L and the words for the date and the
- * mode, 8 apart; then the rows, 16 apart: the Quick add tile ("Add a payment in two taps", or its tick once added) and,
+ * mode, 8 apart; then the rows, 16 apart: the Quick add tile ("Add an expense in two taps", or its tick once added) and,
  * when payment notifications are in this build, "Try payment notifications" (or its tick while on); then a Primary
  * Large "Got it", pinned at the bottom while the rest scrolls (D 80).
  *

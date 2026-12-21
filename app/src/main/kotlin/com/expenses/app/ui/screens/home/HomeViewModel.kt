@@ -295,7 +295,7 @@ class HomeViewModel(
     }
 
     /**
-     * "Add a payment in two taps" on the note, on Android 13 and later: returns true when the caller should ask Android
+     * "Add an expense in two taps" on the note, on Android 13 and later: returns true when the caller should ask Android
      * to add the tile now (`QuickAdd.requestTile`) and give its answer to [onTileAnswer]. False while an ask is already
      * out (a second tap, which Android would refuse as "in progress") or while the note is not open.
      */

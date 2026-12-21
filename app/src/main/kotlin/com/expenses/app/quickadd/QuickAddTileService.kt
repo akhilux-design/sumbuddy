@@ -10,7 +10,7 @@ import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.launch
 
 /**
- * The Quick Settings tile "Add payment" / "SumBuddy" (spec b7; design/spec/v1.0.0 B 31, B 40): an action, not a switch,
+ * The Quick Settings tile "Add expense" / "SumBuddy" (spec b7; design/spec/v1.0.0 B 31, B 40): an action, not a switch,
  * so it always shows Android's inactive look. A tap opens Add expense with the amount focused ([QuickAdd]); on a locked
  * phone Android asks to unlock first and opens it after (nothing happens when the person cancels).
  *

@@ -104,7 +104,7 @@ class WhatsNewTest {
         val all = WhatsNew100Notes.inOrder(paymentNotifications = true)
         assertEquals(
             listOf(
-                "Quick add" to "Add a payment from Quick Settings or the app icon.",
+                "Quick add" to "Add an expense from Quick Settings or the app icon.",
                 "Payment notifications" to "Try it: payments from bank emails and app notifications.",
                 "Help when Android blocks access" to "Clear steps for SMS and notification access.",
             ),

@@ -51,8 +51,9 @@ import kotlinx.serialization.json.Json
  *   exact shape is accepted, on the link host or the host links had before (`OLD_LINK_HOST`), and it opens Join
  *   group. The token is never logged. A friend who installed the app from
  *   the link goes through onboarding first: the link waits (also across recreation, in the saved state) and Join
- *   group opens when onboarding is done ([AppRoot]).
- * - Quick add: the launcher shortcut and the Quick Settings tile "Add payment" start the activity with
+ *   group opens when onboarding is done ([AppRoot]). A quick add or a notification tap meanwhile does not replace it
+ *   ([linkAfter]).
+ * - Quick add: the launcher shortcut and the Quick Settings tile "Add expense" start the activity with
  *   [QuickAdd.ACTION_ADD_EXPENSE], which opens Add expense ([AppLink.AddExpense]) once onboarding is done; before that
  *   the app opens where it was.
  *
@@ -129,7 +130,7 @@ class MainActivity : ComponentActivity() {
 
     private fun readLink(intent: Intent?) {
         val link = linkOf(intent) ?: return
-        openLink.value = link
+        openLink.value = linkAfter(waiting = openLink.value, incoming = link)
         // A tap on one of the app's own notifications. A "Groups" notification says which one it was, so its bundle's
         // summary goes with the last one now, without waiting for a sync (GroupNotifications.removedByPerson).
         if (intent?.component?.className == NOTIFICATION_TARGET) GroupNotifications(this).removedByPerson(intent)
@@ -183,6 +184,16 @@ class MainActivity : ComponentActivity() {
             val id = intent.getLongExtra(EXTRA_OPEN_EXPENSE_ID, NO_ID)
             return if (id != NO_ID) AppLink.Payment(id, split = intent.getBooleanExtra(EXTRA_SPLIT, false)) else null
         }
+
+        /**
+         * The link to follow when [incoming] arrives while [waiting] has not been followed yet. A friend's pay link
+         * ([AppLink.Join]) is the only link kept while onboarding runs, and every other link is dropped then
+         * ([AppRoot]): so a waiting pay link stays when anything but another pay link comes (a quick add from the
+         * shortcut or the tile, a notification tap), and Join group still opens when onboarding is done. Otherwise the
+         * newest link wins. (Once onboarding is done a pay link is followed at once, so it waits only for a moment.)
+         */
+        internal fun linkAfter(waiting: AppLink?, incoming: AppLink): AppLink =
+            if (waiting is AppLink.Join && incoming !is AppLink.Join) waiting else incoming
 
         /**
          * An intent that opens [link] once onboarding is done, for notification taps and actions.

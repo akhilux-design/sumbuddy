@@ -31,7 +31,7 @@ import java.time.LocalDate
  * @param themeSheetOpen true while the Theme sheet the round button opens is over You.
  * @param lent what the first row under MORE, "Lent to friends", says (design/spec/screens/04-you 24).
  * @param quickTileAdded true while the Quick add tile is in Quick Settings: MORE's second row, Quick add, reads "Tile
- * added to Quick Settings" (design/spec/v1.0.0 B 39) instead of "Add a payment from Quick Settings" (B 34).
+ * added to Quick Settings" (design/spec/v1.0.0 B 39) instead of "Add an expense from Quick Settings" (B 34).
  * @param quickAdd the page of the Quick add sheet while it is open over You (B 35 to B 38), or null while it is closed.
  */
 @Immutable

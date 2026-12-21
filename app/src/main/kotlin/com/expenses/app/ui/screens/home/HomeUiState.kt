@@ -79,7 +79,7 @@ data class HomeUiState(
  * (D 75).
  * @param manual true in manual mode: the sheet does not say the app still reads every SMS (D 79).
  * @param tileAdded true while the Quick add tile is in Quick Settings: the first row is the tick "Quick Settings tile
- * added" with nothing to tap (D 72) instead of "Add a payment in two taps" (D 78).
+ * added" with nothing to tap (D 72) instead of "Add an expense in two taps" (D 78).
  * @param notifications the second row, or null to leave it out (payment notifications are not in this build:
  * [com.expenses.app.notify.PaymentNotificationsFeature]).
  * @param sheet what is open over Home: the note, the steps to add the tile by hand (B 37, Android 12 and older), or
@@ -441,7 +441,7 @@ sealed interface HomeEvent {
     data object NoteGotIt : HomeEvent
 
     /**
-     * "Add a payment in two taps" on the note: offer the Quick add tile (spec b7). On Android 13 and later the caller
+     * "Add an expense in two taps" on the note: offer the Quick add tile (spec b7). On Android 13 and later the caller
      * asks Android with its own dialog ([HomeViewModel.startTileRequest]); on Android 12 and older the steps to add it
      * by hand open over Home (B 37).
      */

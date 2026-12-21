@@ -69,7 +69,7 @@ sealed interface AppLink {
     data class Update(val install: Boolean = false) : AppLink
 
     /**
-     * Quick add (spec b7; design/spec/v1.0.0 B 33): the launcher shortcut or the Quick Settings tile "Add payment" opens
+     * Quick add (spec b7; design/spec/v1.0.0 B 33): the launcher shortcut or the Quick Settings tile "Add expense" opens
      * Add expense, with the amount focused and the keyboard up. When Add expense is already the screen on top,
      * [openLink] leaves it as it is, with what was typed.
      */

@@ -17,7 +17,7 @@ import com.expenses.app.R
 
 /**
  * Quick add (spec b7; design/spec/v1.0.0 B 30 to B 40): two ways into Add expense from outside the app, the launcher
- * shortcut "Add payment" (touch and hold the app icon) and the Quick Settings tile "Add payment"
+ * shortcut "Add expense" (touch and hold the app icon) and the Quick Settings tile "Add expense"
  * ([QuickAddTileService]). Both start [MainActivity] with [ACTION_ADD_EXPENSE], which opens Add expense above Home with
  * the amount focused and the keyboard up once onboarding is done; before that the app opens where it was.
  *
@@ -48,7 +48,7 @@ object QuickAdd {
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
 
     /**
-     * Publishes the launcher shortcut "Add payment" (B 30), on every app start, as a dynamic shortcut: it then always
+     * Publishes the launcher shortcut "Add expense" (B 30), on every app start, as a dynamic shortcut: it then always
      * names this build's package (debug builds add `.debug`) and follows a change of the phone's language. Returns
      * false when Android refused it for now (rate limits for apps in the background); the one published before stays.
      */
@@ -84,7 +84,7 @@ object QuickAdd {
     }
 
     /**
-     * Asks Android to add the tile "Add payment" to Quick Settings with its own dialog (B 32; only while the app is in
+     * Asks Android to add the tile "Add expense" to Quick Settings with its own dialog (B 32; only while the app is in
      * front), and calls [onAnswer] on the main thread with what came of it. When Android cannot ask (no status bar
      * service, or it refused the call), the answer is [TileAnswer.NotAdded] at once.
      */
