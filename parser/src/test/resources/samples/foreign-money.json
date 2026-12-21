@@ -180,5 +180,40 @@
     "body": "Spent on 16 Nov 2026 USD 12.50 at GITHUB using ICICI Bank Card XX9012.",
     "receivedAt": "2026-11-16T10:35:00+05:30",
     "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 1250, "currency": "USD" }
+  },
+  {
+    "id": "fx-inward-remittance-transaction-of-credited",
+    "sender": "VM-HDFCBK",
+    "body": "Inward remittance transaction of USD 1,000.00 credited to your HDFC Bank A/c XX1234 as INR 82,000.00 on 12-12-26.",
+    "receivedAt": "2026-12-12T11:00:00+05:30",
+    "expect": { "type": "payment", "direction": "CREDIT", "amountMinor": 8200000, "currency": "INR" }
+  },
+  {
+    "id": "fx-transaction-of-reversed-to-the-card",
+    "sender": "VM-ICICIB",
+    "body": "A transaction of USD 25.00 on ICICI Bank Credit Card XX1234 has been reversed to your card on 12-Dec-26.",
+    "receivedAt": "2026-12-12T11:01:00+05:30",
+    "expect": { "type": "payment", "direction": "CREDIT", "amountMinor": 2500, "currency": "USD" }
+  },
+  {
+    "id": "fx-charged-then-refunded",
+    "sender": "VM-ICICIB",
+    "body": "USD 50.00 charged on ICICI Bank Credit Card XX1234 at NETFLIX on 10-Dec-26 has been refunded to your card on 12-Dec-26.",
+    "receivedAt": "2026-12-12T11:02:00+05:30",
+    "expect": { "type": "payment", "direction": "CREDIT", "amountMinor": 5000, "currency": "USD" }
+  },
+  {
+    "id": "fx-credit-alert-transaction-of-credited",
+    "sender": "VM-NIYOIN",
+    "body": "Credit Alert! Transaction of USD 100.00 credited to your Niyo Global Card XX1234 on 12-12-26.",
+    "receivedAt": "2026-12-12T11:03:00+05:30",
+    "expect": { "type": "payment", "direction": "CREDIT", "amountMinor": 10000, "currency": "USD" }
+  },
+  {
+    "id": "fx-charged-with-a-credit-word-in-the-next-sentence",
+    "sender": "HRBRBK",
+    "body": "Harbour Bank: USD 18.00 charged to your card ending 4821 at CITY CABS. Refunds are credited within 5 days.",
+    "receivedAt": "2026-12-12T11:04:00+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 1800, "currency": "USD" }
   }
 ]

@@ -1,8 +1,11 @@
 package com.expenses.app.ui.screens.lend
 
 import androidx.lifecycle.SavedStateHandle
+import com.expenses.app.data.model.Expense
+import com.expenses.app.data.model.OpenCurrency
 import com.expenses.app.data.repository.TestDatabase
 import com.expenses.app.groups.data.Person
+import com.expenses.app.lend.LoanDirection
 import com.expenses.app.lend.LoanStatus
 import com.expenses.app.lend.PersonChoice
 import com.expenses.app.ui.screens.family.ClearedViewModels
@@ -10,6 +13,7 @@ import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -67,6 +71,22 @@ class AddLoanViewModelTest {
         assertEquals(listOf(PickerLine.StillOut(250_000), PickerLine.StillOut(450_000), PickerLine.PaidBack), form.picker.rows.map { it.line })
         assertFalse(form.picker.anyoneChosen)
         assertNull(form.amountError)
+    }
+
+    @Test fun thePickerSaysWhatIsStillOutInTheOpenCurrencyAndTheLoanIsInIt() = runTest {
+        // plan-1.0.md 1.3: with US dollars open, each person's "still to come back" is in dollars, not rupees.
+        val sample = test.writeLentSample()
+        loans.addLoan(PersonChoice.Existing(sample.kiran), 5_000, today.minusDays(1), null, LoanDirection.LENT, "USD")
+        val dollars = OpenCurrency("USD", setOf(Expense.INR, "USD"))
+        val vm = viewModels.keep { AddLoanViewModel(null, loans, test.clock, openCurrency = flowOf(dollars)) }
+        backgroundScope.launch { vm.state.collect {} }
+        val lines = vm.form().picker.rows.associate { it.name to it.line }
+        assertEquals(mapOf("Kiran" to PickerLine.StillOut(5_000), "Rahul" to PickerLine.PaidBack, "Priya" to PickerLine.PaidBack), lines)
+
+        vm.onEvent(LoanFormEvent.AmountChanged("20"))
+        vm.onEvent(LoanFormEvent.PersonPicked(PickerChoices.keyOfPerson(sample.rahul)))
+        vm.onEvent(LoanFormEvent.Submit)
+        assertEquals("USD", loans.observeLoan(vm.added()).first()!!.loan.currency)
     }
 
     @Test fun nobodyKnownYetSaysToTypeTheName() = runTest {

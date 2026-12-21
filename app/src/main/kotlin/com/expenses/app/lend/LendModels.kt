@@ -310,6 +310,14 @@ data class LoanView(
     /** True for a loan added by hand: it never had a payment ([Loan.priorStatus] is set on every loan from a payment). */
     val byHand: Boolean get() = loan.priorStatus == null
 
+    /**
+     * 1.0.0 (spec-E.md b10, E 149): true for the lent loan made from what a paying-back payment paid over
+     * ([Loan.fromDebitId]). It has no prior status, so it is [byHand], but its amount and day are the payment's and
+     * [LendRepository.editLoan] keeps them; its Edit loan has them read-only and no Lent | Borrowed switch (E 149).
+     * False again once that payment is gone (`afterDeleting` clears [Loan.fromDebitId]): it is then a loan by hand.
+     */
+    val fromPaidBack: Boolean get() = loan.fromDebitId != null
+
     /** True for a loan made from a payment that is no longer on this phone (C 66): "Payment no longer on this phone". */
     val paymentGone: Boolean get() = !byHand && payment == null
 }

@@ -471,5 +471,113 @@
     "text": "  ",
     "postedAt": "2026-11-16T06:31:00+05:30",
     "expect": { "type": "skipped", "reason": "NOT_FINANCIAL" }
+  },
+  {
+    "id": "gmail-from-a-person-naming-a-payment-app",
+    "kind": "EMAIL",
+    "bankHint": null,
+    "title": "Anita Rao",
+    "text": "Dinner\nI paid ₹1,200 for the table. Send via PhonePe!",
+    "postedAt": "2026-12-12T21:30:00+05:30",
+    "expect": { "type": "skipped", "reason": "NOT_FINANCIAL" }
+  },
+  {
+    "id": "shop-email-paid-using-a-payment-app",
+    "kind": "EMAIL",
+    "bankHint": null,
+    "title": "Swiggy",
+    "text": "Your order is on its way\nYou paid ₹450 using Paytm UPI.",
+    "postedAt": "2026-12-12T20:00:00+05:30",
+    "expect": { "type": "skipped", "reason": "NOT_FINANCIAL" }
+  },
+  {
+    "id": "ride-receipt-email-paid-using-a-payment-app",
+    "kind": "EMAIL",
+    "bankHint": null,
+    "title": "Uber Receipts",
+    "text": "Thanks for riding\nTotal ₹245.60 paid using Paytm.",
+    "postedAt": "2026-12-12T20:05:00+05:30",
+    "expect": { "type": "skipped", "reason": "NOT_FINANCIAL" }
+  },
+  {
+    "id": "delivery-email-paid-with-amazon-pay",
+    "kind": "EMAIL",
+    "bankHint": null,
+    "title": "Amazon.in",
+    "text": "Delivered: your package\nAmount paid ₹1,299.00 with Amazon Pay UPI.",
+    "postedAt": "2026-12-12T20:10:00+05:30",
+    "expect": { "type": "skipped", "reason": "NOT_FINANCIAL" }
+  },
+  {
+    "id": "bank-email-naming-a-payment-app-is-read",
+    "kind": "EMAIL",
+    "bankHint": null,
+    "title": "HDFC Bank InstaAlerts",
+    "text": "Dear Customer,\n\nRs.300.00 has been debited from account **4521 on 12-12-26 using Paytm UPI.",
+    "postedAt": "2026-12-12T20:15:00+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 30000, "bank": "HDFC Bank" }
+  },
+  {
+    "id": "bank-email-foreign-transaction-reversed",
+    "kind": "EMAIL",
+    "bankHint": null,
+    "title": "HDFC Bank InstaAlerts",
+    "text": "A transaction of USD 25.00 on HDFC Bank Credit Card XX4521 has been reversed to your card on 12-12-26.",
+    "postedAt": "2026-12-12T20:20:00+05:30",
+    "expect": { "type": "payment", "direction": "CREDIT", "amountMinor": 2500, "currency": "USD" }
+  },
+  {
+    "id": "payment-app-sent-you-a-reminder",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Rahul Menon sent you a reminder",
+    "text": "Pay ₹200 for dinner",
+    "postedAt": "2026-12-12T19:00:00+05:30",
+    "expect": { "type": "skipped", "reason": "UPCOMING" }
+  },
+  {
+    "id": "payment-app-reminder-is-due",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Rahul Menon sent you a reminder",
+    "text": "₹200 is due for dinner",
+    "postedAt": "2026-12-12T19:01:00+05:30",
+    "expect": { "type": "skipped", "reason": "UPCOMING" }
+  },
+  {
+    "id": "payment-app-sent-you-a-message",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Rahul Menon sent you a message",
+    "text": "Did you get the ₹200?",
+    "postedAt": "2026-12-12T19:02:00+05:30",
+    "expect": { "type": "skipped", "reason": "NOT_FINANCIAL" }
+  },
+  {
+    "id": "bank-email-we-sent-you-a-reminder",
+    "kind": "EMAIL",
+    "bankHint": null,
+    "title": "HDFC Bank",
+    "text": "We sent you a reminder: your loan EMI of Rs.5,000.00 is due on 20-12-26.",
+    "postedAt": "2026-12-12T09:00:00+05:30",
+    "expect": { "type": "skipped", "reason": "UPCOMING" }
+  },
+  {
+    "id": "payment-app-sent-you-money",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Priya Nair sent you money",
+    "text": "₹300 is in your bank account.",
+    "postedAt": "2026-12-12T19:03:00+05:30",
+    "expect": { "type": "payment", "direction": "CREDIT", "amountMinor": 30000, "counterparty": "Priya Nair" }
+  },
+  {
+    "id": "payment-app-transferred-you",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Kiran Shah transferred you ₹750",
+    "text": "Tap to view.",
+    "postedAt": "2026-12-12T19:04:00+05:30",
+    "expect": { "type": "payment", "direction": "CREDIT", "amountMinor": 75000, "counterparty": "Kiran Shah" }
   }
 ]

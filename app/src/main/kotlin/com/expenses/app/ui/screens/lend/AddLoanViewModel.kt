@@ -37,7 +37,7 @@ import kotlinx.coroutines.launch
  * @param clock for today.
  * @param groupColors the avatar colours of the person's groups.
  * @param openCurrency 1.0.0: the open currency (`SettingsRepository.openCurrency`; rupees until part G): the loan is in
- * it.
+ * it, and so is what the picker says is still out on each person.
  */
 class AddLoanViewModel(
     personId: Long?,
@@ -60,7 +60,8 @@ class AddLoanViewModel(
 
     init {
         savedState.keepForm(viewModelScope, input) { it.saveTo(this) }
-        viewModelScope.launch { people.value = loans.pickerPeople(payee = null, vpa = null) }
+        // What is still out on each person is in the open currency, the one the loan is written in (plan-1.0.md 1.3).
+        viewModelScope.launch { people.value = loans.pickerPeople(payee = null, vpa = null, currency = openCurrency.first().code) }
     }
 
     /** The screen's state. */

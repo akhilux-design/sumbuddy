@@ -639,6 +639,33 @@ class LendRepositoryTest {
         assertEquals(0L, loans.observeLendSummary().first().borrowed.stillOutMinor)
     }
 
+    @Test fun theLentRestOfAPayingBackPaymentKeepsThePaymentsAmountAndDay() = runTest {
+        // spec-E.md b10, E 149: ₹4,000 paid against ₹3,000 borrowed lends the ₹1,000 rest. Its friend and note can change;
+        // its amount and day are the payment's, and it stays lent.
+        val loanId = borrowedByHand(300_000)
+        val id = debit(400_000, payee = "Sneha Rao")
+        val extraId = (loans.repayFromDebit(id, loanId, ExtraAnswer.LEND_IT) as PayBackResult.Done).extraLoanId!!
+        val before = dao.loan(extraId)!!
+        val view = loans.observeLoan(extraId).first()!!.view
+        assertTrue(view.fromPaidBack)
+        assertTrue(view.byHand)
+
+        assertTrue(loans.editLoan(extraId, PersonChoice.Existing(before.personId), 500_000, day(1), "The rest"))
+        val edited = dao.loan(extraId)!!
+        assertEquals(100_000L, edited.amountMinor)
+        assertEquals(day(16), edited.lentOn)
+        assertEquals("The rest", edited.note)
+        assertFalse(loans.editLoan(extraId, PersonChoice.Existing(before.personId), null, null, null, LoanDirection.BORROWED))
+        assertEquals(LoanDirection.LENT, dao.loan(extraId)!!.direction)
+
+        // Once the payment is gone the loan is one by hand: its amount and day can change.
+        expenses.delete(id)
+        assertFalse(loans.observeLoan(extraId).first()!!.view.fromPaidBack)
+        assertTrue(loans.editLoan(extraId, PersonChoice.Existing(before.personId), 500_000, day(1), "The rest"))
+        assertEquals(500_000L, dao.loan(extraId)!!.amountMinor)
+        assertEquals(day(1), dao.loan(extraId)!!.lentOn)
+    }
+
     @Test fun eachSideAndEachCurrencyHasItsOwnPeopleTotalsAndPage() = runTest {
         val rahul = loans.addLoan(PersonChoice.Typed("Rahul"), 700_000, day(1), null)!!
         val personId = dao.loan(rahul)!!.personId

@@ -262,6 +262,31 @@ internal object Classifier {
             "|Cr\\.?\\s+to)\\b|क्रेडिट|जमा",
     )
 
+    /**
+     * Money back or in after a foreign debit word, in the same sentence: "Transaction of USD 100.00 credited", "USD
+     * 50.00 charged ... has been refunded", "A transaction of USD 25.00 ... has been reversed", "received".
+     */
+    private val FOREIGN_MONEY_BACK = rx("${CREDIT.pattern}|\\b(?:received|reversed)\\b")
+
+    /**
+     * A sentence ends at "!", "?", a line break, or a full stop followed by a space and a new word in capitals ("on
+     * 10-Dec-26. Call ..."), not one inside an amount or "Rs. 500" or "A/c no. 12".
+     */
+    private val FOREIGN_SENTENCE_END = Regex("[!?\\n]|\\.(?=\\s+(?!(?:Rs|INR)\\b)[A-Z])")
+
+    /**
+     * Where the first foreign debit word ([FOREIGN_DEBIT]) starts, leaving out one followed in its sentence by money
+     * coming back or in ([FOREIGN_MONEY_BACK], not hypothetical or negated): those words only name the amount, so a
+     * foreign refund, reversal or credit reads as money in, as before 1.0.0.
+     */
+    private fun foreignDebit(text: String): Int? = FOREIGN_DEBIT.findAll(text).firstOrNull { match ->
+        val at = match.range.first
+        if (!isDone(text, at)) return@firstOrNull false
+        val after = match.range.last + 1
+        val end = FOREIGN_SENTENCE_END.find(text, after)?.range?.first ?: text.length
+        FOREIGN_MONEY_BACK.findAll(text.substring(after, end)).none { isDone(text, after + it.range.first) }
+    }?.range?.first
+
     /** "Received" is money in only when tied to an amount: "Received Rs.750", "Rs.25 Cashback received", "received your payment of INR". */
     private val RECEIVED = rx(
         "\\breceived\\s+(?:an?\\s+)?(?:your\\s+)?(?:(?:payment|amount|money|credit|cashback)\\s+(?:of\\s+)?)?(?:Rs|INR)\\b" +
@@ -279,7 +304,7 @@ internal object Classifier {
         val debit = listOfNotNull(
             firstDone(DEBIT, text)?.range?.first,
             if (lower.contains("sent")) firstDone(SENT_AFTER_AMOUNT, text)?.range?.first else null,
-            if (lower.contains("charged") || lower.contains("transaction")) firstDone(FOREIGN_DEBIT, text)?.range?.first else null,
+            if (lower.contains("charged") || lower.contains("transaction")) foreignDebit(text) else null,
         ).minOrNull()
         val credit = listOfNotNull(
             firstDone(CREDIT, text)?.range?.first,

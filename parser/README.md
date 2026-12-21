@@ -44,11 +44,16 @@ optional two-letter operator prefix and hyphen (`VM-HDFCBK`) and an optional suf
   read. A decimal comma is read only in another currency: one comma with one or two digits after it at the end, and
   no dot (`€45,00` is 45.00 euros); every other comma groups digits, and rupees read as before (`Rs 12,50` is 1,250
   rupees). A number before a code is not an amount when it continues a date or time (`16-11-26 USD`, `10:15 USD`) or
-  when the code starts the next amount (`2026 USD 12.50` is USD 12.50).
+  when the code starts the next amount (`2026 USD 12.50` is USD 12.50). A bare number after "debited by" or
+  "credited by" (SBI UPI's "debited by 320.0") stays rupees when a code after a later number is part of the payee's
+  name ("trf to 7 PEN SHOP" is not 7 Peruvian soles).
 - **Debit words of banks abroad (1.0.0):** "charged" and "transaction of" are debit words only with an amount in
   another currency ("was charged $45.00", "USD 18.00 charged", "A transaction of EUR 45,00"). With rupees they read as
-  before ("Rs 412.00 charged to your Simpl account" is not a payment). "Purchase" was a debit word already. The sender
-  gate does not change: a foreign bank's letters-only sender is read, a phone number is not.
+  before ("Rs 412.00 charged to your Simpl account" is not a payment). They only name the amount, so money coming
+  back or in later in the same sentence wins: "Transaction of USD 100.00 credited", "USD 50.00 charged ... has been
+  refunded" and "A transaction of USD 25.00 ... has been reversed" are money in, as before 1.0.0. "Purchase" was a
+  debit word already. The sender gate does not change: a foreign bank's letters-only sender is read, a phone number
+  is not.
 - `counterparty` is cleaned for display: no "VPA", no reference numbers, no trailing punctuation.
   Text in ALL CAPS becomes Title Case (`SWIGGY` becomes `Swiggy`). Null when the message does not say.
 - `vpa` is the other side's UPI address when printed.
@@ -189,11 +194,13 @@ Amazon Pay, CRED) and `BANK_APP` (a bank's own app, with its bank as `bankHint`)
 these differences (the KDoc of `NotificationParser` is the full list):
 
 - No sender gate. An email is read only when its title (the sender's name) or text names a bank (`Banks.fromText`);
-  any other email is `Skipped(NOT_FINANCIAL)`. No biller rule: "Payment successful" is the payment.
+  any other email is `Skipped(NOT_FINANCIAL)`. A payment app is not a bank here either, so a shop's receipt ("paid
+  using Paytm UPI") or a friend's email naming PhonePe is skipped. No biller rule: "Payment successful" is the payment.
 - The title and the paragraphs (blank-line separated) up to the first that prints an amount decide the skips, the
   direction and the amount, so an email footer with offers, T&C or "failed transactions" does not.
-- "Rahul Menon paid you", "sent you", "received" (tied to the person or the amount) and "credited to your" are money
-  in; "paid", "sent", "debited", "spent", "payment (or recharge) ... successful" are money out, besides every SMS word.
+- "Rahul Menon paid you", "sent you ₹50" or "sent you money" (not "sent you a reminder" nor "a message"), "received"
+  (tied to the person or the amount) and "credited to your" are money in; "paid", "sent", "debited", "spent",
+  "payment (or recharge) ... successful" are money out, besides every SMS word.
 - Skipped as SMS are (OTP, offers, failed, requests and "pending", upcoming, self transfers, balances, points), plus
   cashback or a reward won ("You won ₹25 cashback") as `REWARD_POINTS`. A card statement or due reminder is
   `Skipped(BALANCE_INFO)`: card bills are not read from notifications.

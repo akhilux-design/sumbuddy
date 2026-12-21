@@ -66,8 +66,9 @@ class EditLoanViewModel(
                 goneAtOpen.value = true
                 return@launch
             }
-            val people = loans.pickerPeople(payee = null, vpa = null)
             val loan = detail.loan
+            // The picker reads the loan's own side and currency: what is still out on each person, in the loan's money.
+            val people = loans.pickerPeople(payee = null, vpa = null, direction = loan.direction, currency = loan.currency)
             input.value = LoanFormInput.restore(savedState, today()) ?: LoanFormInput(
                 amountText = LoanForms.fieldText(loan.amountMinor),
                 chosenKey = PickerChoices.keyOfPerson(detail.person.id),

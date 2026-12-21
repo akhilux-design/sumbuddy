@@ -707,5 +707,33 @@
       "occurredAt": "2026-11-12T00:00:00+05:30",
       "confidence": "HIGH"
     }
+  },
+  {
+    "id": "cu-sbi-upi-debit-payee-starts-with-a-number-and-code",
+    "sender": "JD-SBIINB-S",
+    "body": "Dear UPI user A/C X1234 debited by 320.0 on date 12Dec26 trf to 7 PEN SHOP Refno 634512345678. If not u? call 1800111109. -SBI",
+    "receivedAt": "2026-12-12T12:00:00+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 32000, "currency": "INR" }
+  },
+  {
+    "id": "cu-sbi-upi-debit-payee-3-gel-pens",
+    "sender": "JD-SBIUPI-S",
+    "body": "Dear UPI user A/C X1234 debited by 45.0 on date 12Dec26 trf to 3 GEL PENS Refno 634512345680. If not u? call 1800111109. -SBI",
+    "receivedAt": "2026-12-12T12:01:00+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 4500, "currency": "INR" }
+  },
+  {
+    "id": "cu-sbi-upi-debit-payee-1-try-foods",
+    "sender": "JD-SBIUPI-S",
+    "body": "Dear UPI user A/C X1234 debited by 150.0 on date 12Dec26 trf to 1 TRY FOODS Refno 634512345681. If not u? call 1800111109. -SBI",
+    "receivedAt": "2026-12-12T12:02:00+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 15000, "currency": "INR" }
+  },
+  {
+    "id": "cu-sbi-upi-credit-payer-24-mad-cafe",
+    "sender": "JD-SBIUPI",
+    "body": "Dear SBI User, your A/c X1234-credited by 500.0 on 12Dec26 transfer from 24 MAD CAFE Ref No 634512345679 -SBI",
+    "receivedAt": "2026-12-12T12:03:00+05:30",
+    "expect": { "type": "payment", "direction": "CREDIT", "amountMinor": 50000, "currency": "INR" }
   }
 ]

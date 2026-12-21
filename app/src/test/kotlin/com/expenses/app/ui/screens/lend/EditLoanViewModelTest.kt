@@ -3,7 +3,9 @@ package com.expenses.app.ui.screens.lend
 import androidx.lifecycle.SavedStateHandle
 import com.expenses.app.data.model.ExpenseStatus
 import com.expenses.app.data.repository.TestDatabase
+import com.expenses.app.lend.LoanDirection
 import com.expenses.app.lend.LoanStatus
+import com.expenses.app.lend.PersonChoice
 import com.expenses.app.ui.screens.family.ClearedViewModels
 import java.time.LocalDate
 import java.time.YearMonth
@@ -63,6 +65,18 @@ class EditLoanViewModelTest {
         assertTrue(fromPayment.source is LoanSource.Payment)
         assertEquals("Rahul", shown.form.picker.rows.single { it.chosen }.name)
         assertEquals("Bike repair", shown.form.note)
+    }
+
+    @Test fun thePickerSaysWhatIsStillOutInTheLoansOwnCurrency() = runTest {
+        // plan-1.0.md 1.3: a loan in US dollars lists each person's dollars still to come back, not their rupees.
+        val sample = test.writeLentSample()
+        val dollars = loans.addLoan(PersonChoice.Existing(sample.kiran), 5_000, LocalDate.of(2026, 11, 15), null, LoanDirection.LENT, "USD")!!
+        val lines = open(dollars).form().form.picker.rows.associate { it.name to it.line }
+        assertEquals(mapOf("Kiran" to PickerLine.StillOut(5_000), "Rahul" to PickerLine.PaidBack, "Priya" to PickerLine.PaidBack), lines)
+        // A rupee loan still lists rupees.
+        val rupees = open(sample.concert).form().form.picker.rows.associate { it.name to it.line }
+        assertEquals(PickerLine.StillOut(450_000), rupees["Rahul"])
+        assertEquals(PickerLine.PaidBack, rupees["Kiran"])
     }
 
     @Test fun savingALoanFromAPaymentChangesTheNoteButNeverTheAmountOrDay() = runTest {

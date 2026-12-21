@@ -6,12 +6,17 @@ import java.util.Currency
 /** What an amount in the text stands for, judged from the words that govern it. */
 internal enum class AmountKind { PLAIN, BALANCE, LIMIT }
 
+/**
+ * @param codeAfter true for the number and then a foreign code ("12.50 USD", 1.0.0), false for a token first or a bare
+ * number.
+ */
 internal data class Amount(
     val minor: Long,
     val currency: String,
     val kind: AmountKind,
     val start: Int,
     val end: Int,
+    val codeAfter: Boolean = false,
 )
 
 /**
@@ -73,7 +78,7 @@ internal object Amounts {
             val minor = minorOf(if (tokenFirst) match.groupValues[2] else match.groupValues[3], currency) ?: continue
             val start = match.range.first
             val end = match.range.last + 1
-            result += Amount(minor, currency, kindOf(text, maxOf(previousEnd, start - CONTEXT), start), start, end)
+            result += Amount(minor, currency, kindOf(text, maxOf(previousEnd, start - CONTEXT), start), start, end, codeAfter = !tokenFirst)
             previousEnd = end
         }
         return result
@@ -95,13 +100,21 @@ internal object Amounts {
 
     /**
      * The payment amount: the first plain amount, preferring a rupee amount when a foreign one is printed with it.
-     * Falls back to a bare number after "debited by" when no currency is printed.
+     * Falls back to a bare number after "debited by" when no currency is printed. A code after a number later in the
+     * text ("debited by 320.0 ... trf to 7 PEN SHOP", a payee's name) does not outweigh that bare number before it:
+     * the bare number in rupees is the payment.
      */
     fun payment(text: String, amounts: List<Amount>): Amount? {
         val plain = amounts.filter { it.kind == AmountKind.PLAIN && it.minor > 0 }
         val chosen = plain.firstOrNull { it.currency == "INR" }?.takeIf { plain.first().currency != "INR" }
             ?: plain.firstOrNull()
-        if (chosen != null) return chosen
+        if (chosen != null && !chosen.codeAfter) return chosen
+        val bare = bareAmount(text)?.takeIf { chosen == null || it.start < chosen.start }
+        return bare ?: chosen
+    }
+
+    /** The bare number after "debited by" or "credited by" ([BARE_AMOUNT]) in rupees, or null. */
+    private fun bareAmount(text: String): Amount? {
         val bare = BARE_AMOUNT.find(text) ?: return null
         val minor = toMinor(bare.groupValues[1], "INR") ?: return null
         if (minor <= 0) return null

@@ -13,7 +13,8 @@ import java.time.ZoneId
  * differences:
  *
  * - **No sender gate.** [SmsParser]'s gate only knows SMS headers. An email instead is read only when its title (the
- *   sender's name) or its text names a bank ([Banks.fromText]); otherwise it is `Skipped(NOT_FINANCIAL)`.
+ *   sender's name) or its text names a bank ([Banks.fromText]); otherwise it is `Skipped(NOT_FINANCIAL)`. A payment
+ *   app ([Banks.PAYMENT_APPS]) is not a bank here either: a shop's receipt or a friend's email naming one is skipped.
  * - **No biller rule.** "Payment successful" from a payment app is the payment itself, not a receipt of one.
  * - **The alert decides the skips.** The title and the paragraphs of the text up to the first that prints an amount
  *   (the whole text when none does) decide the skip reasons, the direction and the amount, so an email footer with
@@ -46,11 +47,10 @@ class NotificationParser(private val zone: ZoneId = ZoneId.of("Asia/Kolkata")) {
         if (title.isEmpty() && paragraphs.isEmpty()) return ParseResult.Skipped(SkipReason.NOT_FINANCIAL)
         val whole = (listOf(title) + paragraphs).filter { it.isNotEmpty() }.joinToString("\n")
 
-        // An email is read only when it is a bank's alert; nothing of any other email goes further.
+        // An email is read only when it is a bank's alert; nothing of any other email goes further. A payment app it names
+        // (a shop's receipt "paid using Paytm UPI", a friend's "Send via PhonePe") is not a bank.
         val namedBank = Banks.fromText(whole, Banks.PAYMENT_APPS)
-        if (notification.kind == AppKind.EMAIL && namedBank == null && Banks.fromText(whole) == null) {
-            return ParseResult.Skipped(SkipReason.NOT_FINANCIAL)
-        }
+        if (notification.kind == AppKind.EMAIL && namedBank == null) return ParseResult.Skipped(SkipReason.NOT_FINANCIAL)
         if (HIDDEN.containsMatchIn(whole)) return ParseResult.Unreadable(HINT_HIDDEN)
 
         val alert = alertOf(title, paragraphs)
@@ -222,13 +222,17 @@ class NotificationParser(private val zone: ZoneId = ZoneId.of("Asia/Kolkata")) {
         /** "Payment pending" and the like: not paid yet, as a request is. */
         private val PENDING = rx("\\bpending\\b")
 
-        /** Money in: "Rahul Menon paid you", "sent you". */
-        private const val PAYMENT_TO_YOU = "\\b(?:paid|sent|transferred)\\s+you\\b"
-        private val PAID_YOU = rx(PAYMENT_TO_YOU)
-
         /** An amount as printed, sign or code first ("Rs 200", "$12.50") or a foreign code after ("12.50 USD"). */
         private val AMOUNT = "(?:(?<![A-Za-z])${MoneySigns.TOKEN}\\.?\\s?:?\\s?\\d[\\d,]{0,15}(?:\\.\\d{1,3})?" +
             "|\\d[\\d,]{0,15}(?:\\.\\d{1,3})?\\s?${MoneySigns.CODE})"
+
+        /**
+         * Money in: "Rahul Menon paid you", "Priya Nair sent you ₹50", "sent you money". "Sent you" and "transferred you"
+         * count only with the money right after them, so "sent you a reminder" or "sent you a message" is not money in
+         * nor a finished payment (spec.md b3).
+         */
+        private val PAYMENT_TO_YOU = "(?:\\bpaid\\s+you\\b|\\b(?:sent|transferred)\\s+you\\s+(?:$AMOUNT|money\\b))"
+        private val PAID_YOU = rx(PAYMENT_TO_YOU)
 
         /**
          * Money in: "received" tied to the person or the amount: "You received ₹200", "Received ₹200 from", "₹200
