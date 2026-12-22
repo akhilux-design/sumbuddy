@@ -12,6 +12,7 @@ import com.expenses.app.data.category.Category
 import com.expenses.app.data.db.AppDatabase
 import com.expenses.app.data.repository.AccountRepository
 import com.expenses.app.data.repository.CardBillRepository
+import com.expenses.app.data.repository.CurrencyRepository
 import com.expenses.app.data.repository.CustomCategoryRepository
 import com.expenses.app.data.repository.ExpenseRepository
 import com.expenses.app.data.repository.ReadNotificationRepository
@@ -538,6 +539,19 @@ class AppContainer(context: Context) {
         PaymentNotificationReader(
             settings.settings, notificationIngest, newPaymentsFollowUp, clock, appScope,
             isFound = { PaymentApps.isFound(appContext.packageManager, it) },
+        )
+    }
+
+    // ---- 1.0.0 part G1 (W4 lane 2, the currency screens, build/keep/v1.0.0/spec-G.md b3 to b6) ----
+
+    /**
+     * The currencies the person added and the open one, for the Currency sheet and Add a currency: add, open, remove
+     * with Undo, and delete what a currency holds (loans as Delete loan does, typed payments with their kept photos).
+     */
+    val currencies: CurrencyRepository by lazy {
+        CurrencyRepository(
+            settings, database.currencyDao(), expenses, loans, transactions,
+            deleteKeptPhoto = { photoFiles.deleteKept(it) },
         )
     }
 

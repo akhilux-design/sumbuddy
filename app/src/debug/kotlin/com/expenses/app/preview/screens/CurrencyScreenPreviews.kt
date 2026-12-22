@@ -1,0 +1,104 @@
+package com.expenses.app.preview.screens
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import com.expenses.app.data.model.Expense
+import com.expenses.app.preview.PreviewEntry
+import com.expenses.app.ui.components.MainTab
+import com.expenses.app.ui.screens.currency.AddCurrencyScreen
+import com.expenses.app.ui.screens.currency.AddCurrencyUiState
+import com.expenses.app.ui.screens.currency.CurrencyCatalog
+import com.expenses.app.ui.screens.currency.CurrencyDeleteAsk
+import com.expenses.app.ui.screens.currency.CurrencySheet
+import com.expenses.app.ui.screens.currency.CurrencySheetItem
+import com.expenses.app.ui.screens.currency.CurrencySheetUiState
+import com.expenses.app.ui.screens.currency.KeepApartAsk
+import com.expenses.app.ui.screens.currency.addCurrencyList
+import com.expenses.app.ui.screens.you.YouSamples
+import com.expenses.app.ui.screens.you.YouScreen
+import com.expenses.app.ui.shell.MainScaffold
+import java.time.YearMonth
+
+/**
+ * The currency screens (1.0.0 part G1 prepared, design/spec/v1.0.0 G 182 to G 192), one entry per state they draw,
+ * named after the design's number. The Currency sheet is drawn over today's You (G 180's CURRENCY section comes with
+ * S16, W8); "currency-g187-after-delete" is the line after deleting, which the design does not draw. G 180, G 181 and
+ * G 193 are You's own and come with S16.
+ */
+val currencyScreenPreviews: List<PreviewEntry> = listOf(
+    sheet("currency-g182-currency-sheet-rupees-only", CurrencySheetSamples.rupeesOnly),
+    sheet("currency-g183-currency-sheet-two-rupees-open", CurrencySheetSamples.two),
+    sheet("currency-g184-currency-sheet-us-dollars-open", CurrencySheetSamples.dollarsOpen),
+    sheet("currency-g185-currency-sheet-four", CurrencySheetSamples.four),
+    sheet("currency-g186-currency-removed-undo", CurrencySheetSamples.removed),
+    sheet("currency-g187-delete-a-currency-that-holds-data", CurrencySheetSamples.deleting),
+    sheet("currency-g187-after-delete", CurrencySheetSamples.deleted),
+    add("currency-g188-add-a-currency") { AddCurrencySamples.browse() },
+    add("currency-g189-add-a-currency-searching") { AddCurrencySamples.searching() },
+    add("currency-g190-add-a-currency-nothing-found") { AddCurrencySamples.nothingFound() },
+    add("currency-g191-keep-apart") { AddCurrencySamples.browse().copy(asking = KeepApartAsk("USD", moving = 0)) },
+    add("currency-g192-keep-apart-card-payments-move") {
+        AddCurrencySamples.browse().copy(asking = KeepApartAsk("USD", moving = 3))
+    },
+)
+
+/** The Currency sheet in [state] over You. */
+private fun sheet(name: String, state: CurrencySheetUiState) = PreviewEntry(name = name, fullScreen = true) {
+    SheetOverYou(state)
+}
+
+/** Add a currency in the state [state] makes. */
+private fun add(name: String, state: () -> AddCurrencyUiState) = PreviewEntry(name = name, fullScreen = true) {
+    AddCurrencyScreen(state = state(), onEvent = {}, onBack = {})
+}
+
+@Composable
+private fun SheetOverYou(state: CurrencySheetUiState) {
+    Box(modifier = Modifier.fillMaxSize()) {
+        MainScaffold(active = MainTab.You, onSelect = {}) { padding ->
+            YouScreen(state = YouSamples.default, contentPadding = padding)
+        }
+        CurrencySheet(state = state, onEvent = {}, overlay = null)
+    }
+}
+
+/** The design's sample (spec-G.md (d)): November 2026; ₹18,240 in rupees, $412.50 in US dollars, €86 in euros. */
+private object CurrencySheetSamples {
+    private val november = YearMonth.of(2026, 11)
+    private val rupees = CurrencySheetItem.Currency(Expense.INR, 1_824_000, selected = true, removable = false)
+    private val dollars = CurrencySheetItem.Currency("USD", 41_250, selected = false, removable = true)
+
+    val rupeesOnly = CurrencySheetUiState(november, Expense.INR, listOf(rupees))
+    val two = CurrencySheetUiState(november, Expense.INR, listOf(rupees, dollars))
+    val dollarsOpen = CurrencySheetUiState(
+        november,
+        "USD",
+        listOf(rupees.copy(selected = false), dollars.copy(selected = true, removable = false)),
+    )
+    val four = CurrencySheetUiState(
+        november,
+        Expense.INR,
+        listOf(
+            rupees,
+            dollars,
+            CurrencySheetItem.Currency("AED", 0, selected = false, removable = true),
+            CurrencySheetItem.Currency("EUR", 8_600, selected = false, removable = true),
+        ),
+    )
+    val removed = four.copy(items = four.items.map { if (it.code == "AED") CurrencySheetItem.Removed("AED") else it })
+    val deleting = two.copy(deleting = CurrencyDeleteAsk("USD", typed = 6, loans = 1, fromPhone = 3))
+    val deleted = two.copy(items = listOf(rupees, CurrencySheetItem.Deleted("USD")))
+}
+
+/** Add a currency with rupees added (G 188), and UAE dirhams too while searching (G 189). */
+private object AddCurrencySamples {
+    private val all by lazy { CurrencyCatalog.entries(CurrencyCatalog.currentCodes()) }
+
+    fun browse() = AddCurrencyUiState(query = "", list = addCurrencyList(all, setOf(Expense.INR), "", region = null))
+
+    fun searching() = AddCurrencyUiState(query = "dir", list = addCurrencyList(all, setOf(Expense.INR, "AED"), "dir", region = null))
+
+    fun nothingFound() = AddCurrencyUiState(query = "xyz", list = addCurrencyList(all, setOf(Expense.INR), "xyz", region = null))
+}

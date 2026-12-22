@@ -8,6 +8,7 @@ import androidx.navigation.navigation
 import com.expenses.app.ui.screens.activity.activityDestinations
 import com.expenses.app.ui.screens.cardbill.cardBillDestinations
 import com.expenses.app.ui.screens.category.categoryDestinations
+import com.expenses.app.ui.screens.currency.currencyDestinations
 import com.expenses.app.ui.screens.family.familyDestinations
 import com.expenses.app.ui.screens.grouppage.groupPageDestinations
 import com.expenses.app.ui.screens.groups.groupsDestinations
@@ -103,5 +104,7 @@ private fun AppNavGraph(
         // 1.0.0 part E2 (W4 lane 2): Lent or paid back and Paid back (result); opened from Home, Review, Add to
         // expenses and Expense detail in W5.
         payBackDestinations(navController)
+        // 1.0.0 part G1 prepared (W4 lane 2): Add a currency, reachable only through its route until S16 (W8).
+        currencyDestinations(navController)
     }
 }

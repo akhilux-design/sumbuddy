@@ -27,6 +27,7 @@ enum class AppIcon(@DrawableRes val line: Int, @DrawableRes val art: Int) {
     Check(R.drawable.ic_check_line, R.drawable.ic_check_3d),
     CheckCircle(R.drawable.ic_check_circle_line, R.drawable.ic_check_circle_3d),
     Clock(R.drawable.ic_clock_line, R.drawable.ic_clock_3d),
+    Coins(R.drawable.ic_coins_line, R.drawable.ic_coins_3d),
     Copy(R.drawable.ic_copy_line, R.drawable.ic_copy_3d),
     Download(R.drawable.ic_download_line, R.drawable.ic_download_3d),
     Edit(R.drawable.ic_edit_line, R.drawable.ic_edit_3d),

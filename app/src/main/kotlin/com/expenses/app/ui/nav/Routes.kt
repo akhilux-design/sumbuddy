@@ -692,6 +692,16 @@ data class PayBack(val debitExpenseId: Long)
 @Serializable
 data class PaidBack(val debitExpenseId: Long)
 
+// ---- 1.0.0 part G1 prepared (W4 lane 2): the currency screens (build/keep/v1.0.0/spec-G.md b3, b4) ----
+
+/**
+ * Add a currency (G 188 to G 192): every current currency but rupees, SUGGESTED first, with search; a tap asks "Keep US
+ * dollars apart?", and "Add US dollars" adds it, opens it and goes to Home. A push screen. Nothing opens it yet: S16
+ * (W8) opens it from the Currency sheet on You. Owned by the currency screens.
+ */
+@Serializable
+data object AddCurrency
+
 /** The route of each main tab. */
 val MainTab.route: Any
     get() = when (this) {

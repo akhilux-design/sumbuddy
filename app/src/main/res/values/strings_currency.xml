@@ -31,4 +31,86 @@
         <item quantity="one">%1$s halala</item>
         <item quantity="other">%1$s halalas</item>
     </plurals>
+
+    <!-- ==== 1.0.0 part G1 (W4 lane 2): the Currency sheet, Add a currency and their dialogs (spec-G.md b3 to b6;
+         design/spec/v1.0.0 G 182 to G 192). Currency names come from CurrencyInfo: %s holds "US dollar" (one) or
+         "US dollars" (many), as each string says. ==== -->
+
+    <!-- The Currency sheet (G 182 to G 186). -->
+    <string name="currency_sheet_title">Currency</string>
+    <!-- A row's subtitle: this month's spending in that currency. "₹18,240 in November": %1$s the amount (formatMoney),
+         %2$s the month's name. -->
+    <string name="currency_sheet_month_total">%1$s in %2$s</string>
+    <!-- A row's subtitle when nothing was spent in it this month. %1$s the month's name. -->
+    <string name="currency_sheet_month_nothing">Nothing in %1$s</string>
+    <string name="currency_sheet_add">Add a currency</string>
+    <!-- Under the rows (G 182, G 183). -->
+    <string name="currency_sheet_caption">Each currency is kept apart. Nothing is converted.</string>
+    <!-- Under the rows while another currency than rupees is open (G 184). %1$s the open currency's name for one,
+         "US dollar". -->
+    <string name="currency_sheet_caption_open">Each currency is kept apart. Nothing is converted. To remove %1$s, open another currency first.</string>
+    <string name="currency_sheet_remove">Remove</string>
+    <!-- What a screen reader says for Remove: "Remove US dollar". %1$s the name for one. -->
+    <string name="currency_sheet_remove_spoken">Remove %1$s</string>
+    <!-- The in-place line of a removed currency (G 186): "UAE dirham removed". %1$s the name for one. -->
+    <string name="currency_sheet_removed">%1$s removed</string>
+    <string name="currency_sheet_undo">Undo</string>
+    <!-- The in-place line after deleting a currency that held data (spec-G.md b6, no Undo): "US dollars deleted".
+         %1$s the name for many. -->
+    <string name="currency_sheet_deleted">%1$s deleted</string>
+
+    <!-- "Delete US dollars?" (G 187). %1$s the name for many. -->
+    <string name="currency_delete_title">Delete %1$s?</string>
+    <string name="currency_delete_confirm">Delete %1$s</string>
+    <!-- Parts of the dialog's body, each only when its count is above zero, joined with a space. %1$s a count. -->
+    <plurals name="currency_delete_payments">
+        <item quantity="one">%1$s payment</item>
+        <item quantity="other">%1$s payments</item>
+    </plurals>
+    <plurals name="currency_delete_loans">
+        <item quantity="one">%1$s loan</item>
+        <item quantity="other">%1$s loans</item>
+    </plurals>
+    <!-- "6 payments and 1 loan in US dollars are deleted.": %1$s the payments, %2$s the loans, %3$s the name for
+         many. -->
+    <string name="currency_delete_both">%1$s and %2$s in %3$s are deleted.</string>
+    <!-- Only payments or only loans: "1 payment in US dollars is deleted." %1$s the payments or the loans
+         (currency_delete_payments, currency_delete_loans), %2$s the name for many; the quantity is their count. -->
+    <plurals name="currency_delete_one_kind">
+        <item quantity="one">%1$s in %2$s is deleted.</item>
+        <item quantity="other">%1$s in %2$s are deleted.</item>
+    </plurals>
+    <!-- "3 card payments from your bank messages go back under rupees, where they are not counted." %1$s the count. -->
+    <plurals name="currency_delete_from_phone">
+        <item quantity="one">%1$s card payment from your bank messages goes back under rupees, where it is not counted.</item>
+        <item quantity="other">%1$s card payments from your bank messages go back under rupees, where they are not counted.</item>
+    </plurals>
+    <string name="currency_delete_cannot_undo">This cannot be undone.</string>
+    <string name="currency_cancel">Cancel</string>
+
+    <!-- Add a currency (G 188 to G 190). -->
+    <string name="currency_add_title">Add a currency</string>
+    <string name="currency_add_search_label">Search</string>
+    <string name="currency_add_search_hint">Search by name, code or country</string>
+    <string name="currency_add_suggested">Suggested</string>
+    <string name="currency_add_all">All currencies</string>
+    <!-- A row's subtitle: the code and how 1,234.50 looks in it. "USD · $1,234.50": %1$s the code, %2$s the amount. -->
+    <string name="currency_add_row_detail">%1$s · %2$s</string>
+    <!-- The Tag on a currency already added (G 189); shown in capitals. -->
+    <string name="currency_add_added">Added</string>
+    <!-- G 190. %1$s what was typed. -->
+    <string name="currency_add_none_title">No currency matches “%1$s”</string>
+    <string name="currency_add_none_body">Try its name, its code (like USD) or a country.</string>
+
+    <!-- "Keep US dollars apart?" (G 191, G 192), every time a currency is added (spec-G.md b4). %1$s the name for
+         many. -->
+    <string name="currency_keep_apart_title">Keep %1$s apart?</string>
+    <string name="currency_keep_apart_body">Payments and loans in %1$s stay separate from your rupees. Nothing is converted. Bank messages in rupees stay in rupees.</string>
+    <!-- The second paragraph when payments in it were already read from the phone (G 192). %1$s the count, %2$s the
+         name for many. -->
+    <plurals name="currency_keep_apart_moving">
+        <item quantity="one">%1$s card payment in %2$s from your bank messages moves here.</item>
+        <item quantity="other">%1$s card payments in %2$s from your bank messages move here.</item>
+    </plurals>
+    <string name="currency_keep_apart_add">Add %1$s</string>
 </resources>

@@ -1,0 +1,35 @@
+<!-- Generated from design/icons/svg/coins_line.svg by design/tools/svg2vd. Do not edit: change the SVG and re-run. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+  <path
+      android:pathData="M6.85,11.38C5.683,11.64 4.711,12.02 4.034,12.48C3.357,12.941 3,13.466 3,14V17C3,17.795 3.79,18.559 5.197,19.121C6.603,19.684 8.511,20 10.5,20C12.489,20 14.397,19.684 15.803,19.121C17.21,18.559 18,17.795 18,17V14C18.001,13.531 17.727,13.069 17.2,12.65"
+      android:strokeLineJoin="round"
+      android:strokeWidth="2"
+      android:fillColor="#00000000"
+      android:strokeColor="#FFFFFFFF"
+      android:strokeLineCap="round"/>
+  <path
+      android:pathData="M3,14C3,14.796 3.79,15.559 5.197,16.121C6.603,16.684 8.511,17 10.5,17C12.489,17 14.397,16.684 15.803,16.121C17.21,15.559 18,14.796 18,14"
+      android:strokeLineJoin="round"
+      android:strokeWidth="2"
+      android:fillColor="#00000000"
+      android:strokeColor="#FFFFFFFF"
+      android:strokeLineCap="round"/>
+  <path
+      android:pathData="M6,7V10C6,10.796 6.79,11.559 8.197,12.121C9.603,12.684 11.511,13 13.5,13C15.489,13 17.397,12.684 18.803,12.121C20.21,11.559 21,10.796 21,10V7"
+      android:strokeLineJoin="round"
+      android:strokeWidth="2"
+      android:fillColor="#00000000"
+      android:strokeColor="#FFFFFFFF"
+      android:strokeLineCap="round"/>
+  <path
+      android:pathData="M13.5,10C17.642,10 21,8.657 21,7C21,5.343 17.642,4 13.5,4C9.358,4 6,5.343 6,7C6,8.657 9.358,10 13.5,10Z"
+      android:strokeLineJoin="round"
+      android:strokeWidth="2"
+      android:fillColor="#00000000"
+      android:strokeColor="#FFFFFFFF"
+      android:strokeLineCap="round"/>
+</vector>

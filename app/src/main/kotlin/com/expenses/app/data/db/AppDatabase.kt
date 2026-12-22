@@ -132,6 +132,12 @@ abstract class AppDatabase : RoomDatabase() {
     /** Pay links, split rules, pending UPI payments and Splitwise imports. */
     abstract fun groupExtrasDao(): GroupExtrasDao
 
+    /**
+     * 1.0.0 part G1 (W4 lane 2, the currency screens): what each currency holds, read by the currency screens. Reads of
+     * existing tables only, so no schema change (Room stays at 11).
+     */
+    abstract fun currencyDao(): CurrencyDao
+
     /** Opening the database. */
     companion object {
         /** File name of the database in the app's private storage. */

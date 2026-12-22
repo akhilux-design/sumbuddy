@@ -24,6 +24,7 @@ import com.expenses.app.preview.screens.activityScreenPreviews
 import com.expenses.app.preview.screens.cardBillScreenPreviews
 import com.expenses.app.preview.screens.categoryScreenPreviews
 import com.expenses.app.preview.screens.currencyPreviews
+import com.expenses.app.preview.screens.currencyScreenPreviews
 import com.expenses.app.preview.screens.familyScreenPreviews
 import com.expenses.app.preview.screens.groupPageScreenPreviews
 import com.expenses.app.preview.screens.groupsScreenPreviews
@@ -111,6 +112,8 @@ object PreviewRegistry {
             payNotifScreenPreviews,
             // 1.0.0 part A (S8): part A on You, Home, Review payments, Expense detail, Add to expenses, What we've read.
             payNotifWiringPreviews,
+            // 1.0.0 part G1 prepared (W4 lane 2): the Currency sheet and Add a currency.
+            currencyScreenPreviews,
         ).flatten().sortedBy { it.name }
     }
 

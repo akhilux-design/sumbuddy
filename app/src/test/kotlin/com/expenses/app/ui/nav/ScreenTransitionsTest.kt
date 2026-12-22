@@ -86,6 +86,8 @@ class ScreenTransitionsTest {
         // 1.0.0 part E2 (W4 lane 2).
         PayBack::class to Modal,
         PaidBack::class to Result,
+        // 1.0.0 part G1 prepared (W4 lane 2): Add a currency.
+        AddCurrency::class to Push,
     )
 
     @Test fun everyRouteMapsToItsKind() {
