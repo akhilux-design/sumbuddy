@@ -36,11 +36,11 @@ data class SwitchedBar(val shown: String, val previous: String, val by: Switched
 
 /**
  * The switched bar, kept in memory only (spec-G.md b5: "the previous currency is kept in memory only"; app-scoped as
- * `AppContainer.switchedByLink`). The links set it when they change the open currency ([switched], S18's
- * `NavController.openLink`); Home shows it in its top slot while [SwitchedBar.shown] is open (part G2: under the offline
- * and bill-paid bars, above "Updated to 1.0.0"). It goes on any other switch ([onOpen], collected by
- * [CurrencySwitch.endSwitchedBarOnAnotherSwitch]) and when Home is left after showing it ([end]). Nothing on Home
- * switches back (owner G1, 21 Dec): the body says where to.
+ * `AppContainer.switchedByLink`). The links set it when they change the open currency ([switched], told by S18's
+ * `LinkCurrency.switchFor` before `NavController.openLink`); Home shows it in its top slot while [SwitchedBar.shown] is
+ * open (part G2: under the offline and bill-paid bars, above "Updated to 1.0.0"). It goes on any other switch ([onOpen],
+ * collected by [CurrencySwitch.endSwitchedBarOnAnotherSwitch]) and when Home is left after showing it ([end]). Nothing
+ * on Home switches back (owner G1, 21 Dec): the body says where to.
  */
 class SwitchedByLink {
     private val bar = MutableStateFlow<SwitchedBar?>(null)

@@ -2,10 +2,14 @@ package com.expenses.app.ui.nav
 
 import com.expenses.app.data.model.Expense
 import com.expenses.app.data.model.OpenCurrency
+import com.expenses.app.ui.screens.currency.SwitchedBar
+import com.expenses.app.ui.screens.currency.SwitchedBy
+import com.expenses.app.ui.screens.currency.SwitchedByLink
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -69,5 +73,40 @@ class LinkCurrencyTest {
         open.value = open.value.copy(code = Expense.INR)
         assertFalse(links.switchFor(AppLink.Group("g1")))
         assertTrue(told.isEmpty())
+    }
+
+    /** BS18-6 with BS17-6: each link that can switch names its bar's body; Quick add and App update name none. */
+    @Test fun eachLinkNamesWhatTheBarSays() {
+        assertEquals(SwitchedBy.Payment, AppLink.Payment(1).switchedBy())
+        assertEquals(SwitchedBy.Payment, AppLink.MoneyReceived(1).switchedBy())
+        assertEquals(SwitchedBy.Payment, AppLink.Repaid(1).switchedBy())
+        assertEquals(SwitchedBy.Groups, AppLink.Group("g1").switchedBy())
+        assertEquals(SwitchedBy.Groups, AppLink.AllSquare("g1", "m1", 100).switchedBy())
+        assertEquals(SwitchedBy.Groups, AppLink.Join("t".repeat(24)).switchedBy())
+        assertEquals(SwitchedBy.CardBills, AppLink.CardBill(5).switchedBy())
+        assertEquals(SwitchedBy.Family, AppLink.Family.switchedBy())
+        assertNull(AppLink.Update().switchedBy())
+        assertNull(AppLink.AddExpense.switchedBy())
+    }
+
+    /** As AppContainer wires them (W9 join): a link that switches sets Home's bar; one that does not leaves it. */
+    @Test fun aSwitchSetsHomesBar() = runTest {
+        val bar = SwitchedByLink()
+        val wired = LinkCurrency(
+            open = open,
+            openCurrency = { code -> open.value = open.value.copy(code = code) },
+            rowCurrency = { rows[it] },
+            onSwitched = { previous, shown, link -> link.switchedBy()?.let { bar.switched(previous, shown, it) } },
+        )
+        wired.switchFor(AppLink.CardBill(5))
+        assertEquals(SwitchedBar(shown = Expense.INR, previous = "USD", by = SwitchedBy.CardBills), bar.current.value)
+
+        open.value = open.value.copy(code = "USD")
+        bar.onOpen("USD")
+        assertNull(bar.current.value)
+        wired.switchFor(AppLink.AddExpense)
+        assertNull(bar.current.value)
+        wired.switchFor(AppLink.Payment(4))
+        assertEquals(SwitchedBar(shown = "EUR", previous = "USD", by = SwitchedBy.Payment), bar.current.value)
     }
 }

@@ -2,6 +2,7 @@ package com.expenses.app.ui.nav
 
 import com.expenses.app.data.model.Expense
 import com.expenses.app.data.model.OpenCurrency
+import com.expenses.app.ui.screens.currency.SwitchedBy
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 
@@ -42,4 +43,17 @@ class LinkCurrency(
         is AppLink.Group, is AppLink.AllSquare, is AppLink.Join, is AppLink.CardBill, AppLink.Family -> Expense.INR
         is AppLink.Update, AppLink.AddExpense -> null
     }
+}
+
+/**
+ * What Home's switched bar (G 199) names when [this] link changed the open currency (questions.md BS18-6, BS17-6): a
+ * payment's link (Payment, MoneyReceived, Repaid) the payment, a card bill's card bills, Family's Family, and a group's,
+ * a balance's or a pay link's groups. Null for Quick add and App update, which never change it.
+ */
+fun AppLink.switchedBy(): SwitchedBy? = when (this) {
+    is AppLink.Payment, is AppLink.MoneyReceived, is AppLink.Repaid -> SwitchedBy.Payment
+    is AppLink.Group, is AppLink.AllSquare, is AppLink.Join -> SwitchedBy.Groups
+    is AppLink.CardBill -> SwitchedBy.CardBills
+    AppLink.Family -> SwitchedBy.Family
+    is AppLink.Update, AppLink.AddExpense -> null
 }

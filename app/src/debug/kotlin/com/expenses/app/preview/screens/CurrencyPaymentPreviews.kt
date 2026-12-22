@@ -2,7 +2,6 @@ package com.expenses.app.preview.screens
 
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.withFrameNanos
 import com.expenses.app.data.category.Category
@@ -13,7 +12,6 @@ import com.expenses.app.data.model.ExpenseSource
 import com.expenses.app.data.model.ExpenseStatus
 import com.expenses.app.data.model.PaidWith
 import com.expenses.app.preview.PreviewEntry
-import com.expenses.app.ui.format.LocalOpenCurrency
 import com.expenses.app.ui.screens.currency.KeepApartAsk
 import com.expenses.app.ui.screens.payment.AddExpenseScreen
 import com.expenses.app.ui.screens.payment.AddExpenseUiState
@@ -35,7 +33,6 @@ import com.expenses.app.ui.screens.stats.StatsScreen
 import com.expenses.parser.Direction
 import java.time.LocalDate
 import java.time.LocalDateTime
-import java.time.YearMonth
 
 /**
  * The payment screens with currencies (1.0.0 part G, S18; design/spec/v1.0.0 G 212 to G 228), one entry per state they
@@ -95,12 +92,6 @@ val currencyPaymentPreviews: List<PreviewEntry> = listOf(
     },
 )
 
-/** [content] with dollars open, as the app's root provides it. */
-@Composable
-private fun InUsd(content: @Composable () -> Unit) {
-    CompositionLocalProvider(LocalOpenCurrency provides "USD", content = content)
-}
-
 /** Add expense in [state], the keyboard down. */
 @Composable
 private fun AddExpense(state: AddExpenseUiState) {
@@ -108,7 +99,6 @@ private fun AddExpense(state: AddExpenseUiState) {
 }
 
 private val today: LocalDate = LocalDate.of(2026, 11, 16)
-private val november: YearMonth = YearMonth.of(2026, 11)
 
 /** G 216: dollars open, so the form starts in dollars: Cash and Card only, no Paid by, Split this or Count it in. */
 private val DollarsForm: AddExpenseUiState = AddExpenseUiState.empty(today).copy(
