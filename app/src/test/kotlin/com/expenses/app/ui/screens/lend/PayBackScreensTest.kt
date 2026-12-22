@@ -9,6 +9,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.expenses.app.lend.ExtraAnswer
+import com.expenses.app.notify.PaymentApps
 import com.expenses.app.ui.theme.AppTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -51,6 +52,24 @@ class PayBackScreensTest {
         compose.onNodeWithText("Cancel").performClick()
 
         assertEquals(listOf(PayBackEvent.AnotherLoan, PayBackEvent.Continue, PayBackEvent.Cancel), events)
+    }
+
+    /** 1.0.0 part A (A 16, questions.md BS8-7): a payment read from a notification says so and names the app. */
+    @Test fun aPaymentReadFromANotificationNamesTheApp() {
+        val gmail = PaymentApps.of(PaymentApps.GMAIL)!!
+        val state = LendSamples.payBackMatch.copy(header = LendSamples.payBackMatch.header.copy(app = gmail))
+        show { PayBackScreen(state = state, onEvent = {}) }
+
+        compose.onNodeWithText("FROM A NOTIFICATION", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("FROM SMS", useUnmergedTree = true).assertDoesNotExist()
+        compose.onNodeWithText(" · HDFC Bank ••4521 · Gmail", substring = true, useUnmergedTree = true).assertExists()
+    }
+
+    @Test fun anSmsPaymentNamesNoApp() {
+        show { PayBackScreen(state = LendSamples.payBackMatch, onEvent = {}) }
+        compose.onNodeWithText("FROM SMS", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText(" · HDFC Bank ••4521", substring = true, useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("Gmail", substring = true, useUnmergedTree = true).assertDoesNotExist()
     }
 
     @Test fun theOtherLinesOfAMatch() {

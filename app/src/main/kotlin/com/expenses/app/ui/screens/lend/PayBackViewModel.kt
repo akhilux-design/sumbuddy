@@ -17,6 +17,7 @@ import com.expenses.app.lend.OpenLoan
 import com.expenses.app.lend.PayBackRefusal
 import com.expenses.app.lend.PayBackResult
 import com.expenses.app.lend.PayBackSuggestion
+import com.expenses.app.notify.PaymentApps
 import com.expenses.app.ui.format.shortName
 import com.expenses.app.ui.screens.payment.PaymentAccount
 import com.expenses.app.ui.screens.payment.PaymentTime
@@ -251,6 +252,7 @@ class PayBackViewModel(
                 payee = debit.payee?.trim()?.takeIf(String::isNotEmpty),
                 typed = debit.source == ExpenseSource.MANUAL,
                 currency = debit.currency,
+                app = PaymentApps.of(debit.notificationApp),
             ),
             step = step,
             canStepBack = step !is PayBackStep.Choose,

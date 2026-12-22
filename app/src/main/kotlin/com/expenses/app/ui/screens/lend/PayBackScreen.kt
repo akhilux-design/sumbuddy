@@ -34,7 +34,7 @@ import com.expenses.app.ui.icons.AppIcon
 import com.expenses.app.ui.motion.keptWhileLeaving
 import com.expenses.app.ui.screens.payment.PaymentPage
 import com.expenses.app.ui.screens.payment.shortDate
-import com.expenses.app.ui.screens.payment.whenAndSourceText
+import com.expenses.app.ui.screens.payment.whenSourceAndAppText
 import com.expenses.app.ui.theme.AppTheme
 import com.expenses.app.ui.theme.Space
 import java.time.LocalDate
@@ -94,7 +94,8 @@ private fun PayBackPage(state: PayBackUiState.Shown, title: String, onEvent: (Pa
 
 /**
  * "FROM SMS", "₹3,000" in `Amount/XL`, "Today 9:12 · HDFC Bank ••4521" and, on E 118 ([paidTo]), "Paid to Sneha Rao":
- * centred, 8dp apart, 8dp above and below, read as one.
+ * centred, 8dp apart, 8dp above and below, read as one. A payment read from a notification reads "FROM A NOTIFICATION"
+ * and names the app at the end of the line, as Lent to a friend does (1.0.0 part A, A 16).
  */
 @Composable
 private fun PayBackHeaderBlock(header: PayBackHeader, paidTo: Boolean) {
@@ -107,8 +108,14 @@ private fun PayBackHeaderBlock(header: PayBackHeader, paidTo: Boolean) {
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Tag(
-            label = stringResource(if (header.typed) R.string.payment_tag_by_hand else R.string.payment_tag_from_sms),
-            tone = if (header.typed) TagTone.Purple else TagTone.Blue,
+            label = stringResource(
+                when {
+                    header.typed -> R.string.payment_tag_by_hand
+                    header.app != null -> R.string.paynotif_tag // 1.0.0 part A, as on Lent to a friend (A 16).
+                    else -> R.string.payment_tag_from_sms
+                },
+            ),
+            tone = if (header.typed || header.app != null) TagTone.Purple else TagTone.Blue,
         )
         AppText(
             text = formatMoney(header.amountMinor, header.currency),
@@ -117,7 +124,7 @@ private fun PayBackHeaderBlock(header: PayBackHeader, paidTo: Boolean) {
             maxLines = 1,
         )
         AppText(
-            text = whenAndSourceText(header.time, header.account, header.paidWith),
+            text = whenSourceAndAppText(header.time, header.account, header.paidWith, header.app),
             style = AppTheme.type.caption,
             color = AppTheme.colors.textSecondary,
             textAlign = TextAlign.Center,

@@ -13,6 +13,7 @@ import com.expenses.app.lend.LoanDirection
 import com.expenses.app.lend.MatchReason
 import com.expenses.app.lend.PayBackRefusal
 import com.expenses.app.lend.PersonChoice
+import com.expenses.app.notify.PaymentApps
 import com.expenses.app.ui.screens.family.ClearedViewModels
 import com.expenses.parser.Direction
 import java.time.LocalDate
@@ -69,12 +70,13 @@ class PayBackViewModelTest {
         currency: String = Expense.INR,
         direction: Direction = Direction.DEBIT,
         movedTo: String? = null,
+        app: String? = null,
     ): Long = expenses.insert(
         Expense(
             amountMinor = amount, currency = currency, direction = direction, counterparty = payee, counterpartyVpa = vpa,
             category = category, occurredAt = nov(16, 9, 12), source = ExpenseSource.SMS, status = status, paidWith = PaidWith.UPI,
-            smsId = nextSms++, smsReceivedAt = nov(16, 9, 12), smsSender = "VM-HDFCBK", originalMessage = "Rs debited",
-            movedTo = movedTo,
+            smsId = if (app == null) nextSms++ else null, smsReceivedAt = nov(16, 9, 12), smsSender = app ?: "VM-HDFCBK",
+            originalMessage = if (app == null) "Rs debited" else null, movedTo = movedTo, notificationApp = app,
         ),
     )
 
@@ -94,6 +96,14 @@ class PayBackViewModelTest {
 
     private suspend inline fun <reified T : PayBackStep> PayBackViewModel.step(): T =
         (state.first { (it as? PayBackUiState.Shown)?.step is T } as PayBackUiState.Shown).step as T
+
+    /** 1.0.0 part A (A 16, questions.md BS8-7): the header names the app a payment was read from, as Lent to a friend. */
+    @Test fun theHeaderNamesTheAppOfAPaymentReadFromANotification() = runTest {
+        borrowed(300_000)
+
+        assertEquals(PaymentApps.of(PaymentApps.GMAIL), open(debit(300_000, app = PaymentApps.GMAIL)).shown().header.app)
+        assertNull(open(debit(300_000)).shown().header.app)
+    }
 
     @Test fun oneLenderByNameStartsOnPayingThemBackWithWhyAndWhatItDoes() = runTest {
         val sneha = borrowed(300_000, note = "Rent share")

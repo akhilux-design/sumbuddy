@@ -4,6 +4,10 @@
 `pet`, `gift`, `fuel` and `school` came with 0.3.3; `half`, for a loan that is part repaid, came with
 0.4.0 and is on the Design System page since the merge of 5 Dec 2026), each in two styles:
 
+New in 1.0.0, on the Figma page `v1.0.0` (Group/01 New components and icons) until 1.0.0 is merged into the Design
+System page: `camera` (Fill in from a photo, part F) and `coins` (other currencies, part G). Both are converted to
+drawables like the rest (`ic_camera_line`, `ic_camera_3d`, `ic_coins_line`, `ic_coins_3d`) and are in the names below.
+
 | Style | SVG source | Android drawable | Size | Colour |
 |---|---|---|---|---|
 | Line | `svg/<name>_line.svg` | `app/src/main/res/drawable/ic_<name>_line.xml` | 24dp | White, tinted in code |
@@ -25,10 +29,10 @@ The launcher icon and the notifications' small icon (`ic_notification`) are the 
 
 ## Names
 
-alert, bag, ban, bank, bell, bell_off, box, calculator, calendar, car, card, cart, cash, chart, check, check_circle,
-clock, copy, download, edit, eye, eye_off, file, film, folder, food, fuel, gift, half, heart, help, home, link, lock,
-logout, mail, medical, message, moon, pet, phone, plane, plus, pointer, receipt, repeat, school, search, sparkle, split,
-sprout, sun, target, trash, user, user_plus, users, wifi_off
+alert, bag, ban, bank, bell, bell_off, box, calculator, calendar, camera, car, card, cart, cash, chart, check,
+check_circle, clock, coins, copy, download, edit, eye, eye_off, file, film, folder, food, fuel, gift, half, heart, help,
+home, link, lock, logout, mail, medical, message, moon, pet, phone, plane, plus, pointer, receipt, repeat, school,
+search, sparkle, split, sprout, sun, target, trash, user, user_plus, users, wifi_off
 
 ## Updating icons
 

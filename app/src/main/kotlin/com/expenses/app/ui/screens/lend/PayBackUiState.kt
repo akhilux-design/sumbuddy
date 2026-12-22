@@ -7,6 +7,7 @@ import com.expenses.app.lend.ExtraAnswer
 import com.expenses.app.lend.LoanStatus
 import com.expenses.app.lend.MatchReason
 import com.expenses.app.lend.PayBackRefusal
+import com.expenses.app.notify.PaymentApp
 import com.expenses.app.ui.screens.payment.PaymentAccount
 import com.expenses.app.ui.screens.payment.PaymentTime
 import java.time.LocalDate
@@ -73,6 +74,8 @@ sealed interface PayBackUiState {
  * was this ₹450?".
  * @param typed true for a payment typed in by hand: the tag reads "Added by hand".
  * @param currency the payment's currency, the one of every loan offered (spec-E.md b13).
+ * @param app 1.0.0 part A: the listed app whose notification the payment was read from, or null: the tag reads "From a
+ * notification" and the line under the amount names the app, as on Lent to a friend (design/spec/v1.0.0 A 16).
  */
 @Immutable
 data class PayBackHeader(
@@ -83,6 +86,7 @@ data class PayBackHeader(
     val payee: String?,
     val typed: Boolean = false,
     val currency: String = Expense.INR,
+    val app: PaymentApp? = null,
 )
 
 /** The question Lent or paid back asks. */
