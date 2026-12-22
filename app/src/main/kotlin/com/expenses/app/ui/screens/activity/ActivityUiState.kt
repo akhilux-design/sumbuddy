@@ -280,6 +280,16 @@ sealed interface ActivityItemDetail {
      */
     data class Borrowed(val friend: String, val paidWith: PaidWithLabel) : ActivityItemDetail
 
+    /**
+     * 1.0.0 part E2 (build/keep/v1.0.0/spec-E.md b1, b11, E 126; step S12): a payment the person marked as paying back
+     * money borrowed: listed with the cash icon, "Paid Sneha back · UPI", its whole amount and "Not spending" under it,
+     * never counted. Listed under All and Me, never under Family, Splits or Ignored.
+     *
+     * @param friend the lender's short name.
+     * @param paidWith how it was paid.
+     */
+    data class GaveBack(val friend: String, val paidWith: PaidWithLabel) : ActivityItemDetail
+
     /** A payment the app could not read fully. The row is outlined and asks the user to check it. */
     data object NeedsReview : ActivityItemDetail
 }

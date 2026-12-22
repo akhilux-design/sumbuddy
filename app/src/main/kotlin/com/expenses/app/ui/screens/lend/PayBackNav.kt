@@ -25,8 +25,8 @@ import com.expenses.app.ui.theme.LocalAppHaptics
 
 /**
  * Registers the screens of a payment paying back money borrowed (1.0.0, build/keep/v1.0.0/spec-E.md E 115 to E 120):
- * Lent or paid back, a modal, and Paid back (result). Owned by the lend feature. Nothing opens them yet but their
- * routes: "Lent or paid back" on Home, Review payments, Add to expenses and Expense detail is wired in W5.
+ * Lent or paid back, a modal, and Paid back (result). Owned by the lend feature. "Lent or paid back" on Home's payment
+ * card, Review payments' "Lent", Add to expenses and Expense detail open it (S12, W5).
  */
 fun NavGraphBuilder.payBackDestinations(navController: NavController) {
     composable<PayBack> { entry -> PayBackRoute(navController, entry) }

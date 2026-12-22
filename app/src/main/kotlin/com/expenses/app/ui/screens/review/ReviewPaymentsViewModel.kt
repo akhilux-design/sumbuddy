@@ -18,7 +18,9 @@ import com.expenses.app.data.repository.ExpenseRepository
 import com.expenses.app.data.settings.ReviewSession
 import com.expenses.app.data.settings.ReviewSessionDecision
 import com.expenses.app.data.settings.ReviewSessionStore
+import com.expenses.app.lend.BorrowedOpen
 import com.expenses.app.lend.LendMath
+import com.expenses.app.lend.PayBackFaces
 import com.expenses.app.lend.LendRepository
 import com.expenses.app.notify.PaymentApps
 import com.expenses.app.ui.screens.payment.PaymentAccount
@@ -28,6 +30,7 @@ import com.expenses.app.ui.state.keepForm
 import com.expenses.parser.Direction
 import java.time.Clock
 import java.time.Instant
+import java.time.LocalDate
 import java.time.YearMonth
 import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CoroutineScope
@@ -76,6 +79,12 @@ import kotlinx.coroutines.launch
  * While it still waits (Lent to a friend was left, or its Undo was tapped there) it is still a card. A lent decision
  * whose payment waits again (taken back elsewhere) leaves the run's decisions.
  *
+ * 1.0.0 part E2 (S12; build/keep/v1.0.0/spec-E.md b6 to b9, E 113, E 123): a payment that can be paying back money
+ * borrowed keeps the word "Lent", is named "Lent or paid back" to screen readers and shows its hint under the payee;
+ * "Lent" then opens Lent or paid back ([ReviewPaymentsEvent.PayBack]), and the payment joins the run's lent payments the
+ * same way. Once it is marked as paying back it is a decision of the run ("Paid back 1"), and Undo takes it back
+ * without asking ([LendRepository.unmarkDebit]), so it waits again. Nothing is marked by itself (questions.md BW3-6).
+ *
  * "Edit details" opens the Edit payment sheet (v0.3.3 design 09) on a draft of the payee, category, scope, note and
  * "Do this every time". Save writes it in the same queue as the decisions, so an Add right after Save adds the edited
  * payment; it never decides the payment, and Undo never takes an edit back. The sheet closes by itself when its
@@ -88,8 +97,9 @@ import kotlinx.coroutines.launch
  * end of the run short.
  * @param savedState where an open Edit payment sheet is kept while Android stops the app in the background.
  * @param customCategories the person's own categories, for the card's category chip.
- * @param loans money lent to friends: Undo of a lent decision takes its loan back. Null leaves "Lent" out of the
- * footer.
+ * @param loans money lent to friends: Undo of a lent decision takes its loan back; 1.0.0, the borrowed loans open in
+ * the open currency give each card its paying-back face, and Undo of a paid-back decision puts its payment back. Null
+ * leaves "Lent" out of the footer.
  * @param openCurrency 1.0.0: the open currency (`SettingsRepository.openCurrency`; rupees until part G): the stack and
  * the month's total are in it.
  * @param initialCurrency 1.0.0: the open currency's code as already known when the screen opens
@@ -142,13 +152,22 @@ class ReviewPaymentsViewModel(
         settleLent(ids)
     }
 
+    /**
+     * 1.0.0 part E2 (S12): the borrowed loans open in the open currency, for each card's paying-back face. A payment
+     * listed under rupees in a currency not added cannot pay back (spec-E.md b13), so the open currency's loans are
+     * enough.
+     */
+    private val borrowed: Flow<BorrowedOpen> = loans?.let { lending -> open.flatMapLatest { lending.observeBorrowedOpen(it.code) } }
+        ?: flowOf(BorrowedOpen())
+
     /** The screen's state. */
     val state: StateFlow<ReviewPaymentsUiState> = combine(
         waiting,
         open.flatMapLatest { currency -> expenses.observeMonthTotal(month, currency).map { it to currency.code } },
         local,
         customCategories,
-    ) { waiting, (monthTotal, currency), local, custom -> uiState(waiting, monthTotal, local, custom, currency) }
+        borrowed,
+    ) { waiting, (monthTotal, currency), local, custom, borrowed -> uiState(waiting, monthTotal, local, custom, currency, borrowed) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), ReviewPaymentsUiState.Loading)
 
     /** The payments on the stack now, oldest first, as last read; Add all takes these. */
@@ -169,8 +188,9 @@ class ReviewPaymentsViewModel(
     /** Handles what the person did. Navigation (category, Split, Back, Done) is also handled by the caller. */
     fun onEvent(event: ReviewPaymentsEvent) {
         when (event) {
-            // "Lent" is never a swipe or an Add or Ignore: it becomes a decision once the payment is lent.
-            is ReviewPaymentsEvent.Decide -> if (event.decision != ReviewDecision.Lent) {
+            // "Lent" is never a swipe or an Add or Ignore: it becomes a decision once the payment is lent (or, 1.0.0,
+            // marked as paying back).
+            is ReviewPaymentsEvent.Decide -> if (event.decision != ReviewDecision.Lent && event.decision != ReviewDecision.PaidBack) {
                 decide(event.decision, shown.filter { it.expense.id == event.paymentId })
             }
             ReviewPaymentsEvent.Undo -> undo()
@@ -182,6 +202,8 @@ class ReviewPaymentsViewModel(
             }
             is ReviewPaymentsEvent.Split -> split(event.paymentId)
             is ReviewPaymentsEvent.Lend -> lend(event.paymentId)
+            // 1.0.0 part E2 (S12): the caller opens Lent or paid back; the payment settles as lent or paid back.
+            is ReviewPaymentsEvent.PayBack -> lend(event.paymentId)
             ReviewPaymentsEvent.Done -> end()
             is ReviewPaymentsEvent.OpenEdit -> openEdit(event.paymentId)
             is ReviewPaymentsEvent.EditPayee -> changeDraft { copy(payee = event.text) }
@@ -280,8 +302,8 @@ class ReviewPaymentsViewModel(
         val done = when (decision) {
             ReviewDecision.Add -> expenses.addWaiting(ids)
             ReviewDecision.Ignore -> expenses.ignoreWaiting(ids)
-            // Never written here: the payment was lent on Lent to a friend.
-            ReviewDecision.Lent -> ids
+            // Never written here: the payment was lent on Lent to a friend, or (1.0.0) marked on Lent or paid back.
+            ReviewDecision.Lent, ReviewDecision.PaidBack -> ids
         }.toSet()
         // A payment added, ignored or deleted elsewhere meanwhile is not this review's decision.
         if (done.size != items.size) {
@@ -307,9 +329,9 @@ class ReviewPaymentsViewModel(
         local.update {
             it.copy(
                 decisions = it.decisions.dropLast(1),
-                // A lent one is drawn as waiting again at once, so its card offers "Lent" again.
+                // A lent (or paid-back) one is drawn as waiting again at once, so its card offers "Lent" again.
                 comingBack = it.comingBack + last.items.associate { item ->
-                    item.id to if (last.decision == ReviewDecision.Lent) item.payment.waitingAgain() else item.payment
+                    item.id to if (last.decision.setsAside()) item.payment.waitingAgain() else item.payment
                 },
                 backWritten = it.backWritten - last.items.map { item -> item.id }.toSet(),
                 pendingWrites = it.pendingWrites + 1,
@@ -317,6 +339,10 @@ class ReviewPaymentsViewModel(
         }
         if (last.decision == ReviewDecision.Lent) {
             write { undoLent(last.items.map { it.id }) }
+            return
+        }
+        if (last.decision == ReviewDecision.PaidBack) {
+            write { undoPaidBack(last.items.map { it.id }) }
             return
         }
         write {
@@ -354,6 +380,20 @@ class ReviewPaymentsViewModel(
         save()
     }
 
+    /**
+     * 1.0.0 part E2 (S12, E 123): Undo of a paid-back decision, as "Not a repayment" without asking (spec-E.md b8 7, b9):
+     * every part of each payment goes, with the lent loan made from its rest, and it waits again. One already taken back
+     * elsewhere is not brought back by this screen. Called while holding the run.
+     */
+    private suspend fun undoPaidBack(ids: List<Long>) {
+        val back = ids.filterTo(HashSet()) { id -> loans?.unmarkDebit(id) == true }
+        val failed = ids.filterNot(back::contains).toSet()
+        local.update {
+            it.copy(comingBack = it.comingBack - failed, backWritten = it.backWritten + back).pruneListed(lastWaitingIds)
+        }
+        save()
+    }
+
     /** "Lent": the payment becomes one of the run's lent payments, a decision once it is lent. */
     private fun lend(paymentId: Long) {
         val state = local.value
@@ -365,13 +405,13 @@ class ReviewPaymentsViewModel(
 
     /**
      * Settles the run's lent payments when the waiting list [waitingIds] changes: one that waits is still a card; one
-     * that is lent now becomes a decision of the run (the last one), which Undo takes back; any other was decided
-     * elsewhere and leaves the run.
+     * that is lent now (or, 1.0.0, marked as paying back money borrowed) becomes a decision of the run (the last one),
+     * which Undo takes back; any other was decided elsewhere and leaves the run.
      */
     private suspend fun settleLent(waitingIds: Set<Long>) {
         val state = local.value
         if (!state.restored || state.lentIds.isEmpty()) return
-        val lent = mutableListOf<DecidedPayment>()
+        val lent = mutableListOf<Pair<ReviewDecision, DecidedPayment>>()
         val gone = HashSet<Long>()
         for (id in state.lentIds) {
             if (id in waitingIds) continue
@@ -379,18 +419,19 @@ class ReviewPaymentsViewModel(
             when {
                 row == null -> gone += id
                 row.expense.status == ExpenseStatus.DETECTED -> Unit
-                row.stillAsDecided(ReviewDecision.Lent) -> lent += DecidedPayment(row.withoutText())
+                row.stillAsDecided(ReviewDecision.Lent) -> lent += ReviewDecision.Lent to DecidedPayment(row.withoutText())
+                row.stillAsDecided(ReviewDecision.PaidBack) -> lent += ReviewDecision.PaidBack to DecidedPayment(row.withoutText())
                 else -> gone += id
             }
         }
         if (lent.isEmpty() && gone.isEmpty()) return
-        val settled = gone + lent.map { it.id }
+        val settled = gone + lent.map { it.second.id }
         reopen()
         local.update { now ->
             now.copy(
                 lentIds = now.lentIds - settled,
-                decisions = now.decisions + lent.filter { it.id in now.lentIds }.map {
-                    Decision(nextToken.getAndIncrement(), ReviewDecision.Lent, listOf(it))
+                decisions = now.decisions + lent.filter { it.second.id in now.lentIds }.map { (decision, payment) ->
+                    Decision(nextToken.getAndIncrement(), decision, listOf(payment))
                 },
                 everDecided = now.everDecided || lent.isNotEmpty(),
             )
@@ -457,6 +498,7 @@ class ReviewPaymentsViewModel(
         for (stored in run.decisions) {
             val decision = when {
                 stored.lent -> ReviewDecision.Lent
+                stored.paidBack -> ReviewDecision.PaidBack
                 stored.added -> ReviewDecision.Add
                 else -> ReviewDecision.Ignore
             }
@@ -543,6 +585,7 @@ class ReviewPaymentsViewModel(
         local: LocalState,
         custom: List<CustomCategory>,
         currency: String = Expense.INR,
+        borrowed: BorrowedOpen = BorrowedOpen(),
     ): ReviewPaymentsUiState {
         if (!local.restored) return ReviewPaymentsUiState.Loading
         val hidden = local.hiddenIds
@@ -554,15 +597,16 @@ class ReviewPaymentsViewModel(
         shown = visible
         val added = local.decisions.filter { it.decision == ReviewDecision.Add }.flatMap { it.items } + local.splitDone.values
         val lentCount = local.decisions.filter { it.decision == ReviewDecision.Lent }.sumOf { it.items.size }
+        val paidBackCount = local.decisions.filter { it.decision == ReviewDecision.PaidBack }.sumOf { it.items.size }
         val decided = local.decisions.sumOf { it.items.size } + local.splitDone.size
         val nothingStands = local.decisions.isEmpty() && local.splitDone.isEmpty()
         val top = visible.firstOrNull()
         val editing = local.edit?.let { draft ->
-            visible.firstOrNull { it.expense.id == draft.id }?.let { draft.toEdit(it.toCard(), custom) }
+            visible.firstOrNull { it.expense.id == draft.id }?.let { draft.toEdit(it.toCard(borrowed), custom) }
         }
         val screen = when {
             top != null -> ReviewPaymentsUiState.Reviewing(
-                card = top.toCard(),
+                card = top.toCard(borrowed),
                 cardsBehind = (visible.size - 1).coerceAtMost(MAX_CARDS_BEHIND),
                 position = decided + 1,
                 total = decided + visible.size,
@@ -582,7 +626,7 @@ class ReviewPaymentsViewModel(
                 ReviewPaymentsUiState.Sorted(
                     addedCount = added.size,
                     addedMinor = counted.sumOf { it.spentMinor(currency) },
-                    ignoredCount = decided - added.size - lentCount,
+                    ignoredCount = decided - added.size - lentCount - paidBackCount,
                     month = month,
                     addedAllInMonth = counted.all { YearMonth.from(it.occurredAt.atZone(clock.zone)) == month },
                     monthTotalMinor = monthTotal,
@@ -592,6 +636,7 @@ class ReviewPaymentsViewModel(
                     currency = currency,
                     // 1.0.0 W4 review (BW4-4): All sorted names the source only when every payment had it.
                     notificationCount = decidedPayments.count { it.payment.expense.notificationApp != null },
+                    paidBackCount = paidBackCount,
                 )
             }
         }
@@ -642,7 +687,7 @@ class ReviewPaymentsViewModel(
         )
     }
 
-    private fun ExpenseWithAccount.toCard(): ReviewCard = ReviewCard(
+    private fun ExpenseWithAccount.toCard(borrowed: BorrowedOpen): ReviewCard = ReviewCard(
         id = expense.id,
         amountMinor = expense.amountMinor,
         payee = expense.payee,
@@ -656,6 +701,8 @@ class ReviewPaymentsViewModel(
         lendable = loans != null && LendMath.canLend(expense),
         currency = expense.currency,
         app = PaymentApps.of(expense.notificationApp),
+        // 1.0.0 part E2 (spec-E.md b6, b7, E 113).
+        payBack = loans?.let { PayBackFaces.of(expense, borrowed, LocalDate.now(clock)) },
     )
 
     /**
@@ -691,7 +738,11 @@ class ReviewPaymentsViewModel(
                 ReviewDecision.Add -> ExpenseStatus.ADDED
                 ReviewDecision.Ignore -> ExpenseStatus.IGNORED
                 ReviewDecision.Lent -> ExpenseStatus.LENT
+                ReviewDecision.PaidBack -> ExpenseStatus.GAVE_BACK
             }
+
+    /** 1.0.0 (S12): a decision that sets the payment aside (lent, or paying back money borrowed): Undo makes it wait again. */
+    private fun ReviewDecision.setsAside(): Boolean = this == ReviewDecision.Lent || this == ReviewDecision.PaidBack
 
     /** One payment decided in this run, as it was on the stack: enough to undo it and to sum up what was added. */
     private data class DecidedPayment(val payment: ExpenseWithAccount) {
@@ -793,19 +844,20 @@ class ReviewPaymentsViewModel(
         }
 
         /**
-         * Without the lent decisions whose payment the database lists as waiting again, [waitingIds]: its loan was
-         * taken back elsewhere (Undo on Lent, Not lent), so it is a card again, still one of the run's lent payments.
+         * Without the lent (and, 1.0.0, paid-back) decisions whose payment the database lists as waiting again,
+         * [waitingIds]: its loan was taken back elsewhere (Undo on Lent, Not lent; Undo on Paid back, Not a repayment),
+         * so it is a card again, still one of the run's lent payments.
          * A payment this screen's own Undo brings back is no longer in a decision.
          */
         fun lentWaitingAgain(waitingIds: Set<Long>): LocalState {
-            val again = decisions.filter { it.decision == ReviewDecision.Lent }
+            val again = decisions.filter { it.decision == ReviewDecision.Lent || it.decision == ReviewDecision.PaidBack }
                 .flatMap { it.items }
                 .map { it.id }
                 .filter { it in waitingIds }
             if (again.isEmpty()) return this
             return copy(
                 decisions = decisions.mapNotNull { d ->
-                    if (d.decision != ReviewDecision.Lent) {
+                    if (d.decision != ReviewDecision.Lent && d.decision != ReviewDecision.PaidBack) {
                         d
                     } else {
                         d.copy(items = d.items.filter { it.id !in again }).takeIf { it.items.isNotEmpty() }
@@ -822,6 +874,7 @@ class ReviewPaymentsViewModel(
                     added = d.decision == ReviewDecision.Add,
                     ids = d.items.map { it.id },
                     lent = d.decision == ReviewDecision.Lent,
+                    paidBack = d.decision == ReviewDecision.PaidBack,
                 )
             },
             splitIds = splitIds,

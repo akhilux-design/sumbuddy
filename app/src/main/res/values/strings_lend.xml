@@ -90,7 +90,8 @@
 
     <!-- Review payments, All sorted (A 19): "Lent 1" / "Not counted. Listed under Lent." -->
     <string name="lend_review_sorted_lent">Lent %1$d</string>
-    <string name="lend_review_sorted_lent_body">Not counted. Listed under Lent.</string>
+    <!-- 1.0.0 (E 123, also 252 at the merge): the section is "Lent and borrowed". -->
+    <string name="lend_review_sorted_lent_body">Not counted. Listed under Lent and borrowed.</string>
 
     <!-- Add to expenses, already sorted (A 20) -->
     <string name="lend_add_sorted_lent">You marked this payment as lent.</string>
@@ -561,4 +562,39 @@
     <!-- ₹1,000 -->
     <string name="lend_gave_back_rest_not_counted">The other %1$s is not counted anywhere.</string>
     <string name="lend_gave_back_nothing_out">nothing still to give back</string>
+
+    <!-- 1.0.0 part E2 wired in (S12): a payment paying back money borrowed on Review, Add to expenses, Expense detail,
+         Activity, Month view and Split it (build/keep/v1.0.0/spec-E.md b6 to b9, E 112 to E 127). -->
+
+    <!-- Review payments, All sorted (E 123): "Paid back 1"; its second line is lend_review_sorted_lent_body. -->
+    <string name="lend_review_sorted_paid_back">Paid back %1$d</string>
+    <!-- Add to expenses, already sorted (E 124). -->
+    <string name="lend_add_sorted_paid_back">You marked this payment as paying back a loan.</string>
+    <!-- Split it (E 125). -->
+    <string name="lend_split_cannot_paid_back">This payment gives back money you borrowed, so it is not split.</string>
+    <!-- Expense detail of a payment paying back (E 121). -->
+    <string name="lend_detail_not_counted_paying_back">Not counted: paying back a loan</string>
+    <string name="lend_detail_not_counted_paying_back_why">It is not spending. What you bought with it already was.</string>
+    <!-- Sneha: "Paid Sneha back" -->
+    <string name="lend_detail_gave_back">Paid %1$s back</string>
+    <!-- ₹3,000, ₹3,000, 2 Nov: "₹3,000 of the ₹3,000 borrowed on 2 Nov" -->
+    <string name="lend_detail_gave_back_one">%1$s of the %2$s borrowed on %3$s</string>
+    <!-- The rest over everything owed, not lent ("Not a loan"). "₹3,000 of the ₹3,000 borrowed on 2 Nov", ₹1,000 -->
+    <string name="lend_detail_gave_back_rest_not_counted">%1$s. The other %2$s is not counted.</string>
+    <!-- Not a repayment? (E 122), by the status before. ₹3,000, Sneha -->
+    <string name="lend_detail_not_gave_back_waiting">The %1$s no longer counts as given back to %2$s. The payment waits on Home again, to add or ignore.</string>
+    <!-- ₹3,000, Sneha, November -->
+    <string name="lend_detail_not_gave_back_added">The %1$s no longer counts as given back to %2$s. The payment counts in %3$s again.</string>
+    <!-- ₹3,000, Sneha -->
+    <string name="lend_detail_not_gave_back_ignored">The %1$s no longer counts as given back to %2$s. The payment goes back to Ignored.</string>
+    <!-- With the rest lent. ₹1,000, Sneha -->
+    <string name="lend_detail_not_gave_back_lent_too">The %1$s lent to %2$s from it is removed too.</string>
+    <!-- Activity, Home and Month view rows (E 126). Sneha, UPI: "Paid Sneha back · UPI" -->
+    <string name="lend_row_gave_back">Paid %1$s back · %2$s</string>
+    <!-- Month view, NOT COUNTED IN SPENDING (E 127). -->
+    <string name="lend_month_paid_back">Paid back</string>
+    <string name="lend_month_note_all">Left out of the month\'s total: a card bill is already counted, lent money comes back, and paying back a loan is not spending.</string>
+    <string name="lend_month_note_lent_paid_back">Left out of the month\'s total: lent money comes back, and paying back a loan is not spending.</string>
+    <string name="lend_month_note_card_bill_paid_back">Left out of the month\'s total: a card bill is already counted, and paying back a loan is not spending.</string>
+    <string name="lend_month_note_paid_back">Left out of the month\'s total: paying back a loan is not spending.</string>
 </resources>

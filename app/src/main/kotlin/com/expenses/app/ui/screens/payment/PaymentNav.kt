@@ -34,6 +34,7 @@ import com.expenses.app.ui.nav.LentPerson
 import com.expenses.app.ui.nav.LoanPage
 import com.expenses.app.ui.nav.NEW_CATEGORY_KEY
 import com.expenses.app.ui.nav.NewCategory
+import com.expenses.app.ui.nav.PayBack
 import com.expenses.app.ui.nav.RecurringSplitOffer
 import com.expenses.app.ui.nav.RepaidMatch
 import com.expenses.app.ui.nav.SplitPayment
@@ -83,7 +84,14 @@ fun NeedsReviewRoute(onBack: () -> Unit) {
 private fun AddToExpensesRoute(navController: NavController, entry: NavBackStackEntry) {
     val viewModel = appViewModel { app ->
         val route = createSavedStateHandle().toRoute<AddToExpenses>()
-        AddToExpensesViewModel(route.expenseId, app.expenses, app.clock, createSavedStateHandle())
+        AddToExpensesViewModel(
+            route.expenseId,
+            app.expenses,
+            app.clock,
+            createSavedStateHandle(),
+            // 1.0.0 part E2 (S12, E 114).
+            borrowedOpen = app.loans::observeBorrowedOpen,
+        )
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val once = rememberNavigateOnce()
@@ -111,6 +119,10 @@ private fun AddToExpensesRoute(navController: NavController, entry: NavBackStack
                 // Lent to a friend for this payment; Add to expenses stays under it and leaves once it is lent.
                 AddToExpensesEvent.Lend -> once {
                     navController.navigate(LendPayment(expenseId)) { launchSingleTop = true }
+                }
+                // 1.0.0 part E2 (S12, E 114): marking there takes this screen away too (PayBackNav).
+                AddToExpensesEvent.PayBack -> once {
+                    navController.navigate(PayBack(expenseId)) { launchSingleTop = true }
                 }
                 AddToExpensesEvent.SeeExpense -> once {
                     navController.navigate(ExpenseDetail(expenseId)) {
@@ -325,6 +337,15 @@ private fun ExpenseDetailRoute(navController: NavController, entry: NavBackStack
                 }
                 // Not borrowed (E 110): the person's dialog action is done (`haptic/confirm`); the loan goes.
                 ExpenseDetailEvent.ConfirmNotBorrowed -> {
+                    haptics.confirm()
+                    viewModel.onEvent(event)
+                }
+                // 1.0.0 part E2 (S12): "Lent or paid back" on an added or ignored payment opens the chooser as a modal.
+                ExpenseDetailEvent.PayBack -> once {
+                    navController.navigate(PayBack(expenseId)) { launchSingleTop = true }
+                }
+                // Not a repayment (E 122): the person's dialog action is done (`haptic/confirm`); the payment goes back.
+                ExpenseDetailEvent.ConfirmNotGaveBack -> {
                     haptics.confirm()
                     viewModel.onEvent(event)
                 }

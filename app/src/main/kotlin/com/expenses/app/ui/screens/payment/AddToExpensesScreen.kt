@@ -25,6 +25,7 @@ import com.expenses.app.ui.format.categoryName
 import com.expenses.app.ui.format.formatMoney
 import com.expenses.app.ui.format.upiIdLineBreaks
 import com.expenses.app.ui.icons.AppIcon
+import com.expenses.app.ui.screens.lend.payBackHintText
 import com.expenses.app.ui.theme.Space
 
 /**
@@ -91,13 +92,15 @@ private fun AddToExpensesForm(
                 enabled = !state.saving,
             )
             // A card bill payment is never split, nor lent: what the card bought is. Lent to a friend sits beside Split
-            // it instead (design/spec/screens/02-everyday 05).
+            // it instead (design/spec/screens/02-everyday 05); 1.0.0 part E2 (E 114): "Lent or paid back" for a payment
+            // that can be paying back money borrowed.
             if (counted) {
+                val payBack = state.payBack != null
                 GhostButtonPair(
                     first = stringResource(R.string.payment_add_split_instead),
                     onFirst = { onEvent(AddToExpensesEvent.Split) },
-                    second = stringResource(R.string.lend_action),
-                    onSecond = { onEvent(AddToExpensesEvent.Lend) },
+                    second = stringResource(if (payBack) R.string.lend_payback_title else R.string.lend_action),
+                    onSecond = { onEvent(if (payBack) AddToExpensesEvent.PayBack else AddToExpensesEvent.Lend) },
                 )
             }
         },
@@ -108,6 +111,8 @@ private fun AddToExpensesForm(
             tagTone = if (state.app != null) TagTone.Purple else TagTone.Blue,
             amount = formatMoney(state.amountMinor, state.currency),
             caption = whenSourceAndAppText(state.time, state.account, state.paidWith, state.app),
+            // 1.0.0 part E2 (E 114): who the payment may be paying back, under the account line.
+            line = state.payBack?.hint?.let { payBackHintText(it) },
         )
         AppInput(
             value = state.payee,
@@ -180,10 +185,16 @@ private fun AlreadySorted(
         modifier = modifier,
     ) {
         EmptyState(
-            icon = if (state.lent) AppIcon.Cash else AppIcon.CheckCircle,
+            icon = when {
+                state.paidBack -> AppIcon.Repeat
+                state.lent -> AppIcon.Cash
+                else -> AppIcon.CheckCircle
+            },
             title = stringResource(R.string.payment_add_sorted_title),
             body = stringResource(
                 when {
+                    // 1.0.0 part E2 (E 124).
+                    state.paidBack -> R.string.lend_add_sorted_paid_back
                     state.lent -> R.string.lend_add_sorted_lent
                     state.added -> R.string.payment_add_sorted_body_added
                     else -> R.string.payment_add_sorted_body_ignored
@@ -191,7 +202,7 @@ private fun AlreadySorted(
             ),
             modifier = Modifier.padding(top = Space.s16),
         ) {
-            if (state.added || state.lent) {
+            if (state.added || state.lent || state.paidBack) {
                 AppButton(
                     label = stringResource(R.string.payment_add_see_expense),
                     onClick = { onEvent(AddToExpensesEvent.SeeExpense) },

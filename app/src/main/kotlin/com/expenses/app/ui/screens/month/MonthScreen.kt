@@ -1,5 +1,6 @@
 package com.expenses.app.ui.screens.month
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -152,7 +153,9 @@ private fun MonthPage(shown: MonthUiState, onEvent: (MonthEvent) -> Unit) {
                 }
             }
         }
-        if (shown.notCounted.isNotEmpty() || shown.lent != null) notCountedRows(shown.notCounted, shown.lent, shown.currency)
+        if (shown.notCounted.isNotEmpty() || shown.lent != null || shown.paidBack != null) {
+            notCountedRows(shown.notCounted, shown.lent, shown.currency, shown.paidBack)
+        }
         activityDays(days = shown.days, onItemClick = { onEvent(MonthEvent.ItemClicked(it)) })
     }
 }
@@ -161,7 +164,7 @@ private fun MonthPage(shown: MonthUiState, onEvent: (MonthEvent) -> Unit) {
  * Card bill payments under their own heading, "Not counted" in place of a percent, and a line that says why (v0.3.3
  * 31-month-view-your-own-category-and-card-bill): 12 dp around the heading and the line, as around "By category".
  */
-private fun LazyListScope.notCountedRows(rows: List<MonthCategory>, lent: MonthLent?, currency: String) {
+private fun LazyListScope.notCountedRows(rows: List<MonthCategory>, lent: MonthLent?, currency: String, paidBack: MonthLent? = null) {
     item(key = "not-counted") {
         AnimatedItem {
             SectionLabel(
@@ -175,16 +178,12 @@ private fun LazyListScope.notCountedRows(rows: List<MonthCategory>, lent: MonthL
     }
     // Payments marked as lent (design/spec/screens/02-everyday 275): one line after the card bills.
     if (lent != null) item(key = "not-counted-lent") { AnimatedItem { LentRow(lent, currency) } }
+    // 1.0.0 part E2 (E 127): payments paying back money borrowed, one line after "Lent".
+    if (paidBack != null) item(key = "not-counted-paid-back") { AnimatedItem { PaidBackRow(paidBack, currency) } }
     item(key = "not-counted-note") {
         AnimatedItem {
             AppText(
-                text = stringResource(
-                    when {
-                        lent == null -> R.string.month_not_counted_note
-                        rows.isEmpty() -> R.string.lend_month_note_lent
-                        else -> R.string.lend_month_note_both
-                    },
-                ),
+                text = stringResource(notCountedNote(cardBills = rows.isNotEmpty(), lent = lent != null, paidBack = paidBack != null)),
                 style = AppTheme.type.caption,
                 color = AppTheme.colors.textSecondary,
                 modifier = Modifier.fillMaxWidth().padding(top = SectionExtraGap),
@@ -202,6 +201,37 @@ private fun NotCountedRow(row: MonthCategory, currency: String) {
         amount = formatMoney(row.totalMinor, currency),
         meta = stringResource(R.string.month_not_counted_meta),
         icon = row.category.icon,
+        kind = ExpenseRowKind.Personal,
+    )
+}
+
+/**
+ * The line under NOT COUNTED IN SPENDING: why each kind there is left out of the month's total (v0.3.3 31, A 18; 1.0.0
+ * part E2, E 127, with paying back a loan).
+ */
+@StringRes
+internal fun notCountedNote(cardBills: Boolean, lent: Boolean, paidBack: Boolean): Int = when {
+    paidBack && lent && cardBills -> R.string.lend_month_note_all
+    paidBack && lent -> R.string.lend_month_note_lent_paid_back
+    paidBack && cardBills -> R.string.lend_month_note_card_bill_paid_back
+    paidBack -> R.string.lend_month_note_paid_back
+    !lent -> R.string.month_not_counted_note
+    !cardBills -> R.string.lend_month_note_lent
+    else -> R.string.lend_month_note_both
+}
+
+/**
+ * 1.0.0 part E2 (E 127): the month's payments marked as paying back money borrowed: "Paid back · 2 payments · ₹4,500 ·
+ * Not counted", in the month's [currency].
+ */
+@Composable
+private fun PaidBackRow(paidBack: MonthLent, currency: String) {
+    ExpenseRow(
+        title = stringResource(R.string.lend_month_paid_back),
+        subtitle = pluralStringResource(R.plurals.month_not_counted_count, paidBack.count, paidBack.count),
+        amount = formatMoney(paidBack.totalMinor, currency),
+        meta = stringResource(R.string.month_not_counted_meta),
+        icon = AppIcon.Repeat,
         kind = ExpenseRowKind.Personal,
     )
 }

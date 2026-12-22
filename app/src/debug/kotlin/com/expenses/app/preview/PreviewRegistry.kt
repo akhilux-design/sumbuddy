@@ -34,6 +34,7 @@ import com.expenses.app.preview.screens.lendScreenPreviews
 import com.expenses.app.preview.screens.onboardingScreenPreviews
 import com.expenses.app.preview.screens.payNotifScreenPreviews
 import com.expenses.app.preview.screens.payNotifWiringPreviews
+import com.expenses.app.preview.screens.payBackWiringPreviews
 import com.expenses.app.preview.screens.paymentScreenPreviews
 import com.expenses.app.preview.screens.profilePictureScreenPreviews
 import com.expenses.app.preview.screens.quickAddScreenPreviews
@@ -117,6 +118,8 @@ object PreviewRegistry {
             currencyScreenPreviews,
             // 1.0.0 W4 review: Money received, All square, All sorted and Lent or paid back for money read from a notification.
             sourceWordsPreviews,
+            // 1.0.0 part E2 wired in (S12): paying back on Home, Review, Add to expenses, Expense detail, Activity, Month view.
+            payBackWiringPreviews,
         ).flatten().sortedBy { it.name }
     }
 

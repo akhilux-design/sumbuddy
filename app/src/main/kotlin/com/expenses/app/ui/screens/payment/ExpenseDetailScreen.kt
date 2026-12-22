@@ -114,10 +114,11 @@ fun ExpenseDetailScreen(
             is ExpenseDetailUiState.Shown -> FadeThroughContent(targetState = drawn, contentKey = { it.edit == null }) { shown ->
                 val edit = shown.edit
                 if (edit == null) {
-                    if (shown.details.status == ExpenseStatus.LENT) {
-                        LentView(shown, events, modifier, canOpenLoan)
-                    } else {
-                        DetailView(shown, events, modifier, canOpenLoan, canOpenPerson)
+                    when (shown.details.status) {
+                        ExpenseStatus.LENT -> LentView(shown, events, modifier, canOpenLoan)
+                        // 1.0.0 part E2 (S12, E 121): a payment paying back money borrowed has its own page too.
+                        ExpenseStatus.GAVE_BACK -> GaveBackView(shown, events, modifier, canOpenLoan, canOpenPerson)
+                        else -> DetailView(shown, events, modifier, canOpenLoan, canOpenPerson)
                     }
                 } else {
                     val current = transition.targetState == EnterExitState.Visible
@@ -137,6 +138,10 @@ fun ExpenseDetailScreen(
         }
         AnimatedOverlay((state as? ExpenseDetailUiState.Shown)?.takeIf { it.confirmingNotRepayment }) { shown ->
             shown.paidBack?.let { NotRepaymentQuestion(it, onEvent, overlay = this) }
+        }
+        // 1.0.0 part E2 (E 122): "Not a repayment?" for a payment paying back money borrowed.
+        AnimatedOverlay((state as? ExpenseDetailUiState.Shown)?.takeIf { it.confirmingNotGaveBack }) { shown ->
+            shown.gaveBack?.let { NotGaveBackQuestion(it, shown.details, onEvent, overlay = this) }
         }
         AnimatedOverlay((state as? ExpenseDetailUiState.Shown)?.takeIf { it.confirmingNotBorrowed }) { shown ->
             shown.borrowed?.let { borrowed ->
@@ -265,7 +270,7 @@ private fun loanLine(lent: LentInfo): String = loanLine(lent.status, lent.amount
 
 /** Where a loan of [amountMinor] with [outMinor] still out stands, in words (A 14; 1.0.0 E 109 for a borrowed one). */
 @Composable
-private fun loanLine(status: LoanStatus, amountMinor: Long, outMinor: Long, currency: String): String {
+internal fun loanLine(status: LoanStatus, amountMinor: Long, outMinor: Long, currency: String): String {
     val amount = formatMoney(amountMinor, currency)
     return when (status) {
         LoanStatus.NOT_REPAID -> stringResource(R.string.lend_detail_not_repaid, amount)
@@ -412,7 +417,7 @@ private fun CardBillRow(bill: PaysCardBill, onOpen: (Long) -> Unit) {
  * reads "From Flat 302" and "12 Nov · Rahul paid": it has no time of day and no account of the person's.
  */
 @Composable
-private fun DetailHeader(details: ExpenseDetails, split: ExpenseSplit?) {
+internal fun DetailHeader(details: ExpenseDetails, split: ExpenseSplit?) {
     val friendPaid = details.source == ExpenseSource.GROUP && split != null
     val (tag, tone) = when {
         details.status == ExpenseStatus.IGNORED -> stringResource(R.string.payment_tag_not_counted) to TagTone.Neutral
@@ -493,19 +498,20 @@ private fun ColumnScope.DetailActions(state: ExpenseDetailUiState.Shown, onEvent
                 modifier = Modifier.fillMaxWidth(),
                 style = ButtonStyle.Secondary,
             )
-            // An old ignored payment may have been a loan (design/spec/screens/02-everyday 62).
+            // An old ignored payment may have been a loan (design/spec/screens/02-everyday 62); 1.0.0 part E2: or paid
+            // one back.
             if (state.lendable) {
                 AppButton(
-                    label = stringResource(R.string.lend_action),
-                    onClick = { onEvent(ExpenseDetailEvent.Lend) },
+                    label = stringResource(friendLabel(state)),
+                    onClick = { onEvent(friendEvent(state)) },
                     modifier = Modifier.fillMaxWidth(),
                     style = ButtonStyle.Ghost,
                     size = ButtonSize.Medium,
                 )
             }
         }
-        // A lent payment has its own page (LentView). 1.0.0: a payment paying back money borrowed or moved to another
-        // currency has no action until parts E and G add theirs (plan-1.0.md 1.4).
+        // A lent payment has its own page (LentView); 1.0.0, so has one paying back money borrowed (GaveBackView). A
+        // payment moved to another currency has no action until part G adds its own (plan-1.0.md 1.4).
         ExpenseStatus.LENT, ExpenseStatus.GAVE_BACK, ExpenseStatus.MOVED -> Unit
         ExpenseStatus.ADDED -> when {
             // Money in marked as borrowed: "Not borrowed" beside "Delete expense" (1.0.0, spec-E.md E 109).
@@ -553,10 +559,11 @@ private fun ColumnScope.AddedActions(state: ExpenseDetailUiState.Shown, onEvent:
         )
     }
     if (state.lendable) {
-        // "Lent to a friend" and "Delete expense" side by side (design/spec/screens/02-everyday 08).
+        // "Lent to a friend" and "Delete expense" side by side (design/spec/screens/02-everyday 08); 1.0.0 part E2: "Lent
+        // or paid back" for a payment that can be paying back money borrowed (plan-1.0.md 2.4).
         GhostButtonPair(
-            first = stringResource(R.string.lend_action),
-            onFirst = { onEvent(ExpenseDetailEvent.Lend) },
+            first = stringResource(friendLabel(state)),
+            onFirst = { onEvent(friendEvent(state)) },
             second = stringResource(R.string.payment_detail_delete),
             onSecond = { onEvent(ExpenseDetailEvent.Delete) },
         )
@@ -580,12 +587,20 @@ private fun ColumnScope.AddedActions(state: ExpenseDetailUiState.Shown, onEvent:
     }
 }
 
+/** 1.0.0 part E2 (spec-E.md b6): the friend button's word, "Lent or paid back" for a payment that can be paying back. */
+private fun friendLabel(state: ExpenseDetailUiState.Shown): Int =
+    if (state.payBackable) R.string.lend_payback_title else R.string.lend_action
+
+/** What the friend button opens: Lent or paid back for a payment that can be paying back, else Lent to a friend. */
+private fun friendEvent(state: ExpenseDetailUiState.Shown): ExpenseDetailEvent =
+    if (state.payBackable) ExpenseDetailEvent.PayBack else ExpenseDetailEvent.Lend
+
 /**
  * Where the payment was read: the notification it came from (1.0.0 part A), else the bank's message, each with the
  * promise that it stays on this phone; nothing for a payment typed in by hand.
  */
 @Composable
-private fun SourceSection(details: ExpenseDetails) {
+internal fun SourceSection(details: ExpenseDetails) {
     val app = details.app
     if (app != null) {
         WhereItCameFrom(app, details.readAt)

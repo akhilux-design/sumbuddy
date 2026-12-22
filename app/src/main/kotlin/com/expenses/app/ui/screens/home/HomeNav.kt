@@ -27,6 +27,7 @@ import com.expenses.app.ui.nav.LendPayment
 import com.expenses.app.ui.nav.Lent
 import com.expenses.app.ui.nav.MonthView
 import com.expenses.app.ui.nav.NeedsReview
+import com.expenses.app.ui.nav.PayBack
 import com.expenses.app.ui.nav.ReviewPayments
 import com.expenses.app.ui.nav.SetUpFamily
 import com.expenses.app.ui.nav.SplitPayment
@@ -100,6 +101,8 @@ private fun HomeRoute(contentPadding: PaddingValues, navController: NavControlle
                     foundApps = { PaymentApps.found(appContext.packageManager) },
                 ).map(PaymentNotificationsNote::of)
             },
+            // 1.0.0 part E2 (S12): "Lent or paid back" and its hint on the payment card (E 112).
+            borrowedOpen = app.loans::observeBorrowedOpen,
         )
     }
     val haptics = LocalAppHaptics.current
@@ -153,6 +156,10 @@ private fun HomeRoute(contentPadding: PaddingValues, navController: NavControlle
                     }
                     is HomeEvent.LendDetectedPayment -> once {
                         navController.navigate(LendPayment(event.paymentId)) { launchSingleTop = true }
+                    }
+                    // 1.0.0 part E2 (S12, E 112): Lent or paid back rises as a modal; Done comes back here.
+                    is HomeEvent.PayBackDetectedPayment -> once {
+                        navController.navigate(PayBack(event.paymentId)) { launchSingleTop = true }
                     }
                     HomeEvent.ReviewAll -> once { navController.navigate(ReviewPayments) { launchSingleTop = true } }
                     is HomeEvent.SplitDetectedPayment -> once {

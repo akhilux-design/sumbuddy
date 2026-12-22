@@ -6,6 +6,7 @@ import com.expenses.app.data.category.CustomCategory
 import com.expenses.app.data.model.Expense
 import com.expenses.app.data.model.ExpenseScope
 import com.expenses.app.data.model.PaidWith
+import com.expenses.app.lend.PayBackFace
 import com.expenses.app.notify.PaymentApp
 import java.time.YearMonth
 
@@ -23,8 +24,14 @@ sealed interface AddToExpensesUiState {
      * @param expenseId the payment's id.
      * @param added true when it is in the expenses, false when it was ignored or lent.
      * @param lent true when it was marked as lent to a friend (design/spec/screens/02-everyday 253).
+     * @param paidBack 1.0.0 part E2 (S12, E 124): true when it was marked as paying back money borrowed.
      */
-    data class AlreadySorted(val expenseId: Long, val added: Boolean, val lent: Boolean = false) : AddToExpensesUiState
+    data class AlreadySorted(
+        val expenseId: Long,
+        val added: Boolean,
+        val lent: Boolean = false,
+        val paidBack: Boolean = false,
+    ) : AddToExpensesUiState
 
     /**
      * The person just added the payment; the screen moves on to Expense added.
@@ -51,6 +58,9 @@ sealed interface AddToExpensesUiState {
      * @param currency 1.0.0: the payment's own currency (an ISO 4217 code), whose mark the amount is written with.
      * @param app 1.0.0 part A: the listed app whose notification the payment was read from, or null for an SMS's: the
      * Tag reads "From a notification" and the line under the amount names the app (design/spec/v1.0.0 A 16).
+     * @param payBack 1.0.0 part E2 (S12; build/keep/v1.0.0/spec-E.md b6, b7, E 114): non-null when the payment can be
+     * paying back money borrowed: the second Ghost reads "Lent or paid back" and opens the chooser, and the hint shows
+     * under the header's account line.
      */
     @Immutable
     data class Form(
@@ -68,6 +78,7 @@ sealed interface AddToExpensesUiState {
         val custom: CustomCategory? = null,
         val currency: String = Expense.INR,
         val app: PaymentApp? = null,
+        val payBack: PayBackFace? = null,
     ) : AddToExpensesUiState
 }
 
@@ -103,6 +114,12 @@ sealed interface AddToExpensesEvent {
 
     /** "Lent to a friend" was tapped: open Lent to a friend for the payment (A 03). Handled by the caller. */
     data object Lend : AddToExpensesEvent
+
+    /**
+     * 1.0.0 part E2 (S12, E 114): "Lent or paid back" was tapped on a payment that can be paying back: open Lent or paid
+     * back for it. Handled by the caller.
+     */
+    data object PayBack : AddToExpensesEvent
 
     /** "See expense" on an already added payment was tapped. */
     data object SeeExpense : AddToExpensesEvent

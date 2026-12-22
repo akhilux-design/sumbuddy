@@ -365,7 +365,10 @@ private fun ReviewingContent(
             footer = {
                 // Ignore, Lent and Add in equal widths (design/spec/screens/02-everyday 34); a card bill payment has no
                 // Lent. They stack when a label does not fit (a large font size), as the payment card on Home does.
-                val lendName = stringResource(R.string.lend_action)
+                // 1.0.0 part E2 (E 113): for a payment that can be paying back the word stays "Lent"; its name and what
+                // it opens become "Lent or paid back".
+                val payBack = card.payBack != null
+                val lendName = stringResource(if (payBack) R.string.lend_payback_title else R.string.lend_action)
                 EqualActions(spacing = Space.s12) {
                     AppButton(
                         label = stringResource(R.string.review_ignore),
@@ -375,7 +378,7 @@ private fun ReviewingContent(
                     if (card.lendable) {
                         AppButton(
                             label = stringResource(R.string.lend_review_button),
-                            onClick = { if (!swipe.leaving) onEvent(ReviewPaymentsEvent.Lend(card.id)) },
+                            onClick = { if (!swipe.leaving) onEvent(card.lendEvent()) },
                             modifier = Modifier.semantics { contentDescription = lendName },
                             style = ButtonStyle.Secondary,
                         )
@@ -413,6 +416,7 @@ private fun ReviewingContent(
             val ignoreLabel = stringResource(R.string.review_ignore)
             val editLabel = stringResource(R.string.review_edit_details)
             val lendLabel = stringResource(R.string.lend_action)
+            val payBackLabel = stringResource(R.string.lend_payback_title)
             val colors = AppTheme.colors
             val cardsBehind = state.cardsBehind
             Box(
@@ -442,10 +446,11 @@ private fun ReviewingContent(
                             actions = listOfNotNull(
                                 CustomAccessibilityAction(addLabel) { decide(ReviewDecision.Add); true },
                                 CustomAccessibilityAction(ignoreLabel) { decide(ReviewDecision.Ignore); true },
-                                // "Lent to a friend" (design/spec/screens/02-everyday 34), as the footer's "Lent".
+                                // "Lent to a friend" (design/spec/screens/02-everyday 34), as the footer's "Lent";
+                                // 1.0.0 part E2 (E 113): "Lent or paid back" for a payment that can be paying back.
                                 if (layer.card.lendable) {
-                                    CustomAccessibilityAction(lendLabel) {
-                                        onEvent(ReviewPaymentsEvent.Lend(layer.card.id))
+                                    CustomAccessibilityAction(if (layer.card.payBack != null) payBackLabel else lendLabel) {
+                                        onEvent(layer.card.lendEvent())
                                         true
                                     }
                                 } else {
@@ -534,6 +539,13 @@ private fun ReviewingContent(
         AnimatedOverlay(state.edit) { edit -> EditSheet(edit = edit, onEvent = onEvent, overlay = this) }
     }
 }
+
+/**
+ * What "Lent" on this card does (1.0.0 part E2, spec-E.md b6): opens Lent or paid back for a payment that can be paying
+ * back money borrowed, else Lent to a friend.
+ */
+internal fun ReviewCard.lendEvent(): ReviewPaymentsEvent =
+    if (payBack != null) ReviewPaymentsEvent.PayBack(id) else ReviewPaymentsEvent.Lend(id)
 
 /**
  * One card of the stack ([CardLayer]). The top card follows the finger ([onDrag], [onDragStopped]) and offers the
@@ -914,6 +926,14 @@ private fun SortedContent(
                 title = stringResource(R.string.lend_review_sorted_lent, state.lentCount),
                 subtitle = stringResource(R.string.lend_review_sorted_lent_body),
                 icon = AppIcon.Cash,
+            )
+        }
+        // 1.0.0 part E2 (E 123): payments marked as paying back money borrowed from the stack.
+        if (state.paidBackCount > 0) {
+            InfoRow(
+                title = stringResource(R.string.lend_review_sorted_paid_back, state.paidBackCount),
+                subtitle = stringResource(R.string.lend_review_sorted_lent_body),
+                icon = AppIcon.Repeat,
             )
         }
         StatTile(

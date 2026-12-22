@@ -57,7 +57,9 @@ internal val SectionExtraGap = Space.s12 - Space.s8
  * @param lendLabels `LendRepository.observePaymentLabels()`: a payment marked as lent ([ExpenseStatus.LENT]) comes
  * first of all cases, as [ActivityItemDetail.Lent] naming its friend (design/spec/screens/02-everyday 274); money in
  * that paid a loan back is [ActivityItemDetail.PaidBack] ("Rahul paid you back · UPI", the cash icon); 1.0.0, money in
- * marked as borrowed is [ActivityItemDetail.Borrowed] ("Borrowed from Sneha · UPI", the cash icon).
+ * marked as borrowed is [ActivityItemDetail.Borrowed] ("Borrowed from Sneha · UPI", the cash icon); 1.0.0 part E2, a
+ * payment marked as paying back money borrowed ([ExpenseStatus.GAVE_BACK]) is [ActivityItemDetail.GaveBack] ("Paid Sneha
+ * back · UPI", the cash icon, its whole amount; E 126).
  */
 internal fun ExpenseWithAccount.toActivityItem(
     splitLabels: Map<String, SplitLabel> = emptyMap(),
@@ -77,6 +79,19 @@ internal fun ExpenseWithAccount.toActivityItem(
             currency = expense.currency,
         )
     }
+    // 1.0.0 part E2 (E 126): paying back money borrowed, never counted; its whole amount, as a lent payment's.
+    val gaveBack = (lendLabels[expense.id] as? LendLabel.GaveBack)
+        ?.takeIf { expense.status == ExpenseStatus.GAVE_BACK && expense.direction == Direction.DEBIT }
+    if (gaveBack != null) {
+        return ActivityItem(
+            id = ActivityItemId.Expense(expense.id),
+            title = expense.payee,
+            icon = AppIcon.Cash,
+            amountPaise = expense.amountMinor,
+            detail = ActivityItemDetail.GaveBack(gaveBack.shortName, paidWith),
+            currency = expense.currency,
+        )
+    }
     val paidBack = (lendLabels[expense.id] as? LendLabel.PaidBack)?.takeIf { expense.direction == Direction.CREDIT }
     val borrowed = (lendLabels[expense.id] as? LendLabel.Borrowed)?.takeIf { expense.direction == Direction.CREDIT }
     val detail = when {
@@ -84,8 +99,8 @@ internal fun ExpenseWithAccount.toActivityItem(
         borrowed != null -> ActivityItemDetail.Borrowed(borrowed.shortName, paidWith)
         expense.direction == Direction.CREDIT -> ActivityItemDetail.MoneyIn(paidWith)
         expense.status == ExpenseStatus.IGNORED -> ActivityItemDetail.Ignored(expense.category, paidWith)
-        // 1.0.0 (plan-1.0.md 1.4): paying back money borrowed, or moved to another currency: listed, "Not counted", until
-        // parts E and G give these rows their own words ("Paid Sneha back", "Moved to US dollars").
+        // 1.0.0 (plan-1.0.md 1.4): moved to another currency (and paying back money borrowed whose label is not read
+        // yet): listed, "Not counted", until part G gives the moved row its own words ("Moved to US dollars").
         !expense.category.countsAsSpending || expense.status in ExpenseRepository.SET_ASIDE ->
             ActivityItemDetail.CardBill(expense.category, paidWith)
         expense.scope == ExpenseScope.FAMILY -> ActivityItemDetail.Pooled(expense.category, paidWith, groupName = null)
@@ -258,6 +273,12 @@ private fun ActivityItemDetail.rowText(ownCategory: String?, currency: String): 
 
     is ActivityItemDetail.Borrowed -> ActivityRowText(
         subtitle = stringResource(R.string.lend_row_borrowed_from, friend, paidWith.text()),
+        meta = stringResource(R.string.activity_row_not_spending),
+        kind = ExpenseRowKind.Personal,
+    )
+
+    is ActivityItemDetail.GaveBack -> ActivityRowText(
+        subtitle = stringResource(R.string.lend_row_gave_back, friend, paidWith.text()),
         meta = stringResource(R.string.activity_row_not_spending),
         kind = ExpenseRowKind.Personal,
     )

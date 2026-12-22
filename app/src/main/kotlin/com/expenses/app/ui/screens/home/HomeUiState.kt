@@ -8,6 +8,7 @@ import com.expenses.app.data.model.Expense
 import com.expenses.app.groups.data.FamilyPersonTotal
 import com.expenses.app.groups.data.FamilyRow
 import com.expenses.app.groups.data.LoadState
+import com.expenses.app.lend.PayBackFace
 import com.expenses.app.notify.PaymentApp
 import com.expenses.app.ui.components.AvatarColor
 import com.expenses.app.ui.format.PayeeWording
@@ -345,6 +346,9 @@ data class SplitTotals(val owedToYouMinor: Long, val youOweMinor: Long)
  * @param app 1.0.0 part A: the listed app whose notification the payment was read from, or null for an SMS's: the card
  * names the app in place of the account ("Gmail · now", design/spec/v1.0.0 A 11), and a screen reader hears "Payment
  * detected from a Gmail notification, ₹180 at Swiggy".
+ * @param payBack 1.0.0 part E2 (S12; build/keep/v1.0.0/spec-E.md b6, b7, E 112): non-null when the payment can be paying
+ * back money borrowed: the friend button reads "Lent or paid back" and opens the chooser, and its hint ("You borrowed
+ * ₹3,000 from Sneha on 2 Nov.") shows under the title in place of [lastSplitWith]'s line.
  */
 @Immutable
 data class DetectedPayment(
@@ -360,6 +364,7 @@ data class DetectedPayment(
     val lendable: Boolean = true,
     val currency: String = Expense.INR,
     val app: PaymentApp? = null,
+    val payBack: PayBackFace? = null,
 )
 
 /** The payment card's payment, in the tracking body or (1.0.0 part A) in manual mode; null in every other body. */
@@ -423,6 +428,12 @@ sealed interface HomeEvent {
      * 254).
      */
     data class LendDetectedPayment(val paymentId: Long) : HomeEvent
+
+    /**
+     * 1.0.0 part E2 (S12, E 112): "Lent or paid back" on the detected payment [paymentId], one that can be paying back
+     * money borrowed: open Lent or paid back (E 115, E 116).
+     */
+    data class PayBackDetectedPayment(val paymentId: Long) : HomeEvent
 
     /** "Ignore" on the detected payment [paymentId]: do not count it. "Payment ignored" with Undo takes the card's place. */
     data class IgnoreDetectedPayment(val paymentId: Long) : HomeEvent

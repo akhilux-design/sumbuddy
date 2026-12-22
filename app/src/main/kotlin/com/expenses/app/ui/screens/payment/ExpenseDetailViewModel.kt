@@ -20,15 +20,19 @@ import com.expenses.app.groups.data.SplitLabel
 import com.expenses.app.groups.data.SplitRule
 import com.expenses.app.lend.BorrowRefusal
 import com.expenses.app.lend.CreditRepayment
+import com.expenses.app.lend.DebitRepayment
 import com.expenses.app.lend.LendMath
 import com.expenses.app.lend.LendRepository
 import com.expenses.app.lend.LoanDetail
 import com.expenses.app.lend.LoanDirection
+import com.expenses.app.lend.PayBackFace
+import com.expenses.app.lend.PayBackFaces
 import com.expenses.app.notify.PaymentApps
 import com.expenses.app.ui.state.keepForm
 import com.expenses.app.ui.time.UNDO_BAR_MILLIS
 import com.expenses.parser.Direction
 import java.time.Clock
+import java.time.LocalDate
 import java.time.YearMonth
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -90,6 +94,11 @@ import kotlinx.coroutines.sync.withLock
  * Borrowed from a friend). Money in marked as borrowed shows "Borrowed from Sneha" after who it counts for, is never
  * offered "Mark as repaid", and offers "Not borrowed", which asks first and then deletes the loan; the money in stays.
  *
+ * Paying back money borrowed (1.0.0 part E2, S12; spec-E.md b6, b9, E 121, E 122): an added or ignored payment that can
+ * be paying back offers "Lent or paid back" in place of "Lent to a friend" (the caller opens Lent or paid back). A
+ * payment marked as paying back shows what it paid in place of its category and who it counts for, cannot be edited,
+ * and offers "Not a repayment", which asks first and then puts it back as it was ([LendRepository.unmarkDebit]).
+ *
  * Change the others too (v0.3.3 76 to 78; flow lane 05, suggestion 3): when the person changes the category of a
  * payment (on Choose category, or with Save changes) and older payments of their own to the same payee are in another
  * category, "Change the others too?" asks whether to move them as well ([SamePayeeOffer]). Only the person's own added
@@ -122,6 +131,7 @@ class ExpenseDetailViewModel(
         val confirmingNotLent: Boolean = false,
         val confirmingNotRepayment: Boolean = false,
         val confirmingNotBorrowed: Boolean = false,
+        val confirmingNotGaveBack: Boolean = false,
     )
 
     /**
@@ -200,17 +210,37 @@ class ExpenseDetailViewModel(
             }
     } ?: flowOf(BorrowRefusal.NOT_MONEY_IN)
 
+    /** 1.0.0 part E2 (E 121): what this payment paid back, while it is marked as paying back money borrowed. */
+    private val gaveBack: Flow<DebitRepayment?> = loans?.observeDebitRepayment(expenseId) ?: flowOf(null)
+
+    /**
+     * 1.0.0 part E2 (spec-E.md b6): whether this payment can be paying back money borrowed, with the loans open in its own
+     * currency; null when it cannot, and without lending.
+     */
+    private val payBack: Flow<PayBackFace?> = loans?.let { lending ->
+        val borrowed = row.map { it?.expense?.currency ?: Expense.INR }.distinctUntilChanged()
+            .flatMapLatest { lending.observeBorrowedOpen(it) }
+        combine(row, borrowed) { row, open -> row?.expense?.let { PayBackFaces.of(it, open, LocalDate.now(clock)) } }
+            .distinctUntilChanged()
+    } ?: flowOf(null)
+
     /** What lending says about this row, read together. */
     private data class Lending(
         val loan: LoanDetail?,
         val repaid: CreditRepayment?,
         val anyOpen: Boolean,
         val borrowRefusal: BorrowRefusal? = BorrowRefusal.NOT_MONEY_IN,
+        val gaveBack: DebitRepayment? = null,
+        val payBack: PayBackFace? = null,
     )
 
+    /** 1.0.0: the borrowing reads (money in borrowed, and from S12 a payment paying back), read together. */
+    private val borrowing = combine(borrowRefusal, gaveBack, payBack, ::Triple)
+
     /** The bill this payment pays (while it is a Card bill payment that pays one) and what lending says, read together. */
-    private val extras = combine(billPaidBy(expenseId), loan, repaid, anyOpen, borrowRefusal) { bill, loan, repaid, open, refusal ->
-        bill to Lending(loan, repaid, open, refusal)
+    private val extras = combine(billPaidBy(expenseId), loan, repaid, anyOpen, borrowing) {
+            bill, loan, repaid, open, (refusal, gave, face) ->
+        bill to Lending(loan, repaid, open, refusal, gave, face)
     }
 
     /** The screen's state. */
@@ -225,6 +255,12 @@ class ExpenseDetailViewModel(
         val expense = row?.expense
         // 1.0.0 (spec-E.md b11): a loan of money in is a borrowed one; only a lent loan is shown as lent.
         val borrowed = loan?.takeIf { it.loan.direction == LoanDirection.BORROWED && expense?.direction == Direction.CREDIT }
+        // 1.0.0 part E2 (E 121): only a payment still marked as paying back shows what it paid.
+        val gaveBack = lending.gaveBack?.takeIf {
+            expense != null && expense.status == ExpenseStatus.GAVE_BACK && expense.direction == Direction.DEBIT
+        }
+        val lendable = loans != null && expense != null && LendMath.canLend(expense) &&
+            (expense.status == ExpenseStatus.ADDED || expense.status == ExpenseStatus.IGNORED)
         when {
             local.removed -> ExpenseDetailUiState.Removed
             expense == null -> ExpenseDetailUiState.Gone
@@ -258,8 +294,7 @@ class ExpenseDetailViewModel(
                 customCategories = custom,
                 samePayee = local.offer?.shown(custom),
                 moved = local.moved?.let { MovedOthers(it.undo.size, it.target, it.target.ownIn(custom)) },
-                lendable = loans != null && LendMath.canLend(expense) &&
-                    (expense.status == ExpenseStatus.ADDED || expense.status == ExpenseStatus.IGNORED),
+                lendable = lendable,
                 lent = loan?.takeIf { expense.status == ExpenseStatus.LENT && it.loan.direction == LoanDirection.LENT }?.let(::lentInfo),
                 confirmingNotLent = local.confirmingNotLent && expense.status == ExpenseStatus.LENT,
                 paidBack = lending.repaid?.takeIf { expense.direction == Direction.CREDIT }?.let(::paidBackInfo),
@@ -270,6 +305,10 @@ class ExpenseDetailViewModel(
                 borrowable = loans != null && lending.borrowRefusal == null,
                 borrowed = borrowed?.let(::borrowedInfo),
                 confirmingNotBorrowed = local.confirmingNotBorrowed && borrowed != null,
+                // 1.0.0 part E2 (spec-E.md b6): the friend button reads "Lent or paid back".
+                payBackable = lendable && lending.payBack != null,
+                gaveBack = gaveBack?.let { gaveBackInfo(it, expense) },
+                confirmingNotGaveBack = local.confirmingNotGaveBack && gaveBack != null,
             )
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), ExpenseDetailUiState.Loading)
@@ -301,6 +340,28 @@ class ExpenseDetailViewModel(
             repayments = detail.repayments.count { it.repayment.creditExpenseId == null },
             payments = payments.size,
             currency = detail.loan.currency,
+        )
+    }
+
+    /**
+     * What a payment marked as paying back paid, as Expense detail says it (1.0.0, E 121, E 122): the rest over everything
+     * owed is either the lent loan made from it or, with none, left out of every total.
+     */
+    private fun gaveBackInfo(paid: DebitRepayment, expense: Expense): GaveBackInfo {
+        val first = paid.parts.first().view.loan
+        val extra = paid.extraLoan
+        return GaveBackInfo(
+            friend = paid.shortName,
+            personId = paid.person.id,
+            placedMinor = paid.placedMinor,
+            loans = paid.parts.size,
+            loanId = first.id,
+            loanMinor = first.amountMinor,
+            borrowedOn = first.lentOn,
+            leftOutMinor = if (extra == null) (expense.amountMinor - paid.placedMinor).coerceAtLeast(0) else 0,
+            extra = extra?.let { GaveBackExtra(it.loan.id, it.loan.amountMinor, it.outMinor, it.status) },
+            before = paid.priorStatus,
+            currency = expense.currency,
         )
     }
 
@@ -397,10 +458,13 @@ class ExpenseDetailViewModel(
             ExpenseDetailEvent.NotBorrowed -> local.update { it.copy(confirmingNotBorrowed = true) }
             ExpenseDetailEvent.DismissNotBorrowed -> local.update { it.copy(confirmingNotBorrowed = false) }
             ExpenseDetailEvent.ConfirmNotBorrowed -> notBorrowed()
+            ExpenseDetailEvent.NotGaveBack -> local.update { it.copy(confirmingNotGaveBack = true) }
+            ExpenseDetailEvent.DismissNotGaveBack -> local.update { it.copy(confirmingNotGaveBack = false) }
+            ExpenseDetailEvent.ConfirmNotGaveBack -> notGaveBack()
             ExpenseDetailEvent.ChangeCategory, ExpenseDetailEvent.Split, ExpenseDetailEvent.OpenSplitRule,
             ExpenseDetailEvent.Review, ExpenseDetailEvent.Back, is ExpenseDetailEvent.OpenCardBill,
             ExpenseDetailEvent.Lend, is ExpenseDetailEvent.OpenLoan, ExpenseDetailEvent.MarkRepaid,
-            is ExpenseDetailEvent.OpenPerson, ExpenseDetailEvent.Borrow,
+            is ExpenseDetailEvent.OpenPerson, ExpenseDetailEvent.Borrow, ExpenseDetailEvent.PayBack,
             -> Unit
         }
     }
@@ -621,6 +685,16 @@ class ExpenseDetailViewModel(
         local.update { it.copy(confirmingNotBorrowed = false) }
         if (loanId == null || loans == null) return
         viewModelScope.launch { loans.deleteLoan(loanId) }
+    }
+
+    /**
+     * 1.0.0 part E2 (E 122): "Not a repayment" in the question on a payment paying back money borrowed: every part of it
+     * goes, with the lent loan made from its rest, and it is as it was before (spec-E.md b9).
+     */
+    private fun notGaveBack() {
+        local.update { it.copy(confirmingNotGaveBack = false) }
+        val lending = loans ?: return
+        viewModelScope.launch { lending.unmarkDebit(expenseId) }
     }
 
     /** "Not a repayment" in the question (B 43): every repayment made from this money in goes; the loans follow. */

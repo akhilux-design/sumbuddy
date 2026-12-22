@@ -8,6 +8,7 @@ import com.expenses.app.data.model.CategoryTotal
 import com.expenses.app.data.model.Expense
 import com.expenses.app.data.model.ExpenseScope
 import com.expenses.app.data.model.PaidWith
+import com.expenses.app.lend.PayBackFace
 import com.expenses.app.notify.PaymentApp
 import com.expenses.app.ui.screens.payment.PaymentAccount
 import com.expenses.app.ui.screens.payment.PaymentTime
@@ -59,11 +60,13 @@ sealed interface ReviewPaymentsUiState {
      * @param notCountedCount how many of the payments added pay a card bill: added, but not counted in [addedMinor];
      * the screen says so in words.
      * @param lentCount payments marked as lent to a friend in this run (design/spec/screens/02-everyday 252): "Lent 1"
-     * / "Not counted. Listed under Lent."
+     * / "Not counted. Listed under Lent and borrowed." (1.0.0, E 123).
      * @param currency 1.0.0: the open currency [addedMinor] and [monthTotalMinor] are in.
      * @param notificationCount 1.0.0 part A (W4 review, BW4-4): of the [sortedCount] payments, how many were read from a
      * notification. None: "3 payments from your SMS are sorted." (as drawn); all: "3 payments from your notifications
      * are sorted."; some: "3 payments are sorted.".
+     * @param paidBackCount 1.0.0 part E2 (S12, E 123): payments marked as paying back money borrowed in this run: "Paid
+     * back 1" / "Not counted. Listed under Lent and borrowed."
      */
     @Immutable
     data class Sorted(
@@ -78,9 +81,10 @@ sealed interface ReviewPaymentsUiState {
         val lentCount: Int = 0,
         val currency: String = Expense.INR,
         val notificationCount: Int = 0,
+        val paidBackCount: Int = 0,
     ) : ReviewPaymentsUiState {
         /** Every payment decided in this review. */
-        val sortedCount: Int get() = addedCount + ignoredCount + lentCount
+        val sortedCount: Int get() = addedCount + ignoredCount + lentCount + paidBackCount
 
         /** The payments added that count as spending, so [addedMinor] is said only when there is one. */
         val countedCount: Int get() = addedCount - notCountedCount
@@ -111,6 +115,9 @@ sealed interface ReviewPaymentsUiState {
  * @param app 1.0.0 part A: the listed app whose notification the payment was read from, or null for an SMS's: the Tag
  * reads "From a notification", a "Read from" row names the app ("Gmail notification"), and the Account row is left out
  * when no account is known (design/spec/v1.0.0 A 12).
+ * @param payBack 1.0.0 part E2 (S12; build/keep/v1.0.0/spec-E.md b6, b7, E 113): non-null when the payment can be paying
+ * back money borrowed: "Lent" (its word kept) is named "Lent or paid back" to screen readers and opens the chooser, and
+ * the hint ("You borrowed ₹3,000 from Sneha on 2 Nov.") shows under the payee.
  */
 @Immutable
 data class ReviewCard(
@@ -127,6 +134,7 @@ data class ReviewCard(
     val lendable: Boolean = true,
     val currency: String = Expense.INR,
     val app: PaymentApp? = null,
+    val payBack: PayBackFace? = null,
 )
 
 /**
@@ -189,6 +197,12 @@ enum class ReviewDecision {
      * Lent. Never a swipe; it becomes a decision once the payment is lent.
      */
     Lent,
+
+    /**
+     * 1.0.0 part E2 (S12, E 123): "Lent", then marked as paying back money borrowed on Lent or paid back: not counted,
+     * listed under Lent and borrowed. Never a swipe; it becomes a decision once the payment is marked.
+     */
+    PaidBack,
 }
 
 /** Everything the person can do on Review payments. */
@@ -254,6 +268,13 @@ sealed interface ReviewPaymentsEvent {
      * friend.
      */
     data class Lend(val paymentId: Long) : ReviewPaymentsEvent
+
+    /**
+     * 1.0.0 part E2 (S12, E 113): "Lent" (or its TalkBack action "Lent or paid back") on [paymentId], one that can be
+     * paying back money borrowed: the payment becomes one of the run's lent payments, a decision once it is lent or
+     * marked as paying back, and the caller opens Lent or paid back.
+     */
+    data class PayBack(val paymentId: Long) : ReviewPaymentsEvent
 
     /** The back button. Handled by the caller. */
     data object Back : ReviewPaymentsEvent

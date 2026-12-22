@@ -26,6 +26,8 @@ import java.time.YearMonth
  * counted in spending" (design/spec/screens/02-everyday 275); null when there are none.
  * @param currency 1.0.0: the open currency the month is counted in (an ISO 4217 code); another than rupees shows its
  * Tag under the title (build/keep/v1.0.0/plan-1.0.md 2.7). Each row of [days] keeps its own.
+ * @param paidBack 1.0.0 part E2 (S12, build/keep/v1.0.0/spec-E.md E 127): the month's payments marked as paying back money
+ * borrowed, as one line "Paid back · 2 payments · ₹4,500 · Not counted" after [lent]; null when there are none.
  */
 @Immutable
 data class MonthUiState(
@@ -39,6 +41,7 @@ data class MonthUiState(
     val notCounted: List<MonthCategory> = emptyList(),
     val lent: MonthLent? = null,
     val currency: String = Expense.INR,
+    val paidBack: MonthLent? = null,
 ) {
     /**
      * How many expenses make up [spentMinor] (the month card's "42 expenses"): those of [categories], so card bill
@@ -67,7 +70,8 @@ data class MonthCategory(
 )
 
 /**
- * The month's payments marked as lent (design/spec/screens/02-everyday 275): never counted, listed on one line.
+ * The month's payments marked as lent (design/spec/screens/02-everyday 275), or (1.0.0, E 127) as paying back money
+ * borrowed: never counted, listed on one line.
  *
  * @param count how many.
  * @param totalMinor what they add up to, in paise.

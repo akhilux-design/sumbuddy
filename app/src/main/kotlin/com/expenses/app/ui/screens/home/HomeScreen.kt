@@ -86,6 +86,7 @@ import com.expenses.app.ui.motion.AnimatedOverlay
 import com.expenses.app.ui.screens.activity.ActivityItem
 import com.expenses.app.ui.screens.activity.ActivityItemRow
 import com.expenses.app.ui.screens.cardbill.dayMonth
+import com.expenses.app.ui.screens.lend.payBackHintText
 import com.expenses.app.ui.screens.you.QuickAddPage
 import com.expenses.app.ui.screens.you.QuickAddSheet
 import com.expenses.app.ui.screens.you.YouEvent
@@ -621,6 +622,16 @@ private fun DetectedPaymentCard(payment: DetectedPayment, onEvent: (HomeEvent) -
                         color = AppTheme.colors.textSecondary,
                     )
                 }
+                // 1.0.0 part E2 (E 112): who the payment may be paying back, in the same place and style; the view
+                // model leaves the line above out when this shows.
+                payment.payBack?.hint?.let { hint ->
+                    AppText(
+                        text = payBackHintText(hint),
+                        style = AppTheme.type.bodyM,
+                        modifier = Modifier.fillMaxWidth(),
+                        color = AppTheme.colors.textSecondary,
+                    )
+                }
             }
         }
         EqualActions(spacing = Space.s8) {
@@ -647,10 +658,14 @@ private fun DetectedPaymentCard(payment: DetectedPayment, onEvent: (HomeEvent) -
             )
         }
         // Lent to a friend (design/spec/screens/02-everyday 00, 33): full width under the three, above "Review all".
+        // 1.0.0 part E2 (E 112): "Lent or paid back" for a payment that can be paying back money borrowed.
         if (payment.lendable) {
+            val payBack = payment.payBack != null
             AppButton(
-                label = stringResource(R.string.lend_action),
-                onClick = { onEvent(HomeEvent.LendDetectedPayment(payment.id)) },
+                label = stringResource(if (payBack) R.string.lend_payback_title else R.string.lend_action),
+                onClick = {
+                    onEvent(if (payBack) HomeEvent.PayBackDetectedPayment(payment.id) else HomeEvent.LendDetectedPayment(payment.id))
+                },
                 modifier = Modifier.fillMaxWidth(),
                 style = ButtonStyle.Ghost,
                 size = ButtonSize.Medium,
@@ -698,13 +713,11 @@ private fun detectedFromNotification(payment: DetectedPayment, app: PaymentApp):
     val merchant = payment.merchant ?: stringResource(R.string.home_detected_no_merchant)
     val headline = stringResource(payment.payeeWording.amountAndPayee, formatMoney(payment.amountMinor, payment.currency), merchant)
     val from = stringResource(app.from)
-    val said = payment.lastSplitWith?.let { group ->
-        stringResource(
-            R.string.paynotif_home_detected_description_last_split,
-            from,
-            headline,
-            stringResource(R.string.home_detected_last_split, merchant, group),
-        )
+    // 1.0.0 part E2 (E 112): the paying-back hint is read in the last split's place.
+    val line = payment.payBack?.hint?.let { payBackHintText(it) }
+        ?: payment.lastSplitWith?.let { group -> stringResource(R.string.home_detected_last_split, merchant, group) }
+    val said = line?.let {
+        stringResource(R.string.paynotif_home_detected_description_last_split, from, headline, it)
     } ?: stringResource(R.string.paynotif_home_detected_description, from, headline)
     return spokenMoneyText(said)
 }

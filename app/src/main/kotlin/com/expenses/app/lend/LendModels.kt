@@ -1,5 +1,6 @@
 package com.expenses.app.lend
 
+import com.expenses.app.data.model.ExpenseStatus
 import com.expenses.app.data.model.ExpenseWithAccount
 import com.expenses.app.data.model.PaidWith
 import java.time.LocalDate
@@ -505,6 +506,8 @@ data class CreditRepayment(
  * @param parts the borrowed loans, in the order the money was placed; never empty.
  * @param personOutMinor everything still to give back to them after it, in this currency.
  * @param extraLoan the lent loan made from what the payment paid over ([Loan.fromDebitId]), or null.
+ * @param priorStatus 1.0.0 S12 (E 122): the payment's status before it was marked, which "Not a repayment" puts back
+ * (waiting when none was kept).
  */
 data class DebitRepayment(
     val person: LendPerson,
@@ -512,6 +515,7 @@ data class DebitRepayment(
     val parts: List<CreditPart>,
     val personOutMinor: Long,
     val extraLoan: LoanView?,
+    val priorStatus: ExpenseStatus = ExpenseStatus.DETECTED,
 ) {
     /** What went to borrowed loans in all. */
     val placedMinor: Long get() = parts.sumOf { it.amountMinor }

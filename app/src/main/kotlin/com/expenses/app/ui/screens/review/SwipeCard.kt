@@ -61,6 +61,7 @@ import com.expenses.app.ui.icons.ArtIcon
 import com.expenses.app.ui.icons.LineIcon
 import com.expenses.app.ui.motion.fadingAlpha
 import com.expenses.app.ui.motion.fadingColor
+import com.expenses.app.ui.screens.lend.payBackHintText
 import com.expenses.app.ui.screens.payment.PaymentTime
 import com.expenses.app.ui.screens.payment.accountText
 import com.expenses.app.ui.screens.payment.merchantText
@@ -206,6 +207,15 @@ fun SwipeCard(
                     modifier = if (shownPayee != payee) Modifier.readAs(payee) else Modifier,
                     textAlign = TextAlign.Center,
                 )
+                // 1.0.0 part E2 (E 113, the Swipe Card's "Hint"): who the payment may be paying back.
+                card.payBack?.hint?.let { hint ->
+                    AppText(
+                        text = payBackHintText(hint),
+                        style = AppTheme.type.bodyM,
+                        color = AppTheme.colors.textSecondary,
+                        textAlign = TextAlign.Center,
+                    )
+                }
             }
             Divider()
             Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.s8)) {

@@ -180,7 +180,7 @@ class LendScreensTest {
     @Test fun allSortedCountsTheLentPayment() {
         show { ReviewPaymentsScreen(state = LendSamples.reviewSortedLent, onEvent = {}) }
         compose.onNodeWithText("Lent 1", useUnmergedTree = true).assertExists()
-        compose.onNodeWithText("Not counted. Listed under Lent.", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("Not counted. Listed under Lent and borrowed.", useUnmergedTree = true).assertExists()
     }
 
     @Test fun addToExpensesOffersLentToAFriendAndSaysWhenItWasLent() {

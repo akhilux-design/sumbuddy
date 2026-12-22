@@ -87,6 +87,7 @@ class SplitViewModel(
             val splittable: Boolean,
             val cardBill: Boolean = false,
             val lent: Boolean = false,
+            val paidBack: Boolean = false,
         ) : Basis
 
         data object Gone : Basis
@@ -167,6 +168,8 @@ class SplitViewModel(
         if (!busy && basis.linked) return SplitUiState.CannotSplit(CannotSplitReason.ALREADY_SPLIT)
         // Marked as lent (A 22): from an old notification or Add to expenses opened before it was lent.
         if (!busy && basis.lent) return SplitUiState.CannotSplit(CannotSplitReason.LENT)
+        // 1.0.0 part E2 (E 125): marked as paying back money borrowed, from an old notification or a screen opened before.
+        if (!busy && basis.paidBack) return SplitUiState.CannotSplit(CannotSplitReason.PAID_BACK)
         // A card bill payment is not spending, so it is never split (Home's card and the notification leave Split out;
         // an older notification or a rejected split tried again still lands here).
         if (basis.cardBill) return SplitUiState.CannotSplit(CannotSplitReason.CARD_BILL)
@@ -251,6 +254,7 @@ class SplitViewModel(
                 expense.status != ExpenseStatus.GAVE_BACK && expense.status != ExpenseStatus.MOVED,
             cardBill = !expense.category.countsAsSpending,
             lent = expense.status == ExpenseStatus.LENT,
+            paidBack = expense.status == ExpenseStatus.GAVE_BACK,
         )
     }
 

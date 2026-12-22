@@ -20,8 +20,10 @@ import com.expenses.app.groups.data.FamilyState
 import com.expenses.app.groups.data.GroupKind
 import com.expenses.app.groups.data.GroupsRepository
 import com.expenses.app.groups.data.SplitLabel
+import com.expenses.app.lend.BorrowedOpen
 import com.expenses.app.lend.LendLabel
 import com.expenses.app.lend.LendMath
+import com.expenses.app.lend.PayBackFaces
 import com.expenses.app.lend.LentSummary
 import com.expenses.app.notify.PaymentApps
 import com.expenses.app.notify.PaymentNotificationsFeature
@@ -105,6 +107,10 @@ import kotlinx.coroutines.sync.withLock
  * @param paymentNotifications what the note's second row says about payment notifications, read again at each of
  * its checks (Home shown again, [onResumed]: Android's access may have changed meanwhile): off, or on with how many
  * apps are read (part A, [PaymentNotificationsNote.of]).
+ * @param borrowedOpen 1.0.0 part E2 (S12): the borrowed loans open in a currency (`LendRepository.observeBorrowedOpen`):
+ * the payment card's friend button reads "Lent or paid back" for a payment that can be paying back, with the hint
+ * line when one lender is suggested (build/keep/v1.0.0/spec-E.md b6, b7, E 112). Nothing is ever marked by itself
+ * (questions.md BW3-6).
  *
  * Ignore on the payment card puts "Payment ignored" / "₹450 at Swiggy" with Undo in the card's place (v0.3.3 70; flow
  * lane 10). With more payments waiting the next one takes the card's place under the bar (71). The bar goes when its
@@ -149,6 +155,7 @@ class HomeViewModel(
     lentSummary: Flow<LentSummary> = flowOf(LentSummary.Empty),
     private val paymentNotificationsBuilt: Boolean = PaymentNotificationsFeature.BUILT,
     paymentNotifications: (checks: Flow<Unit>) -> Flow<PaymentNotificationsNote> = { flowOf(PaymentNotificationsNote.Off) },
+    borrowedOpen: (currency: String) -> Flow<BorrowedOpen> = { flowOf(BorrowedOpen()) },
 ) : ViewModel() {
     private val local = MutableStateFlow(LocalState())
 
@@ -206,8 +213,15 @@ class HomeViewModel(
             .take(LATEST_LIMIT) to labels
     }
 
-    private val lists = combine(waiting, latest, splitLabels, bills, notices) { detected, (latest, lend), labels, cards, paid ->
-        Lists(detected, latest, labels, cards, paid, lend)
+    /**
+     * 1.0.0 part E2 (S12): the waiting payments with the borrowed loans open in the open currency, for the payment card's
+     * "Lent or paid back" and its hint (spec-E.md b6, b7).
+     */
+    private val waitingWithBorrowed = combine(waiting, open.flatMapLatest { borrowedOpen(it.code) }, ::Pair)
+
+    private val lists = combine(waitingWithBorrowed, latest, splitLabels, bills, notices) {
+            (detected, borrowed), (latest, lend), labels, cards, paid ->
+        Lists(detected, latest, labels, cards, paid, lend, borrowed)
     }
 
     /**
@@ -454,12 +468,12 @@ class HomeViewModel(
                 // oldest, as in the tracking body.
                 detected = detected.firstOrNull()
                     ?.takeIf { appSettings.paymentNotificationsOn }
-                    ?.toDetectedPayment(now, detected.size - 1, split.lastSplitWith),
+                    ?.toDetectedPayment(now, detected.size - 1, split.lastSplitWith, lists.borrowed),
             )
             !family && detected.isEmpty() && latest.isEmpty() && lists.cardBills.isEmpty() -> HomeContent.StartFresh
             else -> HomeContent.Tracking(
                 // The waiting list is oldest first, as on Review payments; the oldest waits longest, so it is shown.
-                detected = detected.firstOrNull()?.toDetectedPayment(now, detected.size - 1, split.lastSplitWith),
+                detected = detected.firstOrNull()?.toDetectedPayment(now, detected.size - 1, split.lastSplitWith, lists.borrowed),
                 splitTotals = split.totals,
                 latest = latestItems,
             )
@@ -577,9 +591,13 @@ class HomeViewModel(
         now: Instant,
         othersWaiting: Int,
         lastSplitWith: String?,
+        borrowed: BorrowedOpen,
     ): DetectedPayment {
         // A card bill payment is never split: no Split button, and no "split with … last time" line either.
         val splittable = expense.category.countsAsSpending
+        // 1.0.0 part E2 (spec-E.md b6, b7, E 112): a payment that can be paying back money borrowed; its hint takes the
+        // place of "Last time you split …" when both apply.
+        val payBack = PayBackFaces.of(expense, borrowed, now.atZone(clock.zone).toLocalDate())
         return DetectedPayment(
             id = expense.id,
             merchant = expense.payee,
@@ -587,12 +605,13 @@ class HomeViewModel(
             amountMinor = expense.amountMinor,
             accountLast4 = account?.last4,
             seenAt = seenAt(expense, now),
-            lastSplitWith = lastSplitWith.takeIf { splittable },
+            lastSplitWith = lastSplitWith.takeIf { splittable && payBack?.hint == null },
             othersWaiting = othersWaiting,
             splittable = splittable,
             lendable = LendMath.canLend(expense),
             currency = expense.currency,
             app = PaymentApps.of(expense.notificationApp),
+            payBack = payBack,
         )
     }
 
@@ -627,6 +646,7 @@ class HomeViewModel(
         val cardBills: List<CardBillSummary> = emptyList(),
         val paidNotices: List<BillPaidNotice> = emptyList(),
         val lendLabels: Map<Long, LendLabel> = emptyMap(),
+        val borrowed: BorrowedOpen = BorrowedOpen(),
     )
 
     /**

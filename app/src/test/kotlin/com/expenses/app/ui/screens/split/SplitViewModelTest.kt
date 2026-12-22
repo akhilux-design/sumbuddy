@@ -17,6 +17,7 @@ import com.expenses.app.groups.RAHUL_USER
 import com.expenses.app.groups.data.MemberEntity
 import com.expenses.app.groups.data.SplitRule
 import com.expenses.app.lend.LendRepository
+import com.expenses.app.lend.LoanDirection
 import com.expenses.app.lend.PersonChoice
 import com.expenses.app.ui.components.SelfAvatarColor
 import com.expenses.app.ui.components.AvatarColor
@@ -99,6 +100,23 @@ class SplitViewModelTest {
         assertEquals(ExpenseStatus.LENT, env.expenses.get(payment)!!.status)
         // Not lent after all: it can be split again.
         loans.deleteLoan(loanId)
+        assertTrue(vm.form { it.people.size == 3 }.canSplit)
+    }
+
+    @Test fun aPaymentPayingBackIsNotSplitAndSaysWhy() = runTest {
+        // 1.0.0 part E2 (S12, build/keep/v1.0.0/spec-E.md E 125): opened from an older "Payment detected" notification
+        // after the payment was marked as paying back money borrowed.
+        env.seedGroup()
+        val payment = env.smsPayment(300_000, "Sneha Rao")
+        val loans = LendRepository(env.db.lendDao(), env.expenses, env.transactions, env.clock)
+        val loan = loans.addLoan(PersonChoice.Typed("Sneha Rao"), 300_000, java.time.LocalDate.of(2026, 11, 2), null, LoanDirection.BORROWED)!!
+        loans.repayFromDebit(payment, loan, null)
+        val vm = splitOf(SplitSource.Payment(payment))
+
+        assertEquals(SplitUiState.CannotSplit(CannotSplitReason.PAID_BACK), vm.state.first { it is SplitUiState.CannotSplit })
+        assertEquals(ExpenseStatus.GAVE_BACK, env.expenses.get(payment)!!.status)
+        // Not a repayment after all: it can be split again.
+        loans.unmarkDebit(payment)
         assertTrue(vm.form { it.people.size == 3 }.canSplit)
     }
 

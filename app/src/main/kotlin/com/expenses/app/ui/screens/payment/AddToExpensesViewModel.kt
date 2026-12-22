@@ -3,18 +3,28 @@ package com.expenses.app.ui.screens.payment
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.expenses.app.data.model.Expense
 import com.expenses.app.data.model.ExpenseScope
 import com.expenses.app.data.model.ExpenseStatus
 import com.expenses.app.data.model.payee
 import com.expenses.app.data.repository.ExpenseRepository
+import com.expenses.app.lend.BorrowedOpen
+import com.expenses.app.lend.PayBackFaces
 import com.expenses.app.notify.PaymentApps
 import com.expenses.app.ui.state.keepForm
 import java.time.Clock
+import java.time.LocalDate
 import java.time.YearMonth
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -32,12 +42,17 @@ import kotlinx.coroutines.sync.withLock
  * @param expenses where the payment is read and added.
  * @param clock for today's date and the time zone.
  * @param savedState where the typed fields are kept while Android stops the app in the background.
+ * @param borrowedOpen 1.0.0 part E2 (S12): the borrowed loans open in a currency (`LendRepository.observeBorrowedOpen`):
+ * a payment that can be paying back money borrowed offers "Lent or paid back" beside "Split it instead", with its hint
+ * under the header (build/keep/v1.0.0/spec-E.md b6, b7, E 114); one already marked says so (E 124).
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 class AddToExpensesViewModel(
     private val expenseId: Long,
     private val expenses: ExpenseRepository,
     private val clock: Clock,
     savedState: SavedStateHandle,
+    borrowedOpen: (currency: String) -> Flow<BorrowedOpen> = { flowOf(BorrowedOpen()) },
 ) : ViewModel() {
     /** What the person changed so far. Null fields still show the stored value. */
     private data class Edits(
@@ -70,8 +85,14 @@ class AddToExpensesViewModel(
     /** Keeps a category change and Add in the order they were tapped. */
     private val writes = Mutex()
 
+    private val row = expenses.observe(expenseId)
+
+    /** The borrowed loans open in the payment's own currency (spec-E.md b13). */
+    private val borrowed: Flow<BorrowedOpen> = row.map { it?.expense?.currency ?: Expense.INR }.distinctUntilChanged()
+        .flatMapLatest { borrowedOpen(it) }
+
     /** The screen's state. */
-    val state: StateFlow<AddToExpensesUiState> = combine(expenses.observe(expenseId), edits) { row, edits ->
+    val state: StateFlow<AddToExpensesUiState> = combine(row, edits, borrowed) { row, edits, borrowed ->
         val expense = row?.expense
         when {
             // While saving, the row turns ADDED a moment before the save finishes: that is this screen's own Add.
@@ -82,6 +103,7 @@ class AddToExpensesViewModel(
                 expenseId,
                 added = expense.status == ExpenseStatus.ADDED,
                 lent = expense.status == ExpenseStatus.LENT,
+                paidBack = expense.status == ExpenseStatus.GAVE_BACK,
             )
             else -> AddToExpensesUiState.Form(
                 amountMinor = expense.amountMinor,
@@ -98,6 +120,7 @@ class AddToExpensesViewModel(
                 saving = edits.saving,
                 currency = expense.currency,
                 app = PaymentApps.of(expense.notificationApp),
+                payBack = PayBackFaces.of(expense, borrowed, LocalDate.now(clock)),
             )
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), AddToExpensesUiState.Loading)
@@ -114,7 +137,7 @@ class AddToExpensesViewModel(
             is AddToExpensesEvent.AlwaysThisCategoryChanged -> edits.update { it.copy(alwaysThisCategory = event.on) }
             AddToExpensesEvent.Add -> add()
             AddToExpensesEvent.Split, AddToExpensesEvent.Lend, AddToExpensesEvent.MoreCategories, AddToExpensesEvent.SeeExpense,
-            AddToExpensesEvent.Back,
+            AddToExpensesEvent.Back, AddToExpensesEvent.PayBack,
             -> Unit
         }
     }

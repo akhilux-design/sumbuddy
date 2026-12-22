@@ -55,6 +55,10 @@ sealed interface ExpenseDetailUiState {
      * marked as borrowed ([com.expenses.app.lend.LendMath.whyNotBorrow] gives no reason).
      * @param borrowed 1.0.0 (E 109): the borrowed loan of money in marked as borrowed, or null.
      * @param confirmingNotBorrowed 1.0.0: true while "Not borrowed after all?" is asked (E 110).
+     * @param payBackable 1.0.0 part E2 (S12; spec-E.md b6): true when the friend button of an added or ignored payment
+     * reads "Lent or paid back" and opens the chooser: it can be paying back money borrowed. Only with [lendable].
+     * @param gaveBack 1.0.0 part E2 (E 121): what a payment marked as paying back money borrowed paid, or null.
+     * @param confirmingNotGaveBack 1.0.0 part E2: true while "Not a repayment?" is asked for such a payment (E 122).
      */
     @Immutable
     data class Shown(
@@ -75,6 +79,9 @@ sealed interface ExpenseDetailUiState {
         val borrowable: Boolean = false,
         val borrowed: BorrowedInfo? = null,
         val confirmingNotBorrowed: Boolean = false,
+        val payBackable: Boolean = false,
+        val gaveBack: GaveBackInfo? = null,
+        val confirmingNotGaveBack: Boolean = false,
     ) : ExpenseDetailUiState {
         /**
          * True when "Split this expense" shows: a counted rupee debit that is not part of a split and not a card bill
@@ -161,6 +168,50 @@ data class PaidBackInfo(
     val lentOn: LocalDate,
     val currency: String = Expense.INR,
 )
+
+/**
+ * What a payment marked as paying back money borrowed paid (1.0.0 part E2, build/keep/v1.0.0/spec-E.md E 121, E 122;
+ * step S12): "Paid Sneha back" / "₹3,000 of the ₹3,000 borrowed on 2 Nov" for one loan (the row opens it), "₹4,000 for 2
+ * loans" for several (the row opens the lender's page); "The other ₹1,000 is not counted." when the rest was left out,
+ * or a row of its own for the rest lent ("Lent to Sneha" / "₹1,000 · not repaid", which opens that loan).
+ *
+ * @param friend the lender's short name.
+ * @param personId the lender ([com.expenses.app.lend.LendPerson.id]).
+ * @param placedMinor what of the payment went to borrowed loans.
+ * @param loans how many borrowed loans it went to.
+ * @param loanId the first loan it went to: the one the row opens when [loans] is 1.
+ * @param loanMinor that loan's amount.
+ * @param borrowedOn the day that loan was borrowed.
+ * @param leftOutMinor what the payment paid over everything owed that is in no loan ("Not a loan", b8 3); 0 when none.
+ * @param extra the lent loan made from the rest, or null.
+ * @param before the payment's status before it was marked: what "Not a repayment" puts back (E 122).
+ * @param currency the payment's and the loans' currency.
+ */
+@Immutable
+data class GaveBackInfo(
+    val friend: String,
+    val personId: Long,
+    val placedMinor: Long,
+    val loans: Int,
+    val loanId: Long,
+    val loanMinor: Long,
+    val borrowedOn: LocalDate,
+    val leftOutMinor: Long = 0,
+    val extra: GaveBackExtra? = null,
+    val before: ExpenseStatus = ExpenseStatus.DETECTED,
+    val currency: String = Expense.INR,
+)
+
+/**
+ * The lent loan made from what a paying-back payment paid over (1.0.0, E 121): "Lent to Sneha" / "₹1,000 · not repaid".
+ *
+ * @param loanId the loan, which the row opens.
+ * @param amountMinor its amount.
+ * @param outMinor what is still to come back on it.
+ * @param status where it stands.
+ */
+@Immutable
+data class GaveBackExtra(val loanId: Long, val amountMinor: Long, val outMinor: Long, val status: LoanStatus)
 
 /**
  * "Change the others too?" (v0.3.3 76, 78; flow lane 05, suggestion 3): the category of this payment was just changed,
@@ -447,4 +498,22 @@ sealed interface ExpenseDetailEvent {
 
     /** 1.0.0: "Keep it" in the question, or the question was dismissed. */
     data object DismissNotBorrowed : ExpenseDetailEvent
+
+    /**
+     * 1.0.0 part E2 (S12): "Lent or paid back" on an added or ignored payment that can be paying back money borrowed:
+     * open Lent or paid back. Handled by the caller.
+     */
+    data object PayBack : ExpenseDetailEvent
+
+    /** 1.0.0 part E2 (E 121): "Not a repayment" on a payment marked as paying back: ask first (E 122). */
+    data object NotGaveBack : ExpenseDetailEvent
+
+    /**
+     * 1.0.0 part E2 (E 122): "Not a repayment" in the question: every part of the payment goes, with the lent loan made
+     * from its rest, and the payment is as it was before (spec-E.md b9).
+     */
+    data object ConfirmNotGaveBack : ExpenseDetailEvent
+
+    /** 1.0.0 part E2: "Keep it" in the question, or the question was dismissed. */
+    data object DismissNotGaveBack : ExpenseDetailEvent
 }

@@ -699,6 +699,18 @@ class LendRepository(
         snapshot.map { it.debitRepayment(debitId) }.distinctUntilChanged()
 
     /**
+     * 1.0.0 part E2 (S12; spec-E.md b6, b7): the borrowed loans open in [currency], their lenders' short names and the
+     * currencies the person added, for the friend button and the hint line of a payment ([PayBackFaces.of]).
+     */
+    fun observeBorrowedOpen(currency: String = Expense.INR): Flow<BorrowedOpen> = combine(
+        snapshot.map { data ->
+            val side = data.side(LoanDirection.BORROWED, currency)
+            side.openLoans() to side.personRows().associate { it.person.id to it.shortName }
+        }.distinctUntilChanged(),
+        openCurrency().map { it.added }.distinctUntilChanged(),
+    ) { (open, names), added -> BorrowedOpen(open, names, added) }.distinctUntilChanged()
+
+    /**
      * What lending says about payment rows, by expense id: a payment marked as lent ([LendLabel.Lent]) and money in
      * that paid loans back ([LendLabel.PaidBack]); 1.0.0, money in borrowed ([LendLabel.Borrowed]) and a payment paying
      * back money borrowed ([LendLabel.GaveBack]).
@@ -871,7 +883,15 @@ private data class LendSnapshot(
         val first = parts.firstOrNull()?.view?.loan ?: return null
         val person = peopleById[first.personId] ?: return null
         val extra = loans.firstOrNull { it.fromDebitId == debitId }?.let(::view)
-        return DebitRepayment(person, shortNameOf(person), parts, side(LoanDirection.BORROWED, first.currency).outOfPerson(person.id), extra)
+        val prior = mine.firstNotNullOfOrNull { it.priorStatus } ?: ExpenseStatus.DETECTED
+        return DebitRepayment(
+            person,
+            shortNameOf(person),
+            parts,
+            side(LoanDirection.BORROWED, first.currency).outOfPerson(person.id),
+            extra,
+            prior,
+        )
     }
 
     fun openLoans(): List<OpenLoan> = loans.mapNotNull { loan ->

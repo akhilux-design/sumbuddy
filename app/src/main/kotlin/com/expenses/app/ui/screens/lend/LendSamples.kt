@@ -10,6 +10,8 @@ import com.expenses.app.lend.BorrowRefusal
 import com.expenses.app.lend.CannotLend
 import com.expenses.app.lend.LoanStatus
 import com.expenses.app.lend.MatchReason
+import com.expenses.app.lend.PayBackFace
+import com.expenses.app.lend.PayBackHint
 import com.expenses.app.lend.PayBackRefusal
 import com.expenses.app.ui.components.AvatarColor
 import com.expenses.app.ui.format.PayeeWording
@@ -41,6 +43,8 @@ import com.expenses.app.ui.screens.payment.AddToExpensesUiState
 import com.expenses.app.ui.screens.payment.BorrowedInfo
 import com.expenses.app.ui.screens.payment.ExpenseDetailUiState
 import com.expenses.app.ui.screens.payment.ExpenseDetails
+import com.expenses.app.ui.screens.payment.GaveBackExtra
+import com.expenses.app.ui.screens.payment.GaveBackInfo
 import com.expenses.app.ui.screens.payment.LentInfo
 import com.expenses.app.ui.screens.payment.PaidBackInfo
 import com.expenses.app.ui.screens.payment.PaymentAccount
@@ -994,7 +998,7 @@ object LendSamples {
 
     // ---- 1.0.0 part E2 (W4 lane 2): a payment paying back money borrowed (spec-E.md E 115 to E 120, E 107). Sneha
     // (Orange) lent the person ₹3,000 on 2 Nov (Rent share), Rahul (Green) ₹1,000 today; ₹3,000 goes to Sneha Rao from
-    // HDFC Bank ••4521 today at 9:12. Not wired into Home, Review, Add to expenses or Expense detail until W5.
+    // HDFC Bank ••4521 today at 9:12. Its way in from Home, Review, Add to expenses and Expense detail: S12, at the end.
 
     private val nov2 = LocalDate.of(2026, 11, 2)
     private val nov10 = LocalDate.of(2026, 11, 10)
@@ -1175,4 +1179,212 @@ object LendSamples {
         rest = PaidBackRest.NotCounted(100_000),
         paymentMinor = 400_000,
     )
+
+    // ---- 1.0.0 part E2 wired in (S12): Lent or paid back's way in and the payment paying back on every list
+    // (spec-E.md E 112 to E 114, E 121 to E 127). The same ₹3,000 to Sneha Rao today at 9:12; Sneha lent ₹3,000 on 2 Nov.
+
+    /** The bank's SMS of the payment to Sneha, as E 121 prints it under ORIGINAL MESSAGE. */
+    private const val SNEHA_PAID_SMS = "Rs 3,000.00 debited from A/c XX4521 to VPA sneha.rao@okicici on 16-11-26. UPI Ref 632011462210"
+
+    /** b7's hint for one loan open with Sneha: "You borrowed ₹3,000 from Sneha on 2 Nov." */
+    private val snehaHint = PayBackHint.BorrowedOn(amountMinor = 300_000, friend = "Sneha", on = nov2, today = today)
+
+    /** E 112 "Home (a payment to someone you borrowed from)": the hint under the title, "Lent or paid back" under the three. */
+    val homePayBack: HomeUiState = homeWaiting.let { home ->
+        val content = home.content as HomeContent.Tracking
+        home.copy(
+            content = content.copy(
+                detected = content.detected?.copy(
+                    id = 50,
+                    merchant = "Sneha Rao",
+                    amountMinor = 300_000,
+                    payBack = PayBackFace(snehaHint),
+                ),
+            ),
+        )
+    }
+
+    /** E 112 variant: "₹450 at Swiggy", nobody matches: no hint line, the same button. Not drawn. */
+    val homePayBackNoMatch: HomeUiState = homeWaiting.let { home ->
+        val content = home.content as HomeContent.Tracking
+        home.copy(
+            content = content.copy(
+                detected = content.detected?.copy(
+                    id = 51,
+                    merchant = "Swiggy",
+                    payeeWording = PayeeWording.AT,
+                    amountMinor = 45_000,
+                    payBack = PayBackFace(),
+                ),
+            ),
+        )
+    }
+
+    /** E 112 variant: Sneha has two loans open: "₹4,000 still to give back to Sneha." Not drawn. */
+    val homePayBackTwoLoans: HomeUiState = homePayBack.let { home ->
+        val content = home.content as HomeContent.Tracking
+        home.copy(
+            content = content.copy(
+                detected = content.detected?.copy(payBack = PayBackFace(PayBackHint.StillToGiveBack(outMinor = 400_000, friend = "Sneha"))),
+            ),
+        )
+    }
+
+    /** E 113 "Review payments (something borrowed open)": the hint under the payee; the footer still Ignore, Lent, Add. */
+    val reviewPayBack: ReviewPaymentsUiState.Reviewing = reviewLendable.let { review ->
+        review.copy(
+            card = review.card.copy(
+                id = 50,
+                amountMinor = 300_000,
+                payee = "Sneha Rao",
+                account = hdfcBankAccount,
+                payBack = PayBackFace(snehaHint),
+            ),
+        )
+    }
+
+    /** E 114 "Add to expenses (something borrowed open)": the hint under the account line; "Lent or paid back". */
+    val addToExpensesPayBack: AddToExpensesUiState.Form = (addToExpenses as AddToExpensesUiState.Form).copy(
+        amountMinor = 300_000,
+        account = hdfcBankAccount,
+        payee = "Sneha Rao",
+        payBack = PayBackFace(snehaHint),
+    )
+
+    private val snehaPaid = ExpenseDetails(
+        source = ExpenseSource.SMS,
+        status = ExpenseStatus.GAVE_BACK,
+        direction = Direction.DEBIT,
+        merchant = "Sneha Rao",
+        amountMinor = 300_000,
+        currency = "INR",
+        category = Category.OTHER,
+        scope = ExpenseScope.ME,
+        note = null,
+        time = nineTwelve,
+        account = hdfcBankAccount,
+        paidWith = PaidWith.UPI,
+        originalMessage = SNEHA_PAID_SMS,
+        month = november,
+    )
+
+    private val snehaGaveBack = GaveBackInfo(
+        friend = "Sneha",
+        personId = 4,
+        placedMinor = 300_000,
+        loans = 1,
+        loanId = 21,
+        loanMinor = 300_000,
+        borrowedOn = nov2,
+    )
+
+    /** E 121 "Expense detail (paid back)": no Edit; "Paid Sneha back" / "₹3,000 of the ₹3,000 borrowed on 2 Nov"; "Not a repayment". */
+    val detailGaveBack: ExpenseDetailUiState.Shown = ExpenseDetailUiState.Shown(
+        details = snehaPaid,
+        edit = null,
+        confirmingDelete = false,
+        gaveBack = snehaGaveBack,
+    )
+
+    /** E 121 over two loans: ₹4,000 to Sneha's loans of 2 Nov and 10 Nov: "₹4,000 for 2 loans", which opens her page. Not drawn. */
+    val detailGaveBackTwoLoans: ExpenseDetailUiState.Shown = detailGaveBack.copy(
+        details = snehaPaid.copy(amountMinor = 400_000),
+        gaveBack = snehaGaveBack.copy(placedMinor = 400_000, loans = 2),
+    )
+
+    /** E 121 with the rest "Not a loan": "₹3,000 of the ₹3,000 borrowed on 2 Nov. The other ₹1,000 is not counted." Not drawn. */
+    val detailGaveBackRestNotCounted: ExpenseDetailUiState.Shown = detailGaveBack.copy(
+        details = snehaPaid.copy(amountMinor = 400_000),
+        gaveBack = snehaGaveBack.copy(leftOutMinor = 100_000),
+    )
+
+    /** E 121 with the rest lent: one more row, "Lent to Sneha" / "₹1,000 · not repaid". Not drawn. */
+    val detailGaveBackRestLent: ExpenseDetailUiState.Shown = detailGaveBack.copy(
+        details = snehaPaid.copy(amountMinor = 400_000),
+        gaveBack = snehaGaveBack.copy(
+            extra = GaveBackExtra(loanId = 24, amountMinor = 100_000, outMinor = 100_000, status = LoanStatus.NOT_REPAID),
+        ),
+    )
+
+    /** E 122 "Expense detail (not a repayment, asked)": it waited before, so it waits on Home again. */
+    val detailNotGaveBackAsked: ExpenseDetailUiState.Shown = detailGaveBack.copy(confirmingNotGaveBack = true)
+
+    /** E 122, added before: "… The payment counts in November again." Not drawn. */
+    val detailNotGaveBackAskedAdded: ExpenseDetailUiState.Shown = detailNotGaveBackAsked.copy(
+        gaveBack = snehaGaveBack.copy(before = ExpenseStatus.ADDED),
+    )
+
+    /** E 122, ignored before: "… The payment goes back to Ignored." Not drawn. */
+    val detailNotGaveBackAskedIgnored: ExpenseDetailUiState.Shown = detailNotGaveBackAsked.copy(
+        gaveBack = snehaGaveBack.copy(before = ExpenseStatus.IGNORED),
+    )
+
+    /** E 122 with the rest lent: "The ₹1,000 lent to Sneha from it is removed too." Not drawn. */
+    val detailNotGaveBackAskedRestLent: ExpenseDetailUiState.Shown = detailGaveBackRestLent.copy(confirmingNotGaveBack = true)
+
+    /** plan-1.0.md 2.4: an added payment that can be paying back: "Lent or paid back" beside "Delete expense". Not drawn. */
+    val detailAddedPayBack: ExpenseDetailUiState.Shown = (detailAdded as ExpenseDetailUiState.Shown).copy(
+        details = snehaPaid.copy(status = ExpenseStatus.ADDED),
+        payBackable = true,
+    )
+
+    /** E 123 "Review payments (all sorted, one paid back)": Added 10, Ignored 2, Lent 1, Paid back 1. */
+    val reviewSortedPaidBack: ReviewPaymentsUiState.Sorted =
+        ReviewPaymentsSamples.sorted.copy(addedCount = 10, lentCount = 1, paidBackCount = 1)
+
+    /** E 124 "Add to expenses (already sorted, paid back)". */
+    val addToExpensesPaidBack: AddToExpensesUiState = AddToExpensesUiState.AlreadySorted(expenseId = 50, added = false, paidBack = true)
+
+    /** E 125 "Split it (paid back)": "This payment gives back money you borrowed, so it is not split." */
+    val splitPaidBack: SplitUiState = SplitUiState.CannotSplit(CannotSplitReason.PAID_BACK)
+
+    /** The payment to Sneha marked as paying back, as Activity, Home and Month view list it (E 126). */
+    val gaveBackRow: ActivityItem = ActivityItem(
+        id = ActivityItemId.Expense(50),
+        title = "Sneha Rao",
+        icon = AppIcon.Cash,
+        amountPaise = 300_000,
+        detail = ActivityItemDetail.GaveBack(friend = "Sneha", paidWith = PaidWithLabel.Method(PaidWith.UPI)),
+    )
+
+    /** Rahul's ₹1,000 of today marked as borrowed (E 126). */
+    private val rahulBorrowedRow: ActivityItem = borrowedRow.copy(
+        id = ActivityItemId.Expense(43),
+        title = "Rahul Menon",
+        amountPaise = 100_000,
+        detail = ActivityItemDetail.Borrowed(friend = "Rahul", paidWith = PaidWithLabel.Method(PaidWith.UPI)),
+    )
+
+    /** E 126 "Activity (borrowed and paid-back rows)": under TODAY first, then A 16's rows; the tiles unchanged. */
+    val activityGaveBack: ActivityUiState = ActivitySamples.default.let { activity ->
+        val days = (activity.content as ActivityContent.Days).days
+        activity.copy(
+            content = ActivityContent.Days(
+                selectedFilter = ActivityFilter.All,
+                days = listOf(days.first().copy(items = listOf(gaveBackRow, rahulBorrowedRow, lentRow, paidBackRow) + days.first().items)) +
+                    days.drop(1),
+            ),
+        )
+    }
+
+    /** E 126 search (variant): "sneha" finds the payment that paid her back; it adds nothing to the total. Not drawn. */
+    val activitySearchGaveBack: ActivityUiState = ActivitySamples.default.copy(
+        content = ActivityContent.Days(
+            selectedFilter = ActivityFilter.All,
+            days = listOf(ActivityDay(ActivityDate.Today, listOf(gaveBackRow))),
+        ),
+        search = ActivitySearch(query = "sneha", found = ActivityFound(count = 1, countedPaise = 0)),
+    )
+
+    /** E 127 "Month view (paid back, not counted)": Card bill, Lent, then "Paid back · 2 payments · ₹4,500". */
+    val monthPaidBack: MonthUiState = monthLent.copy(paidBack = MonthLent(count = 2, totalMinor = 450_000))
+
+    /** E 127, Lent and Paid back, no card bill. Not drawn. */
+    val monthPaidBackAndLent: MonthUiState = monthPaidBack.copy(notCounted = emptyList())
+
+    /** E 127, Card bill and Paid back, nothing lent. Not drawn. */
+    val monthPaidBackAndCardBill: MonthUiState = monthPaidBack.copy(lent = null)
+
+    /** E 127, only Paid back. Not drawn. */
+    val monthPaidBackOnly: MonthUiState = monthPaidBack.copy(notCounted = emptyList(), lent = null)
 }

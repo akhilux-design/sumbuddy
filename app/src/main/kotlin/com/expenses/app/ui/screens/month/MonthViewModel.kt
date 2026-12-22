@@ -46,7 +46,8 @@ import kotlinx.coroutines.flow.stateIn
  * marked as lent are listed in its days ("Lent to Priya · UPI") and summed on the "Lent" line under "Not counted in
  * spending" (design/spec/screens/02-everyday 275); they never count. 1.0.0 (plan-1.0.md 1.4): payments paying back
  * money borrowed or moved to another currency are listed in the days too and never count; their own lines come with
- * their screens, so the "Lent" line still sums lent payments only.
+ * their screens, so the "Lent" line still sums lent payments only; 1.0.0 part E2 (S12, E 127): payments paying back money
+ * borrowed have their own "Paid back" line, summed whole, after it.
  * @param openCurrency 1.0.0: the open currency (`SettingsRepository.openCurrency`; rupees until part G): the month's
  * lists and totals are in it.
  */
@@ -96,11 +97,14 @@ class MonthViewModel(
         val days = combine(expenses.observeMonth(month, currency), setAside, splitLabels, lendLabels) { added, asideRows, labels, lend ->
             val lentRows = asideRows.filter { it.expense.status == ExpenseStatus.LENT }
             val lentLine = if (lentRows.isEmpty()) null else MonthLent(lentRows.size, lentRows.sumOf { it.expense.amountMinor })
+            val paidBackRows = asideRows.filter { it.expense.status == ExpenseStatus.GAVE_BACK }
+            val paidBackLine = paidBackRows.takeIf { it.isNotEmpty() }
+                ?.let { rows -> MonthLent(rows.size, rows.sumOf { it.expense.amountMinor }) }
             groupByDay(
                 items = (added + asideRows).map { it.toActivityItem(labels, lend) to it.expense.occurredAt },
                 zone = clock.zone,
                 today = LocalDate.now(clock),
-            ) to lentLine
+            ) to (lentLine to paidBackLine)
         }
         return combine(
             expenses.observeMonthTotal(month, currency),
@@ -108,7 +112,8 @@ class MonthViewModel(
             expenses.observeNotCountedTotals(month, currency),
             days,
             firstMonth.filterNotNull(),
-        ) { spent, categories, notCounted, (byDay, lentLine), first ->
+        ) { spent, categories, notCounted, (byDay, lines), first ->
+            val (lentLine, paidBackLine) = lines
             val now = YearMonth.now(clock)
             MonthUiState(
                 month = month,
@@ -116,6 +121,7 @@ class MonthViewModel(
                 categories = categories.map { it.toMonthCategory(spent) },
                 notCounted = notCounted.map { MonthCategory(it.category, it.count, it.totalMinor, percent = 0) },
                 lent = lentLine,
+                paidBack = paidBackLine,
                 days = byDay,
                 canGoPrevious = month > first,
                 canGoNext = month < now,

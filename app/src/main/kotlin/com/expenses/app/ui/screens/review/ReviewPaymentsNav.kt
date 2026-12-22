@@ -16,6 +16,7 @@ import com.expenses.app.ui.nav.CHOSEN_CATEGORY_KEY
 import com.expenses.app.ui.nav.ChooseCategory
 import com.expenses.app.ui.nav.Home
 import com.expenses.app.ui.nav.LendPayment
+import com.expenses.app.ui.nav.PayBack
 import com.expenses.app.ui.nav.ReviewPayments
 import com.expenses.app.ui.nav.SplitPayment
 import com.expenses.app.ui.nav.isCurrent
@@ -91,6 +92,11 @@ private fun ReviewPaymentsRoute(navController: NavController, entry: NavBackStac
                 is ReviewPaymentsEvent.Lend -> once {
                     viewModel.onEvent(event)
                     navController.navigate(LendPayment(event.paymentId)) { launchSingleTop = true }
+                }
+                // 1.0.0 part E2 (S12, E 113): Lent or paid back rises as a modal; Done comes back to the stack.
+                is ReviewPaymentsEvent.PayBack -> once {
+                    viewModel.onEvent(event)
+                    navController.navigate(PayBack(event.paymentId)) { launchSingleTop = true }
                 }
                 else -> viewModel.onEvent(event)
             }

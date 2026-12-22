@@ -38,6 +38,12 @@ enum class CannotSplitReason {
 
     /** A payment marked as lent to a friend (design/spec/screens/02-everyday 262): it is not split. */
     LENT,
+
+    /**
+     * 1.0.0 part E2 (S12, build/keep/v1.0.0/spec-E.md E 125): a payment marked as paying back money borrowed: it is not
+     * split.
+     */
+    PAID_BACK,
 }
 
 /** What Split it shows. */
