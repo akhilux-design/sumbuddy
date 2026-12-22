@@ -162,9 +162,12 @@ const val NEW_CATEGORY_KEY: String = "new_category"
  * Expense added (design 02-everyday/07-expense-added).
  *
  * @param expenseId id of the expense just added.
+ * @param photoNotKept 1.0.0 part F4 (S15, spec-F.md b9): Keep this photo was on but the photo could not be kept, so the
+ * expense was added without it; the page says so in a Caption.
+ * @param phoneFull with [photoNotKept]: the reason was a full phone ("The photo could not be kept: this phone is full.").
  */
 @Serializable
-data class ExpenseAdded(val expenseId: Long)
+data class ExpenseAdded(val expenseId: Long, val photoNotKept: Boolean = false, val phoneFull: Boolean = false)
 
 /**
  * Expense detail (design 02-everyday/08-expense-detail).
@@ -753,8 +756,7 @@ data object AddCurrency
 
 /**
  * The photo kept with an expense (F 177): the whole photo with zoom, and "Remove photo", which asks first (F 178). A push
- * screen. Nothing opens it yet: S15 (W7) opens it from Expense detail's Photo section (F 176). Owned by the payment
- * screens.
+ * screen, opened from Expense detail's Photo section (F 176; S15). Owned by the payment screens.
  *
  * @param expenseId the expense whose photo is shown.
  */

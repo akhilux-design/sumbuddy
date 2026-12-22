@@ -13,6 +13,7 @@ import com.expenses.app.lend.LoanStatus
 import com.expenses.app.notify.PaymentApp
 import com.expenses.parser.Direction
 import com.expenses.splits.SplitMethod
+import java.io.File
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.YearMonth
@@ -59,6 +60,9 @@ sealed interface ExpenseDetailUiState {
      * reads "Lent or paid back" and opens the chooser: it can be paying back money borrowed. Only with [lendable].
      * @param gaveBack 1.0.0 part E2 (E 121): what a payment marked as paying back money borrowed paid, or null.
      * @param confirmingNotGaveBack 1.0.0 part E2: true while "Not a repayment?" is asked for such a payment (E 122).
+     * @param photo 1.0.0 part F4 (S15, spec-F.md b10, F 176): the photo kept with this expense, while its file is on the
+     * phone; null for none (a file gone hides the Photo section; the daily sweep forgets its name). Shown on every page
+     * of the row, and named by the Delete question.
      */
     @Immutable
     data class Shown(
@@ -82,6 +86,7 @@ sealed interface ExpenseDetailUiState {
         val payBackable: Boolean = false,
         val gaveBack: GaveBackInfo? = null,
         val confirmingNotGaveBack: Boolean = false,
+        val photo: File? = null,
     ) : ExpenseDetailUiState {
         /**
          * True when "Split this expense" shows: a counted rupee debit that is not part of a split and not a card bill
@@ -516,4 +521,7 @@ sealed interface ExpenseDetailEvent {
 
     /** 1.0.0 part E2: "Keep it" in the question, or the question was dismissed. */
     data object DismissNotGaveBack : ExpenseDetailEvent
+
+    /** 1.0.0 part F4 (F 176): the photo card: open the photo (F 177). Handled by the caller. */
+    data object OpenPhoto : ExpenseDetailEvent
 }

@@ -83,8 +83,10 @@ import kotlinx.coroutines.withContext
  * @param news what screen readers are told once after a read, until the screen told it ([AddExpenseEvent.NewsTold]).
  * @param focusAmount true once a read asks for the amount to be focused with the keyboard up (no amount was filled,
  * F 167, F 170, F 173), until the screen did it ([AddExpenseEvent.AmountFocused]).
- * @param photoNotKept true once the expense was added without its photo because the phone is full (b9): Expense added
- * says so (S15, spec-F.md F4).
+ * @param photoNotKept true once the expense was added without its photo although Keep this photo was on (b9): the phone
+ * is full, or the photo could not be kept for another reason (gone, cannot be decoded, its folder cannot be made).
+ * Expense added says so (S15, spec-F.md F4; questions.md CL-4).
+ * @param photoPhoneFull with [photoNotKept]: the reason was a full phone, which Expense added names.
  */
 @Immutable
 data class AddExpenseUiState(
@@ -117,6 +119,7 @@ data class AddExpenseUiState(
     val news: PhotoNews? = null,
     val focusAmount: Boolean = false,
     val photoNotKept: Boolean = false,
+    val photoPhoneFull: Boolean = false,
 ) {
     /** The category chosen, as one value. */
     val choice: CategoryChoice get() = CategoryChoice(category, customCategoryId)
@@ -511,7 +514,11 @@ class AddExpenseViewModel(
                 if (tools != null && photoFile != null) tools.cleanup.launch { tools.files.deleteKept(photoFile) }
                 throw e
             }
-            form.update { it.copy(saving = false, addedId = id, photoNotKept = kept == KeepResult.NoSpace) }
+            // Kept on but not kept, for any reason: Expense added says so, naming a full phone (b9; CL-4).
+            val notKept = kept != null && kept !is KeepResult.Kept
+            form.update {
+                it.copy(saving = false, addedId = id, photoNotKept = notKept, photoPhoneFull = kept == KeepResult.NoSpace)
+            }
         }
     }
 

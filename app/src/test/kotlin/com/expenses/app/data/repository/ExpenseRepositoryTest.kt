@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -26,7 +27,14 @@ import org.robolectric.RobolectricTestRunner
 
 @RunWith(RobolectricTestRunner::class)
 class ExpenseRepositoryTest {
-    private val test = TestDatabase()
+    /** Each kept photo deleted (1.0.0 part F4): its name, whether an expense still named it, and whether in a transaction. */
+    private val deletedPhotos = mutableListOf<DeletedPhoto>()
+
+    private val test: TestDatabase = TestDatabase(
+        deleteKeptPhoto = { name ->
+            deletedPhotos += DeletedPhoto(name, name in test.db.expenseDao().photoFiles(), test.db.inTransaction())
+        },
+    )
     private val repo = test.expenses
     private val november = YearMonth.of(2026, 11)
 
@@ -372,5 +380,67 @@ class ExpenseRepositoryTest {
         assertEquals(ExpenseStatus.DETECTED, repo.markMoved(id, "USD"))
         assertNull(repo.markGaveBack(id))
         assertNull(repo.markLent(id))
+    }
+
+    // ---- 1.0.0 part F4: kept photos (build/keep/v1.0.0/spec-F.md b10; S15) ----
+
+    /** What [deletedPhotos] notes of one delete. */
+    private data class DeletedPhoto(val name: String, val stillNamed: Boolean, val inTransaction: Boolean)
+
+    /** The made-up kept photos' names. */
+    private val bill = "0b6f9d3e-1a2b-4c5d-8e9f-0123456789ab.jpg"
+    private val tag = "7c1e2d3f-4a5b-4c6d-9e8f-abcdef012345.jpg"
+
+    /** A file deleted once its row no longer names it, outside any transaction. */
+    private fun deletedAfter(name: String) = DeletedPhoto(name, stillNamed = false, inTransaction = false)
+
+    @Test fun deletingAnExpenseDeletesItsPhoto() = runTest {
+        val id = repo.addManual(61_240, "Apollo Pharmacy", Category.MEDICAL, nov(15), photoFile = bill)
+        repo.delete(id)
+        assertNull(repo.get(id))
+        // After the row's delete is stored: no row is ever left naming a file that is gone.
+        assertEquals(listOf(deletedAfter(bill)), deletedPhotos)
+    }
+
+    @Test fun deletingAnExpenseWithoutAPhotoDeletesNoFile() = runTest {
+        repo.delete(repo.addManual(45_000, "Lunch", Category.FOOD, nov(10)))
+        repo.delete(404)
+        assertTrue(deletedPhotos.isEmpty())
+    }
+
+    @Test fun removingAPhotoKeepsTheExpense() = runTest {
+        val id = repo.addManual(61_240, "Apollo Pharmacy", Category.MEDICAL, nov(15), note = "for Amma", photoFile = bill)
+        val before = repo.get(id)!!
+        assertTrue(repo.removePhoto(id))
+        assertEquals(before.copy(photoFile = null), repo.get(id))
+        assertEquals(listOf(deletedAfter(bill)), deletedPhotos)
+        // Nothing left to remove: nothing changes.
+        assertFalse(repo.removePhoto(id))
+        assertFalse(repo.removePhoto(404))
+        assertEquals(1, deletedPhotos.size)
+    }
+
+    @Test fun deleteExpenseOnExpenseDetailDeletesItsPhotoAndKeepsTheRowIgnored() = runTest {
+        // Expense detail's Delete ignores a payment (the row stays, so an SMS is not offered again): its photo goes.
+        val id = repo.addManual(61_240, "Apollo Pharmacy", Category.MEDICAL, nov(15), photoFile = bill)
+        repo.ignore(id)
+        val row = repo.get(id)!!
+        assertEquals(ExpenseStatus.IGNORED, row.status)
+        assertNull(row.photoFile)
+        assertEquals(listOf(deletedAfter(bill)), deletedPhotos)
+    }
+
+    @Test fun theSweepReadsEveryKeptPhotoAndForgetsOnlyTheOnesGone() = runTest {
+        val apollo = repo.addManual(61_240, "Apollo Pharmacy", Category.MEDICAL, nov(15), photoFile = bill)
+        val zudio = repo.addManual(129_900, "Zudio", Category.SHOPPING, nov(14), photoFile = tag)
+        repo.addManual(45_000, "Lunch", Category.FOOD, nov(10))
+        assertEquals(setOf(bill, tag), repo.keptPhotoNames())
+
+        repo.forgetPhotos(setOf(tag))
+        assertEquals(bill, repo.get(apollo)!!.photoFile)
+        assertNull(repo.get(zudio)!!.photoFile)
+        assertEquals(setOf(bill), repo.keptPhotoNames())
+        // Forgetting is not deleting: the sweep has already deleted what it had to.
+        assertTrue(deletedPhotos.isEmpty())
     }
 }

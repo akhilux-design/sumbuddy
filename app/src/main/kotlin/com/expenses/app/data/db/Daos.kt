@@ -142,8 +142,11 @@ interface ExpenseDao {
     @Query("UPDATE expenses SET status = :status WHERE id = :id")
     suspend fun setStatus(id: Long, status: ExpenseStatus)
 
-    /** Marks one expense IGNORED and drops the SMS text it was read from: a payment that is not an expense keeps none. */
-    @Query("UPDATE expenses SET status = 'IGNORED', originalMessage = NULL WHERE id = :id")
+    /**
+     * Marks one expense IGNORED and drops the SMS text it was read from: a payment that is not an expense keeps none.
+     * 1.0.0 (S15, spec-F.md b10): nor a kept photo, whose file the repository deletes once this is stored.
+     */
+    @Query("UPDATE expenses SET status = 'IGNORED', originalMessage = NULL, photoFile = NULL WHERE id = :id")
     suspend fun ignore(id: Long)
 
     /**
@@ -471,6 +474,20 @@ interface ExpenseDao {
     /** Unlinks every personal payment from its group expense. */
     @Query("UPDATE expenses SET groupExpenseId = NULL WHERE groupExpenseId IS NOT NULL")
     suspend fun unlinkAllGroupExpenses()
+
+    // ---- 1.0.0 part F4, kept photos (S15, build/keep/v1.0.0/spec-F.md b10) ----
+
+    /** Takes the kept photo off expense [id] (its file is the repository's to delete); how many rows changed. */
+    @Query("UPDATE expenses SET photoFile = NULL WHERE id = :id AND photoFile IS NOT NULL")
+    suspend fun clearPhoto(id: Long): Int
+
+    /** The file name of every kept photo an expense names, for the daily sweep. */
+    @Query("SELECT DISTINCT photoFile FROM expenses WHERE photoFile IS NOT NULL")
+    suspend fun photoFiles(): List<String>
+
+    /** Forgets kept photos [names] wherever an expense names one: their files are gone. */
+    @Query("UPDATE expenses SET photoFile = NULL WHERE photoFile IN (:names)")
+    suspend fun forgetPhotos(names: List<String>)
 }
 
 /** Database access for [CardBill]. Use [com.expenses.app.data.repository.CardBillRepository] instead. */

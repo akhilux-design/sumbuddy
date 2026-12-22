@@ -64,6 +64,9 @@ sealed interface ExpenseAddedUiState {
      * @param currency 1.0.0: the saved row's currency (spec-G.md R6): the amount and the month's total are in it.
      * @param app 1.0.0 part A: the listed app whose notification it was read from, named in the row when no account is
      * known ("Food · Google Pay"), as on Home.
+     * @param photoNotKept 1.0.0 part F4 (S15, spec-F.md b9): Keep this photo was on but the photo could not be kept; a
+     * Caption under the row says so.
+     * @param phoneFull with [photoNotKept]: because the phone is full, which the Caption names.
      */
     @Immutable
     data class Shown(
@@ -80,6 +83,8 @@ sealed interface ExpenseAddedUiState {
         val custom: CustomCategory? = null,
         val currency: String = Expense.INR,
         val app: PaymentApp? = null,
+        val photoNotKept: Boolean = false,
+        val phoneFull: Boolean = false,
     ) : ExpenseAddedUiState
 }
 
@@ -101,12 +106,16 @@ sealed interface ExpenseAddedEvent {
  * @param expenseId the expense just added.
  * @param expenses where the expense and the month total are read.
  * @param clock for the time zone of the month.
+ * @param photoNotKept 1.0.0 part F4: Add expense could not keep the photo it was asked to keep (the route's flag).
+ * @param phoneFull with [photoNotKept]: because the phone is full.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class ExpenseAddedViewModel(
     private val expenseId: Long,
     private val expenses: ExpenseRepository,
     private val clock: Clock,
+    private val photoNotKept: Boolean = false,
+    private val phoneFull: Boolean = false,
 ) : ViewModel() {
     private val undone = MutableStateFlow<ExpenseAddedUiState.Undone?>(null)
 
@@ -138,6 +147,8 @@ class ExpenseAddedViewModel(
                     custom = row.customCategory,
                     currency = expense.currency,
                     app = PaymentApps.of(expense.notificationApp),
+                    photoNotKept = photoNotKept,
+                    phoneFull = photoNotKept && phoneFull,
                 )
             }
         }

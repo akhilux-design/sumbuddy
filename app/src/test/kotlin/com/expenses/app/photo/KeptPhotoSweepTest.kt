@@ -1,0 +1,136 @@
+package com.expenses.app.photo
+
+import com.expenses.app.data.category.Category
+import com.expenses.app.data.repository.TestDatabase
+import java.io.File
+import java.nio.file.Files
+import java.time.Clock
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.test.runTest
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+/**
+ * The sweep of photo files at app start (1.0.0 part F4, build/keep/v1.0.0/spec-F.md b9, b10; S15): the photo cache at
+ * every start, the kept photos once a day, expenses forgetting a kept photo whose file is gone, and the day stored only
+ * once a sweep finished. On the real files ([DevicePhotoFiles] in a temporary folder) and an in-memory database; the
+ * "photos" are a few made-up bytes. Now is Monday 16 Nov 2026, 15:30 in India.
+ */
+@RunWith(RobolectricTestRunner::class)
+class KeptPhotoSweepTest {
+    private val zone = ZoneId.of("Asia/Kolkata")
+    private val now = Instant.parse("2026-11-16T10:00:00Z")
+    private val clock = Clock.fixed(now, zone)
+    private val today = LocalDate.of(2026, 11, 16)
+    private val root: File = Files.createTempDirectory("kept-photo-sweep").toFile()
+    private val files = DevicePhotoFiles(
+        cacheRoot = File(root, "cache"),
+        filesRoot = File(root, "files"),
+        io = Dispatchers.Unconfined,
+        clock = clock,
+        open = { null },
+        uriOf = { "content://test.photos/photos/${it.name}" },
+    )
+    private val test = TestDatabase(clock)
+    private var day: LocalDate? = null
+    private val sweep = KeptPhotoSweep(
+        files = files,
+        namedPhotos = { test.expenses.keptPhotoNames() },
+        forgetPhotos = { test.expenses.forgetPhotos(it) },
+        lastDay = { day },
+        rememberDay = { day = it },
+        clock = clock,
+    )
+
+    private val keptDir = File(root, "files/" + DevicePhotoFiles.KEPT_FOLDER)
+    private val dayAgo = now.toEpochMilli() - 24 * 60 * 60 * 1000L
+
+    // Made-up names of kept photos.
+    private val bill = "0b6f9d3e-1a2b-4c5d-8e9f-0123456789ab.jpg"
+    private val orphan = "7c1e2d3f-4a5b-4c6d-9e8f-abcdef012345.jpg"
+    private val lost = "5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a.jpg"
+
+    @After fun clean() {
+        test.close()
+        root.deleteRecursively()
+    }
+
+    /** A kept photo [name] written a day ago. */
+    private fun keptFile(name: String): File =
+        File(keptDir.apply { mkdirs() }, name).apply { writeBytes(byteArrayOf(1, 2, 3)) }.also { it.setLastModified(dayAgo) }
+
+    private suspend fun apollo(photo: String?): Long =
+        test.expenses.addManual(61_240, "Apollo Pharmacy", Category.MEDICAL, now.minusSeconds(86_400), photoFile = photo)
+
+    @Test fun theFirstSweepDeletesOrphansAndForgetsPhotosThatAreGone() = runTest {
+        keptFile(bill)
+        keptFile(orphan)
+        val kept = apollo(bill)
+        val missing = apollo(lost)
+
+        assertTrue(sweep.run())
+
+        // The orphan no expense names is deleted; the named one stays.
+        assertEquals(setOf(bill), keptDir.list()!!.toSet())
+        // An expense naming a file that is gone forgets it, so Expense detail never offers it.
+        assertNull(test.expenses.get(missing)!!.photoFile)
+        assertEquals(bill, test.expenses.get(kept)!!.photoFile)
+        assertEquals(today, day)
+    }
+
+    @Test fun keptPhotosAreSweptAtMostOnceADay() = runTest {
+        day = today
+        keptFile(orphan)
+        val missing = apollo(lost)
+
+        assertFalse(sweep.run())
+
+        assertTrue(File(keptDir, orphan).exists())
+        assertEquals(lost, test.expenses.get(missing)!!.photoFile)
+
+        // The next day it runs.
+        day = today.minusDays(1)
+        assertTrue(sweep.run())
+        assertFalse(File(keptDir, orphan).exists())
+        assertNull(test.expenses.get(missing)!!.photoFile)
+    }
+
+    @Test fun theCacheIsSweptAtEveryStart() = runTest {
+        day = today
+        val old = files.newCameraFile()!!
+        files.cacheFile(old.name)!!.setLastModified(now.toEpochMilli() - DevicePhotoFiles.CACHE_MAX_AGE_MILLIS - 1_000)
+
+        sweep.run()
+
+        assertFalse(files.cacheFile(old.name)!!.exists())
+    }
+
+    @Test fun aSweepThatStopsHalfWayRunsAgainAtTheNextStart() = runTest {
+        val failing = KeptPhotoSweep(
+            files = files,
+            namedPhotos = { throw IllegalStateException("database closed") },
+            forgetPhotos = {},
+            lastDay = { day },
+            rememberDay = { day = it },
+            clock = clock,
+        )
+        runCatching { failing.run() }
+        assertNull(day)
+    }
+
+    @Test fun aPhotoKeptInTheLastHourIsNotAnOrphanYet() = runTest {
+        // Its expense may be being added while the sweep runs (BS3-13).
+        keptFile(orphan).setLastModified(now.toEpochMilli() - 10 * 60 * 1000L)
+        assertTrue(sweep.run())
+        assertTrue(File(keptDir, orphan).exists())
+    }
+}

@@ -61,6 +61,7 @@ import com.expenses.app.lend.LendRepository
 import com.expenses.app.notify.PaymentApps
 import com.expenses.app.notify.PaymentNotificationReader
 import com.expenses.app.photo.DevicePhotoFiles
+import com.expenses.app.photo.KeptPhotoSweep
 import com.expenses.app.photo.MlKitPhotoReader
 import com.expenses.app.photo.PhotoFileProvider
 import com.expenses.app.photo.PhotoFiles
@@ -86,6 +87,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
@@ -139,6 +141,8 @@ class AppContainer(context: Context) {
         ExpenseRepository(
             database.expenseDao(), database.categoryRuleDao(), transactions, clock, personalChanges = { familyLinker },
             afterDeleting = { database.lendDao().clearMissingPayments() },
+            // 1.0.0 part F4 (S15): a kept photo goes with its expense, after the row (spec-F.md b10).
+            deleteKeptPhoto = { photoFiles.deleteKept(it) },
         )
     }
 
@@ -562,6 +566,23 @@ class AppContainer(context: Context) {
         CurrencyRepository(
             settings, database.currencyDao(), expenses, loans, transactions,
             deleteKeptPhoto = { photoFiles.deleteKept(it) },
+        )
+    }
+
+    // ---- 1.0.0 part F4, kept photos (S15, build/keep/v1.0.0/spec-F.md b9, b10) ----
+
+    /**
+     * The sweep at app start: old photo cache files every time, and once a day the kept photos no expense names, and the
+     * names of kept photos whose files are gone.
+     */
+    val keptPhotoSweep: KeptPhotoSweep by lazy {
+        KeptPhotoSweep(
+            files = photoFiles,
+            namedPhotos = { expenses.keptPhotoNames() },
+            forgetPhotos = { expenses.forgetPhotos(it) },
+            lastDay = { settings.settings.first().photoSweepDay },
+            rememberDay = { settings.setPhotoSweepDay(it) },
+            clock = clock,
         )
     }
 

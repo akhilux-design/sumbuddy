@@ -219,4 +219,8 @@
     <string name="payment_add_always_subtitle_family">%1$s is always %2$s · Family</string>
     <!-- Expense detail (delete, Family) (06-family/26): the row is shared in the family month. %1$s is the month. -->
     <string name="payment_detail_delete_family_body">It will not count in %1$s or in the family month any more. The bank message stays on your phone.</string>
+
+    <!-- 1.0.0 (S15): the Delete question of a typed payment shared in the family month, which has no bank message (not
+         drawn; 06-family/26 draws one read from SMS). -->
+    <string name="payment_detail_delete_family_body_typed">It will not count in %1$s or in the family month any more.</string>
 </resources>

@@ -18,8 +18,12 @@ val TestZone: ZoneId = ZoneId.of("Asia/Kolkata")
 /** A clock fixed at 16 Nov 2026, 12:00 in India. */
 val TestClock: Clock = Clock.fixed(Instant.parse("2026-11-16T06:30:00Z"), TestZone)
 
-/** An in-memory database with every repository on top of it, for one test. */
-class TestDatabase(val clock: Clock = TestClock) {
+/**
+ * An in-memory database with every repository on top of it, for one test.
+ *
+ * @param deleteKeptPhoto what deletes a kept photo's file once its expense no longer names it (1.0.0 part F4).
+ */
+class TestDatabase(val clock: Clock = TestClock, deleteKeptPhoto: suspend (String) -> Unit = {}) {
     /** The database; close it after the test. */
     val db: AppDatabase = Room.inMemoryDatabaseBuilder(RuntimeEnvironment.getApplication(), AppDatabase::class.java)
         .allowMainThreadQueries()
@@ -30,6 +34,7 @@ class TestDatabase(val clock: Clock = TestClock) {
     /** Expenses; deletes clear the ids loans keep, as the app's do. */
     val expenses = ExpenseRepository(
         db.expenseDao(), db.categoryRuleDao(), transactions, clock, afterDeleting = { db.lendDao().clearMissingPayments() },
+        deleteKeptPhoto = deleteKeptPhoto,
     )
 
     /** Friends from the person's groups, as the lending picker reads them; set it in a test. */

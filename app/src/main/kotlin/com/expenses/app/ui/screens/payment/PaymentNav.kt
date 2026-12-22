@@ -39,6 +39,7 @@ import com.expenses.app.ui.nav.CardBillView
 import com.expenses.app.ui.nav.ChooseCategory
 import com.expenses.app.ui.nav.ExpenseAdded
 import com.expenses.app.ui.nav.ExpenseDetail
+import com.expenses.app.ui.nav.ExpensePhoto
 import com.expenses.app.ui.nav.Home
 import com.expenses.app.ui.nav.LendPayment
 import com.expenses.app.ui.nav.LentPerson
@@ -200,7 +201,9 @@ private fun ChooseCategoryRoute(navController: NavController, entry: NavBackStac
 @Composable
 private fun ExpenseAddedRoute(navController: NavController, entry: NavBackStackEntry) {
     val viewModel = appViewModel { app ->
-        ExpenseAddedViewModel(createSavedStateHandle().toRoute<ExpenseAdded>().expenseId, app.expenses, app.clock)
+        val route = createSavedStateHandle().toRoute<ExpenseAdded>()
+        // 1.0.0 part F4 (S15): a photo Add expense could not keep is told under the row.
+        ExpenseAddedViewModel(route.expenseId, app.expenses, app.clock, photoNotKept = route.photoNotKept, phoneFull = route.phoneFull)
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val once = rememberNavigateOnce()
@@ -244,6 +247,8 @@ private fun ExpenseDetailRoute(navController: NavController, entry: NavBackStack
             customCategories = app.customCategories.observeAll(),
             undoTimeout = { undoBarMillis(appContext) },
             loans = app.loans,
+            // 1.0.0 part F4 (S15, F 176): the photo kept with it, looked up off the main thread.
+            keptPhoto = { name -> withContext(app.dispatchers.io) { app.photoFiles.kept(name) } },
         )
     }
     val activity = LocalActivity.current
@@ -284,13 +289,20 @@ private fun ExpenseDetailRoute(navController: NavController, entry: NavBackStack
     val canOpenLoan = remember(navController) { navController.graph.findNode<LoanPage>() != null }
     val canOpenPerson = remember(navController) { navController.graph.findNode<LentPerson>() != null }
     val context = LocalContext.current
+    val container = (appContext as ExpensesApplication).container
+    val photo = rememberKeptPhoto((state as? ExpenseDetailUiState.Shown)?.photo, container.dispatchers.io)
     ExpenseDetailScreen(
         state = state,
         canOpenLoan = canOpenLoan,
         canOpenPerson = canOpenPerson,
+        photo = photo,
         onEvent = { event ->
             when (event) {
                 ExpenseDetailEvent.Back -> navController.leave(entry)
+                // 1.0.0 part F4 (S15): the photo card opens the photo (F 177).
+                ExpenseDetailEvent.OpenPhoto -> once {
+                    navController.navigate(ExpensePhoto(expenseId)) { launchSingleTop = true }
+                }
                 ExpenseDetailEvent.ChangeCategory -> once {
                     val draft = ((state as? ExpenseDetailUiState.Shown)?.edit)?.choice?.encode()
                     navController.navigate(ChooseCategory(expenseId, draft)) { launchSingleTop = true }
@@ -403,7 +415,8 @@ private fun AddExpenseRoute(navController: NavController, entry: NavBackStackEnt
     val addedId = state.addedId
     LaunchedEffect(addedId) {
         if (addedId != null && navController.isCurrent(entry)) {
-            navController.navigate(ExpenseAdded(addedId)) {
+            // 1.0.0 part F4 (S15, spec-F.md b9): a photo Keep this photo could not keep is told on Expense added.
+            navController.navigate(ExpenseAdded(addedId, photoNotKept = state.photoNotKept, phoneFull = state.photoPhoneFull)) {
                 popUpTo<AddExpense> { inclusive = true }
             }
         }

@@ -266,6 +266,33 @@ class AddExpensePhotoTest {
         val added = vm.state.first { it.addedId != null }
         assertNull(env.expenses.get(added.addedId!!)!!.photoFile)
         assertTrue(added.photoNotKept)
+        // S15: Expense added names the reason.
+        assertTrue(added.photoPhoneFull)
+    }
+
+    /** CL-4 (S15): a photo that could not be kept for any other reason is told too, without "this phone is full". */
+    @Test fun aPhotoThatCouldNotBeKeptIsToldOnExpenseAdded() = runTest {
+        files.keepResult = KeepResult.Failed
+        val vm = form()
+        vm.pick(PhotoSamples.bill)
+        vm.onEvent(AddExpenseEvent.KeepPhotoChanged(true))
+        vm.onEvent(AddExpenseEvent.Add)
+        val added = vm.state.first { it.addedId != null }
+        assertNull(env.expenses.get(added.addedId!!)!!.photoFile)
+        assertTrue(added.photoNotKept)
+        assertFalse(added.photoPhoneFull)
+    }
+
+    @Test fun aKeptPhotoIsNotToldAsNotKept() = runTest {
+        files.keepResult = KeepResult.Kept("0b6f9d3e-1a2b-4c5d-8e9f-0123456789ab.jpg")
+        val vm = form()
+        vm.pick(PhotoSamples.bill)
+        vm.onEvent(AddExpenseEvent.KeepPhotoChanged(true))
+        vm.onEvent(AddExpenseEvent.Add)
+        val added = vm.state.first { it.addedId != null }
+        assertEquals("0b6f9d3e-1a2b-4c5d-8e9f-0123456789ab.jpg", env.expenses.get(added.addedId!!)!!.photoFile)
+        assertFalse(added.photoNotKept)
+        assertFalse(added.photoPhoneFull)
     }
 
     @Test fun withoutKeepTheExpenseHasNoPhoto() = runTest {

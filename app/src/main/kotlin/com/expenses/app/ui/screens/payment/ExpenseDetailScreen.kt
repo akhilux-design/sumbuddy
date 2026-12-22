@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
@@ -92,6 +93,11 @@ import java.time.LocalDateTime
  * then open it and end in a chevron; otherwise they only inform.
  * @param canOpenPerson true when a person's page is in the app: the "Rahul paid you back" row of money in that repaid
  * several loans then opens it and ends in a chevron; otherwise it only informs.
+ *
+ * 1.0.0 part F4 (build/keep/v1.0.0/spec-F.md b10, F 176; S15): a row with a kept photo shows the Photo section after the
+ * list card on each of its pages ([PhotoSection]), and its Delete question adds "Its photo is deleted from this phone."
+ *
+ * @param photo the kept photo ([ExpenseDetailUiState.Shown.photo]) decoded for its card, or null while it is decoded.
  */
 @Composable
 fun ExpenseDetailScreen(
@@ -100,6 +106,7 @@ fun ExpenseDetailScreen(
     modifier: Modifier = Modifier,
     canOpenLoan: Boolean = false,
     canOpenPerson: Boolean = false,
+    photo: ImageBitmap? = null,
 ) {
     val leaving = state == ExpenseDetailUiState.Removed
     val events: (ExpenseDetailEvent) -> Unit = if (leaving) ({ }) else onEvent
@@ -115,10 +122,10 @@ fun ExpenseDetailScreen(
                 val edit = shown.edit
                 if (edit == null) {
                     when (shown.details.status) {
-                        ExpenseStatus.LENT -> LentView(shown, events, modifier, canOpenLoan)
+                        ExpenseStatus.LENT -> LentView(shown, events, modifier, canOpenLoan, photo)
                         // 1.0.0 part E2 (S12, E 121): a payment paying back money borrowed has its own page too.
-                        ExpenseStatus.GAVE_BACK -> GaveBackView(shown, events, modifier, canOpenLoan, canOpenPerson)
-                        else -> DetailView(shown, events, modifier, canOpenLoan, canOpenPerson)
+                        ExpenseStatus.GAVE_BACK -> GaveBackView(shown, events, modifier, canOpenLoan, canOpenPerson, photo)
+                        else -> DetailView(shown, events, modifier, canOpenLoan, canOpenPerson, photo)
                     }
                 } else {
                     val current = transition.targetState == EnterExitState.Visible
@@ -128,7 +135,7 @@ fun ExpenseDetailScreen(
         }
         // Outside the state's branches, so the question leaves with motion also when the expense is removed.
         AnimatedOverlay((state as? ExpenseDetailUiState.Shown)?.takeIf { it.confirmingDelete }) { shown ->
-            DeleteQuestion(shown.details, shown.split, onEvent, overlay = this)
+            DeleteQuestion(shown.details, shown.split, onEvent, overlay = this, hasPhoto = shown.photo != null)
         }
         AnimatedOverlay((state as? ExpenseDetailUiState.Shown)?.takeIf { it.edit == null }?.samePayee) { offer ->
             SamePayeeQuestion(offer, onEvent, overlay = this)
@@ -215,6 +222,7 @@ private fun LentView(
     onEvent: (ExpenseDetailEvent) -> Unit,
     modifier: Modifier,
     canOpenLoan: Boolean,
+    photo: ImageBitmap?,
 ) {
     val details = state.details
     val lent = state.lent
@@ -254,12 +262,10 @@ private fun LentView(
                     opens = canOpenLoan,
                 )
             }
-            InfoRow(
-                title = details.note?.takeIf(String::isNotBlank) ?: stringResource(R.string.payment_detail_no_note),
-                subtitle = stringResource(R.string.payment_detail_note),
-                icon = AppIcon.Edit,
-            )
+            NoteRow(details, hasPhoto = state.photo != null)
         }
+        // 1.0.0 part F4 (S15): a kept photo on a lent row (not drawn; F 176's section).
+        PhotoSection(state, photo, onEvent)
         SourceSection(details)
     }
 }
@@ -321,6 +327,7 @@ private fun DetailView(
     modifier: Modifier,
     canOpenLoan: Boolean = false,
     canOpenPerson: Boolean = false,
+    photo: ImageBitmap? = null,
 ) {
     val details = state.details
     PaymentPage(
@@ -367,8 +374,9 @@ private fun DetailView(
             state.cardBill?.let { bill -> CardBillRow(bill, onOpen = { onEvent(ExpenseDetailEvent.OpenCardBill(it)) }) }
             state.paidBack?.let { PaidBackRow(it, details.time.today, onEvent, canOpenLoan, canOpenPerson) }
             state.borrowed?.let { BorrowedRow(it, onEvent, canOpenLoan) }
-            // A card bill payment shows its note only when it has one (v0.3.3 18 draws no "No note" row).
-            if (note != null || !details.paysCardBill || split != null) {
+            // A card bill payment shows its note only when it has one (v0.3.3 18 draws no "No note" row); nor does a row
+            // with a kept photo (1.0.0, F 176 and H 245 draw no Note row above the Photo section).
+            if (note != null || (!details.paysCardBill || split != null) && state.photo == null) {
                 InfoRow(
                     title = note ?: stringResource(R.string.payment_detail_no_note),
                     subtitle = stringResource(R.string.payment_detail_note),
@@ -376,6 +384,8 @@ private fun DetailView(
                 )
             }
         }
+        // 1.0.0 part F4 (S15, F 176): the photo kept with a typed expense.
+        PhotoSection(state, photo, onEvent)
         SourceSection(details)
     }
 }
@@ -733,6 +743,9 @@ private fun DetailEdit(
 /**
  * The delete question, as the design's confirm dialog (47): for a split, "Delete Swiggy from Flat 302?" with "Delete
  * for everyone" and "Keep it"; otherwise "Delete this expense?" with "Delete" and "Keep it" in the same dialog.
+ *
+ * 1.0.0 part F4 (spec-F.md b10): with a kept photo ([hasPhoto]) the body ends "Its photo is deleted from this phone."
+ * A typed payment in the family month no longer says "The bank message stays on your phone.": it has none.
  */
 @Composable
 private fun DeleteQuestion(
@@ -740,17 +753,21 @@ private fun DeleteQuestion(
     split: ExpenseSplit?,
     onEvent: (ExpenseDetailEvent) -> Unit,
     overlay: OverlayScope,
+    hasPhoto: Boolean = false,
 ) {
     val month = monthName(details.month)
     if (split != null) {
         ChoiceDialog(
             icon = AppIcon.Trash,
             title = stringResource(R.string.payment_detail_confirm_split_title, merchantText(details.merchant), split.groupName),
-            body = if (split.myShareMinor > 0) {
-                stringResource(R.string.payment_detail_confirm_split_body, formatMoney(split.myShareMinor, Expense.INR), month)
-            } else {
-                stringResource(R.string.payment_detail_confirm_split_body_no_share)
-            },
+            body = withPhotoSentence(
+                if (split.myShareMinor > 0) {
+                    stringResource(R.string.payment_detail_confirm_split_body, formatMoney(split.myShareMinor, Expense.INR), month)
+                } else {
+                    stringResource(R.string.payment_detail_confirm_split_body_no_share)
+                },
+                hasPhoto,
+            ),
             confirmLabel = stringResource(R.string.payment_detail_confirm_split_delete),
             dismissLabel = stringResource(R.string.payment_detail_confirm_keep),
             onConfirm = { onEvent(ExpenseDetailEvent.ConfirmDelete) },
@@ -762,14 +779,19 @@ private fun DeleteQuestion(
     ChoiceDialog(
         icon = AppIcon.Trash,
         title = stringResource(R.string.payment_detail_confirm_title),
-        body = stringResource(
-            when {
-                // Shared in the family month: it leaves that too (06-family/26).
-                details.inFamilyMonth -> R.string.payment_detail_delete_family_body
-                details.source == ExpenseSource.SMS -> R.string.payment_detail_confirm_body
-                else -> R.string.payment_detail_confirm_body_manual
-            },
-            month,
+        body = withPhotoSentence(
+            stringResource(
+                when {
+                    // Shared in the family month: it leaves that too (06-family/26).
+                    details.inFamilyMonth && details.source == ExpenseSource.SMS -> R.string.payment_detail_delete_family_body
+                    // 1.0.0 (S15): a typed one has no bank message to keep (not drawn).
+                    details.inFamilyMonth -> R.string.payment_detail_delete_family_body_typed
+                    details.source == ExpenseSource.SMS -> R.string.payment_detail_confirm_body
+                    else -> R.string.payment_detail_confirm_body_manual
+                },
+                month,
+            ),
+            hasPhoto,
         ),
         confirmLabel = stringResource(R.string.payment_detail_confirm_delete),
         dismissLabel = stringResource(R.string.payment_detail_confirm_keep),
@@ -778,6 +800,25 @@ private fun DeleteQuestion(
         overlay = overlay,
     )
 }
+
+/**
+ * The note, or "No note"; with a kept photo and no note, nothing (1.0.0, F 176: no Note row above the Photo section).
+ */
+@Composable
+internal fun NoteRow(details: ExpenseDetails, hasPhoto: Boolean) {
+    val note = details.note?.takeIf(String::isNotBlank)
+    if (note == null && hasPhoto) return
+    InfoRow(
+        title = note ?: stringResource(R.string.payment_detail_no_note),
+        subtitle = stringResource(R.string.payment_detail_note),
+        icon = AppIcon.Edit,
+    )
+}
+
+/** [body], and with a kept photo "Its photo is deleted from this phone." after it (1.0.0, spec-F.md b10). */
+@Composable
+private fun withPhotoSentence(body: String, hasPhoto: Boolean): String =
+    if (hasPhoto) stringResource(R.string.photo_delete_sentence, body) else body
 
 /**
  * "Change the others too?" (v0.3.3 76, 78): the new category's 3D icon, the question, how many older payments to the

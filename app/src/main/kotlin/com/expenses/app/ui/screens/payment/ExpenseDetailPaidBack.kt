@@ -3,6 +3,7 @@ package com.expenses.app.ui.screens.payment
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import com.expenses.app.R
@@ -29,6 +30,7 @@ import java.time.LocalDate
  *
  * @param canOpenLoan true when the loan page is in the app: the one-loan row and the lent row open it and end in a chevron.
  * @param canOpenPerson true when a person's page is in the app: the several-loans row opens it and ends in a chevron.
+ * @param photo 1.0.0 part F4 (S15): a kept photo decoded for the Photo section after the list card (not drawn here).
  */
 @Composable
 internal fun GaveBackView(
@@ -37,6 +39,7 @@ internal fun GaveBackView(
     modifier: Modifier,
     canOpenLoan: Boolean,
     canOpenPerson: Boolean,
+    photo: ImageBitmap? = null,
 ) {
     val details = state.details
     val gaveBack = state.gaveBack
@@ -79,12 +82,9 @@ internal fun GaveBackView(
                     )
                 }
             }
-            InfoRow(
-                title = details.note?.takeIf(String::isNotBlank) ?: stringResource(R.string.payment_detail_no_note),
-                subtitle = stringResource(R.string.payment_detail_note),
-                icon = AppIcon.Edit,
-            )
+            NoteRow(details, hasPhoto = state.photo != null)
         }
+        PhotoSection(state, photo, onEvent)
         SourceSection(details)
     }
 }

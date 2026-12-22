@@ -77,6 +77,7 @@ class StatsExportTest {
         groupExpenseId: String? = null,
         note: String? = null,
         status: ExpenseStatus = ExpenseStatus.ADDED,
+        photoFile: String? = null,
     ) = ExpenseWithAccount(
         expense = Expense(
             id = id, amountMinor = amount, direction = Direction.DEBIT, counterparty = payee,
@@ -84,6 +85,7 @@ class StatsExportTest {
             occurredAt = LocalDateTime.of(2026, 11, day, hour, 0).atZone(zone).toInstant(), source = ExpenseSource.SMS, status = status,
             accountId = hdfc.id, smsSender = "AX-HDFCBK", originalMessage = "Rs.450.00 debited from a/c XX4521 to SWIGGY SECRET-SMS",
             note = note, myShareMinor = share, scope = scope, groupExpenseId = groupExpenseId, customCategoryId = custom?.id,
+            photoFile = photoFile,
         ),
         account = hdfc,
         customCategory = custom,
@@ -128,6 +130,20 @@ class StatsExportTest {
         assertFalse(text.contains("SECRET-SMS"))
         assertFalse(text.contains("debited"))
         assertFalse(text.contains("AX-HDFCBK"))
+    }
+
+    /** 1.0.0 part F4 (spec-F.md b10; S15): a kept photo stays on the phone, so the file has no column for it. */
+    @Test fun theCsvExportHasNoPhotoColumn() {
+        val photo = "0b6f9d3e-1a2b-4c5d-8e9f-0123456789ab.jpg"
+        val content = personal(listOf(row(1, 61_240, 15, category = Category.MEDICAL, payee = "Apollo Pharmacy", photoFile = photo)))
+        val text = StatsCsv.text(content.rows, words)
+        assertEquals(
+            "\uFEFFDate,Payee,Category,Amount,Your share,Account,Whose,Note\r\n" +
+                "2026-11-15,Apollo Pharmacy,Medical,612.40,612.40,HDFC Bank ••4521,Just you,\r\n",
+            text,
+        )
+        assertFalse(text.contains(photo.removeSuffix(".jpg")))
+        assertFalse(text.contains("photo", ignoreCase = true))
     }
 
     @Test fun familyHasNoSharesAccountsOrNotesAndSaysWhoPaid() {

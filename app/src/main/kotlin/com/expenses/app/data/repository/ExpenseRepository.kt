@@ -61,9 +61,19 @@ import kotlinx.coroutines.flow.map
  * [observeLatestSetAside]. [markLent], [unmarkLent], [markGaveBack] and [unmarkGaveBack] are called by
  * [com.expenses.app.lend.LendRepository] inside its transaction; [markMoved] and [unmarkMoved] by part G's screens.
  *
+ * Kept photos (1.0.0 part F4, build/keep/v1.0.0/spec-F.md b9, b10): a photo kept with a typed expense
+ * ([Expense.photoFile]) goes with the row. [delete], [ignore] (Delete expense on Expense detail) and [removePhoto]
+ * ("Remove photo") take the name off the row first and delete the file only once that is stored, so no row is ever left
+ * naming a file that is gone; a file left behind (the app stopped in between) is the daily sweep's ([keptPhotoNames],
+ * [forgetPhotos]). Called inside a caller's own transaction, the file goes when this call's part returns, before the
+ * caller's commit; a caller that then rolls back leaves a row naming a file that is gone, which Expense detail does not
+ * show and the sweep clears. A photo is never sent anywhere: nothing here tells [personalChanges] about one.
+ *
  * @param personalChanges the listener, read on each write (the app's is made after this repository).
  * @param afterDeleting runs inside the transaction of [delete] and [deleteSmsBefore], after the rows are gone: the app
  * clears the ids loans and repayments keep of them ([com.expenses.app.lend.LendDao.clearMissingPayments]).
+ * @param deleteKeptPhoto deletes the kept photo of that file name (`PhotoFiles.deleteKept`), once its row no longer
+ * names it.
  */
 class ExpenseRepository(
     private val expenses: ExpenseDao,
@@ -72,6 +82,7 @@ class ExpenseRepository(
     private val clock: Clock,
     private val personalChanges: () -> PersonalChangeListener = { PersonalChangeListener.None },
     private val afterDeleting: suspend () -> Unit = {},
+    private val deleteKeptPhoto: suspend (String) -> Unit = {},
 ) {
     /** What the person spent in [month] in the open [currency], in its minor units (see the month rule above). */
     fun observeMonthTotal(month: YearMonth, currency: OpenCurrency = OpenCurrency.Rupees): Flow<Long> {
@@ -284,11 +295,17 @@ class ExpenseRepository(
 
     /**
      * Marks a payment as not an expense. The row is kept, so the same SMS is not offered again, but its SMS text is
-     * dropped: only expenses keep their original message.
+     * dropped: only expenses keep their original message. Delete expense on Expense detail does this too, so a photo
+     * kept with it is deleted from the phone once the row no longer names it (1.0.0, spec-F.md b10).
      */
-    suspend fun ignore(id: Long) = transactions.run {
-        expenses.ignore(id)
-        changed(listOf(id))
+    suspend fun ignore(id: Long) {
+        val photo = transactions.run {
+            val photo = expenses.get(id)?.photoFile
+            expenses.ignore(id)
+            changed(listOf(id))
+            photo
+        }
+        photo?.let { deleteKeptPhoto(it) }
     }
 
     /** Takes back Add (the Undo on Expense added): the payment is DETECTED again and waits for a decision. */
@@ -382,12 +399,40 @@ class ExpenseRepository(
 
     /**
      * Deletes an expense. A Family payment shared in the family month leaves it (docs/family.md 7.3). A loan made from
-     * it stays without its payment, and so does a repayment made from it (spec b11).
+     * it stays without its payment, and so does a repayment made from it (spec b11). A photo kept with it is deleted
+     * from the phone after the row is (1.0.0, spec-F.md b10: Undo on Expense added, a currency deleted).
      */
-    suspend fun delete(id: Long) = transactions.run {
-        expenses.get(id)?.let { personalChanges().onDeleting(listOf(it)) }
-        expenses.delete(id)
-        afterDeleting()
+    suspend fun delete(id: Long) {
+        val photo = transactions.run {
+            val row = expenses.get(id)
+            row?.let { personalChanges().onDeleting(listOf(it)) }
+            expenses.delete(id)
+            afterDeleting()
+            row?.photoFile
+        }
+        photo?.let { deleteKeptPhoto(it) }
+    }
+
+    /**
+     * "Remove photo" (1.0.0, spec-F.md b10, F 178): takes the kept photo off expense [id], then deletes its file. The
+     * rest of the expense stays as it is, and nothing is sent: a photo was never part of what groups or Family get.
+     * False, and nothing changes, when the expense is gone or keeps no photo.
+     */
+    suspend fun removePhoto(id: Long): Boolean {
+        val photo = transactions.run {
+            expenses.get(id)?.photoFile?.takeIf { expenses.clearPhoto(id) > 0 }
+        } ?: return false
+        deleteKeptPhoto(photo)
+        return true
+    }
+
+    /** The file names of the photos kept with expenses, for the daily sweep (spec-F.md b10). */
+    suspend fun keptPhotoNames(): Set<String> = expenses.photoFiles().toSet()
+
+    /** Forgets the kept photos [names] wherever an expense names one: the sweep found their files gone (b10). */
+    suspend fun forgetPhotos(names: Set<String>) {
+        if (names.isEmpty()) return
+        transactions.run { names.chunked(MAX_IDS_PER_QUERY).forEach { expenses.forgetPhotos(it) } }
     }
 
     /**

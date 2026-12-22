@@ -27,8 +27,9 @@ import kotlinx.coroutines.launch
  * removes a payment's notification once the payment stops waiting, wherever it was added or ignored, catches up
  * on SMS that arrived while nothing read them: when the app starts with SMS tracking on, and each time tracking
  * begins (onboarding done, or tracking turned on again), plans the card bill reminders (docs/card-bills.md 2.7) and
- * the daily update check (v0.3.3, App update), publishes the launcher shortcut "Add expense" (Quick add, spec b7), and
- * asks Android to connect the payment notifications listener again while that feature is on (1.0.0 part A, spec b2).
+ * the daily update check (v0.3.3, App update), publishes the launcher shortcut "Add expense" (Quick add, spec b7),
+ * asks Android to connect the payment notifications listener again while that feature is on (1.0.0 part A, spec b2), and
+ * sweeps photo files left behind (1.0.0 part F4, spec-F.md b9, b10).
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class ExpensesApplication : Application() {
@@ -130,6 +131,17 @@ class ExpensesApplication : Application() {
                 hasAccess = { NotificationAccess.hasAccess(this@ExpensesApplication) },
                 rebind = { NotificationAccess.rebind(this@ExpensesApplication) },
             )
+        }
+        container.appScope.launch {
+            // 1.0.0 part F4 (S15, build/keep/v1.0.0/spec-F.md b9, b10): old photo cache files at every start, and once a
+            // day kept photos no expense names. Off the main thread; a failure leaves it for the next start.
+            try {
+                container.keptPhotoSweep.run()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // Nothing is logged: photos and their names stay on the phone and out of logs.
+            }
         }
         container.appScope.launch {
             container.settings.settings

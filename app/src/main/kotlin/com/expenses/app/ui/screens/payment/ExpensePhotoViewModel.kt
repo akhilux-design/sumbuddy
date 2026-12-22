@@ -6,7 +6,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.expenses.app.data.model.Expense
 import com.expenses.app.data.repository.ExpenseRepository
-import com.expenses.app.data.repository.TransactionRunner
 import com.expenses.app.groups.auth.PhotoDecoder
 import com.expenses.app.photo.PhotoFiles
 import kotlinx.coroutines.CoroutineDispatcher
@@ -73,54 +72,23 @@ sealed interface ExpensePhotoEvent {
 }
 
 /**
- * Takes a kept photo off its expense (spec-F.md b10, F 178): `photoFile` is cleared first, in one transaction with
- * reading it, then the file is deleted, so no row ever names a file that is gone. The rest of the expense is unchanged.
- * Nothing else is sent anywhere: a photo was never part of what groups or Family get.
- *
- * Prepared for the viewer (W5 lane 2); S15 (spec-F.md F4) may move it into `ExpenseRepository.removePhoto` beside
- * Delete expense's photo deletion.
- *
- * @param expenses where the expense is read and written.
- * @param transactions so the read and the write are one.
- * @param files the kept photos' folder.
- */
-class KeptPhotoRemover(
-    private val expenses: ExpenseRepository,
-    private val transactions: TransactionRunner,
-    private val files: PhotoFiles,
-) {
-    /** Removes the photo of [expenseId]; false when the expense is gone or keeps no photo. */
-    suspend fun remove(expenseId: Long): Boolean {
-        val name = transactions.run {
-            val expense = expenses.get(expenseId)
-            val file = expense?.photoFile
-            if (expense != null && file != null) expenses.update(expense.copy(photoFile = null))
-            file
-        } ?: return false
-        files.deleteKept(name)
-        return true
-    }
-}
-
-/**
  * The photo viewer of one expense (spec-F.md F 177, F 178; route `ExpensePhoto`): the photo kept with [expenseId], read
  * from the kept photos' folder and decoded off the main thread whenever the expense names another file, with the
- * expense's payee and amount for the screen reader; "Remove photo" asks, then [KeptPhotoRemover] takes it off. The
- * removal finishes even if the screen closes meanwhile. Nothing of the photo is logged.
+ * expense's payee and amount for the screen reader; "Remove photo" asks, then [ExpenseRepository.removePhoto] takes it
+ * off (the row first, then the file). The removal finishes even if the screen closes meanwhile. Nothing of the photo is
+ * logged.
  *
  * @param expenseId the expense whose photo is shown.
- * @param expenses where the expense is read.
+ * @param expenses where the expense is read, and its photo removed.
  * @param files the kept photos' folder ([PhotoFiles.kept]).
- * @param remover takes the photo off on "Remove photo".
  * @param decoder turns the file into what is drawn (a `BitmapPhotoDecoder` that keeps a kept photo whole).
  * @param io where the file is read and decoded.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class ExpensePhotoViewModel(
     private val expenseId: Long,
-    expenses: ExpenseRepository,
+    private val expenses: ExpenseRepository,
     private val files: PhotoFiles,
-    private val remover: KeptPhotoRemover,
     private val decoder: PhotoDecoder,
     private val io: CoroutineDispatcher,
 ) : ViewModel() {
@@ -164,7 +132,7 @@ class ExpensePhotoViewModel(
             ExpensePhotoEvent.ConfirmRemove -> if (removal.compareAndSet(Removal.Asking, Removal.Removing)) {
                 viewModelScope.launch {
                     // Not cut short when the screen closes: the row and the file go together.
-                    val removed = withContext(NonCancellable) { remover.remove(expenseId) }
+                    val removed = withContext(NonCancellable) { expenses.removePhoto(expenseId) }
                     // Nothing to remove (it went meanwhile): the expense names no file, so the screen is Gone.
                     removal.value = if (removed) Removal.Done else Removal.None
                 }

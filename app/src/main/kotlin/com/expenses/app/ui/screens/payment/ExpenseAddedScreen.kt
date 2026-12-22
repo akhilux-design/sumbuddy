@@ -32,6 +32,10 @@ import com.expenses.app.ui.theme.Space
  * Expense added (design 02-everyday/07-expense-added): a success page with the tick, "Added to <month>", what the
  * month adds up to now and the expense as a row. "Done" goes back to Home; "Undo" takes the Add back.
  *
+ * 1.0.0 part F4 (build/keep/v1.0.0/spec-F.md b9; S15; not drawn): when Keep this photo was on but the photo could not be
+ * kept, a Caption under the row says so: "The photo could not be kept: this phone is full.", or for any other reason
+ * "The photo could not be kept."
+ *
  * @param state what to show; see [ExpenseAddedUiState]. [ExpenseAddedUiState.Undone] keeps the last page drawn,
  * without acting on taps, as the caller leaves the screen.
  * @param onEvent called with what the person did; see [ExpenseAddedEvent].
@@ -120,6 +124,14 @@ private fun ExpenseAddedContent(
             icon = categoryIcon(state.category, state.custom),
             onClick = { onEvent(ExpenseAddedEvent.OpenExpense) },
         )
+        if (state.photoNotKept) {
+            AppText(
+                text = stringResource(if (state.phoneFull) R.string.photo_not_kept_full else R.string.photo_not_kept),
+                style = AppTheme.type.caption,
+                color = AppTheme.colors.textSecondary,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
     }
 }
 

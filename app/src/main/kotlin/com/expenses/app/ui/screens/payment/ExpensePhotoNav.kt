@@ -23,7 +23,7 @@ import com.expenses.app.ui.theme.LocalAppHaptics
  * screen). Removing the photo is the person's dialog action done (`haptic/confirm`), then the viewer goes back to the
  * expense; an expense gone, or one with no photo any more, goes back without it.
  *
- * Nothing opens it yet but its route: Expense detail's Photo section (F 176) opens it in S15 (spec-F.md F4, W7).
+ * Expense detail's Photo section (F 176) opens it (S15, spec-F.md F4).
  */
 fun NavGraphBuilder.expensePhotoDestinations(navController: NavController) {
     composable<ExpensePhoto> { entry -> ExpensePhotoRoute(navController, entry) }
@@ -36,7 +36,6 @@ private fun ExpensePhotoRoute(navController: NavController, entry: NavBackStackE
             expenseId = createSavedStateHandle().toRoute<ExpensePhoto>().expenseId,
             expenses = app.expenses,
             files = app.photoFiles,
-            remover = KeptPhotoRemover(app.expenses, app.transactions, app.photoFiles),
             // A kept photo is at most 1,600 on its long side (spec-F.md b9): decoded whole, for zooming in.
             decoder = BitmapPhotoDecoder(shortSidePx = PhotoImage.TEXT_LONG_SIDE),
             io = app.dispatchers.io,

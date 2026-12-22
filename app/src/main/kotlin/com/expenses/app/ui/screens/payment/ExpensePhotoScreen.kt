@@ -63,7 +63,7 @@ import kotlinx.coroutines.launch
  * Remove photo still clears it. [ExpensePhotoUiState.Gone] and [ExpensePhotoUiState.Removed] keep the last page drawn,
  * without acting on taps, while the caller goes back.
  *
- * Built ahead (W5 lane 2): only its route `ExpensePhoto` opens it until Expense detail's Photo section (S15, F 176).
+ * Opened from Expense detail's Photo section (F 176; S15).
  *
  * @param state what to show.
  * @param onEvent called with what the person did.

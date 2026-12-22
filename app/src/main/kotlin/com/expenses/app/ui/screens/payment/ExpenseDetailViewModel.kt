@@ -31,6 +31,7 @@ import com.expenses.app.notify.PaymentApps
 import com.expenses.app.ui.state.keepForm
 import com.expenses.app.ui.time.UNDO_BAR_MILLIS
 import com.expenses.parser.Direction
+import java.io.File
 import java.time.Clock
 import java.time.LocalDate
 import java.time.YearMonth
@@ -107,6 +108,12 @@ import kotlinx.coroutines.sync.withLock
  * with Undo, which puts each one back in its own old category. The bar goes when its time is up, when Edit is tapped
  * and when the screen is left ([onLeft]). "Only this one" changes nothing else. No question when nothing else would
  * move, for money in, a friend's expense mirrored here or a payment with no payee.
+ *
+ * A kept photo (1.0.0 part F4, S15; spec-F.md b10, F 176): while the expense names one and [keptPhoto] finds its file,
+ * the page shows it, and Delete says it goes too; the photo card opens the photo (the caller). The file is looked up
+ * again only when the name changes.
+ *
+ * @param keptPhoto the kept photo of a file name, or null when its file is gone (`PhotoFiles.kept`, off the main thread).
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class ExpenseDetailViewModel(
@@ -120,6 +127,7 @@ class ExpenseDetailViewModel(
     private val undoTimeout: () -> Long? = { UNDO_BAR_MILLIS },
     private val sleep: suspend (Long) -> Unit = { delay(it) },
     private val loans: LendRepository? = null,
+    private val keptPhoto: suspend (String) -> File? = { null },
 ) : ViewModel() {
     /** What the screen adds to the stored expense. */
     private data class Local(
@@ -243,14 +251,22 @@ class ExpenseDetailViewModel(
         bill to Lending(loan, repaid, open, refusal, gave, face)
     }
 
+    /** 1.0.0 part F4: the photo kept with this expense while its file is there; read again when the name changes. */
+    private val photo: Flow<File?> = row.map { it?.expense?.photoFile }
+        .distinctUntilChanged()
+        .mapLatest { name -> name?.let { keptPhoto(it) } }
+
+    /** The person's own categories and the kept photo, read together. */
+    private val customAndPhoto = combine(customCategories, photo, ::Pair)
+
     /** The screen's state. */
     val state: StateFlow<ExpenseDetailUiState> = combine(
         row,
         linked,
         local,
         extras,
-        customCategories,
-    ) { row, linked, local, (bill, lending), custom ->
+        customAndPhoto,
+    ) { row, linked, local, (bill, lending), (custom, photo) ->
         val loan = lending.loan
         val expense = row?.expense
         // 1.0.0 (spec-E.md b11): a loan of money in is a borrowed one; only a lent loan is shown as lent.
@@ -309,6 +325,8 @@ class ExpenseDetailViewModel(
                 payBackable = lendable && lending.payBack != null,
                 gaveBack = gaveBack?.let { gaveBackInfo(it, expense) },
                 confirmingNotGaveBack = local.confirmingNotGaveBack && gaveBack != null,
+                // Only while the row still names it: a photo removed or swept is not shown a moment longer.
+                photo = photo?.takeIf { expense.photoFile != null },
             )
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), ExpenseDetailUiState.Loading)
@@ -465,6 +483,7 @@ class ExpenseDetailViewModel(
             ExpenseDetailEvent.Review, ExpenseDetailEvent.Back, is ExpenseDetailEvent.OpenCardBill,
             ExpenseDetailEvent.Lend, is ExpenseDetailEvent.OpenLoan, ExpenseDetailEvent.MarkRepaid,
             is ExpenseDetailEvent.OpenPerson, ExpenseDetailEvent.Borrow, ExpenseDetailEvent.PayBack,
+            ExpenseDetailEvent.OpenPhoto,
             -> Unit
         }
     }

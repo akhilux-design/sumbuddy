@@ -116,4 +116,18 @@
     <string name="photo_announce_and">%1$s and %2$s</string>
     <!-- A field before the last two of photo_announce_filled: "amount, what it was for and date". -->
     <string name="photo_announce_list">%1$s, %2$s</string>
+
+    <!-- 1.0.0 part F4, kept photos (S15, spec-F.md b9, b10): Expense detail's Photo section (F 176), the sentence the
+         Delete question adds, and Expense added when Keep this photo could not keep the photo. -->
+    <string name="photo_detail_label">Photo</string>
+    <!-- What screen readers say for the photo card; they add "button" and "Double-tap to open". -->
+    <string name="photo_detail_card">Photo of this expense</string>
+    <!-- The card's action for screen readers: "Double-tap to open". -->
+    <string name="photo_detail_open">open</string>
+    <string name="photo_detail_privacy">Kept on this phone only. Never sent to groups or Family.</string>
+    <!-- The Delete question of an expense with a kept photo: %1$s is its body, "It will not count in November any more." -->
+    <string name="photo_delete_sentence">%1$s Its photo is deleted from this phone.</string>
+    <string name="photo_not_kept_full">The photo could not be kept: this phone is full.</string>
+    <!-- Not drawn: the photo is gone, cannot be decoded, or its folder cannot be made. -->
+    <string name="photo_not_kept">The photo could not be kept.</string>
 </resources>

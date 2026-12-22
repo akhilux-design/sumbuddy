@@ -25,7 +25,19 @@ import com.expenses.app.data.model.Expense
 import com.expenses.app.data.model.ExpenseScope
 import com.expenses.app.preview.PreviewEntry
 import com.expenses.app.ui.format.formatMoney
+import com.expenses.app.data.model.ExpenseSource
+import com.expenses.app.data.model.ExpenseStatus
+import com.expenses.app.data.model.PaidWith
+import com.expenses.app.lend.LoanStatus
+import com.expenses.app.ui.format.PayeeWording
 import com.expenses.app.ui.screens.payment.AddExpenseScreen
+import com.expenses.app.ui.screens.payment.ExpenseAddedScreen
+import com.expenses.app.ui.screens.payment.ExpenseAddedUiState
+import com.expenses.app.ui.screens.payment.ExpenseDetailScreen
+import com.expenses.app.ui.screens.payment.ExpenseDetailUiState
+import com.expenses.app.ui.screens.payment.ExpenseDetails
+import com.expenses.app.ui.screens.payment.LentInfo
+import com.expenses.app.ui.screens.payment.PaymentTime
 import com.expenses.app.ui.screens.payment.AddExpenseUiState
 import com.expenses.app.ui.screens.payment.FilledNote
 import com.expenses.app.ui.screens.payment.PhotoField
@@ -34,7 +46,11 @@ import com.expenses.app.ui.screens.payment.ExpensePhotoScreen
 import com.expenses.app.ui.screens.payment.ExpensePhotoUiState
 import com.expenses.app.ui.screens.payment.PhotoSheetKind
 import com.expenses.app.ui.theme.AppTheme
+import com.expenses.parser.Direction
+import java.io.File
 import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.YearMonth
 import kotlin.math.roundToInt
 
 /**
@@ -47,6 +63,13 @@ import kotlin.math.roundToInt
  * "photo-f169-change-the-photo-no-camera" (a phone without a camera after a photo), "photo-f177-the-photo-cannot-be-shown"
  * (the kept file is gone or cannot be decoded), "photo-f163-getting-the-photo-reader-ready-no-percent" and
  * "photo-f171-could-not-set-up-offline" (both in words in their design notes only).
+ *
+ * S15 (part F4, kept photos): Expense detail with its photo (F 176; the design draws it scrolled 46, so scroll the
+ * preview to compare), and, not drawn, the same section on a lent row ("photo-f176-lent-with-a-photo"), the Delete
+ * question of a row with a photo ("photo-f176-delete-with-a-photo", 02-everyday/60's dialog), a photo whose file cannot be
+ * decoded ("photo-f176-the-photo-cannot-be-shown"), and Expense added (02-everyday/07) after Keep this photo: kept
+ * ("photo-07-expense-added-with-a-kept-photo", no change), the phone full ("photo-07-expense-added-phone-full") and
+ * any other reason ("photo-07-expense-added-photo-not-kept").
  */
 val photoScreenPreviews: List<PreviewEntry> = listOf(
     // S14: Add expense with its photo row (F 158 to F 175).
@@ -104,6 +127,82 @@ val photoScreenPreviews: List<PreviewEntry> = listOf(
     PreviewEntry(name = "photo-f178-remove-this-photo", fullScreen = true) {
         ExpensePhotoScreen(state = apollo(rememberSampleBill()).copy(confirmingRemove = true), onEvent = {})
     },
+    // S15: the kept photo on Expense detail (F 176) and Expense added after Keep this photo.
+    PreviewEntry(name = "photo-f176-expense-detail-with-a-photo", fullScreen = true) {
+        ExpenseDetailScreen(state = ApolloDetail, onEvent = {}, photo = rememberSampleBill())
+    },
+    PreviewEntry(name = "photo-f176-lent-with-a-photo", fullScreen = true) {
+        ExpenseDetailScreen(state = ApolloLent, onEvent = {}, photo = rememberSampleBill())
+    },
+    PreviewEntry(name = "photo-f176-delete-with-a-photo", fullScreen = true) {
+        ExpenseDetailScreen(state = ApolloDetail.copy(confirmingDelete = true), onEvent = {}, photo = rememberSampleBill())
+    },
+    PreviewEntry(name = "photo-f176-the-photo-cannot-be-shown", fullScreen = true) {
+        ExpenseDetailScreen(state = ApolloDetail, onEvent = {}, photo = null)
+    },
+    PreviewEntry(name = "photo-07-expense-added-with-a-kept-photo", fullScreen = true) {
+        ExpenseAddedScreen(state = ApolloAdded, onEvent = {})
+    },
+    PreviewEntry(name = "photo-07-expense-added-phone-full", fullScreen = true) {
+        ExpenseAddedScreen(state = ApolloAdded.copy(photoNotKept = true, phoneFull = true), onEvent = {})
+    },
+    PreviewEntry(name = "photo-07-expense-added-photo-not-kept", fullScreen = true) {
+        ExpenseAddedScreen(state = ApolloAdded.copy(photoNotKept = true), onEvent = {})
+    },
+)
+
+/** F 176: ₹612.40 at Apollo Pharmacy, added by hand yesterday in cash, Medical, Just me, no note, with its photo. */
+private val ApolloDetail: ExpenseDetailUiState.Shown = ExpenseDetailUiState.Shown(
+    details = ExpenseDetails(
+        source = ExpenseSource.MANUAL,
+        status = ExpenseStatus.ADDED,
+        direction = Direction.DEBIT,
+        merchant = "Apollo Pharmacy",
+        amountMinor = 61_240,
+        currency = Expense.INR,
+        category = Category.MEDICAL,
+        scope = ExpenseScope.ME,
+        note = null,
+        time = PaymentTime(at = LocalDateTime.of(2026, 11, 15, 18, 40), today = LocalDate.of(2026, 11, 16)),
+        account = null,
+        paidWith = PaidWith.CASH,
+        originalMessage = null,
+        month = YearMonth.of(2026, 11),
+    ),
+    edit = null,
+    confirmingDelete = false,
+    lendable = true,
+    // A stand-in name: the previews draw the photo itself.
+    photo = File("preview.jpg"),
+)
+
+/** Not drawn: the same expense lent to Priya (A 14's page), with its photo after the list card. */
+private val ApolloLent: ExpenseDetailUiState.Shown = ApolloDetail.copy(
+    details = ApolloDetail.details.copy(status = ExpenseStatus.LENT),
+    lendable = false,
+    lent = LentInfo(
+        loanId = 1,
+        friend = "Priya",
+        status = LoanStatus.NOT_REPAID,
+        amountMinor = 61_240,
+        outMinor = 61_240,
+        before = ExpenseStatus.ADDED,
+        repayments = 0,
+    ),
+)
+
+/** Expense added for F 176's expense: November at ₹18,690 with it. */
+private val ApolloAdded: ExpenseAddedUiState.Shown = ExpenseAddedUiState.Shown(
+    expenseId = 1,
+    merchant = "Apollo Pharmacy",
+    payeeWording = PayeeWording.FOR,
+    amountMinor = 61_240,
+    category = Category.MEDICAL,
+    account = null,
+    paidWith = PaidWith.CASH,
+    scope = ExpenseScope.ME,
+    month = YearMonth.of(2026, 11),
+    monthTotalMinor = 1_869_000,
 )
 
 /** The sample day, Monday 16 Nov 2026. */

@@ -2,7 +2,6 @@ package com.expenses.app.ui.screens.payment
 
 import androidx.compose.ui.graphics.ImageBitmap
 import com.expenses.app.data.category.Category
-import com.expenses.app.data.repository.RoomTransactionRunner
 import com.expenses.app.data.repository.TestDatabase
 import com.expenses.app.groups.auth.PhotoDecoder
 import com.expenses.app.photo.DevicePhotoFiles
@@ -45,7 +44,8 @@ import org.robolectric.annotation.GraphicsMode
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class ExpensePhotoViewModelTest {
-    private val test = TestDatabase()
+    // Kept photos are deleted through the repository, as the app's are (S15: ExpenseRepository.removePhoto).
+    private val test: TestDatabase = TestDatabase(deleteKeptPhoto = { files.deleteKept(it) })
     private val viewModels = ClearedViewModels()
     private val root: File = Files.createTempDirectory("expense-photos").toFile()
     private val device = DevicePhotoFiles(
@@ -62,7 +62,7 @@ class ExpensePhotoViewModelTest {
     private var watchedExpense = 0L
 
     /** The kept photos' folder, noting what the expense named when a file was deleted. */
-    private val files = object : PhotoFiles by device {
+    private val files: PhotoFiles = object : PhotoFiles by device {
         override suspend fun deleteKept(fileName: String) {
             deletes += fileName to test.expenses.get(watchedExpense)?.photoFile
             device.deleteKept(fileName)
@@ -102,7 +102,6 @@ class ExpensePhotoViewModelTest {
                 expenseId = expenseId,
                 expenses = test.expenses,
                 files = files,
-                remover = KeptPhotoRemover(test.expenses, RoomTransactionRunner(test.db), files),
                 decoder = decoder,
                 io = Dispatchers.Unconfined,
             )
@@ -241,11 +240,11 @@ class ExpensePhotoViewModelTest {
         assertEquals(1, deletes.size)
     }
 
-    @Test fun theRemoverLeavesAnExpenseWithNoPhotoAlone() = runTest {
+    @Test fun removingLeavesAnExpenseWithNoPhotoAlone() = runTest {
         val id = apollo(photo = null)
         val before = test.expenses.get(id)
-        assertFalse(KeptPhotoRemover(test.expenses, RoomTransactionRunner(test.db), files).remove(id))
-        assertFalse(KeptPhotoRemover(test.expenses, RoomTransactionRunner(test.db), files).remove(404))
+        assertFalse(test.expenses.removePhoto(id))
+        assertFalse(test.expenses.removePhoto(404))
         assertEquals(before, test.expenses.get(id))
         assertTrue(deletes.isEmpty())
     }
