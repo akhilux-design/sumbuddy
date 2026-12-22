@@ -1,5 +1,6 @@
 package com.expenses.app.ui.screens.you
 
+import android.content.res.Resources
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.clickable
@@ -22,9 +23,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.expenses.app.R
@@ -45,12 +51,17 @@ import com.expenses.app.ui.components.ThemeButton
 import com.expenses.app.ui.components.core.AppText
 import com.expenses.app.ui.components.core.IconBubble
 import com.expenses.app.ui.components.touchOverhang
+import com.expenses.app.ui.format.CurrencyInfo
 import com.expenses.app.ui.format.formatCount
 import com.expenses.app.ui.format.formatMoney
 import com.expenses.app.ui.icons.AppIcon
 import com.expenses.app.ui.icons.LineIcon
 import com.expenses.app.ui.icons.TintedIcon
 import com.expenses.app.ui.motion.AnimatedOverlay
+import com.expenses.app.ui.screens.currency.CurrencySheet
+import com.expenses.app.ui.screens.currency.CurrencySheetEvent
+import com.expenses.app.ui.screens.currency.CurrencySheetUiState
+import com.expenses.app.ui.screens.currency.title
 import com.expenses.app.ui.screens.paynotif.PayNotifStatus
 import com.expenses.app.ui.shell.TabOverlay
 import com.expenses.app.ui.theme.AppTheme
@@ -71,8 +82,12 @@ private val ProfileAvatarSize = 56.dp
  * opens App update (v0.3.3 58, 59). While a newer version is known, a banner
  * above the profile row says so (57). You has no THEME section: the round button opens the Theme sheet (85, 86, 157).
  * Plus is left out (docs/product.md).
+ * 1.0.0 part G (design/spec/v1.0.0 G 180, G 181; plan-1.0.md 2.2): CURRENCY comes right under the profile, after the
+ * sign-in card while signed out (PL5, H 242), above TRACKING; its one row names the open currency and opens the Currency
+ * sheet (G 182 to G 187), whose "Add a currency" opens Add a currency with the sheet kept under it.
  * The page draws only what is between the status bar and the bottom navigation, and scrolls; the Theme sheet and its
- * scrim cover the whole tab, the dock included ([TabOverlay]), and Back closes the sheet; so does the Quick add sheet.
+ * scrim cover the whole tab, the dock included ([TabOverlay]), and Back closes the sheet; so do the Quick add sheet and
+ * the Currency sheet.
  *
  * @param state what to show; see [YouUiState].
  * @param modifier layout changes from the caller, applied to the scrolling column.
@@ -80,6 +95,9 @@ private val ProfileAvatarSize = 56.dp
  * given by the main scaffold. The list scrolls under the bottom navigation and ends above it.
  * @param onEvent called with what the person tapped; see [YouEvent].
  * @param scrollState the page's scroll position; previews pass one scrolled to MORE, as the design draws its sheets.
+ * @param currencySheet 1.0.0 part G: what the Currency sheet shows while it is open over You (its own ViewModel's
+ * state, `CurrencyViewModel`), else null.
+ * @param onCurrencySheetEvent 1.0.0 part G: what the person did on the Currency sheet.
  */
 @Composable
 fun YouScreen(
@@ -88,6 +106,8 @@ fun YouScreen(
     contentPadding: PaddingValues = PaddingValues(),
     onEvent: (YouEvent) -> Unit = {},
     scrollState: ScrollState = rememberScrollState(),
+    currencySheet: CurrencySheetUiState? = null,
+    onCurrencySheetEvent: (CurrencySheetEvent) -> Unit = {},
 ) {
     Column(
         modifier = modifier
@@ -121,6 +141,9 @@ fun YouScreen(
                 )
             }
         }
+        // 1.0.0 part G (G 180, G 181, H 240, H 242): under the profile, after the sign-in card, above TRACKING.
+        SectionLabel(text = stringResource(R.string.currency_you_section))
+        CurrencySection(code = state.currency, onOpen = { onEvent(YouEvent.OpenCurrency) })
         SectionLabel(text = stringResource(R.string.you_section_tracking))
         TrackingSection(state = state, onEvent = onEvent)
         SectionLabel(text = stringResource(R.string.you_section_privacy))
@@ -208,8 +231,10 @@ fun YouScreen(
     }
     BackHandler(enabled = state.themeSheetOpen) { onEvent(YouEvent.CloseTheme) }
     BackHandler(enabled = state.quickAdd != null) { onEvent(YouEvent.CloseQuickAdd) }
-    // One overlay per tab: the Theme sheet and the Quick add sheet (design/spec/v1.0.0 B 35 to B 38) share it.
-    TabOverlay(modal = state.themeSheetOpen || state.quickAdd != null) {
+    BackHandler(enabled = currencySheet != null) { onCurrencySheetEvent(CurrencySheetEvent.Close) }
+    // One overlay per tab: the Theme sheet, the Quick add sheet (design/spec/v1.0.0 B 35 to B 38) and the Currency sheet
+    // (G 182 to G 187) share it.
+    TabOverlay(modal = state.themeSheetOpen || state.quickAdd != null || currencySheet != null) {
         // The tick reads the settings as they are now, so while the sheet leaves it moves to the choice just made.
         AnimatedOverlay(Unit.takeIf { state.themeSheetOpen }) {
             ThemeSheet(chosen = state.theme, onEvent = onEvent, overlay = this)
@@ -218,6 +243,42 @@ fun YouScreen(
         AnimatedOverlay(state.quickAdd) { page ->
             QuickAddSheet(page = page, onEvent = onEvent, overlay = this)
         }
+        // The rows it closed on stay drawn while it leaves (the tick moves once the settings have the choice).
+        AnimatedOverlay(currencySheet) { sheet ->
+            CurrencySheet(state = sheet, onEvent = onCurrencySheetEvent, overlay = this)
+        }
+    }
+}
+
+/**
+ * The card under CURRENCY (1.0.0 part G, design/spec/v1.0.0 G 180, G 181, G 193): the 3D coins, "Currency" and the open
+ * currency's name and mark, "Indian rupee (₹)" or "US dollar ($)", ending in a chevron, as it opens the Currency sheet.
+ * At the largest text the title and the name wrap and the chevron stays centred on them (G 193). Screen readers hear
+ * "Currency, Indian rupee, button": the name without its mark.
+ *
+ * @param code the open currency's ISO 4217 code.
+ * @param onOpen opens the Currency sheet.
+ */
+@Composable
+private fun CurrencySection(code: String, onOpen: () -> Unit) {
+    val title = stringResource(R.string.currency_you_title)
+    val spoken = stringResource(R.string.currency_you_spoken, title, CurrencyInfo.of(code).title)
+    SurfaceCard {
+        InfoRow(
+            title = title,
+            subtitle = currencyRowSubtitle(LocalResources.current, code),
+            modifier = Modifier.clearAndSetSemantics {
+                contentDescription = spoken
+                role = Role.Button
+                onClick {
+                    onOpen()
+                    true
+                }
+            },
+            icon = AppIcon.Coins,
+            onClick = onOpen,
+            opens = true,
+        )
     }
 }
 
@@ -302,6 +363,15 @@ private fun Profile(
         }
         ThemeButton(darkOn = AppTheme.colors.isDark, chosen = stringResource(theme.label), onClick = onOpenTheme)
     }
+}
+
+/**
+ * The Currency row's subtitle (G 180, G 181): the open currency's name for one and its mark, "Indian rupee (₹)", "US
+ * dollar ($)"; a currency whose mark is its code shows the code, "UAE dirham (AED)".
+ */
+internal fun currencyRowSubtitle(resources: Resources, code: String): String {
+    val info = CurrencyInfo.of(code)
+    return resources.getString(R.string.currency_you_subtitle, info.title, info.mark.trim())
 }
 
 /** At most this many lines of the name; a longer one ends in an ellipsis, so the button and the row keep their place. */

@@ -8,6 +8,7 @@ import com.expenses.app.data.model.ExpenseStatus
 import com.expenses.app.data.model.OpenCurrency
 import com.expenses.app.data.model.PaidWith
 import com.expenses.app.data.settings.SettingsRepository
+import com.expenses.app.lend.LendRepository
 import com.expenses.app.lend.LoanDirection
 import com.expenses.app.lend.PersonChoice
 import com.expenses.parser.Direction
@@ -16,6 +17,7 @@ import java.nio.file.Files
 import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
@@ -216,6 +218,40 @@ class CurrencyRepositoryTest {
         assertEquals(CurrencyUse(fromPhone = 2, fromPhoneKept = 1), currencies.observeUse().first()["USD"])
     }
 
+    /**
+     * W7 review, CL-5: in the app Delete expense and Delete a currency delete photos with the same files
+     * (`PhotoFiles.deleteKept`). Deleting a currency deletes its typed rows inside its own transaction, so a photo deleted
+     * by the row's delete went before that transaction was stored, and once more after it. Each photo goes once, after.
+     */
+    @Test fun aDeletedCurrencysPhotosGoOnceAndOnlyAfterItsTransactionIsStored() = runTest {
+        val runner = DepthCountingRunner(RoomTransactionRunner(test.db))
+        // Where each photo was deleted: inside a transaction block (depth above 0) or after every one ended.
+        val deletedAt = mutableListOf<Pair<String, Int>>()
+        val delete: suspend (String) -> Unit = { deletedAt += it to runner.depth.get() }
+        val expenses = ExpenseRepository(
+            test.db.expenseDao(), test.db.categoryRuleDao(), runner, TestClock,
+            afterDeleting = { test.db.lendDao().clearMissingPayments() }, deleteKeptPhoto = delete,
+        )
+        val loans = LendRepository(
+            test.db.lendDao(), expenses, runner, TestClock, knownPeople = { test.knownPeople }, openCurrency = { test.openCurrency },
+        )
+        val settings = SettingsRepository(
+            PreferenceDataStoreFactory.create(scope = backgroundScope) { File(folder, "settings.preferences_pb") },
+        )
+        val currencies = CurrencyRepository(settings, test.db.currencyDao(), expenses, loans, runner, deleteKeptPhoto = delete)
+        settings.have("USD")
+        val first = expenses.addManual(1_000, "Shop", Category.FOOD, occurredAt = nov(10), currency = "USD", photoFile = "bill-1.jpg")
+        val second = expenses.addManual(2_000, "Cafe", Category.FOOD, occurredAt = nov(11), currency = "USD", photoFile = "bill-2.jpg")
+        expenses.addManual(3_000, "Rent", Category.RENT_AND_BILLS, occurredAt = nov(12), currency = Expense.INR, photoFile = "bill-3.jpg")
+        loans.addLoan(PersonChoice.Typed("Sam Carter"), 5_000, LocalDate.of(2026, 11, 2), null, LoanDirection.LENT, "USD")
+
+        assertTrue(currencies.delete("USD"))
+
+        assertNull(expenses.get(first))
+        assertNull(expenses.get(second))
+        assertEquals(listOf("bill-1.jpg" to 0, "bill-2.jpg" to 0), deletedAt.sortedBy { it.first })
+    }
+
     @Test fun rupeesAndTheOpenCurrencyAreNeverDeleted() = runTest {
         val (currencies, settings) = repository()
         settings.have("USD", open = "USD")
@@ -243,5 +279,22 @@ class CurrencyRepositoryTest {
         assertEquals(6_050L, currencies.observeMonthTotal(november, "USD", added).first())
         assertEquals(45_000L, currencies.observeMonthTotal(november, Expense.INR, added).first())
         assertEquals(0L, currencies.observeMonthTotal(november, "EUR", added).first())
+    }
+}
+
+/**
+ * Runs transactions through [inner] and counts how deep inside transaction blocks the code is now: above 0 inside one,
+ * 0 once the outermost block has returned and Room has stored it.
+ */
+private class DepthCountingRunner(private val inner: TransactionRunner) : TransactionRunner {
+    val depth = AtomicInteger(0)
+
+    override suspend fun <T> run(block: suspend () -> T): T = inner.run {
+        depth.incrementAndGet()
+        try {
+            block()
+        } finally {
+            depth.decrementAndGet()
+        }
     }
 }

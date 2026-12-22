@@ -113,4 +113,16 @@
         <item quantity="other">%1$s card payments in %2$s from your bank messages move here.</item>
     </plurals>
     <string name="currency_keep_apart_add">Add %1$s</string>
+
+    <!-- ==== 1.0.0 part G (S16): You's CURRENCY section (spec-G.md G 180, G 181, G 193; plan-1.0.md 2.2). ==== -->
+    <!-- The section's label on You, shown in capitals ("CURRENCY"), above TRACKING. -->
+    <string name="currency_you_section">Currency</string>
+    <!-- The row under it, which opens the Currency sheet. -->
+    <string name="currency_you_title">Currency</string>
+    <!-- The row's subtitle: the open currency's name for one and its mark. "Indian rupee (₹)", "US dollar ($)": %1$s the
+         name, %2$s the mark. -->
+    <string name="currency_you_subtitle">%1$s (%2$s)</string>
+    <!-- What a screen reader says for the row, without the mark: "Currency, Indian rupee". %1$s the row's title, %2$s
+         the open currency's name for one. -->
+    <string name="currency_you_spoken">%1$s, %2$s</string>
 </resources>

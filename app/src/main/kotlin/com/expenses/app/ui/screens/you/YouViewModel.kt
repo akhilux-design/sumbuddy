@@ -18,12 +18,14 @@ import com.expenses.app.ui.components.SelfAvatarColor
 import com.expenses.app.ui.screens.paynotif.PayNotifStatus
 import com.expenses.app.update.UpdateOverview
 import java.time.Clock
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -44,15 +46,17 @@ import kotlinx.coroutines.launch
  * @param customCategories the person's own categories (`CustomCategoryRepository.observeAll`), counted on the
  * Categories row.
  * @param update the app's update (`AppUpdates.overview`), for the banner and the App version row; null leaves both out.
- * @param lendSummary both sides of lending in the open currency (`LendRepository.observeLendSummary`; before 1.0.0 the
- * lent side alone), for "Lent and borrowed" under MORE (design/spec/screens/04-you 24; 1.0.0 part E3, spec-E.md b12,
- * E 148).
+ * @param lendSummary both sides of lending in a currency (`LendRepository.observeLendSummary`; before 1.0.0 the lent
+ * side alone), for "Lent and borrowed" under MORE (design/spec/screens/04-you 24; 1.0.0 part E3, spec-E.md b12, E 148).
+ * It is read in the open currency, and again when that changes (1.0.0 part G, S16): the line's amounts and their mark
+ * come from the same read, so a switch never shows one currency's amounts with another's mark.
  * @param canRequestTile whether Android can show its add-tile dialog ([QuickAdd.canRequestTile]; Android 13 and later):
  * false makes the Quick add sheet show the steps to add the tile by hand (design/spec/v1.0.0 B 37).
  * @param paymentNotifications 1.0.0 part A: payment notifications' state for TRACKING's row, read again at each of its
  * checks (You shown again, [onResumed]: Android's access or the apps on this phone may have changed meanwhile;
  * `observePayNotifStatus`).
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 class YouViewModel(
     private val settings: SettingsRepository,
     accounts: AccountRepository,
@@ -62,7 +66,7 @@ class YouViewModel(
     family: Flow<FamilyInfo?> = flowOf(null),
     customCategories: Flow<List<CustomCategory>> = flowOf(emptyList()),
     update: Flow<UpdateOverview?> = flowOf(null),
-    lendSummary: Flow<LendSummary> = flowOf(LendSummary.Empty),
+    lendSummary: (currency: String) -> Flow<LendSummary> = { flowOf(LendSummary.Empty) },
     private val canRequestTile: Boolean = QuickAdd.canRequestTile(),
     paymentNotifications: (checks: Flow<Unit>) -> Flow<PayNotifStatus> = { flowOf(PayNotifStatus.Off) },
 ) : ViewModel() {
@@ -75,6 +79,12 @@ class YouViewModel(
     /** The Quick add sheet while it is open (B 35 to B 38), or null. Lives as long as this ViewModel, as the Theme sheet. */
     private val quickAddSheet = MutableStateFlow<QuickAddSheet?>(null)
 
+    /**
+     * Whether the Currency sheet is open (1.0.0 part G, G 182 to G 187). As the Theme sheet, it lives as long as this
+     * ViewModel, so it is still open when the person comes back from Add a currency.
+     */
+    private val currencySheetOpen = MutableStateFlow(false)
+
     /** What the tab shows; null until the first read of the settings, the session and the database. */
     val state: StateFlow<YouUiState?> = combine(
         settings.settings,
@@ -85,13 +95,14 @@ class YouViewModel(
             family,
             customCategories,
             update,
-            combine(themeSheetOpen, quickAddSheet, paymentNotifications(shownAgain.map {}), ::Triple),
-            lendSummary,
-        ) { familyInfo, own, updates, (themeOpen, quickAdd, notifications), lend ->
-            YouExtras(familyInfo, own.size, updates, themeOpen, quickAdd, YouLent.of(lend), notifications)
+            combine(themeSheetOpen, quickAddSheet, currencySheetOpen, paymentNotifications(shownAgain.map {}), ::Sheets),
+            settings.openCurrency.flatMapLatest { open -> lendSummary(open.code).map { YouLent.of(it, open.code) } },
+        ) { familyInfo, own, updates, sheets, lent ->
+            YouExtras(familyInfo, own.size, updates, sheets, lent)
         },
     ) { appSettings, allAccounts, counts, session, extras ->
-        val (familyInfo, ownCategories, updates, sheetOpen, quickAdd, lent, notifications) = extras
+        val (familyInfo, ownCategories, updates, sheets, lent) = extras
+        val (sheetOpen, quickAdd, currencyOpen, notifications) = sheets
         val signedIn = session as? AuthState.SignedIn
         YouUiState(
             // The name used on Home; saving the profile sets it too. Signed in without one, the account's name.
@@ -119,8 +130,8 @@ class YouViewModel(
             },
             theme = appSettings.theme,
             themeSheetOpen = sheetOpen,
-            // The loans are read in the open currency (YouNav); their amount is written with its mark (1.0.0).
-            lent = (lent as? YouLent.StillOut)?.copy(currency = appSettings.openCurrency.code) ?: lent,
+            // The loans are read in the open currency; their amount is written with its mark (1.0.0).
+            lent = lent,
             quickTileAdded = appSettings.quickTileAdded,
             quickAdd = quickAdd?.let { sheet ->
                 quickAddPage(
@@ -131,6 +142,8 @@ class YouViewModel(
                 )
             },
             paymentNotifications = notifications,
+            currency = appSettings.openCurrency.code,
+            currencySheetOpen = currencyOpen,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), null)
 
@@ -153,6 +166,9 @@ class YouViewModel(
             // A new sheet starts at the offer (or the steps, or "Tile added"); Android's last answer is forgotten.
             YouEvent.OpenQuickAdd -> quickAddSheet.value = QuickAddSheet()
             YouEvent.CloseQuickAdd -> quickAddSheet.value = null
+            // 1.0.0 part G: the sheet's own ViewModel switches, removes and deletes (CurrencyViewModel).
+            YouEvent.OpenCurrency -> currencySheetOpen.value = true
+            YouEvent.CloseCurrency -> currencySheetOpen.value = false
             YouEvent.OpenAccountsAndCards, YouEvent.OpenTrackingStartDate, YouEvent.OpenWhatWeRead,
             YouEvent.OpenAccount, YouEvent.SignIn, YouEvent.OpenImport, YouEvent.OpenFamily, YouEvent.OpenSourceCode,
             YouEvent.OpenCategories, YouEvent.OpenAppUpdate, is YouEvent.OpenLent, YouEvent.AddQuickTile,
@@ -197,17 +213,20 @@ class YouViewModel(
         viewModelScope.launch { settings.turnSmsTrackingOn(clock) }
     }
 
-    /**
-     * The parts of [state] read from the family, the own categories, the update, the Theme sheet, the Quick add sheet,
-     * the loans and payment notifications.
-     */
+    /** The parts of [state] read from the family, the own categories, the update, the sheets and the loans. */
     private data class YouExtras(
         val family: FamilyInfo?,
         val ownCategories: Int,
         val update: UpdateOverview?,
+        val sheets: Sheets,
+        val lent: YouLent,
+    )
+
+    /** The sheets over You (the Theme sheet, the Quick add sheet, the Currency sheet) and payment notifications' state. */
+    private data class Sheets(
         val themeSheetOpen: Boolean,
         val quickAdd: QuickAddSheet?,
-        val lent: YouLent,
+        val currencySheetOpen: Boolean,
         val paymentNotifications: PayNotifStatus,
     )
 

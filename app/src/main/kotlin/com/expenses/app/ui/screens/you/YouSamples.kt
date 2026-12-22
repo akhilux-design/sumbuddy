@@ -66,10 +66,10 @@ object YouSamples {
 
     /**
      * design/spec/v1.0.0 B 34: You (MORE) with its second row, Quick add, "Add an expense from Quick Settings"; ₹7,000
-     * still lent and "1.0.0 · Up to date" as the design draws them.
+     * to come back, ₹4,000 to give back (E 148's line, as B 34 now draws it) and "1.0.0 · Up to date".
      */
     val quickAddRow: YouUiState = default.copy(
-        lent = YouLent.StillOut(700_000),
+        lent = YouLent.StillOut(700_000, toGiveBackMinor = 400_000),
         update = YouUpdate(installedName = "1.0.0", newVersion = null, checksOn = true),
     )
 

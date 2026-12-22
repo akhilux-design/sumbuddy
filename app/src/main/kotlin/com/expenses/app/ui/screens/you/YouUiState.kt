@@ -41,6 +41,10 @@ import java.time.LocalDate
  * @param paymentNotifications 1.0.0 part A: what TRACKING's Payment notifications row says (spec.md b6;
  * design/spec/v1.0.0 A 00, A 01, A 19): "Off", "On · 5 apps", "On · no apps found", "On · all apps off" or "Needs access
  * in Android".
+ * @param currency 1.0.0 part G (step S16): the open currency's ISO 4217 code, which the Currency row under CURRENCY
+ * names, "Indian rupee (₹)" or "US dollar ($)" (design/spec/v1.0.0 G 180, G 181).
+ * @param currencySheetOpen 1.0.0 part G: true while the Currency sheet the Currency row opens is over You (G 182 to
+ * G 187). It stays open under Add a currency, so Back from that screen shows it again (spec-G.md (d)).
  */
 @Immutable
 data class YouUiState(
@@ -62,6 +66,8 @@ data class YouUiState(
     val quickTileAdded: Boolean = false,
     val quickAdd: QuickAddPage? = null,
     val paymentNotifications: PayNotifStatus = PayNotifStatus.Off,
+    val currency: String = Expense.INR,
+    val currencySheetOpen: Boolean = false,
 )
 
 /** What the Quick add sheet over You shows (design/spec/v1.0.0 B 35 to B 38; spec b7). */
@@ -126,14 +132,15 @@ sealed interface YouLent {
     /** The rule. */
     companion object {
         /**
-         * What the row says about both sides of lending in one currency ([summary]): nothing ever, nothing out, or what is
-         * out on each side.
+         * What the row says about both sides of lending in [currency] ([summary], read in it): nothing ever, nothing out,
+         * or what is out on each side.
          */
-        fun of(summary: LendSummary): YouLent = when {
+        fun of(summary: LendSummary, currency: String = Expense.INR): YouLent = when {
             summary.nothingEitherWay -> NoneYet
             summary.lent.stillOutMinor > 0 || summary.borrowed.stillOutMinor > 0 -> StillOut(
                 toComeBackMinor = summary.lent.stillOutMinor.coerceAtLeast(0),
                 toGiveBackMinor = summary.borrowed.stillOutMinor.coerceAtLeast(0),
+                currency = currency,
             )
             else -> NothingOut
         }
@@ -262,4 +269,13 @@ sealed interface YouEvent {
 
     /** The Theme sheet was closed without a new choice: a tap on the scrim or the chosen line, a drag down, or Back. */
     data object CloseTheme : YouEvent
+
+    /** 1.0.0 part G: the Currency row under CURRENCY was tapped: open the Currency sheet (G 182 to G 185). */
+    data object OpenCurrency : YouEvent
+
+    /**
+     * 1.0.0 part G: the Currency sheet closed: a currency was chosen (spec-G.md b5), or a tap on the scrim, a drag down,
+     * or Back.
+     */
+    data object CloseCurrency : YouEvent
 }

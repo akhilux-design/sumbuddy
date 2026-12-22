@@ -114,8 +114,8 @@ sealed interface CurrencySheetEffect {
  * currencies with this month's total, the open one ticked; choosing one opens it; Remove takes off one that holds
  * nothing at once, with Undo, and asks before deleting one that holds data.
  *
- * Not yet on You: S16 (W8) hosts it from You's CURRENCY row and gives [CurrencySheetEvent.AddCurrency] and
- * [CurrencySheetEvent.Close] their navigation.
+ * You hosts it (S16): its CURRENCY row opens the sheet, [CurrencySheetEvent.AddCurrency] opens Add a currency with the
+ * sheet kept under it, and [CurrencySheetEvent.Close] and [CurrencySheetEffect.Close] close it.
  *
  * @param currencies the added currencies, the open one and what each holds.
  * @param month the current month, as it changes ([com.expenses.app.ui.time.minuteTicks] and `months`).

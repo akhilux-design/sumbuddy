@@ -2,6 +2,7 @@ package com.expenses.app.ui.screens.home
 
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalContext
@@ -37,6 +38,7 @@ import com.expenses.app.ui.nav.mainTab
 import com.expenses.app.ui.nav.openTab
 import com.expenses.app.ui.nav.rememberNavigateOnce
 import com.expenses.app.ui.screens.activity.ActivityItemId
+import com.expenses.app.ui.screens.currency.BackToTopInANewCurrency
 import com.expenses.app.ui.screens.onboarding.hasSmsAccess
 import com.expenses.app.ui.screens.paynotif.observePayNotifStatus
 import com.expenses.app.ui.screens.paynotif.payNotifRoute
@@ -121,10 +123,14 @@ private fun HomeRoute(contentPadding: PaddingValues, navController: NavControlle
         onPauseOrDispose {}
     }
     val once = rememberNavigateOnce()
+    val listState = rememberLazyListState()
     state?.let { shown ->
+        // 1.0.0 part G (S16, spec-G.md b4, b5): in a currency just opened, on You or by adding it, Home starts at its top.
+        BackToTopInANewCurrency(currency = shown.currency, listState = listState)
         HomeScreen(
             state = shown,
             contentPadding = contentPadding,
+            listState = listState,
             onEvent = { event ->
                 when (event) {
                     // Add expense starts in this Home's context: Family chosen on the Family side (spec-F.md b1).

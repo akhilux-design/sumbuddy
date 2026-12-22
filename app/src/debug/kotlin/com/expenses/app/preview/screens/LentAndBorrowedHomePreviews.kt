@@ -91,8 +91,8 @@ private const val H230_GROUPS_INDEX = 5
  */
 private const val H235_GROUPS_INDEX = 4
 
-/** Android's largest font size. */
-private const val LARGEST_FONT_SCALE = 2f
+/** Android's largest font size (also You at the largest text, G 193). */
+internal const val LARGEST_FONT_SCALE = 2f
 
 /** The "1.0 together" frames' sample (plan-1.0.md 2.8): Monday 16 Nov 2026, ₹18,240 in November. */
 private object TogetherSamples {
@@ -235,7 +235,7 @@ private fun You(state: YouUiState, atMore: Boolean) {
  * scaling above 130%), or as the phone has it when [scale] is null.
  */
 @Composable
-private fun FontScale(scale: Float?, content: @Composable () -> Unit) {
+internal fun FontScale(scale: Float?, content: @Composable () -> Unit) {
     if (scale == null) return content()
     val context = LocalContext.current
     val density = remember(context, scale) {

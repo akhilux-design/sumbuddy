@@ -88,8 +88,7 @@ sealed interface AddCurrencyEffect {
  * currency but rupees, SUGGESTED first, searchable by name, code and country; a tap asks "Keep US dollars apart?", and
  * "Add US dollars" adds it and opens it.
  *
- * Reachable only through its route ([com.expenses.app.ui.nav.AddCurrency]) until S16 (W8) opens it from the Currency
- * sheet.
+ * Opened from the Currency sheet on You ([com.expenses.app.ui.nav.AddCurrency], S16).
  *
  * @param currencies the added currencies and what each holds.
  * @param savedState keeps what is typed.

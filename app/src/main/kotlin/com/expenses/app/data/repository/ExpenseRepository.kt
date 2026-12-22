@@ -67,7 +67,9 @@ import kotlinx.coroutines.flow.map
  * naming a file that is gone; a file left behind (the app stopped in between) is the daily sweep's ([keptPhotoNames],
  * [forgetPhotos]). Called inside a caller's own transaction, the file goes when this call's part returns, before the
  * caller's commit; a caller that then rolls back leaves a row naming a file that is gone, which Expense detail does not
- * show and the sweep clears. A photo is never sent anywhere: nothing here tells [personalChanges] about one.
+ * show and the sweep clears. A caller with a transaction of its own that deletes rows uses [deleteLeavingPhoto] and
+ * deletes the files after its commit (deleting a currency, 1.0.0 CL-5). A photo is never sent anywhere: nothing here
+ * tells [personalChanges] about one.
  *
  * @param personalChanges the listener, read on each write (the app's is made after this repository).
  * @param afterDeleting runs inside the transaction of [delete] and [deleteSmsBefore], after the rows are gone: the app
@@ -403,14 +405,22 @@ class ExpenseRepository(
      * from the phone after the row is (1.0.0, spec-F.md b10: Undo on Expense added, a currency deleted).
      */
     suspend fun delete(id: Long) {
-        val photo = transactions.run {
-            val row = expenses.get(id)
-            row?.let { personalChanges().onDeleting(listOf(it)) }
-            expenses.delete(id)
-            afterDeleting()
-            row?.photoFile
-        }
-        photo?.let { deleteKeptPhoto(it) }
+        deleteLeavingPhoto(id)?.let { deleteKeptPhoto(it) }
+    }
+
+    /**
+     * [delete] without deleting the kept photo's file: the row goes as [delete] takes it, and the name of the photo it
+     * kept comes back (null for none) for the caller to delete once its own transaction is stored. For a caller that
+     * runs this inside a transaction of its own ([CurrencyRepository.delete], 1.0.0 W7 review CL-5): a file deleted
+     * here would go before that transaction commits, and with [delete] the caller's own after-commit delete was a second
+     * one.
+     */
+    suspend fun deleteLeavingPhoto(id: Long): String? = transactions.run {
+        val row = expenses.get(id)
+        row?.let { personalChanges().onDeleting(listOf(it)) }
+        expenses.delete(id)
+        afterDeleting()
+        row?.photoFile
     }
 
     /**

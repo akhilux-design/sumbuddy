@@ -19,6 +19,7 @@ import com.expenses.app.notify.PaymentApps
 import com.expenses.app.quickadd.QuickAdd
 import com.expenses.app.ui.components.MainTab
 import com.expenses.app.ui.nav.AccountsAndCards
+import com.expenses.app.ui.nav.AddCurrency
 import com.expenses.app.ui.nav.AppUpdate
 import com.expenses.app.ui.nav.Categories
 import com.expenses.app.ui.nav.ExpenseDetail
@@ -38,6 +39,10 @@ import com.expenses.app.ui.nav.leave
 import com.expenses.app.ui.nav.openSourceCode
 import com.expenses.app.ui.nav.mainTab
 import com.expenses.app.ui.nav.rememberNavigateOnce
+import com.expenses.app.ui.screens.currency.CurrencySheetEffect
+import com.expenses.app.ui.screens.currency.CurrencySheetEvent
+import com.expenses.app.ui.screens.currency.CurrencyViewModel
+import com.expenses.app.ui.screens.currency.currencySheetViewModel
 import com.expenses.app.ui.screens.onboarding.CollectEffects
 import com.expenses.app.ui.screens.onboarding.hasSmsAccess
 import com.expenses.app.ui.screens.payment.SystemDatePicker
@@ -45,7 +50,6 @@ import com.expenses.app.ui.screens.paynotif.observePayNotifStatus
 import com.expenses.app.ui.screens.paynotif.payNotifRoute
 import com.expenses.app.ui.screens.signin.ActionProblemHaptic
 import com.expenses.app.ui.theme.LocalAppHaptics
-import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 
 /**
@@ -76,6 +80,8 @@ fun NavGraphBuilder.youDestinations(navController: NavController) {
             onOpenPaymentNotifications = { hasAccess ->
                 once { navController.navigate(payNotifRoute(hasAccess)) { launchSingleTop = true } }
             },
+            // 1.0.0 part G (S16, spec-G.md (d)): over You, which keeps the Currency sheet open under it.
+            onOpenAddCurrency = { once { navController.navigate(AddCurrency) { launchSingleTop = true } } },
         )
     }
     composable<TurnOnSmsTracking> { entry ->
@@ -163,6 +169,11 @@ fun NavGraphBuilder.youDestinations(navController: NavController) {
  * first when needed ("Share a family month").
  * @param onOpenPaymentNotifications opens Payment notifications: its settings when Android gives access (true), else its
  * intro (1.0.0 part A).
+ * @param onOpenAddCurrency opens Add a currency (1.0.0 part G, G 188), with the Currency sheet kept open under it.
+ *
+ * 1.0.0 part G (S16): the Currency row opens the Currency sheet over You ([CurrencyViewModel], G 182 to G 187). A tap
+ * on a currency opens it, closes the sheet and stays on You (spec-G.md b5); every screen that reads the open currency
+ * follows it. Remove and the delete dialog work in the sheet; "Add a currency" opens its screen.
  */
 @Composable
 private fun YouRoute(
@@ -179,6 +190,7 @@ private fun YouRoute(
     onOpenAppUpdate: () -> Unit,
     onOpenFamily: (hasFamily: Boolean) -> Unit,
     onOpenPaymentNotifications: (hasAccess: Boolean) -> Unit,
+    onOpenAddCurrency: () -> Unit,
 ) {
     val context = LocalContext.current
     val appContext = context.applicationContext
@@ -188,7 +200,7 @@ private fun YouRoute(
             customCategories = app.customCategories.observeAll(),
             update = app.appUpdates.overview,
             // 1.0.0 part E3 (S13b): both sides for MORE's "Lent and borrowed" (spec-E.md b12, E 148).
-            lendSummary = app.settings.openCurrency.flatMapLatest { app.loans.observeLendSummary(it.code) },
+            lendSummary = app.loans::observeLendSummary,
             // 1.0.0 part A (S8): TRACKING's Payment notifications row follows the feature, Android's access and the
             // apps found.
             paymentNotifications = { checks ->
@@ -202,15 +214,44 @@ private fun YouRoute(
         )
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
+    // 1.0.0 part G: the Currency sheet's own ViewModel; it reads the currencies only while the sheet is open.
+    val currencySheetModel = currencySheetViewModel()
+    CollectEffects(currencySheetModel.effect) { effect ->
+        when (effect) {
+            // A currency was chosen (b5): the sheet closes and You stays; its lines go with it.
+            CurrencySheetEffect.Close -> {
+                currencySheetModel.onEvent(CurrencySheetEvent.Close)
+                viewModel.onEvent(YouEvent.CloseCurrency)
+            }
+        }
+    }
     // Back in front: payment notifications' access and apps are read again (part A).
     LifecycleResumeEffect(viewModel) {
         viewModel.onResumed()
         onPauseOrDispose {}
     }
     state?.let { shown ->
+        val currencySheet = if (shown.currencySheetOpen) {
+            currencySheetModel.state.collectAsStateWithLifecycle().value
+        } else {
+            null
+        }
         YouScreen(
             state = shown,
             contentPadding = contentPadding,
+            currencySheet = currencySheet,
+            onCurrencySheetEvent = { event ->
+                when (event) {
+                    CurrencySheetEvent.AddCurrency -> onOpenAddCurrency()
+                    CurrencySheetEvent.Close -> {
+                        currencySheetModel.onEvent(event)
+                        viewModel.onEvent(YouEvent.CloseCurrency)
+                    }
+                    is CurrencySheetEvent.Choose, is CurrencySheetEvent.Remove, is CurrencySheetEvent.Undo,
+                    CurrencySheetEvent.ConfirmDelete, CurrencySheetEvent.CancelDelete,
+                    -> currencySheetModel.onEvent(event)
+                }
+            },
             onEvent = { event ->
                 when (event) {
                     YouEvent.OpenAccountsAndCards -> onOpenAccounts()
@@ -235,7 +276,7 @@ private fun YouRoute(
                         QuickAdd.requestTile(context, viewModel::onTileAnswer)
                     }
                     is YouEvent.SetReminders, YouEvent.OpenTheme, is YouEvent.ChooseTheme, YouEvent.CloseTheme,
-                    YouEvent.OpenQuickAdd, YouEvent.CloseQuickAdd,
+                    YouEvent.OpenQuickAdd, YouEvent.CloseQuickAdd, YouEvent.OpenCurrency, YouEvent.CloseCurrency,
                     -> viewModel.onEvent(event)
                 }
             },

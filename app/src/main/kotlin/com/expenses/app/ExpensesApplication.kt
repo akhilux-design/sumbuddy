@@ -8,6 +8,7 @@ import com.expenses.app.notify.NotificationAccess
 import com.expenses.app.quickadd.QuickAdd
 import com.expenses.app.sms.IncomingSmsWorker
 import com.expenses.app.sms.PaymentNotifications
+import com.expenses.app.ui.screens.currency.CurrencySwitch
 import java.time.Instant
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -28,8 +29,9 @@ import kotlinx.coroutines.launch
  * on SMS that arrived while nothing read them: when the app starts with SMS tracking on, and each time tracking
  * begins (onboarding done, or tracking turned on again), plans the card bill reminders (docs/card-bills.md 2.7) and
  * the daily update check (v0.3.3, App update), publishes the launcher shortcut "Add expense" (Quick add, spec b7),
- * asks Android to connect the payment notifications listener again while that feature is on (1.0.0 part A, spec b2), and
- * sweeps photo files left behind (1.0.0 part F4, spec-F.md b9, b10).
+ * asks Android to connect the payment notifications listener again while that feature is on (1.0.0 part A, spec b2),
+ * sweeps photo files left behind (1.0.0 part F4, spec-F.md b9, b10), and keeps Home on its Me side while another currency
+ * than rupees is open (1.0.0 part G, spec-G.md b5).
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class ExpensesApplication : Application() {
@@ -149,6 +151,11 @@ class ExpensesApplication : Application() {
                 .distinctUntilChanged()
                 .filter { it }
                 .collect { IncomingSmsWorker.catchUp(this@ExpensesApplication) }
+        }
+        container.appScope.launch {
+            // 1.0.0 part G (S16, build/keep/v1.0.0/spec-G.md b5, R5): Family is rupees only, so Home is on its Me side
+            // while another currency is open, and stays there back in rupees.
+            CurrencySwitch.keepHomeOnMeOutsideRupees(container.settings.openCurrency, container.homeView)
         }
     }
 }

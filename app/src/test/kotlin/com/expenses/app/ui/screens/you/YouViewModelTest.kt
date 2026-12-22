@@ -147,7 +147,7 @@ class YouViewModelTest {
         val settings = SettingsRepository(PreferenceDataStoreFactory.create(scope = backgroundScope) { File(folder, "settings.preferences_pb") })
         val auth = MutableStateFlow<AuthState>(AuthState.SignedOut)
         val vm = viewModels.keep {
-            YouViewModel(settings, test.accounts, test.readSms, TestClock, auth, lendSummary = test.loans.observeLendSummary())
+            YouViewModel(settings, test.accounts, test.readSms, TestClock, auth, lendSummary = test.loans::observeLendSummary)
         }
         backgroundScope.launch { vm.state.collect {} }
         assertEquals(YouLent.NoneYet, vm.state.filterNotNull().first().lent)
@@ -167,7 +167,7 @@ class YouViewModelTest {
         val settings = SettingsRepository(PreferenceDataStoreFactory.create(scope = backgroundScope) { File(folder, "settings.preferences_pb") })
         val auth = MutableStateFlow<AuthState>(AuthState.SignedOut)
         val vm = viewModels.keep {
-            YouViewModel(settings, test.accounts, test.readSms, TestClock, auth, lendSummary = test.loans.observeLendSummary())
+            YouViewModel(settings, test.accounts, test.readSms, TestClock, auth, lendSummary = test.loans::observeLendSummary)
         }
         backgroundScope.launch { vm.state.collect {} }
         assertEquals(LoanDirection.LENT, vm.state.filterNotNull().first().lent.opensOn)

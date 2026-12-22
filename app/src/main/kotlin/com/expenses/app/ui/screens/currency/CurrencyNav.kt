@@ -24,7 +24,8 @@ import com.expenses.app.ui.time.undoBarMillis
  * G 188 to G 192), a push screen. "Add US dollars" plays `haptic/confirm`, closes it and every screen above Home (the
  * Currency sheet on You goes with You's saved screens) and opens Home.
  *
- * Nothing navigates here yet: S16 (W8) opens it from the Currency sheet, and S17 (W8) scrolls Home to the top for it.
+ * The Currency sheet on You opens it (S16) and stays open under it, so Back shows the sheet again; Home then starts at
+ * its top in the currency just added ([BackToTopInANewCurrency]).
  */
 fun NavGraphBuilder.currencyDestinations(navController: NavController) {
     composable<AddCurrency> { entry ->
@@ -52,8 +53,8 @@ fun NavGraphBuilder.currencyDestinations(navController: NavController) {
 }
 
 /**
- * The Currency sheet's ViewModel for the screen it is shown on (You, S16): this month from the clock, and the removed
- * line's time from Android's accessibility settings ([undoBarMillis]).
+ * The Currency sheet's ViewModel for the screen it is shown on (You, S16; kept with You's screen): this month from the
+ * clock, and the removed line's time from Android's accessibility settings ([undoBarMillis]).
  */
 @Composable
 fun currencySheetViewModel(): CurrencyViewModel {

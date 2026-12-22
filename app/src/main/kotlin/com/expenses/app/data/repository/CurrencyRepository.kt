@@ -171,18 +171,20 @@ class CurrencyRepository(
      * from the phone stay, whatever their status, and go back under rupees, where they are not counted; rupee payments
      * marked as moved to it stay moved (b9). Returns false, and deletes nothing, for rupees, the open currency or one
      * that is not added.
+     *
+     * The photo files go only once the whole transaction is stored, each once (W7 review, CL-5): the rows are deleted with
+     * [ExpenseRepository.deleteLeavingPhoto], which leaves the files to this, so a delete that rolls back never takes a
+     * photo whose row is still there.
      */
     suspend fun delete(code: String): Boolean = writes.withLock {
         val now = settings.openCurrency.first()
         if (code == Expense.INR || code == now.code || code !in now.added) return@withLock false
         val photos = transactions.run {
             dao.loanIds(code).forEach { loans.deleteLoan(it) }
-            val typed = dao.typedRows(code)
-            typed.forEach { expenses.delete(it.id) }
-            typed.mapNotNull { it.photoFile }
+            dao.typedRows(code).mapNotNull { expenses.deleteLeavingPhoto(it.id) }
         }
         settings.setCurrencies(now.added - code)
-        photos.forEach { deleteKeptPhoto(it) }
+        photos.distinct().forEach { deleteKeptPhoto(it) }
         true
     }
 
