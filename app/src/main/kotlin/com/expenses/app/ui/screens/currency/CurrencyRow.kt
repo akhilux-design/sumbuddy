@@ -34,8 +34,14 @@ import com.expenses.app.ui.theme.Space
 /** The Currency Tile: 40 by 40 (design/spec/v1.0.0 Group/01, Size=Regular). */
 private val TileSize = 40.dp
 
-/** A mark of up to this many characters is drawn in Heading/M ("₹", "$", "A$"); a longer one in Label ("AED", "CA$"). */
+/** A mark of up to this many characters is drawn in Heading/M ("₹", "$", "A$"); a longer one in Label ("CHF", "CA$"). */
 private const val LargeMarkLength = 2
+
+/** A drawn sign's height on the tile, of Heading/M's 20: 14, as high as the letters and digits beside it. */
+private const val DrawnSignHeight = 14f / 20f
+
+/** The tile does not grow with the text, so a drawn sign stops at 4 from its sides at the largest text sizes. */
+private val DrawnSignMaxWidth = TileSize - Space.s4 * 2
 
 /** A row of the Currency sheet: 64 high (G 182 to G 186), as the Theme sheet's. */
 private val SheetRowHeight = 64.dp
@@ -54,8 +60,9 @@ enum class CurrencyRowLook {
 
 /**
  * The Currency Tile (design/spec/v1.0.0 Group/01; DG13): the currency's mark centred in a 40 by 40 rounded square,
- * radius md. The sign when it is one or two characters ("₹", "$", "A$") in Heading/M; a longer mark ("AED", "CA$",
- * "JP¥") in Label. Never a flag. Hidden from screen readers: the row says the currency's name.
+ * radius md. The sign when it is one or two characters ("₹", "$", "A$") in Heading/M; a longer mark ("CHF", "CA$",
+ * "JP¥") in Label; the new signs of the UAE dirham, the Saudi riyal and the Omani rial, which no font has, as pictures
+ * ([DrawnCurrencySign]; owner, 23 Dec 2026). Never a flag. Hidden from screen readers: the row says the currency's name.
  *
  * @param code the currency's ISO 4217 code.
  * @param onRaised true on a raised surface (the sheet, On=Raised: `color/bg/on-raised`); false on a card
@@ -63,6 +70,7 @@ enum class CurrencyRowLook {
  */
 @Composable
 fun CurrencyTile(code: String, onRaised: Boolean, modifier: Modifier = Modifier) {
+    val drawn = DrawnCurrencySign.of(code)
     val mark = CurrencyInfo.of(code).mark.trim()
     val colors = AppTheme.colors
     Box(
@@ -72,13 +80,17 @@ fun CurrencyTile(code: String, onRaised: Boolean, modifier: Modifier = Modifier)
             .clearAndSetSemantics { },
         contentAlignment = Alignment.Center,
     ) {
-        AppText(
-            text = mark,
-            style = if (mark.length <= LargeMarkLength) AppTheme.type.headingM else AppTheme.type.label,
-            color = colors.textPrimary,
-            textAlign = TextAlign.Center,
-            maxLines = 1,
-        )
+        if (drawn != null) {
+            CurrencySignImage(drawn, style = AppTheme.type.headingM, heightInText = DrawnSignHeight, maxWidth = DrawnSignMaxWidth)
+        } else {
+            AppText(
+                text = mark,
+                style = if (mark.length <= LargeMarkLength) AppTheme.type.headingM else AppTheme.type.label,
+                color = colors.textPrimary,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+            )
+        }
     }
 }
 

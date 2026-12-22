@@ -22,7 +22,7 @@ enum class Grouping {
  * @param code the ISO 4217 code, for example "USD".
  * @param scale the digits after the point: 2 for rupees and dollars, 0 for yen, 3 for the Kuwaiti dinar.
  * @param mark what goes before the number: the sign when it holds one that is not a letter ("₹", "$", "€", "CA$",
- * "JP¥"), else the code and a no-break space ("AED "). Never a flag.
+ * "JP¥"), else the code and a no-break space ("AED "), also for the new signs no font has yet ([markOf]). Never a flag.
  * @param grouping how the whole part is grouped: Indian for rupees, threes for the rest.
  * @param capMinor the largest amount that can be typed, in minor units: [MAX_AMOUNT_MINOR_RUPEES] (₹1 crore) for
  * rupees, [MAX_AMOUNT_MINOR_OTHER] for every other currency (one rule, no list; a typo is still caught).
@@ -56,6 +56,13 @@ class CurrencyInfo private constructor(
         /** The rupee sign. The only place in the app's code, with `Money.kt`, that writes it (BuildRulesTest). */
         const val RUPEE_MARK: String = "₹"
 
+        /**
+         * The currency signs Unicode added from version 17 (September 2025) on: the Saudi riyal, the Maldivian rufiyaa, the
+         * UAE dirham, the Omani rial and the places left in their block. Android's currency data can learn them before the
+         * phone's and the app's fonts do, and they would then be empty boxes.
+         */
+        private val SignsWithoutFonts = '\u20C1'..'\u20CF'
+
         /** No-break space between a code mark and the number: "AED 1,240" never breaks between them. */
         private const val NO_BREAK_SPACE = '\u00A0'
 
@@ -87,17 +94,25 @@ class CurrencyInfo private constructor(
         private fun load(code: String): CurrencyInfo {
             val currency = runCatching { Currency.getInstance(code) }.getOrNull()
             val scale = currency?.defaultFractionDigits?.takeIf { it in 0..4 } ?: 2
-            val symbol = currency?.getSymbol(EN_IN).orEmpty()
-            val mark = if (symbol.isNotEmpty() && symbol.any { !it.isLetter() && !it.isWhitespace() }) symbol else "$code$NO_BREAK_SPACE"
             return CurrencyInfo(
                 code = code,
                 scale = scale,
-                mark = mark,
+                mark = markOf(code, currency?.getSymbol(EN_IN).orEmpty()),
                 grouping = Grouping.THREES,
                 capMinor = MAX_AMOUNT_MINOR_OTHER,
                 nameSingular = currency?.name(PLURAL_ONE) ?: code,
                 namePlural = currency?.name(PLURAL_OTHER) ?: code,
             )
+        }
+
+        /**
+         * What goes before the number for the currency [code] when Android's sign for it is [symbol]: the sign when it holds
+         * one that is not a letter, else the code and a no-break space. A sign no font has yet counts as none, so amounts
+         * stay "AED 1,240" on every phone; the currency tiles draw those (`DrawnCurrencySign`; owner, 23 Dec 2026).
+         */
+        internal fun markOf(code: String, symbol: String): String {
+            val typed = symbol.any { !it.isLetter() && !it.isWhitespace() } && symbol.none { it in SignsWithoutFonts }
+            return if (typed) symbol else "$code$NO_BREAK_SPACE"
         }
 
         private const val PLURAL_ONE = "one"

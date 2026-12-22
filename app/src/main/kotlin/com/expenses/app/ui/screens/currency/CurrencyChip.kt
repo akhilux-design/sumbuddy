@@ -7,6 +7,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectable
@@ -23,6 +24,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -55,11 +57,8 @@ private val UnselectedStrokeWidth = 1.5.dp
 /** A sign of up to this many characters ("₹", "A$") is Body/M Strong in a circle; a longer one ("CA$") Label in a pill. */
 private const val LargeMarkLength = 2
 
-/**
- * The sign the chip shows before the code, or null for a currency with no sign of its own ("AED", "CHF"), whose mark is its
- * code: the chip then says the code once, with no tile (owner, 23 Dec 2026: "Show it once").
- */
-internal fun currencyChipSign(code: String): String? = CurrencyInfo.of(code).mark.trim().takeIf { it != code }
+/** A drawn sign's height in the small circle, of Body/M Strong's 14: 12, the least the UAE's guide allows for its own. */
+private const val DrawnSignHeight = 12f / 14f
 
 /**
  * The Currency Chip (1.0.0 part G, S18; design/spec/v1.0.0 Group/01 `1199:118952`, G 216, G 217, G 219): one currency
@@ -72,7 +71,8 @@ internal fun currencyChipSign(code: String): String? = CurrencyInfo.of(code).mar
  * the chip is as wide chosen as not. The choice is still not shown by colour alone: the amount's label ("AMOUNT IN
  * RUPEES") and its prefix name the currency, and screen readers hear "selected".
  *
- * A currency with no sign of its own is the code alone, "AED", never "AED AED" ([currencyChipSign]).
+ * The UAE dirham, the Saudi riyal and the Omani rial show their new signs as pictures ([DrawnCurrencySign]). A currency
+ * with no sign of its own is the code alone, "CHF", with no tile, never "CHF CHF" (owner, the same day: "Show it once").
  *
  * Screen readers hear the currency's name for many and whether it is chosen: "US dollars, selected" / "Rupees"
  * ([Role.RadioButton]; put `Modifier.selectableGroup()` on the row).
@@ -92,7 +92,7 @@ fun CurrencyChip(
 ) {
     val colors = AppTheme.colors
     val haptics = LocalAppHaptics.current
-    val sign = currencyChipSign(code)
+    val hasSign = hasCurrencySign(code)
     val shape = RoundedCornerShape(Radius.full)
     val interactionSource = remember { MutableInteractionSource() }
     val fill by fadingColor(if (selected) colors.brandPrimary else colors.bgSurfaceRaised, label = "currencyChipFill")
@@ -134,11 +134,11 @@ fun CurrencyChip(
             }
             // Chosen or not, so its width never changes: the circle sits 4 inside the pill's round end; with no circle, the
             // code sits as in the Chip, 16 at each side.
-            .padding(start = if (sign != null) Space.s4 else Space.s16, end = Space.s16, top = Space.s4, bottom = Space.s4),
+            .padding(start = if (hasSign) Space.s4 else Space.s16, end = Space.s16, top = Space.s4, bottom = Space.s4),
         horizontalArrangement = Arrangement.spacedBy(Space.s8),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (sign != null) SmallCurrencyTile(sign = sign, onBrand = selected)
+        if (hasSign) SmallCurrencyTile(code = code, onBrand = selected)
         AppText(
             text = code,
             style = AppTheme.type.bodyMStrong,
@@ -150,14 +150,16 @@ fun CurrencyChip(
 }
 
 /**
- * The Currency Tile, Size=Small: the currency's [sign] in a circle, 32 by 32, on `color/bg/on-raised` (On=Raised) or, in a
+ * The Currency Tile, Size=Small: the sign of the currency [code] in a circle, 32 by 32, on `color/bg/on-raised` (On=Raised) or, in a
  * chosen chip, on `color/brand/soft` (On=Brand). It grows with the text size and stays a circle; a sign of three or more
  * characters ("CA$", "JP¥") sits in a small pill of the same height, so it never touches the edge. Hidden from screen
  * readers: the chip says the currency's name.
  */
 @Composable
-private fun SmallCurrencyTile(sign: String, onBrand: Boolean) {
-    val long = sign.length > LargeMarkLength
+private fun SmallCurrencyTile(code: String, onBrand: Boolean) {
+    val drawn = DrawnCurrencySign.of(code)
+    val mark = CurrencyInfo.of(code).mark.trim()
+    val long = drawn == null && mark.length > LargeMarkLength
     val colors = AppTheme.colors
     val fill by fadingColor(if (onBrand) colors.brandSoft else colors.bgOnRaised, label = "currencyTileFill")
     Box(
@@ -173,12 +175,21 @@ private fun SmallCurrencyTile(sign: String, onBrand: Boolean) {
             },
         contentAlignment = Alignment.Center,
     ) {
-        AppText(
-            text = sign,
-            style = if (long) AppTheme.type.label else AppTheme.type.bodyMStrong,
-            color = colors.textPrimary,
-            textAlign = TextAlign.Center,
-            maxLines = 1,
-        )
+        if (drawn != null) {
+            // As high as a line of the typed signs' text, so the circle grows with the text size just as theirs does.
+            val style = AppTheme.type.bodyMStrong
+            Box(
+                modifier = Modifier.height(with(LocalDensity.current) { style.lineHeight.toDp() }),
+                contentAlignment = Alignment.Center,
+            ) { CurrencySignImage(drawn, style = style, heightInText = DrawnSignHeight) }
+        } else {
+            AppText(
+                text = mark,
+                style = if (long) AppTheme.type.label else AppTheme.type.bodyMStrong,
+                color = colors.textPrimary,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+            )
+        }
     }
 }

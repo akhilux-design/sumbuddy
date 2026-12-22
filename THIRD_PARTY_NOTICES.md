@@ -71,6 +71,19 @@ ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
 OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 ```
 
+## Currency signs
+
+The signs of three currencies (`design/icons/currency/`, the app's `ic_currency_*.xml`) are drawn from files on Wikimedia
+Commons, which gives them as free of copyright:
+
+| Sign | File | Terms on Commons |
+|---|---|---|
+| UAE dirham | https://commons.wikimedia.org/wiki/File:UAE_Dirham_Symbol.svg, by ARABCREATOR7 | CC0 1.0 |
+| Saudi riyal | https://commons.wikimedia.org/wiki/File:Saudi_Riyal_Symbol.svg, by the Saudi Central Bank | Public domain |
+| Omani rial | https://commons.wikimedia.org/wiki/File:Omani_rial_black_medium.svg, by the Central Bank of Oman | Public domain |
+
+They are used only to name these currencies.
+
 ## The Google "G" logo
 
 `app/src/main/res/drawable/ic_google_logo.xml` and `design/spec/components/Google-Button.*` show the Google "G" logo,

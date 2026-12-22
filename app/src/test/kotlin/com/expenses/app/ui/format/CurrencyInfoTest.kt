@@ -29,6 +29,15 @@ class CurrencyInfoTest {
         assertEquals("₹", CurrencyInfo.of("INR").mark)
     }
 
+    /** A sign newer than every font (AED U+20C3, SAR U+20C1, OMR U+20C4) would be an empty box in an amount (OW-4). */
+    @Test fun aSignNoFontHasYetIsNotAMark() {
+        assertEquals("AED$nbsp", CurrencyInfo.markOf("AED", "\u20C3"))
+        assertEquals("SAR$nbsp", CurrencyInfo.markOf("SAR", "\u20C1"))
+        assertEquals("OMR$nbsp", CurrencyInfo.markOf("OMR", "OMR\u20C4"))
+        assertEquals("\u20BA", CurrencyInfo.markOf("TRY", "\u20BA"))
+        assertEquals("QQQ$nbsp", CurrencyInfo.markOf("QQQ", ""))
+    }
+
     @Test fun decimalsAreTheCurrencysOwn() {
         assertEquals(2, CurrencyInfo.of("USD").scale)
         assertEquals(0, CurrencyInfo.of("JPY").scale)

@@ -34,6 +34,20 @@ check_circle, clock, coins, copy, download, edit, eye, eye_off, file, film, fold
 home, link, lock, logout, mail, medical, message, moon, pet, phone, plane, plus, pointer, receipt, repeat, school,
 search, sparkle, split, sprout, sun, target, trash, user, user_plus, users, wifi_off
 
+## Currency signs
+
+`currency/aed.svg`, `sar.svg` and `omr.svg` are the official signs of the UAE dirham (Unicode U+20C3), the Saudi riyal
+(U+20C1) and the Omani rial (U+20C4). They are not icons: no font has them yet, so the app draws them on currency tiles
+(`DrawnCurrencySign`; amounts keep the code, "AED 1,240"). One colour, tinted in code, each with its own proportions.
+In Figma: `Currency Sign`, page `v1.0.0`, Group/01. After changing one:
+
+```bash
+python3 design/tools/gen_currency_signs.py
+```
+
+The central bank of the UAE asks for at least 12 px in height, a clear space of a third of the height on every side, and
+the shape unchanged. Where they come from: `THIRD_PARTY_NOTICES.md`.
+
 ## Updating icons
 
 1. Export the changed icons from Figma as SVG into `svg/` with the names above.
