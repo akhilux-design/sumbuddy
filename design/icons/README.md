@@ -46,7 +46,11 @@ python3 design/tools/gen_currency_signs.py
 ```
 
 The central bank of the UAE asks for at least 12 px in height, a clear space of a third of the height on every side, and
-the shape unchanged. Where they come from: `THIRD_PARTY_NOTICES.md`.
+the shape unchanged; `CurrencySignImage` keeps the first two at every text size, for all three signs. Its guide also
+says (page 11): "Never use the currency symbol and 'AED' together — use one or the other, not both." The app reads that
+as a rule for amounts, and no amount carries the sign; the chip and the rows are labels that name the currency, where
+the sign is new and the code is what tells people which it is (build/keep/v1.0.0/questions.md OW-4). Where the signs
+come from: `THIRD_PARTY_NOTICES.md`.
 
 ## Updating icons
 

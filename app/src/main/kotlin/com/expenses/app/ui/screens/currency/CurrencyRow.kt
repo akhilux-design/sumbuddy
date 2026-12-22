@@ -46,7 +46,10 @@ private const val LargeMarkLength = 2
 /** A drawn sign's height on the tile, of Heading/M's 20: 14, as high as the letters and digits beside it. */
 private const val DrawnSignHeight = 14f / 20f
 
-/** The tile does not grow with the text, so its mark, drawn or typed, stops growing at 4 from its sides. */
+/**
+ * The tile does not grow with the text, so a typed mark stops growing at 4 from its sides. A drawn sign stops sooner,
+ * where its own clear space ends ([CurrencySignImage]).
+ */
 private val MarkMaxWidth = TileSize - Space.s4 * 2
 
 /** A row of the Currency sheet: 64 high (G 182 to G 186), as the Theme sheet's. */
@@ -87,7 +90,7 @@ fun CurrencyTile(code: String, onRaised: Boolean, modifier: Modifier = Modifier)
         contentAlignment = Alignment.Center,
     ) {
         if (drawn != null) {
-            CurrencySignImage(drawn, style = AppTheme.type.headingM, heightInText = DrawnSignHeight, maxWidth = MarkMaxWidth)
+            CurrencySignImage(drawn, style = AppTheme.type.headingM, heightInText = DrawnSignHeight, container = TileSize)
         } else {
             val style = if (mark.length <= LargeMarkLength) AppTheme.type.headingM else AppTheme.type.label
             CompositionLocalProvider(LocalDensity provides typedMarkDensity(mark, style)) {

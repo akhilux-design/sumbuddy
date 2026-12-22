@@ -10,6 +10,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import com.expenses.app.R
 import com.expenses.app.ui.format.CurrencyInfo
 import com.expenses.app.ui.theme.AppTheme
@@ -51,27 +52,35 @@ internal enum class DrawnCurrencySign(val code: String, @DrawableRes val drawabl
 internal fun hasCurrencySign(code: String): Boolean =
     DrawnCurrencySign.of(code) != null || CurrencyInfo.of(code).let { it.mark.trim() != it.code }
 
+/** The least height of a drawn sign, which the central bank of the UAE asks for its own; before [DrawnCurrencySign.scale]. */
+private val MinSignHeight = 12.dp
+
+/** The clear space a drawn sign keeps on every side, of its own height: a third, which the same guide asks for. */
+private const val ClearSpace = 1f / 3f
+
 /**
  * [sign] in `color/text/primary`, as high as [heightInText] of [style]'s text size, so it grows with the phone's text size
- * as the typed signs beside it do, but never wider than [maxWidth]. Says nothing to screen readers: the chip or row names
- * the currency.
+ * as the typed signs beside it do. It is never lower than [MinSignHeight], at the smallest text sizes, and it stops
+ * growing where a third of its height would no longer be clear on every side of it inside [container], the side of the
+ * circle or tile it sits in. Says nothing to screen readers: the chip or row names the currency.
  */
 @Composable
 internal fun CurrencySignImage(
     sign: DrawnCurrencySign,
     style: TextStyle,
     heightInText: Float,
+    container: Dp,
     modifier: Modifier = Modifier,
-    maxWidth: Dp = Dp.Infinity,
 ) {
     val painter = painterResource(sign.drawable)
     val widthInHeight = painter.intrinsicSize.width / painter.intrinsicSize.height
-    val height = with(LocalDensity.current) { style.fontSize.toDp() } * heightInText * sign.scale
-    val width = minOf(height * widthInHeight, maxWidth)
+    val wanted = maxOf(with(LocalDensity.current) { style.fontSize.toDp() } * heightInText, MinSignHeight) * sign.scale
+    val clear = minOf(container / (widthInHeight + ClearSpace * 2), container / (1f + ClearSpace * 2))
+    val height = minOf(wanted, clear)
     Image(
         painter = painter,
         contentDescription = null,
         colorFilter = ColorFilter.tint(AppTheme.colors.textPrimary),
-        modifier = modifier.size(width = width, height = width / widthInHeight),
+        modifier = modifier.size(width = height * widthInHeight, height = height),
     )
 }

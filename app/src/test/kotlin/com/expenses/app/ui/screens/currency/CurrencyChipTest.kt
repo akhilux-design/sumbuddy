@@ -41,6 +41,12 @@ class CurrencyChipTest {
     /** A row or column of a chip's picture is part of its circle when it holds this many pixels of the circle's colour. */
     private val CirclePixels = 8
 
+    /** Pixels in a dp at this test's density (xxhdpi). */
+    private val PxPerDp = 3
+
+    /** A soft edge and rounding: what a measured side may be short by, in pixels. */
+    private val Soft = 2
+
     @Test fun onlyACurrencyWithNoSignOfItsOwnIsItsCodeAlone() {
         listOf("INR", "USD", "CAD", "AED", "SAR", "OMR").forEach { assertTrue(it, hasCurrencySign(it)) }
         listOf("CHF", "KWD", "QQQ").forEach { assertFalse(it, hasCurrencySign(it)) }
@@ -90,7 +96,7 @@ class CurrencyChipTest {
 
     @Test fun aDrawnSignSitsInTheSameCircleAsATypedOneInTheTextsColour() {
         val codes = listOf("USD", "AED", "SAR", "OMR", "CHF")
-        val scales = listOf(1f, 2f)
+        val scales = listOf(0.85f, 1f, 2f)
         val themes = listOf(false, true)
         val circle = mutableMapOf<Boolean, Int>()
         val ink = mutableMapOf<Boolean, Int>()
@@ -113,10 +119,15 @@ class CurrencyChipTest {
             for (code in listOf("AED", "SAR", "OMR")) {
                 val bounds = chip(code, false).boundsOf(circle.getValue(false), atLeast = CirclePixels)
                 assertEquals("$code's circle at $scale", typed, bounds)
-                // The sign itself: pixels of exactly color/text/primary, inside the circle and clear of its edge.
+                // The sign itself: pixels of exactly color/text/primary, with a third of its height clear on every side
+                // inside the circle, and (the dirham and the riyal) never under 12 high.
                 for (dark in themes) {
-                    val sign = chip(code, dark).boundsOf(ink.getValue(dark), within = bounds!!)
-                    assertTrue("$code's sign at $scale, dark $dark: $sign in $bounds", sign != null && sign.left > bounds.left + 4 && sign.right < bounds.right - 4)
+                    val sign = requireNotNull(chip(code, dark).boundsOf(ink.getValue(dark), within = bounds!!)) { "$code's sign at $scale, dark $dark" }
+                    val clear = sign.height() / 3 - Soft
+                    val said = "$code's sign at $scale, dark $dark: $sign in $bounds"
+                    assertTrue(said, sign.left - bounds.left >= clear && bounds.right - sign.right >= clear)
+                    assertTrue(said, sign.top - bounds.top >= clear && bounds.bottom - sign.bottom >= clear)
+                    if (code != "OMR") assertTrue(said, sign.height() >= 12 * PxPerDp - Soft)
                 }
             }
             assertNull("CHF has no circle at $scale", chip("CHF", false).boundsOf(circle.getValue(false), atLeast = CirclePixels))
@@ -170,8 +181,8 @@ class CurrencyChipTest {
         }
     }
 
-    @Test fun aDrawnSignShowsOnTheTileAtEveryTextSizeWithRoomAroundIt() {
-        val scales = listOf(1f, 2f, 3f)
+    @Test fun aDrawnSignShowsOnTheTileAtEveryTextSizeWithItsClearSpace() {
+        val scales = listOf(0.85f, 1f, 2f, 3f)
         compose.setContent {
             AppTheme(dark = false, reducedMotion = true) {
                 Column {
@@ -186,10 +197,13 @@ class CurrencyChipTest {
             val ground = tile.getPixel(tile.width / 2, 4)
             // The rows between the tile's round corners (radius md, 12), so every other colour is the sign.
             val corner = tile.height * 12 / 40
-            val inked = (0 until tile.width).filter { x -> (corner until tile.height - corner).any { y -> tile.getPixel(x, y) != ground } }
-            assertTrue("${sign.code} at $scale is drawn", inked.isNotEmpty())
-            val side = tile.width * 4 / 40 - 1 // 4, less a pixel of rounding
-            assertTrue("${sign.code} at $scale keeps 4 at each side: $inked", inked.first() >= side && inked.last() < tile.width - side)
+            val said = "${sign.code} at $scale"
+            val inked = requireNotNull(tile.boundsOf(within = Rect(0, corner, tile.width, tile.height - corner)) { it != ground }) { "$said is drawn" }
+            // A third of its height clear at each side, as the UAE's guide asks, at every size; and never under 12 high.
+            val clear = inked.height() / 3 - Soft
+            assertTrue("$said keeps its clear space: $inked", inked.left >= clear && tile.width - inked.right >= clear)
+            assertTrue("$said keeps its clear space: $inked", inked.top >= clear && tile.height - inked.bottom >= clear)
+            if (sign != DrawnCurrencySign.OmaniRial) assertTrue("$said is 12 high or more: $inked", inked.height() >= 12 * PxPerDp - Soft)
         }
     }
 

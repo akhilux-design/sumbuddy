@@ -180,10 +180,10 @@ private fun SmallCurrencyTile(code: String, onBrand: Boolean) {
         if (drawn != null) {
             // As high as a line of the typed signs' text, so the circle grows with the text size just as theirs does.
             val style = AppTheme.type.bodyMStrong
-            Box(
-                modifier = Modifier.height(with(LocalDensity.current) { style.lineHeight.toDp() }),
-                contentAlignment = Alignment.Center,
-            ) { CurrencySignImage(drawn, style = style, heightInText = DrawnSignHeight) }
+            val line = with(LocalDensity.current) { style.lineHeight.toDp() }
+            Box(modifier = Modifier.height(line), contentAlignment = Alignment.Center) {
+                CurrencySignImage(drawn, style = style, heightInText = DrawnSignHeight, container = maxOf(SmallTileSize, line))
+            }
         } else {
             AppText(
                 text = mark,
