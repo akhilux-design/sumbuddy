@@ -1,37 +1,56 @@
 package com.expenses.app.ui.screens.payment
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.OffsetMapping
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
@@ -43,14 +62,19 @@ import com.expenses.app.ui.components.AppInput
 import com.expenses.app.ui.components.AppSwitch
 import com.expenses.app.ui.components.SectionLabel
 import com.expenses.app.ui.components.SettingRow
+import com.expenses.app.ui.components.Tag
+import com.expenses.app.ui.components.TagTone
 import com.expenses.app.ui.components.core.AppText
 import com.expenses.app.ui.format.CurrencyInfo
 import com.expenses.app.ui.icons.AppIcon
 import com.expenses.app.ui.icons.LineIcon
+import com.expenses.app.ui.motion.AnimatedOverlay
 import com.expenses.app.ui.motion.Reveal
+import com.expenses.app.ui.motion.RevealValue
 import com.expenses.app.ui.motion.shakeOn
 import com.expenses.app.ui.theme.AppTheme
 import com.expenses.app.ui.theme.Space
+import kotlinx.coroutines.delay
 
 /**
  * Add expense (design 02-everyday/15-add-expense): the amount in large type with the number keyboard, what it was
@@ -58,14 +82,24 @@ import com.expenses.app.ui.theme.Space
  * day (system date picker) and Just me or Family. "Add to <month>" stores it; with "Split this" on, "Next: choose
  * split" opens Split it.
  *
- * Not designed: the category, the day and Just me or Family, below the designed parts (the design draws only the split
- * case, without them); Just me or Family is left out while "Split this" is on (a split counts the person's share in
- * their own month), and "Paid with" while someone else paid.
+ * The category, the day and Just me or Family below "Split this" are drawn since 1.0.0 (design/spec/v1.0.0 F 159,
+ * F 166). Just me or Family is left out while "Split this" is on (a split counts the person's share in their own month),
+ * and "Paid with" while someone else paid (not designed).
+ *
+ * 1.0.0 part F (build/keep/v1.0.0/spec-F.md b4 to b9; design/spec/v1.0.0 F 158 to F 175): the photo row comes first
+ * ([PhotoRow]) and opens the photo sheet ([PhotoSheet]); while a photo is in, Keep this photo ([KeepPhotoRow]) sits under
+ * it. A field a photo filled says so in words: the Blue Tag "FROM PHOTO" under the amount (and the printed-price line,
+ * F 168), the helper "From your photo" under What was it for?, the Tag at the end of the CATEGORY line and the Date
+ * row's line "From your photo · tap to change"; screen readers hear "from your photo" with the field instead of the
+ * Tags. A bill in another currency leaves the amount empty and names its currency under it (F 173). After a read
+ * without an amount the amount is focused with the keyboard up and the form scrolls the least so What was it for? shows
+ * above the keyboard (F 167, F 170, F 173). The outcome of a read is told to screen readers once.
  *
  * @param state what to show; see [AddExpenseUiState].
  * @param onEvent called with what the person did; see [AddExpenseEvent].
  * @param modifier outer modifier. The screen fills the space it is given and keeps clear of the system bars.
  * @param focusAmount true opens the screen with the amount field focused and the keyboard up; previews pass false.
+ * @param thumbnail 1.0.0 part F: the form's photo decoded small for the photo row, or null.
  */
 @Composable
 fun AddExpenseScreen(
@@ -73,116 +107,188 @@ fun AddExpenseScreen(
     onEvent: (AddExpenseEvent) -> Unit,
     modifier: Modifier = Modifier,
     focusAmount: Boolean = true,
+    thumbnail: ImageBitmap? = null,
 ) {
-    PaymentPage(
-        title = stringResource(R.string.payment_manual_title),
-        onBack = { onEvent(AddExpenseEvent.Back) },
-        modifier = modifier,
-        footer = {
-            if (state.splitThis) {
-                AppButton(
-                    label = stringResource(R.string.payment_manual_next),
-                    onClick = { onEvent(AddExpenseEvent.Next) },
-                    modifier = Modifier.fillMaxWidth(),
-                    enabled = !state.saving,
-                )
-            } else {
-                AppButton(
-                    label = stringResource(R.string.payment_add_to_month, monthName(state.month)),
-                    onClick = { onEvent(AddExpenseEvent.Add) },
-                    modifier = Modifier.fillMaxWidth(),
-                    enabled = !state.saving,
-                )
-            }
-        },
-    ) {
-        AmountField(
-            text = state.amountText,
-            showError = state.amountError,
-            refusedSubmits = state.refusedSubmits,
-            onChange = { onEvent(AddExpenseEvent.AmountChanged(it)) },
-            focusOnStart = focusAmount,
-        )
-        AppInput(
-            value = state.whatFor,
-            onValueChange = { onEvent(AddExpenseEvent.WhatForChanged(it)) },
-            label = stringResource(R.string.payment_manual_what_for),
-            modifier = Modifier.fillMaxWidth(),
-            placeholder = stringResource(R.string.payment_manual_what_for_placeholder),
-            keyboardOptions = KeyboardOptions(
-                capitalization = KeyboardCapitalization.Sentences,
-                imeAction = ImeAction.Done,
-            ),
-        )
-        SectionLabel(text = stringResource(R.string.payment_manual_paid_by))
-        FlowRow(
-            modifier = Modifier
-                .fillMaxWidth()
-                .selectableGroup(),
-            horizontalArrangement = Arrangement.spacedBy(Space.s8),
-            verticalArrangement = Arrangement.spacedBy(Space.s12),
+    val focusManager = LocalFocusManager.current
+    val amountFocus = remember { FocusRequester() }
+    val whatFor = remember { BringIntoViewRequester() }
+    PhotoFocus(
+        focusAmount = state.focusAmount,
+        amountFocus = amountFocus,
+        whatFor = whatFor,
+        onFocused = { onEvent(AddExpenseEvent.AmountFocused) },
+    )
+    PhotoNewsAnnouncer(state.news, onTold = { onEvent(AddExpenseEvent.NewsTold) })
+    Box(modifier = modifier.fillMaxSize()) {
+        PaymentPage(
+            title = stringResource(R.string.payment_manual_title),
+            onBack = { onEvent(AddExpenseEvent.Back) },
+            footer = {
+                if (state.splitThis) {
+                    AppButton(
+                        label = stringResource(R.string.payment_manual_next),
+                        onClick = { onEvent(AddExpenseEvent.Next) },
+                        modifier = Modifier.fillMaxWidth(),
+                        enabled = !state.saving,
+                    )
+                } else {
+                    AppButton(
+                        label = stringResource(R.string.payment_add_to_month, monthName(state.month)),
+                        onClick = { onEvent(AddExpenseEvent.Add) },
+                        modifier = Modifier.fillMaxWidth(),
+                        enabled = !state.saving,
+                    )
+                }
+            },
         ) {
-            AppChip(
-                label = stringResource(R.string.payment_manual_you),
-                selected = state.paidBy == null,
-                onClick = { onEvent(AddExpenseEvent.PaidByChosen(null)) },
+            // 1.0.0 part F: the photo row first, then Keep this photo while a photo is in (F 158, F 165).
+            PhotoRow(
+                photo = state.photo,
+                photoIn = state.photoName != null,
+                thumbnail = thumbnail,
+                onClick = {
+                    // The sheet comes up over the form: the keyboard goes down first.
+                    focusManager.clearFocus()
+                    onEvent(AddExpenseEvent.PhotoRowTapped)
+                },
             )
-            state.payers.forEach { payer ->
-                AppChip(
-                    label = payer.name,
-                    selected = payer.memberId == state.paidBy,
-                    onClick = { onEvent(AddExpenseEvent.PaidByChosen(payer.memberId)) },
+            Reveal(visible = state.photoName != null) {
+                KeepPhotoRow(
+                    keep = state.keepPhoto,
+                    splitThis = state.splitThis,
+                    onChange = { onEvent(AddExpenseEvent.KeepPhotoChanged(it)) },
                 )
             }
-        }
-        // Sections that come and go with a choice open and close in place (Reveal); one there at first just shows.
-        Reveal(visible = !state.someoneElsePaid) {
-            Column(verticalArrangement = Arrangement.spacedBy(Space.s12)) {
-                SectionLabel(text = stringResource(R.string.payment_manual_paid_with))
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .selectableGroup(),
-                    horizontalArrangement = Arrangement.spacedBy(Space.s8),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    ManualPaidWith.forEach { paidWith ->
-                        AppChip(
-                            label = stringResource(paidWith.label),
-                            selected = paidWith == state.paidWith,
-                            onClick = { onEvent(AddExpenseEvent.PaidWithChosen(paidWith)) },
-                        )
+            val fromPhoto = stringResource(R.string.photo_spoken_from_photo)
+            AmountField(
+                text = state.amountText,
+                showError = state.amountError,
+                refusedSubmits = state.refusedSubmits,
+                onChange = { onEvent(AddExpenseEvent.AmountChanged(it)) },
+                focusOnStart = focusAmount,
+                photoTag = stringResource(R.string.photo_tag).takeIf { PhotoField.AMOUNT in state.photoFilled },
+                photoLine = amountPhotoLine(state),
+                spokenState = fromPhoto.takeIf { PhotoField.AMOUNT in state.photoFilled },
+                focusRequester = amountFocus,
+            )
+            // "Input (F)": the Input with its helper "From your photo" 8 under it (Caption, color/text/info).
+            Column(
+                modifier = Modifier.bringIntoViewRequester(whatFor),
+                verticalArrangement = Arrangement.spacedBy(Space.s8),
+            ) {
+                AppInput(
+                    value = state.whatFor,
+                    onValueChange = { onEvent(AddExpenseEvent.WhatForChanged(it)) },
+                    label = stringResource(R.string.payment_manual_what_for),
+                    modifier = Modifier.fillMaxWidth(),
+                    placeholder = stringResource(R.string.payment_manual_what_for_placeholder),
+                    keyboardOptions = KeyboardOptions(
+                        capitalization = KeyboardCapitalization.Sentences,
+                        imeAction = ImeAction.Done,
+                    ),
+                )
+                Reveal(visible = PhotoField.WHAT_FOR in state.photoFilled) {
+                    AppText(
+                        text = stringResource(R.string.photo_helper),
+                        style = AppTheme.type.caption,
+                        color = AppTheme.colors.textInfo,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
+            SectionLabel(text = stringResource(R.string.payment_manual_paid_by))
+            FlowRow(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .selectableGroup(),
+                horizontalArrangement = Arrangement.spacedBy(Space.s8),
+                verticalArrangement = Arrangement.spacedBy(Space.s12),
+            ) {
+                AppChip(
+                    label = stringResource(R.string.payment_manual_you),
+                    selected = state.paidBy == null,
+                    onClick = { onEvent(AddExpenseEvent.PaidByChosen(null)) },
+                )
+                state.payers.forEach { payer ->
+                    AppChip(
+                        label = payer.name,
+                        selected = payer.memberId == state.paidBy,
+                        onClick = { onEvent(AddExpenseEvent.PaidByChosen(payer.memberId)) },
+                    )
+                }
+            }
+            // Sections that come and go with a choice open and close in place (Reveal); one there at first just shows.
+            Reveal(visible = !state.someoneElsePaid) {
+                Column(verticalArrangement = Arrangement.spacedBy(Space.s12)) {
+                    SectionLabel(text = stringResource(R.string.payment_manual_paid_with))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .selectableGroup(),
+                        horizontalArrangement = Arrangement.spacedBy(Space.s8),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        ManualPaidWith.forEach { paidWith ->
+                            AppChip(
+                                label = stringResource(paidWith.label),
+                                selected = paidWith == state.paidWith,
+                                onClick = { onEvent(AddExpenseEvent.PaidWithChosen(paidWith)) },
+                            )
+                        }
                     }
                 }
             }
-        }
-        SettingRow(
-            title = stringResource(R.string.payment_manual_split_title),
-            subtitle = stringResource(R.string.payment_manual_split_subtitle),
-            icon = AppIcon.Users,
-            checked = state.splitThis,
-            onCheckedChange = { onEvent(AddExpenseEvent.SplitThisChanged(it)) },
-            trailing = { AppSwitch(checked = state.splitThis, onCheckedChange = null) },
-        )
-        // Not designed: below what the design draws, the category, the day and who it counts for.
-        CategoryPicker(
-            selected = state.choice,
-            onSelect = { onEvent(AddExpenseEvent.CategoryChosen(it.category, it.customId)) },
-            onMore = null,
-            customCategories = state.customCategories,
-        )
-        SectionLabel(text = stringResource(R.string.payment_manual_date))
-        SettingRow(
-            title = dayText(state.date, state.today),
-            subtitle = stringResource(R.string.payment_manual_date_change),
-            icon = AppIcon.Calendar,
-            onClick = { onEvent(AddExpenseEvent.PickDate) },
-        )
-        // Its label and chips in one Column, as Paid with's: Reveal draws its children one over the other (F 159).
-        Reveal(visible = !state.splitThis) {
-            Column(verticalArrangement = Arrangement.spacedBy(Space.s12)) {
-                ScopePicker(selected = state.scope, onSelect = { onEvent(AddExpenseEvent.ScopeChosen(it)) })
+            SettingRow(
+                title = stringResource(R.string.payment_manual_split_title),
+                subtitle = stringResource(R.string.payment_manual_split_subtitle),
+                icon = AppIcon.Users,
+                checked = state.splitThis,
+                onCheckedChange = { onEvent(AddExpenseEvent.SplitThisChanged(it)) },
+                trailing = { AppSwitch(checked = state.splitThis, onCheckedChange = null) },
+            )
+            // The category, the day and who it counts for, as 1.0.0 draws them (F 159, F 166): CATEGORY carries the
+            // "FROM PHOTO" Tag at the end of its line while the photo's category is chosen.
+            val categoryFromPhoto = PhotoField.CATEGORY in state.photoFilled
+            CategoryPicker(
+                selected = state.choice,
+                onSelect = { onEvent(AddExpenseEvent.CategoryChosen(it.category, it.customId)) },
+                onMore = null,
+                customCategories = state.customCategories,
+                tag = stringResource(R.string.photo_tag).takeIf { categoryFromPhoto },
+                selectedState = stringResource(R.string.photo_spoken_category_selected).takeIf { categoryFromPhoto },
+            )
+            SectionLabel(text = stringResource(R.string.payment_manual_date))
+            SettingRow(
+                title = dayText(state.date, state.today),
+                subtitle = dateRowLine(state),
+                icon = AppIcon.Calendar,
+                onClick = { onEvent(AddExpenseEvent.PickDate) },
+            )
+            // Its label and chips in one Column, as Paid with's: Reveal draws its children one over the other (F 159).
+            Reveal(visible = !state.splitThis) {
+                Column(verticalArrangement = Arrangement.spacedBy(Space.s12)) {
+                    ScopePicker(selected = state.scope, onSelect = { onEvent(AddExpenseEvent.ScopeChosen(it)) })
+                }
             }
+        }
+        // The photo sheet over the form (F 160, F 161, F 169). Back closes it and changes nothing.
+        if (state.sheet != null) BackHandler { onEvent(AddExpenseEvent.SheetClosed) }
+        AnimatedOverlay(state.sheet) { kind ->
+            PhotoSheet(
+                kind = kind,
+                canTakePhoto = state.canTakePhoto,
+                onChoice = { choice ->
+                    onEvent(
+                        when (choice) {
+                            PhotoSheetChoice.TakePhoto -> AddExpenseEvent.TakePhoto
+                            PhotoSheetChoice.ChoosePhoto -> AddExpenseEvent.ChoosePhoto
+                            PhotoSheetChoice.ClearPhoto -> AddExpenseEvent.ClearPhoto
+                        },
+                    )
+                },
+                onDismiss = { onEvent(AddExpenseEvent.SheetClosed) },
+                overlay = this,
+            )
         }
     }
     if (state.pickingDate) {
@@ -202,8 +308,18 @@ fun AddExpenseScreen(
  * Edit loan use it too (design/spec/screens/03-getting-paid-back 65, 66, 68, 71, 74), with their own words and the 16dp
  * mark 8dp from them ([compactError], C 75).
  *
+ * 1.0.0 part F (S14, F 165, F 168, F 173): under the amount, a photo's Blue Tag "FROM PHOTO" 8 under it and the
+ * Caption line after it, both centred.
+ *
  * @param error what is wrong, or null for "That does not look right.".
  * @param currency 1.0.0: the amount's currency (an ISO 4217 code), whose mark is drawn before it ("₹", "$", "CHF").
+ * @param photoTag the Tag's words while the amount came from a photo, or null. Screen readers hear [spokenState] instead.
+ * @param photoLine the Caption under the amount after a photo (the printed price, a bill's other currency), or null.
+ * @param spokenState what screen readers add after the amount ("from your photo"), or null.
+ * @param focusRequester focuses the amount from outside (a read without an amount), or null.
+ *
+ * An amount set from outside (a photo's, or the form coming back) puts the cursor after it, so a focused amount is
+ * typed on at its end; what the person types keeps their cursor where it is.
  */
 @Composable
 internal fun AmountField(
@@ -215,8 +331,13 @@ internal fun AmountField(
     error: String? = null,
     compactError: Boolean = false,
     currency: String = Expense.INR,
+    photoTag: String? = null,
+    photoLine: String? = null,
+    spokenState: String? = null,
+    focusRequester: FocusRequester? = null,
 ) {
-    val focusRequester = remember { FocusRequester() }
+    val ownFocus = remember { FocusRequester() }
+    val focusRequester = focusRequester ?: ownFocus
     val focusManager = LocalFocusManager.current
     val label = stringResource(R.string.payment_manual_amount_label)
     val errorText = error ?: stringResource(R.string.payment_error_amount)
@@ -227,6 +348,19 @@ internal fun AmountField(
     if (focusOnStart) {
         LaunchedEffect(focusRequester) { focusRequester.requestFocus() }
     }
+    // What the person typed, with their cursor, and the last amount that matched it.
+    var typed by remember { mutableStateOf(TextFieldValue(text, TextRange(text.length))) }
+    var matched by remember { mutableStateOf(text) }
+    val fromOutside = typed.text != text && text != matched
+    val shown = when {
+        typed.text == text -> typed
+        fromOutside -> TextFieldValue(text, TextRange(text.length))
+        else -> typed.copy(text = text) // their change is on its way to the form, or was refused: the cursor stays
+    }
+    SideEffect {
+        if (fromOutside) typed = shown
+        if (typed.text == text) matched = text
+    }
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -236,14 +370,18 @@ internal fun AmountField(
     ) {
         SectionLabel(text = label)
         BasicTextField(
-            value = text,
-            onValueChange = onChange,
+            value = shown,
+            onValueChange = {
+                typed = it
+                if (it.text != text) onChange(it.text)
+            },
             modifier = Modifier
                 .fillMaxWidth()
                 .shakeOn(refusedSubmits)
                 .focusRequester(focusRequester)
                 .semantics {
                     contentDescription = label
+                    if (spokenState != null) stateDescription = spokenState
                     if (showError) error(errorText)
                 },
             textStyle = amountStyle,
@@ -261,6 +399,18 @@ internal fun AmountField(
                 }
             },
         )
+        RevealValue(photoTag) { tag ->
+            Tag(label = tag, tone = TagTone.Blue, modifier = Modifier.padding(top = Space.s4).clearAndSetSemantics {})
+        }
+        RevealValue(photoLine) { line ->
+            AppText(
+                text = line,
+                style = AppTheme.type.caption,
+                color = colors.textSecondary,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
         Reveal(visible = showError) {
             Row(
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
@@ -283,4 +433,52 @@ internal class PrefixTransformation(private val prefix: String) : VisualTransfor
             override fun transformedToOriginal(offset: Int): Int = (offset - prefix.length).coerceIn(0, text.length)
         },
     )
+}
+
+/**
+ * After a read without an amount (spec-F.md b7; F 167, F 170, F 173): the amount is focused, the keyboard comes up and,
+ * as it does, the form scrolls the least so What was it for? shows above it ([whatFor]). [onFocused] tells the form it
+ * was done, so it is done once.
+ */
+@Composable
+private fun PhotoFocus(focusAmount: Boolean, amountFocus: FocusRequester, whatFor: BringIntoViewRequester, onFocused: () -> Unit) {
+    var following by remember { mutableStateOf(false) }
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val keyboard = WindowInsets.ime.getBottom(LocalDensity.current)
+    LaunchedEffect(focusAmount) {
+        if (!focusAmount) return@LaunchedEffect
+        amountFocus.requestFocus()
+        keyboardController?.show()
+        following = true
+        onFocused()
+    }
+    LaunchedEffect(following, keyboard) {
+        if (!following) return@LaunchedEffect
+        withFrameNanos { } // the page has its new height first
+        whatFor.bringIntoView()
+    }
+    // Once the keyboard is up, the person scrolls as they like.
+    LaunchedEffect(following) {
+        if (!following) return@LaunchedEffect
+        delay(KEYBOARD_FOLLOW_MILLIS)
+        following = false
+    }
+}
+
+/** How long the form follows the keyboard as it comes up after a read: longer than the keyboard's own motion. */
+private const val KEYBOARD_FOLLOW_MILLIS = 1_000L
+
+/** Tells screen readers the outcome of a read once (spec-F.md b7): the fields filled, or that it could not be read. */
+@Composable
+private fun PhotoNewsAnnouncer(news: PhotoNews?, onTold: () -> Unit) {
+    val view = LocalView.current
+    val text = news?.let { photoNewsText(it) }
+    LaunchedEffect(news?.id) {
+        if (text == null) return@LaunchedEffect
+        // View.announceForAccessibility is deprecated from Android 16 in favour of live regions; the photo row is one,
+        // but it says only the row's words, not which fields were filled.
+        @Suppress("DEPRECATION")
+        view.announceForAccessibility(text)
+        onTold()
+    }
 }

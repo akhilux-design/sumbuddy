@@ -65,6 +65,7 @@ import com.expenses.app.photo.MlKitPhotoReader
 import com.expenses.app.photo.PhotoFileProvider
 import com.expenses.app.photo.PhotoFiles
 import com.expenses.app.photo.PhotoReader
+import com.expenses.app.photo.debugPhotoReader
 import com.expenses.app.sms.AndroidSmsInbox
 import com.expenses.app.sms.PagedSmsInbox
 import com.expenses.app.sms.ParserRulesCleanup
@@ -510,6 +511,15 @@ class AppContainer(context: Context) {
             uriOf = { file -> PhotoFileProvider.uriOf(appContext, file) },
         )
     }
+
+    // ---- 1.0.0 part F, the form (S14, spec-F.md F3) ----
+
+    /**
+     * The reader Add expense uses: [photoReader]. Debug builds can put a made-up reading in its place for checks on an
+     * emulator, where ML Kit's models cannot be downloaded (`src/debug` `debugPhotoReader`); release builds always use
+     * [photoReader].
+     */
+    val formPhotoReader: PhotoReader by lazy { debugPhotoReader(appContext, photoReader) }
 
     // ---- 1.0.0 part A ingest (S6, build/keep/v1.0.0/spec.md b2, b5) ----
 

@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -21,8 +22,10 @@ import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.constrainWidth
@@ -156,6 +159,10 @@ internal fun AmountHeader(tag: String, tagTone: TagTone, amount: String, caption
  * @param onMore opens the full list (Choose category), or null to show every category here.
  * @param customCategories the person's own categories: every one is a chip without [onMore], and the chosen one's name
  * is read from here. One chosen that is not here (deleted meanwhile) shows as Other.
+ * @param tag 1.0.0 part F (S14): a Blue Tag at the end of the label's line, 24 high ("FROM PHOTO", F 166), or null.
+ * Screen readers do not read it: the chosen chip says it instead ([selectedState]).
+ * @param selectedState what screen readers say for the chosen chip in place of "selected" ("Selected, from your photo"),
+ * or null.
  */
 @Composable
 internal fun CategoryPicker(
@@ -163,10 +170,24 @@ internal fun CategoryPicker(
     onSelect: (CategoryChoice) -> Unit,
     onMore: (() -> Unit)?,
     customCategories: List<CustomCategory> = emptyList(),
+    tag: String? = null,
+    selectedState: String? = null,
 ) {
     val shownSelected = selected.takeIf { c -> c.customId == null || customCategories.any { it.id == c.customId } }
         ?: CategoryChoice(selected.category)
-    SectionLabel(text = stringResource(R.string.payment_label_category))
+    if (tag == null) {
+        SectionLabel(text = stringResource(R.string.payment_label_category))
+    } else {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            SectionLabel(text = stringResource(R.string.payment_label_category))
+            Tag(label = tag, tone = TagTone.Blue, modifier = Modifier.clearAndSetSemantics {})
+        }
+    }
+    val chosenState = selectedState?.let { words -> Modifier.semantics { stateDescription = words } } ?: Modifier
     if (onMore == null) {
         FlowRow(
             modifier = Modifier
@@ -177,7 +198,8 @@ internal fun CategoryPicker(
         ) {
             val all = Category.entries.map { CategoryChoice(it) } + customCategories.map { CategoryChoice.custom(it.id) }
             all.forEach { choice ->
-                CategoryChip(choice, customCategories, selected = choice == shownSelected, onSelect = onSelect)
+                val chosen = choice == shownSelected
+                CategoryChip(choice, customCategories, selected = chosen, onSelect = onSelect, modifier = if (chosen) chosenState else Modifier)
             }
         }
     } else {
@@ -275,9 +297,10 @@ private fun CategoryChip(
     customCategories: List<CustomCategory>,
     selected: Boolean,
     onSelect: (CategoryChoice) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val custom = choice.customId?.let { id -> customCategories.firstOrNull { it.id == id } }
-    AppChip(label = categoryName(choice.category, custom), selected = selected, onClick = { onSelect(choice) })
+    AppChip(label = categoryName(choice.category, custom), selected = selected, onClick = { onSelect(choice) }, modifier = modifier)
 }
 
 /**

@@ -1,3 +1,4 @@
+import com.android.build.api.artifact.SingleArtifact
 import java.util.Properties
 
 plugins {
@@ -156,6 +157,41 @@ val checkReleaseConfig = tasks.register("checkReleaseConfig") {
 }
 tasks.configureEach {
     if (name == "preReleaseBuild") dependsOn(checkReleaseConfig)
+}
+
+// 1.0.0 part F, the form (S14, build/keep/v1.0.0/spec-F.md b4, F3): "Take a photo" hands the phone's camera app one
+// empty file, so the app needs no camera permission, and asking for one would make Android refuse the camera app to it
+// unless it is granted. A library that adds it to the merged manifest stops the build here.
+abstract class CheckNoCameraPermission : DefaultTask() {
+    /** The merged manifest of the variant. */
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val mergedManifest: RegularFileProperty
+
+    /** The same manifest, passed on once checked. */
+    @get:OutputFile
+    abstract val checkedManifest: RegularFileProperty
+
+    @TaskAction
+    fun check() {
+        val manifest = mergedManifest.get().asFile
+        val camera = Regex("""<uses-permission(?:-sdk-23)?\b[^>]*android:name\s*=\s*"android\.permission\.CAMERA"""")
+        if (camera.containsMatchIn(manifest.readText())) {
+            throw GradleException(
+                "The merged manifest asks for android.permission.CAMERA. Add expense's \"Take a photo\" uses the camera " +
+                    "app without it (spec-F.md b4): remove it with tools:node=\"remove\" in AndroidManifest.xml.",
+            )
+        }
+        manifest.copyTo(checkedManifest.get().asFile, overwrite = true)
+    }
+}
+androidComponents {
+    onVariants { variant ->
+        val check = tasks.register<CheckNoCameraPermission>("check${variant.name.replaceFirstChar { it.uppercase() }}NoCameraPermission")
+        variant.artifacts.use(check)
+            .wiredWithFiles(CheckNoCameraPermission::mergedManifest, CheckNoCameraPermission::checkedManifest)
+            .toTransform(SingleArtifact.MERGED_MANIFEST)
+    }
 }
 
 // The Room migration test builds old databases from the exported schemas (Robolectric does not see test assets).

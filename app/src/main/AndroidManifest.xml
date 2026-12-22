@@ -68,6 +68,12 @@
         <package android:name="com.sbi.lotusintouch" />
         <package android:name="com.msf.kbank.mobile" />
         <package android:name="com.axis.mobile" />
+        <!-- 1.0.0 part F, the form (S14, build/keep/v1.0.0/spec-F.md b4): the phone's camera app for "Take a photo" on
+             Add expense. The camera app writes into one empty file the app hands it, so the app asks for no camera
+             permission (app/build.gradle.kts fails the build if a library adds one). -->
+        <intent>
+            <action android:name="android.media.action.IMAGE_CAPTURE" />
+        </intent>
     </queries>
 
     <application

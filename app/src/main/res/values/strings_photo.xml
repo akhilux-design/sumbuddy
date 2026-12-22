@@ -60,4 +60,60 @@
     <string name="photo_remove_title">Remove this photo?</string>
     <string name="photo_remove_body">It is deleted from this phone. The expense stays as it is.</string>
     <string name="photo_remove_keep">Keep it</string>
+
+    <!-- 1.0.0 part F, the form (S14, spec-F.md b4 to b9, (d)): the photo row on Add expense in each of its states
+         (F 158, F 163 to F 172), the Keep row (F 165, F 175), the words on fields a photo filled and what screen
+         readers say. -->
+    <string name="photo_row_title">Fill in from a photo</string>
+    <string name="photo_row_body">Best with a bill or price tag</string>
+    <string name="photo_row_getting_ready_title">Getting the photo reader ready…</string>
+    <!-- %1$d is how much of the one-time download is done, 0 to 100. -->
+    <string name="photo_row_getting_ready_percent">Only the first time · %1$d%%</string>
+    <string name="photo_row_getting_ready_body">Only the first time. Needs internet.</string>
+    <!-- What screen readers say for the row while the download is known: %1$d is the percentage done. -->
+    <string name="photo_row_getting_ready_spoken">Getting the photo reader ready, %1$d percent</string>
+    <string name="photo_row_reading_title">Reading your photo…</string>
+    <string name="photo_row_reading_body">You can type while it reads</string>
+    <string name="photo_row_reading_spoken">Reading your photo</string>
+    <string name="photo_row_filled_title">Filled in from your photo</string>
+    <string name="photo_row_filled_body">Check the details below</string>
+    <string name="photo_row_no_price_body">No price found. Type the amount.</string>
+    <string name="photo_row_could_not_read_title">Could not read this photo</string>
+    <string name="photo_row_could_not_read_body">Tap to try another, or type the details in</string>
+    <string name="photo_row_setup_failed_title">Could not set up photo reading</string>
+    <string name="photo_row_setup_failed_body">Tap to try again, or type the details in</string>
+    <string name="photo_row_offline_title">Photo reading needs internet once</string>
+    <string name="photo_row_offline_body">Connect, then tap to try again</string>
+    <string name="photo_row_needs_play_title">Photo reading needs Google Play services</string>
+    <string name="photo_row_needs_play_body">Type the details in.</string>
+    <string name="photo_keep_title">Keep this photo</string>
+    <string name="photo_keep_body">Saved on this phone only, with this expense</string>
+    <string name="photo_keep_split_body">Not kept for a split. Turn off Split this to keep it.</string>
+    <!-- The Tag under the amount and on the CATEGORY line (the Tag shows it in capitals). -->
+    <string name="photo_tag">From photo</string>
+    <!-- The helper under What was it for?. -->
+    <string name="photo_helper">From your photo</string>
+    <!-- What screen readers add to a field a photo filled: "Amount, ₹612.40, from your photo". -->
+    <string name="photo_spoken_from_photo">from your photo</string>
+    <!-- What screen readers say for the chosen category chip when the photo chose it: "Medical, selected, from your photo". -->
+    <string name="photo_spoken_category_selected">Selected, from your photo</string>
+    <string name="photo_printed_price">Printed price (MRP). Change it if you paid less.</string>
+    <!-- A bill in another currency: %1$s is the currency's name for many, "US dollars". -->
+    <string name="photo_currency_named">This bill looks like %1$s. Type the amount in rupees.</string>
+    <string name="photo_currency_unknown">This bill is not in rupees. Type the amount in rupees.</string>
+    <string name="photo_date_from_photo">From your photo · tap to change</string>
+    <!-- %1$s is the month the bill's date counts in, "October". -->
+    <string name="photo_date_other_month">From your photo · counts in %1$s</string>
+    <!-- Said once by screen readers after a read: %1$s names the fields filled, "amount, what it was for and date". -->
+    <string name="photo_announce_filled">Filled in from your photo: %1$s. Check them.</string>
+    <string name="photo_announce_filled_none">Filled in from your photo. Check the details below.</string>
+    <string name="photo_announce_could_not_read">Could not read this photo.</string>
+    <string name="photo_announce_amount">amount</string>
+    <string name="photo_announce_what_for">what it was for</string>
+    <string name="photo_announce_category">category</string>
+    <string name="photo_announce_date">date</string>
+    <!-- The last two fields of photo_announce_filled: "category and date". -->
+    <string name="photo_announce_and">%1$s and %2$s</string>
+    <!-- A field before the last two of photo_announce_filled: "amount, what it was for and date". -->
+    <string name="photo_announce_list">%1$s, %2$s</string>
 </resources>

@@ -13,6 +13,13 @@ import com.expenses.app.data.model.PaidWith
 import com.expenses.app.data.repository.ExpenseRepository
 import com.expenses.app.groups.data.GroupDetail
 import com.expenses.app.groups.data.GroupsRepository
+import com.expenses.app.photo.KeepResult
+import com.expenses.app.photo.PhotoReadResult
+import com.expenses.app.photo.PhotoReadiness
+import com.expenses.app.photo.PhotoText
+import com.expenses.app.photo.PhotoWhatFor
+import com.expenses.app.photo.ReceiptRules
+import com.expenses.app.ui.format.CurrencyInfo
 import com.expenses.app.ui.format.shortName
 import com.expenses.app.ui.screens.split.TypedExpense
 import com.expenses.app.ui.state.keepForm
@@ -20,6 +27,7 @@ import java.time.Clock
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.YearMonth
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
@@ -27,10 +35,13 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * What Add expense (design 02-everyday/15-add-expense) shows: an expense typed in by hand, the person's own, or, with
@@ -56,6 +67,24 @@ import kotlinx.coroutines.launch
  * @param paidBy who paid: one of [payers], by member id, or null for the person.
  * @param customCategoryId the person's own category chosen, with [category] Other; null for a built-in one.
  * @param customCategories the person's own categories, chips after the built-in ones.
+ * @param photo 1.0.0 part F (spec-F.md (c)): what the photo row shows.
+ * @param photoName the form's photo, a file name in the photo cache, or null while no photo is in: the thumbnail and the
+ * Keep row show while it is set.
+ * @param photoFilled the fields that still hold a photo's values and say so ("FROM PHOTO", "From your photo"); a field
+ * leaves the set when the person changes it.
+ * @param printedPrice true when the amount the photo filled is a printed price (MRP): the line under it says so while
+ * the amount still holds it.
+ * @param billCurrency the currency the photo's bill is in when it is not the form's (an ISO 4217 code, or
+ * [ReceiptRules.UNKNOWN_CURRENCY]): the line under the amount names it (F 173).
+ * @param keepPhoto Keep this photo, off each time the form opens; never on while "Split this" is on.
+ * @param canTakePhoto true when the phone has a camera: the photo sheet offers "Take a photo".
+ * @param sheet the photo sheet open over the form, or null.
+ * @param launch the camera or the photo picker the route must start, once, or null.
+ * @param news what screen readers are told once after a read, until the screen told it ([AddExpenseEvent.NewsTold]).
+ * @param focusAmount true once a read asks for the amount to be focused with the keyboard up (no amount was filled,
+ * F 167, F 170, F 173), until the screen did it ([AddExpenseEvent.AmountFocused]).
+ * @param photoNotKept true once the expense was added without its photo because the phone is full (b9): Expense added
+ * says so (S15, spec-F.md F4).
  */
 @Immutable
 data class AddExpenseUiState(
@@ -76,6 +105,18 @@ data class AddExpenseUiState(
     val refusedSubmits: Int = 0,
     val customCategoryId: Long? = null,
     val customCategories: List<CustomCategory> = emptyList(),
+    val photo: PhotoUi = PhotoUi.Idle,
+    val photoName: String? = null,
+    val photoFilled: Set<PhotoField> = emptySet(),
+    val printedPrice: Boolean = false,
+    val billCurrency: String? = null,
+    val keepPhoto: Boolean = false,
+    val canTakePhoto: Boolean = false,
+    val sheet: PhotoSheetKind? = null,
+    val launch: PhotoLaunch? = null,
+    val news: PhotoNews? = null,
+    val focusAmount: Boolean = false,
+    val photoNotKept: Boolean = false,
 ) {
     /** The category chosen, as one value. */
     val choice: CategoryChoice get() = CategoryChoice(category, customCategoryId)
@@ -85,6 +126,12 @@ data class AddExpenseUiState(
 
     /** True when someone else paid: "Paid with" is then not asked (not designed). */
     val someoneElsePaid: Boolean get() = paidBy != null
+
+    /** The month the photo's date counts in when it is not this month ("counts in October", F 174), or null. */
+    val otherMonth: YearMonth? get() = month.takeIf { PhotoField.DATE in photoFilled && it != YearMonth.from(today) }
+
+    /** True while the amount holds a printed price the photo filled: "Printed price (MRP)…" shows under it (F 168). */
+    val showsPrintedPrice: Boolean get() = printedPrice && PhotoField.AMOUNT in photoFilled
 
     /** Making the first state. */
     companion object {
@@ -160,6 +207,45 @@ sealed interface AddExpenseEvent {
 
     /** The back button was tapped. */
     data object Back : AddExpenseEvent
+
+    /**
+     * 1.0.0 part F (spec-F.md b4, b5): the photo row was tapped. It opens the photo sheet (and starts getting the reader
+     * ready), or "Change the photo" after a photo; after a failed set-up it tries the set-up again.
+     */
+    data object PhotoRowTapped : AddExpenseEvent
+
+    /** "Take a photo" on the sheet: an empty cache file is made for the camera app, which the route starts. */
+    data object TakePhoto : AddExpenseEvent
+
+    /** "Choose from your photos" on the sheet: the route starts Android's photo picker. */
+    data object ChoosePhoto : AddExpenseEvent
+
+    /** The route started what [AddExpenseUiState.launch] asked for. */
+    data object PhotoLaunched : AddExpenseEvent
+
+    /** No camera app answered (`ActivityNotFoundException`): the photo picker opens instead, with no message. */
+    data object CameraNotFound : AddExpenseEvent
+
+    /** The camera app came back. [taken] is its answer, which is not trusted: the file decides (b4). */
+    data class PhotoTaken(val taken: Boolean) : AddExpenseEvent
+
+    /** The photo picker came back with [uri] (a `content://` address), or null when nothing was picked. */
+    data class PhotoPicked(val uri: String?) : AddExpenseEvent
+
+    /** "Clear what the photo filled" on the sheet after a photo (F 169). */
+    data object ClearPhoto : AddExpenseEvent
+
+    /** Keep this photo was switched to [on]. */
+    data class KeepPhotoChanged(val on: Boolean) : AddExpenseEvent
+
+    /** The photo sheet closed: Cancel, Back, the scrim or a drag down. Nothing changes. */
+    data object SheetClosed : AddExpenseEvent
+
+    /** The screen focused the amount a read asked for ([AddExpenseUiState.focusAmount]). */
+    data object AmountFocused : AddExpenseEvent
+
+    /** The screen told screen readers the outcome of a read ([AddExpenseUiState.news]). */
+    data object NewsTold : AddExpenseEvent
 }
 
 /** The ways of paying offered on Add expense, in the design's order. */
@@ -178,6 +264,14 @@ internal val ManualPaidWith: List<PaidWith> = listOf(PaidWith.CASH, PaidWith.UPI
  * the person can still choose Just me. Family is rupees only (spec-G.md R5), so outside rupees the form starts on Just
  * me as from anywhere else.
  *
+ * **Fill in from a photo** (1.0.0 part F, spec-F.md b4 to b9, with [photoTools]): the photo row opens the photo sheet;
+ * the camera app or the photo picker hands one photo to the photo cache; the reader reads it off the main thread and
+ * [ReceiptRules] turns what it read into values, which fill only fields that are empty or still hold a photo's values,
+ * each saying so in words ([PhotoField]). The photo never adds the expense by itself. With Keep this photo on, "Add to
+ * <month>" keeps a smaller copy with the expense; a split never keeps it. The form's photo is deleted once the form is
+ * gone ([onCleared]). Nothing read from the photo is logged or put in saved state: only the values filled are kept, as
+ * typed values are.
+ *
  * @param groupId the group the expense is for (a Group page's "Add"), or null.
  * @param expenses where the expense is stored and the category is guessed.
  * @param groups the group's people for "Paid by".
@@ -187,6 +281,7 @@ internal val ManualPaidWith: List<PaidWith> = listOf(PaidWith.CASH, PaidWith.UPI
  * @param family 1.0.0: opened from Home's Family side ([com.expenses.app.ui.nav.AddExpense.family]).
  * @param openCurrency 1.0.0: the open currency's code when the form opened (the app root's, read with the settings
  * before the first screen), so the first frame already shows the right Count it in.
+ * @param photoTools 1.0.0 part F: the reader and the photo files; null for a form without the photo row's actions.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class AddExpenseViewModel(
@@ -194,11 +289,18 @@ class AddExpenseViewModel(
     private val expenses: ExpenseRepository,
     groups: GroupsRepository,
     private val clock: Clock,
-    savedState: SavedStateHandle,
+    private val savedState: SavedStateHandle,
     customCategories: Flow<List<CustomCategory>> = flowOf(emptyList()),
     private val family: Boolean = false,
     private val openCurrency: String = Expense.INR,
+    private val photoTools: PhotoTools? = null,
 ) : ViewModel() {
+    /** True once the person picked a category; the guess from "What was it for?" then stops. */
+    private var categoryChosenByHand = savedState[BY_HAND_KEY] ?: false
+
+    /** True once the person opened the date picker or picked a date: a photo's date then never fills it (b7). */
+    private var dateByHand = savedState[DATE_BY_HAND_KEY] ?: false
+
     private val form = MutableStateFlow(restore(savedState, LocalDate.now(clock)))
 
     private val group: Flow<GroupDetail?> = if (groupId == null) flowOf(null) else groups.observeGroup(groupId)
@@ -210,8 +312,16 @@ class AddExpenseViewModel(
         withPayers(form, group).copy(customCategories = custom, customCategoryId = form.customCategoryId.takeIf { known })
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), form.value)
 
-    /** True once the person picked a category; the guess from "What was it for?" then stops. */
-    private var categoryChosenByHand = savedState[BY_HAND_KEY] ?: false
+    private var guess: Job? = null
+
+    /** Getting the reader ready and reading the form's photo; cancelled by a new photo, Clear, Add and leaving. */
+    private var reading: Job? = null
+
+    /** Cache files this form made and has not deleted yet: all are deleted once the form is gone. */
+    private val owned = mutableSetOf<String>()
+
+    /** Numbers [AddExpenseUiState.news]. */
+    private var newsCount = 0
 
     init {
         savedState.keepForm(viewModelScope, form) {
@@ -225,44 +335,79 @@ class AddExpenseViewModel(
             set(BY_HAND_KEY, categoryChosenByHand)
             set(SPLIT_KEY, it.splitThis)
             set(PAID_BY_KEY, it.paidBy)
+            // 1.0.0 part F (spec-F.md (c)): the photo's file and the fields it filled, never what was read from it.
+            set(PHOTO_FILE_KEY, it.photoName)
+            set(PHOTO_OUTCOME_KEY, outcomeOf(it.photo))
+            set(PHOTO_FILLED_KEY, ArrayList(it.photoFilled.map(PhotoField::name)))
+            set(PRINTED_PRICE_KEY, it.printedPrice)
+            set(PHOTO_CURRENCY_KEY, it.billCurrency)
+            set(KEEP_PHOTO_KEY, it.keepPhoto)
+            set(DATE_BY_HAND_KEY, dateByHand)
         }
+        form.value.photoName?.let(::restorePhoto)
     }
-
-    private var guess: Job? = null
 
     /** Handles what the person did. Next and Back are handled by the caller and ignored here. */
     fun onEvent(event: AddExpenseEvent) {
         when (event) {
             is AddExpenseEvent.AmountChanged -> form.update {
-                it.copy(amountText = cleanAmountText(event.text), amountError = false)
+                val text = cleanAmountText(event.text)
+                it.copy(amountText = text, amountError = false, photoFilled = it.photoFilled.changed(PhotoField.AMOUNT, text != it.amountText))
             }
             is AddExpenseEvent.WhatForChanged -> whatForChanged(event.text)
             is AddExpenseEvent.CategoryChosen -> {
                 categoryChosenByHand = true
                 guess?.cancel()
                 val choice = CategoryChoice(event.category, event.customId)
-                form.update { it.copy(category = choice.category, customCategoryId = choice.customId) }
+                form.update {
+                    it.copy(
+                        category = choice.category,
+                        customCategoryId = choice.customId,
+                        photoFilled = it.photoFilled.changed(PhotoField.CATEGORY, choice != it.choice),
+                    )
+                }
             }
             is AddExpenseEvent.PaidByChosen -> form.update { f -> f.copy(paidBy = if (f.splitThis) event.memberId else null) }
             is AddExpenseEvent.PaidWithChosen -> form.update { it.copy(paidWith = event.paidWith) }
             is AddExpenseEvent.ScopeChosen -> form.update { it.copy(scope = event.scope) }
-            AddExpenseEvent.PickDate -> form.update { it.copy(pickingDate = true) }
-            is AddExpenseEvent.DatePicked -> form.update {
-                it.copy(date = minOf(event.date, it.today), pickingDate = false)
+            AddExpenseEvent.PickDate -> {
+                dateByHand = true
+                form.update { it.copy(pickingDate = true) }
+            }
+            is AddExpenseEvent.DatePicked -> {
+                dateByHand = true
+                form.update {
+                    it.copy(date = minOf(event.date, it.today), pickingDate = false, photoFilled = it.photoFilled - PhotoField.DATE)
+                }
             }
             AddExpenseEvent.DatePickerClosed -> form.update { it.copy(pickingDate = false) }
-            // Without a split nobody else can have paid: Paid by goes back to You.
+            // Without a split nobody else can have paid: Paid by goes back to You. A split never keeps its photo
+            // (spec-F.md b9): Keep this photo goes off, and stays off when Split this is turned off again.
             is AddExpenseEvent.SplitThisChanged -> form.update {
-                it.copy(splitThis = event.on, paidBy = if (event.on) it.paidBy else null)
+                it.copy(splitThis = event.on, paidBy = if (event.on) it.paidBy else null, keepPhoto = it.keepPhoto && !event.on)
             }
             AddExpenseEvent.Add -> add()
             AddExpenseEvent.Next, AddExpenseEvent.Back -> Unit
+            AddExpenseEvent.PhotoRowTapped -> photoRowTapped()
+            AddExpenseEvent.TakePhoto -> takePhoto()
+            AddExpenseEvent.ChoosePhoto -> form.update { it.copy(sheet = null, launch = PhotoLaunch.Picker) }
+            AddExpenseEvent.PhotoLaunched -> form.update { it.copy(launch = null) }
+            AddExpenseEvent.CameraNotFound -> cameraNotFound()
+            is AddExpenseEvent.PhotoTaken -> photoTaken()
+            is AddExpenseEvent.PhotoPicked -> photoPicked(event.uri)
+            AddExpenseEvent.ClearPhoto -> clearPhoto()
+            is AddExpenseEvent.KeepPhotoChanged -> form.update {
+                if (it.photoName != null && !it.splitThis) it.copy(keepPhoto = event.on) else it
+            }
+            AddExpenseEvent.SheetClosed -> form.update { it.copy(sheet = null) }
+            AddExpenseEvent.AmountFocused -> form.update { it.copy(focusAmount = false) }
+            AddExpenseEvent.NewsTold -> form.update { it.copy(news = null) }
         }
     }
 
     /**
      * The typed expense for Split it ("Next: choose split"), or null when the amount is not right (the screen then
-     * says so) or "Split this" is off.
+     * says so) or "Split this" is off. It never carries the photo (spec-F.md b9).
      */
     fun splitDraft(): TypedExpense? {
         val current = form.value
@@ -298,12 +443,31 @@ class AddExpenseViewModel(
     }
 
     private fun whatForChanged(text: String) {
-        form.update { it.copy(whatFor = text) }
+        form.update { it.copy(whatFor = text, photoFilled = it.photoFilled.changed(PhotoField.WHAT_FOR, text != it.whatFor)) }
         if (categoryChosenByHand) return
+        guessFrom(text)
+    }
+
+    /**
+     * Guesses the category from what it was for, [text], unless the text changed meanwhile. A guess that names no
+     * category keeps one a photo chose (questions.md BS14-4); one that names another category replaces it, and the
+     * category's tag goes.
+     */
+    private fun guessFrom(text: String) {
         guess?.cancel()
         guess = viewModelScope.launch {
             val guessed = if (text.isBlank()) CategoryChoice(Category.OTHER) else expenses.guessChoice(text)
-            form.update { if (it.whatFor == text) it.copy(category = guessed.category, customCategoryId = guessed.customId) else it }
+            form.update {
+                when {
+                    it.whatFor != text -> it
+                    PhotoField.CATEGORY in it.photoFilled && guessed == CategoryChoice(Category.OTHER) -> it
+                    else -> it.copy(
+                        category = guessed.category,
+                        customCategoryId = guessed.customId,
+                        photoFilled = it.photoFilled.changed(PhotoField.CATEGORY, guessed != it.choice),
+                    )
+                }
+            }
         }
     }
 
@@ -316,20 +480,254 @@ class AddExpenseViewModel(
             return
         }
         guess?.cancel()
+        // Nothing the photo reads may change the form once it is being added.
+        reading?.cancel()
         form.update { it.copy(saving = true) }
+        val tools = photoTools
+        val keep = current.photoName?.takeIf { current.keepPhoto && tools != null }
         viewModelScope.launch {
+            // Keep this photo (spec-F.md b9): a smaller copy without EXIF in the kept photos' folder, named by the row.
+            val kept = if (tools != null && keep != null) tools.files.keep(keep) else null
+            val photoFile = (kept as? KeepResult.Kept)?.fileName
             val occurredAt = current.date.atTime(LocalTime.now(clock)).atZone(clock.zone).toInstant()
-            val id = expenses.addManual(
-                amountMinor = amount,
-                counterparty = current.whatFor,
-                category = current.category,
-                occurredAt = occurredAt,
-                paidWith = current.paidWith,
-                scope = current.scope,
-                customCategoryId = state.value.customCategoryId,
-            )
-            form.update { it.copy(saving = false, addedId = id) }
+            val id = try {
+                expenses.addManual(
+                    amountMinor = amount,
+                    counterparty = current.whatFor,
+                    category = current.category,
+                    occurredAt = occurredAt,
+                    paidWith = current.paidWith,
+                    scope = current.scope,
+                    customCategoryId = state.value.customCategoryId,
+                    photoFile = photoFile,
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // The row was not written: its photo goes too (b9).
+                if (tools != null && photoFile != null) tools.cleanup.launch { tools.files.deleteKept(photoFile) }
+                throw e
+            }
+            form.update { it.copy(saving = false, addedId = id, photoNotKept = kept == KeepResult.NoSpace) }
         }
+    }
+
+    // ---- 1.0.0 part F: fill in from a photo (spec-F.md b4 to b9) ----
+
+    private fun photoRowTapped() {
+        val tools = photoTools ?: return
+        val current = form.value
+        when (current.photo) {
+            PhotoUi.Idle, PhotoUi.CouldNotRead, is PhotoUi.Filled -> {
+                // The first tap starts getting the reader ready, so a first-use download runs while the camera is open
+                // (b5). It does nothing once ready, while getting ready, or when Play services cannot run it.
+                tools.reader.prepare()
+                if (current.photoName == null && tools.reader.readiness.value == PhotoReadiness.NeedsPlayServices) {
+                    form.update { it.copy(photo = PhotoUi.NeedsPlayServices) }
+                    return
+                }
+                // "Change the photo" while anything still holds a photo's values, so it can be cleared (BS14-3).
+                val after = current.photo is PhotoUi.Filled || current.photoFilled.isNotEmpty()
+                form.update { it.copy(sheet = if (after) PhotoSheetKind.AfterPhoto else PhotoSheetKind.Choose) }
+            }
+            // Tries the set-up again; the same photo is read once the reader is ready (b5).
+            PhotoUi.SetupFailed, PhotoUi.Offline -> {
+                tools.reader.prepare()
+                val name = current.photoName
+                if (name != null && reading?.isActive != true) read(name, previous = null)
+            }
+            is PhotoUi.GettingReady, PhotoUi.Reading, PhotoUi.NeedsPlayServices -> Unit
+        }
+    }
+
+    private fun takePhoto() {
+        val tools = photoTools ?: return
+        form.update { it.copy(sheet = null) }
+        viewModelScope.launch {
+            val file = tools.files.newCameraFile() ?: return@launch
+            owned += file.name
+            // Kept before the camera starts: Android may stop the app while the camera is open (b4).
+            savedState[PENDING_PHOTO_KEY] = file.name
+            form.update { it.copy(launch = PhotoLaunch.Camera(file.uri)) }
+        }
+    }
+
+    private fun cameraNotFound() {
+        savedState.remove<String>(PENDING_PHOTO_KEY)?.let(::discard)
+        form.update { it.copy(launch = PhotoLaunch.Picker) }
+    }
+
+    /** The camera app came back: the file holds the photo, or it is empty and the shot was cancelled (b4). */
+    private fun photoTaken() {
+        val tools = photoTools ?: return
+        val name = savedState.remove<String>(PENDING_PHOTO_KEY) ?: return
+        owned += name
+        viewModelScope.launch {
+            if (tools.files.hasPhoto(name)) takeIn(name) else discard(name)
+        }
+    }
+
+    /** The photo picker came back: the photo is copied at once, as its address lasts only until the app restarts. */
+    private fun photoPicked(uri: String?) {
+        val tools = photoTools ?: return
+        if (uri == null) return
+        viewModelScope.launch {
+            val name = tools.files.copyIntoCache(uri) ?: return@launch
+            owned += name
+            takeIn(name)
+        }
+    }
+
+    /** [name] is the form's photo now: the one before is deleted once this one is read (b4). */
+    private fun takeIn(name: String) {
+        val previous = form.value.photoName
+        form.update { it.copy(photoName = name, photo = PhotoUi.Reading, news = null) }
+        read(name, previous)
+    }
+
+    private fun read(name: String, previous: String?) {
+        val tools = photoTools ?: return
+        reading?.cancel()
+        reading = viewModelScope.launch {
+            try {
+                readPhoto(tools, name)
+            } finally {
+                if (previous != null && previous != name) discard(previous)
+            }
+        }
+    }
+
+    /** Waits until the reader is ready, showing how getting ready goes, then reads [name] and fills the form (b5, b6). */
+    private suspend fun readPhoto(tools: PhotoTools, name: String) {
+        tools.reader.prepare()
+        while (true) {
+            tools.reader.readiness.onEach(::showReadiness).first { it == PhotoReadiness.Ready }
+            form.update { it.copy(photo = PhotoUi.Reading) }
+            val file = tools.files.cacheFile(name)
+            val result = if (file == null) PhotoReadResult.CouldNotRead else tools.reader.read(file)
+            when (result) {
+                is PhotoReadResult.Read -> return filled(tools, result.text)
+                PhotoReadResult.CouldNotRead -> return couldNotRead()
+                // Not ready after all: wait again, unless the reader still says it is ready.
+                PhotoReadResult.NotReady -> if (tools.reader.readiness.value == PhotoReadiness.Ready) return couldNotRead()
+            }
+        }
+    }
+
+    private fun showReadiness(readiness: PhotoReadiness) {
+        val shown = when (readiness) {
+            PhotoReadiness.NotStarted -> PhotoUi.GettingReady(null)
+            is PhotoReadiness.Downloading -> PhotoUi.GettingReady(readiness.percent)
+            PhotoReadiness.Ready -> PhotoUi.Reading
+            PhotoReadiness.Failed -> PhotoUi.SetupFailed
+            PhotoReadiness.Offline -> PhotoUi.Offline
+            PhotoReadiness.NeedsPlayServices -> PhotoUi.NeedsPlayServices
+        }
+        form.update { it.copy(photo = shown) }
+    }
+
+    /**
+     * The one handler of a read (spec-F.md b8, Reviewer 15): a running guess from what it was for is cancelled, the
+     * person's own category rule is awaited inside [ReceiptRules.read], and the category is set once, so a late guess
+     * cannot overwrite it.
+     */
+    private suspend fun filled(tools: PhotoTools, text: PhotoText) {
+        guess?.cancel()
+        val currency = FORM_CURRENCY
+        val read = withContext(tools.work) {
+            ReceiptRules.read(
+                text,
+                today = form.value.today,
+                formCurrency = currency,
+                maxMinor = CurrencyInfo.of(currency).capMinor,
+                ownChoice = { name -> expenses.guessChoice(name) },
+            )
+        }
+        guess?.cancel()
+        if (read.foundNothing) return couldNotRead()
+        val words = when (val whatFor = read.whatFor) {
+            is PhotoWhatFor.Read -> whatFor.text
+            is PhotoWhatFor.Word -> tools.words(whatFor.word)
+            null -> null
+        }
+        val categoryWas = PhotoField.CATEGORY in form.value.photoFilled
+        form.update {
+            val next = it.filledFrom(read, words, currency, categoryChosenByHand, dateByHand)
+            next.copy(
+                news = PhotoNews(next.photoFilled, ++newsCount),
+                focusAmount = next.amountIsEmpty,
+            )
+        }
+        // An earlier photo's category went and this one found none: a rule for the words the person typed may apply
+        // again, as after "Clear what the photo filled" (b7).
+        val now = form.value
+        if (categoryWas && PhotoField.CATEGORY !in now.photoFilled && PhotoField.WHAT_FOR !in now.photoFilled && !categoryChosenByHand) {
+            guessFrom(now.whatFor)
+        }
+    }
+
+    /** "Could not read this photo" (F 170): nothing is filled; the amount is focused when it is empty. */
+    private fun couldNotRead() {
+        form.update {
+            it.copy(
+                photo = PhotoUi.CouldNotRead,
+                news = PhotoNews(null, ++newsCount),
+                focusAmount = it.amountIsEmpty,
+            )
+        }
+    }
+
+    /**
+     * "Clear what the photo filled" (F 169): every field still carrying a photo's words goes back to empty (the category
+     * to Other unless a rule applies to the words the person typed); the photo and the Keep row go; what was typed stays.
+     */
+    private fun clearPhoto() {
+        val tools = photoTools ?: return
+        reading?.cancel()
+        val before = form.value
+        form.update {
+            it.withoutPhotoValues().copy(
+                photoName = null,
+                photo = if (tools.reader.readiness.value == PhotoReadiness.NeedsPlayServices) PhotoUi.NeedsPlayServices else PhotoUi.Idle,
+                keepPhoto = false,
+                sheet = null,
+                news = null,
+            )
+        }
+        before.photoName?.let(::discard)
+        if (PhotoField.CATEGORY in before.photoFilled && !categoryChosenByHand) guessFrom(form.value.whatFor)
+    }
+
+    /**
+     * After Android stopped the app: the form's photo comes back from the cache, read again if its read had not ended;
+     * when the file is gone, the row goes back to the camera and the Keep row goes, and the filled values keep their words.
+     */
+    private fun restorePhoto(name: String) {
+        val tools = photoTools ?: return
+        owned += name
+        viewModelScope.launch {
+            if (!tools.files.hasPhoto(name)) {
+                owned -= name
+                form.update { it.copy(photoName = null, photo = PhotoUi.Idle, keepPhoto = false) }
+            } else if (savedState.get<String>(PHOTO_OUTCOME_KEY) == null) {
+                read(name, previous = null)
+            }
+        }
+    }
+
+    /** Deletes the cache file [name], outside this form's scope so it happens even as the form goes. */
+    private fun discard(name: String) {
+        val tools = photoTools ?: return
+        owned -= name
+        tools.cleanup.launch { tools.files.deleteFromCache(name) }
+    }
+
+    /** The form is gone (Add, Back, Split's Done): its photo is deleted, read or not (spec-F.md b9, b6). */
+    override fun onCleared() {
+        val tools = photoTools ?: return
+        val names = owned + listOfNotNull(form.value.photoName, savedState.get<String>(PENDING_PHOTO_KEY))
+        owned.clear()
+        if (names.isNotEmpty()) tools.cleanup.launch { names.forEach { tools.files.deleteFromCache(it) } }
     }
 
     /**
@@ -340,6 +738,10 @@ class AddExpenseViewModel(
         val empty = AddExpenseUiState.empty(today).let {
             if (family && openCurrency == Expense.INR) it.copy(scope = ExpenseScope.FAMILY) else it
         }
+        val photoName = savedState.get<String>(PHOTO_FILE_KEY)
+        val tools = photoTools
+        val noPlayServices = tools != null &&
+            (tools.reader.readiness.value == PhotoReadiness.NeedsPlayServices || !tools.reader.playServicesAvailable())
         return empty.copy(
             amountText = savedState[AMOUNT_KEY] ?: empty.amountText,
             whatFor = savedState[WHAT_FOR_KEY] ?: empty.whatFor,
@@ -351,6 +753,18 @@ class AddExpenseViewModel(
             pickingDate = savedState[PICKING_KEY] ?: false,
             splitThis = savedState[SPLIT_KEY] ?: (groupId != null),
             paidBy = savedState[PAID_BY_KEY],
+            photo = when {
+                tools != null && photoName != null -> photoOf(savedState[PHOTO_OUTCOME_KEY]) ?: PhotoUi.Reading
+                noPlayServices -> PhotoUi.NeedsPlayServices
+                else -> PhotoUi.Idle
+            },
+            photoName = photoName.takeIf { tools != null },
+            photoFilled = savedState.get<ArrayList<String>>(PHOTO_FILLED_KEY).orEmpty()
+                .mapNotNullTo(mutableSetOf()) { name -> PhotoField.entries.firstOrNull { it.name == name } },
+            printedPrice = savedState[PRINTED_PRICE_KEY] ?: false,
+            billCurrency = savedState[PHOTO_CURRENCY_KEY],
+            keepPhoto = photoName != null && (savedState[KEEP_PHOTO_KEY] ?: false),
+            canTakePhoto = tools?.canTakePhoto ?: false,
         )
     }
 
@@ -366,5 +780,43 @@ class AddExpenseViewModel(
         const val BY_HAND_KEY = "category_by_hand"
         const val SPLIT_KEY = "split_this"
         const val PAID_BY_KEY = "paid_by"
+
+        // 1.0.0 part F (spec-F.md (c)). Never the text read from a photo.
+        const val PHOTO_FILE_KEY = "photo_file"
+        const val PENDING_PHOTO_KEY = "photo_pending"
+        const val PHOTO_FILLED_KEY = "photo_filled"
+        const val PHOTO_OUTCOME_KEY = "photo_outcome"
+        const val PRINTED_PRICE_KEY = "photo_printed_price"
+        const val PHOTO_CURRENCY_KEY = "photo_bill_currency"
+        const val KEEP_PHOTO_KEY = "photo_keep"
+        const val DATE_BY_HAND_KEY = "date_by_hand"
+
+        /**
+         * The currency of the form's amount: rupees until part G lets the form choose one (spec-G.md G 216, S18), which
+         * then passes the chosen currency to the reading rules (spec-F.md b8).
+         */
+        const val FORM_CURRENCY = Expense.INR
+
+        const val OUTCOME_FILLED = "filled"
+        const val OUTCOME_NO_AMOUNT = "no_amount"
+        const val OUTCOME_COULD_NOT_READ = "could_not_read"
+
+        /** How a read ended, for saved state: null while it has not ended (it is read again after a restore). */
+        fun outcomeOf(photo: PhotoUi): String? = when (photo) {
+            is PhotoUi.Filled -> if (photo.note == FilledNote.NO_AMOUNT) OUTCOME_NO_AMOUNT else OUTCOME_FILLED
+            PhotoUi.CouldNotRead -> OUTCOME_COULD_NOT_READ
+            else -> null
+        }
+
+        /** The row of a read that ended with [outcome], or null when it had not ended. */
+        fun photoOf(outcome: String?): PhotoUi? = when (outcome) {
+            OUTCOME_FILLED -> PhotoUi.Filled(FilledNote.ALL)
+            OUTCOME_NO_AMOUNT -> PhotoUi.Filled(FilledNote.NO_AMOUNT)
+            OUTCOME_COULD_NOT_READ -> PhotoUi.CouldNotRead
+            else -> null
+        }
+
+        /** The set without [field] when [changed]: a field the person changed no longer says it came from a photo. */
+        fun Set<PhotoField>.changed(field: PhotoField, changed: Boolean): Set<PhotoField> = if (changed) this - field else this
     }
 }

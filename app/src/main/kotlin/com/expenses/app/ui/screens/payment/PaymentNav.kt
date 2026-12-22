@@ -1,10 +1,19 @@
 package com.expenses.app.ui.screens.payment
 
+import android.content.ActivityNotFoundException
+import android.content.pm.PackageManager
+import android.net.Uri
 import androidx.activity.compose.LocalActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -15,9 +24,11 @@ import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
+import com.expenses.app.ExpensesApplication
 import com.expenses.app.data.category.CategoryChoice
 import com.expenses.app.di.appViewModel
 import com.expenses.app.lend.LendNotifications
+import com.expenses.app.photo.PhotoImage
 import com.expenses.app.ui.format.LocalOpenCurrency
 import com.expenses.app.ui.nav.CATEGORY_CHANGED_KEY
 import com.expenses.app.ui.nav.CHOSEN_CATEGORY_KEY
@@ -44,6 +55,7 @@ import com.expenses.app.ui.nav.leave
 import com.expenses.app.ui.nav.rememberNavigateOnce
 import com.expenses.app.ui.theme.LocalAppHaptics
 import com.expenses.app.ui.time.undoBarMillis
+import kotlinx.coroutines.withContext
 
 /**
  * Registers the payment screens: Add to expenses, Choose category, Expense added, Expense detail and Add expense.
@@ -364,6 +376,7 @@ private fun ExpenseDetailRoute(navController: NavController, entry: NavBackStack
 private fun AddExpenseRoute(navController: NavController, entry: NavBackStackEntry) {
     // Known before the first screen is drawn, so the form's first frame already has its Count it in (F 159).
     val open = LocalOpenCurrency.current
+    val context = LocalContext.current.applicationContext
     val viewModel = appViewModel { app ->
         val savedState = createSavedStateHandle()
         val route = savedState.toRoute<AddExpense>()
@@ -372,9 +385,20 @@ private fun AddExpenseRoute(navController: NavController, entry: NavBackStackEnt
             customCategories = app.customCategories.observeAll(),
             family = route.family,
             openCurrency = open,
+            // 1.0.0 part F (S14): fill in from a photo.
+            photoTools = PhotoTools(
+                reader = app.formPhotoReader,
+                files = app.photoFiles,
+                canTakePhoto = context.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY),
+                cleanup = app.appScope,
+                work = app.dispatchers.default,
+                words = context::getString,
+            ),
         )
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
+    AddExpensePhotoLaunchers(state.launch, viewModel::onEvent)
+    val thumbnail = rememberFormThumbnail(state.photoName)
     val once = rememberNavigateOnce()
     val addedId = state.addedId
     LaunchedEffect(addedId) {
@@ -396,7 +420,62 @@ private fun AddExpenseRoute(navController: NavController, entry: NavBackStackEnt
                 else -> viewModel.onEvent(event)
             }
         },
+        thumbnail = thumbnail,
     )
+}
+
+/**
+ * Starts the phone's camera app or Android's photo picker for Add expense when [launch] asks (1.0.0 part F, spec-F.md
+ * b4), and hands their answers to [onEvent]. The camera writes into the form's empty cache file through
+ * `PhotoFileProvider`; the app asks for no camera permission. When no camera app answers, the picker opens instead,
+ * with no message. A picker that cannot open changes nothing.
+ */
+@Composable
+private fun AddExpensePhotoLaunchers(launch: PhotoLaunch?, onEvent: (AddExpenseEvent) -> Unit) {
+    val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { taken ->
+        onEvent(AddExpenseEvent.PhotoTaken(taken))
+    }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        onEvent(AddExpenseEvent.PhotoPicked(uri?.toString()))
+    }
+    LaunchedEffect(launch) {
+        when (launch) {
+            is PhotoLaunch.Camera -> {
+                onEvent(AddExpenseEvent.PhotoLaunched)
+                try {
+                    camera.launch(Uri.parse(launch.uri))
+                } catch (_: ActivityNotFoundException) {
+                    onEvent(AddExpenseEvent.CameraNotFound)
+                }
+            }
+            PhotoLaunch.Picker -> {
+                onEvent(AddExpenseEvent.PhotoLaunched)
+                try {
+                    picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                } catch (_: ActivityNotFoundException) {
+                    // Nothing can pick a photo on this phone: the form stays as it was.
+                }
+            }
+            null -> Unit
+        }
+    }
+}
+
+/** The thumbnail's longest side in pixels: the 44dp square at the densest screens, with room for the centre crop. */
+private const val THUMB_LONG_SIDE = 400
+
+/** The form's photo [name] decoded small and upright for the photo row, off the main thread; null while it decodes. */
+@Composable
+private fun rememberFormThumbnail(name: String?): ImageBitmap? {
+    val app = (LocalContext.current.applicationContext as ExpensesApplication).container
+    val thumbnail by produceState<ImageBitmap?>(initialValue = null, name) {
+        value = null
+        if (name == null) return@produceState
+        value = withContext(app.dispatchers.io) {
+            app.photoFiles.cacheFile(name)?.let { PhotoImage.decodeUpright(it, THUMB_LONG_SIDE) }?.asImageBitmap()
+        }
+    }
+    return thumbnail
 }
 
 /** Back to Home after Expense added, removing the screens above it; when Home is not on the stack, back once. */

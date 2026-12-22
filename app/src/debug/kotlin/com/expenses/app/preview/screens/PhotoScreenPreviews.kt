@@ -1,10 +1,7 @@
 package com.expenses.app.preview.screens
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -25,27 +22,67 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.expenses.app.data.category.Category
 import com.expenses.app.data.model.Expense
+import com.expenses.app.data.model.ExpenseScope
 import com.expenses.app.preview.PreviewEntry
 import com.expenses.app.ui.format.formatMoney
 import com.expenses.app.ui.screens.payment.AddExpenseScreen
 import com.expenses.app.ui.screens.payment.AddExpenseUiState
+import com.expenses.app.ui.screens.payment.FilledNote
+import com.expenses.app.ui.screens.payment.PhotoField
+import com.expenses.app.ui.screens.payment.PhotoUi
 import com.expenses.app.ui.screens.payment.ExpensePhotoScreen
 import com.expenses.app.ui.screens.payment.ExpensePhotoUiState
-import com.expenses.app.ui.screens.payment.PhotoSheet
 import com.expenses.app.ui.screens.payment.PhotoSheetKind
 import com.expenses.app.ui.theme.AppTheme
 import java.time.LocalDate
 import kotlin.math.roundToInt
 
 /**
- * 1.0.0 part F prepared (W5 lane 2): the photo sheets and the photo viewer (design/spec/v1.0.0 F 160, F 161, F 169,
- * F 177, F 178), one entry per state, named after the design's number. The sheets are drawn over today's Add expense,
- * which gets its photo row with S14 (W6), so the form under the scrim has no photo row yet. The photo is a drawing of the
- * design's Sample Photo (Apollo Pharmacy, Grand Total ₹612.40): no real bill or photo. Not drawn:
- * "photo-f169-change-the-photo-no-camera" (a phone without a camera after a photo) and "photo-f177-the-photo-cannot-be-shown"
- * (the kept file is gone or cannot be decoded).
+ * 1.0.0 part F: the photo sheets and the photo viewer (W5 lane 2; design/spec/v1.0.0 F 160, F 161, F 169, F 177,
+ * F 178) and Add expense's photo row, Keep row and filled fields (S14; F 158, F 163 to F 175), one entry per state,
+ * named after the design's number. The sheets are drawn by Add expense over its form. The photo is a drawing of the
+ * design's Sample Photo (Apollo Pharmacy, Grand Total ₹612.40), the thumbnails drawings of its other kinds: no real
+ * bill or photo. The keyboard of F 158, F 167, F 170, F 172 and F 173 is the phone's own, so previews show those forms
+ * without it, unscrolled; F 159, F 166, F 174 and F 175 are drawn scrolled: scroll the preview to compare. Not drawn:
+ * "photo-f169-change-the-photo-no-camera" (a phone without a camera after a photo), "photo-f177-the-photo-cannot-be-shown"
+ * (the kept file is gone or cannot be decoded), "photo-f163-getting-the-photo-reader-ready-no-percent" and
+ * "photo-f171-could-not-set-up-offline" (both in words in their design notes only).
  */
 val photoScreenPreviews: List<PreviewEntry> = listOf(
+    // S14: Add expense with its photo row (F 158 to F 175).
+    PreviewEntry(name = "photo-f158-add-expense-the-photo-row", fullScreen = true) { Form(EmptyForm) },
+    PreviewEntry(name = "photo-f159-add-expense-from-the-family-side", fullScreen = true) {
+        Form(EmptyForm.copy(scope = ExpenseScope.FAMILY))
+    },
+    PreviewEntry(name = "photo-f163-getting-the-photo-reader-ready", fullScreen = true) {
+        Form(WithPhoto.copy(photo = PhotoUi.GettingReady(42)), Thumb.Bill)
+    },
+    PreviewEntry(name = "photo-f163-getting-the-photo-reader-ready-no-percent", fullScreen = true) {
+        Form(WithPhoto.copy(photo = PhotoUi.GettingReady(null)), Thumb.Bill)
+    },
+    PreviewEntry(name = "photo-f164-reading-your-photo", fullScreen = true) { Form(WithPhoto, Thumb.Bill) },
+    PreviewEntry(name = "photo-f165-filled-from-a-bill", fullScreen = true) { Form(FilledForm, Thumb.Bill) },
+    PreviewEntry(name = "photo-f166-filled-scrolled", fullScreen = true) { Form(FilledForm, Thumb.Bill) },
+    PreviewEntry(name = "photo-f167-filled-from-an-item", fullScreen = true) { Form(CoffeeForm, Thumb.Cup) },
+    PreviewEntry(name = "photo-f168-filled-from-a-price-tag", fullScreen = true) { Form(PriceTagForm, Thumb.PriceTag) },
+    PreviewEntry(name = "photo-f170-could-not-read", fullScreen = true) {
+        Form(WithPhoto.copy(photo = PhotoUi.CouldNotRead), Thumb.Sky)
+    },
+    PreviewEntry(name = "photo-f171-could-not-set-up", fullScreen = true) {
+        Form(WithPhoto.copy(photo = PhotoUi.SetupFailed), Thumb.Bill)
+    },
+    PreviewEntry(name = "photo-f171-could-not-set-up-offline", fullScreen = true) {
+        Form(WithPhoto.copy(photo = PhotoUi.Offline), Thumb.Bill)
+    },
+    PreviewEntry(name = "photo-f172-needs-google-play-services", fullScreen = true) {
+        Form(EmptyForm.copy(photo = PhotoUi.NeedsPlayServices))
+    },
+    PreviewEntry(name = "photo-f173-a-bill-in-another-currency", fullScreen = true) { Form(DollarForm, Thumb.CafeBill) },
+    PreviewEntry(name = "photo-f174-a-bill-from-another-month", fullScreen = true) {
+        Form(FilledForm.copy(date = LocalDate.of(2026, 10, 30)), Thumb.Bill)
+    },
+    PreviewEntry(name = "photo-f175-split-this-on", fullScreen = true) { Form(FilledForm.copy(splitThis = true), Thumb.Bill) },
+    // W5: the sheets and the photo viewer.
     PreviewEntry(name = "photo-f160-the-photo-sheet", fullScreen = true) {
         SheetOverForm(PhotoSheetKind.Choose, canTakePhoto = true, form = EmptyForm)
     },
@@ -72,22 +109,119 @@ val photoScreenPreviews: List<PreviewEntry> = listOf(
 /** The sample day, Monday 16 Nov 2026. */
 private val Today: LocalDate = LocalDate.of(2026, 11, 16)
 
-/** F 158 under F 160 and F 161: the empty form, "₹0". */
-private val EmptyForm: AddExpenseUiState = AddExpenseUiState.empty(Today)
+/** F 158, and under F 160 and F 161: the empty form, "₹0", on a phone with a camera. */
+private val EmptyForm: AddExpenseUiState = AddExpenseUiState.empty(Today).copy(canTakePhoto = true)
 
-/** F 165 under F 169: filled from the bill, ₹612.40 at Apollo Pharmacy, Medical. */
-private val FilledForm: AddExpenseUiState =
-    AddExpenseUiState.empty(Today).copy(amountText = "612.40", whatFor = "Apollo Pharmacy", category = Category.MEDICAL)
+/** A photo in, nothing filled yet: F 164 "Reading your photo…" (F 163, F 170, F 171 change the row). */
+private val WithPhoto: AddExpenseUiState = EmptyForm.copy(photo = PhotoUi.Reading, photoName = "preview.jpg")
+
+/** F 165 (and under F 169): filled from the bill, ₹612.40 at Apollo Pharmacy, Medical, 15 Nov (Yesterday). */
+private val FilledForm: AddExpenseUiState = WithPhoto.copy(
+    photo = PhotoUi.Filled(FilledNote.ALL),
+    amountText = "612.40",
+    whatFor = "Apollo Pharmacy",
+    category = Category.MEDICAL,
+    date = Today.minusDays(1),
+    photoFilled = PhotoField.entries.toSet(),
+)
+
+/** F 167: a coffee cup, no price: "Coffee" and Food. */
+private val CoffeeForm: AddExpenseUiState = WithPhoto.copy(
+    photo = PhotoUi.Filled(FilledNote.NO_AMOUNT),
+    whatFor = "Coffee",
+    category = Category.FOOD,
+    photoFilled = setOf(PhotoField.WHAT_FOR, PhotoField.CATEGORY),
+)
+
+/** F 168: a clothing tag, its printed price ₹1,299, "Zudio" and Shopping. */
+private val PriceTagForm: AddExpenseUiState = WithPhoto.copy(
+    photo = PhotoUi.Filled(FilledNote.ALL),
+    amountText = "1299",
+    whatFor = "Zudio",
+    category = Category.SHOPPING,
+    printedPrice = true,
+    photoFilled = setOf(PhotoField.AMOUNT, PhotoField.WHAT_FOR, PhotoField.CATEGORY),
+)
+
+/** F 173: a cafe bill in US dollars: the amount left empty, "Harbour Cafe" and Food. */
+private val DollarForm: AddExpenseUiState = WithPhoto.copy(
+    photo = PhotoUi.Filled(FilledNote.ALL),
+    whatFor = "Harbour Cafe",
+    category = Category.FOOD,
+    billCurrency = "USD",
+    photoFilled = setOf(PhotoField.WHAT_FOR, PhotoField.CATEGORY),
+)
+
+/** Add expense in [state], its photo's thumbnail drawn as [thumb]. */
+@Composable
+private fun Form(state: AddExpenseUiState, thumb: Thumb? = null) {
+    AddExpenseScreen(state = state, onEvent = {}, focusAmount = false, thumbnail = thumb?.let { rememberSampleThumb(it) })
+}
 
 /** The expense of F 176 to F 178: ₹612.40 at Apollo Pharmacy, with its photo. */
 private fun apollo(photo: ImageBitmap?) =
     ExpensePhotoUiState.Shown(photo = photo, payee = "Apollo Pharmacy", amountMinor = 61_240, currency = Expense.INR)
 
+/** The photo sheet [kind] over Add expense in [form], as the form shows it (S14). */
 @Composable
 private fun SheetOverForm(kind: PhotoSheetKind, canTakePhoto: Boolean, form: AddExpenseUiState) {
-    Box(modifier = Modifier.fillMaxSize()) {
-        AddExpenseScreen(state = form, onEvent = {}, focusAmount = false)
-        PhotoSheet(kind = kind, canTakePhoto = canTakePhoto, onChoice = {}, onDismiss = {}, overlay = null)
+    val thumbnail = if (form.photoName != null) rememberSampleThumb(Thumb.Bill) else null
+    AddExpenseScreen(
+        state = form.copy(sheet = kind, canTakePhoto = canTakePhoto),
+        onEvent = {},
+        focusAmount = false,
+        thumbnail = thumbnail,
+    )
+}
+
+/** The kinds of the design's Sample Photo thumbnails (Group/01 `Sample Photo`, Size=Thumb). */
+private enum class Thumb { Bill, Cup, PriceTag, Sky, CafeBill }
+
+/** A thumbnail's drawing size: the row shows it at 44 by 44, centre crop. */
+private val ThumbDrawing: Dp = 88.dp
+
+/**
+ * A drawing that stands in for the photo of [kind] in the photo row, made like the design's thumbnails: the bill is
+ * [rememberSampleBill]; the others a light shape on an accent: a cup on orange, a tag with its barcode on blue, the sky
+ * with a cloud on blue, a cafe bill on yellow.
+ */
+@Composable
+private fun rememberSampleThumb(kind: Thumb): ImageBitmap {
+    if (kind == Thumb.Bill) return rememberSampleBill()
+    val density = LocalDensity.current
+    val colors = AppTheme.colors
+    return remember(kind, density, colors) {
+        val side = with(density) { ThumbDrawing.toPx() }
+        val bitmap = ImageBitmap(side.roundToInt(), side.roundToInt())
+        CanvasDrawScope().draw(density, LayoutDirection.Ltr, Canvas(bitmap), Size(side, side)) {
+            when (kind) {
+                Thumb.Cup -> {
+                    drawRect(colors.accentOrangeSoft)
+                    box(24, 30, 36, 40, colors.bgSurface, radius = 8)
+                    box(58, 38, 10, 18, colors.bgSurface, radius = 5)
+                    box(30, 22, 24, 4, colors.textTertiary, radius = 2)
+                }
+                Thumb.PriceTag -> {
+                    drawRect(colors.accentBlueSoft)
+                    box(24, 12, 40, 64, colors.bgSurface, radius = 6)
+                    box(34, 32, 20, 4, colors.textPrimary, radius = 2)
+                    repeat(6) { bar -> box(30 + bar * 5, 46, 3, 18, colors.textPrimary) }
+                }
+                Thumb.Sky -> {
+                    drawRect(colors.accentBlueSoft)
+                    box(16, 40, 44, 16, colors.bgSurface, radius = 8)
+                    box(30, 30, 24, 20, colors.bgSurface, radius = 10)
+                }
+                Thumb.CafeBill -> {
+                    drawRect(colors.accentYellowSoft)
+                    box(22, 8, 44, 72, colors.bgSurface, radius = 4)
+                    listOf(30, 40, 50).forEach { top -> box(28, top, 32, 4, colors.textTertiary, radius = 2) }
+                    box(28, 64, 32, 5, colors.textPrimary, radius = 2)
+                }
+                Thumb.Bill -> Unit
+            }
+        }
+        bitmap
     }
 }
 
