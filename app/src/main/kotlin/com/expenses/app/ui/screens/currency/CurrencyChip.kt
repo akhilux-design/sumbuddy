@@ -52,8 +52,14 @@ private val ChipTouchOverhang = 4.dp
 /** The outline of a chip not chosen, inside the pill, as the Chip's. */
 private val UnselectedStrokeWidth = 1.5.dp
 
-/** A mark of up to this many characters ("₹", "A$") is Body/M Strong in a circle; a longer one ("AED") Label in a pill. */
+/** A sign of up to this many characters ("₹", "A$") is Body/M Strong in a circle; a longer one ("CA$") Label in a pill. */
 private const val LargeMarkLength = 2
+
+/**
+ * The sign the chip shows before the code, or null for a currency with no sign of its own ("AED", "CHF"), whose mark is its
+ * code: the chip then says the code once, with no tile (owner, 23 Dec 2026: "Show it once").
+ */
+internal fun currencyChipSign(code: String): String? = CurrencyInfo.of(code).mark.trim().takeIf { it != code }
 
 /**
  * The Currency Chip (1.0.0 part G, S18; design/spec/v1.0.0 Group/01 `1199:118952`, G 216, G 217, G 219): one currency
@@ -65,6 +71,8 @@ private const val LargeMarkLength = 2
  * circle" and "no need for the tick mark for the selected chip". So the small tile is a circle and there is no tick, and
  * the chip is as wide chosen as not. The choice is still not shown by colour alone: the amount's label ("AMOUNT IN
  * RUPEES") and its prefix name the currency, and screen readers hear "selected".
+ *
+ * A currency with no sign of its own is the code alone, "AED", never "AED AED" ([currencyChipSign]).
  *
  * Screen readers hear the currency's name for many and whether it is chosen: "US dollars, selected" / "Rupees"
  * ([Role.RadioButton]; put `Modifier.selectableGroup()` on the row).
@@ -84,6 +92,7 @@ fun CurrencyChip(
 ) {
     val colors = AppTheme.colors
     val haptics = LocalAppHaptics.current
+    val sign = currencyChipSign(code)
     val shape = RoundedCornerShape(Radius.full)
     val interactionSource = remember { MutableInteractionSource() }
     val fill by fadingColor(if (selected) colors.brandPrimary else colors.bgSurfaceRaised, label = "currencyChipFill")
@@ -123,12 +132,13 @@ fun CurrencyChip(
                     )
                 }
             }
-            // Chosen or not, so its width never changes: the circle sits 4 inside the pill's round end.
-            .padding(start = Space.s4, end = Space.s16, top = Space.s4, bottom = Space.s4),
+            // Chosen or not, so its width never changes: the circle sits 4 inside the pill's round end; with no circle, the
+            // code sits as in the Chip, 16 at each side.
+            .padding(start = if (sign != null) Space.s4 else Space.s16, end = Space.s16, top = Space.s4, bottom = Space.s4),
         horizontalArrangement = Arrangement.spacedBy(Space.s8),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        SmallCurrencyTile(code = code, onBrand = selected)
+        if (sign != null) SmallCurrencyTile(sign = sign, onBrand = selected)
         AppText(
             text = code,
             style = AppTheme.type.bodyMStrong,
@@ -140,15 +150,14 @@ fun CurrencyChip(
 }
 
 /**
- * The Currency Tile, Size=Small: the currency's mark in a circle, 32 by 32, on `color/bg/on-raised` (On=Raised) or, in a
- * chosen chip, on `color/brand/soft` (On=Brand). It grows with the text size and stays a circle; a mark of three or more
- * characters ("AED", "CA$") sits in a small pill of the same height, so it never touches the edge. Hidden from screen
+ * The Currency Tile, Size=Small: the currency's [sign] in a circle, 32 by 32, on `color/bg/on-raised` (On=Raised) or, in a
+ * chosen chip, on `color/brand/soft` (On=Brand). It grows with the text size and stays a circle; a sign of three or more
+ * characters ("CA$", "JP¥") sits in a small pill of the same height, so it never touches the edge. Hidden from screen
  * readers: the chip says the currency's name.
  */
 @Composable
-private fun SmallCurrencyTile(code: String, onBrand: Boolean) {
-    val mark = CurrencyInfo.of(code).mark.trim()
-    val long = mark.length > LargeMarkLength
+private fun SmallCurrencyTile(sign: String, onBrand: Boolean) {
+    val long = sign.length > LargeMarkLength
     val colors = AppTheme.colors
     val fill by fadingColor(if (onBrand) colors.brandSoft else colors.bgOnRaised, label = "currencyTileFill")
     Box(
@@ -165,7 +174,7 @@ private fun SmallCurrencyTile(code: String, onBrand: Boolean) {
         contentAlignment = Alignment.Center,
     ) {
         AppText(
-            text = mark,
+            text = sign,
             style = if (long) AppTheme.type.label else AppTheme.type.bodyMStrong,
             color = colors.textPrimary,
             textAlign = TextAlign.Center,
