@@ -70,7 +70,7 @@ class LentViewModelTest {
         val vm = viewModels.keep { LentViewModel(test.loans, test.clock) }
         assertEquals(LentUiState.Loading, vm.state.value)
         backgroundScope.launch { vm.state.collect {} }
-        assertEquals(LentUiState.Empty, vm.state.first { it != LentUiState.Loading })
+        assertEquals(LentUiState.Empty(), vm.state.first { it != LentUiState.Loading })
     }
 
     @Test fun theTotalsSayWhatIsStillOutWhatWasLentAndWhatCameBack() = runTest {

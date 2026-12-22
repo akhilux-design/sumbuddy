@@ -146,6 +146,8 @@ private val SheetFooterLineWidth = 1.dp
  * @param onDismiss called when the person keeps things as they are.
  * @param overlay the [AnimatedOverlay][com.expenses.app.ui.motion.AnimatedOverlay] scope this dialog is shown in, so
  * it also leaves with motion and ignores taps while it does (see [DialogCard]); null for a dialog that only arrives.
+ * @param note 1.0.0 part E3 (build/keep/v1.0.0/spec-E.md E 139): a second paragraph under [body], drawn as it is and
+ * 16dp below it ("Gave it back by UPI or from your bank? …"), or null for none.
  */
 @Composable
 fun ChoiceDialog(
@@ -157,6 +159,7 @@ fun ChoiceDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
     overlay: OverlayScope? = null,
+    note: String? = null,
 ) {
     val confirm = overlay?.guard(onConfirm) ?: onConfirm
     val dismiss = overlay?.guard(onDismiss) ?: onDismiss
@@ -171,9 +174,9 @@ fun ChoiceDialog(
                 .semantics { heading() },
             textAlign = TextAlign.Center,
         )
-        if (body != null) {
+        listOfNotNull(body, note).forEach { paragraph ->
             AppText(
-                text = body,
+                text = paragraph,
                 style = AppTheme.type.bodyM,
                 modifier = Modifier
                     .fillMaxWidth()

@@ -783,6 +783,7 @@ private data class LendSnapshot(
             status = status,
             payment = loan.expenseId?.let { payments[it] },
             repaidOn = if (status == LoanStatus.REPAID) paid.maxOfOrNull { it.paidOn } else null,
+            paidBackPayment = loan.fromDebitId?.let { payments[it] },
         )
     }
 

@@ -55,7 +55,7 @@ class LendRemindTest {
         backgroundScope.launch { vm.state.collect {} }
 
         val shown = vm.state.first { it is LentPersonUiState.Shown } as LentPersonUiState.Shown
-        assertEquals(450_000L, shown.outMinor)
+        assertEquals(450_000L, shown.lent?.outMinor)
         assertEquals(LendReminder.Person("Rahul", 450_000), shown.reminder)
         assertEquals(
             "Hi Rahul, a reminder about the money I lent you. ₹4,500 is still to come back. Thanks!",

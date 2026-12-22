@@ -2,6 +2,7 @@ package com.expenses.app.ui.screens.lend
 
 import androidx.compose.runtime.Immutable
 import com.expenses.app.data.model.Expense
+import com.expenses.app.lend.LoanDirection
 import com.expenses.app.ui.components.AvatarColor
 import java.time.LocalDate
 
@@ -17,30 +18,43 @@ enum class LentFilter {
     All,
 }
 
-/** What the Lent screen (design/spec/screens/03-getting-paid-back 33, 35 to 37, 39 to 41) shows. */
+/**
+ * What the Lent screen (design/spec/screens/03-getting-paid-back 33, 35 to 37, 39 to 41) shows; 1.0.0 part E3 (S13a), the
+ * section "Lent and borrowed" with its two sides (build/keep/v1.0.0/spec-E.md E 128 to E 132): the Lent side is 0.4.0's
+ * screen word for word, the Borrowed side its mirror.
+ */
 @Immutable
 sealed interface LentUiState {
     /** The loans are being read (C 59): a placeholder card, two tiles and three rows. */
     data object Loading : LentUiState
 
-    /** Nothing was ever lent (C 58): the empty card with "Add a loan"; no totals, chips or caption. */
-    data object Empty : LentUiState
+    /**
+     * Nothing was ever lent (C 58) or, 1.0.0, borrowed (E 132) in the open currency: the empty card with "Add a loan";
+     * no totals, chips or caption.
+     *
+     * @param side the side shown.
+     */
+    data class Empty(val side: LoanDirection = LoanDirection.LENT) : LentUiState
 
     /**
      * The totals, the chips and the people of [filter].
      *
      * @param stillOutMinor what is still to come back from everyone ("STILL TO COME BACK"); 0 turns the card grey with
-     * "everyone has paid you back" (C 57).
-     * @param openPeople how many people still owe something ("from 2 people").
+     * "everyone has paid you back" (C 57). Borrowed: what is still to give back ("STILL TO GIVE BACK", E 129, E 131).
+     * @param openPeople how many people still owe something ("from 2 people"); Borrowed, how many are still to be given
+     * something back ("to 2 people").
      * @param onlyOpenName the short name of the one person who still owes, so the card says "from Rahul"; null when it
-     * is not exactly one.
-     * @param lentInAllMinor every loan ever made, repaid ones too ("LENT IN ALL").
-     * @param gotBackMinor every repayment ("GOT BACK").
+     * is not exactly one. Borrowed: "to Sneha".
+     * @param lentInAllMinor every loan ever made, repaid ones too ("LENT IN ALL"; Borrowed, "BORROWED IN ALL").
+     * @param gotBackMinor every repayment ("GOT BACK"; Borrowed, "GAVE BACK").
      * @param filter the chosen chip.
-     * @param open the people of [filter] who still owe, most first; empty on Repaid.
-     * @param repaid the people of [filter] who paid everything back, latest repaid first; empty on Open.
+     * @param open the people of [filter] who still owe, most first; empty on Repaid. Borrowed: the people still to be
+     * given something back.
+     * @param repaid the people of [filter] who paid everything back, latest repaid first; empty on Open. Borrowed: the
+     * people given everything back.
      * @param today today, for the years of the days the rows name.
      * @param currency 1.0.0: the open currency every amount here is in (an ISO 4217 code).
+     * @param side 1.0.0 part E3: the side shown, which words the card, the tiles, the labels and the rows.
      */
     @Immutable
     data class Shown(
@@ -54,6 +68,7 @@ sealed interface LentUiState {
         val repaid: List<LentRow>,
         val today: LocalDate,
         val currency: String = Expense.INR,
+        val side: LoanDirection = LoanDirection.LENT,
     ) : LentUiState {
         /** True when the chosen chip lists nobody: Open says "Nothing still out", Repaid "Nobody has repaid yet". */
         val nobody: Boolean get() = open.isEmpty() && repaid.isEmpty()
@@ -97,6 +112,12 @@ sealed interface LentEvent {
     /** A person's row: open their page. Handled by the caller. */
     data class OpenPerson(val personId: Long) : LentEvent
 
-    /** "Add" in the top bar or "Add a loan" on the empty card: open Add a loan (C 73). Handled by the caller. */
+    /**
+     * "Add" in the top bar or "Add a loan" on the empty card: open Add a loan (C 73) with the side shown chosen (1.0.0,
+     * E 142). Handled by the caller.
+     */
     data object AddLoan : LentEvent
+
+    /** 1.0.0 part E3 (E 128, E 129): the Lent | Borrowed toggle: show [side], in place. */
+    data class Side(val side: LoanDirection) : LentEvent
 }

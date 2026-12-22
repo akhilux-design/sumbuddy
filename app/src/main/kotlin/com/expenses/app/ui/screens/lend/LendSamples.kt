@@ -8,8 +8,10 @@ import com.expenses.app.data.model.ExpenseStatus
 import com.expenses.app.data.model.PaidWith
 import com.expenses.app.lend.BorrowRefusal
 import com.expenses.app.lend.CannotLend
+import com.expenses.app.lend.LoanDirection
 import com.expenses.app.lend.LoanStatus
 import com.expenses.app.lend.MatchReason
+import com.expenses.app.lend.Overall
 import com.expenses.app.lend.PayBackFace
 import com.expenses.app.lend.PayBackHint
 import com.expenses.app.lend.PayBackRefusal
@@ -641,12 +643,14 @@ object LendSamples {
         personId = 1,
         fullName = "Rahul Menon",
         shortName = "Rahul",
-        outMinor = 450_000,
-        lentMinor = 650_000,
-        backMinor = 200_000,
-        loans = listOf(
-            PersonLoan(11, "Concert tickets", 150_000, nov14, LoanStatus.NOT_REPAID, 150_000, LoanSource.ByHand),
-            PersonLoan(10, "Bike repair", 500_000, nov12, LoanStatus.PART_REPAID, 300_000, bikeRepairPayment),
+        lent = PersonSide(
+            outMinor = 450_000,
+            totalMinor = 650_000,
+            backMinor = 200_000,
+            loans = listOf(
+                PersonLoan(11, "Concert tickets", 150_000, nov14, LoanStatus.NOT_REPAID, 150_000, LoanSource.ByHand),
+                PersonLoan(10, "Bike repair", 500_000, nov12, LoanStatus.PART_REPAID, 300_000, bikeRepairPayment),
+            ),
         ),
         today = today,
     )
@@ -656,10 +660,12 @@ object LendSamples {
         personId = 3,
         fullName = "Kiran",
         shortName = "Kiran",
-        outMinor = 0,
-        lentMinor = 300_000,
-        backMinor = 300_000,
-        loans = listOf(PersonLoan(12, null, 300_000, oct20, LoanStatus.REPAID, 0, LoanSource.ByHand)),
+        lent = PersonSide(
+            outMinor = 0,
+            totalMinor = 300_000,
+            backMinor = 300_000,
+            loans = listOf(PersonLoan(12, null, 300_000, oct20, LoanStatus.REPAID, 0, LoanSource.ByHand)),
+        ),
         today = today,
     )
 
@@ -775,7 +781,8 @@ object LendSamples {
     private val nobodyChosen = PersonPickerState(query = "", rows = listOf(rahulToPick, priyaToPick, kiranToPick))
     private val rahulChosen = nobodyChosen.copy(rows = listOf(rahulToPick.copy(chosen = true), priyaToPick, kiranToPick))
 
-    private val emptyLoanForm = LoanForm(amountText = "", picker = nobodyChosen, date = today, today = today)
+    // 1.0.0 part E3 (E 142, E 144): at the merge Add a loan and Edit loan by hand have the toggle, Lent chosen.
+    private val emptyLoanForm = LoanForm(amountText = "", picker = nobodyChosen, date = today, today = today, side = SideSwitch.Open)
 
     /** C 73 "Add a loan": nothing typed, nobody chosen, today. */
     val addLoan: AddLoanUiState.Form = AddLoanUiState.Form(emptyLoanForm)
@@ -792,7 +799,7 @@ object LendSamples {
 
     /** C 76 "Edit loan (from a payment)": Rahul's Bike repair; the amount and day are the payment's. */
     val editLoanFromPayment: EditLoanUiState.Form = EditLoanUiState.Form(
-        form = emptyLoanForm.copy(amountText = "5,000", picker = rahulChosen, date = nov12, note = "Bike repair"),
+        form = emptyLoanForm.copy(amountText = "5,000", picker = rahulChosen, date = nov12, note = "Bike repair", side = SideSwitch.Hidden),
         fromPayment = FromPayment(amountMinor = 500_000, lentOn = nov12, source = bikeRepairPayment),
     )
 
@@ -1387,4 +1394,339 @@ object LendSamples {
 
     /** E 127, only Paid back. Not drawn. */
     val monthPaidBackOnly: MonthUiState = monthPaidBack.copy(notCounted = emptyList(), lent = null)
+
+    // ---- 1.0.0 part E3 (S13a): Lent and borrowed, the person page, the loan page, Add a loan and Edit loan with a side
+    // (spec-E.md E 128 to E 145, E 149). Borrowed: Sneha (Orange) ₹3,000 from her money in of 2 Nov, "Rent share";
+    // Rahul (Green) ₹1,000 from his money in of 16 Nov; Vikram (Yellow) ₹1,500 by hand on 25 Oct, "Train tickets", given
+    // back in full on 1 Nov by a payment. Borrowed in all ₹5,500, gave back ₹1,500, still to give back ₹4,000.
+
+    private val oct25 = LocalDate.of(2026, 10, 25)
+
+    private val snehaBorrowedRow = LentRow(
+        personId = 4, name = "Sneha", initial = "S", avatarColor = AvatarColor.Orange,
+        loanCount = 1, backMinor = 0, outMinor = 300_000, repaidOn = null,
+    )
+    private val rahulBorrowedLenderRow = LentRow(
+        personId = 1, name = "Rahul", initial = "R", avatarColor = AvatarColor.Green,
+        loanCount = 1, backMinor = 0, outMinor = 100_000, repaidOn = null,
+    )
+    private val vikramBorrowedRow = LentRow(
+        personId = 5, name = "Vikram", initial = "V", avatarColor = AvatarColor.Yellow,
+        loanCount = 1, backMinor = 150_000, outMinor = 0, repaidOn = nov1,
+    )
+
+    /** E 128 "Lent and borrowed (Lent side)": 0.4.0's Lent word for word (C 54), under the toggle. */
+    val lentSideLent: LentUiState.Shown = lentOpen
+
+    /** E 129 "Lent and borrowed (Borrowed side)": Sneha and Rahul are still to be given something back. */
+    val borrowedOpen: LentUiState.Shown = LentUiState.Shown(
+        stillOutMinor = 400_000,
+        openPeople = 2,
+        onlyOpenName = null,
+        lentInAllMinor = 550_000,
+        gotBackMinor = 150_000,
+        filter = LentFilter.Open,
+        open = listOf(snehaBorrowedRow, rahulBorrowedLenderRow),
+        repaid = emptyList(),
+        today = today,
+        side = LoanDirection.BORROWED,
+    )
+
+    /** E 130 "Borrowed (All)": STILL TO GIVE BACK · 2, then GIVEN BACK · 1 (Vikram). */
+    val borrowedAll: LentUiState.Shown = borrowedOpen.copy(filter = LentFilter.All, repaid = listOf(vikramBorrowedRow))
+
+    /** E 130's Repaid (variant): only Vikram's row. */
+    val borrowedRepaid: LentUiState.Shown = borrowedOpen.copy(filter = LentFilter.Repaid, open = emptyList(), repaid = listOf(vikramBorrowedRow))
+
+    /** Not drawn: one lender still to be given something back, "to Sneha". */
+    val borrowedOneLender: LentUiState.Shown = borrowedOpen.copy(
+        stillOutMinor = 300_000,
+        openPeople = 1,
+        onlyOpenName = "Sneha",
+        open = listOf(snehaBorrowedRow),
+    )
+
+    /** E 131 "Borrowed (nothing still to give back)": the grey card and "Nothing still to give back". */
+    val borrowedNothingOut: LentUiState.Shown = borrowedOpen.copy(
+        stillOutMinor = 0,
+        openPeople = 0,
+        gotBackMinor = 550_000,
+        open = emptyList(),
+    )
+
+    /** E 131's variant: Repaid while nothing is given back in full: "Nothing given back yet". */
+    val borrowedNobodyGivenBack: LentUiState.Shown = borrowedOpen.copy(filter = LentFilter.Repaid, open = emptyList())
+
+    /** E 132 "Borrowed (nothing borrowed yet)": the empty card with "Add a loan". */
+    val borrowedEmpty: LentUiState = LentUiState.Empty(LoanDirection.BORROWED)
+
+    private val snehaMoneyInSource = LoanSource.Payment(
+        expenseId = 41, payee = "Sneha Rao", payeeWording = PayeeWording.TO, account = hdfcBankAccount, paidWith = PaidWith.UPI,
+    )
+    private val rahulMoneyInSource = snehaMoneyInSource.copy(expenseId = 43, payee = "Rahul Menon")
+
+    private val snehaRentShare = PersonLoan(20, "Rent share", 300_000, nov2, LoanStatus.NOT_REPAID, 300_000, snehaMoneyInSource)
+
+    /** E 133 "Person (borrowed only)": Sneha Rao, "STILL TO GIVE BACK TO SNEHA" ₹3,000; no footer. */
+    val personSneha: LentPersonUiState.Shown = LentPersonUiState.Shown(
+        personId = 4,
+        fullName = "Sneha Rao",
+        shortName = "Sneha",
+        lent = null,
+        borrowed = PersonSide(outMinor = 300_000, totalMinor = 300_000, backMinor = 0, loans = listOf(snehaRentShare)),
+        today = today,
+    )
+
+    /** E 133's other words (not drawn): ₹2,000 given back, "borrowed ₹3,000 · gave back ₹2,000". */
+    val personSnehaPart: LentPersonUiState.Shown = personSneha.copy(
+        borrowed = PersonSide(
+            outMinor = 100_000,
+            totalMinor = 300_000,
+            backMinor = 200_000,
+            loans = listOf(snehaRentShare.copy(status = LoanStatus.PART_REPAID, outMinor = 100_000)),
+        ),
+    )
+
+    /** E 134 "Person (lent and borrowed)": to come back ₹4,500, to give back ₹1,000; "Overall, Rahul owes you ₹3,500". */
+    val personRahulBothWays: LentPersonUiState.Shown = personRahul.copy(
+        borrowed = PersonSide(
+            outMinor = 100_000,
+            totalMinor = 100_000,
+            backMinor = 0,
+            loans = listOf(PersonLoan(21, null, 100_000, today, LoanStatus.NOT_REPAID, 100_000, rahulMoneyInSource)),
+        ),
+        overall = Overall.TheyOwe(350_000),
+    )
+
+    /** E 134's other line (not drawn): more to give back than to come back, "Overall, ₹500 to give back to Rahul". */
+    val personRahulMoreToGive: LentPersonUiState.Shown = personRahulBothWays.copy(
+        borrowed = PersonSide(
+            outMinor = 500_000,
+            totalMinor = 500_000,
+            backMinor = 0,
+            loans = listOf(PersonLoan(21, null, 500_000, today, LoanStatus.NOT_REPAID, 500_000, rahulMoneyInSource)),
+        ),
+        overall = Overall.ToGiveBack(50_000),
+    )
+
+    /** E 134 while everything lent came back (not drawn): no overall line, TO COME BACK ₹0 in grey, and no Remind. */
+    val personRahulLentBack: LentPersonUiState.Shown = personRahulBothWays.copy(
+        lent = PersonSide(
+            outMinor = 0,
+            totalMinor = 150_000,
+            backMinor = 150_000,
+            loans = listOf(PersonLoan(11, "Concert tickets", 150_000, nov14, LoanStatus.REPAID, 0, LoanSource.ByHand)),
+        ),
+        overall = null,
+    )
+
+    /** E 135 "Person (all given back)": "YOU HAVE PAID VIKRAM BACK" ₹1,500; no footer. */
+    val personVikram: LentPersonUiState.Shown = LentPersonUiState.Shown(
+        personId = 5,
+        fullName = "Vikram",
+        shortName = "Vikram",
+        lent = null,
+        borrowed = PersonSide(
+            outMinor = 0,
+            totalMinor = 150_000,
+            backMinor = 150_000,
+            loans = listOf(PersonLoan(22, "Train tickets", 150_000, oct25, LoanStatus.REPAID, 0, LoanSource.ByHand)),
+        ),
+        today = today,
+    )
+
+    /** E 136 "Loan (borrowed, not repaid)": Sneha's ₹3,000 from her money in of 2 Nov, nothing given back. */
+    val loanSneha: LoanUiState.Shown = loanPriya.copy(
+        loanId = 20,
+        personId = 4,
+        shortName = "Sneha",
+        initial = "S",
+        avatarColor = AvatarColor.Orange,
+        amountMinor = 300_000,
+        outMinor = 300_000,
+        lentOn = nov2,
+        note = "Rent share",
+        source = snehaMoneyInSource,
+        direction = LoanDirection.BORROWED,
+    )
+
+    /** E 136's variant: the money in is no longer on this phone. */
+    val loanSnehaMoneyInGone: LoanUiState.Shown = loanSneha.copy(source = LoanSource.PaymentGone)
+
+    /** The ₹2,000 payment to Sneha Rao of 16 Nov, marked as paying back, which counted in November before. */
+    private val snehaPayment = RepaymentPayment(paymentMinor = 200_000, payee = "Sneha Rao", month = november, before = ExpenseStatus.ADDED)
+
+    /** E 137 "Loan (borrowed, part repaid by a payment)": ₹2,000 given back by the payment of 16 Nov. */
+    val loanSnehaPart: LoanUiState.Shown = loanSneha.copy(
+        status = LoanStatus.PART_REPAID,
+        outMinor = 100_000,
+        backMinor = 200_000,
+        repayments = listOf(
+            LoanRepaymentRow(repaymentId = 3, amountMinor = 200_000, paidOn = today, fromSms = true, account = hdfcBankAccount, payment = snehaPayment),
+        ),
+    )
+
+    /** E 138 "Loan (borrowed by hand, given back)": Vikram's ₹1,500 of 25 Oct, given back by a payment on 1 Nov. */
+    val loanVikram: LoanUiState.Shown = loanSneha.copy(
+        loanId = 22,
+        personId = 5,
+        shortName = "Vikram",
+        initial = "V",
+        avatarColor = AvatarColor.Yellow,
+        amountMinor = 150_000,
+        status = LoanStatus.REPAID,
+        outMinor = 0,
+        backMinor = 150_000,
+        lentOn = oct25,
+        note = "Train tickets",
+        source = LoanSource.ByHand,
+        repaidOn = nov1,
+        repayments = listOf(
+            LoanRepaymentRow(
+                repaymentId = 4, amountMinor = 150_000, paidOn = nov1, fromSms = true, account = hdfcBankAccount,
+                payment = RepaymentPayment(paymentMinor = 150_000, payee = "Vikram Shah", month = november, before = ExpenseStatus.ADDED),
+            ),
+        ),
+    )
+
+    /** E 139 "Loan (mark as repaid, asked)": over E 136, with the warning to mark a bank payment instead. */
+    val loanSnehaMarkRepaidAsked: LoanUiState.Shown = loanSneha.copy(asking = LoanQuestion.MarkRepaid)
+
+    /** E 140 "Loan (add a repayment)": "Sneha · ₹3,000 still to give back", ₹3,000, today, and the warning. */
+    val loanSnehaAddRepayment: LoanUiState.Shown = loanSneha.copy(sheet = LoanSheet.AddRepayment(amountText = "3,000", date = today))
+
+    /** E 140's error (variant): "That is more than the ₹3,000 still to give back." */
+    val loanSnehaAddRepaymentTooMuch: LoanUiState.Shown = loanSneha.copy(
+        sheet = LoanSheet.AddRepayment(
+            amountText = "3,500", date = today, error = AmountError.MoreThanOut(300_000, borrowed = true), refusedSubmits = 1,
+        ),
+    )
+
+    /** E 141 "Loan (remove a repayment from a payment, asked)": the ₹2,000 payment to Sneha Rao counts in November again. */
+    val loanSnehaRemoveAsked: LoanUiState.Shown = loanSnehaPart.copy(
+        asking = LoanQuestion.RemoveRepayment(repaymentId = 3, amountMinor = 200_000, fromSms = true),
+    )
+
+    /**
+     * E 141's other words (variant): the payment was waiting, it also gave back the loan of 10 Nov, and ₹1,000 of it was
+     * lent to Sneha.
+     */
+    val loanSnehaRemoveAskedWaiting: LoanUiState.Shown = loanSnehaRemoveAsked.copy(
+        repayments = listOf(
+            loanSnehaPart.repayments.single().copy(
+                payment = snehaPayment.copy(before = ExpenseStatus.DETECTED, otherLoanDays = listOf(nov10), restLentMinor = 100_000),
+            ),
+        ),
+    )
+
+    /**
+     * E 149 "Loan (lent: the extra of a paying-back payment)": ₹1,000 lent to Sneha from the ₹4,000 paid to her when ₹3,000
+     * was owed; its fourth row opens that payment.
+     */
+    val loanRestLent: LoanUiState.Shown = loanPriya.copy(
+        loanId = 23,
+        personId = 4,
+        shortName = "Sneha",
+        initial = "S",
+        avatarColor = AvatarColor.Orange,
+        amountMinor = 100_000,
+        outMinor = 100_000,
+        lentOn = today,
+        note = null,
+        source = LoanSource.PaidBackRest(snehaMoneyInSource.copy(expenseId = 42), paymentMinor = 400_000),
+    )
+
+    private val snehaToGiveBack = snehaLender
+    private val rahulToGiveBack = PickerRow("p:1", "Rahul", "R", AvatarColor.Green, PickerLine.StillToGiveBack(100_000), chosen = false)
+    private val lenders = PersonPickerState(query = "", rows = listOf(snehaToGiveBack, rahulToGiveBack, vikramLender))
+
+    private val moneyInToPick = listOf(
+        MoneyInRow(50, "Ankit Jain", LocalDate.of(2026, 11, 15), 200_000, "INR", hdfcBankAccount, PaidWith.UPI),
+        MoneyInRow(51, "Priya Nair", nov14, 80_000, "INR", hdfcBankAccount, PaidWith.UPI),
+        MoneyInRow(52, "Bluepeak Software Pvt Ltd", nov1, 8_500_000, "INR", hdfcBankAccount, PaidWith.BANK_TRANSFER),
+    )
+
+    /** E 142 "Add a loan (Borrowed)": the toggle on Borrowed, "Came into your bank?", the lenders. */
+    val addLoanBorrowed: AddLoanUiState.Form = AddLoanUiState.Form(
+        form = emptyLoanForm.copy(picker = lenders, direction = LoanDirection.BORROWED),
+        moneyIn = moneyInToPick,
+    )
+
+    /** E 142's errors (variant): "Type an amount above ₹0." and "Choose who you borrowed it from." */
+    val addLoanBorrowedNotValid: AddLoanUiState.Form = addLoanBorrowed.copy(
+        form = addLoanBorrowed.form.copy(amountError = AmountError.AboveZero, showPersonError = true, refusedSubmits = 1),
+    )
+
+    /** E 142 with no money in to link (not drawn): no "Came into your bank?". */
+    val addLoanBorrowedNoMoneyIn: AddLoanUiState.Form = addLoanBorrowed.copy(moneyIn = emptyList())
+
+    /** E 143 "Add a loan (money in from your bank)": the sheet of the money in of the last 30 days. */
+    val addLoanMoneyIn: AddLoanUiState.Form = addLoanBorrowed.copy(pickingMoneyIn = true)
+
+    /** E 144 "Edit loan (by hand, either side)": Vikram's loan; a repayment from a payment locks the side. */
+    val editLoanVikramLocked: EditLoanUiState.Form = EditLoanUiState.Form(
+        form = emptyLoanForm.copy(
+            amountText = "1,500",
+            picker = lenders.copy(rows = listOf(vikramLender.copy(chosen = true), snehaToGiveBack, rahulToGiveBack)),
+            date = oct25,
+            note = "Train tickets",
+            direction = LoanDirection.BORROWED,
+            side = SideSwitch.Locked,
+        ),
+    )
+
+    /** E 144 by hand with nothing from a payment (not drawn): the toggle on Borrowed, enabled. */
+    val editLoanVikramOpen: EditLoanUiState.Form = editLoanVikramLocked.copy(form = editLoanVikramLocked.form.copy(side = SideSwitch.Open))
+
+    /** E 144's delete (variant of C 78): the payment it was given back with counts in November again. */
+    val editLoanVikramDeleteAsked: EditLoanUiState.Form = editLoanVikramLocked.copy(
+        deleting = DeleteQuestion.ByHand(
+            friend = "Vikram",
+            amountMinor = 150_000,
+            lentOn = oct25,
+            repayments = 1,
+            borrowed = true,
+            payment = RepaymentPayment(paymentMinor = 150_000, payee = "Vikram Shah", month = november, before = ExpenseStatus.ADDED),
+            payments = 1,
+        ),
+    )
+
+    /** E 145 "Edit loan (borrowed, from money in)": no toggle; the amount and date come from the money in. */
+    val editLoanSnehaMoneyIn: EditLoanUiState.Form = EditLoanUiState.Form(
+        form = emptyLoanForm.copy(
+            amountText = "3,000",
+            picker = lenders.copy(rows = listOf(snehaToGiveBack.copy(chosen = true), rahulToGiveBack, vikramLender)),
+            date = nov2,
+            note = "Rent share",
+            direction = LoanDirection.BORROWED,
+            side = SideSwitch.Hidden,
+        ),
+        fromPayment = FromPayment(amountMinor = 300_000, lentOn = nov2, source = snehaMoneyInSource, borrowed = true),
+    )
+
+    /** E 145's "Delete loan": E 110's "Not borrowed after all?". */
+    val editLoanSnehaNotBorrowedAsked: EditLoanUiState.Form = editLoanSnehaMoneyIn.copy(
+        deleting = DeleteQuestion.NotBorrowed(friend = "Sneha", amountMinor = 300_000, repayments = 0, payments = 0),
+    )
+
+    /** E 149's Edit loan (not drawn): the amount and day read-only, no toggle, "It stays lent." */
+    val editLoanRestLent: EditLoanUiState.Form = EditLoanUiState.Form(
+        form = emptyLoanForm.copy(
+            amountText = "1,000",
+            picker = PersonPickerState(query = "", rows = listOf(snehaToGiveBack.copy(line = PickerLine.StillOut(100_000), chosen = true), rahulToPick)),
+            date = today,
+            side = SideSwitch.Hidden,
+        ),
+        fromPayment = FromPayment(
+            amountMinor = 100_000,
+            lentOn = today,
+            source = LoanSource.PaidBackRest(snehaMoneyInSource.copy(expenseId = 42), paymentMinor = 400_000),
+            staysLentWith = "Sneha",
+        ),
+    )
+
+    /** E 149's "Delete loan": the payment stays marked as paying back. */
+    val editLoanRestLentDeleteAsked: EditLoanUiState.Form = editLoanRestLent.copy(
+        deleting = DeleteQuestion.ByHand(friend = "Sneha", amountMinor = 100_000, lentOn = today, repayments = 0, paidBackRest = true),
+    )
 }

@@ -247,7 +247,8 @@
     <string name="lend_you_none_yet">Money you lent, and who paid it back</string>
 
     <!-- Lent (C 54 to C 59, C 80) -->
-    <string name="lend_lent_title">Lent</string>
+    <!-- 1.0.0 part E3 (spec-E.md E 128): the section is "Lent and borrowed". -->
+    <string name="lend_lent_title">Lent and borrowed</string>
     <!-- The top bar's action on Lent and on a person's page. -->
     <string name="lend_lent_add">Add</string>
     <string name="lend_lent_card_label">Still to come back</string>
@@ -416,7 +417,8 @@
     <string name="lend_form_from_payment">%1$s. The amount and date come from the payment.</string>
     <!-- Delete this loan?, asked (C 78). ₹1,500, Rahul, 14 Nov -->
     <string name="lend_delete_title">Delete this loan?</string>
-    <string name="lend_delete_body">The %1$s lent to %2$s on %3$s is removed from Lent.</string>
+    <!-- 1.0.0 part E3 (spec-E.md E 144: "At the merge 76 reads …removed from Lent and borrowed."). -->
+    <string name="lend_delete_body">The %1$s lent to %2$s on %3$s is removed from Lent and borrowed.</string>
     <string name="lend_delete_cannot_undo">This cannot be undone.</string>
     <string name="lend_delete_confirm">Delete loan</string>
     <string name="lend_delete_keep">Keep it</string>
@@ -597,4 +599,141 @@
     <string name="lend_month_note_lent_paid_back">Left out of the month\'s total: lent money comes back, and paying back a loan is not spending.</string>
     <string name="lend_month_note_card_bill_paid_back">Left out of the month\'s total: a card bill is already counted, and paying back a loan is not spending.</string>
     <string name="lend_month_note_paid_back">Left out of the month\'s total: paying back a loan is not spending.</string>
+
+    <!-- 1.0.0 part E3 (S13a): Lent and borrowed, the person page, the loan page, Add a loan and Edit loan with a side
+         (build/keep/v1.0.0/spec-E.md b10 to b13, E 128 to E 145, E 149). -->
+
+    <!-- The Lent | Borrowed toggle (E 128 to E 132, E 142 to E 144). -->
+    <string name="lend_side_lent">Lent</string>
+    <string name="lend_side_borrowed">Borrowed</string>
+    <!-- The toggle while the side cannot change (E 144). "Borrowed", the line under it. -->
+    <string name="lend_side_locked">%1$s, selected, locked. %2$s</string>
+
+    <!-- The Borrowed side (E 129 to E 132). -->
+    <string name="lend_borrowed_card_label">Still to give back</string>
+    <!-- "to 2 people"; one person is named ("to Sneha"). -->
+    <plurals name="lend_borrowed_card_to_people">
+        <item quantity="one">to %1$d person</item>
+        <item quantity="other">to %1$d people</item>
+    </plurals>
+    <string name="lend_borrowed_card_to_one">to %1$s</string>
+    <string name="lend_borrowed_card_all_back">you have given everything back</string>
+    <string name="lend_borrowed_in_all">Borrowed in all</string>
+    <string name="lend_borrowed_gave_back">Gave back</string>
+    <!-- All (E 130): "Still to give back · 2", "Given back · 1" -->
+    <string name="lend_borrowed_still_to_give">Still to give back · %1$d</string>
+    <string name="lend_borrowed_given_back">Given back · %1$d</string>
+    <!-- A lender's row: "2 loans · ₹1,000 given back", "1 loan · nothing given back", "1 loan · given back on 1 Nov". -->
+    <string name="lend_borrowed_row_back">%1$s given back</string>
+    <string name="lend_borrowed_row_nothing_back">nothing given back</string>
+    <string name="lend_borrowed_row_given_back_on">given back on %1$s</string>
+    <!-- Screen readers, never "minus": "Sneha, still to give back ₹3,000, 1 loan, nothing given back" -->
+    <string name="lend_borrowed_read_open">%1$s, still to give back %2$s, %3$s, %4$s</string>
+    <!-- Not drawn: Vikram, "1 loan", "given back on 1 Nov" -->
+    <string name="lend_borrowed_read_given_back">%1$s, given back in full, %2$s, %3$s</string>
+    <!-- Open with nobody (E 131) -->
+    <string name="lend_borrowed_none_out_title">Nothing still to give back</string>
+    <string name="lend_borrowed_none_out_body">You have given everything back.</string>
+    <!-- Repaid with nobody (E 131's variant) -->
+    <string name="lend_borrowed_none_back_title">Nothing given back yet</string>
+    <string name="lend_borrowed_none_back_body">A loan shows here once you give it back in full.</string>
+    <!-- Nothing borrowed yet (E 132) -->
+    <string name="lend_borrowed_empty_title">Nothing borrowed yet</string>
+    <string name="lend_borrowed_empty_body">Borrowed money from a friend? Open the money in and tap Borrowed from a friend, or add it here.</string>
+    <!-- Not drawn: screen readers, while the Borrowed side loads. -->
+    <string name="lend_borrowed_loading">Loading what you borrowed</string>
+
+    <!-- The person page (E 133 to E 135). "Still to give back to Sneha" (shown in capitals) -->
+    <string name="lend_person_to_give_back_to">Still to give back to %1$s</string>
+    <!-- ₹3,000: "borrowed ₹3,000 · nothing given back" -->
+    <string name="lend_person_borrowed_nothing_back">borrowed %1$s · nothing given back</string>
+    <!-- ₹3,000, ₹2,000: "borrowed ₹3,000 · gave back ₹2,000" -->
+    <string name="lend_person_borrowed_back">borrowed %1$s · gave back %2$s</string>
+    <!-- "You have paid Vikram back" (shown in capitals) -->
+    <string name="lend_person_paid_them_back">You have paid %1$s back</string>
+    <!-- "1 loan · nothing still to give back" -->
+    <string name="lend_person_paid_them_back_caption">%1$s · nothing still to give back</string>
+    <!-- Lent to and borrowed from (E 134): the two tiles (shown in capitals). -->
+    <string name="lend_person_tile_to_come_back">To come back</string>
+    <string name="lend_person_tile_to_give_back">To give back</string>
+    <!-- Rahul, ₹3,500 -->
+    <string name="lend_person_overall_owes_you">Overall, %1$s owes you %2$s</string>
+    <!-- ₹500, Rahul -->
+    <string name="lend_person_overall_to_give_back">Overall, %1$s to give back to %2$s</string>
+    <!-- Rahul -->
+    <string name="lend_person_overall_even">Overall, you and %1$s are even</string>
+    <!-- The two lists (shown in capitals). Rahul -->
+    <string name="lend_person_lent_to">Lent to %1$s</string>
+    <string name="lend_person_borrowed_from">Borrowed from %1$s</string>
+
+    <!-- The loan page of a borrowed loan (E 136 to E 138). Sneha -->
+    <string name="lend_loan_borrowed_from">Borrowed from %1$s</string>
+    <string name="lend_loan_nothing_given_back">Nothing given back yet</string>
+    <!-- ₹2,000, ₹3,000: "₹2,000 of ₹3,000 is given back" -->
+    <string name="lend_loan_part_given_back">%1$s of %2$s is given back</string>
+    <string name="lend_loan_given_back_title">Given back in full</string>
+    <string name="lend_loan_borrowed_on">Borrowed on</string>
+    <!-- ₹3,000, Sneha Rao: "₹3,000 from Sneha Rao" -->
+    <string name="lend_loan_amount_from">%1$s from %2$s</string>
+    <!-- "The money in · HDFC Bank ••4521" -->
+    <string name="lend_loan_money_in_from">The money in · %1$s</string>
+    <string name="lend_loan_money_in">The money in</string>
+    <string name="lend_loan_by_hand_no_money_in">No money in behind it</string>
+    <string name="lend_loan_money_in_gone_title">Money in no longer on this phone</string>
+    <string name="lend_loan_nothing_given_back_line">Nothing given back yet.</string>
+    <!-- Screen readers, a repayment from a payment: "₹2,000, 16 Nov, from a payment" -->
+    <string name="lend_loan_read_from_payment">%1$s, %2$s, from a payment</string>
+    <!-- The lent loan made from the extra of a paying-back payment (E 149): "Paid back more than you owed · HDFC Bank ••4521" -->
+    <string name="lend_loan_paid_back_more_from">Paid back more than you owed · %1$s</string>
+    <string name="lend_loan_paid_back_more">Paid back more than you owed</string>
+
+    <!-- Mark as repaid, a borrowed loan (E 139). Sneha, ₹3,000 -->
+    <string name="lend_mark_repaid_borrowed_body">You gave %1$s back the %2$s still out. You can take this back on the loan.</string>
+    <!-- The warning of both by-hand actions on a borrowed loan (E 139, E 140; spec-E.md b10). -->
+    <string name="lend_by_hand_bank_note">Gave it back by UPI or from your bank? Mark that payment with Lent or paid back instead, so it is not counted as spending.</string>
+    <!-- Add a repayment, a borrowed loan (E 140). "Sneha · ₹3,000 still to give back" -->
+    <string name="lend_repayment_subtitle_borrowed">%1$s · %2$s still to give back</string>
+    <!-- ₹3,000 -->
+    <string name="lend_repayment_too_much_borrowed">That is more than the %1$s still to give back.</string>
+
+    <!-- Remove this repayment, a borrowed loan (E 141). ₹2,000 -->
+    <string name="lend_remove_body_borrowed">%1$s goes back to still to give back.</string>
+    <!-- The payment it came from, by its status before. ₹2,000, Sneha Rao, November -->
+    <string name="lend_remove_payment_added">The %1$s payment to %2$s counts in %3$s again.</string>
+    <!-- ₹2,000, Sneha Rao -->
+    <string name="lend_remove_payment_waiting">The %1$s payment to %2$s waits on Home again, to add or ignore.</string>
+    <string name="lend_remove_payment_ignored">The %1$s payment to %2$s goes back to Ignored.</string>
+    <!-- Not drawn: the same for a payment that names nobody. ₹2,000, November -->
+    <string name="lend_remove_payment_added_no_payee">The %1$s payment counts in %2$s again.</string>
+    <!-- ₹2,000 -->
+    <string name="lend_remove_payment_waiting_no_payee">The %1$s payment waits on Home again, to add or ignore.</string>
+    <string name="lend_remove_payment_ignored_no_payee">The %1$s payment goes back to Ignored.</string>
+    <!-- When the payment also gave back another loan. 10 Nov -->
+    <string name="lend_remove_other_loan">It also comes off the loan of %1$s.</string>
+    <!-- Not drawn: two or more other loans. -->
+    <plurals name="lend_remove_other_loans">
+        <item quantity="one">It also comes off %1$d other loan.</item>
+        <item quantity="other">It also comes off %1$d other loans.</item>
+    </plurals>
+
+    <!-- Delete this loan?, a borrowed loan (E 144). ₹1,500, Vikram, 25 Oct -->
+    <string name="lend_delete_borrowed_body">The %1$s borrowed from %2$s on %3$s is removed from Lent and borrowed.</string>
+    <!-- The lent loan made from the extra of a paying-back payment (E 149). ₹1,000, Sneha, 16 Nov -->
+    <string name="lend_delete_paid_back_rest_body">The %1$s lent to %2$s on %3$s is removed from Lent and borrowed. The payment stays marked as paying back, so the %1$s is not counted anywhere.</string>
+
+    <!-- Add a loan and Edit loan on the Borrowed side (E 142 to E 145). -->
+    <string name="lend_form_not_spending_borrowed">Giving it back is not counted as spending. Spent it in cash? Add that spending by hand.</string>
+    <string name="lend_form_money_in_title">Came into your bank?</string>
+    <string name="lend_form_money_in_body">Pick the money in, so the loan is linked to it.</string>
+    <!-- The sheet (E 143). -->
+    <string name="lend_money_in_sheet_body">Money in of the last 30 days, not yet linked to a loan.</string>
+    <string name="lend_money_in_close">Close</string>
+    <!-- The line under the toggle while the side cannot change (E 144; spec-E.md b10). -->
+    <string name="lend_form_side_locked">This loan has a repayment from a payment. Remove it first to change the side.</string>
+    <!-- Not drawn: Edit loan of the lent loan made from the extra of a paying-back payment (E 149; spec-E.md b10). Sneha -->
+    <string name="lend_form_side_paid_back">This loan came from paying %1$s back. It stays lent.</string>
+    <!-- Edit loan from money in (E 145): "2 Nov · HDFC Bank ••4521. The amount and date come from the money in." -->
+    <string name="lend_form_from_money_in">%1$s. The amount and date come from the money in.</string>
+    <!-- Not drawn: Edit loan, borrowed by hand, an amount below what was given back (C 77's Borrowed words). ₹2,000 -->
+    <string name="lend_form_below_back_borrowed">You have already given back %1$s. The loan cannot be less.</string>
 </resources>

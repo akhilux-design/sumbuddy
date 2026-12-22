@@ -4,13 +4,16 @@ import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.expenses.app.data.model.Expense
+import com.expenses.app.data.model.ExpenseWithAccount
 import com.expenses.app.data.model.OpenCurrency
 import com.expenses.app.data.model.PaidWith
 import com.expenses.app.data.model.payee
 import com.expenses.app.lend.LendReminder
 import com.expenses.app.lend.LendRepository
+import com.expenses.app.lend.LentPersonDetail
 import com.expenses.app.lend.LoanStatus
 import com.expenses.app.lend.LoanView
+import com.expenses.app.lend.Overall
 import com.expenses.app.notify.PaymentApp
 import com.expenses.app.notify.PaymentApps
 import com.expenses.app.ui.format.PayeeWording
@@ -30,7 +33,10 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
-/** What a person's page in Lent (design/spec/screens/03-getting-paid-back 42, 45) shows. */
+/**
+ * What a person's page in Lent (design/spec/screens/03-getting-paid-back 42, 45) shows; 1.0.0 part E3 (S13a;
+ * build/keep/v1.0.0/spec-E.md E 133 to E 135), both directions: the loans lent to them and those borrowed from them.
+ */
 @Immutable
 sealed interface LentPersonUiState {
     /** The person is being read. */
@@ -40,16 +46,15 @@ sealed interface LentPersonUiState {
     data object Gone : LentPersonUiState
 
     /**
-     * Their card and their loans.
+     * Their card (or, with loans both ways, two tiles and the overall line) and their loans.
      *
      * @param personId who.
      * @param fullName their whole name, for the top bar ("Rahul Menon").
      * @param shortName their short name, for the card and the footer ("RAHUL STILL OWES YOU", "Remind Rahul").
-     * @param outMinor what they still owe: above 0 shows the green card and "Remind Rahul"; 0 the grey card
-     * "KIRAN HAS PAID YOU BACK" with no footer.
-     * @param lentMinor the sum of their loans.
-     * @param backMinor the sum of their repayments.
-     * @param loans their loans, newest first (day, then id).
+     * @param lent their lent loans in the open currency, or null when none was lent to them (E 133, E 135).
+     * @param borrowed 1.0.0: their borrowed loans in the open currency, or null when nothing was borrowed from them.
+     * @param overall 1.0.0 (E 134): the overall line, only while something is out on both sides; display only, nothing is
+     * netted.
      * @param today today, for the years of the loans' days.
      * @param reminding true while the reminder sheet is open (C 72).
      * @param currency 1.0.0: the open currency, the one of every amount here (an ISO 4217 code).
@@ -59,30 +64,52 @@ sealed interface LentPersonUiState {
         val personId: Long,
         val fullName: String,
         val shortName: String,
-        val outMinor: Long,
-        val lentMinor: Long,
-        val backMinor: Long,
-        val loans: List<PersonLoan>,
+        val lent: PersonSide?,
+        val borrowed: PersonSide? = null,
+        val overall: Overall? = null,
         val today: LocalDate,
         val reminding: Boolean = false,
         val currency: String = Expense.INR,
     ) : LentPersonUiState {
-        /** True while something is still to come back: the footer shows "Remind Rahul". */
-        val canRemind: Boolean get() = outMinor > 0
+        /**
+         * True while something lent is still to come back: the footer shows "Remind Rahul". Only lent loans count
+         * (spec-E.md R5).
+         */
+        val canRemind: Boolean get() = (lent?.outMinor ?: 0) > 0
+
+        /** 1.0.0: true with loans both ways (E 134): two tiles and the overall line in place of the card. */
+        val bothWays: Boolean get() = lent != null && borrowed != null
 
         /**
-         * The reminder "Remind Rahul" sends (C 72): about the one loan still open, or about everything still out when
-         * several are; null when nothing is out.
+         * The reminder "Remind Rahul" sends (C 72): about the one lent loan still open, or about everything lent still
+         * out when several are; null when nothing lent is out. Borrowed loans are never in it (spec-E.md R5).
          */
         val reminder: LendReminder?
             get() = LendReminder.forPerson(
                 shortName,
-                loans.filter { it.outMinor > 0 }.map { LendReminder.OpenFace(it.amountMinor, it.lentOn, it.outMinor) },
+                lent?.loans.orEmpty().filter { it.outMinor > 0 }.map { LendReminder.OpenFace(it.amountMinor, it.lentOn, it.outMinor) },
                 today,
                 currency,
             )
     }
 }
+
+/**
+ * One direction of a person's page: what is still out, what was lent or borrowed, what came or went back, and those
+ * loans, newest first (day, then id).
+ *
+ * @param outMinor still to come back (lent) or still to give back (borrowed).
+ * @param totalMinor the sum of the loans.
+ * @param backMinor the sum of their repayments.
+ * @param loans the loans, newest first.
+ */
+@Immutable
+data class PersonSide(
+    val outMinor: Long,
+    val totalMinor: Long,
+    val backMinor: Long,
+    val loans: List<PersonLoan>,
+)
 
 /**
  * One loan on a person's page, as Loan Row shows it: the note (or "Loan"), the day and how it was made, the amount and
@@ -136,6 +163,15 @@ sealed interface LoanSource {
 
     /** Made from a payment that is no longer on this phone (C 66). */
     data object PaymentGone : LoanSource
+
+    /**
+     * 1.0.0 part E3 (spec-E.md E 149): the lent loan made from what a paying-back payment paid over: "₹4,000 to Sneha
+     * Rao" / "Paid back more than you owed · HDFC Bank ••4521", which opens that payment (E 121).
+     *
+     * @param payment the paying-back payment, as [Payment] names one.
+     * @param paymentMinor the whole payment's amount ("₹4,000"), not the loan's.
+     */
+    data class PaidBackRest(val payment: Payment, val paymentMinor: Long) : LoanSource
 }
 
 /** Everything the person can do on a person's page. */
@@ -164,10 +200,15 @@ sealed interface LentPersonEvent {
  * loans, newest first. Once they have no loan left it is [LentPersonUiState.Gone] (spec "Behaviour not drawn": the app
  * goes back to Lent).
  *
+ * 1.0.0 part E3 (S13a; build/keep/v1.0.0/spec-E.md E 133 to E 135, b11, R5): both directions in the open currency, kept
+ * apart: the lent loans and the borrowed loans, each with its own figures, and the overall line while something is out
+ * both ways. "Remind" counts the lent loans only. A lender never lent to (E 121's "Paid Sneha back" row) lands on their
+ * borrowed loans.
+ *
  * @param loans everything lent.
  * @param clock for today, so the loans' days carry a year only when it is not this one.
  * @param openCurrency 1.0.0: the open currency (`SettingsRepository.openCurrency`; rupees until part G): the person's
- * lent loans in it.
+ * loans in it.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class LentPersonViewModel(
@@ -179,9 +220,9 @@ class LentPersonViewModel(
     /** True while the reminder sheet is open. */
     private val reminding = MutableStateFlow(false)
 
-    /** The person's lent loans in the open currency (1.0.0): what the page and Remind sum (spec-E.md R5). */
+    /** The person's loans both ways in the open currency (1.0.0). */
     private val person = openCurrency.distinctUntilChanged().flatMapLatest { open ->
-        loans.observePerson(personId, open.code).map { open.code to it }
+        loans.observePersonDetail(personId, open.code).map { open.code to it }
     }
 
     /** The screen's state; [LentPersonUiState.Loading] until the first read. */
@@ -189,17 +230,17 @@ class LentPersonViewModel(
         if (detail == null) {
             LentPersonUiState.Gone
         } else {
+            val lent = detail.lent?.toSide()
             LentPersonUiState.Shown(
                 personId = detail.person.id,
                 fullName = detail.person.name,
                 shortName = detail.shortName,
-                outMinor = detail.outMinor,
-                lentMinor = detail.lentMinor,
-                backMinor = detail.backMinor,
-                loans = detail.loans.map { it.toPersonLoan() },
+                lent = lent,
+                borrowed = detail.borrowed?.toSide(),
+                overall = detail.overall,
                 today = LocalDate.now(clock),
-                // Nothing out (paid back meanwhile): the sheet has nothing to say.
-                reminding = reminding && detail.outMinor > 0,
+                // Nothing lent is out (paid back meanwhile): the sheet has nothing to say.
+                reminding = reminding && (lent?.outMinor ?: 0) > 0,
                 currency = currency,
             )
         }
@@ -213,6 +254,13 @@ class LentPersonViewModel(
             LentPersonEvent.Back, is LentPersonEvent.OpenLoan, LentPersonEvent.AddLoan -> Unit
         }
     }
+
+    private fun LentPersonDetail.toSide() = PersonSide(
+        outMinor = outMinor,
+        totalMinor = lentMinor,
+        backMinor = backMinor,
+        loans = loans.map { it.toPersonLoan() },
+    )
 
     private companion object {
         const val STOP_TIMEOUT_MILLIS = 5_000L
@@ -230,19 +278,29 @@ internal fun LoanView.toPersonLoan(): PersonLoan = PersonLoan(
     source = sourceOf(),
 )
 
-/** Where this loan came from: by hand, its payment, or a payment no longer on this phone. */
+/**
+ * Where this loan came from: by hand, its payment (1.0.0: money in, for a borrowed loan), a payment no longer on this
+ * phone, or (1.0.0, E 149) the paying-back payment whose extra it is.
+ */
 internal fun LoanView.sourceOf(): LoanSource {
     val paid = payment
+    val rest = paidBackPayment
     return when {
+        rest != null -> LoanSource.PaidBackRest(rest.toPaymentSource(), rest.expense.amountMinor)
+        // The paying-back payment is no longer on this phone.
+        loan.fromDebitId != null -> LoanSource.PaymentGone
         byHand -> LoanSource.ByHand
         paid == null -> LoanSource.PaymentGone
-        else -> LoanSource.Payment(
-            expenseId = paid.expense.id,
-            payee = paid.expense.payee?.takeIf { it.isNotBlank() },
-            payeeWording = paid.expense.payeeWording(),
-            account = PaymentAccount.from(paid.account),
-            paidWith = paid.expense.paidWith,
-            app = PaymentApps.of(paid.expense.notificationApp),
-        )
+        else -> paid.toPaymentSource()
     }
 }
+
+/** A payment row as [LoanSource.Payment] names it. */
+private fun ExpenseWithAccount.toPaymentSource() = LoanSource.Payment(
+    expenseId = expense.id,
+    payee = expense.payee?.takeIf { it.isNotBlank() },
+    payeeWording = expense.payeeWording(),
+    account = PaymentAccount.from(account),
+    paidWith = expense.paidWith,
+    app = PaymentApps.of(expense.notificationApp),
+)

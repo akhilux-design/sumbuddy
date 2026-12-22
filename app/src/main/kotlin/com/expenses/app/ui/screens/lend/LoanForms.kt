@@ -57,8 +57,13 @@ internal object LoanForms {
 internal fun AmountError.text(currency: String = Expense.INR): String = when (this) {
     AmountError.AboveZero -> stringResource(R.string.lend_form_above_zero, formatMoney(0, currency))
     AmountError.NotRight -> stringResource(R.string.lend_form_not_right)
-    is AmountError.MoreThanOut -> stringResource(R.string.lend_repayment_too_much, formatMoney(outMinor, currency))
-    is AmountError.BelowBack -> stringResource(R.string.lend_form_below_back, friend, formatMoney(backMinor, currency))
+    is AmountError.MoreThanOut ->
+        stringResource(if (borrowed) R.string.lend_repayment_too_much_borrowed else R.string.lend_repayment_too_much, formatMoney(outMinor, currency))
+    is AmountError.BelowBack -> if (borrowed) {
+        stringResource(R.string.lend_form_below_back_borrowed, formatMoney(backMinor, currency))
+    } else {
+        stringResource(R.string.lend_form_below_back, friend, formatMoney(backMinor, currency))
+    }
 }
 
 /** The date row's title (K3): "Today, 16 Nov", "Yesterday, 15 Nov", else "14 Nov" (with the year when not this one). */

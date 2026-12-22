@@ -2,11 +2,14 @@ package com.expenses.app.ui.screens.lend
 
 import androidx.compose.runtime.Immutable
 import com.expenses.app.data.model.Expense
+import com.expenses.app.data.model.ExpenseStatus
+import com.expenses.app.lend.LoanDirection
 import com.expenses.app.lend.LoanStatus
 import com.expenses.app.notify.PaymentApp
 import com.expenses.app.ui.components.AvatarColor
 import com.expenses.app.ui.screens.payment.PaymentAccount
 import java.time.LocalDate
+import java.time.YearMonth
 
 /** What a loan's page (design/spec/screens/03-getting-paid-back 47, 48, 50 to 52) shows. */
 @Immutable
@@ -42,6 +45,9 @@ sealed interface LoanUiState {
      * haptic.
      * @param currency 1.0.0: the loan's currency (an ISO 4217 code): its amounts, its repayments and the typed repayment
      * are in it (spec-G.md b10).
+     * @param direction 1.0.0 part E3 (spec-E.md E 136 to E 141): a borrowed loan says "Borrowed from Sneha", "still to
+     * give back", "Borrowed on" and names its money in; its footer has no Remind, and its by-hand actions carry the
+     * warning to mark a bank payment instead.
      */
     @Immutable
     data class Shown(
@@ -64,9 +70,13 @@ sealed interface LoanUiState {
         val sheet: LoanSheet? = null,
         val done: Int = 0,
         val currency: String = Expense.INR,
+        val direction: LoanDirection = LoanDirection.LENT,
     ) : LoanUiState {
         /** True while something is still out: the footer offers Mark as repaid, Add a repayment and Remind (C 62). */
         val open: Boolean get() = status != LoanStatus.REPAID
+
+        /** 1.0.0: true for money borrowed (E 136 to E 141). */
+        val borrowed: Boolean get() = direction == LoanDirection.BORROWED
     }
 }
 
@@ -123,11 +133,17 @@ sealed interface AmountError {
     /** Not a number, or more than the largest loan: "That does not look right." */
     data object NotRight : AmountError
 
-    /** A repayment above what is out: "That is more than the ₹3,000 still to come back." */
-    data class MoreThanOut(val outMinor: Long) : AmountError
+    /**
+     * A repayment above what is out: "That is more than the ₹3,000 still to come back."; 1.0.0, [borrowed]: "…still to
+     * give back." (E 140).
+     */
+    data class MoreThanOut(val outMinor: Long, val borrowed: Boolean = false) : AmountError
 
-    /** A loan below what came back: "Rahul has already paid back ₹2,000. The loan cannot be less." */
-    data class BelowBack(val friend: String, val backMinor: Long) : AmountError
+    /**
+     * A loan below what came back: "Rahul has already paid back ₹2,000. The loan cannot be less."; 1.0.0, [borrowed]:
+     * "You have already given back ₹2,000. The loan cannot be less."
+     */
+    data class BelowBack(val friend: String, val backMinor: Long, val borrowed: Boolean = false) : AmountError
 }
 
 /**
@@ -141,6 +157,8 @@ sealed interface AmountError {
  * @param account the account the money came into, or null.
  * @param app 1.0.0 part A: the listed app whose notification that money in was read from, or null: "16 Nov · from a
  * Google Pay notification" in place of "from SMS".
+ * @param payment 1.0.0 part E3 (E 137, E 141): for a borrowed loan, the paying-back payment this part came from, which
+ * "Remove" takes back whole; null for money in, by hand, or a payment no longer on this phone.
  */
 @Immutable
 data class LoanRepaymentRow(
@@ -150,6 +168,28 @@ data class LoanRepaymentRow(
     val fromSms: Boolean,
     val account: PaymentAccount?,
     val app: PaymentApp? = null,
+    val payment: RepaymentPayment? = null,
+)
+
+/**
+ * 1.0.0 part E3 (spec-E.md E 141, b9, R8): what "Remove" on a part paid by a paying-back payment takes back with it: the
+ * whole mark of that payment, every part on every loan, and the lent loan made from its extra.
+ *
+ * @param paymentMinor the whole payment ("The ₹2,000 payment to Sneha Rao").
+ * @param payee who it was paid to, or null when it names nobody.
+ * @param month its month ("counts in November again").
+ * @param before its status before it was marked: waiting, added or ignored.
+ * @param otherLoanDays the days of the other loans it also gave back ("It also comes off the loan of 10 Nov.").
+ * @param restLentMinor what it paid over that was lent ("The ₹1,000 lent to Sneha from it is removed too."), or null.
+ */
+@Immutable
+data class RepaymentPayment(
+    val paymentMinor: Long,
+    val payee: String?,
+    val month: YearMonth,
+    val before: ExpenseStatus,
+    val otherLoanDays: List<LocalDate> = emptyList(),
+    val restLentMinor: Long? = null,
 )
 
 /**

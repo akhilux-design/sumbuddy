@@ -36,7 +36,7 @@ class LoadingFrameTagTest {
         compose.setContent {
             AppTheme(dark = false) { LentScreen(state = LentUiState.Loading, onEvent = {}, currency = "USD") }
         }
-        compose.onNodeWithContentDescription("Lent, US dollars").assertExists()
+        compose.onNodeWithContentDescription("Lent and borrowed, US dollars").assertExists()
     }
 
     @Test fun withRupeesTheLoadingFramesHaveNoTag() {

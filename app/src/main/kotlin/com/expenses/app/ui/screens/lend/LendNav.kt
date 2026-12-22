@@ -19,6 +19,7 @@ import com.expenses.app.di.appViewModel
 import com.expenses.app.groups.match.observeGroupDetails
 import com.expenses.app.lend.LendNotifications
 import com.expenses.app.lend.LendRemindShare
+import com.expenses.app.lend.LoanDirection
 import com.expenses.app.ui.format.LocalOpenCurrency
 import com.expenses.app.ui.nav.AddLoan
 import com.expenses.app.ui.nav.BorrowPayment
@@ -60,28 +61,35 @@ fun NavGraphBuilder.lendDestinations(navController: NavController) {
 /**
  * The Lent screen with its ViewModel (design/spec/screens/03-getting-paid-back 33, 35 to 37, 39, 40). A row opens the
  * person's page; "Add" and "Add a loan" open Add a loan.
+ *
+ * 1.0.0 part E3 (S13a; spec-E.md E 128 to E 132, b10): the section "Lent and borrowed" opens on the route's side; the
+ * toggle switches it in place, and the person's page and Add a loan are opened with the side shown.
  */
 @Composable
 private fun LentRoute(navController: NavController, entry: NavBackStackEntry) {
     val open = LocalOpenCurrency.current
     val viewModel = appViewModel { app ->
+        val savedState = createSavedStateHandle()
         LentViewModel(
-            app.loans, app.clock, createSavedStateHandle(), app.groups.observeAvatarColors(), app.settings.openCurrency,
+            app.loans, app.clock, savedState, app.groups.observeAvatarColors(), app.settings.openCurrency,
             initialCurrency = open,
+            initialSide = savedState.toRoute<Lent>().side,
         )
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val currency by viewModel.currency.collectAsStateWithLifecycle()
+    val side by viewModel.side.collectAsStateWithLifecycle()
     val once = rememberNavigateOnce()
     LentScreen(
         state = state,
         currency = currency,
+        side = side,
         onEvent = { event ->
             when (event) {
                 LentEvent.Back -> navController.leave(entry)
-                is LentEvent.OpenPerson -> once { navController.navigate(LentPerson(event.personId)) { launchSingleTop = true } }
-                LentEvent.AddLoan -> once { navController.navigate(AddLoan()) { launchSingleTop = true } }
-                is LentEvent.Filter -> viewModel.onEvent(event)
+                is LentEvent.OpenPerson -> once { navController.navigate(LentPerson(event.personId, side)) { launchSingleTop = true } }
+                LentEvent.AddLoan -> once { navController.navigate(AddLoan(side = side)) { launchSingleTop = true } }
+                is LentEvent.Filter, is LentEvent.Side -> viewModel.onEvent(event)
             }
         },
     )
@@ -94,6 +102,7 @@ private fun LentRoute(navController: NavController, entry: NavBackStackEntry) {
  */
 @Composable
 private fun LentPersonRoute(navController: NavController, entry: NavBackStackEntry) {
+    val openedFrom = entry.toRoute<LentPerson>().side
     val viewModel = appViewModel { app ->
         LentPersonViewModel(createSavedStateHandle().toRoute<LentPerson>().personId, app.loans, app.clock, app.settings.openCurrency)
     }
@@ -108,7 +117,10 @@ private fun LentPersonRoute(navController: NavController, entry: NavBackStackEnt
                 LentPersonEvent.Back -> navController.leave(entry)
                 is LentPersonEvent.OpenLoan -> once { navController.navigate(LoanPage(event.loanId)) { launchSingleTop = true } }
                 LentPersonEvent.AddLoan -> (state as? LentPersonUiState.Shown)?.let { shown ->
-                    once { navController.navigate(AddLoan(shown.personId)) { launchSingleTop = true } }
+                    // 1.0.0 (spec-E.md b10): Borrowed when the page was opened from the Borrowed side, or when only
+                    // borrowed loans are on it (E 121's "Paid Sneha back" row).
+                    val side = if (openedFrom == LoanDirection.BORROWED || shown.lent == null) LoanDirection.BORROWED else LoanDirection.LENT
+                    once { navController.navigate(AddLoan(shown.personId, side)) { launchSingleTop = true } }
                 }
                 is LentPersonEvent.ShareReminder -> {
                     viewModel.onEvent(event)
@@ -169,18 +181,24 @@ private fun LoanPageRoute(navController: NavController, entry: NavBackStackEntry
 /**
  * Add a loan with its ViewModel (C 73 to C 75). "Add loan" plays `haptic/confirm` and replaces the screen with the new
  * loan's page; a refused one plays `haptic/reject`.
+ *
+ * 1.0.0 part E3 (E 142, E 143): the form opens on the route's side; a money in picked from "Came into your bank?"
+ * replaces Add a loan with Borrowed from a friend for it.
  */
 @Composable
 private fun AddLoanRoute(navController: NavController, entry: NavBackStackEntry) {
+    val route = entry.toRoute<AddLoan>()
     val viewModel = appViewModel { app ->
         val savedState = createSavedStateHandle()
+        val opened = savedState.toRoute<AddLoan>()
         AddLoanViewModel(
-            personId = savedState.toRoute<AddLoan>().personId,
+            personId = opened.personId,
             loans = app.loans,
             clock = app.clock,
             savedState = savedState,
             groupColors = app.groups.observeAvatarColors(),
             openCurrency = app.settings.openCurrency,
+            initialSide = opened.side,
         )
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -190,6 +208,11 @@ private fun AddLoanRoute(navController: NavController, entry: NavBackStackEntry)
         if (added == null || !navController.isCurrent(entry)) return@LaunchedEffect
         haptics.confirm()
         navController.navigate(LoanPage(added.loanId)) { popUpTo<AddLoan> { inclusive = true } }
+    }
+    val borrow = state as? AddLoanUiState.OpenBorrow
+    LaunchedEffect(borrow) {
+        if (borrow == null || !navController.isCurrent(entry)) return@LaunchedEffect
+        navController.navigate(BorrowPayment(borrow.creditExpenseId, route.personId)) { popUpTo<AddLoan> { inclusive = true } }
     }
     val refused = (state as? AddLoanUiState.Form)?.form?.refusedSubmits ?: 0
     LaunchedEffect(refused) { if (refused > 0) haptics.reject() }
@@ -383,8 +406,10 @@ private fun LoanAddedRoute(navController: NavController, entry: NavBackStackEntr
                     viewModel.onEvent(event)
                 }
                 LoanAddedEvent.SeeLent -> if (canSeeLent) {
+                    // 1.0.0 part E3: a borrowed loan opens the section on its Borrowed side.
+                    val side = if ((state as? LoanAddedUiState.Shown)?.borrowed == true) LoanDirection.BORROWED else LoanDirection.LENT
                     once {
-                        navController.navigate(Lent) {
+                        navController.navigate(Lent(side)) {
                             popUpTo<LoanAdded> { inclusive = true }
                             launchSingleTop = true
                         }
@@ -492,7 +517,7 @@ private fun LoanRepaidRoute(navController: NavController, entry: NavBackStackEnt
                 }
                 LoanRepaidEvent.SeeLent -> if (canSeeLent) {
                     once {
-                        navController.navigate(Lent) {
+                        navController.navigate(Lent()) {
                             popUpTo<LoanRepaid> { inclusive = true }
                             launchSingleTop = true
                         }

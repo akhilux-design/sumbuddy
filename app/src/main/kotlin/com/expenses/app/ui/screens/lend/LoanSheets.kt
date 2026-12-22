@@ -48,6 +48,9 @@ import java.time.LocalDate
  * change the date"), which opens the phone's date picker (no day after today); "Add repayment" and "Cancel". The sheet
  * opens without the keyboard: what is still out is usually the answer, and a tap on the field puts the cursor where the
  * person wants it (focused at once, the cursor would sit before "₹3,000").
+ *
+ * 1.0.0, a borrowed loan (spec-E.md E 140): "Sneha · ₹3,000 still to give back", and above the buttons the caption to
+ * mark a payment by UPI or from the bank instead.
  */
 @Composable
 internal fun AddRepaymentSheet(
@@ -58,6 +61,7 @@ internal fun AddRepaymentSheet(
     onEvent: (LoanEvent) -> Unit,
     overlay: OverlayScope,
     currency: String = Expense.INR,
+    borrowed: Boolean = false,
 ) {
     val mark = CurrencyInfo.of(currency).mark
     val errorText = sheet.error?.text(currency)
@@ -68,7 +72,11 @@ internal fun AddRepaymentSheet(
         title = stringResource(R.string.lend_repayment_title),
         onDismiss = { onEvent(LoanEvent.CloseSheet) },
         overlay = overlay,
-        subtitle = stringResource(R.string.lend_repayment_subtitle, friend, formatMoney(outMinor, currency)),
+        subtitle = stringResource(
+            if (borrowed) R.string.lend_repayment_subtitle_borrowed else R.string.lend_repayment_subtitle,
+            friend,
+            formatMoney(outMinor, currency),
+        ),
     ) {
         Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.s12)) {
             AppInput(
@@ -94,6 +102,15 @@ internal fun AddRepaymentSheet(
             )
         }
         Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.s12)) {
+            // 1.0.0 (E 140): a borrowed loan given back by UPI or from the bank is marked on that payment instead.
+            if (borrowed) {
+                AppText(
+                    text = stringResource(R.string.lend_by_hand_bank_note),
+                    style = AppTheme.type.caption,
+                    modifier = Modifier.fillMaxWidth(),
+                    color = AppTheme.colors.textSecondary,
+                )
+            }
             AppButton(
                 label = stringResource(R.string.lend_repayment_add),
                 onClick = overlay.guard { onEvent(LoanEvent.SaveRepayment) },

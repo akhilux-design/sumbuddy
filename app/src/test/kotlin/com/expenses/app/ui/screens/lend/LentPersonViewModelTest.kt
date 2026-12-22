@@ -59,9 +59,11 @@ class LentPersonViewModelTest {
         val shown = open(sample.rahul).shown()
         assertEquals("Rahul Menon", shown.fullName)
         assertEquals("Rahul", shown.shortName)
-        assertEquals(450_000L, shown.outMinor)
-        assertEquals(650_000L, shown.lentMinor)
-        assertEquals(200_000L, shown.backMinor)
+        assertEquals(450_000L, shown.lent?.outMinor)
+        assertEquals(650_000L, shown.lent?.totalMinor)
+        assertEquals(200_000L, shown.lent?.backMinor)
+        assertNull(shown.borrowed)
+        assertNull(shown.overall)
         assertTrue(shown.canRemind)
         assertEquals(
             listOf(
@@ -77,17 +79,17 @@ class LentPersonViewModelTest {
                     ),
                 ),
             ),
-            shown.loans,
+            shown.lent?.loans,
         )
     }
 
     @Test fun kiranHasPaidEverythingBackSoNoRemind() = runTest {
         val sample = test.writeLentSample()
         val shown = open(sample.kiran).shown()
-        assertEquals(0L, shown.outMinor)
-        assertEquals(300_000L, shown.lentMinor)
+        assertEquals(0L, shown.lent?.outMinor)
+        assertEquals(300_000L, shown.lent?.totalMinor)
         assertFalse(shown.canRemind)
-        val loan = shown.loans.single()
+        val loan = shown.lent!!.loans.single()
         assertEquals(null, loan.note)
         assertEquals(LoanStatus.REPAID, loan.status)
         assertEquals(LoanSource.ByHand, loan.source)
@@ -113,8 +115,8 @@ class LentPersonViewModelTest {
         val sample = test.writeLentSample()
         test.expenses.delete(sample.priyaPayment)
         val shown = open(sample.priya).shown()
-        assertEquals(LoanSource.PaymentGone, shown.loans.single().source)
-        assertEquals(250_000L, shown.loans.single().amountMinor)
+        assertEquals(LoanSource.PaymentGone, shown.lent!!.loans.single().source)
+        assertEquals(250_000L, shown.lent!!.loans.single().amountMinor)
     }
     @Test fun remindRahulOpensTheSheetAboutEverythingStillOut() = runTest {
         val sample = test.writeLentSample()

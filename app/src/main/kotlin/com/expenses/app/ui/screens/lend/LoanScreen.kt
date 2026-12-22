@@ -60,6 +60,12 @@ private val LentOnDate: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMM y
  * "Add a repayment" (C 68, C 69, with the phone's date picker) and "Remind Rahul" (C 71). While a sheet is open, Back
  * closes it and screen readers see only the sheet.
  *
+ * 1.0.0 part E3 (S13a; build/keep/v1.0.0/spec-E.md E 136 to E 141, E 149): a borrowed loan reads "Borrowed from Sneha",
+ * "₹3,000 still to give back" / "Nothing given back yet", "Borrowed on", and names its money in ("₹3,000 from Sneha Rao"
+ * / "The money in · HDFC Bank ••4521"); its footer is "Mark as repaid" and one full-width "Add a repayment" (no Remind).
+ * The lent loan made from what a paying-back payment paid over names that payment ("₹4,000 to Sneha Rao" / "Paid back
+ * more than you owed · HDFC Bank ••4521", E 149).
+ *
  * @param state what to show.
  * @param onEvent what the person did.
  * @param modifier layout changes from the caller.
@@ -94,14 +100,14 @@ private fun LoanPage(state: LoanUiState.Shown, onEvent: (LoanEvent) -> Unit, mod
         modifier = modifier,
         actionLabel = stringResource(R.string.lend_loan_edit),
         onAction = { onEvent(LoanEvent.Edit) },
-        footer = if (state.open) ({ LoanFooter(onEvent) }) else null,
+        footer = if (state.open) ({ LoanFooter(state.borrowed, onEvent) }) else null,
     ) {
         LoanHeader(state)
         SurfaceCard {
             LoanStateRow(state)
             InfoRow(
                 title = state.lentOn.format(LentOnDate),
-                subtitle = stringResource(R.string.lend_loan_lent_on),
+                subtitle = stringResource(if (state.borrowed) R.string.lend_loan_borrowed_on else R.string.lend_loan_lent_on),
                 icon = AppIcon.Calendar,
             )
             InfoRow(
@@ -109,19 +115,19 @@ private fun LoanPage(state: LoanUiState.Shown, onEvent: (LoanEvent) -> Unit, mod
                 subtitle = stringResource(R.string.lend_loan_note),
                 icon = AppIcon.Edit,
             )
-            LoanSourceRow(state.amountMinor, state.currency, state.source, onEvent)
+            LoanSourceRow(state.amountMinor, state.currency, state.source, state.borrowed, onEvent)
         }
         SectionLabel(text = stringResource(R.string.lend_loan_paid_back))
         if (state.repayments.isEmpty()) {
             AppText(
-                text = stringResource(R.string.lend_loan_nothing_back_line),
+                text = stringResource(if (state.borrowed) R.string.lend_loan_nothing_given_back_line else R.string.lend_loan_nothing_back_line),
                 style = AppTheme.type.bodyM,
                 color = AppTheme.colors.textSecondary,
             )
         } else {
             Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.s8)) {
                 state.repayments.forEach { paid ->
-                    key(paid.repaymentId) { Repayment(paid, state.today, state.currency, onEvent) }
+                    key(paid.repaymentId) { Repayment(paid, state.today, state.currency, state.borrowed, onEvent) }
                 }
             }
         }
@@ -142,6 +148,7 @@ private fun LoanOverlays(state: LoanUiState.Shown, onEvent: (LoanEvent) -> Unit)
                 onEvent = onEvent,
                 overlay = this,
                 currency = shown.currency,
+                borrowed = shown.borrowed,
             )
             LoanSheet.Remind -> RemindSheet(
                 reminder = shown.reminder(),
@@ -160,6 +167,7 @@ private fun LoanOverlays(state: LoanUiState.Shown, onEvent: (LoanEvent) -> Unit)
                 onDismiss = { onEvent(LoanEvent.DismissQuestion) },
                 overlay = this,
                 currency = shown.currency,
+                borrowed = shown.borrowed,
             )
             is LoanQuestion.RemoveRepayment -> RemoveRepaymentDialog(
                 question = asking,
@@ -167,6 +175,10 @@ private fun LoanOverlays(state: LoanUiState.Shown, onEvent: (LoanEvent) -> Unit)
                 onDismiss = { onEvent(LoanEvent.DismissQuestion) },
                 overlay = this,
                 currency = shown.currency,
+                borrowed = shown.borrowed,
+                friend = shown.shortName,
+                payment = shown.repayments.firstOrNull { it.repaymentId == asking.repaymentId }?.payment,
+                today = shown.today,
             )
         }
     }
@@ -197,7 +209,7 @@ private fun LoanHeader(state: LoanUiState.Shown) {
     ) {
         Avatar(initial = state.initial, color = state.avatarColor)
         AppText(
-            text = stringResource(R.string.lend_loan_lent_to, state.shortName),
+            text = stringResource(if (state.borrowed) R.string.lend_loan_borrowed_from else R.string.lend_loan_lent_to, state.shortName),
             style = AppTheme.type.headingM,
             color = AppTheme.colors.textSecondary,
             textAlign = TextAlign.Center,
@@ -207,26 +219,32 @@ private fun LoanHeader(state: LoanUiState.Shown) {
     }
 }
 
-/** "₹2,500 still to come back" / "Nothing back yet" or "₹2,000 of ₹5,000 is back" (clock); repaid: "Paid back in full" / "On 1 Nov" (tick). */
+/**
+ * "₹2,500 still to come back" / "Nothing back yet" or "₹2,000 of ₹5,000 is back" (clock); repaid: "Paid back in full" /
+ * "On 1 Nov" (tick). 1.0.0, borrowed (E 136 to E 138): "₹3,000 still to give back" / "Nothing given back yet" or "₹2,000
+ * of ₹3,000 is given back"; repaid: "Given back in full" / "On 1 Nov".
+ */
 @Composable
 private fun LoanStateRow(state: LoanUiState.Shown) {
+    val borrowed = state.borrowed
     if (state.status == LoanStatus.REPAID) {
         InfoRow(
-            title = stringResource(R.string.lend_loan_repaid_title),
+            title = stringResource(if (borrowed) R.string.lend_loan_given_back_title else R.string.lend_loan_repaid_title),
             subtitle = stringResource(R.string.lend_loan_repaid_on, state.repaidOn?.let { shortDate(it, state.today) }.orEmpty()),
             icon = AppIcon.CheckCircle,
         )
     } else {
+        val out = formatMoney(state.outMinor, state.currency)
         InfoRow(
-            title = stringResource(R.string.lend_loan_still_out, formatMoney(state.outMinor, state.currency)),
+            title = if (borrowed) stringResource(R.string.lend_borrow_still_out, out) else stringResource(R.string.lend_loan_still_out, out),
             subtitle = if (state.backMinor > 0) {
                 stringResource(
-                    R.string.lend_loan_part_back,
+                    if (borrowed) R.string.lend_loan_part_given_back else R.string.lend_loan_part_back,
                     formatMoney(state.backMinor, state.currency),
                     formatMoney(state.amountMinor, state.currency),
                 )
             } else {
-                stringResource(R.string.lend_loan_nothing_back)
+                stringResource(if (borrowed) R.string.lend_loan_nothing_given_back else R.string.lend_loan_nothing_back)
             },
             icon = AppIcon.Clock,
         )
@@ -236,30 +254,52 @@ private fun LoanStateRow(state: LoanUiState.Shown) {
 /**
  * The payment the loan came from: "₹2,500 to Priya Nair" / "The payment · HDFC ••4521" with a chevron, which opens
  * its Expense detail; "Added by hand" / "No payment behind it" (cash); "Payment no longer on this phone" / "The loan
- * stays as it is" (receipt). The last two open nothing.
+ * stays as it is" (receipt). The last two open nothing. 1.0.0, borrowed (E 136, E 138): "₹3,000 from Sneha Rao" / "The
+ * money in · HDFC Bank ••4521"; "Added by hand" / "No money in behind it"; "Money in no longer on this phone". The lent
+ * loan from a paying-back payment's extra (E 149): "₹4,000 to Sneha Rao" / "Paid back more than you owed · HDFC Bank
+ * ••4521", which opens that payment.
  */
 @Composable
-private fun LoanSourceRow(amountMinor: Long, currency: String, source: LoanSource, onEvent: (LoanEvent) -> Unit) {
+private fun LoanSourceRow(amountMinor: Long, currency: String, source: LoanSource, borrowed: Boolean, onEvent: (LoanEvent) -> Unit) {
     when (source) {
         is LoanSource.Payment -> {
             val amount = formatMoney(amountMinor, currency)
             // 1.0.0 part A: with no account, a payment read from a notification names its app.
             val account = source.account?.let { accountText(it) } ?: source.app?.let { stringResource(it.name) }
             InfoRow(
-                title = source.payee?.let { stringResource(source.payeeWording.amountAndPayee, amount, it) } ?: amount,
-                subtitle = account?.let { stringResource(R.string.lend_loan_payment_from, it) } ?: stringResource(R.string.lend_loan_payment),
+                title = source.payee?.let {
+                    if (borrowed) stringResource(R.string.lend_loan_amount_from, amount, it) else stringResource(source.payeeWording.amountAndPayee, amount, it)
+                } ?: amount,
+                subtitle = when {
+                    borrowed && account != null -> stringResource(R.string.lend_loan_money_in_from, account)
+                    borrowed -> stringResource(R.string.lend_loan_money_in)
+                    account != null -> stringResource(R.string.lend_loan_payment_from, account)
+                    else -> stringResource(R.string.lend_loan_payment)
+                },
                 icon = AppIcon.Receipt,
                 onClick = { onEvent(LoanEvent.OpenPayment(source.expenseId)) },
                 opens = true,
             )
         }
+        is LoanSource.PaidBackRest -> {
+            val payment = source.payment
+            val amount = formatMoney(source.paymentMinor, currency)
+            val account = payment.account?.let { accountText(it) } ?: payment.app?.let { stringResource(it.name) }
+            InfoRow(
+                title = payment.payee?.let { stringResource(payment.payeeWording.amountAndPayee, amount, it) } ?: amount,
+                subtitle = account?.let { stringResource(R.string.lend_loan_paid_back_more_from, it) } ?: stringResource(R.string.lend_loan_paid_back_more),
+                icon = AppIcon.Receipt,
+                onClick = { onEvent(LoanEvent.OpenPayment(payment.expenseId)) },
+                opens = true,
+            )
+        }
         LoanSource.ByHand -> InfoRow(
             title = stringResource(R.string.lend_loan_by_hand_title),
-            subtitle = stringResource(R.string.lend_loan_by_hand_body),
+            subtitle = stringResource(if (borrowed) R.string.lend_loan_by_hand_no_money_in else R.string.lend_loan_by_hand_body),
             icon = AppIcon.Cash,
         )
         LoanSource.PaymentGone -> InfoRow(
-            title = stringResource(R.string.lend_loan_payment_gone_title),
+            title = stringResource(if (borrowed) R.string.lend_loan_money_in_gone_title else R.string.lend_loan_payment_gone_title),
             subtitle = stringResource(R.string.lend_loan_payment_gone_body),
             icon = AppIcon.Receipt,
         )
@@ -271,7 +311,7 @@ private fun LoanSourceRow(amountMinor: Long, currency: String, source: LoanSourc
  * with "Remove".
  */
 @Composable
-private fun Repayment(paid: LoanRepaymentRow, today: LocalDate, currency: String, onEvent: (LoanEvent) -> Unit) {
+private fun Repayment(paid: LoanRepaymentRow, today: LocalDate, currency: String, borrowed: Boolean, onEvent: (LoanEvent) -> Unit) {
     val amount = formatMoney(paid.amountMinor, currency)
     val day = shortDate(paid.paidOn, today)
     val account = paid.account?.let { accountText(it) }
@@ -286,6 +326,8 @@ private fun Repayment(paid: LoanRepaymentRow, today: LocalDate, currency: String
     }
     val description = when {
         !paid.fromSms -> stringResource(R.string.lend_loan_read_by_hand, amount, day)
+        // 1.0.0 (spec-E.md accessibility): a part of a borrowed loan given back by a payment.
+        borrowed -> stringResource(R.string.lend_loan_read_from_payment, amount, day)
         from != null -> stringResource(R.string.paynotif_loan_read_from_app, amount, day, from)
         else -> stringResource(R.string.lend_loan_read_from_sms, amount, day)
     }
@@ -299,9 +341,12 @@ private fun Repayment(paid: LoanRepaymentRow, today: LocalDate, currency: String
     )
 }
 
-/** "Mark as repaid" (Primary Large), then "Add a repayment" and "Remind" (Ghost Medium) in one row, 12dp apart. */
+/**
+ * "Mark as repaid" (Primary Large), then "Add a repayment" and "Remind" (Ghost Medium) in one row, 12dp apart. 1.0.0, a
+ * borrowed loan (E 136): "Add a repayment" alone, full width; nobody is reminded of money the user owes.
+ */
 @Composable
-private fun LoanFooter(onEvent: (LoanEvent) -> Unit) {
+private fun LoanFooter(borrowed: Boolean, onEvent: (LoanEvent) -> Unit) {
     AppButton(
         label = stringResource(R.string.lend_loan_mark_repaid),
         onClick = { onEvent(LoanEvent.MarkRepaid) },
@@ -309,6 +354,16 @@ private fun LoanFooter(onEvent: (LoanEvent) -> Unit) {
         style = ButtonStyle.Primary,
         size = ButtonSize.Large,
     )
+    if (borrowed) {
+        AppButton(
+            label = stringResource(R.string.lend_loan_add_repayment),
+            onClick = { onEvent(LoanEvent.AddRepayment) },
+            modifier = Modifier.fillMaxWidth(),
+            style = ButtonStyle.Ghost,
+            size = ButtonSize.Medium,
+        )
+        return
+    }
     // Each takes half the width; a label that does not fit its half takes its own width, so neither wraps.
     GhostButtonPair(
         first = stringResource(R.string.lend_loan_add_repayment),

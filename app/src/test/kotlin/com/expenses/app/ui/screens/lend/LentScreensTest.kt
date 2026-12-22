@@ -69,7 +69,8 @@ class LentScreensTest {
         val events = mutableListOf<LentEvent>()
         show { LentScreen(state = LendSamples.lentOpen, onEvent = { events += it }) }
 
-        compose.onNodeWithText("Lent").assertExists()
+        // 1.0.0 part E3 (E 128): the section is "Lent and borrowed", on its Lent side.
+        compose.onNodeWithText("Lent and borrowed").assertExists()
         compose.onNodeWithText("STILL TO COME BACK", useUnmergedTree = true).assertExists()
         compose.onNodeWithText("₹7,000", useUnmergedTree = true).assertExists()
         compose.onNodeWithText("from 2 people", useUnmergedTree = true).assertExists()
@@ -110,7 +111,7 @@ class LentScreensTest {
 
     @Test fun nothingLentYetOffersAddALoanAndNoTotals() {
         val events = mutableListOf<LentEvent>()
-        show { LentScreen(state = LentUiState.Empty, onEvent = { events += it }) }
+        show { LentScreen(state = LentUiState.Empty(), onEvent = { events += it }) }
         compose.onNodeWithText("Nothing lent yet").assertExists()
         compose.onNodeWithText("Lent money to a friend? Mark the payment as Lent to a friend, or add it here.").assertExists()
         compose.onAllNodesWithText("Kept on this phone only. If you uninstall the app, this list goes with it.").assertCountEquals(0)

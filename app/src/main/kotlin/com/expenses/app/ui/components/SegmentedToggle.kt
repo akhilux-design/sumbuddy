@@ -6,9 +6,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectable
@@ -27,10 +30,15 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import com.expenses.app.ui.components.core.EdgeHeight
+import com.expenses.app.ui.icons.AppIcon
+import com.expenses.app.ui.icons.LineIcon
 import com.expenses.app.ui.motion.FadingColorText
 import com.expenses.app.ui.motion.fadingColor
 import com.expenses.app.ui.theme.AppTheme
@@ -86,12 +94,21 @@ private class PillSlots {
  * other option plays `haptic/selection`; the chosen option does nothing, and does not press. While pressed, the
  * option that is not chosen shows the flat overlay on its label area.
  *
+ * 1.0.0 part E3 (`Segmented Toggle (E)`, build/keep/v1.0.0/spec-E.md E 128 to E 132, E 142 to E 144): [fullWidth] makes
+ * the track fill the width it is given, each option taking half, its label centred (Lent | Borrowed). [locked] is the
+ * State=Disabled variant (E 144): the chosen option is a flat face in `color/bg/on-raised` with no edge and the 16dp
+ * line lock before its label, its words in `color/text/secondary` and the other's in `color/text/tertiary`; nothing
+ * reacts to a tap, and screen readers hear only [locked]'s words ("Borrowed, selected, locked. …").
+ *
  * @param left label of the first option. This is the Figma property `Left`.
  * @param right label of the second option. This is the Figma property `Right`.
  * @param selected the option that is chosen now.
  * @param onSelectedChange called with the other option when the user taps it. Tapping the option that is
  * already chosen does nothing.
  * @param modifier layout changes from the caller, applied to the track.
+ * @param fullWidth 1.0.0: true fills the width given, the two options sharing it equally.
+ * @param locked 1.0.0: what a screen reader says of the toggle while the side cannot change, which also draws it
+ * State=Disabled; null for a toggle that can be used.
  */
 @Composable
 fun SegmentedToggle(
@@ -100,6 +117,8 @@ fun SegmentedToggle(
     selected: SegmentedToggleSide,
     onSelectedChange: (SegmentedToggleSide) -> Unit,
     modifier: Modifier = Modifier,
+    fullWidth: Boolean = false,
+    locked: String? = null,
 ) {
     val colors = AppTheme.colors
     val shape = RoundedCornerShape(Radius.full)
@@ -110,10 +129,14 @@ fun SegmentedToggle(
         animationSpec = motion(Motion.Spring.Pill.spec()),
         label = "segmentPill",
     )
-    val faceColor = colors.brandPrimary
+    val isLocked = locked != null
+    // Locked, the face is flat and centred on the labels, which both sit where an option that is not chosen sits.
+    val faceColor = if (isLocked) colors.bgOnRaised else colors.brandPrimary
     val edgeColor = colors.brandEdge
     Row(
         modifier = modifier
+            .then(if (fullWidth) Modifier.fillMaxWidth() else Modifier)
+            .then(if (locked != null) Modifier.clearAndSetSemantics { contentDescription = locked } else Modifier)
             .onPlaced { slots.track = it }
             .background(colors.bgSurfaceRaised, shape)
             .border(ToggleTrackBorderWidth, colors.borderSubtle, shape)
@@ -128,8 +151,12 @@ fun SegmentedToggle(
                 val width = lerp(from.width, to.width, pill)
                 val face = Size(width, from.height)
                 val radius = CornerRadius(from.height / 2f, from.height / 2f)
-                drawRoundRect(edgeColor, Offset(x, from.top + EdgeHeight.toPx()), face, radius)
-                drawRoundRect(faceColor, Offset(x, from.top), face, radius)
+                if (isLocked) {
+                    drawRoundRect(faceColor, Offset(x, from.top + UnselectedLabelDrop.toPx()), face, radius)
+                } else {
+                    drawRoundRect(edgeColor, Offset(x, from.top + EdgeHeight.toPx()), face, radius)
+                    drawRoundRect(faceColor, Offset(x, from.top), face, radius)
+                }
             }
             .selectableGroup(),
         verticalAlignment = Alignment.CenterVertically,
@@ -140,7 +167,9 @@ fun SegmentedToggle(
             onSelect = { onSelectedChange(SegmentedToggleSide.Left) },
             trackPadding = PaddingValues(start = ToggleTrackInset, top = ToggleTrackInset, bottom = ToggleTrackInset),
             onLabelPlaced = { slots.left = it },
-            chosen = { (1f - pill).coerceIn(0f, 1f) },
+            chosen = { if (isLocked) 0f else (1f - pill).coerceIn(0f, 1f) },
+            fullWidth = fullWidth,
+            locked = isLocked,
         )
         Segment(
             label = right,
@@ -148,7 +177,9 @@ fun SegmentedToggle(
             onSelect = { onSelectedChange(SegmentedToggleSide.Right) },
             trackPadding = PaddingValues(top = ToggleTrackInset, end = ToggleTrackInset, bottom = ToggleTrackInset),
             onLabelPlaced = { slots.right = it },
-            chosen = { pill.coerceIn(0f, 1f) },
+            chosen = { if (isLocked) 0f else pill.coerceIn(0f, 1f) },
+            fullWidth = fullWidth,
+            locked = isLocked,
         )
     }
 }
@@ -160,22 +191,36 @@ fun SegmentedToggle(
  *
  * @param onLabelPlaced gets the label area's place (before the drop), where the pill is drawn.
  * @param chosen how far the pill is at this option, 0 to 1. Read only while placing.
+ * @param fullWidth 1.0.0: the option takes half the track and its label is centred in it.
+ * @param locked 1.0.0: State=Disabled: no tap; the chosen label in `color/text/secondary` after the lock, the other in
+ * `color/text/tertiary`.
  */
 @Composable
-private fun Segment(
+private fun RowScope.Segment(
     label: String,
     selected: Boolean,
     onSelect: () -> Unit,
     trackPadding: PaddingValues,
     onLabelPlaced: (LayoutCoordinates) -> Unit,
     chosen: () -> Float,
+    fullWidth: Boolean,
+    locked: Boolean,
 ) {
     val colors = AppTheme.colors
     val haptics = LocalAppHaptics.current
     val source = remember { MutableInteractionSource() }
-    val labelColor = fadingColor(if (selected) colors.textOnBrand else colors.textSecondary, label = "segmentLabel")
-    Box(
-        modifier = Modifier
+    val wordColor = when {
+        locked && selected -> colors.textSecondary
+        locked -> colors.textTertiary
+        selected -> colors.textOnBrand
+        else -> colors.textSecondary
+    }
+    val labelColor = fadingColor(wordColor, label = "segmentLabel")
+    val share = if (fullWidth) Modifier.weight(1f) else Modifier
+    val touch = if (locked) {
+        Modifier
+    } else {
+        Modifier
             .touchOverhang(horizontal = Space.s0, vertical = SegmentTouchOverhang)
             .selectable(
                 selected = selected,
@@ -190,23 +235,31 @@ private fun Segment(
                 },
             )
             .padding(vertical = SegmentTouchOverhang)
-            .padding(trackPadding),
-    ) {
+    }
+    Box(modifier = share.then(touch).padding(trackPadding)) {
         Box(modifier = Modifier.padding(bottom = EdgeHeight)) {
             // The label with the padding of the pill around it (4 above and below, 12 at the sides).
-            FadingColorText(
-                text = label,
-                style = AppTheme.type.bodyMStrong,
-                color = labelColor,
+            Row(
                 modifier = Modifier
+                    .then(if (fullWidth) Modifier.fillMaxWidth() else Modifier)
                     .onPlaced(onLabelPlaced)
                     .offset { IntOffset(0, (UnselectedLabelDrop * (1f - chosen())).roundToPx()) }
                     .clip(RoundedCornerShape(Radius.full))
                     // The chosen option does not press; the other shows the overlay on its label area only.
-                    .indication(source, if (selected) null else LocalIndication.current)
+                    .indication(source, if (selected || locked) null else LocalIndication.current)
                     .padding(horizontal = Space.s12, vertical = Space.s4),
-                maxLines = 1,
-            )
+                horizontalArrangement = Arrangement.spacedBy(Space.s4, Alignment.CenterHorizontally),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (locked && selected) LineIcon(icon = AppIcon.Lock, size = Space.s16, tint = colors.textSecondary)
+                FadingColorText(
+                    text = label,
+                    style = AppTheme.type.bodyMStrong,
+                    color = labelColor,
+                    textAlign = if (fullWidth) TextAlign.Center else TextAlign.Unspecified,
+                    maxLines = 1,
+                )
+            }
         }
     }
 }

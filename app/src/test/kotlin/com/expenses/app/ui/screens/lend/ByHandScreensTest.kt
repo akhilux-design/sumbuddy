@@ -149,7 +149,8 @@ class ByHandScreensTest {
         val events = mutableListOf<LoanFormEvent>()
         show { EditLoanScreen(state = LendSamples.editLoanDeleteAsked, onEvent = { events += it }) }
         compose.onNodeWithText("Delete this loan?").assertExists()
-        compose.onNodeWithText("The ₹1,500 lent to Rahul on 14 Nov is removed from Lent. This cannot be undone.").assertExists()
+        // 1.0.0 part E3 (spec-E.md E 144: "At the merge 76 reads …removed from Lent and borrowed.").
+        compose.onNodeWithText("The ₹1,500 lent to Rahul on 14 Nov is removed from Lent and borrowed. This cannot be undone.").assertExists()
         compose.onAllNodesWithText("Delete loan").assertCountEquals(2)
         compose.onNodeWithText("Keep it").performClick()
         assertTrue(LoanFormEvent.DismissDelete in events)

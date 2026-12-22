@@ -20,6 +20,10 @@ import com.expenses.app.ui.screens.payment.PaymentPage
  * filled, and the caption that a loan is not spending. The footer: "Save changes", then "Delete loan", which asks
  * first: "Delete this loan?" (C 78), or "Not lent after all?" (A 15) for a loan from a payment still on this phone.
  *
+ * 1.0.0 part E3 (S13a; build/keep/v1.0.0/spec-E.md E 144, E 145, E 149): a loan typed by hand starts with the Lent |
+ * Borrowed toggle (locked, with the line under it, while it has a repayment from a payment); a borrowed loan from money
+ * in reads "…The amount and date come from the money in." and its "Delete loan" asks "Not borrowed after all?" (E 110).
+ *
  * @param state what to show; [EditLoanUiState.Saved], [EditLoanUiState.Deleted] and [EditLoanUiState.Gone] keep the last
  * form drawn while the caller leaves.
  * @param onEvent what the person did.
@@ -65,10 +69,11 @@ fun EditLoanScreen(state: EditLoanUiState, onEvent: (LoanFormEvent) -> Unit, mod
             LoanPersonAndDate(form, events, nameInput = false, withDate = false)
             LoanNote(form, events)
         } else {
+            LoanSide(form, events)
             LoanAmountField(form, events, focusOnStart = false)
             LoanPersonAndDate(form, events, nameInput = true, withDate = true)
             LoanNote(form, events)
-            NotSpendingCaption()
+            NotSpendingCaption(form.borrowed)
         }
     }
     LoanDatePicker(form, events)
@@ -80,6 +85,20 @@ fun EditLoanScreen(state: EditLoanUiState, onEvent: (LoanFormEvent) -> Unit, mod
                 lentOn = question.lentOn,
                 today = form.today,
                 repayments = question.repayments,
+                onConfirm = { events(LoanFormEvent.ConfirmDelete) },
+                onDismiss = { events(LoanFormEvent.DismissDelete) },
+                overlay = this,
+                currency = form.currency,
+                borrowed = question.borrowed,
+                payment = question.payment,
+                payments = question.payments,
+                paidBackRest = question.paidBackRest,
+            )
+            is DeleteQuestion.NotBorrowed -> NotBorrowedDialog(
+                friend = question.friend,
+                amountMinor = question.amountMinor,
+                repayments = question.repayments,
+                payments = question.payments,
                 onConfirm = { events(LoanFormEvent.ConfirmDelete) },
                 onDismiss = { events(LoanFormEvent.DismissDelete) },
                 overlay = this,

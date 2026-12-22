@@ -3,6 +3,7 @@ package com.expenses.app.preview.screens
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
+import com.expenses.app.lend.LoanDirection
 import com.expenses.app.preview.PreviewEntry
 import com.expenses.app.ui.components.MainTab
 import com.expenses.app.ui.screens.activity.ActivityScreen
@@ -18,6 +19,7 @@ import com.expenses.app.ui.screens.lend.EditLoanUiState
 import com.expenses.app.ui.screens.lend.LendPaymentScreen
 import com.expenses.app.ui.screens.lend.LendSamples
 import com.expenses.app.ui.screens.lend.LentPersonScreen
+import com.expenses.app.ui.screens.lend.LentPersonUiState
 import com.expenses.app.ui.screens.lend.LentScreen
 import com.expenses.app.ui.screens.lend.LentUiState
 import com.expenses.app.ui.screens.lend.LoanAddedScreen
@@ -65,6 +67,15 @@ import com.expenses.app.ui.shell.MainScaffold
  * "less-than-the-loan", "over-two-loans", "lent-chosen" and "more-than-owed"; E 116's "no-match-one-lender" and
  * "several-lenders-match"; E 117's "none-chosen" and "loan-changed"; E 118's "none-chosen"; E 107's
  * "moved-to-another-currency"; E 120's "over-two-loans", "the-rest-lent" and "the-rest-not-counted".
+ *
+ * 1.0.0 part E3 (S13a): "lend-e128-lent-and-borrowed-lent-side" to "lend-e145-edit-loan-borrowed-from-money-in" and
+ * "lend-e149-loan-lent-the-extra-of-a-paying-back-payment" (E 145 is drawn scrolled to its end). From E3 on, C 54 to C 59
+ * and C 80 show the toggle and the title "Lent and borrowed", and C 73 to C 75 and C 77 the toggle, as the merge notes
+ * of E 128, E 142 and E 144 say. Not drawn (build/keep/v1.0.0/not-drawn.md, "Build S13a"): E 129's "loading" and
+ * "one-lender"; E 133's "part-given-back"; E 134's "more-to-give-back" and "lent-all-back"; E 136's
+ * "money-in-no-longer-on-this-phone"; E 140's "not-valid"; E 141's "waiting-other-loan-and-lent"; E 142's "not-valid"
+ * and "no-money-in"; E 144's "side-can-change" and "delete-asked"; E 145's "not-borrowed-asked"; E 149's "edit-loan" and
+ * "delete-asked".
  */
 val lendScreenPreviews: List<PreviewEntry> = listOf(
     lendHomePreview("lend-a00-home-payment-waiting", LendSamples.homeWaiting),
@@ -167,7 +178,7 @@ val lendScreenPreviews: List<PreviewEntry> = listOf(
     lentPreview("lend-c56-lent-all", LendSamples.lentAll),
     lentPreview("lend-c57-lent-nothing-still-out", LendSamples.lentNothingOut),
     lentPreview("lend-c57-lent-nobody-repaid", LendSamples.lentNobodyRepaid),
-    lentPreview("lend-c58-lent-nothing-lent-yet", LentUiState.Empty),
+    lentPreview("lend-c58-lent-nothing-lent-yet", LentUiState.Empty()),
     lentPreview("lend-c59-lent-loading", LentUiState.Loading),
     PreviewEntry(name = "lend-c60-person", fullScreen = true) { LentPersonScreen(state = LendSamples.personRahul, onEvent = {}) },
     PreviewEntry(name = "lend-c61-person-all-repaid", fullScreen = true) { LentPersonScreen(state = LendSamples.personKiran, onEvent = {}) },
@@ -245,7 +256,49 @@ val lendScreenPreviews: List<PreviewEntry> = listOf(
     gaveBackPreview("lend-e120-paid-back-result-over-two-loans", LendSamples.gaveBackTwoLoans),
     gaveBackPreview("lend-e120-paid-back-result-the-rest-lent", LendSamples.gaveBackRestLent),
     gaveBackPreview("lend-e120-paid-back-result-the-rest-not-counted", LendSamples.gaveBackRestNotCounted),
+    // 1.0.0 part E3 (S13a).
+    lentPreview("lend-e128-lent-and-borrowed-lent-side", LendSamples.lentSideLent),
+    lentPreview("lend-e129-lent-and-borrowed-borrowed-side", LendSamples.borrowedOpen),
+    lentPreview("lend-e129-lent-and-borrowed-borrowed-side-loading", LentUiState.Loading, LoanDirection.BORROWED),
+    lentPreview("lend-e129-lent-and-borrowed-borrowed-side-one-lender", LendSamples.borrowedOneLender),
+    lentPreview("lend-e130-borrowed-all", LendSamples.borrowedAll),
+    lentPreview("lend-e130-borrowed-repaid", LendSamples.borrowedRepaid),
+    lentPreview("lend-e131-borrowed-nothing-still-to-give-back", LendSamples.borrowedNothingOut),
+    lentPreview("lend-e131-borrowed-nothing-given-back-yet", LendSamples.borrowedNobodyGivenBack),
+    lentPreview("lend-e132-borrowed-nothing-borrowed-yet", LendSamples.borrowedEmpty),
+    personPreview("lend-e133-person-borrowed-only", LendSamples.personSneha),
+    personPreview("lend-e133-person-borrowed-only-part-given-back", LendSamples.personSnehaPart),
+    personPreview("lend-e134-person-lent-and-borrowed", LendSamples.personRahulBothWays),
+    personPreview("lend-e134-person-lent-and-borrowed-more-to-give-back", LendSamples.personRahulMoreToGive),
+    personPreview("lend-e134-person-lent-and-borrowed-lent-all-back", LendSamples.personRahulLentBack),
+    personPreview("lend-e135-person-all-given-back", LendSamples.personVikram),
+    loanPreview("lend-e136-loan-borrowed-not-repaid", LendSamples.loanSneha),
+    loanPreview("lend-e136-loan-borrowed-money-in-no-longer-on-this-phone", LendSamples.loanSnehaMoneyInGone),
+    loanPreview("lend-e137-loan-borrowed-part-repaid-by-a-payment", LendSamples.loanSnehaPart),
+    loanPreview("lend-e138-loan-borrowed-by-hand-given-back", LendSamples.loanVikram),
+    loanPreview("lend-e139-loan-mark-as-repaid-asked", LendSamples.loanSnehaMarkRepaidAsked),
+    loanPreview("lend-e140-loan-add-a-repayment", LendSamples.loanSnehaAddRepayment),
+    loanPreview("lend-e140-loan-add-a-repayment-not-valid", LendSamples.loanSnehaAddRepaymentTooMuch),
+    loanPreview("lend-e141-loan-remove-a-repayment-from-a-payment-asked", LendSamples.loanSnehaRemoveAsked),
+    loanPreview("lend-e141-loan-remove-a-repayment-waiting-other-loan-and-lent", LendSamples.loanSnehaRemoveAskedWaiting),
+    addLoanPreview("lend-e142-add-a-loan-borrowed", LendSamples.addLoanBorrowed),
+    addLoanPreview("lend-e142-add-a-loan-borrowed-not-valid", LendSamples.addLoanBorrowedNotValid),
+    addLoanPreview("lend-e142-add-a-loan-borrowed-no-money-in", LendSamples.addLoanBorrowedNoMoneyIn),
+    addLoanPreview("lend-e143-add-a-loan-money-in-from-your-bank", LendSamples.addLoanMoneyIn),
+    editLoanPreview("lend-e144-edit-loan-by-hand-either-side", LendSamples.editLoanVikramLocked),
+    editLoanPreview("lend-e144-edit-loan-by-hand-side-can-change", LendSamples.editLoanVikramOpen),
+    editLoanPreview("lend-e144-edit-loan-delete-asked", LendSamples.editLoanVikramDeleteAsked),
+    editLoanPreview("lend-e145-edit-loan-borrowed-from-money-in", LendSamples.editLoanSnehaMoneyIn),
+    editLoanPreview("lend-e145-edit-loan-not-borrowed-asked", LendSamples.editLoanSnehaNotBorrowedAsked),
+    loanPreview("lend-e149-loan-lent-the-extra-of-a-paying-back-payment", LendSamples.loanRestLent),
+    editLoanPreview("lend-e149-edit-loan", LendSamples.editLoanRestLent),
+    editLoanPreview("lend-e149-edit-loan-delete-asked", LendSamples.editLoanRestLentDeleteAsked),
 )
+
+/** A full-screen preview of a person's page in [state] (C 60, C 61; 1.0.0, E 133 to E 135). */
+private fun personPreview(name: String, state: LentPersonUiState): PreviewEntry = PreviewEntry(name = name, fullScreen = true) {
+    LentPersonScreen(state = state, onEvent = {})
+}
 
 /** A full-screen preview of Lent or paid back in [state] (1.0.0, E 115 to E 118, E 107). */
 private fun payBackPreview(name: String, state: PayBackUiState): PreviewEntry = PreviewEntry(name = name, fullScreen = true) {
@@ -277,9 +330,12 @@ private fun editLoanPreview(name: String, state: EditLoanUiState): PreviewEntry 
     EditLoanScreen(state = state, onEvent = {})
 }
 
-/** A full-screen preview of the Lent screen in [state] (C 54 to C 59, C 80). */
-private fun lentPreview(name: String, state: LentUiState): PreviewEntry = PreviewEntry(name = name, fullScreen = true) {
-    LentScreen(state = state, onEvent = {})
+/**
+ * A full-screen preview of the Lent screen in [state] (C 54 to C 59, C 80; 1.0.0, E 128 to E 132), the toggle on [side]
+ * (the state's own side when it has one).
+ */
+private fun lentPreview(name: String, state: LentUiState, side: LoanDirection? = null): PreviewEntry = PreviewEntry(name = name, fullScreen = true) {
+    if (side != null) LentScreen(state = state, onEvent = {}, side = side) else LentScreen(state = state, onEvent = {})
 }
 
 /** A full-screen preview of a loan's page in [state] (C 62 to C 71). */

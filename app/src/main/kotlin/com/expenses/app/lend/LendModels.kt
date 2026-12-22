@@ -299,6 +299,9 @@ sealed interface RepaidSuggestion {
  * @param status where it stands.
  * @param payment the payment it was made from, with its account; null by hand or when that row is gone.
  * @param repaidOn the day of its last repayment once it is [LoanStatus.REPAID], else null.
+ * @param paidBackPayment 1.0.0 part E3 (S13a; spec-E.md E 149): for the lent loan made from what a paying-back payment
+ * paid over ([Loan.fromDebitId]), that payment with its account, which the loan page's fourth row names and opens; null
+ * for any other loan.
  */
 data class LoanView(
     val loan: Loan,
@@ -307,6 +310,7 @@ data class LoanView(
     val status: LoanStatus,
     val payment: ExpenseWithAccount?,
     val repaidOn: LocalDate?,
+    val paidBackPayment: ExpenseWithAccount? = null,
 ) {
     /** True for a loan added by hand: it never had a payment ([Loan.priorStatus] is set on every loan from a payment). */
     val byHand: Boolean get() = loan.priorStatus == null

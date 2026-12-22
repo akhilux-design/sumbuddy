@@ -174,7 +174,7 @@ private fun HomeRoute(contentPadding: PaddingValues, navController: NavControlle
                     }
                     HomeEvent.SplitTotalsClicked -> once { navController.openTab(MainTab.Groups) }
                     is HomeEvent.OpenCardBill -> once { navController.navigate(CardBillView(event.billId)) { launchSingleTop = true } }
-                    HomeEvent.OpenLent -> once { navController.navigate(Lent) { launchSingleTop = true } }
+                    HomeEvent.OpenLent -> once { navController.navigate(Lent()) { launchSingleTop = true } }
                     HomeEvent.TurnOnTracking -> if (context.hasSmsAccess()) {
                         viewModel.onSmsAccessGranted()
                     } else {

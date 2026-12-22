@@ -13,6 +13,7 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
 import com.expenses.app.di.appViewModel
+import com.expenses.app.lend.LoanDirection
 import com.expenses.app.ui.nav.AddToExpenses
 import com.expenses.app.ui.nav.LendPayment
 import com.expenses.app.ui.nav.Lent
@@ -120,8 +121,9 @@ private fun PaidBackRoute(navController: NavController, entry: NavBackStackEntry
                     viewModel.onEvent(event)
                 }
                 PaidBackEvent.SeeLent -> if (canSeeLent) {
+                    // 1.0.0 part E3: paying back is about money borrowed: the section opens on its Borrowed side.
                     once {
-                        navController.navigate(Lent) {
+                        navController.navigate(Lent(LoanDirection.BORROWED)) {
                             popUpTo<PaidBack> { inclusive = true }
                             launchSingleTop = true
                         }

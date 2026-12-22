@@ -4,9 +4,13 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.expenses.app.data.model.Expense
+import com.expenses.app.data.model.payee
+import com.expenses.app.lend.DebitRepayment
 import com.expenses.app.lend.LendReminder
 import com.expenses.app.lend.LendRepository
 import com.expenses.app.lend.LoanDetail
+import com.expenses.app.lend.LoanDirection
+import com.expenses.app.lend.RepaymentView
 import com.expenses.app.lend.lendAvatarColors
 import com.expenses.app.notify.PaymentApps
 import com.expenses.app.ui.components.AvatarColor
@@ -15,12 +19,16 @@ import com.expenses.app.ui.screens.payment.PaymentAccount
 import com.expenses.app.ui.state.keepForm
 import java.time.Clock
 import java.time.LocalDate
+import java.time.YearMonth
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -37,6 +45,10 @@ import kotlinx.coroutines.launch
  * The question or sheet open, and what was typed in "Add a repayment" (amount, day, the date picker open), are kept in
  * [savedState] while Android stops the app, as the other forms of lending keep theirs; whether a repayment is being
  * written, its error and the count of refused tries are not.
+ *
+ * 1.0.0 part E3 (S13a; build/keep/v1.0.0/spec-E.md E 136 to E 141, b9, b10): a borrowed loan has no Remind; a part of
+ * it paid by a paying-back payment names that payment, and "Remove" on it takes the payment's whole mark back (every
+ * part, on every loan, and the lent loan made from its extra), as the question says.
  *
  * @param loans everything lent.
  * @param clock for today: the days carry a year only when it is not this one, and a repayment is never after today.
@@ -61,10 +73,13 @@ class LoanViewModel(
 
     private val colors = combine(loans.observePeopleByFirstLent(), groupColors) { people, groups -> lendAvatarColors(people, groups) }
 
+    /** The loan with (1.0.0, E 141) what each paying-back payment that gave part of it back holds. */
+    private val detail: Flow<Pair<LoanDetail?, Map<Long, DebitRepayment?>>> = loans.observeLoanWithPayments(loanId)
+
     /** The screen's state; [LoanUiState.Loading] until the first read. */
-    val state: StateFlow<LoanUiState> = combine(loans.observeLoan(loanId), colors, local) { detail, avatars, local ->
+    val state: StateFlow<LoanUiState> = combine(detail, colors, local) { (detail, debits), avatars, local ->
         detail?.let {
-            shownOf(it, avatars[it.person.id] ?: AvatarColor.Green).let { shown ->
+            shownOf(it, avatars[it.person.id] ?: AvatarColor.Green, debits).let { shown ->
                 // Once nothing is out, the footer and what it opened go (the loan was repaid meanwhile).
                 val open = shown.open
                 shown.copy(
@@ -98,7 +113,8 @@ class LoanViewModel(
             is LoanEvent.RepaymentDatePicked -> updateRepayment { it.copy(date = minOf(event.date, today()), pickingDate = false) }
             LoanEvent.RepaymentDatePickerClosed -> updateRepayment { it.copy(pickingDate = false) }
             LoanEvent.SaveRepayment -> saveRepayment()
-            LoanEvent.Remind -> ifOpen { local.update { it.copy(asking = null, sheet = LoanSheet.Remind) } }
+            // 1.0.0: a borrowed loan has no Remind (E 136).
+            LoanEvent.Remind -> ifOpen { shown -> if (!shown.borrowed) local.update { it.copy(asking = null, sheet = LoanSheet.Remind) } }
             is LoanEvent.ShareReminder, LoanEvent.CloseSheet -> local.update { it.copy(sheet = null) }
             is LoanEvent.RemoveRepayment -> askRemove(event.repaymentId)
             LoanEvent.ConfirmRemove -> confirmRemove()
@@ -128,7 +144,7 @@ class LoanViewModel(
         if (sheet.saving) return
         val error = when (val read = LoanForms.read(sheet.amountText, shown.currency)) {
             is LoanForms.Result.Wrong -> read.error
-            is LoanForms.Result.Amount -> AmountError.MoreThanOut(shown.outMinor).takeIf { read.minor > shown.outMinor }
+            is LoanForms.Result.Amount -> AmountError.MoreThanOut(shown.outMinor, shown.borrowed).takeIf { read.minor > shown.outMinor }
         }
         if (error != null) {
             updateRepayment { it.copy(error = error, refusedSubmits = it.refusedSubmits + 1) }
@@ -146,7 +162,7 @@ class LoanViewModel(
                     val out = (state.value as? LoanUiState.Shown)?.outMinor ?: 0
                     val again = (now.sheet as? LoanSheet.AddRepayment)?.copy(
                         saving = false,
-                        error = AmountError.MoreThanOut(out),
+                        error = AmountError.MoreThanOut(out, shown.borrowed),
                         refusedSubmits = sheet.refusedSubmits + 1,
                     )
                     now.copy(sheet = again)
@@ -191,7 +207,7 @@ class LoanViewModel(
         saved[REMOVE_FROM_SMS_KEY] = remove?.fromSms ?: false
     }
 
-    private fun shownOf(detail: LoanDetail, avatar: AvatarColor): LoanUiState.Shown {
+    private fun shownOf(detail: LoanDetail, avatar: AvatarColor, debits: Map<Long, DebitRepayment?>): LoanUiState.Shown {
         val view = detail.view
         return LoanUiState.Shown(
             loanId = detail.loan.id,
@@ -217,12 +233,15 @@ class LoanViewModel(
                         fromSms = paid.fromCredit,
                         account = PaymentAccount.from(paid.credit?.account),
                         app = PaymentApps.of(paid.credit?.expense?.notificationApp),
+                        payment = paid.paymentOf(debits, loanId, clock),
                     )
                 },
             today = today(),
             currency = detail.loan.currency,
+            direction = detail.loan.direction,
         )
     }
+
 
     private companion object {
         const val STOP_TIMEOUT_MILLIS = 5_000L
@@ -271,3 +290,38 @@ class LoanViewModel(
 /** The reminder of a loan's page (C 71): about this loan, with what is still out. */
 internal fun LoanUiState.Shown.reminder(): LendReminder =
     LendReminder.OneLoan(shortName, amountMinor, lentOn, outMinor, today, currency)
+
+/**
+ * 1.0.0 part E3 (spec-E.md E 141, E 144): loan [loanId] with, for a borrowed loan, what each paying-back payment that
+ * gave part of it back holds, by the payment's id (null while that payment is not marked any more); empty for a lent
+ * loan, whose repayments are money in.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+internal fun LendRepository.observeLoanWithPayments(loanId: Long): Flow<Pair<LoanDetail?, Map<Long, DebitRepayment?>>> =
+    observeLoan(loanId).flatMapLatest { detail ->
+        val debits = detail?.takeIf { it.loan.direction == LoanDirection.BORROWED }?.repayments
+            ?.mapNotNull { it.repayment.creditExpenseId }?.distinct().orEmpty()
+        if (debits.isEmpty()) {
+            flowOf(detail to emptyMap())
+        } else {
+            combine(debits.map { id -> observeDebitRepayment(id).map { id to it } }) { paid -> detail to paid.toMap() }
+        }
+    }
+
+/**
+ * 1.0.0 (E 141, E 144): the paying-back payment this part of borrowed loan [loanId] came from, with what else its mark
+ * holds ([debits], from [observeLoanWithPayments]); null for money in (a lent loan), by hand, or a payment no longer
+ * here or no longer marked.
+ */
+internal fun RepaymentView.paymentOf(debits: Map<Long, DebitRepayment?>, loanId: Long, clock: Clock): RepaymentPayment? {
+    val payment = credit ?: return null
+    val paid = debits[payment.expense.id] ?: return null
+    return RepaymentPayment(
+        paymentMinor = payment.expense.amountMinor,
+        payee = payment.expense.payee?.takeIf { it.isNotBlank() },
+        month = YearMonth.from(payment.expense.occurredAt.atZone(clock.zone)),
+        before = repayment.priorStatus ?: paid.priorStatus,
+        otherLoanDays = paid.parts.map { it.view.loan }.filter { it.id != loanId }.map { it.lentOn }.distinct(),
+        restLentMinor = paid.extraLoan?.loan?.amountMinor,
+    )
+}

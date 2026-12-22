@@ -1,5 +1,6 @@
 package com.expenses.app.ui.nav
 
+import com.expenses.app.lend.LoanDirection
 import com.expenses.app.ui.components.MainTab
 import java.time.YearMonth
 import kotlinx.serialization.Serializable
@@ -580,9 +581,14 @@ data class LoanAdded(val loanId: Long)
  * The Lent section (design/spec/screens/03-getting-paid-back 33, 35 to 37, 39, 40): everyone lent to and what is still
  * to come back. A push screen, entered from Home's LENT card (C 50), You > More's "Lent to friends" (C 53) and the "See
  * everything you lent" row of [LoanAdded] and [LoanRepaid]. Owned by the lend feature.
+ *
+ * 1.0.0 part E3 (S13a; build/keep/v1.0.0/spec-E.md E 128 to E 132): "Lent and borrowed", with a Lent | Borrowed toggle
+ * that switches the side in place; the route keeps the side it opened on, so Back returns to it.
+ *
+ * @param side the side to open on: Lent, or Borrowed (the Borrowed results and, from S13b, Home's second row).
  */
 @Serializable
-data object Lent
+data class Lent(val side: LoanDirection = LoanDirection.LENT)
 
 /**
  * A loan's page (design/spec/screens/03-getting-paid-back 47, 48, 50 to 52): who, how much, what is back and the
@@ -619,20 +625,28 @@ data class LoanRepaid(val creditExpenseId: Long)
  * push screen, opened from Lent's rows and from the "Rahul paid you back" row of money in that repaid several loans (B
  * 46). Owned by the lend feature.
  *
+ * 1.0.0 part E3 (S13a; spec-E.md E 133 to E 135): both directions; [side] is the side of the section it was opened
+ * from, which its "Add" passes on to [AddLoan] (b10).
+ *
  * @param personId the person ([com.expenses.app.lend.LendPerson.id]).
+ * @param side the side of the section the page was opened from; Lent from anywhere else.
  */
 @Serializable
-data class LentPerson(val personId: Long)
+data class LentPerson(val personId: Long, val side: LoanDirection = LoanDirection.LENT)
 
 /**
  * Add a loan (design/spec/screens/03-getting-paid-back 65, 66, 68): money lent by hand, with no payment behind it. A
  * modal, opened from "Add" on Lent and on a person's page and from "Add a loan" on Lent's empty card; "Add loan"
  * replaces it with the new loan's page. Owned by the lend feature.
  *
+ * 1.0.0 part E3 (S13a; spec-E.md b10, E 142, E 143): a Lent | Borrowed toggle, set from [side]; "Came into your bank?"
+ * replaces it with [BorrowPayment] for the money in picked.
+ *
  * @param personId the person chosen to start with ("Add" on their page), or null for nobody.
+ * @param side the side chosen to start with: Borrowed from the Borrowed side or a person page opened from it.
  */
 @Serializable
-data class AddLoan(val personId: Long? = null)
+data class AddLoan(val personId: Long? = null, val side: LoanDirection = LoanDirection.LENT)
 
 /**
  * Edit loan (design/spec/screens/03-getting-paid-back 71, 74, 76): who, the note and, for a loan added by hand, the

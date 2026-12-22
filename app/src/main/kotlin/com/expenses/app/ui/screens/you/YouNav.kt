@@ -65,7 +65,7 @@ fun NavGraphBuilder.youDestinations(navController: NavController) {
             onSignIn = { once { navController.navigate(SignIn()) { launchSingleTop = true } } },
             onOpenImport = { once { navController.navigate(ImportSplitwise) { launchSingleTop = true } } },
             onOpenCategories = { once { navController.navigate(Categories) { launchSingleTop = true } } },
-            onOpenLent = { once { navController.navigate(Lent) { launchSingleTop = true } } },
+            onOpenLent = { once { navController.navigate(Lent()) { launchSingleTop = true } } },
             onOpenAppUpdate = { once { navController.navigate(AppUpdate()) { launchSingleTop = true } } },
             onOpenFamily = { hasFamily ->
                 once { navController.navigate(if (hasFamily) FamilySettings() else SetUpFamily) { launchSingleTop = true } }
