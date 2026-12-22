@@ -1,6 +1,7 @@
 package com.expenses.app.ui.screens.home
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import com.expenses.app.data.model.Expense
 import com.expenses.app.data.repository.TestZone
 import com.expenses.app.data.settings.SettingsRepository
 import com.expenses.app.data.settings.TrackingMode
@@ -74,7 +75,6 @@ class HomeNoteTest {
     private fun TestScope.viewModel(
         settings: SettingsRepository,
         env: GroupsTestEnv = env(),
-        built: Boolean = false,
         notifications: Flow<PaymentNotificationsNote> = flowOf(PaymentNotificationsNote.Off),
         whatsNew: suspend () -> WhatsNew? = { null },
     ): HomeViewModel {
@@ -83,7 +83,6 @@ class HomeNoteTest {
                 env.expenses, settings, env.clock, env.groups, MutableStateFlow(AuthState.SignedIn(ME_USER, "Arjun")),
                 MutableStateFlow(true), env.family, homeView,
                 whatsNew = whatsNew,
-                paymentNotificationsBuilt = built,
                 paymentNotifications = { notifications },
             )
         }
@@ -101,7 +100,7 @@ class HomeNoteTest {
         val vm = viewModel(settings())
 
         assertEquals(
-            SmsCutNote(NoteDate.FromJanuary, manual = false, tileAdded = false, notifications = null),
+            SmsCutNote(NoteDate.FromJanuary, manual = false, tileAdded = false, notifications = PaymentNotificationsNote.Off),
             vm.note(),
         )
     }
@@ -236,20 +235,20 @@ class HomeNoteTest {
         assertNull(vm.note { it.sheet == null }.sheet)
     }
 
-    @Test fun theNotificationsRowWaitsForPaymentNotificationsInTheBuild() = runTest {
+    /** Part A is in (S8): the second row offers payment notifications, and turns into its tick while apps are read. */
+    @Test fun theNotificationsRowFollowsPaymentNotifications() = runTest {
         val state = MutableStateFlow<PaymentNotificationsNote>(PaymentNotificationsNote.Off)
-        val settings = settings()
+        val vm = viewModel(settings(), notifications = state)
 
-        assertNull(viewModel(settings, notifications = state).note().notifications)
-
-        val built = viewModel(settings, built = true, notifications = state)
-        assertEquals(PaymentNotificationsNote.Off, built.note().notifications)
+        assertEquals(PaymentNotificationsNote.Off, vm.note().notifications)
         state.value = PaymentNotificationsNote.On(apps = 5)
-        assertEquals(PaymentNotificationsNote.On(5), built.note { it.notifications is PaymentNotificationsNote.On }.notifications)
+        assertEquals(PaymentNotificationsNote.On(5), vm.note { it.notifications is PaymentNotificationsNote.On }.notifications)
+        state.value = PaymentNotificationsNote.Off
+        assertEquals(PaymentNotificationsNote.Off, vm.note { it.notifications == PaymentNotificationsNote.Off }.notifications)
     }
 
     @Test fun tryingPaymentNotificationsClosesTheSheet() = runTest {
-        val vm = viewModel(settings(), built = true)
+        val vm = viewModel(settings())
         vm.note()
         vm.onEvent(HomeEvent.OpenNote)
         vm.note { it.sheet != null }
@@ -270,5 +269,37 @@ class HomeNoteTest {
         env.seedFamily()
         val withFamily = vm.shown { it.content is HomeContent.FamilyMonth && it.note != null }
         assertEquals(NoteDate.FromJanuary, withFamily.note?.date)
+    }
+
+    /**
+     * In both modes the note is on the Family side too (D 81), and in manual mode the tip waits for Got it there as on
+     * Me (D 74).
+     */
+    @Test fun inManualModeTheNoteIsOnTheFamilySideAndTheTipWaits() = runTest {
+        val vm = viewModel(settings(mode = TrackingMode.MANUAL))
+        vm.note()
+
+        vm.onEvent(HomeEvent.ViewChanged(HomeView.Family))
+        val family = vm.shown { it.view == HomeView.Family && it.note != null }
+        assertTrue(family.note!!.manual)
+        assertFalse((family.content as HomeContent.Manual).showTrackingTip)
+    }
+
+    /**
+     * The note is about rupee payments: Home in another currency does not show it (plan-1.0.md 2.1, "Another
+     * currency"); back in rupees it is there again, as it never had its Got it.
+     */
+    @Test fun inAnotherCurrencyTheNoteIsNotShown() = runTest {
+        val settings = settings()
+        val vm = viewModel(settings)
+        vm.note()
+
+        settings.setCurrencies(setOf("USD"))
+        settings.setCurrentCurrency("USD")
+        assertNull(vm.shown { it.currency == "USD" }.note)
+
+        settings.setCurrentCurrency(Expense.INR)
+        assertEquals(NoteDate.FromJanuary, vm.shown { it.currency == Expense.INR && it.note != null }.note?.date)
+        assertFalse(settings.settings.first().smsCutNoteDismissed)
     }
 }

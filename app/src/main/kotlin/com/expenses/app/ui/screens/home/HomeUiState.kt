@@ -85,7 +85,7 @@ data class HomeUiState(
 }
 
 /**
- * Home's note about the banks' SMS for small payments (spec b9; design/spec/v1.0.0 D 70 to D 80): from January 2027
+ * Home's note about the banks' SMS for small payments (spec b9; design/spec/v1.0.0 D 70 to D 81): from January 2027
  * many banks stop sending an SMS for payments of ₹500 or less. The banner "Fewer SMS for small payments" / "₹500 or
  * less, from January" opens the note as a sheet ([sheet]) with the words for the date and the tracking mode, a row that
  * offers the Quick add tile, a row that offers payment notifications, and "Got it", which ends it for good.
@@ -95,8 +95,8 @@ data class HomeUiState(
  * @param manual true in manual mode: the sheet does not say the app still reads every SMS (D 79).
  * @param tileAdded true while the Quick add tile is in Quick Settings: the first row is the tick "Quick Settings tile
  * added" with nothing to tap (D 72) instead of "Add an expense in two taps" (D 78).
- * @param notifications the second row, or null to leave it out (payment notifications are not in this build:
- * [com.expenses.app.notify.PaymentNotificationsFeature]).
+ * @param notifications the second row: "Try payment notifications", or its tick while apps are read (D 73). Either
+ * opens part A: the settings while Android gives access, else the intro.
  * @param sheet what is open over Home: the note, the steps to add the tile by hand (B 37, Android 12 and older), or
  * nothing.
  */
@@ -105,7 +105,7 @@ data class SmsCutNote(
     val date: NoteDate,
     val manual: Boolean,
     val tileAdded: Boolean,
-    val notifications: PaymentNotificationsNote?,
+    val notifications: PaymentNotificationsNote,
     val sheet: NoteSheet? = null,
 )
 

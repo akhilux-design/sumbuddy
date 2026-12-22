@@ -3,7 +3,6 @@ package com.expenses.app.ui.screens.home
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.expenses.app.BuildConfig
-import com.expenses.app.notify.PaymentNotificationsFeature
 import com.expenses.app.ui.icons.AppIcon
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -94,36 +93,31 @@ class WhatsNewTest {
     }
 
     /**
-     * 1.0.0's notes (build/keep/v1.0.0/plan-1.0.md 2.6): Quick add, Payment notifications once part A is in this build,
-     * and the help when Android blocks access, with the plus, bell and help icons, in that order.
+     * 1.0.0's six notes (build/keep/v1.0.0/plan-1.0.md 2.6; design/spec/v1.0.0 D 76, G 229), in the plan's order, in its
+     * words and with its icons: what nothing else announces first (money you borrowed, other currencies, fill in from a
+     * photo), then Quick add, Payment notifications and the help.
      */
-    @Test fun theNotesOf100FollowThePlan() {
+    @Test fun theSixNotesOf100FollowThePlan() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         assertEquals(8, WhatsNew100.versionCode)
         assertEquals("1.0.0", WhatsNew100.versionName)
-        val all = WhatsNew100Notes.inOrder(paymentNotifications = true)
         assertEquals(
             listOf(
+                "Money you borrowed" to
+                    "Mark money in as borrowed. A payment that gives it back is not spending: choose Lent or paid back on it.",
+                "Other currencies" to "Spend in another currency? Add it in You > Currency. It stays apart from your rupees.",
+                "Fill in from a photo" to "Take a photo of a bill or price tag on Add expense.",
                 "Quick add" to "Add an expense from Quick Settings or the app icon.",
                 "Payment notifications" to "Try it: payments from bank emails and app notifications.",
                 "Help when Android blocks access" to "Clear steps for SMS and notification access.",
             ),
-            all.map { context.getString(it.title) to context.getString(it.body) },
+            WhatsNew100.notes.map { context.getString(it.title) to context.getString(it.body) },
         )
-        assertEquals(listOf(AppIcon.Plus, AppIcon.Bell, AppIcon.Help), all.map { it.icon })
         assertEquals(
-            listOf(WhatsNew100Notes.QuickAdd, WhatsNew100Notes.RestrictedHelp),
-            WhatsNew100Notes.inOrder(paymentNotifications = false),
+            listOf(AppIcon.Cash, AppIcon.Coins, AppIcon.Camera, AppIcon.Plus, AppIcon.Bell, AppIcon.Help),
+            WhatsNew100.notes.map { it.icon },
         )
-    }
-
-    /** Payment notifications are announced only by a build that has them. */
-    @Test fun the100NotesFollowTheFlag() {
-        assertEquals(WhatsNew100Notes.inOrder(), WhatsNew100.notes)
-        assertEquals(
-            PaymentNotificationsFeature.BUILT,
-            WhatsNew100Notes.PaymentNotifications in WhatsNew100.notes,
-        )
+        assertEquals(WhatsNew100Notes.InOrder, WhatsNew100.notes)
     }
 
     /**

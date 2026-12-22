@@ -32,7 +32,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 
-// Home's note about the banks' SMS for small payments (build/keep/v1.0.0/spec.md b9; design/spec/v1.0.0 D 70 to D 80).
+// Home's note about the banks' SMS for small payments (build/keep/v1.0.0/spec.md b9; design/spec/v1.0.0 D 70 to D 81).
 
 /** The banks' rule is India's: the date the words change on is read in India, whatever the phone's time zone. */
 internal val IndiaZone: ZoneId = ZoneId.of("Asia/Kolkata")
@@ -75,9 +75,9 @@ internal fun SmsCutNoteBanner(note: SmsCutNote, onOpen: () -> Unit) {
 /**
  * The note as a sheet over Home (D 78; D 79 manual mode, D 72 tile added, D 73 both done, D 75 from 1 Jan, D 80 the
  * largest text): Tag "Heads up" (Yellow), "Fewer SMS for small payments" in Heading/L and the words for the date and the
- * mode, 8 apart; then the rows, 16 apart: the Quick add tile ("Add an expense in two taps", or its tick once added) and,
- * when payment notifications are in this build, "Try payment notifications" (or its tick while on); then a Primary
- * Large "Got it", pinned at the bottom while the rest scrolls (D 80).
+ * mode, 8 apart; then the rows, 16 apart: the Quick add tile ("Add an expense in two taps", or its tick once added) and
+ * "Try payment notifications" (or its tick while apps are read), which opens part A's intro or its settings; then a
+ * Primary Large "Got it", pinned at the bottom while the rest scrolls (D 80).
  *
  * "Got it" ends the note; Back (handled by the caller), a tap above the sheet and a swipe down only close the sheet.
  * The tick rows read "Done: ..." to screen readers, so the state is said in words.
@@ -139,7 +139,6 @@ internal fun SmsCutNoteSheet(note: SmsCutNote, onEvent: (HomeEvent) -> Unit, ove
                 )
             }
             when (val notifications = note.notifications) {
-                null -> Unit
                 PaymentNotificationsNote.Off -> InfoRow(
                     title = stringResource(R.string.home_note_notifications_title),
                     subtitle = stringResource(R.string.home_note_notifications_body),

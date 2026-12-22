@@ -26,7 +26,6 @@ import com.expenses.app.lend.LendMath
 import com.expenses.app.lend.PayBackFaces
 import com.expenses.app.lend.LentSummary
 import com.expenses.app.notify.PaymentApps
-import com.expenses.app.notify.PaymentNotificationsFeature
 import com.expenses.app.quickadd.TileAnswer
 import com.expenses.app.ui.components.SelfAvatarColor
 import com.expenses.app.ui.format.payeeWording
@@ -102,8 +101,6 @@ import kotlinx.coroutines.sync.withLock
  * the Me side while
  * something is still to come back (design/spec/screens/02-everyday 248, 250), signed in or not, never on the Family
  * side.
- * @param paymentNotificationsBuilt whether payment notifications are in this build
- * ([PaymentNotificationsFeature.BUILT]): without them the note has no second row.
  * @param paymentNotifications what the note's second row says about payment notifications, read again at each of
  * its checks (Home shown again, [onResumed]: Android's access may have changed meanwhile): off, or on with how many
  * apps are read (part A, [PaymentNotificationsNote.of]).
@@ -131,7 +128,7 @@ import kotlinx.coroutines.sync.withLock
  *
  * After onboarding, fresh installs and updates alike, the note about the banks' SMS for small payments shows as a
  * banner right above the spent card, under the What's new bar, on either side of the toggle (build/keep/v1.0.0/spec.md
- * b9; design/spec/v1.0.0 D 70 to D 80) until its "Got it", which is kept in the settings. Its words follow the date
+ * b9; design/spec/v1.0.0 D 70 to D 81) until its "Got it", which is kept in the settings. Its words follow the date
  * (India, before or from 1 Jan 2027) and the tracking mode; in manual mode the tip that offers automatic tracking waits
  * until "Got it". The banner opens the note as a sheet; its first row offers the Quick add tile and turns into a tick
  * once the tile is in Quick Settings.
@@ -153,7 +150,6 @@ class HomeViewModel(
     whatsNew: suspend () -> WhatsNew? = { null },
     lendLabels: Flow<Map<Long, LendLabel>> = flowOf(emptyMap()),
     lentSummary: Flow<LentSummary> = flowOf(LentSummary.Empty),
-    private val paymentNotificationsBuilt: Boolean = PaymentNotificationsFeature.BUILT,
     paymentNotifications: (checks: Flow<Unit>) -> Flow<PaymentNotificationsNote> = { flowOf(PaymentNotificationsNote.Off) },
     borrowedOpen: (currency: String) -> Flow<BorrowedOpen> = { flowOf(BorrowedOpen()) },
 ) : ViewModel() {
@@ -442,7 +438,7 @@ class HomeViewModel(
         )
         val today = now.atZone(clock.zone).toLocalDate()
         val info = side.family.info
-        val note = noteOf(appSettings, now, side)
+        val note = noteOf(appSettings, now, side, thisMonth.currency)
         if (side.view == HomeView.Family && info != null) {
             return familyMonthState(user, today, thisMonth.month, info, side.family.month, split.offline)
                 .copy(whatsNew = side.local.whatsNew, note = note)
@@ -508,15 +504,17 @@ class HomeViewModel(
     /**
      * The note about the banks' SMS for small payments (spec b9), or null: shown once onboarding is done, until "Got
      * it". Its words follow [now] (India) and the tracking mode; its rows follow the Quick add tile and payment
-     * notifications.
+     * notifications. It is about rupee payments, so Home in another [currency] does not show it (plan-1.0.md 2.1,
+     * "Another currency"); back in rupees it is there again until "Got it".
      */
-    private fun noteOf(appSettings: AppSettings, now: Instant, side: Side): SmsCutNote? {
+    private fun noteOf(appSettings: AppSettings, now: Instant, side: Side, currency: String): SmsCutNote? {
         if (!appSettings.onboardingDone || appSettings.smsCutNoteDismissed || side.local.noteGotIt) return null
+        if (currency != Expense.INR) return null
         return SmsCutNote(
             date = noteDateAt(now),
             manual = appSettings.trackingMode == TrackingMode.MANUAL,
             tileAdded = appSettings.quickTileAdded,
-            notifications = side.notifications.takeIf { paymentNotificationsBuilt },
+            notifications = side.notifications,
             sheet = side.local.noteSheet,
         )
     }

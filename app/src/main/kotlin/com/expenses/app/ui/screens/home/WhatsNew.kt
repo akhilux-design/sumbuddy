@@ -4,7 +4,6 @@ import android.content.Context
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Immutable
 import com.expenses.app.R
-import com.expenses.app.notify.PaymentNotificationsFeature
 import com.expenses.app.ui.icons.AppIcon
 
 /**
@@ -54,11 +53,38 @@ val WhatsNew040: WhatsNew = WhatsNew(
 )
 
 /**
- * 1.0.0's notes, one value each, so every part of 1.0 adds its own line (build/keep/v1.0.0/plan-1.0.md 2.6; the sheet
- * is design/spec/v1.0.0 D 76 at its top and G 229 at its end). Their strings are `whats_new_1_0_0_<note>_title` and
- * `_body` in `strings_whats_new.xml`.
+ * 1.0.0's notes, one value each (build/keep/v1.0.0/plan-1.0.md 2.6; the sheet is design/spec/v1.0.0 D 76 at its top
+ * and G 229 at its end, at the largest text). Their strings are `whats_new_1_0_0_<note>_title` and `_body` in
+ * `strings_whats_new.xml`; the Words step (S19) gives them their last read before the release.
  */
 object WhatsNew100Notes {
+    /**
+     * `cash` "Money you borrowed" / "Mark money in as borrowed. A payment that gives it back is not spending: choose
+     * Lent or paid back on it." (part E).
+     */
+    val Borrowed: WhatsNewNote = WhatsNewNote(
+        AppIcon.Cash,
+        R.string.whats_new_1_0_0_borrowed_title,
+        R.string.whats_new_1_0_0_borrowed_body,
+    )
+
+    /**
+     * `coins` "Other currencies" / "Spend in another currency? Add it in You > Currency. It stays apart from your
+     * rupees." (part G).
+     */
+    val Currency: WhatsNewNote = WhatsNewNote(
+        AppIcon.Coins,
+        R.string.whats_new_1_0_0_currency_title,
+        R.string.whats_new_1_0_0_currency_body,
+    )
+
+    /** `camera` "Fill in from a photo" / "Take a photo of a bill or price tag on Add expense." (part F). */
+    val Photo: WhatsNewNote = WhatsNewNote(
+        AppIcon.Camera,
+        R.string.whats_new_1_0_0_photo_title,
+        R.string.whats_new_1_0_0_photo_body,
+    )
+
     /** `plus` "Quick add" / "Add an expense from Quick Settings or the app icon." (part B). */
     val QuickAdd: WhatsNewNote = WhatsNewNote(
         AppIcon.Plus,
@@ -81,25 +107,19 @@ object WhatsNew100Notes {
     )
 
     /**
-     * The notes in the sheet's order (plan-1.0.md 2.6): money you borrowed, other currencies and fill in from a photo
-     * (parts E, G and F) go first when they are built, then Quick add, Payment notifications and the help. What nothing
-     * else announces leads; the Home note already tells everyone about quick add and payment notifications.
-     *
-     * @param paymentNotifications whether payment notifications are in this build: without them their note is left out.
+     * The six notes in the sheet's order (plan-1.0.md 2.6, PL4): what nothing else announces leads (money you
+     * borrowed, other currencies, fill in from a photo); then Quick add and Payment notifications, which the Home note
+     * already tells everyone about; then the help.
      */
-    fun inOrder(paymentNotifications: Boolean = PaymentNotificationsFeature.BUILT): List<WhatsNewNote> = listOfNotNull(
-        QuickAdd,
-        PaymentNotifications.takeIf { paymentNotifications },
-        RestrictedHelp,
-    )
+    val InOrder: List<WhatsNewNote> = listOf(Borrowed, Currency, Photo, QuickAdd, PaymentNotifications, RestrictedHelp)
 }
 
 /**
- * 1.0.0's notes (versionCode 8): [WhatsNew100Notes.inOrder]. The bar reads "Updated to 1.0.0" (design/spec/v1.0.0
- * D 71) and the sheet "What's new in 1.0.0" (D 76); its notes scroll above a pinned "Got it" when they are taller than
- * the room.
+ * 1.0.0's notes (versionCode 8): [WhatsNew100Notes.InOrder]. The bar reads "Updated to 1.0.0" (design/spec/v1.0.0
+ * D 71) and the sheet "What's new in 1.0.0" (D 76); its heading and notes scroll above a pinned "Got it" when they are
+ * taller than the room (G 229, the largest text).
  */
-val WhatsNew100: WhatsNew = WhatsNew(versionCode = 8, versionName = "1.0.0", notes = WhatsNew100Notes.inOrder())
+val WhatsNew100: WhatsNew = WhatsNew(versionCode = 8, versionName = "1.0.0", notes = WhatsNew100Notes.InOrder)
 
 /**
  * The notes this build ships. For each release write new ones (a value like [WhatsNew100], with its strings in

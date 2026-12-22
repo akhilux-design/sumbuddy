@@ -28,7 +28,13 @@
     <string name="whats_new_0_4_0_who_owes_title">Who still owes you</string>
     <string name="whats_new_0_4_0_who_owes_body">Your Lent list, on Home and under You.</string>
     <!-- The notes of 1.0.0 (build/keep/v1.0.0/plan-1.0.md 2.6; design/spec/v1.0.0 D 76, G 229), one pair per note:
-         whats_new_1_0_0_<note>_title and _body. Parts E, F and G add theirs here. -->
+         whats_new_1_0_0_<note>_title and _body, in the sheet's order. The Words step (S19) reads them last. -->
+    <string name="whats_new_1_0_0_borrowed_title">Money you borrowed</string>
+    <string name="whats_new_1_0_0_borrowed_body">Mark money in as borrowed. A payment that gives it back is not spending: choose Lent or paid back on it.</string>
+    <string name="whats_new_1_0_0_currency_title">Other currencies</string>
+    <string name="whats_new_1_0_0_currency_body">Spend in another currency? Add it in You &gt; Currency. It stays apart from your rupees.</string>
+    <string name="whats_new_1_0_0_photo_title">Fill in from a photo</string>
+    <string name="whats_new_1_0_0_photo_body">Take a photo of a bill or price tag on Add expense.</string>
     <string name="whats_new_1_0_0_quick_add_title">Quick add</string>
     <string name="whats_new_1_0_0_quick_add_body">Add an expense from Quick Settings or the app icon.</string>
     <string name="whats_new_1_0_0_payment_notifications_title">Payment notifications</string>

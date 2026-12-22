@@ -5,10 +5,9 @@ import java.time.LocalDate
 import java.time.YearMonth
 
 /**
- * Home with the note about the banks' SMS for small payments, as design/spec/v1.0.0 D 70 to D 80 draw it, for previews
- * and tests: Monday 16 Nov 2026, Arjun, the main design's Home (₹2,500 to Priya Nair waiting, ₹18,240 spent) and, in
- * manual mode, Dinner at Truffles. The note's second row ("Try payment notifications") is drawn as part A will show it;
- * [withoutPaymentNotifications] is the note as this build shows it until part A is in.
+ * Home with the note about the banks' SMS for small payments, and What's new in 1.0.0, as design/spec/v1.0.0 D 70 to
+ * D 81 and G 229 draw them, for previews and tests: Monday 16 Nov 2026, Arjun, the main design's Home (₹2,500 to Priya
+ * Nair waiting, ₹18,240 spent) and, in manual mode, Dinner at Truffles.
  */
 object SmsCutNoteSamples {
     /** The note in SMS mode before 1 Jan 2027, nothing done yet, its sheet closed. */
@@ -23,9 +22,7 @@ object SmsCutNoteSamples {
     val home: HomeUiState = LendSamples.homeWaiting.copy(note = note)
 
     /** D 71 "Home after the update": "Updated to 1.0.0" with See first, then the banner. */
-    val homeAfterUpdate: HomeUiState = home.copy(
-        whatsNew = WhatsNewBar(WhatsNew(8, "1.0.0", WhatsNew100Notes.inOrder(paymentNotifications = true))),
-    )
+    val homeAfterUpdate: HomeUiState = home.copy(whatsNew = WhatsNewBar(WhatsNew100))
 
     /** D 78 "The note": the sheet over D 70, SMS mode, before 1 Jan. */
     val sheet: HomeUiState = home.copy(note = note.copy(sheet = NoteSheet.Note))
@@ -58,19 +55,32 @@ object SmsCutNoteSamples {
     /** Not drawn: the banner from 1 Jan 2027 on Home itself, "₹500 or less, since January". */
     val homeSinceJanuary: HomeUiState = sheetSinceJanuary.copy(note = note.copy(date = NoteDate.SinceJanuary))
 
-    /** D 76 "What's new in 1.0.0": the sheet from See on D 71, with part A's note as it will ship. */
-    val whatsNewSheet: HomeUiState = homeAfterUpdate.copy(whatsNew = homeAfterUpdate.whatsNew?.copy(sheetOpen = true))
+    /**
+     * D 76 "What's new in 1.0.0": the sheet from See on D 71, at its top, with the six notes of plan-1.0.md 2.6. At
+     * Android's largest font size, scrolled to its end, it is G 229.
+     */
+    val whatsNewSheet: HomeUiState = homeAfterUpdate.copy(whatsNew = WhatsNewBar(WhatsNew100, sheetOpen = true))
 
-    /** Not drawn: D 78 as this build shows it before part A, with no "Try payment notifications" row. */
-    val withoutPaymentNotifications: HomeUiState = home.copy(note = note.copy(notifications = null, sheet = NoteSheet.Note))
+    /**
+     * D 81 "Home: Family side, the note": no family on this phone (F 156); the banner under the greeting, above the
+     * Family spent card, as on Me.
+     */
+    val family: HomeUiState = HomeSamples.familyNoFamily.copy(note = note)
 
-    /** Not drawn: What's new in 1.0.0 as this build ships it before part A: Quick add and the help. */
-    val whatsNewWithoutPaymentNotifications: HomeUiState = home.copy(
-        whatsNew = WhatsNewBar(WhatsNew(8, "1.0.0", WhatsNew100Notes.inOrder(paymentNotifications = false)), sheetOpen = true),
+    /** Not drawn: D 81 in manual mode: the banner above the Family spent card; no tip while the note shows (D 74). */
+    val familyManual: HomeUiState = HomeSamples.familyNoFamily.copy(
+        content = HomeContent.Manual(
+            showTrackingTip = false,
+            latest = (HomeSamples.familyNoFamily.content as HomeContent.Tracking).latest,
+        ),
+        note = note.copy(manual = true),
     )
 
-    /** Not drawn: the note on the Family side (no family on this phone), above the month total as on Me. */
-    val family: HomeUiState = HomeSamples.familyNoFamily.copy(note = note)
+    /**
+     * Not drawn: the family month (06-family/02, plan-1.0.md 2.1 "Family month") with the banner under the greeting,
+     * above the family spent card.
+     */
+    val familyMonth: HomeUiState = HomeSamples.familyMonthRing.copy(note = note)
 
     /** Not drawn (B 37 over Home): Android 12 and older, after the first row, the steps to add the tile by hand. */
     val tileSteps: HomeUiState = home.copy(note = note.copy(sheet = NoteSheet.TileSteps))

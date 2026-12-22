@@ -156,14 +156,6 @@ class SmsCutNoteViewTest {
         assertEquals(listOf<HomeEvent>(HomeEvent.TryPaymentNotifications), events)
     }
 
-    /** Until part A is in this build, the second row is not there. */
-    @Test fun withoutPaymentNotificationsTheSheetHasOneRow() {
-        show(SmsCutNoteSamples.withoutPaymentNotifications)
-
-        compose.onNodeWithText("Add an expense in two taps").assertIsDisplayed()
-        assertEquals(0, compose.onAllNodesWithText("Try payment notifications").fetchSemanticsNodes().size)
-    }
-
     @Test fun backClosesTheSheetAndKeepsTheNote() {
         show(SmsCutNoteSamples.sheet)
 
@@ -233,5 +225,46 @@ class SmsCutNoteViewTest {
 
         compose.onNodeWithText("Try payment notifications").assertIsDisplayed()
         assertTrue("the drag tapped: $events", events.isEmpty())
+    }
+
+    /**
+     * D 70, D 74, D 81 and the family month: wherever the banner shows, Me or Family, SMS or manual mode, it sits
+     * between the greeting and the spent card, and the floating "+ Add expense" (F 150) is there too, with the Family
+     * side's name on the Family side.
+     */
+    @Test fun theBannerIsOnEveryHomeWithTheFloatingAdd() {
+        show(SmsCutNoteSamples.home)
+        val homes = listOf(
+            SmsCutNoteSamples.home to "Add expense",
+            SmsCutNoteSamples.manual to "Add expense",
+            SmsCutNoteSamples.family to "Add expense, counts in Family",
+            SmsCutNoteSamples.familyManual to "Add expense, counts in Family",
+            SmsCutNoteSamples.familyMonth to "Add expense, counts in Family",
+        )
+        for ((home, add) in homes) {
+            state = home
+            compose.waitForIdle()
+            val banner = compose.onNodeWithContentDescription(bannerDescription).assertIsDisplayed().getUnclippedBoundsInRoot()
+            val greeting = compose.onNodeWithText("Hey Arjun").getUnclippedBoundsInRoot()
+            // "Spent in November", or the family month's "Family spent in November".
+            val spent = compose.onNodeWithText("spent in November", substring = true, ignoreCase = true).getUnclippedBoundsInRoot()
+            assertTrue("$add: banner under the greeting", banner.top > greeting.bottom)
+            assertTrue("$add: banner above the spent card", banner.bottom < spent.top)
+            compose.onNodeWithContentDescription(add).assertIsDisplayed()
+        }
+    }
+
+    /**
+     * D 81: the banner opens the note on the Family side too, and the floating Add opens Add expense (with Family
+     * chosen: HomeUiState.addsToFamily).
+     */
+    @Test fun onTheFamilySideTheBannerOpensTheNote() {
+        show(SmsCutNoteSamples.family)
+
+        compose.onNodeWithContentDescription(bannerDescription).performClick()
+        compose.onNodeWithContentDescription("Add expense, counts in Family").performClick()
+
+        assertEquals(listOf(HomeEvent.OpenNote, HomeEvent.AddExpense), events)
+        assertTrue(SmsCutNoteSamples.family.addsToFamily)
     }
 }
