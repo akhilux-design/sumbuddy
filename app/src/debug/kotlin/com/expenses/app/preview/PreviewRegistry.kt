@@ -36,6 +36,7 @@ import com.expenses.app.preview.screens.payNotifScreenPreviews
 import com.expenses.app.preview.screens.payNotifWiringPreviews
 import com.expenses.app.preview.screens.payBackWiringPreviews
 import com.expenses.app.preview.screens.paymentScreenPreviews
+import com.expenses.app.preview.screens.photoScreenPreviews
 import com.expenses.app.preview.screens.profilePictureScreenPreviews
 import com.expenses.app.preview.screens.quickAddScreenPreviews
 import com.expenses.app.preview.screens.restrictedScreenPreviews
@@ -120,6 +121,8 @@ object PreviewRegistry {
             sourceWordsPreviews,
             // 1.0.0 part E2 wired in (S12): paying back on Home, Review, Add to expenses, Expense detail, Activity, Month view.
             payBackWiringPreviews,
+            // 1.0.0 part F prepared (W5 lane 2): the photo sheets and the photo viewer.
+            photoScreenPreviews,
         ).flatten().sortedBy { it.name }
     }
 

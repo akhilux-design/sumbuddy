@@ -707,6 +707,18 @@ data class PaidBack(val debitExpenseId: Long)
 @Serializable
 data object AddCurrency
 
+// ---- 1.0.0 part F prepared (W5 lane 2): the photo kept with an expense (build/keep/v1.0.0/spec-F.md b10, (c)) ----
+
+/**
+ * The photo kept with an expense (F 177): the whole photo with zoom, and "Remove photo", which asks first (F 178). A push
+ * screen. Nothing opens it yet: S15 (W7) opens it from Expense detail's Photo section (F 176). Owned by the payment
+ * screens.
+ *
+ * @param expenseId the expense whose photo is shown.
+ */
+@Serializable
+data class ExpensePhoto(val expenseId: Long)
+
 /** The route of each main tab. */
 val MainTab.route: Any
     get() = when (this) {

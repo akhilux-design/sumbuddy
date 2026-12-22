@@ -137,8 +137,13 @@ fun interface PhotoDecoder {
     fun decode(file: File): ImageBitmap?
 }
 
-/** Decodes with [BitmapFactory], scaled down by powers of two to no less than [PICTURE_PX] on the short side. */
-class BitmapPhotoDecoder : PhotoDecoder {
+/**
+ * Decodes with [BitmapFactory], scaled down by powers of two to no less than [shortSidePx] on the short side.
+ *
+ * @param shortSidePx the smallest short side wanted: [PICTURE_PX] for the avatar (the profile picture); 1.0.0's photo
+ * viewer (part F, F 177) asks for a kept photo's whole size, at most 1,600 on its long side.
+ */
+class BitmapPhotoDecoder(private val shortSidePx: Int = PICTURE_PX) : PhotoDecoder {
     override fun decode(file: File): ImageBitmap? {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeFile(file.path, bounds)
@@ -146,7 +151,7 @@ class BitmapPhotoDecoder : PhotoDecoder {
         val height = bounds.outHeight
         if (width <= 0 || height <= 0 || width > MAX_PICTURE_SIDE || height > MAX_PICTURE_SIDE) return null
         var sample = 1
-        while (minOf(width, height) / (sample * 2) >= PICTURE_PX) sample *= 2
+        while (minOf(width, height) / (sample * 2) >= shortSidePx) sample *= 2
         val bitmap = BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = sample }) ?: return null
         bitmap.prepareToDraw()
         return bitmap.asImageBitmap()

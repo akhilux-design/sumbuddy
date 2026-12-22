@@ -88,6 +88,8 @@ class ScreenTransitionsTest {
         PaidBack::class to Result,
         // 1.0.0 part G1 prepared (W4 lane 2): Add a currency.
         AddCurrency::class to Push,
+        // 1.0.0 part F prepared (W5 lane 2): the photo viewer.
+        ExpensePhoto::class to Push,
     )
 
     @Test fun everyRouteMapsToItsKind() {

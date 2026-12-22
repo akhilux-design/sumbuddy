@@ -31,4 +31,33 @@
     <string name="photo_word_helmet">Helmet</string>
     <string name="photo_word_plant_pot">Plant pot</string>
     <string name="photo_word_auto_ride">Auto ride</string>
+
+    <!-- 1.0.0 part F prepared (W5 lane 2, spec-F.md (d)): the photo sheets over Add expense (F 160, F 161, F 169). -->
+    <string name="photo_sheet_title">Fill in from a photo</string>
+    <string name="photo_sheet_change_title">Change the photo</string>
+    <string name="photo_sheet_take">Take a photo</string>
+    <string name="photo_sheet_take_another">Take another photo</string>
+    <string name="photo_sheet_take_body">Opens your camera app</string>
+    <string name="photo_sheet_choose">Choose from your photos</string>
+    <string name="photo_sheet_choose_another">Choose another photo</string>
+    <!-- %1$s is the app's name (app_name). -->
+    <string name="photo_sheet_choose_body">%1$s sees only the one you pick</string>
+    <string name="photo_sheet_clear">Clear what the photo filled</string>
+    <string name="photo_sheet_clear_body">What you typed stays</string>
+    <string name="photo_sheet_privacy">Read on this phone and never uploaded. Not kept unless you turn on Keep this photo.</string>
+    <string name="photo_sheet_ml_kit">Google’s ML Kit does the reading. It sends Google usage details, like your phone model, never the photo.</string>
+    <string name="photo_sheet_cancel">Cancel</string>
+
+    <!-- 1.0.0 part F prepared (W5 lane 2, spec-F.md (d)): the photo kept with an expense (F 177) and its dialog (F 178). -->
+    <string name="photo_viewer_title">Photo</string>
+    <!-- What screen readers say for the photo: %1$s is what the expense was for ("Apollo Pharmacy"), %2$s its amount. -->
+    <string name="photo_viewer_description">Photo of %1$s, %2$s</string>
+    <!-- The same when the person typed nothing for what it was for: %1$s is the amount. -->
+    <string name="photo_viewer_description_no_payee">Photo of this expense, %1$s</string>
+    <string name="photo_viewer_remove">Remove photo</string>
+    <!-- Not drawn: the kept file is gone or cannot be decoded. -->
+    <string name="photo_viewer_cannot_show">This photo cannot be shown.</string>
+    <string name="photo_remove_title">Remove this photo?</string>
+    <string name="photo_remove_body">It is deleted from this phone. The expense stays as it is.</string>
+    <string name="photo_remove_keep">Keep it</string>
 </resources>

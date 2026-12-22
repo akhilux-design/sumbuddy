@@ -18,6 +18,7 @@ import com.expenses.app.ui.screens.lend.lendDestinations
 import com.expenses.app.ui.screens.lend.payBackDestinations
 import com.expenses.app.ui.screens.onboarding.onboardingGraph
 import com.expenses.app.ui.screens.paynotif.payNotifDestinations
+import com.expenses.app.ui.screens.payment.expensePhotoDestinations
 import com.expenses.app.ui.screens.payment.paymentDestinations
 import com.expenses.app.ui.screens.review.reviewDestinations
 import com.expenses.app.ui.screens.settle.settleDestinations
@@ -106,5 +107,7 @@ private fun AppNavGraph(
         payBackDestinations(navController)
         // 1.0.0 part G1 prepared (W4 lane 2): Add a currency, reachable only through its route until S16 (W8).
         currencyDestinations(navController)
+        // 1.0.0 part F prepared (W5 lane 2): the photo viewer, reachable only through its route until S15 (W7).
+        expensePhotoDestinations(navController)
     }
 }
