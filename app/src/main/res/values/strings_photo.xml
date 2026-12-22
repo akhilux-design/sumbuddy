@@ -98,9 +98,18 @@
     <!-- What screen readers say for the chosen category chip when the photo chose it: "Medical, selected, from your photo". -->
     <string name="photo_spoken_category_selected">Selected, from your photo</string>
     <string name="photo_printed_price">Printed price (MRP). Change it if you paid less.</string>
-    <!-- A bill in another currency: %1$s is the currency's name for many, "US dollars". -->
-    <string name="photo_currency_named">This bill looks like %1$s. Type the amount in rupees.</string>
+    <!-- A bill in a currency that is not added (1.0.0 part G, spec-G.md G 219, edge case 16): %1$s is the currency's name
+         for many, "Japanese yen". -->
+    <string name="photo_currency_named">This bill looks like %1$s. Add %1$s in You to keep it apart.</string>
     <string name="photo_currency_unknown">This bill is not in rupees. Type the amount in rupees.</string>
+    <!-- 1.0.0 part G (S18, G 219): a bill in an added currency other than the payment's; "Use US dollars" follows.
+         %1$s is the currency's name for many, "US dollars", or "rupees". -->
+    <string name="photo_currency_looks_like">This bill looks like %1$s.</string>
+    <!-- The Ghost button under it: it chooses that currency's chip and fills the amount. -->
+    <string name="photo_currency_use">Use %1$s</string>
+    <!-- A bill in a currency the app cannot name while the payment is in another currency than rupees: %1$s is the
+         payment's currency's name for many, "US dollars". -->
+    <string name="photo_currency_unknown_in">This bill is not in %1$s.</string>
     <string name="photo_date_from_photo">From your photo · tap to change</string>
     <!-- %1$s is the month the bill's date counts in, "October". -->
     <string name="photo_date_other_month">From your photo · counts in %1$s</string>

@@ -13,15 +13,20 @@ import com.expenses.app.data.model.ReviewItem
 import com.expenses.app.data.repository.ExpenseRepository
 import com.expenses.app.data.repository.ReviewRepository
 import com.expenses.app.data.repository.TransactionRunner
+import com.expenses.app.ui.screens.currency.KeepApartAsk
 import com.expenses.app.ui.state.keepForm
 import com.expenses.parser.Direction
 import java.time.Clock
 import java.time.LocalDate
 import java.time.YearMonth
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -55,7 +60,9 @@ sealed interface NeedsReviewUiState {
  * @param sender who sent it, for example "VM-HDFCBK".
  * @param body the message text.
  * @param date the day it arrived.
- * @param amountMinor a rupee amount found in the text, in paise, or null when there is none.
+ * @param amountMinor the amount found in the text, in minor units of [currency], or null when there is none.
+ * @param currency 1.0.0 part G (S18, spec-G.md b8): the currency the text names first: rupees, another currency's code,
+ * or [UNKNOWN_MESSAGE_CURRENCY] for a sign the app cannot name ("¥").
  */
 @Immutable
 data class ReviewEntry(
@@ -64,6 +71,7 @@ data class ReviewEntry(
     val body: String,
     val date: LocalDate,
     val amountMinor: Long?,
+    val currency: String = Expense.INR,
 )
 
 /**
@@ -76,6 +84,12 @@ data class ReviewEntry(
  * @param saving true while the expense is stored; the buttons ignore more taps.
  * @param refusedSubmits how many times Save was refused for the amount on this screen; each one shakes the amount
  * and plays the reject haptic. It only grows, so switching messages never looks like a new refusal.
+ * @param messageCurrency 1.0.0 part G (S18, spec-G.md b8, G 228): the message's currency when it is not rupees (a
+ * code, or [UNKNOWN_MESSAGE_CURRENCY]): a line names it; null for rupees.
+ * @param currency the currency the amount is written in (its mark) and Save stores the payment in: the message's,
+ * rupees for a sign the app cannot name. Save waits while it is not added ([canSave]).
+ * @param canSave false while the message's currency is not added: "Add US dollars" takes Save's place.
+ * @param addingCurrency "Keep US dollars apart?" while it is asked (b4), or null.
  */
 @Immutable
 data class ReviewForm(
@@ -85,6 +99,10 @@ data class ReviewForm(
     val amountError: Boolean,
     val saving: Boolean,
     val refusedSubmits: Int = 0,
+    val messageCurrency: String? = null,
+    val currency: String = Expense.INR,
+    val canSave: Boolean = true,
+    val addingCurrency: KeepApartAsk? = null,
 )
 
 /** What saving a checked message did. */
@@ -105,9 +123,15 @@ enum class ReviewOutcome {
  * @param amountMinor the amount, in paise.
  * @param month the month it falls in.
  * @param outcome whether it was added as spending, listed as money in, or already stored.
+ * @param currency 1.0.0 part G (S18): the currency it was stored in.
  */
 @Immutable
-data class ReviewAdded(val amountMinor: Long, val month: YearMonth, val outcome: ReviewOutcome = ReviewOutcome.Spend)
+data class ReviewAdded(
+    val amountMinor: Long,
+    val month: YearMonth,
+    val outcome: ReviewOutcome = ReviewOutcome.Spend,
+    val currency: String = Expense.INR,
+)
 
 /** Everything the person can do on Needs review. */
 sealed interface NeedsReviewEvent {
@@ -128,6 +152,15 @@ sealed interface NeedsReviewEvent {
 
     /** The back button. */
     data object Back : NeedsReviewEvent
+
+    /** 1.0.0 part G (S18, G 228): "Add US dollars" in Save's place: ask "Keep US dollars apart?" first (b4). */
+    data object AddCurrency : NeedsReviewEvent
+
+    /** 1.0.0 part G (S18): "Add US dollars" in the question: it is added (and opened); the amount reads "$" now. */
+    data object ConfirmAddCurrency : NeedsReviewEvent
+
+    /** 1.0.0 part G (S18): "Cancel" in the question, or it was dismissed. */
+    data object DismissAddCurrency : NeedsReviewEvent
 }
 
 /**
@@ -140,6 +173,13 @@ sealed interface NeedsReviewEvent {
  * @param transactions keeps storing the expense and resolving the message together.
  * @param clock for today's date and the time zone.
  * @param savedState where the open form is kept while Android stops the app in the background.
+ * @param currencies 1.0.0 part G (S18): the added currencies, rupees among them.
+ * @param addCurrency adds a currency and opens it (`CurrencyRepository.add`).
+ * @param fromPhoneIn how many payments in a currency were read from the phone, for "Keep US dollars apart?" (G 192).
+ *
+ * A message in another currency (1.0.0 part G, S18; spec-G.md b8, G 228, edge case 20) says so under its text. In a
+ * currency the person added, the amount takes its mark and Save stores the payment in it; in one not added, "Add US
+ * dollars" takes Save's place; a sign the app cannot name ("¥") is saved in rupees as before.
  */
 class NeedsReviewViewModel(
     private val reviews: ReviewRepository,
@@ -147,6 +187,9 @@ class NeedsReviewViewModel(
     private val transactions: TransactionRunner,
     private val clock: Clock,
     savedState: SavedStateHandle,
+    currencies: Flow<Set<String>> = flowOf(setOf(Expense.INR)),
+    private val addCurrency: suspend (String) -> Boolean = { false },
+    private val fromPhoneIn: suspend (String) -> Int = { 0 },
 ) : ViewModel() {
     /** What the screen adds to the stored messages. */
     private data class Local(
@@ -157,6 +200,7 @@ class NeedsReviewViewModel(
         val saving: Boolean = false,
         val added: ReviewAdded? = null,
         val refusedSubmits: Int = 0,
+        val addingCurrency: KeepApartAsk? = null,
     )
 
     private val local = MutableStateFlow(
@@ -178,8 +222,11 @@ class NeedsReviewViewModel(
     /** The messages as last read, to find the open one when saving. */
     private var lastItems: List<ReviewItem> = emptyList()
 
+    /** 1.0.0 part G (S18): the added currencies, rupees among them. */
+    private val added: Flow<Set<String>> = currencies.map { it + Expense.INR }.distinctUntilChanged()
+
     /** The screen's state. */
-    val state: StateFlow<NeedsReviewUiState> = combine(reviews.observeOpen(), local) { items, local ->
+    val state: StateFlow<NeedsReviewUiState> = combine(reviews.observeOpen(), local, added) { items, local, added ->
         lastItems = items
         val entries = items.map { it.toEntry() }
         val open = entries.firstOrNull { it.id == local.openId } ?: entries.firstOrNull()
@@ -187,13 +234,23 @@ class NeedsReviewViewModel(
             items = entries,
             form = open?.let { entry ->
                 val same = entry.id == local.openId
+                // The amount is read in the message's currency, rupees for a sign the app cannot name (b8); Save
+                // waits until that currency is added, so what was typed is read the same before and after.
+                val other = entry.currency.takeIf { it != Expense.INR }
+                val canSave = other == null || other == UNKNOWN_MESSAGE_CURRENCY || other in added
+                val currency = other?.takeIf { it != UNKNOWN_MESSAGE_CURRENCY } ?: Expense.INR
+                val found = entry.amountMinor?.takeIf { entry.currency == currency }
                 ReviewForm(
                     itemId = entry.id,
-                    amountText = local.amountText.takeIf { same } ?: entry.amountMinor?.let(::amountFieldText).orEmpty(),
+                    amountText = local.amountText.takeIf { same } ?: found?.let { amountFieldText(it, currency) }.orEmpty(),
                     payee = if (same) local.payee else "",
                     amountError = same && local.amountError,
                     saving = same && local.saving,
                     refusedSubmits = local.refusedSubmits,
+                    messageCurrency = other,
+                    currency = currency,
+                    canSave = canSave,
+                    addingCurrency = local.addingCurrency?.takeIf { it.code == other },
                 )
             },
             today = LocalDate.now(clock),
@@ -210,7 +267,27 @@ class NeedsReviewViewModel(
             NeedsReviewEvent.Save -> save()
             NeedsReviewEvent.NotASpend -> notASpend()
             NeedsReviewEvent.Back -> Unit
+            NeedsReviewEvent.AddCurrency -> askAddCurrency()
+            NeedsReviewEvent.ConfirmAddCurrency -> confirmAddCurrency()
+            NeedsReviewEvent.DismissAddCurrency -> local.update { it.copy(addingCurrency = null) }
         }
+    }
+
+    /** "Add US dollars" (G 228): "Keep US dollars apart?" first, with the payments read from the phone that move. */
+    private fun askAddCurrency() {
+        val form = (state.value as? NeedsReviewUiState.Shown)?.form ?: return
+        val code = form.messageCurrency?.takeIf { !form.canSave } ?: return
+        viewModelScope.launch {
+            val moving = fromPhoneIn(code)
+            local.update { it.copy(addingCurrency = KeepApartAsk(code, moving)) }
+        }
+    }
+
+    /** "Add US dollars" in the question: the currency is added (b4); back on this screen the amount reads "$". */
+    private fun confirmAddCurrency() {
+        val ask = local.value.addingCurrency ?: return
+        local.update { it.copy(addingCurrency = null) }
+        viewModelScope.launch { addCurrency(ask.code) }
     }
 
     /** Changes the open form, first pinning which message it belongs to (the first one when none was tapped). */
@@ -228,9 +305,10 @@ class NeedsReviewViewModel(
 
     private fun save() {
         val form = (state.value as? NeedsReviewUiState.Shown)?.form ?: return
-        if (form.saving) return
+        if (form.saving || !form.canSave) return
         val item = lastItems.firstOrNull { it.id == form.itemId } ?: return
-        val amount = parseAmountMinor(form.amountText)
+        val currency = form.currency
+        val amount = parseAmountMinor(form.amountText, currency)
         if (amount == null) {
             editOpen { it.copy(amountError = true, refusedSubmits = it.refusedSubmits + 1) }
             return
@@ -241,10 +319,10 @@ class NeedsReviewViewModel(
             val direction = if (isMoneyInMessage(item.body)) Direction.CREDIT else Direction.DEBIT
             // The same rule as for SMS read automatically: a payment already stored from another message within 15
             // minutes, with the same amount and direction, is that payment, so it is not counted twice.
-            val copies = expenses.findPossibleCopies(direction, amount, Expense.INR, item.receivedAt, referenceId = null)
+            val copies = expenses.findPossibleCopies(direction, amount, currency, item.receivedAt, referenceId = null)
             if (copies.any { it.source == ExpenseSource.SMS }) {
                 reviews.resolve(item.id)
-                local.update { Local(added = ReviewAdded(amount, month, ReviewOutcome.AlreadyCounted)) }
+                local.update { Local(added = ReviewAdded(amount, month, ReviewOutcome.AlreadyCounted, currency)) }
                 return@launch
             }
             val payee = form.payee.trim().ifEmpty { null }
@@ -264,6 +342,8 @@ class NeedsReviewViewModel(
                 smsSender = item.sender,
                 smsReceivedAt = item.receivedAt,
                 originalMessage = item.body,
+                // 1.0.0 part G (S18, b8): in the message's currency when it is added.
+                currency = currency,
             )
             try {
                 transactions.run {
@@ -275,7 +355,7 @@ class NeedsReviewViewModel(
                 reviews.resolve(item.id)
             }
             val outcome = if (direction == Direction.CREDIT) ReviewOutcome.MoneyIn else ReviewOutcome.Spend
-            local.update { Local(added = ReviewAdded(amount, month, outcome)) }
+            local.update { Local(added = ReviewAdded(amount, month, outcome, currency)) }
         }
     }
 
@@ -290,13 +370,17 @@ class NeedsReviewViewModel(
 
     private fun Local.cleared(): Local = copy(amountText = null, payee = "", amountError = false, added = null)
 
-    private fun ReviewItem.toEntry(): ReviewEntry = ReviewEntry(
-        id = id,
-        sender = sender,
-        body = body,
-        date = receivedAt.atZone(clock.zone).toLocalDate(),
-        amountMinor = amountInMessage(body),
-    )
+    private fun ReviewItem.toEntry(): ReviewEntry {
+        val money = messageMoney(body)
+        return ReviewEntry(
+            id = id,
+            sender = sender,
+            body = body,
+            date = receivedAt.atZone(clock.zone).toLocalDate(),
+            amountMinor = money.amountMinor,
+            currency = money.currency,
+        )
+    }
 
     private companion object {
         const val STOP_TIMEOUT_MILLIS = 5_000L

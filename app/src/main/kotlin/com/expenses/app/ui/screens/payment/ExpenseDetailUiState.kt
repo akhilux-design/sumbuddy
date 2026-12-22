@@ -11,6 +11,7 @@ import com.expenses.app.data.model.ExpenseStatus
 import com.expenses.app.data.model.PaidWith
 import com.expenses.app.lend.LoanStatus
 import com.expenses.app.notify.PaymentApp
+import com.expenses.app.ui.screens.currency.KeepApartAsk
 import com.expenses.parser.Direction
 import com.expenses.splits.SplitMethod
 import java.io.File
@@ -63,6 +64,13 @@ sealed interface ExpenseDetailUiState {
      * @param photo 1.0.0 part F4 (S15, spec-F.md b10, F 176): the photo kept with this expense, while its file is on the
      * phone; null for none (a file gone hides the Photo section; the daily sweep forgets its name). Shown on every page
      * of the row, and named by the Delete question.
+     * @param notAddedCurrency 1.0.0 part G (S18, spec-G.md b10, G 221): the currency of a payment in a currency the
+     * person has not added, or null: a block says it is not counted, with "Add US dollars" (b4's question first).
+     * @param moveTo 1.0.0 part G (S18, spec-G.md b9, G 224, G 227, H 245): the currencies a rupee payment can be marked as
+     * moved to (the added ones but rupees, in the Currency sheet's order), while it can be moved; empty hides the offer.
+     * One reads "Moved to US dollars"; more read "Moved to another currency" and open "Moved to which currency?".
+     * @param choosingMoveTo true while "Moved to which currency?" is open (G 227).
+     * @param addingCurrency "Keep US dollars apart?" while it is asked for [notAddedCurrency] (b4, G 191, G 192), or null.
      */
     @Immutable
     data class Shown(
@@ -87,6 +95,10 @@ sealed interface ExpenseDetailUiState {
         val gaveBack: GaveBackInfo? = null,
         val confirmingNotGaveBack: Boolean = false,
         val photo: File? = null,
+        val notAddedCurrency: String? = null,
+        val moveTo: List<String> = emptyList(),
+        val choosingMoveTo: Boolean = false,
+        val addingCurrency: KeepApartAsk? = null,
     ) : ExpenseDetailUiState {
         /**
          * True when "Split this expense" shows: a counted rupee debit that is not part of a split and not a card bill
@@ -318,6 +330,8 @@ data class ExpenseSplit(
  * @param app 1.0.0 part A: the listed app whose notification it was read from (design/spec/v1.0.0 A 14, A 15), or null:
  * the Tag reads "From a notification", the line under the amount names the app when no account is known, and WHERE IT
  * CAME FROM takes the original message's place.
+ * @param movedTo 1.0.0 part G (S18, spec-G.md b9): the currency a MOVED payment was moved to, kept by name even when
+ * that currency is removed (edge case 25); null otherwise.
  * @param readAt when that notification was read (its post time), in the phone's time zone: "Read at 9:12"; null when
  * [app] is null.
  */
@@ -342,6 +356,7 @@ data class ExpenseDetails(
     val custom: CustomCategory? = null,
     val app: PaymentApp? = null,
     val readAt: LocalDateTime? = null,
+    val movedTo: String? = null,
 ) {
     /**
      * True for a payment of a card bill that is added or waits (category Card bill, money out): it is listed but not
@@ -524,4 +539,28 @@ sealed interface ExpenseDetailEvent {
 
     /** 1.0.0 part F4 (F 176): the photo card: open the photo (F 177). Handled by the caller. */
     data object OpenPhoto : ExpenseDetailEvent
+
+    /**
+     * 1.0.0 part G (S18, G 224): the "Moved to US dollars" row: marks the payment moved to the one other currency, or
+     * opens "Moved to which currency?" when there are more (G 227).
+     */
+    data object MoveTo : ExpenseDetailEvent
+
+    /** 1.0.0 part G (S18, G 227): a currency of "Moved to which currency?": the payment is moved to [code]. */
+    data class MovedToChosen(val code: String) : ExpenseDetailEvent
+
+    /** 1.0.0 part G (S18): "Moved to which currency?" closed without a choice. */
+    data object DismissMoveTo : ExpenseDetailEvent
+
+    /** 1.0.0 part G (S18, G 225): "Not moved": the payment is as it was before it was moved. */
+    data object NotMoved : ExpenseDetailEvent
+
+    /** 1.0.0 part G (S18, G 221): "Add US dollars": ask "Keep US dollars apart?" first (b4). */
+    data object AddCurrency : ExpenseDetailEvent
+
+    /** 1.0.0 part G (S18): "Add US dollars" in the question: the currency is added and opened (b4 step 3). */
+    data object ConfirmAddCurrency : ExpenseDetailEvent
+
+    /** 1.0.0 part G (S18): "Cancel" in the question, or it was dismissed. */
+    data object DismissAddCurrency : ExpenseDetailEvent
 }

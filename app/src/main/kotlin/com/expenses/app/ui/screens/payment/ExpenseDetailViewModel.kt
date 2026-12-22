@@ -28,6 +28,8 @@ import com.expenses.app.lend.LoanDirection
 import com.expenses.app.lend.PayBackFace
 import com.expenses.app.lend.PayBackFaces
 import com.expenses.app.notify.PaymentApps
+import com.expenses.app.ui.screens.currency.CurrencyCatalog
+import com.expenses.app.ui.screens.currency.KeepApartAsk
 import com.expenses.app.ui.state.keepForm
 import com.expenses.app.ui.time.UNDO_BAR_MILLIS
 import com.expenses.parser.Direction
@@ -115,6 +117,17 @@ import kotlinx.coroutines.sync.withLock
  * again only when the name changes.
  *
  * @param keptPhoto the kept photo of a file name, or null when its file is gone (`PhotoFiles.kept`, off the main thread).
+ *
+ * Other currencies (1.0.0 part G, S18; spec-G.md b9, b10; G 220 to G 225, G 227, H 245): the added currencies come from
+ * [currencies]. A payment in a currency not added says it is not counted and offers "Add US dollars", which asks "Keep US
+ * dollars apart?" first and then adds and opens it ([addCurrency]); until then it cannot be lent. A rupee payment that
+ * can be moved ([ExpenseRepository.canMove]) offers "Moved to US dollars" while another currency is added (with more,
+ * "Moved to another currency" opens "Moved to which currency?"); a moved one says so and offers "Not moved".
+ *
+ * @param currencies the added currencies, rupees among them; by default what lending reads, or rupees alone.
+ * @param addCurrency adds a currency and opens it (`CurrencyRepository.add`); false when it could not.
+ * @param fromPhoneIn how many payments in a currency were read from the phone (`CurrencyRepository.observeUse`), for
+ * "Keep US dollars apart?" (G 192).
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class ExpenseDetailViewModel(
@@ -129,6 +142,9 @@ class ExpenseDetailViewModel(
     private val sleep: suspend (Long) -> Unit = { delay(it) },
     private val loans: LendRepository? = null,
     private val keptPhoto: suspend (String) -> File? = { null },
+    currencies: Flow<Set<String>>? = null,
+    private val addCurrency: suspend (String) -> Boolean = { false },
+    private val fromPhoneIn: suspend (String) -> Int = { 0 },
 ) : ViewModel() {
     /** What the screen adds to the stored expense. */
     private data class Local(
@@ -141,6 +157,8 @@ class ExpenseDetailViewModel(
         val confirmingNotRepayment: Boolean = false,
         val confirmingNotBorrowed: Boolean = false,
         val confirmingNotGaveBack: Boolean = false,
+        val choosingMoveTo: Boolean = false,
+        val addingCurrency: KeepApartAsk? = null,
     )
 
     /**
@@ -267,8 +285,13 @@ class ExpenseDetailViewModel(
         .distinctUntilChanged()
         .mapLatest { name -> name?.let { keptPhoto(it) } }
 
-    /** The person's own categories and the kept photo, read together. */
-    private val customAndPhoto = combine(customCategories, photo, ::Pair)
+    /** 1.0.0 part G (S18): the added currencies, rupees among them. */
+    private val added: Flow<Set<String>> = (currencies ?: loans?.observeAddedCurrencies() ?: flowOf(setOf(Expense.INR)))
+        .map { it + Expense.INR }
+        .distinctUntilChanged()
+
+    /** The person's own categories, the kept photo and the added currencies, read together. */
+    private val customAndPhoto = combine(customCategories, photo, added, ::Triple)
 
     /** The screen's state. */
     val state: StateFlow<ExpenseDetailUiState> = combine(
@@ -277,7 +300,7 @@ class ExpenseDetailViewModel(
         local,
         extras,
         customAndPhoto,
-    ) { row, linked, local, (bill, lending), (custom, photo) ->
+    ) { row, linked, local, (bill, lending), (custom, photo, added) ->
         val loan = lending.loan
         val expense = row?.expense
         // 1.0.0 (spec-E.md b11): a loan of money in is a borrowed one; only a lent loan is shown as lent.
@@ -286,8 +309,17 @@ class ExpenseDetailViewModel(
         val gaveBack = lending.gaveBack?.takeIf {
             expense != null && expense.status == ExpenseStatus.GAVE_BACK && expense.direction == Direction.DEBIT
         }
-        val lendable = loans != null && expense != null && LendMath.canLend(expense) &&
+        // 1.0.0 part G (S18; questions.md CL-2, CL-7): in rupees or a currency the person added (spec-G.md R7).
+        val lendable = loans != null && expense != null && LendMath.canLend(expense, added) &&
             (expense.status == ExpenseStatus.ADDED || expense.status == ExpenseStatus.IGNORED)
+        // 1.0.0 part G (S18, b9): the other currencies a rupee payment of the person's own can be moved to.
+        val moveTo = if (expense != null && ExpenseRepository.canMove(expense)) {
+            CurrencyCatalog.sheetOrder(added).filter { it != Expense.INR }
+        } else {
+            emptyList()
+        }
+        // 1.0.0 part G (S18, b10, G 221): a payment in a currency not added.
+        val notAdded = expense?.currency?.takeIf { it != Expense.INR && it !in added && expense.direction == Direction.DEBIT }
         when {
             local.removed -> ExpenseDetailUiState.Removed
             expense == null -> ExpenseDetailUiState.Gone
@@ -313,6 +345,7 @@ class ExpenseDetailViewModel(
                     app = PaymentApps.of(expense.notificationApp),
                     readAt = expense.smsReceivedAt?.takeIf { expense.notificationApp != null }
                         ?.atZone(clock.zone)?.toLocalDateTime(),
+                    movedTo = expense.movedTo?.takeIf { expense.status == ExpenseStatus.MOVED },
                 ),
                 edit = local.edit,
                 confirmingDelete = local.confirmingDelete,
@@ -337,6 +370,10 @@ class ExpenseDetailViewModel(
                 confirmingNotGaveBack = local.confirmingNotGaveBack && gaveBack != null,
                 // Only while the row still names it: a photo removed or swept is not shown a moment longer.
                 photo = photo?.takeIf { expense.photoFile != null },
+                notAddedCurrency = notAdded,
+                moveTo = moveTo,
+                choosingMoveTo = local.choosingMoveTo && moveTo.size > 1,
+                addingCurrency = local.addingCurrency?.takeIf { it.code == notAdded },
             )
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), ExpenseDetailUiState.Loading)
@@ -484,6 +521,13 @@ class ExpenseDetailViewModel(
             ExpenseDetailEvent.NotGaveBack -> local.update { it.copy(confirmingNotGaveBack = true) }
             ExpenseDetailEvent.DismissNotGaveBack -> local.update { it.copy(confirmingNotGaveBack = false) }
             ExpenseDetailEvent.ConfirmNotGaveBack -> notGaveBack()
+            ExpenseDetailEvent.MoveTo -> moveTo()
+            is ExpenseDetailEvent.MovedToChosen -> markMoved(event.code)
+            ExpenseDetailEvent.DismissMoveTo -> local.update { it.copy(choosingMoveTo = false) }
+            ExpenseDetailEvent.NotMoved -> viewModelScope.launch { expenses.unmarkMoved(expenseId) }
+            ExpenseDetailEvent.AddCurrency -> askAddCurrency()
+            ExpenseDetailEvent.ConfirmAddCurrency -> confirmAddCurrency()
+            ExpenseDetailEvent.DismissAddCurrency -> local.update { it.copy(addingCurrency = null) }
             ExpenseDetailEvent.ChangeCategory, ExpenseDetailEvent.Split, ExpenseDetailEvent.OpenSplitRule,
             ExpenseDetailEvent.Review, ExpenseDetailEvent.Back, is ExpenseDetailEvent.OpenCardBill,
             ExpenseDetailEvent.Lend, is ExpenseDetailEvent.OpenLoan, ExpenseDetailEvent.MarkRepaid,
@@ -690,6 +734,42 @@ class ExpenseDetailViewModel(
             if (expenses.get(expenseId) != null) expenses.ignore(expenseId)
             local.update { it.copy(removed = true) }
         }
+    }
+
+    /**
+     * The "Moved to US dollars" row (G 224): with one other currency the payment is moved to it at once; with more,
+     * "Moved to which currency?" opens (G 227).
+     */
+    private fun moveTo() {
+        val moveTo = (state.value as? ExpenseDetailUiState.Shown)?.moveTo.orEmpty()
+        when {
+            moveTo.size == 1 -> markMoved(moveTo.single())
+            moveTo.size > 1 -> local.update { it.copy(choosingMoveTo = true) }
+        }
+    }
+
+    /** Marks the payment moved to [code] (G 225), only to a currency it is offered; the sheet closes. */
+    private fun markMoved(code: String) {
+        val offered = (state.value as? ExpenseDetailUiState.Shown)?.moveTo.orEmpty()
+        local.update { it.copy(choosingMoveTo = false) }
+        if (code !in offered) return
+        viewModelScope.launch { expenses.markMoved(expenseId, code) }
+    }
+
+    /** "Add US dollars" (G 221): "Keep US dollars apart?" first, with the payments read from the phone that move (G 192). */
+    private fun askAddCurrency() {
+        val code = (state.value as? ExpenseDetailUiState.Shown)?.notAddedCurrency ?: return
+        viewModelScope.launch {
+            val moving = fromPhoneIn(code)
+            local.update { it.copy(addingCurrency = KeepApartAsk(code, moving)) }
+        }
+    }
+
+    /** "Add US dollars" in the question: the currency is added and opened (b4 step 3); the page shows it counted there. */
+    private fun confirmAddCurrency() {
+        val ask = local.value.addingCurrency ?: return
+        local.update { it.copy(addingCurrency = null) }
+        viewModelScope.launch { addCurrency(ask.code) }
     }
 
     /** "Not lent" in the question (A 15): the loan and its repayments go; the payment is as it was before. */

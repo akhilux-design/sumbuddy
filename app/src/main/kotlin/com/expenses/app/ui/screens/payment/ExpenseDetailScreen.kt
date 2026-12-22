@@ -2,6 +2,8 @@ package com.expenses.app.ui.screens.payment
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.EnterExitState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardOptions
@@ -26,6 +28,7 @@ import com.expenses.app.ui.components.AppButton
 import com.expenses.app.ui.components.AppInput
 import com.expenses.app.ui.components.AppInputState
 import com.expenses.app.ui.components.Banner
+import com.expenses.app.ui.components.BottomSheet
 import com.expenses.app.ui.components.ButtonSize
 import com.expenses.app.ui.components.ButtonStyle
 import com.expenses.app.ui.components.ChoiceDialog
@@ -37,6 +40,7 @@ import com.expenses.app.ui.components.SurfaceCardStyle
 import com.expenses.app.ui.components.TagTone
 import com.expenses.app.ui.components.core.AppText
 import com.expenses.app.ui.format.categoryIcon
+import com.expenses.app.ui.format.CurrencyInfo
 import com.expenses.app.ui.format.categoryName
 import com.expenses.app.ui.format.formatMoney
 import com.expenses.app.ui.format.LocalOpenCurrency
@@ -51,6 +55,9 @@ import com.expenses.app.ui.motion.RevealValue
 import com.expenses.app.ui.motion.keptWhileLeaving
 import com.expenses.app.ui.motion.shakeOn
 import com.expenses.app.ui.screens.cardbill.dayMonth
+import com.expenses.app.ui.screens.currency.CurrencyChoiceRow
+import com.expenses.app.ui.screens.currency.KeepApartDialog
+import com.expenses.app.ui.theme.Space
 import java.time.LocalDate
 import com.expenses.app.ui.theme.AppTheme
 import com.expenses.parser.Direction
@@ -149,6 +156,19 @@ fun ExpenseDetailScreen(
         // 1.0.0 part E2 (E 122): "Not a repayment?" for a payment paying back money borrowed.
         AnimatedOverlay((state as? ExpenseDetailUiState.Shown)?.takeIf { it.confirmingNotGaveBack }) { shown ->
             shown.gaveBack?.let { NotGaveBackQuestion(it, shown.details, onEvent, overlay = this) }
+        }
+        // 1.0.0 part G (S18, G 227): "Moved to which currency?".
+        AnimatedOverlay((state as? ExpenseDetailUiState.Shown)?.takeIf { it.choosingMoveTo }?.moveTo) { codes ->
+            MovedToSheet(codes, onEvent, overlay = this)
+        }
+        // 1.0.0 part G (S18, G 221): "Keep US dollars apart?" before "Add US dollars".
+        AnimatedOverlay((state as? ExpenseDetailUiState.Shown)?.addingCurrency) { ask ->
+            KeepApartDialog(
+                ask,
+                onConfirm = { onEvent(ExpenseDetailEvent.ConfirmAddCurrency) },
+                onDismiss = { onEvent(ExpenseDetailEvent.DismissAddCurrency) },
+                overlay = this,
+            )
         }
         AnimatedOverlay((state as? ExpenseDetailUiState.Shown)?.takeIf { it.confirmingNotBorrowed }) { shown ->
             shown.borrowed?.let { borrowed ->
@@ -340,6 +360,26 @@ private fun DetailView(
     ) {
         RevealValue(state.moved) { moved -> MovedBanner(moved, onUndo = { onEvent(ExpenseDetailEvent.UndoMove) }) }
         DetailHeader(details, state.split)
+        // 1.0.0 part G (S18): why it is not counted, above the rows: moved (G 225), or in a currency not added (G 221).
+        val movedTo = details.movedTo
+        val notAdded = state.notAddedCurrency
+        when {
+            movedTo != null -> CurrencyBlock(
+                line = stringResource(R.string.payment_moved_line, currencyWords(movedTo), monthName(details.month)),
+                text = null,
+                action = stringResource(R.string.payment_moved_undo),
+                onAction = { onEvent(ExpenseDetailEvent.NotMoved) },
+            )
+            notAdded != null -> {
+                val name = CurrencyInfo.of(notAdded).namePlural
+                CurrencyBlock(
+                    line = stringResource(R.string.payment_detail_foreign_not_added, name, monthName(details.month)),
+                    text = stringResource(R.string.payment_detail_foreign_add_body, name),
+                    action = stringResource(R.string.payment_currency_add, name),
+                    onAction = { onEvent(ExpenseDetailEvent.AddCurrency) },
+                )
+            }
+        }
         val category = categoryName(details.category, details.custom)
         val icon = categoryIcon(details.category, details.custom)
         SurfaceCard {
@@ -365,6 +405,9 @@ private fun DetailView(
                     subtitle = stringResource(R.string.payment_detail_card_bill_why),
                     icon = AppIcon.Calculator,
                 )
+                // 1.0.0 part G (S18): no Counted in for a payment in another currency (G 220, G 221) or a moved one
+                // (G 225): the block above says why it is not counted.
+                details.currency != Expense.INR || details.status == ExpenseStatus.MOVED -> Unit
                 else -> InfoRow(
                     title = stringResource(details.scope.label),
                     subtitle = countedText(details),
@@ -384,9 +427,68 @@ private fun DetailView(
                 )
             }
         }
+        // 1.0.0 part G (S18, G 224, H 245): "Moved to US dollars" as its own card after the rows (PL6).
+        if (state.moveTo.isNotEmpty()) MoveToCard(state.moveTo, onClick = { onEvent(ExpenseDetailEvent.MoveTo) })
         // 1.0.0 part F4 (S15, F 176): the photo kept with a typed expense.
         PhotoSection(state, photo, onEvent)
         SourceSection(details)
+    }
+}
+
+/**
+ * 1.0.0 part G (S18; G 221, G 225): the card above the rows that says why the payment is not counted, in Body/M Strong
+ * ("Moved to US dollars, so not counted in November."), with [text] under it in Body/M and the Secondary Medium
+ * [action] ("Not moved", "Add US dollars").
+ */
+@Composable
+private fun CurrencyBlock(line: String, text: String?, action: String, onAction: () -> Unit) {
+    SurfaceCard(style = SurfaceCardStyle.Note) {
+        Column(verticalArrangement = Arrangement.spacedBy(Space.s8)) {
+            AppText(text = line, style = AppTheme.type.bodyMStrong, color = AppTheme.colors.textPrimary)
+            text?.let { AppText(text = it, style = AppTheme.type.bodyM, color = AppTheme.colors.textSecondary) }
+            AppButton(label = action, onClick = onAction, style = ButtonStyle.Secondary, size = ButtonSize.Medium)
+        }
+    }
+}
+
+/**
+ * 1.0.0 part G (S18; spec-G.md b9, G 224): the coins row "Moved to US dollars" / "A forex card load or cash for a trip.
+ * Not counted as spending.", ending in a chevron; with more than one other currency, "Moved to another currency", which
+ * opens "Moved to which currency?" (G 227).
+ */
+@Composable
+private fun MoveToCard(moveTo: List<String>, onClick: () -> Unit) {
+    SurfaceCard {
+        InfoRow(
+            title = if (moveTo.size == 1) {
+                stringResource(R.string.payment_moved_offer_title, CurrencyInfo.of(moveTo.single()).namePlural)
+            } else {
+                stringResource(R.string.payment_moved_offer_title_any)
+            },
+            subtitle = stringResource(R.string.payment_moved_offer_body),
+            icon = AppIcon.Coins,
+            onClick = onClick,
+            opens = true,
+        )
+    }
+}
+
+/**
+ * 1.0.0 part G (S18; G 227): "Moved to which currency?", the look of the Currency sheet (G 182): a row per added
+ * currency but rupees, its tile and its name; a tap marks the payment moved to it and closes.
+ */
+@Composable
+private fun MovedToSheet(codes: List<String>, onEvent: (ExpenseDetailEvent) -> Unit, overlay: OverlayScope) {
+    BottomSheet(
+        title = stringResource(R.string.payment_moved_sheet_title),
+        onDismiss = { onEvent(ExpenseDetailEvent.DismissMoveTo) },
+        overlay = overlay,
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(Space.s4)) {
+            codes.forEach { code ->
+                CurrencyChoiceRow(code = code, onClick = overlay.guard { onEvent(ExpenseDetailEvent.MovedToChosen(code)) })
+            }
+        }
     }
 }
 
@@ -430,6 +532,8 @@ private fun CardBillRow(bill: PaysCardBill, onOpen: (Long) -> Unit) {
 internal fun DetailHeader(details: ExpenseDetails, split: ExpenseSplit?) {
     val friendPaid = details.source == ExpenseSource.GROUP && split != null
     val (tag, tone) = when {
+        // 1.0.0 part G (S18, G 225; PL7): one Tag, MOVED wins; the source still shows under ORIGINAL MESSAGE.
+        details.status == ExpenseStatus.MOVED -> stringResource(R.string.payment_moved_tag) to TagTone.Blue
         details.status == ExpenseStatus.IGNORED -> stringResource(R.string.payment_tag_not_counted) to TagTone.Neutral
         // 1.0.0 part A (A 14, A 15; DA9): read from a notification, in place of "From SMS" and "Money in"; the "+" on
         // the amount and the rows still say money in is money in.
@@ -520,9 +624,17 @@ private fun ColumnScope.DetailActions(state: ExpenseDetailUiState.Shown, onEvent
                 )
             }
         }
-        // A lent payment has its own page (LentView); 1.0.0, so has one paying back money borrowed (GaveBackView). A
-        // payment moved to another currency has no action until part G adds its own (plan-1.0.md 1.4).
-        ExpenseStatus.LENT, ExpenseStatus.GAVE_BACK, ExpenseStatus.MOVED -> Unit
+        // A lent payment has its own page (LentView); 1.0.0, so has one paying back money borrowed (GaveBackView).
+        ExpenseStatus.LENT, ExpenseStatus.GAVE_BACK -> Unit
+        // 1.0.0 part G (S18, G 225; plan-1.0.md 2.4): a moved payment is not spending: only "Delete expense"; "Not
+        // moved" is in the block above the rows.
+        ExpenseStatus.MOVED -> AppButton(
+            label = stringResource(R.string.payment_detail_delete),
+            onClick = { onEvent(ExpenseDetailEvent.Delete) },
+            modifier = Modifier.fillMaxWidth(),
+            style = ButtonStyle.Ghost,
+            size = ButtonSize.Medium,
+        )
         ExpenseStatus.ADDED -> when {
             // Money in marked as borrowed: "Not borrowed" beside "Delete expense" (1.0.0, spec-E.md E 109).
             state.borrowed != null -> GhostButtonPair(

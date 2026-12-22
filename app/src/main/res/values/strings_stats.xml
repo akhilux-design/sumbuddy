@@ -146,6 +146,8 @@
     <string name="stats_export_column_account">Account</string>
     <string name="stats_export_column_whose">Whose</string>
     <string name="stats_export_column_note">Note</string>
+    <!-- 1.0.0 part G (S18, spec-G.md b12): the code of each line's currency, rupees included. -->
+    <string name="stats_export_column_currency">Currency</string>
 
     <!-- The Group page row (53). -->
     <string name="stats_group_row_title">Statistics</string>

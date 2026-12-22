@@ -20,6 +20,7 @@ import com.expenses.app.ui.components.StickerTone
 import com.expenses.app.ui.components.core.AppText
 import com.expenses.app.ui.format.categoryIcon
 import com.expenses.app.ui.format.categoryName
+import com.expenses.app.ui.format.LocalOpenCurrency
 import com.expenses.app.ui.format.formatMoney
 import com.expenses.app.ui.format.readAs
 import com.expenses.app.ui.format.upiIdLineBreaks
@@ -142,7 +143,13 @@ private fun ExpenseAddedContent(
  * @param merchant the payee as it is to be written, or null for none.
  */
 @Composable
-private fun addedBody(state: ExpenseAddedUiState.Shown, amount: String, merchant: String?): String = stringResource(
-    R.string.payment_added_body,
-    if (merchant != null) stringResource(state.payeeWording.amountAndPayee, amount, merchant) else amount,
-)
+private fun addedBody(state: ExpenseAddedUiState.Shown, amount: String, merchant: String?): String {
+    val what = if (merchant != null) stringResource(state.payeeWording.amountAndPayee, amount, merchant) else amount
+    // 1.0.0 part G (S18, G 218): saved in another currency than the open one, the words say which: "₹180 is in your
+    // expenses in rupees."
+    return if (state.currency != LocalOpenCurrency.current) {
+        stringResource(R.string.payment_added_body_in, what, currencyWords(state.currency))
+    } else {
+        stringResource(R.string.payment_added_body, what)
+    }
+}

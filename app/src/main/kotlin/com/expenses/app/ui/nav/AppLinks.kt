@@ -116,6 +116,17 @@ fun NavController.openLink(link: AppLink) {
 }
 
 /**
+ * 1.0.0 part G (S18, spec-G.md b5 "From outside", R15): sets the open currency [link] needs ([LinkCurrency]) before
+ * [openLink] opens it: the payment's own (or rupees when its currency is not added), rupees for groups, card bills and
+ * Family, no change for Quick add and App update.
+ */
+suspend fun NavController.switchCurrencyFor(link: AppLink) {
+    val app = context.applicationContext as? ExpensesApplication ?: return
+    val links = runCatching { app.container.linkCurrency }.getOrNull() ?: return
+    links.switchFor(link)
+}
+
+/**
  * Opens Home with the Family side of the toggle chosen ([AppLink.Family], Join Family, Set up Family, Leave Family):
  * the app-scoped `AppContainer.homeView` is set to Family first, then every screen above Home is closed and Home shows.
  *

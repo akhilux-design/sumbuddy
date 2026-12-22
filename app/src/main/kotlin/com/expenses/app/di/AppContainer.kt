@@ -72,6 +72,7 @@ import com.expenses.app.sms.PagedSmsInbox
 import com.expenses.app.sms.ParserRulesCleanup
 import com.expenses.app.sms.PaymentNotifications
 import com.expenses.app.sms.SmsIngestPipeline
+import com.expenses.app.ui.nav.LinkCurrency
 import com.expenses.app.ui.screens.currency.SwitchedByLink
 import com.expenses.app.ui.screens.home.HomeView
 import com.expenses.app.update.AppUpdates
@@ -594,6 +595,20 @@ class AppContainer(context: Context) {
      * change the open currency (`SwitchedByLink.switched`); the switch on any other currency and Home end it.
      */
     val switchedByLink: SwitchedByLink = SwitchedByLink()
+
+    // ---- 1.0.0 part G, links (S18, build/keep/v1.0.0/spec-G.md b5 "From outside", R15) ----
+
+    /**
+     * Sets the open currency a notification's or a link's screen needs before it opens. Home's switched bar (G 199) is
+     * S17's: it is told through `onSwitched` once both are in one branch (questions.md BS18-6).
+     */
+    val linkCurrency: LinkCurrency by lazy {
+        LinkCurrency(
+            open = currencies.open,
+            openCurrency = { currencies.open(it) },
+            rowCurrency = { expenses.get(it)?.currency },
+        )
+    }
 
     /** Constants of the container. */
     companion object {

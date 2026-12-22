@@ -166,6 +166,8 @@ internal object StatsBuilder {
                         account = (expense.accountId?.let(accountsById::get) ?: row.account)?.let(AccountItem::from),
                         whose = whoseOf(expense, labels, groupsById),
                         note = expense.note?.takeIf { it.isNotBlank() },
+                        // 1.0.0 part G (S18, b12).
+                        currency = expense.currency,
                     )
                 },
             currency = currency,

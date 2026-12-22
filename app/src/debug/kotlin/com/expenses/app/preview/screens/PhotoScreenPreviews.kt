@@ -149,6 +149,14 @@ val photoScreenPreviews: List<PreviewEntry> = listOf(
     PreviewEntry(name = "photo-07-expense-added-photo-not-kept", fullScreen = true) {
         ExpenseAddedScreen(state = ApolloAdded.copy(photoNotKept = true), onEvent = {})
     },
+    // 1.0.0 part G (S18): F 173 with US dollars added (G 219), and F 176 with "Moved to US dollars" and "Lent or paid
+    // back" (H 245, everything on one payment; scroll the preview as the design is scrolled).
+    PreviewEntry(name = "payment-g219-photo-fill-a-bill-in-another-currency", fullScreen = true) {
+        Form(DollarForm.copy(currencies = listOf(Expense.INR, "USD")), Thumb.CafeBill)
+    },
+    PreviewEntry(name = "payment-h245-expense-detail-everything-on-one-payment", fullScreen = true) {
+        ExpenseDetailScreen(state = ApolloDetail.copy(moveTo = listOf("USD"), payBackable = true), onEvent = {}, photo = rememberSampleBill())
+    },
 )
 
 /** F 176: ₹612.40 at Apollo Pharmacy, added by hand yesterday in cash, Medical, Just me, no note, with its photo. */

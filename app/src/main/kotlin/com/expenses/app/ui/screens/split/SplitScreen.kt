@@ -391,6 +391,7 @@ private fun CannotSplit(reason: CannotSplitReason, onBack: () -> Unit, modifier:
                 CannotSplitReason.GONE -> AppIcon.Search
                 CannotSplitReason.LENT -> AppIcon.Cash
                 CannotSplitReason.PAID_BACK -> AppIcon.Repeat
+                CannotSplitReason.MOVED -> AppIcon.Coins
                 else -> AppIcon.Split
             },
             title = stringResource(R.string.split_cannot_title),
@@ -402,6 +403,7 @@ private fun CannotSplit(reason: CannotSplitReason, onBack: () -> Unit, modifier:
                     CannotSplitReason.CARD_BILL -> R.string.split_cannot_card_bill
                     CannotSplitReason.LENT -> R.string.lend_split_cannot
                     CannotSplitReason.PAID_BACK -> R.string.lend_split_cannot_paid_back
+                    CannotSplitReason.MOVED -> R.string.split_cannot_moved
                 },
             ),
             modifier = Modifier.padding(top = Space.s16),

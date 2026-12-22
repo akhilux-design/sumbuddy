@@ -20,8 +20,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.expenses.app.R
+import com.expenses.app.data.model.Expense
 import com.expenses.app.ui.components.AppButton
 import com.expenses.app.ui.components.AppInput
 import com.expenses.app.ui.components.AppInputState
@@ -35,9 +37,13 @@ import com.expenses.app.ui.components.SurfaceCardStyle
 import com.expenses.app.ui.components.Tag
 import com.expenses.app.ui.components.TagTone
 import com.expenses.app.ui.components.core.AppText
+import com.expenses.app.ui.format.CurrencyInfo
+import com.expenses.app.ui.format.formatMoney
 import com.expenses.app.ui.format.formatRupees
 import com.expenses.app.ui.icons.AppIcon
+import com.expenses.app.ui.motion.AnimatedOverlay
 import com.expenses.app.ui.motion.shakeOn
+import com.expenses.app.ui.screens.currency.KeepApartDialog
 import com.expenses.app.ui.theme.AppTheme
 import com.expenses.app.ui.theme.Radius
 import com.expenses.app.ui.theme.Space
@@ -78,7 +84,8 @@ fun NeedsReviewScreen(
                             ReviewOutcome.MoneyIn -> R.string.payment_review_added_money_in
                             ReviewOutcome.AlreadyCounted -> R.string.payment_review_already_counted
                         },
-                        formatRupees(added.amountMinor),
+                        // 1.0.0 part G (S18): "Added $25 to November." for a message stored in US dollars.
+                        if (added.currency == Expense.INR) formatRupees(added.amountMinor) else formatMoney(added.amountMinor, added.currency),
                         monthName(added.month),
                     ),
                     style = AppTheme.type.bodyM,
@@ -112,7 +119,7 @@ fun NeedsReviewScreen(
                         entry.sender,
                         shortDate(entry.date, state.today),
                     ),
-                    amount = entry.amountMinor?.let(::formatRupees)
+                    amount = entry.amountMinor?.let { if (entry.currency == Expense.INR) formatRupees(it) else formatMoney(it, entry.currency) }
                         ?: stringResource(R.string.payment_review_amount_unknown),
                     meta = stringResource(R.string.payment_review_check_this),
                     icon = AppIcon.Help,
@@ -121,6 +128,15 @@ fun NeedsReviewScreen(
                 )
             }
         }
+    }
+    // 1.0.0 part G (S18, b8): "Keep US dollars apart?" before "Add US dollars".
+    AnimatedOverlay((state as? NeedsReviewUiState.Shown)?.form?.addingCurrency) { ask ->
+        KeepApartDialog(
+            ask,
+            onConfirm = { onEvent(NeedsReviewEvent.ConfirmAddCurrency) },
+            onDismiss = { onEvent(NeedsReviewEvent.DismissAddCurrency) },
+            overlay = this,
+        )
     }
 }
 
@@ -143,6 +159,12 @@ private fun CheckCard(entry: ReviewEntry, form: ReviewForm, onEvent: (NeedsRevie
             style = AppTheme.type.caption,
             color = AppTheme.colors.textSecondary,
         )
+        // 1.0.0 part G (S18; spec-G.md b8, G 228, edge case 20): the message's currency when it is not rupees.
+        form.messageCurrency?.let { code ->
+            AppText(text = reviewCurrencyLine(code, form.canSave), style = AppTheme.type.bodyM, color = AppTheme.colors.textSecondary)
+        }
+        // In another added currency the amount takes its mark: "$25" (G 228).
+        val mark = CurrencyInfo.of(form.currency).mark.takeIf { form.currency != Expense.INR }
         AppInput(
             value = form.amountText,
             onValueChange = { onEvent(NeedsReviewEvent.AmountChanged(it)) },
@@ -151,10 +173,12 @@ private fun CheckCard(entry: ReviewEntry, form: ReviewForm, onEvent: (NeedsRevie
             modifier = Modifier
                 .fillMaxWidth()
                 .shakeOn(form.refusedSubmits),
-            placeholder = stringResource(R.string.payment_review_amount_placeholder),
+            placeholder = mark?.let { it + stringResource(R.string.payment_manual_amount_placeholder) }
+                ?: stringResource(R.string.payment_review_amount_placeholder),
             helper = stringResource(R.string.payment_error_amount),
             state = if (form.amountError) AppInputState.Error else AppInputState.Default,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
+            visualTransformation = if (mark != null && form.amountText.isNotEmpty()) PrefixTransformation(mark) else VisualTransformation.None,
         )
         AppInput(
             value = form.payee,
@@ -166,22 +190,53 @@ private fun CheckCard(entry: ReviewEntry, form: ReviewForm, onEvent: (NeedsRevie
                 imeAction = ImeAction.Done,
             ),
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(Space.s12)) {
-            AppButton(
-                label = stringResource(R.string.payment_review_save),
-                onClick = { onEvent(NeedsReviewEvent.Save) },
-                modifier = Modifier.weight(1f),
-                size = ButtonSize.Medium,
-                enabled = !form.saving,
-            )
+        val notAdded = form.messageCurrency?.takeIf { !form.canSave }
+        val notASpend: @Composable (Modifier) -> Unit = { buttonModifier ->
             AppButton(
                 label = stringResource(R.string.payment_review_not_a_spend),
                 onClick = { onEvent(NeedsReviewEvent.NotASpend) },
-                modifier = Modifier.weight(1f),
+                modifier = buttonModifier,
                 style = ButtonStyle.Secondary,
                 size = ButtonSize.Medium,
                 enabled = !form.saving,
             )
         }
+        if (notAdded != null) {
+            // In a currency not added, Secondary "Add US dollars" takes Save's place (b8; b4's question first). The two
+            // stand one over the other: a currency's name does not fit half the card on one line.
+            Column(verticalArrangement = Arrangement.spacedBy(Space.s12)) {
+                AppButton(
+                    label = stringResource(R.string.payment_currency_add, CurrencyInfo.of(notAdded).namePlural),
+                    onClick = { onEvent(NeedsReviewEvent.AddCurrency) },
+                    modifier = Modifier.fillMaxWidth(),
+                    style = ButtonStyle.Secondary,
+                    size = ButtonSize.Medium,
+                    enabled = !form.saving,
+                )
+                notASpend(Modifier.fillMaxWidth())
+            }
+        } else {
+            Row(horizontalArrangement = Arrangement.spacedBy(Space.s12)) {
+                AppButton(
+                    label = stringResource(R.string.payment_review_save),
+                    onClick = { onEvent(NeedsReviewEvent.Save) },
+                    modifier = Modifier.weight(1f),
+                    size = ButtonSize.Medium,
+                    enabled = !form.saving,
+                )
+                notASpend(Modifier.weight(1f))
+            }
+        }
     }
+}
+
+/**
+ * 1.0.0 part G (S18; spec-G.md b8, edge case 20): "This message is in US dollars.", with "Add US dollars to keep it, or
+ * ignore it." when it is not added, or "This message is in another currency." for a sign the app cannot name.
+ */
+@Composable
+private fun reviewCurrencyLine(code: String, canSave: Boolean): String = when {
+    code == UNKNOWN_MESSAGE_CURRENCY -> stringResource(R.string.payment_review_currency_unknown)
+    canSave -> stringResource(R.string.payment_review_currency_line, CurrencyInfo.of(code).namePlural)
+    else -> stringResource(R.string.payment_review_currency_not_added, CurrencyInfo.of(code).namePlural)
 }

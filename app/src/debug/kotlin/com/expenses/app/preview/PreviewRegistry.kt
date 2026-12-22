@@ -25,6 +25,7 @@ import com.expenses.app.preview.screens.cardBillScreenPreviews
 import com.expenses.app.preview.screens.categoryScreenPreviews
 import com.expenses.app.preview.screens.currencyPreviews
 import com.expenses.app.preview.screens.currencyTabsPreviews
+import com.expenses.app.preview.screens.currencyPaymentPreviews
 import com.expenses.app.preview.screens.currencyScreenPreviews
 import com.expenses.app.preview.screens.familyScreenPreviews
 import com.expenses.app.preview.screens.groupPageScreenPreviews
@@ -128,6 +129,8 @@ object PreviewRegistry {
             photoScreenPreviews,
             // 1.0.0 part E3 (S13b): Home's LENT AND BORROWED and GROUPS, You's "Lent and borrowed", the H frames.
             lentAndBorrowedHomePreviews,
+            // 1.0.0 part G6 (S18): the payment screens with currencies, G 212 to G 228.
+            currencyPaymentPreviews,
         ).flatten().sortedBy { it.name }
     }
 

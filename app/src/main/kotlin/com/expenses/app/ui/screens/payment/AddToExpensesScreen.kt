@@ -21,6 +21,7 @@ import com.expenses.app.ui.components.EmptyState
 import com.expenses.app.ui.components.GhostButtonPair
 import com.expenses.app.ui.components.SettingRow
 import com.expenses.app.ui.components.TagTone
+import com.expenses.app.ui.format.CurrencyInfo
 import com.expenses.app.ui.format.categoryName
 import com.expenses.app.ui.format.formatMoney
 import com.expenses.app.ui.format.upiIdLineBreaks
@@ -94,14 +95,35 @@ private fun AddToExpensesForm(
             // A card bill payment is never split, nor lent: what the card bought is. Lent to a friend sits beside Split
             // it instead (design/spec/screens/02-everyday 05); 1.0.0 part E2 (E 114): "Lent or paid back" for a payment
             // that can be paying back money borrowed.
+            // 1.0.0 part G (S18): Split only in rupees (R2), Lent only in rupees or an added currency (CL-2); either
+            // alone is a full-width Ghost (not drawn).
             if (counted) {
                 val payBack = state.payBack != null
-                GhostButtonPair(
-                    first = stringResource(R.string.payment_add_split_instead),
-                    onFirst = { onEvent(AddToExpensesEvent.Split) },
-                    second = stringResource(if (payBack) R.string.lend_payback_title else R.string.lend_action),
-                    onSecond = { onEvent(if (payBack) AddToExpensesEvent.PayBack else AddToExpensesEvent.Lend) },
-                )
+                val split = stringResource(R.string.payment_add_split_instead)
+                val lend = stringResource(if (payBack) R.string.lend_payback_title else R.string.lend_action)
+                val onLend = { onEvent(if (payBack) AddToExpensesEvent.PayBack else AddToExpensesEvent.Lend) }
+                when {
+                    state.splittable && state.lendable -> GhostButtonPair(
+                        first = split,
+                        onFirst = { onEvent(AddToExpensesEvent.Split) },
+                        second = lend,
+                        onSecond = onLend,
+                    )
+                    state.splittable -> AppButton(
+                        label = split,
+                        onClick = { onEvent(AddToExpensesEvent.Split) },
+                        modifier = Modifier.fillMaxWidth(),
+                        style = ButtonStyle.Ghost,
+                        size = ButtonSize.Medium,
+                    )
+                    state.lendable -> AppButton(
+                        label = lend,
+                        onClick = onLend,
+                        modifier = Modifier.fillMaxWidth(),
+                        style = ButtonStyle.Ghost,
+                        size = ButtonSize.Medium,
+                    )
+                }
             }
         },
     ) {
@@ -186,23 +208,26 @@ private fun AlreadySorted(
     ) {
         EmptyState(
             icon = when {
+                state.movedTo != null -> AppIcon.Coins
                 state.paidBack -> AppIcon.Repeat
                 state.lent -> AppIcon.Cash
                 else -> AppIcon.CheckCircle
             },
             title = stringResource(R.string.payment_add_sorted_title),
-            body = stringResource(
-                when {
-                    // 1.0.0 part E2 (E 124).
-                    state.paidBack -> R.string.lend_add_sorted_paid_back
-                    state.lent -> R.string.lend_add_sorted_lent
-                    state.added -> R.string.payment_add_sorted_body_added
-                    else -> R.string.payment_add_sorted_body_ignored
-                },
-            ),
+            // 1.0.0 part G (S18, plan-1.0.md 1.4): "You marked this payment as moved to US dollars."
+            body = state.movedTo?.let { stringResource(R.string.payment_add_sorted_moved, CurrencyInfo.of(it).namePlural) }
+                ?: stringResource(
+                    when {
+                        // 1.0.0 part E2 (E 124).
+                        state.paidBack -> R.string.lend_add_sorted_paid_back
+                        state.lent -> R.string.lend_add_sorted_lent
+                        state.added -> R.string.payment_add_sorted_body_added
+                        else -> R.string.payment_add_sorted_body_ignored
+                    },
+                ),
             modifier = Modifier.padding(top = Space.s16),
         ) {
-            if (state.added || state.lent || state.paidBack) {
+            if (state.added || state.lent || state.paidBack || state.movedTo != null) {
                 AppButton(
                     label = stringResource(R.string.payment_add_see_expense),
                     onClick = { onEvent(AddToExpensesEvent.SeeExpense) },

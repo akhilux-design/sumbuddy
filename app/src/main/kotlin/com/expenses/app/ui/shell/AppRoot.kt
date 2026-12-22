@@ -27,6 +27,7 @@ import com.expenses.app.ui.nav.Home
 import com.expenses.app.ui.nav.SignInGateViewModel
 import com.expenses.app.ui.nav.mainTab
 import com.expenses.app.ui.nav.openLink
+import com.expenses.app.ui.nav.switchCurrencyFor
 import com.expenses.app.ui.theme.AppTheme
 import com.expenses.app.ui.theme.LocalAppHaptics
 import com.expenses.app.ui.theme.LocalReducedMotion
@@ -100,6 +101,8 @@ fun AppRoot(openLink: AppLink?, onOpenLinkHandled: () -> Unit) {
                             // Onboarding is saved as done a moment before it navigates to Home: wait for Home, or the
                             // link would open on top of onboarding and be popped with it.
                             navController.currentBackStackEntryFlow.first { navController.hasHome() }
+                            // 1.0.0 part G (S18, R15): in the link's currency.
+                            navController.switchCurrencyFor(link)
                             navController.openLink(link)
                             onOpenLinkHandled()
                         }

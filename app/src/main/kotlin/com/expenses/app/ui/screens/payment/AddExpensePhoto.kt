@@ -142,6 +142,7 @@ internal fun AddExpenseUiState.withoutPhotoValues(keepCategory: Boolean = false,
         photoFilled = emptySet(),
         printedPrice = false,
         billCurrency = null,
+        billAmountMinor = null,
     )
 }
 

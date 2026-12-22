@@ -223,4 +223,57 @@
     <!-- 1.0.0 (S15): the Delete question of a typed payment shared in the family month, which has no bank message (not
          drawn; 06-family/26 draws one read from SMS). -->
     <string name="payment_detail_delete_family_body_typed">It will not count in %1$s or in the family month any more.</string>
+    <!-- ==== 1.0.0 part G6 (S18): payments in other currencies (build/keep/v1.0.0/spec-G.md b5, b8 to b10, b12;
+         design/spec/v1.0.0 G 216 to G 228). Names of currencies come from CurrencyInfo ("US dollars", "Japanese yen");
+         rupees in the middle of a sentence are "rupees" (payment_currency_rupees). ==== -->
+    <!-- Rupees as a sentence names them after "in" or "like": "AMOUNT IN RUPEES", "in your expenses in rupees". -->
+    <string name="payment_currency_rupees">rupees</string>
+    <!-- Add expense's amount label with two or more currencies (G 216, G 217), shown in capitals: "AMOUNT IN US DOLLARS".
+         %1$s the payment's currency (its name for many, or payment_currency_rupees). -->
+    <string name="payment_manual_amount_in">Amount in %1$s</string>
+    <!-- The amount's error line after a chip cut decimals (spec-G.md b5, edge case 17): "US dollars have 2 decimals".
+         %1$s the currency's name for many, %2$d how many decimals it has. -->
+    <plurals name="payment_manual_decimals">
+        <item quantity="one">%1$s have %2$d decimal</item>
+        <item quantity="other">%1$s have %2$d decimals</item>
+    </plurals>
+    <!-- "Japanese yen have no decimals". %1$s the currency's name for many. -->
+    <string name="payment_manual_decimals_none">%1$s have no decimals</string>
+
+    <!-- Expense added for a payment saved in another currency than the open one (G 218): "₹180 is in your expenses in
+         rupees." %1$s the amount (and payee, as payment_added_body), %2$s the saved row's currency. -->
+    <string name="payment_added_body_in">%1$s is in your expenses in %2$s.</string>
+
+    <!-- Expense detail, a payment in a currency not added (G 221): "In US dollars, so not counted in November." %1$s the
+         currency's name for many, %2$s the month. -->
+    <string name="payment_detail_foreign_not_added">In %1$s, so not counted in %2$s.</string>
+    <!-- Under it: "Add US dollars to count it there, or to lend it." %1$s the currency's name for many. -->
+    <string name="payment_detail_foreign_add_body">Add %1$s to count it there, or to lend it.</string>
+    <!-- The Secondary button under it, and Needs review's in Save's place (G 221, G 228): "Add US dollars". -->
+    <string name="payment_currency_add">Add %1$s</string>
+
+    <!-- "Moved to US dollars" (spec-G.md b9, G 224, H 245): the row on a rupee payment, with two or more currencies.
+         %1$s the other currency's name for many. -->
+    <string name="payment_moved_offer_title">Moved to %1$s</string>
+    <!-- With three or more currencies: the row opens "Moved to which currency?" (G 227). -->
+    <string name="payment_moved_offer_title_any">Moved to another currency</string>
+    <string name="payment_moved_offer_body">A forex card load or cash for a trip. Not counted as spending.</string>
+    <!-- The sheet's title (G 227). -->
+    <string name="payment_moved_sheet_title">Moved to which currency?</string>
+    <!-- The Tag of a moved payment (G 225), shown in capitals. -->
+    <string name="payment_moved_tag">Moved</string>
+    <!-- G 225: "Moved to US dollars, so not counted in November." %1$s the currency's name for many, %2$s the month. -->
+    <string name="payment_moved_line">Moved to %1$s, so not counted in %2$s.</string>
+    <string name="payment_moved_undo">Not moved</string>
+    <!-- Add to expenses for a payment marked as moved before it opened (plan-1.0.md 1.4): "You marked this payment as
+         moved to US dollars." %1$s the currency's name for many. -->
+    <string name="payment_add_sorted_moved">You marked this payment as moved to %1$s.</string>
+
+    <!-- Needs review, a message in another currency (spec-G.md b8, G 228): "This message is in US dollars." %1$s the
+         currency's name for many. -->
+    <string name="payment_review_currency_line">This message is in %1$s.</string>
+    <!-- The same, when that currency is not added: Save gives way to "Add US dollars". -->
+    <string name="payment_review_currency_not_added">This message is in %1$s. Add %1$s to keep it, or ignore it.</string>
+    <!-- A sign the app cannot name ("¥", edge case 20). -->
+    <string name="payment_review_currency_unknown">This message is in another currency.</string>
 </resources>

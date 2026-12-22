@@ -44,6 +44,9 @@ enum class CannotSplitReason {
      * split.
      */
     PAID_BACK,
+
+    /** 1.0.0 part G (S18, plan-1.0.md 1.4): a payment marked as moved to another currency: it is not split. */
+    MOVED,
 }
 
 /** What Split it shows. */

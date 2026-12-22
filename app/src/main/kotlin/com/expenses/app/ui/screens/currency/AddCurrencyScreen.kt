@@ -148,6 +148,15 @@ private fun AddRow(row: AddCurrencyRow, onEvent: (AddCurrencyEvent) -> Unit, mod
  */
 @Composable
 private fun KeepApartDialog(ask: KeepApartAsk, onEvent: (AddCurrencyEvent) -> Unit, overlay: OverlayScope) {
+    KeepApartDialog(ask, onConfirm = { onEvent(AddCurrencyEvent.ConfirmAdd) }, onDismiss = { onEvent(AddCurrencyEvent.CancelAdd) }, overlay)
+}
+
+/**
+ * "Keep US dollars apart?" (b4, G 191, G 192) wherever a currency is added: Add a currency, and 1.0.0 S18's "Add US
+ * dollars" on Expense detail (G 221) and Needs review (G 228).
+ */
+@Composable
+internal fun KeepApartDialog(ask: KeepApartAsk, onConfirm: () -> Unit, onDismiss: () -> Unit, overlay: OverlayScope) {
     val plural = CurrencyInfo.of(ask.code).namePlural
     ChoiceDialog(
         icon = AppIcon.Coins,
@@ -155,8 +164,8 @@ private fun KeepApartDialog(ask: KeepApartAsk, onEvent: (AddCurrencyEvent) -> Un
         body = keepApartBody(LocalResources.current, ask.code, ask.moving),
         confirmLabel = stringResource(R.string.currency_keep_apart_add, plural),
         dismissLabel = stringResource(R.string.currency_cancel),
-        onConfirm = { onEvent(AddCurrencyEvent.ConfirmAdd) },
-        onDismiss = { onEvent(AddCurrencyEvent.CancelAdd) },
+        onConfirm = onConfirm,
+        onDismiss = onDismiss,
         overlay = overlay,
     )
 }

@@ -124,7 +124,8 @@ class AddExpensePhotoScreenTest {
     /** F 173. */
     @Test fun aBillInAnotherCurrencyNamesIt() {
         show(filled.copy(amountText = "", billCurrency = "USD", photoFilled = setOf(PhotoField.WHAT_FOR, PhotoField.CATEGORY)))
-        shows("This bill looks like US dollars. Type the amount in rupees.")
+        // 1.0.0 part G (S18, G 219): US dollars not added.
+        shows("This bill looks like US dollars. Add US dollars in You to keep it apart.")
     }
 
     @Test fun aBillInACurrencyTheAppCannotNameSaysItIsNotRupees() {

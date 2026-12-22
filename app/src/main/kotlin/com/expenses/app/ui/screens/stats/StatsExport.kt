@@ -3,6 +3,8 @@ package com.expenses.app.ui.screens.stats
 import androidx.compose.runtime.Immutable
 import com.expenses.app.data.category.Category
 import com.expenses.app.data.category.CustomCategory
+import com.expenses.app.data.model.Expense
+import com.expenses.app.ui.format.CurrencyInfo
 import com.expenses.app.ui.screens.onboarding.AccountItem
 import java.time.LocalDate
 import java.time.YearMonth
@@ -24,6 +26,8 @@ import java.time.YearMonth
  * @param whose where it counts (Me: Just you, Family or the group's name) or who paid (Family, a group), in the words
  * of "Biggest expenses".
  * @param note the person's own note (Me only), or null.
+ * @param currency 1.0.0 part G (S18, spec-G.md b12): the currency of [amountMinor] and [shareMinor], an ISO 4217 code:
+ * the open one for Me, rupees for Family and groups. Written in the last column.
  */
 @Immutable
 data class StatsExportRow(
@@ -36,11 +40,12 @@ data class StatsExportRow(
     val account: AccountItem?,
     val whose: BiggestMeta,
     val note: String?,
+    val currency: String = Expense.INR,
 )
 
 /** The words of the file, in the phone's language: the header and the names of what the rows hold. */
 interface StatsCsvWords {
-    /** The header's cells: Date, Payee, Category, Amount, Your share, Account, Whose, Note. */
+    /** The header's cells: Date, Payee, Category, Amount, Your share, Account, Whose, Note, Currency (1.0.0, b12). */
     val header: List<String>
 
     /** A built-in category's name ("Food"). */
@@ -56,7 +61,8 @@ interface StatsCsvWords {
 /**
  * Writes the CSV file of Export as CSV (RFC 4180): UTF-8 with a byte order mark (so spreadsheet apps read ₹ and names in
  * any script), a header line, then one line per expense, oldest first, each ended by CRLF. Dates are `2026-11-27` and
- * amounts plain numbers in rupees (`1240.50`), so a spreadsheet reads them as dates and numbers. A text cell that a
+ * amounts plain numbers in the row's currency with its decimals (`1240.50`, `4500` yen, `1.250` dinar), so a spreadsheet
+ * reads them as dates and numbers; 1.0.0 part G (S18, spec-G.md b12): the last cell is the currency's code (`INR`). A text cell that a
  * spreadsheet would take for a formula (it starts with `=`, `+`, `-`, `@`, a tab or a carriage return: a payee's name
  * comes from a bank SMS) gets a leading `'`.
  */
@@ -70,7 +76,6 @@ internal object StatsCsv {
     private const val LINE_END = "\r\n"
     private const val SEPARATOR = ','
     private const val QUOTE = '"'
-    private const val PAISE = 100
     private val formulaStarts = setOf('=', '+', '-', '@', '\t', '\r')
 
     /** The whole file as text: the mark, the header and [rows] in their order. */
@@ -83,11 +88,12 @@ internal object StatsCsv {
                 row.date.toString(),
                 cell(row.payee),
                 cell(row.custom?.name ?: words.category(row.category)),
-                amount(row.amountMinor),
-                row.shareMinor?.let(::amount).orEmpty(),
+                amount(row.amountMinor, row.currency),
+                row.shareMinor?.let { amount(it, row.currency) }.orEmpty(),
                 cell(row.account?.let(words::account)),
                 cell(words.whose(row.whose)),
                 cell(row.note),
+                cell(row.currency),
             )
             append(cells.joinToString(SEPARATOR.toString()))
             append(LINE_END)
@@ -100,9 +106,10 @@ internal object StatsCsv {
     /**
      * The file's name: `sumbuddy-2026-11.csv` for a whole calendar month (This month, Last month, an older month opened
      * from Month view), `sumbuddy-2026-11-24.csv` for one day, else `sumbuddy-2026-09-01-to-2026-11-27.csv`, ending at
-     * today for a range that goes on after it. The app's name comes from [prefix].
+     * today for a range that goes on after it. The app's name comes from [prefix]. 1.0.0 part G (S18, spec-G.md b12,
+     * G 212): another [currency]'s code follows it, `sumbuddy-USD-2026-11.csv`; rupees' names are unchanged.
      */
-    fun fileName(prefix: String, range: StatsRange, today: LocalDate): String {
+    fun fileName(prefix: String, range: StatsRange, today: LocalDate, currency: String = Expense.INR): String {
         val month = YearMonth.from(range.from)
         val to = minOf(range.to, today)
         val dates = when {
@@ -110,18 +117,24 @@ internal object StatsCsv {
             range.from >= to -> range.from.toString()
             else -> "${range.from}-to-$to"
         }
-        return "$prefix-$dates.csv"
+        val code = if (currency == Expense.INR) "" else "-$currency"
+        return "$prefix$code-$dates.csv"
     }
 
     /** The start of a file's name from the app's name: "SumBuddy" is "sumbuddy" (letters and digits only). */
     fun prefixOf(appName: String): String = appName.lowercase().filter { it in 'a'..'z' || it in '0'..'9' }.ifEmpty { "export" }
 
-    /** Paise as rupees with two decimals and no grouping: 124050 is "1240.50". */
-    fun amount(minor: Long): String {
+    /**
+     * Minor units as a plain number in [currency] with its decimals and no grouping: 124050 paise is "1240.50", 4500 yen
+     * "4500", 1250 fils of a Kuwaiti dinar "1.250" (1.0.0 part G, S18, spec-G.md b12).
+     */
+    fun amount(minor: Long, currency: String = Expense.INR): String {
+        val info = CurrencyInfo.of(currency)
         val sign = if (minor < 0) "-" else ""
-        val whole = Math.abs(minor / PAISE)
-        val paise = Math.abs(minor % PAISE)
-        return "$sign$whole.${paise.toString().padStart(2, '0')}"
+        val whole = Math.abs(minor / info.minorPerMajor)
+        if (info.scale == 0) return "$sign$whole"
+        val part = Math.abs(minor % info.minorPerMajor)
+        return "$sign$whole.${part.toString().padStart(info.scale, '0')}"
     }
 
     /** A text cell: empty for null, a `'` before a formula's first character, quoted when it holds `,`, `"` or a line break. */

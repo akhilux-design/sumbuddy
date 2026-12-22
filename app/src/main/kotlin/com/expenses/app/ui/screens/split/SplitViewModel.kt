@@ -88,6 +88,7 @@ class SplitViewModel(
             val cardBill: Boolean = false,
             val lent: Boolean = false,
             val paidBack: Boolean = false,
+            val moved: Boolean = false,
         ) : Basis
 
         data object Gone : Basis
@@ -170,6 +171,8 @@ class SplitViewModel(
         if (!busy && basis.lent) return SplitUiState.CannotSplit(CannotSplitReason.LENT)
         // 1.0.0 part E2 (E 125): marked as paying back money borrowed, from an old notification or a screen opened before.
         if (!busy && basis.paidBack) return SplitUiState.CannotSplit(CannotSplitReason.PAID_BACK)
+        // 1.0.0 part G (S18, plan-1.0.md 1.4): moved to another currency, from an old notification or a screen opened before.
+        if (!busy && basis.moved) return SplitUiState.CannotSplit(CannotSplitReason.MOVED)
         // A card bill payment is not spending, so it is never split (Home's card and the notification leave Split out;
         // an older notification or a rejected split tried again still lands here).
         if (basis.cardBill) return SplitUiState.CannotSplit(CannotSplitReason.CARD_BILL)
@@ -255,6 +258,7 @@ class SplitViewModel(
             cardBill = !expense.category.countsAsSpending,
             lent = expense.status == ExpenseStatus.LENT,
             paidBack = expense.status == ExpenseStatus.GAVE_BACK,
+            moved = expense.status == ExpenseStatus.MOVED,
         )
     }
 
@@ -275,7 +279,8 @@ class SplitViewModel(
         payerMemberId = draft.paidByMemberId,
         fixedGroupId = draft.groupId,
         linked = false,
-        splittable = true,
+        // 1.0.0 part G (S18, R2): groups are in rupees, so a draft in another currency is refused.
+        splittable = draft.currency == Expense.INR,
     )
 
     /** True when [group] has someone besides the person to split with. */

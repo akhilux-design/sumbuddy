@@ -186,6 +186,7 @@ internal class ResourceCsvWords(private val res: Resources) : StatsCsvWords {
         R.string.stats_export_column_account,
         R.string.stats_export_column_whose,
         R.string.stats_export_column_note,
+        R.string.stats_export_column_currency,
     ).map(res::getString)
 
     override fun category(category: Category): String = res.getString(category.label)

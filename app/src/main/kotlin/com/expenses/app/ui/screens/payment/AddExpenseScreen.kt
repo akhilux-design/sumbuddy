@@ -1,8 +1,10 @@
 package com.expenses.app.ui.screens.payment
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -11,8 +13,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -60,6 +64,8 @@ import com.expenses.app.ui.components.AppButton
 import com.expenses.app.ui.components.AppChip
 import com.expenses.app.ui.components.AppInput
 import com.expenses.app.ui.components.AppSwitch
+import com.expenses.app.ui.components.ButtonSize
+import com.expenses.app.ui.components.ButtonStyle
 import com.expenses.app.ui.components.SectionLabel
 import com.expenses.app.ui.components.SettingRow
 import com.expenses.app.ui.components.Tag
@@ -72,6 +78,7 @@ import com.expenses.app.ui.motion.AnimatedOverlay
 import com.expenses.app.ui.motion.Reveal
 import com.expenses.app.ui.motion.RevealValue
 import com.expenses.app.ui.motion.shakeOn
+import com.expenses.app.ui.screens.currency.CurrencyChip
 import com.expenses.app.ui.theme.AppTheme
 import com.expenses.app.ui.theme.Space
 import kotlinx.coroutines.delay
@@ -162,15 +169,35 @@ fun AddExpenseScreen(
             val fromPhoto = stringResource(R.string.photo_spoken_from_photo)
             AmountField(
                 text = state.amountText,
-                showError = state.amountError,
+                // 1.0.0 part G (spec-G.md b5): the error line also says when a chip cut decimals.
+                showError = state.amountError || state.decimalsCut,
                 refusedSubmits = state.refusedSubmits,
                 onChange = { onEvent(AddExpenseEvent.AmountChanged(it)) },
                 focusOnStart = focusAmount,
+                error = if (!state.amountError && state.decimalsCut) decimalsText(state.currency) else null,
+                currency = state.currency,
                 photoTag = stringResource(R.string.photo_tag).takeIf { PhotoField.AMOUNT in state.photoFilled },
                 photoLine = amountPhotoLine(state),
                 spokenState = fromPhoto.takeIf { PhotoField.AMOUNT in state.photoFilled },
                 focusRequester = amountFocus,
+                // "AMOUNT IN US DOLLARS" / "AMOUNT IN RUPEES" while there are chips (G 216, G 217).
+                label = if (state.showsCurrencies) {
+                    stringResource(R.string.payment_manual_amount_in, currencyWords(state.currency))
+                } else {
+                    null
+                },
+                // G 219: "Use US dollars" under the bill's line.
+                lineAction = billCurrencyAction(state),
+                onLineAction = { onEvent(AddExpenseEvent.UseBillCurrency) },
             )
+            // 1.0.0 part G (S18, G 216, G 217): the payment's currency, with two or more added.
+            if (state.showsCurrencies) {
+                CurrencyChips(
+                    codes = state.currencies,
+                    selected = state.currency,
+                    onSelect = { onEvent(AddExpenseEvent.CurrencyChosen(it)) },
+                )
+            }
             // "Input (F)": the Input with its helper "From your photo" 8 under it (Caption, color/text/info).
             Column(
                 modifier = Modifier.bringIntoViewRequester(whatFor),
@@ -196,25 +223,30 @@ fun AddExpenseScreen(
                     )
                 }
             }
-            SectionLabel(text = stringResource(R.string.payment_manual_paid_by))
-            FlowRow(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .selectableGroup(),
-                horizontalArrangement = Arrangement.spacedBy(Space.s8),
-                verticalArrangement = Arrangement.spacedBy(Space.s12),
-            ) {
-                AppChip(
-                    label = stringResource(R.string.payment_manual_you),
-                    selected = state.paidBy == null,
-                    onClick = { onEvent(AddExpenseEvent.PaidByChosen(null)) },
-                )
-                state.payers.forEach { payer ->
-                    AppChip(
-                        label = payer.name,
-                        selected = payer.memberId == state.paidBy,
-                        onClick = { onEvent(AddExpenseEvent.PaidByChosen(payer.memberId)) },
-                    )
+            // Paid by, Split this and Count it in are rupees only (G 216): the payment is then the person's own.
+            Reveal(visible = state.inRupees) {
+                Column(verticalArrangement = Arrangement.spacedBy(Space.s12)) {
+                    SectionLabel(text = stringResource(R.string.payment_manual_paid_by))
+                    FlowRow(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .selectableGroup(),
+                        horizontalArrangement = Arrangement.spacedBy(Space.s8),
+                        verticalArrangement = Arrangement.spacedBy(Space.s12),
+                    ) {
+                        AppChip(
+                            label = stringResource(R.string.payment_manual_you),
+                            selected = state.paidBy == null,
+                            onClick = { onEvent(AddExpenseEvent.PaidByChosen(null)) },
+                        )
+                        state.payers.forEach { payer ->
+                            AppChip(
+                                label = payer.name,
+                                selected = payer.memberId == state.paidBy,
+                                onClick = { onEvent(AddExpenseEvent.PaidByChosen(payer.memberId)) },
+                            )
+                        }
+                    }
                 }
             }
             // Sections that come and go with a choice open and close in place (Reveal); one there at first just shows.
@@ -228,7 +260,7 @@ fun AddExpenseScreen(
                         horizontalArrangement = Arrangement.spacedBy(Space.s8),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        ManualPaidWith.forEach { paidWith ->
+                        manualPaidWith(state.currency).forEach { paidWith ->
                             AppChip(
                                 label = stringResource(paidWith.label),
                                 selected = paidWith == state.paidWith,
@@ -238,14 +270,16 @@ fun AddExpenseScreen(
                     }
                 }
             }
-            SettingRow(
-                title = stringResource(R.string.payment_manual_split_title),
-                subtitle = stringResource(R.string.payment_manual_split_subtitle),
-                icon = AppIcon.Users,
-                checked = state.splitThis,
-                onCheckedChange = { onEvent(AddExpenseEvent.SplitThisChanged(it)) },
-                trailing = { AppSwitch(checked = state.splitThis, onCheckedChange = null) },
-            )
+            Reveal(visible = state.inRupees) {
+                SettingRow(
+                    title = stringResource(R.string.payment_manual_split_title),
+                    subtitle = stringResource(R.string.payment_manual_split_subtitle),
+                    icon = AppIcon.Users,
+                    checked = state.splitThis,
+                    onCheckedChange = { onEvent(AddExpenseEvent.SplitThisChanged(it)) },
+                    trailing = { AppSwitch(checked = state.splitThis, onCheckedChange = null) },
+                )
+            }
             // The category, the day and who it counts for, as 1.0.0 draws them (F 159, F 166): CATEGORY carries the
             // "FROM PHOTO" Tag at the end of its line while the photo's category is chosen.
             val categoryFromPhoto = PhotoField.CATEGORY in state.photoFilled
@@ -265,7 +299,7 @@ fun AddExpenseScreen(
                 onClick = { onEvent(AddExpenseEvent.PickDate) },
             )
             // Its label and chips in one Column, as Paid with's: Reveal draws its children one over the other (F 159).
-            Reveal(visible = !state.splitThis) {
+            Reveal(visible = !state.splitThis && state.inRupees) {
                 Column(verticalArrangement = Arrangement.spacedBy(Space.s12)) {
                     ScopePicker(selected = state.scope, onSelect = { onEvent(AddExpenseEvent.ScopeChosen(it)) })
                 }
@@ -317,6 +351,10 @@ fun AddExpenseScreen(
  * @param photoLine the Caption under the amount after a photo (the printed price, a bill's other currency), or null.
  * @param spokenState what screen readers add after the amount ("from your photo"), or null.
  * @param focusRequester focuses the amount from outside (a read without an amount), or null.
+ * @param label 1.0.0 part G (G 216): the label's words ("Amount in US dollars", shown in capitals), or null for
+ * "Amount".
+ * @param lineAction 1.0.0 part G (G 219): a Ghost Medium button under [photoLine] ("Use US dollars"), or null.
+ * @param onLineAction called when [lineAction] is tapped.
  *
  * An amount set from outside (a photo's, or the form coming back) puts the cursor after it, so a focused amount is
  * typed on at its end; what the person types keeps their cursor where it is.
@@ -335,11 +373,14 @@ internal fun AmountField(
     photoLine: String? = null,
     spokenState: String? = null,
     focusRequester: FocusRequester? = null,
+    label: String? = null,
+    lineAction: String? = null,
+    onLineAction: () -> Unit = {},
 ) {
     val ownFocus = remember { FocusRequester() }
     val focusRequester = focusRequester ?: ownFocus
     val focusManager = LocalFocusManager.current
-    val label = stringResource(R.string.payment_manual_amount_label)
+    val label = label ?: stringResource(R.string.payment_manual_amount_label)
     val errorText = error ?: stringResource(R.string.payment_error_amount)
     val colors = AppTheme.colors
     val amountStyle = AppTheme.type.amountXL.copy(color = colors.textPrimary, textAlign = TextAlign.Center)
@@ -411,6 +452,9 @@ internal fun AmountField(
                 modifier = Modifier.fillMaxWidth(),
             )
         }
+        RevealValue(lineAction) { action ->
+            AppButton(label = action, onClick = onLineAction, style = ButtonStyle.Ghost, size = ButtonSize.Medium)
+        }
         Reveal(visible = showError) {
             Row(
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
@@ -419,6 +463,33 @@ internal fun AmountField(
             ) {
                 LineIcon(icon = AppIcon.Alert, size = if (compactError) Space.s16 else Space.s20, tint = colors.statusNegative)
                 AppText(text = errorText, style = AppTheme.type.caption, color = colors.statusNegative)
+            }
+        }
+    }
+}
+
+/**
+ * 1.0.0 part G (S18; spec-G.md b5, G 216, G 217): the chip row under the amount, one [CurrencyChip] per added
+ * currency, centred. At the largest text sizes it scrolls sideways rather than wrap (edge case 28).
+ */
+@Composable
+private fun CurrencyChips(codes: List<String>, selected: String, onSelect: (String) -> Unit) {
+    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .horizontalScroll(rememberScrollState())
+                .widthIn(min = maxWidth)
+                .selectableGroup(),
+            horizontalArrangement = Arrangement.spacedBy(Space.s8, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            codes.forEach { code ->
+                CurrencyChip(
+                    code = code,
+                    name = CurrencyInfo.of(code).namePlural,
+                    selected = code == selected,
+                    onClick = { onSelect(code) },
+                )
             }
         }
     }

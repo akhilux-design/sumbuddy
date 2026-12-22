@@ -49,7 +49,7 @@ class StatsExportTest {
 
     /** The words of the file in English, as `strings_stats.xml` has them. */
     private val words = object : StatsCsvWords {
-        override val header = listOf("Date", "Payee", "Category", "Amount", "Your share", "Account", "Whose", "Note")
+        override val header = listOf("Date", "Payee", "Category", "Amount", "Your share", "Account", "Whose", "Note", "Currency")
 
         override fun category(category: Category): String = category.name.lowercase().replaceFirstChar { it.uppercase() }
 
@@ -120,10 +120,10 @@ class StatsExportTest {
         assertEquals(listOf(3, 3, 20), content.rows.map { it.date.dayOfMonth })
         val text = StatsCsv.text(content.rows, words)
         assertEquals(
-            "﻿Date,Payee,Category,Amount,Your share,Account,Whose,Note\r\n" +
-                "2026-11-03,,Pets,600.00,600.00,HDFC Bank ••4521,Just you,\r\n" +
-                "2026-11-03,BigBasket,Groceries,1200.50,1200.50,HDFC Bank ••4521,Family,\r\n" +
-                "2026-11-20,Swiggy,Food,450.00,150.00,HDFC Bank ••4521,Flat 302,\"Dinner, \"\"Friday\"\"\"\r\n",
+            "﻿Date,Payee,Category,Amount,Your share,Account,Whose,Note,Currency\r\n" +
+                "2026-11-03,,Pets,600.00,600.00,HDFC Bank ••4521,Just you,,INR\r\n" +
+                "2026-11-03,BigBasket,Groceries,1200.50,1200.50,HDFC Bank ••4521,Family,,INR\r\n" +
+                "2026-11-20,Swiggy,Food,450.00,150.00,HDFC Bank ••4521,Flat 302,\"Dinner, \"\"Friday\"\"\",INR\r\n",
             text,
         )
         // Bank messages are never in the file: neither their text nor their sender.
@@ -138,8 +138,8 @@ class StatsExportTest {
         val content = personal(listOf(row(1, 61_240, 15, category = Category.MEDICAL, payee = "Apollo Pharmacy", photoFile = photo)))
         val text = StatsCsv.text(content.rows, words)
         assertEquals(
-            "\uFEFFDate,Payee,Category,Amount,Your share,Account,Whose,Note\r\n" +
-                "2026-11-15,Apollo Pharmacy,Medical,612.40,612.40,HDFC Bank ••4521,Just you,\r\n",
+            "\uFEFFDate,Payee,Category,Amount,Your share,Account,Whose,Note,Currency\r\n" +
+                "2026-11-15,Apollo Pharmacy,Medical,612.40,612.40,HDFC Bank ••4521,Just you,,INR\r\n",
             text,
         )
         assertFalse(text.contains(photo.removeSuffix(".jpg")))
@@ -160,9 +160,9 @@ class StatsExportTest {
             today,
         )
         assertEquals(
-            "﻿Date,Payee,Category,Amount,Your share,Account,Whose,Note\r\n" +
-                "2026-11-02,Row a,Groceries,6500.00,,,Meera paid,\r\n" +
-                "2026-11-20,Row b,Groceries,1000.00,,,You paid,\r\n",
+            "﻿Date,Payee,Category,Amount,Your share,Account,Whose,Note,Currency\r\n" +
+                "2026-11-02,Row a,Groceries,6500.00,,,Meera paid,,INR\r\n" +
+                "2026-11-20,Row b,Groceries,1000.00,,,You paid,,INR\r\n",
             StatsCsv.text(content.rows, words),
         )
     }
@@ -194,9 +194,9 @@ class StatsExportTest {
         )
         val content = StatsBuilder.group(detail, november, today)
         assertEquals(
-            "﻿Date,Payee,Category,Amount,Your share,Account,Whose,Note\r\n" +
-                "2026-11-01,Dinner e1,Food,300.00,0.00,,You paid,\r\n" +
-                "2026-11-27,Dinner e2,Food,450.00,150.00,,Rahul paid,\r\n",
+            "﻿Date,Payee,Category,Amount,Your share,Account,Whose,Note,Currency\r\n" +
+                "2026-11-01,Dinner e1,Food,300.00,0.00,,You paid,,INR\r\n" +
+                "2026-11-27,Dinner e2,Food,450.00,150.00,,Rahul paid,,INR\r\n",
             StatsCsv.text(content.rows, words),
         )
     }
@@ -221,10 +221,20 @@ class StatsExportTest {
         assertEquals("-1.50", StatsCsv.amount(-150))
     }
 
+    @Test fun anotherCurrencysFileNamesItsCode() {
+        // 1.0.0 part G (S18, build/keep/v1.0.0/spec-G.md b12, G 212): rupees' names are unchanged.
+        assertEquals("sumbuddy-USD-2026-11.csv", StatsCsv.fileName("sumbuddy", november, today, "USD"))
+        assertEquals("sumbuddy-2026-11.csv", StatsCsv.fileName("sumbuddy", november, today, "INR"))
+        assertEquals(
+            "sumbuddy-EUR-2026-11-24.csv",
+            StatsCsv.fileName("sumbuddy", StatsRange(StatsPreset.CUSTOM, LocalDate.of(2026, 11, 24), LocalDate.of(2026, 11, 24)), today, "EUR"),
+        )
+    }
+
     @Test fun theFileIsUtf8WithAMarkSoSpreadsheetsReadRupeesAndNames() {
         val bytes = StatsCsv.bytes(emptyList(), words)
         assertEquals(listOf(0xEF, 0xBB, 0xBF), bytes.take(3).map { it.toInt() and 0xFF })
-        assertTrue(String(bytes, Charsets.UTF_8).endsWith("Note\r\n"))
+        assertTrue(String(bytes, Charsets.UTF_8).endsWith("Note,Currency\r\n"))
     }
 
     @Test fun theFileIsNamedForTheMonthOrTheDays() {

@@ -72,7 +72,10 @@ class StatsViewModelTest {
         db.close()
     }
 
-    private fun sources(findRow: suspend (String) -> Long? = { null }) = StatsSources(
+    private fun sources(
+        findRow: suspend (String) -> Long? = { null },
+        openCurrency: Flow<OpenCurrency> = open,
+    ) = StatsSources(
         personal = db.expenses::observeAddedBetween,
         firstPersonalDay = db.expenses.observeFirstAddedDay(),
         accounts = db.accounts.observeAll(),
@@ -84,7 +87,7 @@ class StatsViewModelTest {
         group = { id -> if (id == "flat") groupDetail else flowOf(null) },
         trackingStart = flowOf(null),
         findGroupExpenseRow = findRow,
-        openCurrency = open,
+        openCurrency = openCurrency,
     )
 
     private fun TestScope.viewModel(
@@ -267,7 +270,7 @@ class StatsViewModelTest {
         assertEquals("sumbuddy-2026-11.csv", name)
         val lines = text.removePrefix("\uFEFF").split("\r\n").filter { it.isNotEmpty() }
         assertEquals(3, lines.size)
-        assertEquals("Date,Payee,Category,Amount,Your share,Account,Whose,Note", lines[0])
+        assertEquals("Date,Payee,Category,Amount,Your share,Account,Whose,Note,Currency", lines[0])
         assertTrue(lines[1], lines[1].startsWith("2026-11-01,BigBasket,GROCERIES,500.00,500.00,"))
         assertTrue(lines[2], lines[2].startsWith("2026-11-12,Swiggy,FOOD,1000.00,1000.00,"))
         vm.onEvent(StatsEvent.OpenSaved)
@@ -275,6 +278,25 @@ class StatsViewModelTest {
         // Another view takes the bar away; so does the person's own scroll.
         vm.onEvent(StatsEvent.ViewChosen(StatsView.TIME))
         assertNull(vm.state.first { it?.view == StatsView.TIME }!!.exportMessage)
+    }
+
+    @Test fun exportInDollarsNamesTheCurrencyAndWritesDollars() = runTest {
+        // 1.0.0 part G (S18, build/keep/v1.0.0/spec-G.md b12, G 212): the open currency's rows, its code in the name.
+        db.expenses.addManual(2_550, "Harbour Cafe", Category.FOOD, occurredAt = nov(12), currency = "USD")
+        db.expenses.addManual(100_000, "Swiggy", Category.FOOD, occurredAt = nov(12))
+        val dollars = sources(openCurrency = flowOf(OpenCurrency.of("USD", setOf("INR", "USD"))))
+        val vm = StatsViewModel(SavedStateHandle(), StatsScope.Me, november, dollars, TestClock, flowOf(today), files, compute = Dispatchers.Main)
+        backgroundScope.launch { vm.state.collect {} }
+        vm.state.first { it?.content?.count == 1 }
+        vm.onEvent(StatsEvent.OpenExport)
+        vm.onEvent(StatsEvent.SaveExport)
+        vm.state.first { it?.exportMessage != null }
+        val (_, name, text) = files.written.single()
+        assertEquals("sumbuddy-USD-2026-11.csv", name)
+        val lines = text.removePrefix("\uFEFF").split("\r\n").filter { it.isNotEmpty() }
+        assertEquals(2, lines.size)
+        assertTrue(lines[1], lines[1].startsWith("2026-11-12,Harbour Cafe,FOOD,25.50,25.50,"))
+        assertTrue(lines[1], lines[1].endsWith(",USD"))
     }
 
     @Test fun couldNotSaveOffersTryAgainWhichSavesAgainWithoutTheSheet() = runTest {
@@ -466,7 +488,7 @@ class StatsViewModelTest {
         override val savesStraightToDownloads: Boolean get() = straight
 
         override fun words(): StatsCsvWords = object : StatsCsvWords {
-            override val header = listOf("Date", "Payee", "Category", "Amount", "Your share", "Account", "Whose", "Note")
+            override val header = listOf("Date", "Payee", "Category", "Amount", "Your share", "Account", "Whose", "Note", "Currency")
             override fun category(category: Category): String = category.name
             override fun account(account: com.expenses.app.ui.screens.onboarding.AccountItem): String = account.bank.orEmpty()
             override fun whose(whose: BiggestMeta): String = whose.toString()

@@ -8,6 +8,7 @@ import com.expenses.app.data.model.Expense
 import com.expenses.app.data.model.ExpenseScope
 import com.expenses.app.ui.format.CurrencyInfo
 import com.expenses.app.ui.format.formatMoney
+import com.expenses.parser.MoneySigns
 import java.math.BigDecimal
 import java.time.Clock
 import java.time.Instant
@@ -180,6 +181,57 @@ private val SmsAmountPattern = Regex("""(?:Rs\.?|INR|${Regex.escape(CurrencyInfo
  */
 fun amountInMessage(body: String): Long? =
     SmsAmountPattern.find(body)?.groupValues?.get(1)?.let { parseAmountMinor(it) }
+
+/**
+ * The money a bank message the parser could not read names first (1.0.0 part G, S18; spec-G.md b8, G 228, edge case
+ * 20), for Needs review.
+ *
+ * @param currency the currency of the first amount in the text: "INR" for rupees (and when no sign or code is next to
+ * a number), an ISO 4217 code for another currency the app reads ("USD 25.00", "$25", "45,00 EUR"), or
+ * [UNKNOWN_MESSAGE_CURRENCY] for a sign it cannot name ("¥", yen or yuan).
+ * @param amountMinor that amount in minor units of [currency], or null when none could be read (always null for
+ * [UNKNOWN_MESSAGE_CURRENCY]).
+ */
+@Immutable
+data class MessageMoney(val currency: String, val amountMinor: Long?)
+
+/** The currency of a message whose sign the app cannot name ("¥"). The same code the photo reader uses. */
+const val UNKNOWN_MESSAGE_CURRENCY: String = "XXX"
+
+/**
+ * A sign or code before an amount: the glued dollar prefixes in capitals, "$", "€", "£", "¥", the rupee forms in any
+ * case, or three capitals (kept only when [MoneySigns.currencyOf] reads them). Never glued to a letter before it, so
+ * "R$" and "MX$" are not read.
+ */
+private val MessageSignBefore = Regex(
+    """(?<![A-Za-z])(US\$|AU\$|CA\$|HK\$|NZ\$|S\$|A\$|C\$|\$|€|£|¥|${Regex.escape(CurrencyInfo.RUPEE_MARK)}|₨|(?i:rupees|inr|rs)\.?|[A-Z]{3})\s?(\d[\d,]*(?:\.\d+)?)""",
+)
+
+/** A code after an amount: "12.50 USD", "45,00 EUR". */
+private val MessageCodeAfter = Regex("""(\d[\d,]*(?:\.\d+)?)\s?([A-Z]{3})(?![A-Za-z])""")
+
+/**
+ * What money [body] names first (1.0.0 part G, S18; spec-G.md b8): its currency and amount, read with the same signs as
+ * the SMS reader ([MoneySigns]). A message that names no other currency is rupees, with [amountInMessage]'s amount.
+ */
+fun messageMoney(body: String): MessageMoney {
+    val before = MessageSignBefore.findAll(body).firstOrNull { readSign(it.groupValues[1]) != null }
+    val after = MessageCodeAfter.findAll(body).firstOrNull { MoneySigns.currencyOf(it.groupValues[2]) != null }
+    val (sign, number) = when {
+        before != null && (after == null || before.range.first <= after.range.first) -> before.groupValues[1] to before.groupValues[2]
+        after != null -> after.groupValues[2] to after.groupValues[1]
+        else -> return MessageMoney(Expense.INR, amountInMessage(body))
+    }
+    val currency = readSign(sign) ?: return MessageMoney(Expense.INR, amountInMessage(body))
+    return when (currency) {
+        Expense.INR -> MessageMoney(Expense.INR, amountInMessage(body))
+        UNKNOWN_MESSAGE_CURRENCY -> MessageMoney(UNKNOWN_MESSAGE_CURRENCY, null)
+        else -> MessageMoney(currency, parseAmountMinor(number, currency))
+    }
+}
+
+/** The currency of a sign or code in a message: [MoneySigns.currencyOf], or [UNKNOWN_MESSAGE_CURRENCY] for "¥". */
+private fun readSign(sign: String): String? = if (sign == "¥") UNKNOWN_MESSAGE_CURRENCY else MoneySigns.currencyOf(sign)
 
 /**
  * Whether a bank message that could not be read reports money in: it says "credited" (or "received") and never

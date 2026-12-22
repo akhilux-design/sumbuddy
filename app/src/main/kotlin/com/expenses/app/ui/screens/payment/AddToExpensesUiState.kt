@@ -25,12 +25,14 @@ sealed interface AddToExpensesUiState {
      * @param added true when it is in the expenses, false when it was ignored or lent.
      * @param lent true when it was marked as lent to a friend (design/spec/screens/02-everyday 253).
      * @param paidBack 1.0.0 part E2 (S12, E 124): true when it was marked as paying back money borrowed.
+     * @param movedTo 1.0.0 part G (S18, plan-1.0.md 1.4): the currency it was marked as moved to, or null.
      */
     data class AlreadySorted(
         val expenseId: Long,
         val added: Boolean,
         val lent: Boolean = false,
         val paidBack: Boolean = false,
+        val movedTo: String? = null,
     ) : AddToExpensesUiState
 
     /**
@@ -61,6 +63,8 @@ sealed interface AddToExpensesUiState {
      * @param payBack 1.0.0 part E2 (S12; build/keep/v1.0.0/spec-E.md b6, b7, E 114): non-null when the payment can be
      * paying back money borrowed: the second Ghost reads "Lent or paid back" and opens the chooser, and the hint shows
      * under the header's account line.
+     * @param lendable 1.0.0 part G (S18; questions.md CL-2): true when the payment can be lent ("Lent to a friend" or "Lent
+     * or paid back" shows): in rupees or a currency the person added ([com.expenses.app.lend.LendMath.canLend]).
      */
     @Immutable
     data class Form(
@@ -79,7 +83,11 @@ sealed interface AddToExpensesUiState {
         val currency: String = Expense.INR,
         val app: PaymentApp? = null,
         val payBack: PayBackFace? = null,
-    ) : AddToExpensesUiState
+        val lendable: Boolean = true,
+    ) : AddToExpensesUiState {
+        /** 1.0.0 part G (S18, R2): "Split it instead" only for a rupee payment; groups are in rupees. */
+        val splittable: Boolean get() = currency == Expense.INR
+    }
 }
 
 /** Everything the person can do on Add to expenses. */

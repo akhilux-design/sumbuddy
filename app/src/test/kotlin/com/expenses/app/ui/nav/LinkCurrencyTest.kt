@@ -1,0 +1,73 @@
+package com.expenses.app.ui.nav
+
+import com.expenses.app.data.model.Expense
+import com.expenses.app.data.model.OpenCurrency
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * 1.0.0 part G (S18; build/keep/v1.0.0/spec-G.md b5 "From outside", R15): each link kind opens in its currency. A
+ * payment's link opens the row's home currency (its own when added, else rupees); groups, balances, pay links, card
+ * bills and Family open rupees; Quick add and App update change nothing. A change is told, for Home's bar (G 199).
+ */
+class LinkCurrencyTest {
+    private val open = MutableStateFlow(OpenCurrency.of("USD", setOf(Expense.INR, "USD", "EUR")))
+    private val rows = mapOf(1L to Expense.INR, 2L to "USD", 3L to "GBP", 4L to "EUR")
+    private val told = mutableListOf<Triple<String, String, AppLink>>()
+    private val links = LinkCurrency(
+        open = open,
+        openCurrency = { code -> open.value = open.value.copy(code = code) },
+        rowCurrency = { rows[it] },
+        onSwitched = { previous, shown, link -> told += Triple(previous, shown, link) },
+    )
+
+    @Test fun aRupeePaymentOpensRupeesAndSaysSo() = runTest {
+        assertTrue(links.switchFor(AppLink.Payment(1)))
+        assertEquals(Expense.INR, open.value.code)
+        assertEquals(listOf(Triple("USD", Expense.INR, AppLink.Payment(1) as AppLink)), told)
+    }
+
+    @Test fun aPaymentInTheOpenCurrencyChangesNothing() = runTest {
+        assertFalse(links.switchFor(AppLink.Payment(2)))
+        assertEquals("USD", open.value.code)
+        assertTrue(told.isEmpty())
+    }
+
+    @Test fun aPaymentInAnotherAddedCurrencyOpensIt() = runTest {
+        assertTrue(links.switchFor(AppLink.Repaid(4)))
+        assertEquals("EUR", open.value.code)
+    }
+
+    @Test fun aPaymentInACurrencyNotAddedOpensRupees() = runTest {
+        assertTrue(links.switchFor(AppLink.MoneyReceived(3)))
+        assertEquals(Expense.INR, open.value.code)
+    }
+
+    @Test fun groupsCardBillsAndFamilyAreInRupees() = runTest {
+        val kinds = listOf(AppLink.Group("g1"), AppLink.AllSquare("g1", "m1", 100), AppLink.Join("t".repeat(24)), AppLink.CardBill(5), AppLink.Family)
+        for (link in kinds) {
+            open.value = open.value.copy(code = "USD")
+            assertTrue("$link", links.switchFor(link))
+            assertEquals(Expense.INR, open.value.code)
+            assertEquals(Triple("USD", Expense.INR, link), told.last())
+        }
+    }
+
+    @Test fun quickAddUpdatesAndAGonePaymentChangeNothing() = runTest {
+        for (link in listOf(AppLink.AddExpense, AppLink.Update(), AppLink.Payment(99))) {
+            assertFalse("$link", links.switchFor(link))
+        }
+        assertEquals("USD", open.value.code)
+        assertTrue(told.isEmpty())
+    }
+
+    @Test fun inRupeesARupeeLinkChangesNothing() = runTest {
+        open.value = open.value.copy(code = Expense.INR)
+        assertFalse(links.switchFor(AppLink.Group("g1")))
+        assertTrue(told.isEmpty())
+    }
+}

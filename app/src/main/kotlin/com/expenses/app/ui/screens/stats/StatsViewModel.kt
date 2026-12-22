@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.expenses.app.data.model.Account
+import com.expenses.app.data.model.Expense
 import com.expenses.app.data.model.ExpenseWithAccount
 import com.expenses.app.data.model.OpenCurrency
 import com.expenses.app.groups.data.FamilyInfo
@@ -305,7 +306,7 @@ class StatsViewModel(
         } else {
             val shown = exportable() ?: return
             exportMessage.value = null
-            effects.trySend(StatsEffect.PickPlace(StatsCsv.fileName(files.filePrefix, shown.range, shown.today)))
+            effects.trySend(StatsEffect.PickPlace(exportName(shown)))
         }
     }
 
@@ -351,10 +352,14 @@ class StatsViewModel(
         exportJob = viewModelScope.launch { writeFile(action, shown, to) }
     }
 
+    /** The file's name: with the currency's code outside rupees, `sumbuddy-USD-2026-11.csv` (1.0.0 part G, b12). */
+    private fun exportName(shown: StatsUiState): String =
+        StatsCsv.fileName(files.filePrefix, shown.range, shown.today, shown.content?.currency ?: Expense.INR)
+
     /** Writes the CSV file of [shown]'s expenses with [to] (its name and bytes) and shows how it went, as [write] says. */
     private suspend fun writeFile(action: StatsExportAction, shown: StatsUiState, to: suspend (String, ByteArray) -> StatsExportResult) {
         val rows = shown.content?.rows.orEmpty()
-        val name = StatsCsv.fileName(files.filePrefix, shown.range, shown.today)
+        val name = exportName(shown)
         val bytes = withContext(compute) { StatsCsv.bytes(rows, files.words()) }
         exportMessage.value = when (val result = to(name, bytes)) {
             is StatsExportResult.Written -> if (action == StatsExportAction.SHARE) {

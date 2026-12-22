@@ -56,6 +56,8 @@ import com.expenses.app.ui.nav.leave
 import com.expenses.app.ui.nav.rememberNavigateOnce
 import com.expenses.app.ui.theme.LocalAppHaptics
 import com.expenses.app.ui.time.undoBarMillis
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 
 /**
@@ -79,7 +81,17 @@ fun NavGraphBuilder.paymentDestinations(navController: NavController) {
 @Composable
 fun NeedsReviewRoute(onBack: () -> Unit) {
     val viewModel = appViewModel { app ->
-        NeedsReviewViewModel(app.reviews, app.expenses, app.transactions, app.clock, createSavedStateHandle())
+        NeedsReviewViewModel(
+            app.reviews,
+            app.expenses,
+            app.transactions,
+            app.clock,
+            createSavedStateHandle(),
+            // 1.0.0 part G (S18, b8, G 228): a message in an added currency is stored in it; "Add US dollars" otherwise.
+            currencies = app.currencies.open.map { it.added },
+            addCurrency = app.currencies::add,
+            fromPhoneIn = { code -> app.currencies.observeUse().first()[code]?.fromPhone ?: 0 },
+        )
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
     NeedsReviewScreen(
@@ -104,6 +116,8 @@ private fun AddToExpensesRoute(navController: NavController, entry: NavBackStack
             createSavedStateHandle(),
             // 1.0.0 part E2 (S12, E 114).
             borrowedOpen = app.loans::observeBorrowedOpen,
+            // 1.0.0 part G (S18; questions.md CL-2): lent only in rupees or an added currency.
+            added = app.loans.observeAddedCurrencies(),
         )
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -249,6 +263,10 @@ private fun ExpenseDetailRoute(navController: NavController, entry: NavBackStack
             loans = app.loans,
             // 1.0.0 part F4 (S15, F 176): the photo kept with it, looked up off the main thread.
             keptPhoto = { name -> withContext(app.dispatchers.io) { app.photoFiles.kept(name) } },
+            // 1.0.0 part G (S18, G 221, G 224): the added currencies, "Add US dollars" and its question's count.
+            currencies = app.currencies.open.map { it.added },
+            addCurrency = app.currencies::add,
+            fromPhoneIn = { code -> app.currencies.observeUse().first()[code]?.fromPhone ?: 0 },
         )
     }
     val activity = LocalActivity.current
@@ -406,6 +424,8 @@ private fun AddExpenseRoute(navController: NavController, entry: NavBackStackEnt
                 work = app.dispatchers.default,
                 words = context::getString,
             ),
+            // 1.0.0 part G (S18, G 216): the added currencies, for the chip row.
+            currencies = app.currencies.open,
         )
     }
     val state by viewModel.state.collectAsStateWithLifecycle()

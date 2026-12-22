@@ -181,21 +181,40 @@ internal fun KeepPhotoRow(keep: Boolean, splitThis: Boolean, onChange: (Boolean)
 /**
  * The Caption under the amount after a photo (spec-F.md b7, b8), or null: the printed-price line while the amount still
  * holds a printed price the photo filled (F 168), or, while the amount is empty, the line that names the bill's other
- * currency (F 173; "This bill is not in rupees." for one the app cannot name).
+ * currency (F 173). With part G (S18, spec-G.md G 219, edge case 16): "This bill looks like US dollars." when the
+ * currency is added ("Use US dollars" follows, [billCurrencyAction]), "This bill looks like Japanese yen. Add Japanese
+ * yen in You to keep it apart." when it is not; one the app cannot name: "This bill is not in rupees. Type the amount in
+ * rupees." in rupees, "This bill is not in US dollars." in another currency.
  */
 @Composable
 @ReadOnlyComposable
 internal fun amountPhotoLine(state: AddExpenseUiState): String? {
-    val bill = state.billCurrency
+    val bill = state.otherBillCurrency
     return when {
         state.showsPrintedPrice -> stringResource(R.string.photo_printed_price)
-        bill != null && state.amountIsEmpty -> if (bill == ReceiptRules.UNKNOWN_CURRENCY) {
-            stringResource(R.string.photo_currency_unknown)
-        } else {
-            stringResource(R.string.photo_currency_named, CurrencyInfo.of(bill).namePlural)
+        bill != null && state.amountIsEmpty -> when {
+            bill == ReceiptRules.UNKNOWN_CURRENCY -> if (state.inRupees) {
+                stringResource(R.string.photo_currency_unknown)
+            } else {
+                stringResource(R.string.photo_currency_unknown_in, currencyWords(state.currency))
+            }
+            state.canUseBillCurrency -> stringResource(R.string.photo_currency_looks_like, currencyWords(bill))
+            else -> stringResource(R.string.photo_currency_named, CurrencyInfo.of(bill).namePlural)
         }
         else -> null
     }
+}
+
+/**
+ * 1.0.0 part G (S18, G 219): "Use US dollars" (or "Use rupees") under the bill's line while the bill's currency is one
+ * of the chips and the amount is empty, or null.
+ */
+@Composable
+@ReadOnlyComposable
+internal fun billCurrencyAction(state: AddExpenseUiState): String? {
+    val bill = state.otherBillCurrency ?: return null
+    if (!state.canUseBillCurrency || !state.amountIsEmpty || state.showsPrintedPrice) return null
+    return stringResource(R.string.photo_currency_use, currencyWords(bill))
 }
 
 /** The Date row's line (spec-F.md b7; F 166, F 174): it says when the photo gave the date, and the month it counts in. */

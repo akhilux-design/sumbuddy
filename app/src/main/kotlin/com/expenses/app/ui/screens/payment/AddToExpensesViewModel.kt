@@ -9,6 +9,7 @@ import com.expenses.app.data.model.ExpenseStatus
 import com.expenses.app.data.model.payee
 import com.expenses.app.data.repository.ExpenseRepository
 import com.expenses.app.lend.BorrowedOpen
+import com.expenses.app.lend.LendMath
 import com.expenses.app.lend.PayBackFaces
 import com.expenses.app.notify.PaymentApps
 import com.expenses.app.ui.state.keepForm
@@ -45,6 +46,8 @@ import kotlinx.coroutines.sync.withLock
  * @param borrowedOpen 1.0.0 part E2 (S12): the borrowed loans open in a currency (`LendRepository.observeBorrowedOpen`):
  * a payment that can be paying back money borrowed offers "Lent or paid back" beside "Split it instead", with its hint
  * under the header (build/keep/v1.0.0/spec-E.md b6, b7, E 114); one already marked says so (E 124).
+ * @param added 1.0.0 part G (S18; questions.md CL-2): the currencies the person added, rupees among them: a payment in
+ * one of them can be lent (`LendMath.canLend`); one in a currency not added cannot until it is added.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class AddToExpensesViewModel(
@@ -53,6 +56,7 @@ class AddToExpensesViewModel(
     private val clock: Clock,
     savedState: SavedStateHandle,
     borrowedOpen: (currency: String) -> Flow<BorrowedOpen> = { flowOf(BorrowedOpen()) },
+    added: Flow<Set<String>> = flowOf(setOf(Expense.INR)),
 ) : ViewModel() {
     /** What the person changed so far. Null fields still show the stored value. */
     private data class Edits(
@@ -91,8 +95,11 @@ class AddToExpensesViewModel(
     private val borrowed: Flow<BorrowedOpen> = row.map { it?.expense?.currency ?: Expense.INR }.distinctUntilChanged()
         .flatMapLatest { borrowedOpen(it) }
 
+    /** The borrowed loans open in the payment's currency and the added currencies, read together. */
+    private val lending = combine(borrowed, added.map { it + Expense.INR }.distinctUntilChanged(), ::Pair)
+
     /** The screen's state. */
-    val state: StateFlow<AddToExpensesUiState> = combine(row, edits, borrowed) { row, edits, borrowed ->
+    val state: StateFlow<AddToExpensesUiState> = combine(row, edits, lending) { row, edits, (borrowed, added) ->
         val expense = row?.expense
         when {
             // While saving, the row turns ADDED a moment before the save finishes: that is this screen's own Add.
@@ -104,6 +111,7 @@ class AddToExpensesViewModel(
                 added = expense.status == ExpenseStatus.ADDED,
                 lent = expense.status == ExpenseStatus.LENT,
                 paidBack = expense.status == ExpenseStatus.GAVE_BACK,
+                movedTo = expense.movedTo?.takeIf { expense.status == ExpenseStatus.MOVED },
             )
             else -> AddToExpensesUiState.Form(
                 amountMinor = expense.amountMinor,
@@ -121,6 +129,7 @@ class AddToExpensesViewModel(
                 currency = expense.currency,
                 app = PaymentApps.of(expense.notificationApp),
                 payBack = PayBackFaces.of(expense, borrowed, LocalDate.now(clock)),
+                lendable = LendMath.canLend(expense, added),
             )
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), AddToExpensesUiState.Loading)
