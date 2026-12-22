@@ -54,7 +54,10 @@ class LentAndBorrowedScreensTest {
         compose.onNodeWithText("STILL TO GIVE BACK", useUnmergedTree = true).assertExists()
         compose.onNodeWithText("₹4,000", useUnmergedTree = true).assertExists()
         compose.onNodeWithText("to 2 people", useUnmergedTree = true).assertExists()
-        compose.onAllNodesWithContentDescription("Borrowed in all", useUnmergedTree = true).onFirst().assertExists()
+        compose.onAllNodesWithContentDescription("Borrowed", useUnmergedTree = true).onFirst().assertExists()
+        // The owner chose "Borrowed" over "Borrowed in all" (BW6-7): one line, its amount level with Gave back's.
+        compose.onAllNodesWithContentDescription("in all", substring = true, ignoreCase = true, useUnmergedTree = true)
+            .assertCountEquals(0)
         compose.onAllNodesWithContentDescription("Gave back", useUnmergedTree = true).onFirst().assertExists()
         // Read "still to give back", never "minus".
         compose.onNodeWithContentDescription("Sneha, still to give back ₹3,000, 1 loan, nothing given back").performClick()

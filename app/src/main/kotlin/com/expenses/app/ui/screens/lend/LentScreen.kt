@@ -55,7 +55,7 @@ private const val NameLines = 2
  *
  * 1.0.0 part E3 (S13a; build/keep/v1.0.0/spec-E.md E 128 to E 132): the title is "Lent and borrowed", and under it, full
  * width, the Lent | Borrowed toggle, on every state. It switches the side in place: the toggle stays and the rest fades
- * through. The Borrowed side mirrors the Lent side: STILL TO GIVE BACK on the pink card (Negative), BORROWED IN ALL and
+ * through. The Borrowed side mirrors the Lent side: STILL TO GIVE BACK on the pink card (Negative), BORROWED and
  * GAVE BACK, rows "-₹3,000" (You owe, read "still to give back", never "minus"), and its own empty states.
  *
  * @param state what to show.

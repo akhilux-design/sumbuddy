@@ -1398,7 +1398,7 @@ object LendSamples {
     // ---- 1.0.0 part E3 (S13a): Lent and borrowed, the person page, the loan page, Add a loan and Edit loan with a side
     // (spec-E.md E 128 to E 145, E 149). Borrowed: Sneha (Orange) ₹3,000 from her money in of 2 Nov, "Rent share";
     // Rahul (Green) ₹1,000 from his money in of 16 Nov; Vikram (Yellow) ₹1,500 by hand on 25 Oct, "Train tickets", given
-    // back in full on 1 Nov by a payment. Borrowed in all ₹5,500, gave back ₹1,500, still to give back ₹4,000.
+    // back in full on 1 Nov by a payment. Borrowed ₹5,500, gave back ₹1,500, still to give back ₹4,000.
 
     private val oct25 = LocalDate.of(2026, 10, 25)
 

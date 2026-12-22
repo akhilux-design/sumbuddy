@@ -45,7 +45,7 @@ sealed interface LentUiState {
      * something back ("to 2 people").
      * @param onlyOpenName the short name of the one person who still owes, so the card says "from Rahul"; null when it
      * is not exactly one. Borrowed: "to Sneha".
-     * @param lentInAllMinor every loan ever made, repaid ones too ("LENT IN ALL"; Borrowed, "BORROWED IN ALL").
+     * @param lentInAllMinor every loan ever made, repaid ones too ("LENT IN ALL"; Borrowed, "BORROWED", owner BW6-7).
      * @param gotBackMinor every repayment ("GOT BACK"; Borrowed, "GAVE BACK").
      * @param filter the chosen chip.
      * @param open the people of [filter] who still owe, most first; empty on Repaid. Borrowed: the people still to be

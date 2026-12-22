@@ -635,7 +635,7 @@
     </plurals>
     <string name="lend_borrowed_card_to_one">to %1$s</string>
     <string name="lend_borrowed_card_all_back">you have given everything back</string>
-    <string name="lend_borrowed_in_all">Borrowed in all</string>
+    <string name="lend_borrowed_in_all">Borrowed</string>
     <string name="lend_borrowed_gave_back">Gave back</string>
     <!-- All (E 130): "Still to give back · 2", "Given back · 1" -->
     <string name="lend_borrowed_still_to_give">Still to give back · %1$d</string>
