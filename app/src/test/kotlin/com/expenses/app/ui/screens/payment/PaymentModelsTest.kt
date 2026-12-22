@@ -21,6 +21,16 @@ class PaymentModelsTest {
     @Test fun fieldTextWhole() = assertEquals("1200", amountFieldText(120_000))
     @Test fun fieldTextPaise() = assertEquals("0.05", amountFieldText(5))
 
+    /** W6 review (BW6-5): a filled amount is grouped as the app writes money, and reads back as the same amount. */
+    @Test fun groupedFieldTextReadsBack() {
+        listOf(129_900L to "1,299", 12_345_650L to "1,23,456.50", 61_240L to "612.40", 5L to "0.05").forEach { (minor, text) ->
+            assertEquals(text, groupedAmountFieldText(minor))
+            assertEquals(minor, parseAmountMinor(text))
+            assertEquals(text, cleanAmountText(text))
+        }
+        // Other currencies need Android's currency data: CurrencyTypingTest checks them through LoanForms.fieldText.
+    }
+
     @Test fun amountInDebitMessage() =
         assertEquals(120_000L, amountInMessage("Rs 1200.00 debited from A/c XX4521 to VPA rk.menon@okaxis"))
 

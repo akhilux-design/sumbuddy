@@ -298,7 +298,10 @@ class AddExpenseViewModel(
     /** True once the person picked a category; the guess from "What was it for?" then stops. */
     private var categoryChosenByHand = savedState[BY_HAND_KEY] ?: false
 
-    /** True once the person opened the date picker or picked a date: a photo's date then never fills it (b7). */
+    /**
+     * True once the person picked a date, or opened the date picker on a date no photo filled: a photo's date then never
+     * fills it (b7). Never true while the date still says "From your photo" (W6 review, BW6-1).
+     */
     private var dateByHand = savedState[DATE_BY_HAND_KEY] ?: false
 
     private val form = MutableStateFlow(restore(savedState, LocalDate.now(clock)))
@@ -359,19 +362,19 @@ class AddExpenseViewModel(
                 categoryChosenByHand = true
                 guess?.cancel()
                 val choice = CategoryChoice(event.category, event.customId)
+                // A tap is the person's choice, even on the chip the photo chose: the tag goes, so a second photo or
+                // Clear never changes it (W6 review, questions.md BW6-1).
                 form.update {
-                    it.copy(
-                        category = choice.category,
-                        customCategoryId = choice.customId,
-                        photoFilled = it.photoFilled.changed(PhotoField.CATEGORY, choice != it.choice),
-                    )
+                    it.copy(category = choice.category, customCategoryId = choice.customId, photoFilled = it.photoFilled - PhotoField.CATEGORY)
                 }
             }
             is AddExpenseEvent.PaidByChosen -> form.update { f -> f.copy(paidBy = if (f.splitThis) event.memberId else null) }
             is AddExpenseEvent.PaidWithChosen -> form.update { it.copy(paidWith = event.paidWith) }
             is AddExpenseEvent.ScopeChosen -> form.update { it.copy(scope = event.scope) }
             AddExpenseEvent.PickDate -> {
-                dateByHand = true
+                // Opening the picker on today keeps a photo off the date; on a photo's date, which keeps its words
+                // when the picker is cancelled, only a date picked makes it the person's (W6 review, BW6-1).
+                if (PhotoField.DATE !in form.value.photoFilled) dateByHand = true
                 form.update { it.copy(pickingDate = true) }
             }
             is AddExpenseEvent.DatePicked -> {
@@ -686,7 +689,7 @@ class AddExpenseViewModel(
         reading?.cancel()
         val before = form.value
         form.update {
-            it.withoutPhotoValues().copy(
+            it.withoutPhotoValues(keepCategory = categoryChosenByHand, keepDate = dateByHand).copy(
                 photoName = null,
                 photo = if (tools.reader.readiness.value == PhotoReadiness.NeedsPlayServices) PhotoUi.NeedsPlayServices else PhotoUi.Idle,
                 keepPhoto = false,

@@ -179,7 +179,8 @@ data class LoanRepaymentRow(
  * @param payee who it was paid to, or null when it names nobody.
  * @param month its month ("counts in November again").
  * @param before its status before it was marked: waiting, added or ignored.
- * @param otherLoanDays the days of the other loans it also gave back ("It also comes off the loan of 10 Nov.").
+ * @param otherLoanDays the day of each other loan it also gave back, one per loan, so two loans of one day are two
+ * ("It also comes off the loan of 10 Nov.", "It also comes off 2 other loans.").
  * @param restLentMinor what it paid over that was lent ("The ₹1,000 lent to Sneha from it is removed too."), or null.
  */
 @Immutable

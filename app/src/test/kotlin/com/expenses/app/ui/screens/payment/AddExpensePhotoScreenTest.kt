@@ -117,7 +117,7 @@ class AddExpensePhotoScreenTest {
 
     /** F 168. */
     @Test fun aPrintedPriceSaysSo() {
-        show(filled.copy(amountText = "1299", printedPrice = true))
+        show(filled.copy(amountText = "1,299", printedPrice = true))
         shows("Printed price (MRP). Change it if you paid less.")
     }
 

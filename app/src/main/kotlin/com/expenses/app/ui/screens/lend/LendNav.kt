@@ -408,12 +408,7 @@ private fun LoanAddedRoute(navController: NavController, entry: NavBackStackEntr
                 LoanAddedEvent.SeeLent -> if (canSeeLent) {
                     // 1.0.0 part E3: a borrowed loan opens the section on its Borrowed side.
                     val side = if ((state as? LoanAddedUiState.Shown)?.borrowed == true) LoanDirection.BORROWED else LoanDirection.LENT
-                    once {
-                        navController.navigate(Lent(side)) {
-                            popUpTo<LoanAdded> { inclusive = true }
-                            launchSingleTop = true
-                        }
-                    }
+                    once { navController.seeLentInPlaceOf<LoanAdded>(side) }
                 }
             }
         },
@@ -516,14 +511,25 @@ private fun LoanRepaidRoute(navController: NavController, entry: NavBackStackEnt
                     viewModel.onEvent(event)
                 }
                 LoanRepaidEvent.SeeLent -> if (canSeeLent) {
-                    once {
-                        navController.navigate(Lent()) {
-                            popUpTo<LoanRepaid> { inclusive = true }
-                            launchSingleTop = true
-                        }
-                    }
+                    once { navController.seeLentInPlaceOf<LoanRepaid>(LoanDirection.LENT) }
                 }
             }
         },
     )
+}
+
+/**
+ * "See everything you lent and borrowed" on the result screen [R] (Lent, Paid back for a loan, Paid back for a payment):
+ * the Lent section on [side] in the result's place.
+ *
+ * A Lent section right under the result goes too, so a new one opens on [side] (W6 review, questions.md BW6-3): kept
+ * by `launchSingleTop`, its ViewModel would show the side it was opened on, or the one the person moved it to, instead
+ * of [side] (BS11-2). Anywhere else in the back stack, a Lent section stays where it is.
+ */
+internal inline fun <reified R : Any> NavController.seeLentInPlaceOf(side: LoanDirection) {
+    val lentUnder = previousBackStackEntry?.destination?.hasRoute<Lent>() == true
+    navigate(Lent(side)) {
+        if (lentUnder) popUpTo<Lent> { inclusive = true } else popUpTo<R> { inclusive = true }
+        launchSingleTop = true
+    }
 }

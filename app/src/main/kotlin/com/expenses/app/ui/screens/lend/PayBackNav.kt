@@ -122,12 +122,7 @@ private fun PaidBackRoute(navController: NavController, entry: NavBackStackEntry
                 }
                 PaidBackEvent.SeeLent -> if (canSeeLent) {
                     // 1.0.0 part E3: paying back is about money borrowed: the section opens on its Borrowed side.
-                    once {
-                        navController.navigate(Lent(LoanDirection.BORROWED)) {
-                            popUpTo<PaidBack> { inclusive = true }
-                            launchSingleTop = true
-                        }
-                    }
+                    once { navController.seeLentInPlaceOf<PaidBack>(LoanDirection.BORROWED) }
                 }
             }
         },

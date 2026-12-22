@@ -159,8 +159,8 @@ class AddExpensePhotoTest {
 
         val second = vm.pick(PhotoSamples.priceTag)
         // The first photo's amount and category give way to the second's; its date, which the second has none of,
-        // goes back to today; what was typed stays.
-        assertEquals("1299", second.amountText)
+        // goes back to today; what was typed stays. The amount is grouped as F 168 writes it, "₹1,299" (BW6-5).
+        assertEquals("1,299", second.amountText)
         assertTrue(second.printedPrice)
         assertTrue(second.showsPrintedPrice)
         assertEquals(Category.SHOPPING, second.category)
@@ -452,6 +452,73 @@ class AddExpensePhotoTest {
         vm.onEvent(AddExpenseEvent.SheetClosed)
         assertNull(vm.state.value.sheet)
         assertNull(vm.state.value.photoName)
+    }
+
+    /** W6 review (BW6-1): a tap on the chip the photo chose makes it the person's, so no later photo or Clear moves it. */
+    @Test fun tappingThePhotosChipKeepsItThroughASecondPhotoAndClear() = runTest {
+        val vm = form()
+        vm.pick(PhotoSamples.bill)
+        vm.onEvent(AddExpenseEvent.CategoryChosen(Category.MEDICAL))
+        assertEquals(setOf(PhotoField.AMOUNT, PhotoField.WHAT_FOR, PhotoField.DATE), vm.state.value.photoFilled)
+
+        val again = vm.pick(PhotoSamples.bill)
+        assertEquals(Category.MEDICAL, again.category)
+        assertFalse(PhotoField.CATEGORY in again.photoFilled)
+        val priceTag = vm.pick(PhotoSamples.priceTag)
+        assertEquals(Category.MEDICAL, priceTag.category)
+        assertFalse(PhotoField.CATEGORY in priceTag.photoFilled)
+
+        vm.onEvent(AddExpenseEvent.ClearPhoto)
+        val cleared = vm.state.first { it.photoName == null }
+        assertEquals(Category.MEDICAL, cleared.category)
+    }
+
+    /**
+     * W6 review (BW6-1): opening the date picker on the photo's date and cancelling it leaves the date the photo's, with
+     * its words, so the next photo's date replaces it; the form never falls back to today without saying so.
+     */
+    @Test fun aCancelledDatePickerLeavesThePhotosDateToTheNextPhoto() = runTest {
+        val vm = form()
+        vm.pick(billOn(LocalDate.of(2026, 10, 30)))
+        vm.onEvent(AddExpenseEvent.PickDate)
+        vm.onEvent(AddExpenseEvent.DatePickerClosed)
+        assertEquals(LocalDate.of(2026, 10, 30), vm.state.value.date)
+        assertTrue(PhotoField.DATE in vm.state.value.photoFilled)
+
+        val same = vm.pick(billOn(LocalDate.of(2026, 10, 30)))
+        assertEquals(LocalDate.of(2026, 10, 30), same.date)
+        assertTrue(PhotoField.DATE in same.photoFilled)
+        assertEquals(YearMonth.of(2026, 10), same.month)
+
+        val other = vm.pick(billOn(LocalDate.of(2026, 10, 28)))
+        assertEquals(LocalDate.of(2026, 10, 28), other.date)
+        assertTrue(PhotoField.DATE in other.photoFilled)
+
+        // A date picked is the person's: no photo changes it after that.
+        vm.onEvent(AddExpenseEvent.PickDate)
+        vm.onEvent(AddExpenseEvent.DatePicked(LocalDate.of(2026, 11, 2)))
+        val picked = vm.pick(billOn(LocalDate.of(2026, 10, 30)))
+        assertEquals(LocalDate.of(2026, 11, 2), picked.date)
+        assertFalse(PhotoField.DATE in picked.photoFilled)
+    }
+
+    /** W6 review (BW6-1): what is the person's keeps its value even if its tag was somehow left; only the tag goes. */
+    @Test fun clearingThePhotosValuesKeepsACategoryAndDateThatAreThePersons() {
+        val form = AddExpenseUiState.empty(today).copy(
+            amountText = "612.40",
+            category = Category.MEDICAL,
+            date = LocalDate.of(2026, 10, 30),
+            photoFilled = setOf(PhotoField.AMOUNT, PhotoField.CATEGORY, PhotoField.DATE),
+        )
+        val kept = form.withoutPhotoValues(keepCategory = true, keepDate = true)
+        assertEquals("", kept.amountText)
+        assertEquals(Category.MEDICAL, kept.category)
+        assertEquals(LocalDate.of(2026, 10, 30), kept.date)
+        assertTrue(kept.photoFilled.isEmpty())
+
+        val cleared = form.withoutPhotoValues()
+        assertEquals(Category.OTHER, cleared.category)
+        assertEquals(today, cleared.date)
     }
 
     @Test fun editingAFieldTakesItsWordsAway() = runTest {

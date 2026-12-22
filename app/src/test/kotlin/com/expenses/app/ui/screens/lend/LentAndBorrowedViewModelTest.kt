@@ -218,6 +218,22 @@ class LentAndBorrowedViewModelTest {
         assertEquals(1, test.loans.observeLoan(older).first()!!.repayments.size)
     }
 
+    /**
+     * W6 review (BW6-4): two other loans of one day are two loans, so E 141's Remove says "It also comes off 2 other
+     * loans." rather than "the loan of 10 Oct".
+     */
+    @Test fun twoOtherLoansOfOneDayCountAsTwo() = runTest {
+        val sample = test.writeBorrowedSample()
+        val oct10 = LocalDate.of(2026, 10, 10)
+        repeat(2) {
+            test.loans.addLoan(com.expenses.app.lend.PersonChoice.Existing(sample.sneha), 100_000, oct10, null, LoanDirection.BORROWED)!!
+        }
+        // ₹5,000 gives back all three: ₹3,000 of 2 Nov and ₹1,000 twice on 10 Oct.
+        test.paySneha(500_000, sample.snehaLoan, status = ExpenseStatus.DETECTED)
+        val row = loan(sample.snehaLoan).shown { it.repayments.isNotEmpty() }.repayments.single()
+        assertEquals(listOf(oct10, oct10), row.payment!!.otherLoanDays)
+    }
+
     @Test fun aLentLoanHasNoPaymentOnItsRepaymentRows() = runTest {
         val sample = test.writeLentSample()
         val row = loan(sample.bikeRepair).shown().repayments.single()

@@ -4,11 +4,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import com.expenses.app.R
 import com.expenses.app.data.model.Expense
-import com.expenses.app.ui.format.CurrencyInfo
 import com.expenses.app.ui.format.formatMoney
 import com.expenses.app.ui.screens.payment.AMOUNT_TEXT_MAX
-import com.expenses.app.ui.screens.payment.amountFieldText
 import com.expenses.app.ui.screens.payment.cleanAmountText
+import com.expenses.app.ui.screens.payment.groupedAmountFieldText
 import com.expenses.app.ui.screens.payment.parseAmountMinor
 import com.expenses.app.ui.screens.payment.shortDate
 import java.time.LocalDate
@@ -36,11 +35,7 @@ internal object LoanForms {
      * An amount for the Amount field: "3,000" for ₹3,000 (the mark is drawn before it), "1,234.50" with paise; "4,500"
      * for JP¥4,500. The grouping is the currency's own.
      */
-    fun fieldText(amountMinor: Long, currency: String = Expense.INR): String {
-        val info = CurrencyInfo.of(currency)
-        return formatMoney(amountMinor, info).removePrefix(info.mark).takeIf { parseAmountMinor(it, currency) == amountMinor }
-            ?: amountFieldText(amountMinor, currency)
-    }
+    fun fieldText(amountMinor: Long, currency: String = Expense.INR): String = groupedAmountFieldText(amountMinor, currency)
 
     /** What [read] found. */
     sealed interface Result {

@@ -585,10 +585,21 @@ data class LoanAdded(val loanId: Long)
  * 1.0.0 part E3 (S13a; build/keep/v1.0.0/spec-E.md E 128 to E 132): "Lent and borrowed", with a Lent | Borrowed toggle
  * that switches the side in place; the route keeps the side it opened on, so Back returns to it.
  *
- * @param side the side to open on: Lent, or Borrowed (the Borrowed results and, from S13b, Home's second row).
+ * The side is a [LoanDirection]'s name, never the enum itself: Navigation finds an enum argument's class by its name,
+ * which R8 renames in a release build, so the app would stop on start (W6 review, questions.md BW6-2;
+ * `RouteArgumentsTest`).
+ *
+ * @param sideName the side to open on, a [LoanDirection]'s name: Lent, or Borrowed (the Borrowed results and, from
+ * S13b, Home's second row); read it with [side].
  */
 @Serializable
-data class Lent(val side: LoanDirection = LoanDirection.LENT)
+data class Lent(val sideName: String = LoanDirection.LENT.name) {
+    /** The route for [side]. */
+    constructor(side: LoanDirection) : this(side.name)
+
+    /** The side to open on; Lent for a name it does not know. */
+    val side: LoanDirection get() = loanDirectionOf(sideName)
+}
 
 /**
  * A loan's page (design/spec/screens/03-getting-paid-back 47, 48, 50 to 52): who, how much, what is back and the
@@ -629,10 +640,17 @@ data class LoanRepaid(val creditExpenseId: Long)
  * from, which its "Add" passes on to [AddLoan] (b10).
  *
  * @param personId the person ([com.expenses.app.lend.LendPerson.id]).
- * @param side the side of the section the page was opened from; Lent from anywhere else.
+ * @param sideName the side of the section the page was opened from, a [LoanDirection]'s name (as [Lent.sideName]);
+ * Lent from anywhere else. Read it with [side].
  */
 @Serializable
-data class LentPerson(val personId: Long, val side: LoanDirection = LoanDirection.LENT)
+data class LentPerson(val personId: Long, val sideName: String = LoanDirection.LENT.name) {
+    /** The route for [personId] opened from [side]. */
+    constructor(personId: Long, side: LoanDirection) : this(personId, side.name)
+
+    /** The side of the section the page was opened from. */
+    val side: LoanDirection get() = loanDirectionOf(sideName)
+}
 
 /**
  * Add a loan (design/spec/screens/03-getting-paid-back 65, 66, 68): money lent by hand, with no payment behind it. A
@@ -643,10 +661,20 @@ data class LentPerson(val personId: Long, val side: LoanDirection = LoanDirectio
  * replaces it with [BorrowPayment] for the money in picked.
  *
  * @param personId the person chosen to start with ("Add" on their page), or null for nobody.
- * @param side the side chosen to start with: Borrowed from the Borrowed side or a person page opened from it.
+ * @param sideName the side chosen to start with, a [LoanDirection]'s name (as [Lent.sideName]): Borrowed from the
+ * Borrowed side or a person page opened from it. Read it with [side].
  */
 @Serializable
-data class AddLoan(val personId: Long? = null, val side: LoanDirection = LoanDirection.LENT)
+data class AddLoan(val personId: Long? = null, val sideName: String = LoanDirection.LENT.name) {
+    /** The route for [personId] (or nobody) on [side]. */
+    constructor(personId: Long? = null, side: LoanDirection) : this(personId, side.name)
+
+    /** The side chosen to start with. */
+    val side: LoanDirection get() = loanDirectionOf(sideName)
+}
+
+/** The [LoanDirection] named [name] in a route, or Lent for a name it does not know (W6 review, BW6-2). */
+private fun loanDirectionOf(name: String): LoanDirection = LoanDirection.entries.firstOrNull { it.name == name } ?: LoanDirection.LENT
 
 /**
  * Edit loan (design/spec/screens/03-getting-paid-back 71, 74, 76): who, the note and, for a loan added by hand, the

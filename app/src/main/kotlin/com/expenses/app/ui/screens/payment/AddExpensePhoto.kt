@@ -127,15 +127,18 @@ internal val AddExpenseUiState.amountIsEmpty: Boolean get() = amountText.none { 
  * The form with every field that still carries a photo's words put back to its empty value (spec-F.md b7, "Clear what
  * the photo filled", F 169): amount empty, what-for empty, category Other, date today. What the person typed or tapped
  * stays. The photo itself stays; the caller removes it when it must go.
+ *
+ * @param keepCategory true once a chip was tapped by hand: the category stays whatever its tag says (W6 review, BW6-1).
+ * @param keepDate true once the date is the person's: the date stays whatever its tag says.
  */
-internal fun AddExpenseUiState.withoutPhotoValues(): AddExpenseUiState {
-    val category = PhotoField.CATEGORY in photoFilled
+internal fun AddExpenseUiState.withoutPhotoValues(keepCategory: Boolean = false, keepDate: Boolean = false): AddExpenseUiState {
+    val category = PhotoField.CATEGORY in photoFilled && !keepCategory
     return copy(
         amountText = if (PhotoField.AMOUNT in photoFilled) "" else amountText,
         whatFor = if (PhotoField.WHAT_FOR in photoFilled) "" else whatFor,
         category = if (category) Category.OTHER else this.category,
         customCategoryId = if (category) null else customCategoryId,
-        date = if (PhotoField.DATE in photoFilled) today else date,
+        date = if (PhotoField.DATE in photoFilled && !keepDate) today else date,
         photoFilled = emptySet(),
         printedPrice = false,
         billCurrency = null,
@@ -160,11 +163,12 @@ internal fun AddExpenseUiState.filledFrom(
     categoryByHand: Boolean,
     dateByHand: Boolean,
 ): AddExpenseUiState {
-    var form = withoutPhotoValues()
+    var form = withoutPhotoValues(keepCategory = categoryByHand, keepDate = dateByHand)
     val filled = mutableSetOf<PhotoField>()
     val amount = read.amountIn(currency)
     if (amount != null && form.amountIsEmpty) {
-        form = form.copy(amountText = amountFieldText(amount, currency), amountError = false)
+        // Grouped as the design writes it, "₹1,299" (F 168; W6 review, BW6-5).
+        form = form.copy(amountText = groupedAmountFieldText(amount, currency), amountError = false)
         filled += PhotoField.AMOUNT
     }
     if (whatFor != null && form.whatFor.isBlank()) {

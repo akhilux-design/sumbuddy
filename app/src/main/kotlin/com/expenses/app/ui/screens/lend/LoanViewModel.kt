@@ -321,7 +321,8 @@ internal fun RepaymentView.paymentOf(debits: Map<Long, DebitRepayment?>, loanId:
         payee = payment.expense.payee?.takeIf { it.isNotBlank() },
         month = YearMonth.from(payment.expense.occurredAt.atZone(clock.zone)),
         before = repayment.priorStatus ?: paid.priorStatus,
-        otherLoanDays = paid.parts.map { it.view.loan }.filter { it.id != loanId }.map { it.lentOn }.distinct(),
+        // One day per other loan, two loans of one day counted twice ("It also comes off 2 other loans."; W6 review, BW6-4).
+        otherLoanDays = paid.parts.map { it.view.loan }.filter { it.id != loanId }.distinctBy { it.id }.map { it.lentOn },
         restLentMinor = paid.extraLoan?.loan?.amountMinor,
     )
 }
