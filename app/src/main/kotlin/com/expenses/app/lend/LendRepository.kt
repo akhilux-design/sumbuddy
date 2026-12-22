@@ -9,7 +9,6 @@ import com.expenses.app.data.repository.ExpenseRepository
 import com.expenses.app.data.repository.TransactionRunner
 import com.expenses.app.groups.data.Person
 import com.expenses.app.ui.format.shortName
-import com.expenses.parser.Direction
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
@@ -730,8 +729,7 @@ class LendRepository(
      * not a borrowed loan's money in (spec-E.md b11).
      */
     private suspend fun isRepayableCredit(expense: Expense): Boolean =
-        expense.direction == Direction.CREDIT && expense.currency in added() && expense.status == ExpenseStatus.ADDED &&
-            expense.amountMinor > 0 && dao.loanOfPayment(expense.id)?.direction != LoanDirection.BORROWED
+        LendMath.isRepayableCredit(expense, added()) && dao.loanOfPayment(expense.id)?.direction != LoanDirection.BORROWED
 
     /** True when money in [creditId] is a repayment of a lent loan. */
     private suspend fun isLentRepayment(creditId: Long): Boolean {
@@ -741,6 +739,12 @@ class LendRepository(
 
     /** The currencies the person added (rupees always among them). */
     private suspend fun added(): Set<String> = openCurrency().first().added
+
+    /**
+     * The currencies the person added (rupees always among them), as they change: money in any of them can be marked as
+     * paying back a lent loan in its own currency ([LendMath.isRepayableCredit]; W8 review, BW8-3) or as borrowed.
+     */
+    fun observeAddedCurrencies(): Flow<Set<String>> = openCurrency().map { it.added }.distinctUntilChanged()
 
     private companion object {
         /** Oldest first: day, then id. */

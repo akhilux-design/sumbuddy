@@ -4,10 +4,13 @@ import androidx.activity.ComponentActivity
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -45,11 +48,11 @@ class YouCurrencyTest {
     private var state by mutableStateOf(YouSamples.default)
     private var sheet by mutableStateOf<CurrencySheetUiState?>(null)
 
-    private fun show(shown: YouUiState, shownSheet: CurrencySheetUiState? = null) {
+    private fun show(shown: YouUiState, shownSheet: CurrencySheetUiState? = null, reducedMotion: Boolean = true) {
         state = shown
         sheet = shownSheet
         compose.setContent {
-            AppTheme(dark = true, reducedMotion = true) {
+            AppTheme(dark = true, reducedMotion = reducedMotion) {
                 MainScaffold(active = MainTab.You, onSelect = {}) { padding ->
                     YouScreen(
                         state = state,
@@ -133,5 +136,39 @@ class YouCurrencyTest {
             listOf(CurrencySheetEvent.Choose("USD"), CurrencySheetEvent.AddCurrency, CurrencySheetEvent.Close),
             sheetEvents,
         )
+    }
+
+    /**
+     * W8 review (BW8-2): a tap on "US dollar" closes the sheet; You then passes no sheet state (the sheet's own state is
+     * read only while it is open), and the settings have the choice a moment later. While the sheet leaves, its tick
+     * moves to US dollar, as the Theme sheet's tick moves to the theme just chosen; before, it stayed on Indian rupee.
+     */
+    @Test fun theLeavingSheetTicksTheCurrencyJustChosen() {
+        val rupees = CurrencySheetItem.Currency(Expense.INR, 1_824_000, selected = true, removable = false)
+        val dollars = CurrencySheetItem.Currency("USD", 41_250, selected = false, removable = true)
+        show(
+            YouSamples.default.copy(currencySheetOpen = true),
+            CurrencySheetUiState(YearMonth.of(2026, 11), Expense.INR, listOf(rupees, dollars)),
+            reducedMotion = false,
+        )
+        compose.onNode(hasText("US dollar", substring = false)).assertIsNotSelected()
+        compose.onNode(hasText("Indian rupee", substring = false)).assertIsSelected()
+
+        compose.mainClock.autoAdvance = false
+        state = state.copy(currencySheetOpen = false)
+        sheet = null
+        Snapshot.sendApplyNotifications()
+        compose.mainClock.advanceTimeByFrame()
+        state = state.copy(currency = "USD")
+        Snapshot.sendApplyNotifications()
+        compose.mainClock.advanceTimeByFrame()
+        compose.mainClock.advanceTimeBy(32)
+
+        // Still leaving: the rows it closed on, the tick on US dollar.
+        compose.onNode(hasText("US dollar", substring = false)).assertIsSelected()
+        compose.onNode(hasText("Indian rupee", substring = false)).assertIsNotSelected()
+
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.onNode(hasText("US dollar", substring = false)).assertDoesNotExist()
     }
 }

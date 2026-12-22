@@ -211,6 +211,8 @@ private fun YouRoute(
                     foundApps = { PaymentApps.found(appContext.packageManager) },
                 )
             },
+            // 1.0.0 part G (W8 review): the Currency sheet stays open under Add a currency, also after Android ends the app.
+            savedState = createSavedStateHandle(),
         )
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -248,7 +250,7 @@ private fun YouRoute(
                         viewModel.onEvent(YouEvent.CloseCurrency)
                     }
                     is CurrencySheetEvent.Choose, is CurrencySheetEvent.Remove, is CurrencySheetEvent.Undo,
-                    CurrencySheetEvent.ConfirmDelete, CurrencySheetEvent.CancelDelete,
+                    is CurrencySheetEvent.ConfirmDelete, CurrencySheetEvent.CancelDelete,
                     -> currencySheetModel.onEvent(event)
                 }
             },

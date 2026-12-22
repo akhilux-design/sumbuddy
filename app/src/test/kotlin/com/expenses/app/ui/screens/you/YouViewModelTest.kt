@@ -1,6 +1,7 @@
 package com.expenses.app.ui.screens.you
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.lifecycle.SavedStateHandle
 import com.expenses.app.data.repository.TestClock
 import com.expenses.app.data.repository.TestDatabase
 import com.expenses.app.data.settings.SettingsRepository
@@ -279,5 +280,32 @@ class YouViewModelTest {
         assertEquals(QuickAddPage.Steps, quickAddPage(tileAdded = false, canRequestTile = false, refused = false))
         assertEquals(QuickAddPage.Added, quickAddPage(tileAdded = true, canRequestTile = true, refused = true))
         assertEquals(QuickAddPage.Added, quickAddPage(tileAdded = true, canRequestTile = false, refused = false))
+    }
+
+    /**
+     * W8 review (BW8-6), spec-G.md G1: "back from the screen shows the sheet again". The Currency sheet stays open under
+     * Add a currency also when Android ends the app meanwhile: You's new ViewModel, made with the saved state, has it
+     * open; closed, it stays closed.
+     */
+    @Test fun theCurrencySheetIsStillOpenAfterAndroidEndsTheApp() = runTest {
+        val settings = SettingsRepository(PreferenceDataStoreFactory.create(scope = backgroundScope) { File(folder, "settings.preferences_pb") })
+        val saved = SavedStateHandle()
+        fun you(): YouViewModel {
+            val vm = viewModels.keep {
+                YouViewModel(settings, test.accounts, test.readSms, TestClock, MutableStateFlow(AuthState.SignedOut), savedState = saved)
+            }
+            backgroundScope.launch { vm.state.collect {} }
+            return vm
+        }
+        val first = you()
+        first.onEvent(YouEvent.OpenCurrency)
+        assertTrue(first.state.filterNotNull().first { it.currencySheetOpen }.currencySheetOpen)
+
+        val second = you()
+        assertTrue(second.state.filterNotNull().first().currencySheetOpen)
+
+        second.onEvent(YouEvent.CloseCurrency)
+        assertFalse(second.state.filterNotNull().first { !it.currencySheetOpen }.currencySheetOpen)
+        assertFalse(you().state.filterNotNull().first().currencySheetOpen)
     }
 }

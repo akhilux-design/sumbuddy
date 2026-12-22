@@ -2,6 +2,7 @@ package com.expenses.app.ui.screens.home
 
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -111,6 +112,8 @@ private fun HomeRoute(contentPadding: PaddingValues, navController: NavControlle
     }
     val haptics = LocalAppHaptics.current
     val state by viewModel.state.collectAsStateWithLifecycle()
+    // 1.0.0 part G (W8 review): the currency open now, never a value kept from before Home left.
+    val openCurrency by viewModel.openCurrencyNow.collectAsStateWithLifecycle()
     val activity = LocalActivity.current
     // Another tab or screen opened, or the app went to the background: "Payment ignored" goes. Turning the phone
     // stops the screen too, but Home comes straight back, so the bar stays.
@@ -124,9 +127,7 @@ private fun HomeRoute(contentPadding: PaddingValues, navController: NavControlle
     }
     val once = rememberNavigateOnce()
     val listState = rememberLazyListState()
-    state?.let { shown ->
-        // 1.0.0 part G (S16, spec-G.md b4, b5): in a currency just opened, on You or by adding it, Home starts at its top.
-        BackToTopInANewCurrency(currency = shown.currency, listState = listState)
+    HomeInOpenCurrency(state = state, openCurrency = openCurrency, listState = listState) { shown ->
         HomeScreen(
             state = shown,
             contentPadding = contentPadding,
@@ -225,5 +226,35 @@ private fun HomeRoute(contentPadding: PaddingValues, navController: NavControlle
                 }
             },
         )
+    }
+}
+
+/**
+ * Home's [state] as it is drawn (1.0.0 part G, S16 BS16-2; W8 review, BW8-5): never one read for another currency than
+ * [openCurrency], the one open now, and in a currency just opened (switched on You, or added) its list back at its top
+ * ([BackToTopInANewCurrency]); back in the currency it last showed, it keeps its place.
+ *
+ * Home's state is kept while Home is away and stops being read 5 s after it left, so after a switch made meanwhile the
+ * first state Home gets back is the old currency's. Drawn, it showed the other currency's Home for a moment and moved
+ * the list (a shorter list even lost the place), and a switch and a switch back while Home was away took Home to its
+ * top. It is not drawn: Home waits the moment until its state is read in the open currency.
+ *
+ * @param state Home's state as last read, or null before the first read.
+ * @param openCurrency the open currency's code as it is now (`HomeViewModel.openCurrencyNow`), or null before it is read.
+ * @param listState the list's scroll position.
+ * @param content Home, given the state to draw.
+ */
+@Composable
+internal fun HomeInOpenCurrency(
+    state: HomeUiState?,
+    openCurrency: String?,
+    listState: LazyListState,
+    content: @Composable (HomeUiState) -> Unit,
+) {
+    val shown = state?.takeUnless { it.readForAnotherCurrency(openCurrency) }
+    if (shown != null) {
+        // spec-G.md b4, b5: in a currency just opened, on You or by adding it, Home starts at its top.
+        BackToTopInANewCurrency(currency = shown.currency, listState = listState)
+        content(shown)
     }
 }

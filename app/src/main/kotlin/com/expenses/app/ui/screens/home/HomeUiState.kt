@@ -85,6 +85,16 @@ data class HomeUiState(
      * rupees Add expense ignores it.
      */
     val addsToFamily: Boolean get() = view == HomeView.Family
+
+    /**
+     * 1.0.0 part G (W8 review, BW8-5): whether this state was read for another currency than [openCurrency], the one open
+     * now (null: not read yet): a Me side in another currency. Home's state is kept while Home is away and stops being
+     * read 5 s after it left, so when the person switched currency meanwhile, the first state Home gets back is the old
+     * currency's; Home waits for the new one instead of drawing it (and its list at the old place). The Family side is
+     * rupees whatever is open, so it is never read for another currency.
+     */
+    fun readForAnotherCurrency(openCurrency: String?): Boolean =
+        openCurrency != null && view == HomeView.Me && currency != openCurrency
 }
 
 /**

@@ -73,6 +73,16 @@ object LendMath {
     }
 
     /**
+     * Whether money in [credit] can be a friend paying back a lent loan (spec D5; 1.0.0, spec-G.md R3, R7): listed money
+     * in (ADDED) above 0, in rupees or a currency the person [added]. It is matched only against lent loans in its own
+     * currency ([LendRepository.repayFromCredit]); before the W8 review the screens and the question after new SMS took
+     * rupees only, though a currency could be added (BW8-3).
+     */
+    fun isRepayableCredit(credit: Expense, added: Set<String> = RUPEES): Boolean =
+        credit.direction == Direction.CREDIT && credit.currency in added + Expense.INR &&
+            credit.status == ExpenseStatus.ADDED && credit.amountMinor > 0
+
+    /**
      * Why money in [credit] cannot be marked as borrowed (1.0.0, spec-E.md b3), or null when it can: listed money in of
      * the person's own (ADDED), not into a credit card or wallet and not paid by card or wallet (a refund), in rupees or
      * a currency the person [added], not a friend paying a lent loan back ([isRepayment]) and not borrowed already

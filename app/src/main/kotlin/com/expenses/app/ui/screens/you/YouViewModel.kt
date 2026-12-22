@@ -1,5 +1,6 @@
 package com.expenses.app.ui.screens.you
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.expenses.app.cardbill.CardBillReminders
@@ -55,6 +56,8 @@ import kotlinx.coroutines.launch
  * @param paymentNotifications 1.0.0 part A: payment notifications' state for TRACKING's row, read again at each of its
  * checks (You shown again, [onResumed]: Android's access or the apps on this phone may have changed meanwhile;
  * `observePayNotifStatus`).
+ * @param savedState where whether the Currency sheet is open is kept while Android stops the app (W8 review, BW8-6), so
+ * Back from Add a currency shows the sheet again after the app was ended in the background.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class YouViewModel(
@@ -69,6 +72,7 @@ class YouViewModel(
     lendSummary: (currency: String) -> Flow<LendSummary> = { flowOf(LendSummary.Empty) },
     private val canRequestTile: Boolean = QuickAdd.canRequestTile(),
     paymentNotifications: (checks: Flow<Unit>) -> Flow<PayNotifStatus> = { flowOf(PayNotifStatus.Off) },
+    private val savedState: SavedStateHandle = SavedStateHandle(),
 ) : ViewModel() {
     /** Counts the times You was shown again ([onResumed]), when payment notifications' state is read again. */
     private val shownAgain = MutableStateFlow(0)
@@ -80,10 +84,12 @@ class YouViewModel(
     private val quickAddSheet = MutableStateFlow<QuickAddSheet?>(null)
 
     /**
-     * Whether the Currency sheet is open (1.0.0 part G, G 182 to G 187). As the Theme sheet, it lives as long as this
-     * ViewModel, so it is still open when the person comes back from Add a currency.
+     * Whether the Currency sheet is open (1.0.0 part G, G 182 to G 187). It is kept in [savedState], so it is still open
+     * when the person comes back from Add a currency, also after Android ended the app meanwhile (spec-G.md G1: "back
+     * from the screen shows the sheet again"; W8 review, BW8-6). Add a currency is the only screen opened over a sheet
+     * of You, so the Theme and Quick add sheets live as long as this ViewModel only.
      */
-    private val currencySheetOpen = MutableStateFlow(false)
+    private val currencySheetOpen = savedState.getStateFlow(CURRENCY_SHEET_KEY, false)
 
     /** What the tab shows; null until the first read of the settings, the session and the database. */
     val state: StateFlow<YouUiState?> = combine(
@@ -167,8 +173,8 @@ class YouViewModel(
             YouEvent.OpenQuickAdd -> quickAddSheet.value = QuickAddSheet()
             YouEvent.CloseQuickAdd -> quickAddSheet.value = null
             // 1.0.0 part G: the sheet's own ViewModel switches, removes and deletes (CurrencyViewModel).
-            YouEvent.OpenCurrency -> currencySheetOpen.value = true
-            YouEvent.CloseCurrency -> currencySheetOpen.value = false
+            YouEvent.OpenCurrency -> savedState[CURRENCY_SHEET_KEY] = true
+            YouEvent.CloseCurrency -> savedState[CURRENCY_SHEET_KEY] = false
             YouEvent.OpenAccountsAndCards, YouEvent.OpenTrackingStartDate, YouEvent.OpenWhatWeRead,
             YouEvent.OpenAccount, YouEvent.SignIn, YouEvent.OpenImport, YouEvent.OpenFamily, YouEvent.OpenSourceCode,
             YouEvent.OpenCategories, YouEvent.OpenAppUpdate, is YouEvent.OpenLent, YouEvent.AddQuickTile,
@@ -253,5 +259,8 @@ class YouViewModel(
 
         /** How long the reads stay active after the screen stops watching, so a rotation does not restart them. */
         const val STOP_TIMEOUT_MILLIS = 5_000L
+
+        /** Where [currencySheetOpen] is kept. */
+        const val CURRENCY_SHEET_KEY = "you_currency_sheet_open"
     }
 }

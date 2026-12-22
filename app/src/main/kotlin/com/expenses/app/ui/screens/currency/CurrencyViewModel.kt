@@ -6,6 +6,7 @@ import com.expenses.app.data.model.Expense
 import com.expenses.app.data.model.OpenCurrency
 import com.expenses.app.data.repository.CurrencyRepository
 import com.expenses.app.data.repository.CurrencyUse
+import com.expenses.app.data.repository.DeleteOutcome
 import com.expenses.app.data.repository.RemoveOutcome
 import com.expenses.app.ui.time.UNDO_BAR_MILLIS
 import java.time.YearMonth
@@ -21,6 +22,8 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -54,7 +57,8 @@ sealed interface CurrencySheetItem {
 }
 
 /**
- * "Delete US dollars?" (G 187): the currency that holds data and what deleting it does, by count.
+ * "Delete US dollars?" (G 187): the currency that holds data and what deleting it does, by count. The counts are read
+ * again while the dialog shows (W8 review, BW8-4), so they are always what it holds now.
  *
  * @param code the currency.
  * @param typed payments typed in it: deleted.
@@ -79,6 +83,26 @@ data class CurrencySheetUiState(
     val deleting: CurrencyDeleteAsk? = null,
 )
 
+/**
+ * This sheet with [code] as the open currency: its row ticked and without Remove, every other row as
+ * [CurrencyViewModel] shows it with [code] open; the totals and the lines stay. You draws the leaving sheet this way
+ * with the open currency it reads from the settings, so while the sheet leaves the tick moves to the currency just
+ * chosen, as the Theme sheet's tick does (W8 review, BW8-2).
+ */
+fun CurrencySheetUiState.openOn(code: String): CurrencySheetUiState {
+    if (code == open) return this
+    return copy(
+        open = code,
+        items = items.map { item ->
+            if (item is CurrencySheetItem.Currency) {
+                item.copy(selected = item.code == code, removable = item.code != Expense.INR && item.code != code)
+            } else {
+                item
+            }
+        },
+    )
+}
+
 /** What the person does on the Currency sheet. */
 sealed interface CurrencySheetEvent {
     /** A tap on a currency's row: opens it and closes the sheet (spec-G.md b5); on the open one, only closes it. */
@@ -90,8 +114,11 @@ sealed interface CurrencySheetEvent {
     /** "Undo" on a removed line (G 186): the currency is back, with the same rows. */
     data class Undo(val code: String) : CurrencySheetEvent
 
-    /** "Delete US dollars" in G 187. */
-    data object ConfirmDelete : CurrencySheetEvent
+    /**
+     * "Delete US dollars" in G 187, on the dialog that showed [shown]: the currency is deleted only while it holds what
+     * [shown] says; otherwise the dialog asks again with the counts as they are now (W8 review, BW8-4).
+     */
+    data class ConfirmDelete(val shown: CurrencyDeleteAsk) : CurrencySheetEvent
 
     /** "Cancel", Back or the scrim in G 187: nothing changes. */
     data object CancelDelete : CurrencySheetEvent
@@ -131,8 +158,13 @@ class CurrencyViewModel(
     private val sleep: suspend (Long) -> Unit = { delay(it) },
 ) : ViewModel() {
     private val lines = MutableStateFlow<Map<String, CurrencySheetItem>>(emptyMap())
-    private val deleting = MutableStateFlow<CurrencyDeleteAsk?>(null)
+
+    /** The currency "Delete US dollars?" is open for, or null; its counts are read while it is (W8 review, BW8-4). */
+    private val deleting = MutableStateFlow<String?>(null)
     private val lineTimers = mutableMapOf<String, Job>()
+
+    /** Counts the times the sheet closed, so a delete that ends after a close never opens its dialog again. */
+    private var closes = 0
 
     /** The currencies a Remove is being written for: a second tap meanwhile does nothing (W4 review, BW4-8). */
     private val removing = mutableSetOf<String>()
@@ -150,8 +182,24 @@ class CurrencyViewModel(
             }
         }
 
+    /**
+     * "Delete US dollars?" with what the currency holds now, read again whenever that changes while the dialog shows; null
+     * while it does not show. Before the W8 review the counts were read once, at Remove, so a payment or a loan that
+     * came while the dialog stayed up (the app away, or the person on another screen) was deleted unannounced (b6).
+     */
+    private val asking: Flow<CurrencyDeleteAsk?> = deleting.flatMapLatest { code ->
+        if (code == null) {
+            flowOf(null)
+        } else {
+            currencies.observeUse().map { all ->
+                val use = all[code] ?: CurrencyUse.None
+                CurrencyDeleteAsk(code, typed = use.typed, loans = use.loans, fromPhone = use.fromPhone)
+            }
+        }
+    }.distinctUntilChanged()
+
     /** What the sheet shows; null until it is read. */
-    val state: StateFlow<CurrencySheetUiState?> = combine(totals, lines, deleting) { shown, extra, asking ->
+    val state: StateFlow<CurrencySheetUiState?> = combine(totals, lines, asking) { shown, extra, asking ->
         val lineCodes = extra.keys.filter { it !in shown.open.added }
         val items = CurrencyCatalog.sheetOrder(shown.open.added + lineCodes).map { code ->
             extra[code]?.takeIf { code !in shown.open.added } ?: CurrencySheetItem.Currency(
@@ -170,7 +218,7 @@ class CurrencyViewModel(
             is CurrencySheetEvent.Choose -> choose(event.code)
             is CurrencySheetEvent.Remove -> remove(event.code)
             is CurrencySheetEvent.Undo -> undo(event.code)
-            CurrencySheetEvent.ConfirmDelete -> confirmDelete()
+            is CurrencySheetEvent.ConfirmDelete -> confirmDelete(event.shown)
             CurrencySheetEvent.CancelDelete -> deleting.value = null
             CurrencySheetEvent.Close -> close()
             CurrencySheetEvent.AddCurrency -> Unit
@@ -185,12 +233,14 @@ class CurrencyViewModel(
     }
 
     /**
-     * Remove on [code]'s row. The row stays on screen a moment after the currency is removed (until the settings and
-     * the totals are read again), so a second tap can come: while a Remove of [code] is being written, or its removed
-     * line shows, it does nothing; before, its "not removable" answer took the first one's line, and its Undo, away.
+     * Remove on [code]'s row. The row stays on screen a moment after the currency is removed or deleted (until the
+     * settings and the totals are read again), so a second tap can come: while a Remove of [code] is being written, or
+     * its removed or deleted line shows, it does nothing; before, its "not removable" answer took the first one's line
+     * away, with its Undo (W4 review, BW4-8) or "US dollars deleted" (W8 review, BW8-1).
      */
     private fun remove(code: String) {
-        if (code in removing || lines.value[code] is CurrencySheetItem.Removed) return
+        val already = lines.value[code]
+        if (code in removing || already is CurrencySheetItem.Removed || already is CurrencySheetItem.Deleted) return
         removing += code
         viewModelScope.launch {
             try {
@@ -201,8 +251,7 @@ class CurrencyViewModel(
                     RemoveOutcome.Removed -> startLineTimer(line)
                     RemoveOutcome.HoldsData -> {
                         dropLine(line)
-                        val use = currencies.observeUse().first()[code] ?: CurrencyUse.None
-                        deleting.value = CurrencyDeleteAsk(code, typed = use.typed, loans = use.loans, fromPhone = use.fromPhone)
+                        deleting.value = code
                     }
                     RemoveOutcome.Open, RemoveOutcome.NotRemovable -> dropLine(line)
                 }
@@ -223,17 +272,38 @@ class CurrencyViewModel(
         }
     }
 
-    private fun confirmDelete() {
-        val ask = deleting.value ?: return
+    /**
+     * "Delete US dollars" on the dialog that showed [shown]: the dialog closes and "US dollars deleted" shows once the
+     * currency is gone. When it holds something the dialog did not say (W8 review, BW8-4), nothing is deleted and the
+     * dialog shows again with the counts as they are; when it holds nothing any more, it is removed with Undo (G 186).
+     */
+    private fun confirmDelete(shown: CurrencyDeleteAsk) {
+        if (deleting.value != shown.code) return
         deleting.value = null
+        val code = shown.code
+        val closedBefore = closes
         viewModelScope.launch {
-            val line = CurrencySheetItem.Deleted(ask.code)
-            lines.update { it + (ask.code to line) }
-            if (currencies.delete(ask.code)) startLineTimer(line) else dropLine(line)
+            val line = CurrencySheetItem.Deleted(code)
+            lines.update { it + (code to line) }
+            val told = CurrencyUse(typed = shown.typed, fromPhone = shown.fromPhone, loans = shown.loans)
+            when (currencies.delete(code, told)) {
+                DeleteOutcome.Deleted -> startLineTimer(line)
+                DeleteOutcome.Removed -> {
+                    val removed = CurrencySheetItem.Removed(code)
+                    lines.update { current -> if (current[code] == line) current + (code to removed) else current }
+                    startLineTimer(removed)
+                }
+                DeleteOutcome.Changed -> {
+                    dropLine(line)
+                    if (closes == closedBefore) deleting.value = code
+                }
+                DeleteOutcome.NotDeletable -> dropLine(line)
+            }
         }
     }
 
     private fun close() {
+        closes++
         lineTimers.values.forEach { it.cancel() }
         lineTimers.clear()
         lines.value = emptyMap()

@@ -202,7 +202,7 @@ class CurrencyRepositoryTest {
         val byHand = loanIn("USD")
         val rupeeLoan = loanIn(Expense.INR)
 
-        assertTrue(currencies.delete("USD"))
+        assertEquals(DeleteOutcome.Deleted, currencies.delete("USD"))
 
         assertNull(test.expenses.get(withPhoto))
         assertNull(test.expenses.get(plain))
@@ -245,11 +245,49 @@ class CurrencyRepositoryTest {
         expenses.addManual(3_000, "Rent", Category.RENT_AND_BILLS, occurredAt = nov(12), currency = Expense.INR, photoFile = "bill-3.jpg")
         loans.addLoan(PersonChoice.Typed("Sam Carter"), 5_000, LocalDate.of(2026, 11, 2), null, LoanDirection.LENT, "USD")
 
-        assertTrue(currencies.delete("USD"))
+        assertEquals(DeleteOutcome.Deleted, currencies.delete("USD"))
 
         assertNull(expenses.get(first))
         assertNull(expenses.get(second))
         assertEquals(listOf("bill-1.jpg" to 0, "bill-2.jpg" to 0), deletedAt.sortedBy { it.first })
+    }
+
+    /**
+     * W8 review (BW8-4): the delete takes what the person was told, nothing more. A payment read, a payment typed or a
+     * loan made since the dialog's counts changes nothing and asks again; the same counts delete.
+     */
+    @Test fun aDeleteWithCountsThatChangedWritesNothing() = runTest {
+        val (currencies, settings) = repository()
+        settings.have("USD")
+        val row = typed("USD")
+        val phone = fromPhone("USD", ExpenseStatus.ADDED)
+        val loan = loanIn("USD")
+        val told = CurrencyUse(typed = 1, fromPhone = 1, fromPhoneKept = 1, loans = 1)
+        fromPhone("USD", ExpenseStatus.DETECTED, amount = 2_000)
+
+        assertEquals(DeleteOutcome.Changed, currencies.delete("USD", told))
+        assertNotNull(test.expenses.get(row))
+        assertNotNull(test.db.lendDao().loan(loan))
+        assertEquals(setOf("INR", "USD"), settings.openCurrency.first().added)
+
+        assertEquals(DeleteOutcome.Deleted, currencies.delete("USD", told.copy(fromPhone = 2)))
+        assertNull(test.expenses.get(row))
+        assertNull(test.db.lendDao().loan(loan))
+        assertNotNull(test.expenses.get(phone))
+        assertEquals(setOf("INR"), settings.openCurrency.first().added)
+    }
+
+    /** W8 review (BW8-4): a currency that holds no data by the time the person agrees is removed, with Undo, as Remove does. */
+    @Test fun aDeleteOfACurrencyThatHoldsNothingRemovesIt() = runTest {
+        val (currencies, settings) = repository()
+        settings.have("USD")
+        val phone = fromPhone("USD", ExpenseStatus.DETECTED)
+
+        assertEquals(DeleteOutcome.Removed, currencies.delete("USD", CurrencyUse(loans = 1, fromPhone = 1)))
+        assertEquals(setOf("INR"), settings.openCurrency.first().added)
+        assertNotNull(test.expenses.get(phone))
+        currencies.putBack("USD")
+        assertEquals(setOf("INR", "USD"), settings.openCurrency.first().added)
     }
 
     @Test fun rupeesAndTheOpenCurrencyAreNeverDeleted() = runTest {
@@ -258,9 +296,9 @@ class CurrencyRepositoryTest {
         val row = typed("USD")
         val rupees = typed(Expense.INR)
 
-        assertFalse(currencies.delete("USD"))
-        assertFalse(currencies.delete(Expense.INR))
-        assertFalse(currencies.delete("EUR"))
+        assertEquals(DeleteOutcome.NotDeletable, currencies.delete("USD"))
+        assertEquals(DeleteOutcome.NotDeletable, currencies.delete(Expense.INR))
+        assertEquals(DeleteOutcome.NotDeletable, currencies.delete("EUR"))
         assertNotNull(test.expenses.get(row))
         assertNotNull(test.expenses.get(rupees))
         assertEquals(setOf("INR", "USD"), settings.openCurrency.first().added)

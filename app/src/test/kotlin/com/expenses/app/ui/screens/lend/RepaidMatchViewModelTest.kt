@@ -7,6 +7,7 @@ import com.expenses.app.data.model.AccountType
 import com.expenses.app.data.model.Expense
 import com.expenses.app.data.model.ExpenseSource
 import com.expenses.app.data.model.ExpenseStatus
+import com.expenses.app.data.model.OpenCurrency
 import com.expenses.app.data.model.PaidWith
 import com.expenses.app.data.repository.nov
 import com.expenses.app.groups.G1
@@ -16,6 +17,7 @@ import com.expenses.app.groups.M_RAHUL
 import com.expenses.app.groups.match.groupExpense
 import com.expenses.app.groups.match.observeGroupDetails
 import com.expenses.app.lend.LendRepository
+import com.expenses.app.lend.LoanDirection
 import com.expenses.app.lend.MatchReason
 import com.expenses.app.lend.PersonChoice
 import com.expenses.app.notify.PaymentApps
@@ -26,6 +28,7 @@ import com.expenses.parser.Direction
 import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -75,10 +78,16 @@ class RepaidMatchViewModelTest {
         ),
     )
 
-    private suspend fun credit(amount: Long, from: String?, direction: Direction = Direction.CREDIT): Long = env.expenses.insert(
+    private suspend fun credit(
+        amount: Long,
+        from: String?,
+        direction: Direction = Direction.CREDIT,
+        currency: String = Expense.INR,
+        smsId: Long = 900 + amount,
+    ): Long = env.expenses.insert(
         Expense(
             amountMinor = amount, direction = direction, counterparty = from, category = Category.OTHER, occurredAt = nov(16, 11, 58),
-            source = ExpenseSource.SMS, status = ExpenseStatus.ADDED, paidWith = PaidWith.UPI, smsId = 900 + amount,
+            source = ExpenseSource.SMS, status = ExpenseStatus.ADDED, paidWith = PaidWith.UPI, smsId = smsId, currency = currency,
             smsReceivedAt = nov(16, 11, 58), smsSender = "VM-HDFCBK", originalMessage = "Rs credited",
         ),
     )
@@ -90,9 +99,13 @@ class RepaidMatchViewModelTest {
         loans.lendPayment(payment(250_000, "Priya Nair", 16), PersonChoice.Typed("Priya Nair"), null)!!,
     )
 
-    private fun TestScope.open(creditId: Long, savedState: SavedStateHandle = SavedStateHandle()): RepaidMatchViewModel {
+    private fun TestScope.open(
+        creditId: Long,
+        savedState: SavedStateHandle = SavedStateHandle(),
+        lending: LendRepository = loans,
+    ): RepaidMatchViewModel {
         val vm = viewModels.keep {
-            RepaidMatchViewModel(creditId, env.expenses, loans, env.clock, savedState, groupDetails = env.groups.observeGroupDetails())
+            RepaidMatchViewModel(creditId, env.expenses, lending, env.clock, savedState, groupDetails = env.groups.observeGroupDetails())
         }
         backgroundScope.launch { vm.state.collect {} }
         return vm
@@ -380,5 +393,40 @@ class RepaidMatchViewModelTest {
 
     private companion object {
         const val GPAY = "com.google.android.apps.nbu.paisa.user"
+    }
+
+    /**
+     * W8 review (BW8-3; spec-G.md R3, edge cases 13 and 14): with US dollars added and $50 lent to Sam, $50 from Sam opens
+     * on "Was this Sam paying you back?" with the dollar loan, never the group question (groups are in rupees), and Yes
+     * marks it; ₹50 has nothing to mark; dollar money in while dollars are not added has nothing to mark either.
+     * Before, any money in that was not rupees had nothing to mark.
+     */
+    @Test fun moneyInOfAnAddedCurrencyIsAskedAboutItsOwnLoansAndMarked() = runTest {
+        // Rahul owes ₹50 in Flat 302: the same minor units as the dollar money in, which a group never settles.
+        env.seedGroup()
+        env.groupExpense(G1, M_ME, 10_000, listOf(M_ME, M_RAHUL))
+        val added = MutableStateFlow(OpenCurrency(Expense.INR, setOf(Expense.INR, "USD")))
+        val lending = LendRepository(env.db.lendDao(), env.expenses, env.transactions, env.clock, openCurrency = { added })
+        val loan = lending.addLoan(PersonChoice.Typed("Sam Carter"), 5_000, LocalDate.of(2026, 11, 2), null, LoanDirection.LENT, "USD")!!
+        val dollars = credit(5_000, "SAM CARTER", currency = "USD", smsId = 1)
+        val rupees = credit(5_000, "SAM CARTER", smsId = 2)
+
+        val vm = open(dollars, lending = lending)
+        val shown = vm.shown()
+        val question = shown.step as RepaidStep.Question
+        assertEquals(loan, question.loan.loanId)
+        assertEquals("Sam", question.loan.friend)
+        assertEquals(RepaidOutcome.InFull, question.outcome)
+        assertEquals("USD", shown.header.currency)
+        assertTrue(shown.canBorrow)
+
+        vm.onEvent(RepaidMatchEvent.Yes)
+        assertEquals(RepaidMatchUiState.Marked, vm.state.first { it == RepaidMatchUiState.Marked })
+        assertEquals(listOf(loan), env.db.lendDao().repaymentsOfCredit(dollars).map { it.loanId })
+
+        assertEquals(RepaidMatchUiState.NothingToMark, open(rupees, lending = lending).state.first { it != RepaidMatchUiState.Loading })
+        added.value = OpenCurrency.Rupees
+        val unadded = credit(5_001, "SAM CARTER", currency = "USD", smsId = 3)
+        assertEquals(RepaidMatchUiState.NothingToMark, open(unadded, lending = lending).state.first { it != RepaidMatchUiState.Loading })
     }
 }

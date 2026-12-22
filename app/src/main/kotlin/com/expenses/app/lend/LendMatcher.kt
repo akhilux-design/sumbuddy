@@ -18,8 +18,10 @@ import kotlinx.coroutines.flow.first
  * ([LendRepository.mayMatch]) and the screen this notification opens asks which (B 35).
  *
  * For each new credit it posts "Was this Rahul paying you back?" (one friend, by name or amount) or "Was this a friend
- * paying you back?" (several) when all of these hold: rupee money in, into an account the person did not switch off,
- * whose SMS is at most a day old ([SettlementMatcher.CREDIT_WINDOW]), while a loan is open ([LendMath.suggest]). It
+ * paying you back?" (several) when all of these hold: money in, in rupees or a currency the person added, into an
+ * account the person did not switch off, whose SMS is at most a day old ([SettlementMatcher.CREDIT_WINDOW]), while a
+ * loan is open in its currency ([LendMath.suggest]; 1.0.0, spec-G.md R3 and edge case 13: a $50 money in asks about a
+ * dollar loan; W8 review, BW8-3). It
  * works signed out. It never writes a repayment and claims no payment. History scans do not run hooks, so older money
  * in is marked from its Expense detail. Nothing of the SMS is shown, kept or logged.
  *
@@ -50,7 +52,8 @@ class LendMatcher(
 
     /** Posts the question about [credit] when it may be a friend paying back. */
     private suspend fun ask(credit: Expense) {
-        if (credit.direction != Direction.CREDIT || credit.currency != Expense.INR) return
+        // Rupees or an added currency: [LendRepository.suggestionFor] refuses any other, and matches in its currency.
+        if (credit.direction != Direction.CREDIT) return
         val stored = expenses.observe(credit.id).first() ?: return
         if (stored.account?.tracked == false) return
         val at = credit.smsReceivedAt ?: credit.occurredAt

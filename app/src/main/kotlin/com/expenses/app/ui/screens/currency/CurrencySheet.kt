@@ -247,7 +247,8 @@ private fun DeleteCurrencyDialog(ask: CurrencyDeleteAsk, onEvent: (CurrencySheet
         body = deleteBody(LocalResources.current, ask),
         confirmLabel = stringResource(R.string.currency_delete_confirm, plural),
         dismissLabel = stringResource(R.string.currency_cancel),
-        onConfirm = { onEvent(CurrencySheetEvent.ConfirmDelete) },
+        // The counts this dialog says go with it: a change since then asks again (W8 review, BW8-4).
+        onConfirm = { onEvent(CurrencySheetEvent.ConfirmDelete(ask)) },
         onDismiss = { onEvent(CurrencySheetEvent.CancelDelete) },
         overlay = overlay,
     )

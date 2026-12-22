@@ -9,6 +9,7 @@ import com.expenses.app.data.model.ExpenseStatus
 import com.expenses.app.data.model.OpenCurrency
 import com.expenses.app.data.model.PaidWith
 import com.expenses.app.data.repository.CurrencyRepository
+import com.expenses.app.data.repository.CurrencyUse
 import com.expenses.app.data.repository.RemoveOutcome
 import com.expenses.app.data.repository.RoomTransactionRunner
 import com.expenses.app.data.repository.TestDatabase
@@ -283,7 +284,7 @@ class CurrencyViewModelTest {
         vm.onEvent(CurrencySheetEvent.Remove("USD"))
         vm.shown { it.deleting != null }
 
-        vm.onEvent(CurrencySheetEvent.ConfirmDelete)
+        vm.onEvent(CurrencySheetEvent.ConfirmDelete(vm.state.value!!.deleting!!))
 
         val after = vm.shown { it.items.any { item -> item is CurrencySheetItem.Deleted } }
         assertEquals(listOf("INR", "USD"), after.codes())
@@ -293,6 +294,122 @@ class CurrencyViewModelTest {
         assertEquals(listOf("bill.jpg"), deletedPhotos)
         assertEquals(ExpenseStatus.ADDED, test.expenses.get(phoneRow)!!.status)
         assertEquals(OpenCurrency.Rupees, settings.openCurrency.first())
+    }
+
+    /**
+     * W8 review (BW8-1): a currency with many typed rows takes a moment to delete, and its row, with Remove, stays until
+     * the settings and the totals are read again. A Remove tapped meanwhile does nothing, so "US dollars deleted" stays
+     * (before, the Remove's "not removable" answer took the line away and the row just went).
+     */
+    @Test fun aRemoveWhileTheDeleteIsWrittenKeepsTheDeletedLine() = runTest {
+        start("USD")
+        repeat(5) { typed("USD") }
+        val vm = sheet()
+        vm.shown { it.codes().size == 2 }
+        vm.onEvent(CurrencySheetEvent.Remove("USD"))
+        val ask = vm.shown { it.deleting != null }.deleting!!
+
+        vm.onEvent(CurrencySheetEvent.ConfirmDelete(ask))
+        vm.onEvent(CurrencySheetEvent.Remove("USD"))
+        vm.shown { it.items.none { item -> item is CurrencySheetItem.Currency && item.code == "USD" } }
+        // Changes to the currencies run one at a time: once this one is through, the delete and the tap's are too.
+        assertEquals(RemoveOutcome.NotRemovable, currencies.remove(Expense.INR))
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(setOf("INR"), settings.openCurrency.first().added)
+        assertEquals(CurrencySheetItem.Deleted("USD"), vm.state.value!!.items.single { it.code == "USD" })
+    }
+
+    /** W8 review (BW8-4): "Delete US dollars?" says what the currency holds now, also when that changes while it shows. */
+    @Test fun theDeleteAskFollowsWhatTheCurrencyHoldsWhileItShows() = runTest {
+        start("USD")
+        test.loans.addLoan(PersonChoice.Typed("Sam Carter"), 5_000, LocalDate.of(2026, 11, 2), null, LoanDirection.LENT, "USD")
+        fromPhone("USD", ExpenseStatus.ADDED)
+        fromPhone("USD", ExpenseStatus.ADDED)
+        val vm = sheet()
+        vm.shown { it.codes().size == 2 }
+        vm.onEvent(CurrencySheetEvent.Remove("USD"))
+        assertEquals(CurrencyDeleteAsk("USD", typed = 0, loans = 1, fromPhone = 2), vm.shown { it.deleting != null }.deleting)
+
+        // Another dollar card payment is read while the dialog is up.
+        fromPhone("USD", ExpenseStatus.DETECTED)
+
+        assertEquals(CurrencyDeleteAsk("USD", typed = 0, loans = 1, fromPhone = 3), vm.shown { it.deleting?.fromPhone == 3 }.deleting)
+    }
+
+    /**
+     * W8 review (BW8-4): a loan made in the currency after the dialog was drawn (the person away on Expense detail,
+     * marking money in as borrowed) is not deleted by the dialog's "Delete US dollars": nothing goes, and the dialog asks
+     * again with the new counts; the answer to that one deletes both.
+     */
+    @Test fun aLoanMadeAfterTheAskWasDrawnIsNotDeletedWithoutANewAsk() = runTest {
+        start("USD")
+        val first = test.loans.addLoan(PersonChoice.Typed("Sam Carter"), 5_000, LocalDate.of(2026, 11, 2), null, LoanDirection.LENT, "USD")!!
+        val typedRow = typed("USD")
+        val vm = sheet()
+        vm.shown { it.codes().size == 2 }
+        vm.onEvent(CurrencySheetEvent.Remove("USD"))
+        val drawn = vm.shown { it.deleting != null }.deleting!!
+        assertEquals(CurrencyDeleteAsk("USD", typed = 1, loans = 1, fromPhone = 0), drawn)
+
+        val second = test.loans.addLoan(PersonChoice.Typed("Ann Lee"), 2_000, LocalDate.of(2026, 11, 3), null, LoanDirection.BORROWED, "USD")!!
+        vm.onEvent(CurrencySheetEvent.ConfirmDelete(drawn))
+
+        val again = vm.shown { it.deleting?.loans == 2 }.deleting!!
+        assertEquals(CurrencyDeleteAsk("USD", typed = 1, loans = 2, fromPhone = 0), again)
+        assertTrue("USD" in settings.openCurrency.first().added)
+        assertTrue(test.db.lendDao().loan(first) != null && test.db.lendDao().loan(second) != null)
+        assertTrue(test.expenses.get(typedRow) != null)
+        assertTrue(vm.state.value!!.items.none { it is CurrencySheetItem.Deleted })
+
+        vm.onEvent(CurrencySheetEvent.ConfirmDelete(again))
+
+        vm.shown { it.items.any { item -> item is CurrencySheetItem.Deleted } }
+        assertNull(test.db.lendDao().loan(first))
+        assertNull(test.db.lendDao().loan(second))
+        assertNull(test.expenses.get(typedRow))
+    }
+
+    /** W8 review (BW8-4): when it holds no data any more by the time the person agrees, it is removed with Undo (G 186). */
+    @Test fun aCurrencyThatHoldsNothingByTheConfirmIsRemovedWithUndo() = runTest {
+        start("USD")
+        val loan = test.loans.addLoan(PersonChoice.Typed("Sam Carter"), 5_000, LocalDate.of(2026, 11, 2), null, LoanDirection.LENT, "USD")!!
+        val vm = sheet()
+        vm.shown { it.codes().size == 2 }
+        vm.onEvent(CurrencySheetEvent.Remove("USD"))
+        vm.shown { it.deleting != null }
+
+        test.loans.deleteLoan(loan)
+        val empty = vm.shown { it.deleting?.loans == 0 }.deleting!!
+        vm.onEvent(CurrencySheetEvent.ConfirmDelete(empty))
+
+        assertEquals(CurrencySheetItem.Removed("USD"), vm.shown { it.items.any { item -> item is CurrencySheetItem.Removed } }.items[1])
+        vm.onEvent(CurrencySheetEvent.Undo("USD"))
+        assertEquals(setOf("INR", "USD"), vm.shown { it.items.count { item -> item is CurrencySheetItem.Currency } == 2 }.codes().toSet())
+    }
+
+    /** W8 review (BW8-2): the leaving sheet's tick on the currency You reads as open; the totals and lines stay. */
+    @Test fun aSheetOpenOnAnotherCurrencyMovesTheTickAndRemove() {
+        val sheet = CurrencySheetUiState(
+            november, Expense.INR,
+            listOf(
+                CurrencySheetItem.Currency(Expense.INR, 100, selected = true, removable = false),
+                CurrencySheetItem.Currency("USD", 200, selected = false, removable = true),
+                CurrencySheetItem.Removed("AED"),
+            ),
+        )
+        assertEquals(
+            CurrencySheetUiState(
+                november, "USD",
+                listOf(
+                    CurrencySheetItem.Currency(Expense.INR, 100, selected = false, removable = false),
+                    CurrencySheetItem.Currency("USD", 200, selected = true, removable = false),
+                    CurrencySheetItem.Removed("AED"),
+                ),
+            ),
+            sheet.openOn("USD"),
+        )
+        assertEquals(sheet, sheet.openOn(Expense.INR))
     }
 
     // ---- Add a currency (G 188 to G 192) ----

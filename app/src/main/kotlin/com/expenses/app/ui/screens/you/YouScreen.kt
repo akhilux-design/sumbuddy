@@ -61,6 +61,7 @@ import com.expenses.app.ui.motion.AnimatedOverlay
 import com.expenses.app.ui.screens.currency.CurrencySheet
 import com.expenses.app.ui.screens.currency.CurrencySheetEvent
 import com.expenses.app.ui.screens.currency.CurrencySheetUiState
+import com.expenses.app.ui.screens.currency.openOn
 import com.expenses.app.ui.screens.currency.title
 import com.expenses.app.ui.screens.paynotif.PayNotifStatus
 import com.expenses.app.ui.shell.TabOverlay
@@ -243,9 +244,15 @@ fun YouScreen(
         AnimatedOverlay(state.quickAdd) { page ->
             QuickAddSheet(page = page, onEvent = onEvent, overlay = this)
         }
-        // The rows it closed on stay drawn while it leaves (the tick moves once the settings have the choice).
+        // The rows it closed on stay drawn while it leaves, and the tick follows the open currency as You reads it from
+        // the settings, as the Theme sheet's does: it moves to the choice just made once the settings have it (W8 review,
+        // BW8-2; the sheet's own state is read only while it is open).
         AnimatedOverlay(currencySheet) { sheet ->
-            CurrencySheet(state = sheet, onEvent = onCurrencySheetEvent, overlay = this)
+            CurrencySheet(
+                state = if (isLeaving) sheet.openOn(state.currency) else sheet,
+                onEvent = onCurrencySheetEvent,
+                overlay = this,
+            )
         }
     }
 }

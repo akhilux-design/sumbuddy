@@ -60,6 +60,27 @@ enum class RemoveOutcome {
     NotRemovable,
 }
 
+/** What [CurrencyRepository.delete] did. */
+enum class DeleteOutcome {
+    /** Deleted with what it held, as the person agreed (G 187); there is no Undo. */
+    Deleted,
+
+    /**
+     * Not deleted: it holds no data any more, so it was removed as Remove does, and [CurrencyRepository.putBack] adds it
+     * back (Undo, G 186).
+     */
+    Removed,
+
+    /**
+     * Nothing written: what it holds is not what the person was told (a payment read, typed or a loan made meanwhile),
+     * so "Delete US dollars?" asks again with the counts as they are now (W8 review, BW8-4).
+     */
+    Changed,
+
+    /** Nothing written: rupees, the open currency or one that is not added. */
+    NotDeletable,
+}
+
 /**
  * The currencies the person added and the one that is open (1.0.0 part G1, build/keep/v1.0.0/spec-G.md b3 to b6;
  * design/spec/v1.0.0 G 182 to G 192), for the Currency sheet and Add a currency. The settings keep which ones
@@ -169,24 +190,42 @@ class CurrencyRepository(
      * lent or borrowed, as Delete loan does (a payment marked lent, or marked as paying back, goes back to the status it
      * had), then every payment typed in it, then the photos kept with those, then the currency itself. Payments read
      * from the phone stay, whatever their status, and go back under rupees, where they are not counted; rupee payments
-     * marked as moved to it stay moved (b9). Returns false, and deletes nothing, for rupees, the open currency or one
-     * that is not added.
+     * marked as moved to it stay moved (b9).
+     *
+     * [told] is what "Delete US dollars?" said it holds (its typed payments, loans and payments read from the phone);
+     * when [code] holds anything else now, nothing is written and the answer is [DeleteOutcome.Changed], so the person is
+     * asked again (W8 review, BW8-4: the dialog can stay up while the app is away, and data can come meanwhile). Null
+     * deletes whatever it holds. A currency that holds no data any more is removed as [remove] does
+     * ([DeleteOutcome.Removed], with Undo). Rupees, the open currency and one that is not added are never touched
+     * ([DeleteOutcome.NotDeletable]).
      *
      * The photo files go only once the whole transaction is stored, each once (W7 review, CL-5): the rows are deleted with
      * [ExpenseRepository.deleteLeavingPhoto], which leaves the files to this, so a delete that rolls back never takes a
      * photo whose row is still there.
      */
-    suspend fun delete(code: String): Boolean = writes.withLock {
+    suspend fun delete(code: String, told: CurrencyUse? = null): DeleteOutcome = writes.withLock {
         val now = settings.openCurrency.first()
-        if (code == Expense.INR || code == now.code || code !in now.added) return@withLock false
+        if (code == Expense.INR || code == now.code || code !in now.added) return@withLock DeleteOutcome.NotDeletable
+        val use = useOf(code)
+        when {
+            !use.holdsData -> {
+                settings.setCurrencies(now.added - code)
+                return@withLock DeleteOutcome.Removed
+            }
+            told != null && !use.sameAsTold(told) -> return@withLock DeleteOutcome.Changed
+        }
         val photos = transactions.run {
             dao.loanIds(code).forEach { loans.deleteLoan(it) }
             dao.typedRows(code).mapNotNull { expenses.deleteLeavingPhoto(it.id) }
         }
         settings.setCurrencies(now.added - code)
         photos.distinct().forEach { deleteKeptPhoto(it) }
-        true
+        DeleteOutcome.Deleted
     }
+
+    /** Whether this is what "Delete US dollars?" told the person ([told]): the same typed payments, loans and phone rows. */
+    private fun CurrencyUse.sameAsTold(told: CurrencyUse): Boolean =
+        typed == told.typed && loans == told.loans && fromPhone == told.fromPhone
 
     /** What [code] holds now. */
     private suspend fun useOf(code: String): CurrencyUse = observeUse().first()[code] ?: CurrencyUse.None

@@ -11,6 +11,7 @@ import com.expenses.app.data.model.AccountType
 import com.expenses.app.data.model.Expense
 import com.expenses.app.data.model.ExpenseSource
 import com.expenses.app.data.model.ExpenseStatus
+import com.expenses.app.data.model.OpenCurrency
 import com.expenses.app.data.model.PaidWith
 import com.expenses.app.data.repository.TestDatabase
 import com.expenses.app.data.repository.nov
@@ -61,12 +62,13 @@ class LendMatcherTest {
         at: Instant = test.clock.instant(),
         currency: String = Expense.INR,
         accountId: Long? = null,
+        smsId: Long = 900 + amount,
     ): Expense {
         val id = test.expenses.insert(
             Expense(
                 amountMinor = amount, direction = Direction.CREDIT, counterparty = from, counterpartyVpa = vpa, category = Category.OTHER,
                 occurredAt = at, source = ExpenseSource.SMS, status = ExpenseStatus.ADDED, paidWith = paidWith, currency = currency,
-                accountId = accountId, smsId = 900 + amount, smsReceivedAt = at, smsSender = "VM-HDFCBK", originalMessage = "Rs credited",
+                accountId = accountId, smsId = smsId, smsReceivedAt = at, smsSender = "VM-HDFCBK", originalMessage = "Rs credited",
             ),
         )
         return test.expenses.get(id)!!
@@ -197,6 +199,26 @@ class LendMatcherTest {
         test.loans.borrowPayment(lentToMe.id, PersonChoice.Typed("Rahul Menon"), null)
 
         run(lentToMe)
+        assertTrue(asked.isEmpty())
+    }
+
+    /**
+     * W8 review (BW8-3; spec-G.md R3, edge cases 13 and 14): with US dollars added and $50 lent to Sam, $50 from Sam is
+     * asked about in dollars; ₹50 never matches the dollar loan; and while dollars are not added nothing is asked.
+     * Before, only rupee money in was ever asked about.
+     */
+    @Test fun moneyInAnAddedCurrencyAsksAboutALoanInThatCurrencyOnly() = runTest {
+        test.openCurrency.value = OpenCurrency(Expense.INR, setOf(Expense.INR, "USD"))
+        test.loans.addLoan(PersonChoice.Typed("Sam Carter"), 5_000, LocalDate.of(2026, 11, 2), null, LoanDirection.LENT, "USD")
+        val dollars = credit(5_000, "SAM CARTER", currency = "USD", smsId = 1)
+        val rupees = credit(5_000, "SAM CARTER", smsId = 2)
+
+        run(dollars, rupees)
+        assertEquals(listOf(dollars.id to RepaidNotice.SameName(5_000, "Sam", 5_000, "USD")), asked)
+
+        asked.clear()
+        test.openCurrency.value = OpenCurrency.Rupees
+        run(credit(5_000, "SAM CARTER", currency = "USD", smsId = 3))
         assertTrue(asked.isEmpty())
     }
 }

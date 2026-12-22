@@ -85,8 +85,9 @@ import kotlinx.coroutines.sync.withLock
  * place of its category and who it counts for, cannot be edited, and offers "Not lent", which asks first and then puts
  * the payment back as it was before (waiting, added or ignored), removing the loan and its repayments.
  *
- * Money in paid back (design/spec/screens/02-everyday 269 to 272): listed rupee money in that is no repayment yet
- * offers "Mark as repaid" while a loan is open (the caller opens Money received for a loan). Money in that is a
+ * Money in paid back (design/spec/screens/02-everyday 269 to 272): listed money in, in rupees or a currency the person
+ * added, that is no repayment yet offers "Mark as repaid" while a lent loan is open in its currency (the caller opens
+ * Money received for a loan; plan-1.0.md 2.4; W8 review, BW8-3). Money in that is a
  * repayment shows "Rahul paid you back" after who it counts for, and offers "Not a repayment", which asks first and
  * then makes it plain money in again (every part of it goes; the loans follow).
  *
@@ -203,8 +204,18 @@ class ExpenseDetailViewModel(
     /** What this money in paid back, while it is a repayment (B 42); null otherwise. */
     private val repaid: Flow<CreditRepayment?> = loans?.observeCreditRepayment(expenseId) ?: flowOf(null)
 
-    /** Whether a lent loan is open in rupees, for "Mark as repaid" on money in (B 41; 1.0.0, spec-E.md b11: lent only). */
-    private val anyOpen: Flow<Boolean> = loans?.observeOpenLoans()?.map { it.isNotEmpty() }?.distinctUntilChanged() ?: flowOf(false)
+    /**
+     * Whether this row can be marked as paying back a lent loan, for "Mark as repaid" on money in (B 41; 1.0.0, spec-E.md
+     * b11: lent only): money in listed in rupees or a currency the person added ([LendMath.isRepayableCredit]) while a lent
+     * loan is open in its own currency (spec-G.md R3). Before the W8 review it was rupees only (BW8-3).
+     */
+    private val repayable: Flow<Boolean> = loans?.let { lending ->
+        val openInItsCurrency = row.map { it?.expense?.currency ?: Expense.INR }.distinctUntilChanged()
+            .flatMapLatest { currency -> lending.observeOpenLoans(LoanDirection.LENT, currency).map { it.isNotEmpty() } }
+        combine(row, lending.observeAddedCurrencies(), openInItsCurrency) { row, added, open ->
+            open && row?.expense?.let { LendMath.isRepayableCredit(it, added) } == true
+        }.distinctUntilChanged()
+    } ?: flowOf(false)
 
     /**
      * Why this money in cannot be marked as borrowed (1.0.0, spec-E.md b3), read again whenever it, its loan or its
@@ -236,7 +247,7 @@ class ExpenseDetailViewModel(
     private data class Lending(
         val loan: LoanDetail?,
         val repaid: CreditRepayment?,
-        val anyOpen: Boolean,
+        val repayable: Boolean,
         val borrowRefusal: BorrowRefusal? = BorrowRefusal.NOT_MONEY_IN,
         val gaveBack: DebitRepayment? = null,
         val payBack: PayBackFace? = null,
@@ -246,7 +257,7 @@ class ExpenseDetailViewModel(
     private val borrowing = combine(borrowRefusal, gaveBack, payBack, ::Triple)
 
     /** The bill this payment pays (while it is a Card bill payment that pays one) and what lending says, read together. */
-    private val extras = combine(billPaidBy(expenseId), loan, repaid, anyOpen, borrowing) {
+    private val extras = combine(billPaidBy(expenseId), loan, repaid, repayable, borrowing) {
             bill, loan, repaid, open, (refusal, gave, face) ->
         bill to Lending(loan, repaid, open, refusal, gave, face)
     }
@@ -315,8 +326,7 @@ class ExpenseDetailViewModel(
                 confirmingNotLent = local.confirmingNotLent && expense.status == ExpenseStatus.LENT,
                 paidBack = lending.repaid?.takeIf { expense.direction == Direction.CREDIT }?.let(::paidBackInfo),
                 // Money in marked as borrowed (1.0.0, spec-E.md b11) has a loan of its own and is never offered it.
-                canMarkRepaid = loans != null && lending.anyOpen && lending.repaid == null && lending.loan == null &&
-                    isListedRupeeCredit(expense),
+                canMarkRepaid = loans != null && lending.repayable && lending.repaid == null && lending.loan == null,
                 confirmingNotRepayment = local.confirmingNotRepayment && lending.repaid != null,
                 borrowable = loans != null && lending.borrowRefusal == null,
                 borrowed = borrowed?.let(::borrowedInfo),
@@ -397,11 +407,6 @@ class ExpenseDetailViewModel(
             currency = first.currency,
         )
     }
-
-    /** Money in that can be marked as a repayment: listed (ADDED), in rupees, above 0 (spec D5). */
-    private fun isListedRupeeCredit(expense: Expense): Boolean =
-        expense.direction == Direction.CREDIT && expense.currency == Expense.INR && expense.status == ExpenseStatus.ADDED &&
-            expense.amountMinor > 0
 
     /** The bill a Card bill payment pays, or that it pays none; null for any other payment. */
     private fun cardBillOf(expense: Expense, bill: CardBillDetail?): PaysCardBill? {

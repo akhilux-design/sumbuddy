@@ -5,7 +5,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.expenses.app.data.model.Account
 import com.expenses.app.data.model.Expense
-import com.expenses.app.data.model.ExpenseStatus
 import com.expenses.app.data.model.ExpenseWithAccount
 import com.expenses.app.data.repository.ExpenseRepository
 import com.expenses.app.groups.data.GroupDetail
@@ -27,7 +26,6 @@ import com.expenses.app.ui.components.AvatarColors
 import com.expenses.app.ui.format.shortName
 import com.expenses.app.ui.screens.settle.owedFor
 import com.expenses.app.ui.state.keepForm
-import com.expenses.parser.Direction
 import java.time.Clock
 import java.time.Duration
 import java.time.LocalDate
@@ -50,10 +48,10 @@ import kotlinx.coroutines.launch
  * money in [creditId]: which loan it pays back, asked, never assumed (decision 11).
  *
  * It opens on the question that fits:
- * - nothing to mark (B 37) when the money in is gone, is not rupee money in that is listed, is a repayment already, or
- *   no loan is open;
+ * - nothing to mark (B 37) when the money in is gone, is not money in that is listed in rupees or a currency the person
+ *   added, is a repayment already, or no loan is open in its currency;
  * - "What was this ₹1,200 from Rahul?" (B 35) when a friend may be paying back a loan and a group balance matches the
- *   same money (the group's settlement matcher stepped aside, spec b7). "Paying back a loan" with Continue marks the
+ *   same money (rupees only: groups are in rupees, spec-G.md decision 7) (the group's settlement matcher stepped aside, spec b7). "Paying back a loan" with Continue marks the
  *   loan suggested (or asks which, when several friends may be), "Settling up in Flat 302" opens the group's Money
  *   received ([RepaidMatchUiState.OpenGroup]);
  * - "Was this Rahul paying you back?" (B 31 to B 34) when one friend is suggested ([LendMath.suggest]), with the loan
@@ -98,7 +96,7 @@ class RepaidMatchViewModel(
 
     /**
      * Everything lent, read together; [borrowed] is true when the money in is a borrowed loan's (1.0.0, spec-E.md b11):
-     * never asked "paying you back?".
+     * never asked "paying you back?". [added] are the currencies the person added (rupees among them).
      */
     private data class Lend(
         val open: List<OpenLoan>,
@@ -106,6 +104,7 @@ class RepaidMatchViewModel(
         val repaid: CreditRepayment?,
         val colors: Map<Long, AvatarColor>,
         val borrowed: Boolean = false,
+        val added: Set<String> = setOf(Expense.INR),
     )
 
     private val local = MutableStateFlow(
@@ -137,8 +136,15 @@ class RepaidMatchViewModel(
                 loans.observePeople(LoanDirection.LENT, currency),
                 loans.observeCreditRepayment(creditId),
                 colors,
-                loans.observeLoanOfPayment(creditId).map { it?.loan?.direction == LoanDirection.BORROWED }.distinctUntilChanged(),
-            ) { open, people, repaid, avatars, borrowed -> Lend(open, people.associateBy { it.person.id }, repaid, avatars, borrowed) }
+                combine(
+                    loans.observeLoanOfPayment(creditId).map { it?.loan?.direction == LoanDirection.BORROWED }.distinctUntilChanged(),
+                    // W8 review (BW8-3): money in of an added currency is asked about too, against its own loans.
+                    loans.observeAddedCurrencies(),
+                    ::Pair,
+                ),
+            ) { open, people, repaid, avatars, (borrowed, added) ->
+                Lend(open, people.associateBy { it.person.id }, repaid, avatars, borrowed, added)
+            }
         }
 
     /** The screen's state. */
@@ -221,14 +227,21 @@ class RepaidMatchViewModel(
 
     private fun shownOf(row: ExpenseWithAccount?, lend: Lend, details: List<GroupDetail>, local: Local): RepaidMatchUiState {
         val credit = row?.expense
-        if (credit == null || !isListedRupeeCredit(credit) || lend.repaid != null || lend.borrowed || lend.open.isEmpty()) {
+        if (credit == null || !LendMath.isRepayableCredit(credit, lend.added) || lend.repaid != null || lend.borrowed ||
+            lend.open.isEmpty()
+        ) {
             suggestedLoanId = null
             return RepaidMatchUiState.NothingToMark
         }
         val suggestion = LendMath.suggest(CreditFacts(credit.amountMinor, credit.counterparty, credit.counterpartyVpa, credit.paidWith), lend.open)
         val one = suggestion as? RepaidSuggestion.One
         suggestedLoanId = one?.loanId
-        val group = if (suggestion == RepaidSuggestion.None) null else groupFriend(credit, row.account, details)
+        // Groups are in rupees (spec-G.md decision 7): a group balance is never what money in of another currency settles.
+        val group = if (suggestion == RepaidSuggestion.None || credit.currency != Expense.INR) {
+            null
+        } else {
+            groupFriend(credit, row.account, details)
+        }
         val base: RepaidStep = when {
             group != null -> loanOrGroup(credit, suggestion, group, details, lend, local)
             one != null -> question(credit, one, lend)
@@ -236,7 +249,9 @@ class RepaidMatchViewModel(
         }
         val choosing = local.choosing && base !is RepaidStep.Choose
         // spec-E.md b3: the borrow action only where it can be done; a refund into a card or wallet cannot.
-        val refusal = LendMath.whyNotBorrow(credit, row.account?.type, isRepayment = lend.repaid != null, isBorrowed = lend.borrowed)
+        val refusal = LendMath.whyNotBorrow(
+            credit, row.account?.type, isRepayment = lend.repaid != null, isBorrowed = lend.borrowed, added = lend.added,
+        )
         return RepaidMatchUiState.Shown(
             header = headerOf(row),
             step = if (choosing) choose(suggestion, lend, local) else base,
@@ -369,11 +384,6 @@ class RepaidMatchViewModel(
         const val CHOOSING_KEY = "repaid_choosing"
         const val SIDE_KEY = "repaid_side"
         const val CHOSEN_KEY = "repaid_chosen_loan"
-
-        /** Money in that can be a repayment: listed (ADDED), in rupees, above 0 (spec D5). */
-        fun isListedRupeeCredit(expense: Expense): Boolean =
-            expense.direction == Direction.CREDIT && expense.currency == Expense.INR && expense.status == ExpenseStatus.ADDED &&
-                expense.amountMinor > 0
 
         /** The friends [suggestion] names. */
         fun suggestedPeople(suggestion: RepaidSuggestion): Set<Long> = when (suggestion) {

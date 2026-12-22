@@ -170,6 +170,14 @@ class HomeViewModel(
     /** The open currency (1.0.0, plan-1.0.md 1.3): rupees until part G lets it change. */
     private val open = settings.openCurrency
 
+    /**
+     * 1.0.0 part G (W8 review, BW8-5): the open currency's code, read for as long as this ViewModel lives, so it is the
+     * one open now when Home comes back, while [state] may still hold what was read before Home left; null until read.
+     * Home's route draws no state read for another currency ([HomeUiState.readForAnotherCurrency]).
+     */
+    val openCurrencyNow: StateFlow<String?> = open.map { it.code }.distinctUntilChanged()
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
     /** The current month with its spending in the open currency, read again when the month or the currency changes. */
     private val monthData: Flow<MonthData> = combine(now.months(clock), open) { month, currency -> month to currency }
         .distinctUntilChanged()
