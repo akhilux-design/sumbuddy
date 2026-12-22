@@ -14,6 +14,7 @@ import com.expenses.app.groups.data.SettlementEntity
 import com.expenses.app.groups.sync.GroupNotifications
 import com.expenses.app.ingest.IngestResult
 import com.expenses.app.ingest.NewPaymentsHook
+import com.expenses.app.notify.PaymentApps
 import com.expenses.app.ui.format.shortName
 import com.expenses.app.ui.nav.AppLink
 import com.expenses.parser.Direction
@@ -38,6 +39,10 @@ import kotlinx.coroutines.flow.first
  *   is posted (02-everyday/04; a tap opens All square). Same amount, unclear name: "Was this Rahul paying you back?"
  *   is posted (a tap opens Money received) and nothing is settled. Money into an account the person switched off is
  *   left alone.
+ *
+ * Money read from an email app's notification (1.0.0, W3 deep review) is never settled by itself: a clear match is
+ * asked about, and a debit never matches a pending UPI payment ([PaymentApps.readFromEmail]); anyone can send an email
+ * that names a bank.
  *
  * When both people have the app, both phones see the payment: the payer's debit and the receiver's credit. Every
  * settlement matched from SMS takes an id both phones work out the same way (`GroupsRepository.recordSmsSettlement`),
@@ -109,6 +114,8 @@ class SettlementMatcher(
      */
     private suspend fun matchDebit(debit: Expense, pending: MutableList<PendingUpiEntity>): Boolean {
         if (debit.direction != Direction.DEBIT || debit.currency != Expense.INR) return false
+        // An email can be made up: it waits for the person instead (PaymentApps.readFromEmail).
+        if (PaymentApps.readFromEmail(debit)) return false
         if (debit.paidWith !in MAY_BE_UPI) return false
         val at = debit.smsReceivedAt ?: debit.occurredAt
         for (row in pending.sortedBy { it.startedAt }) {
@@ -190,7 +197,8 @@ class SettlementMatcher(
                 false
             }
             is CreditMatch.Clear -> {
-                if (hasLoansWith(match.friend.key)) {
+                // A friend with a loan either way may have lent it; an email can be made up (PaymentApps.readFromEmail).
+                if (hasLoansWith(match.friend.key) || PaymentApps.readFromEmail(credit)) {
                     notifications.postAskRepaid(credit.id, shortName(match.friend.name, everyone), credit.amountMinor)
                     return false
                 }

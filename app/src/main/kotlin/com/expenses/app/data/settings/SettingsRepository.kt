@@ -79,6 +79,9 @@ enum class ThemeChoice {
  * it are never read. Null until it is first turned on.
  * @param paymentNotificationsAppsOff 1.0.0 part A: the packages of the listed apps the person switched off on the
  * feature's settings screen; empty, so every app found is read.
+ * @param paymentNotificationsAppsOnSince 1.0.0 part A (spec.md edge case 11; W3 deep review): for each listed app the
+ * person switched back on after switching it off, the moment they did; its notifications posted before are never read,
+ * as [paymentNotificationsSince] does for the whole feature. Emptied when the feature is turned on.
  * @param photoSweepDay 1.0.0 part F (spec-F.md): the day the app last swept kept photos whose rows are gone, or null
  * before the first sweep. Once a day at app start.
  * @param currentCurrency 1.0.0 part G (spec-G.md b1): the open currency's code; rupees when the stored one is not in
@@ -99,6 +102,7 @@ data class AppSettings(
     val paymentNotificationsOn: Boolean = false,
     val paymentNotificationsSince: Instant? = null,
     val paymentNotificationsAppsOff: Set<String> = emptySet(),
+    val paymentNotificationsAppsOnSince: Map<String, Instant> = emptyMap(),
     val photoSweepDay: LocalDate? = null,
     val currentCurrency: String = Expense.INR,
     val currencies: Set<String> = setOf(Expense.INR),
@@ -127,6 +131,7 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
             paymentNotificationsOn = prefs[PAYMENT_NOTIFICATIONS_ON] ?: false,
             paymentNotificationsSince = prefs[PAYMENT_NOTIFICATIONS_SINCE]?.let(Instant::ofEpochMilli),
             paymentNotificationsAppsOff = prefs[PAYMENT_NOTIFICATIONS_APPS_OFF] ?: emptySet(),
+            paymentNotificationsAppsOnSince = onSinceOf(prefs[PAYMENT_NOTIFICATIONS_APPS_ON_SINCE]),
             photoSweepDay = prefs[PHOTO_SWEEP_DAY]?.let(LocalDate::ofEpochDay),
             currentCurrency = open.code,
             currencies = open.added,
@@ -192,20 +197,33 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
 
     /**
      * Turns reading payment notifications on or off (part A, spec.md b6). Turning it on sets
-     * [AppSettings.paymentNotificationsSince] to [now], so nothing posted before is read; turning it off keeps it.
+     * [AppSettings.paymentNotificationsSince] to [now], so nothing posted before is read, and forgets each app's own
+     * moment ([AppSettings.paymentNotificationsAppsOnSince]), which is earlier; turning it off keeps both.
      */
     suspend fun setPaymentNotificationsOn(on: Boolean, now: Instant) {
         store.edit { prefs ->
             prefs[PAYMENT_NOTIFICATIONS_ON] = on
-            if (on) prefs[PAYMENT_NOTIFICATIONS_SINCE] = now.toEpochMilli()
+            if (on) {
+                prefs[PAYMENT_NOTIFICATIONS_SINCE] = now.toEpochMilli()
+                prefs.remove(PAYMENT_NOTIFICATIONS_APPS_ON_SINCE)
+            }
         }
     }
 
-    /** Switches one listed app ([packageName]) off or back on for payment notifications (part A). */
-    suspend fun setPaymentNotificationAppOff(packageName: String, off: Boolean) {
+    /**
+     * Switches one listed app ([packageName]) off or back on for payment notifications (part A). Switching an app that
+     * was off back on remembers [now] for it ([AppSettings.paymentNotificationsAppsOnSince]), so what it posted while
+     * it was off is never read, even when still in the shade at the listener's next connect (spec.md edge case 11).
+     */
+    suspend fun setPaymentNotificationAppOff(packageName: String, off: Boolean, now: Instant) {
         store.edit { prefs ->
-            val now = prefs[PAYMENT_NOTIFICATIONS_APPS_OFF] ?: emptySet()
-            prefs[PAYMENT_NOTIFICATIONS_APPS_OFF] = if (off) now + packageName else now - packageName
+            val wasOff = prefs[PAYMENT_NOTIFICATIONS_APPS_OFF] ?: emptySet()
+            prefs[PAYMENT_NOTIFICATIONS_APPS_OFF] = if (off) wasOff + packageName else wasOff - packageName
+            if (!off && packageName in wasOff) {
+                val others = (prefs[PAYMENT_NOTIFICATIONS_APPS_ON_SINCE] ?: emptySet())
+                    .filterNot { it.substringBefore(ON_SINCE_SEPARATOR) == packageName }
+                prefs[PAYMENT_NOTIFICATIONS_APPS_ON_SINCE] = others.toSet() + "$packageName$ON_SINCE_SEPARATOR${now.toEpochMilli()}"
+            }
         }
     }
 
@@ -258,6 +276,12 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
     }
 
     private companion object {
+        /** Each app's moment of [PAYMENT_NOTIFICATIONS_APPS_ON_SINCE]; an entry that does not read is left out. */
+        fun onSinceOf(entries: Set<String>?): Map<String, Instant> = entries.orEmpty().mapNotNull { entry ->
+            val millis = entry.substringAfter(ON_SINCE_SEPARATOR, "").toLongOrNull() ?: return@mapNotNull null
+            entry.substringBefore(ON_SINCE_SEPARATOR) to Instant.ofEpochMilli(millis)
+        }.toMap()
+
         val USER_NAME = stringPreferencesKey("user_name")
         val ONBOARDING_DONE = booleanPreferencesKey("onboarding_done")
         val TRACKING_MODE = stringPreferencesKey("tracking_mode")
@@ -275,6 +299,10 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
         val PAYMENT_NOTIFICATIONS_ON = booleanPreferencesKey("payment_notifications_on")
         val PAYMENT_NOTIFICATIONS_SINCE = longPreferencesKey("payment_notifications_since")
         val PAYMENT_NOTIFICATIONS_APPS_OFF = stringSetPreferencesKey("payment_notifications_apps_off")
+
+        /** W3 deep review: "package=epochMillis" for each app switched back on ([AppSettings.paymentNotificationsAppsOnSince]). */
+        val PAYMENT_NOTIFICATIONS_APPS_ON_SINCE = stringSetPreferencesKey("payment_notifications_apps_on_since")
+        const val ON_SINCE_SEPARATOR = '='
         val PHOTO_SWEEP_DAY = longPreferencesKey("photo_sweep_day")
         val CURRENT_CURRENCY = stringPreferencesKey("current_currency")
         val CURRENCIES = stringSetPreferencesKey("currencies")

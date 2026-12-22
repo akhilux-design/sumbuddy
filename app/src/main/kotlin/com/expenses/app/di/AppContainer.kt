@@ -57,6 +57,7 @@ import com.expenses.app.ingest.NewPaymentsHook
 import com.expenses.app.ingest.NotificationIngest
 import com.expenses.app.lend.LendMatcher
 import com.expenses.app.lend.LendRepository
+import com.expenses.app.notify.PaymentApps
 import com.expenses.app.notify.PaymentNotificationReader
 import com.expenses.app.photo.DevicePhotoFiles
 import com.expenses.app.photo.MlKitPhotoReader
@@ -534,7 +535,10 @@ class AppContainer(context: Context) {
 
     /** The payment notification listener's work, off the main thread in [appScope]. */
     val paymentNotificationReader: PaymentNotificationReader by lazy {
-        PaymentNotificationReader(settings.settings, notificationIngest, newPaymentsFollowUp, clock, appScope)
+        PaymentNotificationReader(
+            settings.settings, notificationIngest, newPaymentsFollowUp, clock, appScope,
+            isFound = { PaymentApps.isFound(appContext.packageManager, it) },
+        )
     }
 
     /** Constants of the container. */

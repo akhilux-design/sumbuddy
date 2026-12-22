@@ -20,7 +20,9 @@ object PostKeys {
 
     /**
      * This one post: the notification's [notificationKey], its `Notification.when` ([whenMillis]) and its facts
-     * ([factsKey]). The very same post seen again (a listener reconnect, `getActiveNotifications`) gives the same key.
+     * ([factsKey]). The very same post seen again (a listener reconnect, `getActiveNotifications`) gives the same key
+     * while the parser reads it the same way; the pipeline also knows the post by its [slotKey] and post time, which do
+     * not hang on the parser (W3 deep review).
      */
     fun postKey(notificationKey: String, whenMillis: Long, factsKey: String?): String =
         hash(notificationKey, whenMillis.toString(), factsKey.orEmpty())

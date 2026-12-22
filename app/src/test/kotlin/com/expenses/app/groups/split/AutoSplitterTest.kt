@@ -77,6 +77,23 @@ class AutoSplitterTest {
         assertNotNull(posted.notification.contentIntent)
     }
 
+    /**
+     * W3 deep review (spec.md edge case 6): a payment read from an email app's notification is never split by itself,
+     * even with an automatic rule: an email naming a bank can be made up. It waits for the person.
+     */
+    @Test fun aPaymentReadFromAnEmailIsNeverSplitByItself() = runTest {
+        automaticRent()
+        val sms = env.expenses.get(env.smsPayment(2_400_300, "Rent"))!!
+        env.expenses.update(sms.copy(notificationApp = GMAIL, smsSender = GMAIL, smsId = null, originalMessage = null))
+
+        assertEquals(emptySet<Long>(), splitter.onNewPayments(newPayments(sms.id)))
+
+        val row = env.expenses.get(sms.id)!!
+        assertEquals(ExpenseStatus.DETECTED, row.status)
+        assertNull(row.groupExpenseId)
+        assertTrue(autoSplitNotifications().isEmpty())
+    }
+
     @Test fun aRuleThatAsksEachTimeDoesNothing() = runTest {
         env.seedGroup()
         env.groups.splitPayment(env.smsPayment(2_400_000, "Rent"), G1, SplitMethod.EQUAL, everyone, rememberRule = true, auto = false)
@@ -142,5 +159,9 @@ class AutoSplitterTest {
         assertTrue(env.fake.requests.isEmpty())
         val bodies = env.db.outboxDao().all().mapNotNull { it.bodyJson }
         assertTrue(bodies.none { "debited" in it || "123456789012" in it || "VM-HDFCBK" in it })
+    }
+
+    private companion object {
+        const val GMAIL = "com.google.android.gm"
     }
 }

@@ -112,6 +112,8 @@ class PayNotifViewModelTest {
         assertEquals(setOf(GPAY), settings.settings.first().paymentNotificationsAppsOff)
         vm.onEvent(PayNotifEvent.SetAppOn(GPAY, on = true))
         assertTrue(vm.shown { s -> s.apps.all { it.on } }.apps.all { it.on })
+        // Back on reads from now: what it posted while off is never read (spec.md edge case 11, W3 deep review).
+        assertEquals(mapOf(GPAY to now), settings.settings.first().paymentNotificationsAppsOnSince)
     }
 
     @Test fun theMainSwitchOnReadsFromNowAndAsksForTheListenerOffKeepsTheDay() = runTest {
@@ -144,10 +146,10 @@ class PayNotifViewModelTest {
         assertEquals(EmailTip.Outlook, settingsScreen(settings).shown().tip)
 
         found = apps(PaymentApps.GMAIL, PaymentApps.OUTLOOK)
-        settings.setPaymentNotificationAppOff(PaymentApps.GMAIL, off = true)
+        settings.setPaymentNotificationAppOff(PaymentApps.GMAIL, off = true, now = now)
         assertEquals(EmailTip.Outlook, settingsScreen(settings).shown { it.apps.any { !it.on } }.tip)
 
-        settings.setPaymentNotificationAppOff(PaymentApps.OUTLOOK, off = true)
+        settings.setPaymentNotificationAppOff(PaymentApps.OUTLOOK, off = true, now = now)
         assertNull(settingsScreen(settings).shown { s -> s.apps.none { it.on } }.tip)
 
         found = apps(GPAY)

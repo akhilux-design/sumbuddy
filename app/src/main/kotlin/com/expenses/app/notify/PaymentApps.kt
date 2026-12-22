@@ -3,6 +3,7 @@ package com.expenses.app.notify
 import android.content.pm.PackageManager
 import androidx.annotation.StringRes
 import com.expenses.app.R
+import com.expenses.app.data.model.Expense
 import com.expenses.parser.AppKind
 import com.expenses.parser.Banks
 
@@ -70,6 +71,14 @@ object PaymentApps {
 
     /** The listed app with [packageName], or null for every other app (SumBuddy's own notifications included). */
     fun of(packageName: String?): PaymentApp? = packageName?.let(byPackage::get)
+
+    /**
+     * True when [expense] was read from an email app's notification (Gmail, Outlook). Anyone can send an email whose
+     * name and text say "HDFC Bank", so such a payment is never acted on by itself: no settling up, no Pay by UPI match,
+     * no automatic split; it waits, or is asked about (W3 deep review, questions.md BW3-6; spec.md decision 4 and edge
+     * case 6). A payment app's or a bank app's notification comes from that app itself.
+     */
+    fun readFromEmail(expense: Expense): Boolean = of(expense.notificationApp)?.kind == AppKind.EMAIL
 
     /**
      * The listed apps on this phone, in b1's order: installed and enabled. Read each time it is asked (cheap), so an app

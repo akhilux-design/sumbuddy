@@ -169,10 +169,12 @@ class RepaidMatchViewModel(
 
     /**
      * "Rahul lent me this" (1.0.0, spec-E.md E 111) on the question (B 31 to B 34) or on "What was this ₹1,200 from
-     * Rahul?" (B 35): nothing is written; Borrowed from a friend opens with the friend named, or nobody.
+     * Rahul?" (B 35): nothing is written; Borrowed from a friend opens with the friend named, or nobody. Only for money
+     * in that can be marked as borrowed ([RepaidMatchUiState.Shown.canBorrow]): otherwise it is not offered, and the
+     * lending question stays.
      */
     private fun friendLent(shown: RepaidMatchUiState.Shown?) {
-        if (local.value.saving || local.value.done != null || shown == null || shown.canStepBack) return
+        if (local.value.saving || local.value.done != null || shown == null || shown.canStepBack || !shown.canBorrow) return
         val personId = when (val step = shown.step) {
             is RepaidStep.Question -> step.loan.personId
             is RepaidStep.LoanOrGroup -> step.samePersonId
@@ -232,12 +234,15 @@ class RepaidMatchViewModel(
             else -> choose(suggestion, lend, local)
         }
         val choosing = local.choosing && base !is RepaidStep.Choose
+        // spec-E.md b3: the borrow action only where it can be done; a refund into a card or wallet cannot.
+        val refusal = LendMath.whyNotBorrow(credit, row.account?.type, isRepayment = lend.repaid != null, isBorrowed = lend.borrowed)
         return RepaidMatchUiState.Shown(
             header = headerOf(row),
             step = if (choosing) choose(suggestion, lend, local) else base,
             canStepBack = choosing,
             saving = local.saving,
             refusedSubmits = local.refusedSubmits,
+            canBorrow = refusal == null,
         )
     }
 

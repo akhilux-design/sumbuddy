@@ -88,7 +88,7 @@ private fun RepaidPage(state: RepaidMatchUiState.Shown, title: String, onEvent: 
         title = title,
         onBack = back,
         modifier = modifier,
-        footer = { RepaidFooter(step, state.saving, state.header.today, state.header.currency, onEvent) },
+        footer = { RepaidFooter(step, state.saving, state.canBorrow, state.header.today, state.header.currency, onEvent) },
     ) {
         val header = state.header
         MoneyReceivedHeader(
@@ -241,6 +241,7 @@ private fun ChooseBody(step: RepaidStep.Choose, today: LocalDate, currency: Stri
 private fun ColumnScope.RepaidFooter(
     step: RepaidStep,
     saving: Boolean,
+    canBorrow: Boolean,
     today: LocalDate,
     currency: String,
     onEvent: (RepaidMatchEvent) -> Unit,
@@ -263,7 +264,9 @@ private fun ColumnScope.RepaidFooter(
         modifier = Modifier.fillMaxWidth(),
         style = ButtonStyle.Secondary,
     )
-    // 1.0.0 (spec-E.md b11, E 111): the third answer, on the question and on B 35, never on "Who paid you back?".
+    // 1.0.0 (spec-E.md b11, E 111): the third answer, on the question and on B 35, never on "Who paid you back?", and
+    // only for money in that can be marked as borrowed (b3): a refund into a card or wallet cannot.
+    if (!canBorrow) return
     val lender = when (step) {
         is RepaidStep.Question -> step.loan.friend
         is RepaidStep.LoanOrGroup -> step.sameFriend

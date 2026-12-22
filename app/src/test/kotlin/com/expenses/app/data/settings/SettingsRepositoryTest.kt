@@ -123,16 +123,47 @@ class SettingsRepositoryTest {
         val on = Instant.parse("2026-12-01T06:30:00Z")
         repo.setPaymentNotificationsOn(true, on)
         repo.setPaymentNotificationsOn(false, on.plusSeconds(60))
-        repo.setPaymentNotificationAppOff("com.phonepe.app", off = true)
-        repo.setPaymentNotificationAppOff("in.gpay", off = true)
-        repo.setPaymentNotificationAppOff("in.gpay", off = false)
+        repo.setPaymentNotificationAppOff("com.phonepe.app", off = true, now = on)
+        repo.setPaymentNotificationAppOff("in.gpay", off = true, now = on)
+        repo.setPaymentNotificationAppOff("in.gpay", off = false, now = on.plusSeconds(120))
         repo.setPhotoSweepDay(LocalDate.of(2026, 12, 2))
         val read = repo.settings.first()
         assertFalse(read.paymentNotificationsOn)
         // Turning it off keeps the moment it was last turned on.
         assertEquals(on, read.paymentNotificationsSince)
         assertEquals(setOf("com.phonepe.app"), read.paymentNotificationsAppsOff)
+        assertEquals(mapOf("in.gpay" to on.plusSeconds(120)), read.paymentNotificationsAppsOnSince)
         assertEquals(LocalDate.of(2026, 12, 2), read.photoSweepDay)
+    }
+
+    /**
+     * spec.md edge case 11 (W3 deep review): an app switched back on reads from that moment; switching on one that was
+     * on changes nothing, a second time back on moves its moment, and turning the whole feature on forgets them all.
+     */
+    @Test fun anAppSwitchedBackOnRemembersWhen() = runTest {
+        val repo = repository()
+        val on = Instant.parse("2026-12-01T06:30:00Z")
+        repo.setPaymentNotificationsOn(true, on)
+        assertEquals(emptyMap<String, Instant>(), repo.settings.first().paymentNotificationsAppsOnSince)
+
+        repo.setPaymentNotificationAppOff("com.phonepe.app", off = false, now = on.plusSeconds(60))
+        assertEquals(emptyMap<String, Instant>(), repo.settings.first().paymentNotificationsAppsOnSince)
+
+        repo.setPaymentNotificationAppOff("com.google.android.gm", off = true, now = on.plusSeconds(60))
+        repo.setPaymentNotificationAppOff("com.google.android.gm", off = false, now = on.plusSeconds(120))
+        repo.setPaymentNotificationAppOff("com.phonepe.app", off = true, now = on.plusSeconds(180))
+        repo.setPaymentNotificationAppOff("com.phonepe.app", off = false, now = on.plusSeconds(240))
+        repo.setPaymentNotificationAppOff("com.google.android.gm", off = true, now = on.plusSeconds(300))
+        repo.setPaymentNotificationAppOff("com.google.android.gm", off = false, now = on.plusSeconds(360))
+        assertEquals(
+            mapOf("com.google.android.gm" to on.plusSeconds(360), "com.phonepe.app" to on.plusSeconds(240)),
+            repo.settings.first().paymentNotificationsAppsOnSince,
+        )
+
+        repo.setPaymentNotificationsOn(false, on.plusSeconds(400))
+        assertEquals(2, repo.settings.first().paymentNotificationsAppsOnSince.size)
+        repo.setPaymentNotificationsOn(true, on.plusSeconds(500))
+        assertEquals(emptyMap<String, Instant>(), repo.settings.first().paymentNotificationsAppsOnSince)
     }
 
     /** spec-G.md b1: rupees are always added, and an open currency that is not added reads as rupees. */

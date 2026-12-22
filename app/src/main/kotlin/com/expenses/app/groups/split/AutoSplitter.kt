@@ -8,6 +8,7 @@ import com.expenses.app.groups.data.GroupsRepository
 import com.expenses.app.groups.data.SplitRule
 import com.expenses.app.ingest.IngestResult
 import com.expenses.app.ingest.NewPaymentsHook
+import com.expenses.app.notify.PaymentApps
 import com.expenses.app.sms.PaymentNotifications
 import com.expenses.parser.Direction
 import com.expenses.splits.SplitMath
@@ -25,6 +26,7 @@ import kotlinx.coroutines.flow.first
  * A payment is left alone (it waits for Add, Split or Ignore as usual) when:
  * - nobody is signed in;
  * - it is no longer a DETECTED rupee debit that is not split yet, when read again here;
+ * - it was read from an email app's notification (1.0.0, W3 deep review): anyone can send an email that names a bank;
  * - its merchant has no rule, or the rule asks each time;
  * - the rule's group is not on this phone any more, or one of the rule's people left it or was removed;
  * - the rule's parts do not fit this payment (fixed amounts that add up to another total).
@@ -59,6 +61,8 @@ class AutoSplitter(
     /** Splits payment [expenseId] by its merchant's automatic rule; true when it was split. */
     private suspend fun splitOne(expenseId: Long): Boolean {
         val payment = expenses.get(expenseId)?.takeIf(::isWaitingDebit) ?: return false
+        // An email can be made up: it waits for the person instead (PaymentApps.readFromEmail).
+        if (PaymentApps.readFromEmail(payment)) return false
         val rule = groups.splitRuleFor(payment.counterparty).first()?.takeIf { it.auto } ?: return false
         if (!fits(rule, payment)) return false
         val groupExpenseId = try {

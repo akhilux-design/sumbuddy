@@ -141,7 +141,11 @@ class SmsIngestPipeline(
             outcome = ReadOutcome.SKIPPED,
         )
         return transactions.run {
-            if (read.wasRead(row.packageName, row.postKey)) return@run IngestResult(alreadyRead = 1)
+            // Read before: the same post key, or the very same post (its slot and post time) read when the parser read its
+            // text otherwise, as after an update that changed the parser (the listener reads the shade on every connect).
+            if (read.wasRead(row.packageName, row.postKey) || read.wasReadAt(row.packageName, row.slotKey, row.postedAt)) {
+                return@run IngestResult(alreadyRead = 1)
+            }
             val (outcome, stored) = storeNotification(row, result)
             read.record(row.copy(outcome = outcome))
             stored
@@ -274,8 +278,9 @@ class SmsIngestPipeline(
         val account = accountFor(payment.bank, AccountType.from(payment.instrumentType), payment.instrumentLast4, batch)
         // The person switched this account off: the row is kept so the message is not offered again, without its text.
         val keptText = message.body.takeIf { account?.tracked != false }
-        // A stored report that is not a bank's SMS (another SMS, or a payment notification): the bank's SMS rewrites it.
-        val replaced = copies.firstOrNull { (_, keep) -> keep == Keep.SECOND }?.first
+        // A stored report that is not a bank's SMS (another SMS, or a payment notification): the bank's SMS rewrites it,
+        // the one that is most likely this payment when several are (two teas from one app are two rows).
+        val replaced = bestToRewrite(copies.filter { (_, keep) -> keep == Keep.SECOND }.map { it.first }, payment, receivedAt)
         if (replaced != null) {
             expenses.update(bankVersionOf(replaced, sms, payment, receivedAt, account))
             batch.stored(sms, ReadOutcome.PAYMENT)
@@ -316,6 +321,42 @@ class SmsIngestPipeline(
             account?.tracked != false -> batch.detected += stored
         }
     }
+
+    /**
+     * Of the stored [candidates] a bank's SMS ([payment], arrived at [receivedAt]) may rewrite, the one it is (W3 deep
+     * review): never one that prints another reference than the SMS (two payments); then the one with the same
+     * reference, then the same payee (its UPI ID or its name), then the nearest in time, then the oldest. Null when none
+     * is left: the SMS is a new payment.
+     */
+    private fun bestToRewrite(candidates: List<Expense>, payment: ParsedPayment, receivedAt: Instant): Expense? {
+        val reference = payment.referenceId
+        return candidates
+            .filterNot { stored -> reference != null && stored.referenceId != null && stored.referenceId != reference }
+            .minWithOrNull(
+                compareBy<Expense>(
+                    { if (reference != null && it.referenceId == reference) 0 else 1 },
+                    { if (samePayee(it, payment)) 0 else 1 },
+                    { Duration.between(it.smsReceivedAt ?: it.occurredAt, receivedAt).abs() },
+                    { it.id },
+                ),
+            )
+    }
+
+    /**
+     * Whether [stored] and [payment] name the same payee: the same UPI ID, or the same name with case, spaces and marks
+     * ignored, or one name inside the other ("Uber" and "UBER INDIA").
+     */
+    private fun samePayee(stored: Expense, payment: ParsedPayment): Boolean {
+        val vpa = payment.vpa?.trim()?.takeIf { it.isNotEmpty() }
+        if (vpa != null && stored.counterpartyVpa?.trim().equals(vpa, ignoreCase = true)) return true
+        val theirs = payeeKey(stored.counterparty) ?: return false
+        val ours = payeeKey(payment.counterparty) ?: return false
+        return theirs == ours || (minOf(theirs.length, ours.length) >= MIN_PAYEE_KEY && (theirs in ours || ours in theirs))
+    }
+
+    /** A payee's name as letters and digits in lower case, or null when it has none. */
+    private fun payeeKey(name: String?): String? =
+        name?.lowercase()?.filter { it.isLetterOrDigit() }?.takeIf { it.isNotEmpty() }
 
     /**
      * The stored payments read by the phone that [incoming] could repeat, each with what [Duplicates.compare] says of
@@ -533,6 +574,9 @@ class SmsIngestPipeline(
 
         /** How long after a post the same alert posted again with the same facts is that post, not a new one (spec.md b5). */
         val REPOST_WINDOW: Duration = Duration.ofMinutes(10)
+
+        /** The shortest payee name another name may hold ("Uber" in "UBER INDIA"), so "a" or "in" match nothing. */
+        private const val MIN_PAYEE_KEY = 3
     }
 }
 

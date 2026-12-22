@@ -17,6 +17,14 @@ class ReadNotificationRepository(private val dao: ReadNotificationDao) {
     suspend fun wasRead(packageName: String, postKey: String): Boolean = dao.exists(packageName, postKey)
 
     /**
+     * True when the post of [packageName] in slot [slotKey] posted at [postedAt] was read before, however its text was
+     * read then: the read-once check that does not hang on the parser, so a newer parser reading a post still in the
+     * shade differently after an update does not make it a second payment (W3 deep review).
+     */
+    suspend fun wasReadAt(packageName: String, slotKey: String, postedAt: Instant): Boolean =
+        dao.existsAt(packageName, slotKey, postedAt)
+
+    /**
      * The notification of [packageName] read in slot [slotKey] with the same facts [factsKey] and posted at [after] or
      * later (step 2 of spec.md b5: the same alert again), or null.
      */

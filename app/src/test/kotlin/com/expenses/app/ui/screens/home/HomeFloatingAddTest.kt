@@ -217,6 +217,27 @@ class HomeFloatingAddTest {
         assertEquals(1, compose.onAllNodesWithContentDescription(ADD).fetchSemanticsNodes().size)
     }
 
+    /**
+     * W3 deep review: LATEST shows only with rows under it, as in manual mode: not on the Family side with no family and
+     * nothing marked Family yet, nor on the Me side with only a payment waiting. The floating Add is still there.
+     */
+    @Test fun noLatestLabelWithNothingUnderIt() {
+        val familySide = HomeSamples.familyNoFamily
+        show(familySide.copy(content = (familySide.content as HomeContent.Tracking).copy(latest = emptyList())))
+        compose.onAllNodesWithText("LATEST", ignoreCase = true).assertCountIs(0)
+        floatingAdd(ADD_FAMILY).assertIsDisplayed()
+
+        val waitingOnly = HomeSamples.f150PaymentWaiting
+        state = waitingOnly.copy(content = (waitingOnly.content as HomeContent.Tracking).copy(latest = emptyList()))
+        compose.waitForIdle()
+        compose.onAllNodesWithText("LATEST", ignoreCase = true).assertCountIs(0)
+        floatingAdd().assertIsDisplayed()
+
+        state = waitingOnly
+        compose.waitForIdle()
+        compose.onAllNodesWithText("LATEST", ignoreCase = true).assertCountIs(1)
+    }
+
     @Test fun theListEndsWithRoomOnTheMeSide() {
         show(HomeSamples.f152ThreeLatest)
         assertTheLastRowClearsTheButton("Blinkit")

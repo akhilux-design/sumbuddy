@@ -109,6 +109,24 @@ class SmsIngestPipelineNotificationTest {
         assertEquals(1, count("read_notifications"))
     }
 
+    /**
+     * W3 deep review: the very same post (its place and post time) read again after an update whose parser reads its
+     * text otherwise (here the payee, which it did not read before) is still read once.
+     */
+    @Test fun theSamePostReadAgainWithOtherFactsIsStoredOnce() = runTest {
+        pipeline.ingestNotification(post(GPAY, "k1", "Paid ₹180", "", nov(16, 9, 12)))
+
+        val again = pipeline.ingestNotification(post(GPAY, "k1", "Paid ₹180 to Swiggy", "", nov(16, 9, 12)))
+
+        assertEquals(1, again.alreadyRead)
+        assertTrue(again.detected.isEmpty())
+        assertEquals(1, count("expenses"))
+        assertEquals(1, count("read_notifications"))
+        // The same place posted anew later is not that post: the rules after the read-once check decide.
+        val later = pipeline.ingestNotification(post(GPAY, "k1", "Paid ₹60 to Chai Point", "", nov(16, 9, 30)))
+        assertEquals(1, later.detected.size)
+    }
+
     @Test fun theSameAlertPostedAgainWithinTenMinutesIsADuplicate() = runTest {
         pipeline.ingestNotification(post(GPAY, "k1", "Paid ₹180 to Swiggy", "", nov(16, 9, 12)))
 
@@ -169,6 +187,77 @@ class SmsIngestPipelineNotificationTest {
         assertEquals(ExpenseStatus.ADDED, row.status)
         assertEquals(Category.FOOD, row.category)
         assertEquals(1, count("read_sms", "outcome = 'PAYMENT'"))
+    }
+
+    /**
+     * W3 deep review: two ₹500 payments from one app (the two-teas rule keeps both); the bank's SMS for the Uber one
+     * rewrites the Uber row, by its payee, and the Swiggy row stays as it was with the person's category.
+     */
+    @Test fun aBankSmsRewritesTheRowOfItsOwnPayee() = runTest {
+        val swiggy = pipeline.ingestNotification(post(GPAY, "k1", "Paid ₹500 to Swiggy", "", nov(16, 13, 0))).detected.single()
+        val uber = pipeline.ingestNotification(post(GPAY, "k2", "Paid ₹500 to Uber", "", nov(16, 13, 5))).detected.single()
+        test.expenses.add(swiggy.id, Category.FOOD)
+        test.expenses.add(uber.id, Category.TRAVEL)
+
+        pipeline.ingest(listOf(sms(1, HDFC, UBER_BANK, nov(16, 13, 6))))
+
+        assertEquals(2, count("expenses"))
+        val uberRow = test.expenses.get(uber.id)!!
+        assertNull(uberRow.notificationApp)
+        assertEquals(HDFC, uberRow.smsSender)
+        assertEquals(Category.TRAVEL, uberRow.category)
+        val swiggyRow = test.expenses.get(swiggy.id)!!
+        assertEquals(GPAY, swiggyRow.notificationApp)
+        assertEquals("Swiggy", swiggyRow.counterparty)
+        assertEquals(Category.FOOD, swiggyRow.category)
+    }
+
+    /** The payee before the time: the bank's SMS for Swiggy rewrites the Swiggy row, though the Uber one is nearer. */
+    @Test fun thePayeeComesBeforeTheNearestTime() = runTest {
+        val swiggy = pipeline.ingestNotification(post(GPAY, "k1", "Paid ₹500 to Swiggy", "", nov(16, 13, 0))).detected.single()
+        val uber = pipeline.ingestNotification(post(GPAY, "k2", "Paid ₹500 to Uber", "", nov(16, 13, 5))).detected.single()
+
+        pipeline.ingest(listOf(sms(1, HDFC, SWIGGY_500_BANK, nov(16, 13, 6))))
+
+        assertNull(test.expenses.get(swiggy.id)!!.notificationApp)
+        assertEquals(GPAY, test.expenses.get(uber.id)!!.notificationApp)
+    }
+
+    /** With no payee to tell them apart, the nearest in time: the 13:05 row for an SMS of 13:06. */
+    @Test fun withNoPayeeTheNearestRowIsRewritten() = runTest {
+        val first = pipeline.ingestNotification(post(GPAY, "k1", "Paid ₹500", "", nov(16, 13, 0))).detected.single()
+        val second = pipeline.ingestNotification(post(GPAY, "k2", "Paid ₹500", "", nov(16, 13, 5))).detected.single()
+
+        pipeline.ingest(listOf(sms(1, HDFC, UBER_BANK, nov(16, 13, 6))))
+
+        assertEquals(GPAY, test.expenses.get(first.id)!!.notificationApp)
+        assertNull(test.expenses.get(second.id)!!.notificationApp)
+    }
+
+    /**
+     * Two HDFC alert emails print their references; the bank's SMS with the second reference rewrites the second row,
+     * never the first, and an SMS whose reference no row prints is a payment of its own.
+     */
+    @Test fun aBankSmsNeverRewritesARowThatPrintsAnotherReference() = runTest {
+        val one = pipeline.ingestNotification(post(GMAIL, "m1", "HDFC Bank InstaAlerts", upiEmail("swiggy@icici", "SWIGGY", REF_1), nov(16, 13, 0), AppKind.EMAIL))
+            .detected.single()
+        val two = pipeline.ingestNotification(post(GMAIL, "m2", "HDFC Bank InstaAlerts", upiEmail("uber@axis", "UBER", REF_2), nov(16, 13, 4), AppKind.EMAIL))
+            .detected.single()
+        assertEquals(REF_1, one.referenceId)
+        assertEquals(REF_2, two.referenceId)
+
+        pipeline.ingest(listOf(sms(1, HDFC, bankSms("UBER", REF_2), nov(16, 13, 5))))
+
+        assertEquals(GMAIL, test.expenses.get(one.id)!!.notificationApp)
+        assertEquals(REF_1, test.expenses.get(one.id)!!.referenceId)
+        assertNull(test.expenses.get(two.id)!!.notificationApp)
+        assertEquals(REF_2, test.expenses.get(two.id)!!.referenceId)
+
+        // A third payment of ₹500 whose SMS prints a reference no row has: a new row, the first row untouched.
+        val third = pipeline.ingest(listOf(sms(2, HDFC, bankSms("CHAAYOS", REF_3), nov(16, 13, 7))))
+        assertEquals(1, third.detected.size)
+        assertEquals(GMAIL, test.expenses.get(one.id)!!.notificationApp)
+        assertEquals(3, count("expenses"))
     }
 
     @Test fun aBankSmsFirstMakesTheNotificationACopy() = runTest {
@@ -261,6 +350,14 @@ class SmsIngestPipelineNotificationTest {
     private fun sms(id: Long, sender: String, body: String, at: Instant) =
         InboxSms(providerId = id, message = SmsMessage(sender = sender, body = body, receivedAtMillis = at.toEpochMilli()))
 
+    /** An HDFC UPI alert email of ₹500 to [vpa] ([name]) with reference [ref]. */
+    private fun upiEmail(vpa: String, name: String, ref: String) = "You have done a UPI txn. Check details!\nDear Customer,\n\n" +
+        "Rs.500.00 has been debited from account **4521 to VPA $vpa $name on 16-11-26. Your UPI transaction reference " +
+        "number is $ref.\n\nWarm Regards,\nHDFC Bank"
+
+    /** HDFC's SMS of ₹500 sent to [payee] with reference [ref]. */
+    private fun bankSms(payee: String, ref: String) = "Sent Rs.500.00\nFrom HDFC Bank A/C *4521\nTo $payee\nOn 16/11/26\nRef $ref\nNot You?"
+
     private suspend fun counts(): Map<ReadOutcome, Int> = test.readNotifications.observeCounts().first()
 
     private fun count(table: String, where: String = "1"): Int =
@@ -277,6 +374,13 @@ class SmsIngestPipelineNotificationTest {
         const val APP_SMS = "VM-GPAYIN"
         const val SWIGGY_BANK = "Sent Rs.450.00\nFrom HDFC Bank A/C *4521\nTo SWIGGY\nOn 16/11/26\nRef 632045671234\n" +
             "Not You?\nCall 18002586161/SMS BLOCK UPI to 7308080808"
+        const val UBER_BANK = "Sent Rs.500.00\nFrom HDFC Bank A/C *4521\nTo UBER\nOn 16/11/26\nRef 632045671299\n" +
+            "Not You?\nCall 18002586161/SMS BLOCK UPI to 7308080808"
+        const val SWIGGY_500_BANK = "Sent Rs.500.00\nFrom HDFC Bank A/C *4521\nTo SWIGGY\nOn 16/11/26\nRef 632045671298\n" +
+            "Not You?\nCall 18002586161/SMS BLOCK UPI to 7308080808"
+        const val REF_1 = "632011110001"
+        const val REF_2 = "632011110002"
+        const val REF_3 = "632011110003"
         const val SWIGGY_FROM_HDFC = "From HDFC Bank a/c XX4521. UPI Ref 632045671234."
         const val SWIGGY_APP = "Paid Rs.450.00 to Swiggy via UPI. UPI Ref 632045671234."
         const val CHAI_APP = "Paid Rs.60.00 to Chai Point via UPI. UPI Ref 632045670001."

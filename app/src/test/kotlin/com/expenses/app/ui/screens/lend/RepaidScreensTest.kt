@@ -2,6 +2,9 @@ package com.expenses.app.ui.screens.lend
 
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -48,6 +51,19 @@ class RepaidScreensTest {
         compose.onNodeWithText("No, something else").performClick()
 
         assertEquals(listOf(RepaidMatchEvent.AnotherLoan, RepaidMatchEvent.Yes, RepaidMatchEvent.No), events)
+    }
+
+    /** spec-E.md b3 (W3 deep review): money in that cannot be marked as borrowed (a refund) has no "Rahul lent me this". */
+    @Test fun theThirdAnswerOnlyWhereTheMoneyCanBeBorrowed() {
+        var state by mutableStateOf(LendSamples.repaidPart)
+        show { RepaidMatchScreen(state = state, onEvent = {}) }
+        compose.onNodeWithText("Rahul lent me this").assertExists()
+
+        state = LendSamples.repaidPart.copy(canBorrow = false)
+
+        compose.onNodeWithText("Rahul lent me this").assertDoesNotExist()
+        compose.onNodeWithText("Yes, mark as repaid").assertExists()
+        compose.onNodeWithText("No, something else").assertExists()
     }
 
     @Test fun theOtherLinesAboveTheButtons() {

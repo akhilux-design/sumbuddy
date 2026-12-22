@@ -310,6 +310,38 @@ class LendMathTest {
         assertEquals(PayBackSuggestion.None, LendMath.suggestPayBack(DebitFacts(150_000, "Sneha Rao", null, PaidWith.UPI), emptyList()))
     }
 
+    /** E 105 (questions.md BS11-5, BW3-3): "From rahul22@okaxis" matches both Rahuls; digits part a UPI ID's words. */
+    @Test fun aUpiIdsDigitsPartItsWordsSoE105MatchesBothRahuls() {
+        val menon = Candidate(PersonChoice.Existing(1), "Rahul Menon")
+        val shah = Candidate(PersonChoice.Existing(6), "Rahul Shah")
+        val sneha = Candidate(PersonChoice.Existing(4), "Sneha Rao")
+        val vikram = Candidate(PersonChoice.Existing(5), "Vikram")
+        val all = listOf(menon, shah, sneha, vikram)
+
+        assertEquals(listOf(menon, shah), LendMath.borrowMatches(credit(100_000, vpa = "rahul22@okaxis"), all))
+        assertEquals(listOf(menon), LendMath.borrowMatches(credit(100_000, vpa = "rahul.menon22@okhdfc"), all))
+        // A word still needs 2 letters: "b2b" gives none, and a number gives none.
+        assertTrue(LendMath.borrowMatches(credit(100_000, vpa = "b2b@ybl"), all + Candidate(PersonChoice.Existing(7), "B")).isEmpty())
+        assertTrue(LendMath.borrowMatches(credit(100_000, vpa = "9876543210@ybl"), all).isEmpty())
+        // A UPI ID never becomes a person's name.
+        assertNull(LendMath.nameFromMoneyIn(null, "rahul22@okaxis"))
+        assertNull(LendMath.nameFromMoneyIn("rahul22@okaxis", "rahul22@okaxis"))
+    }
+
+    /** b7 with the words of E 105: paying "rahul22@okaxis" back is suggested for Rahul by name, never a shop. */
+    @Test fun payingAUpiIdWithDigitsBackIsSuggestedByTheFirstName() {
+        val sneha = LendPerson(id = 5, name = "Sneha Rao", personKey = "u-sneha", createdAt = now)
+        val fromRahul = loan(23, rahul, 300_000, 2).copy(direction = LoanDirection.BORROWED)
+        val fromSneha = loan(24, sneha, 150_000, 4).copy(direction = LoanDirection.BORROWED)
+        val borrowed = listOf(open(fromRahul, rahul), open(fromSneha, sneha))
+        fun debit(amount: Long, vpa: String) = LendMath.suggestPayBack(DebitFacts(amount, null, vpa, PaidWith.UPI), borrowed)
+
+        assertEquals(PayBackSuggestion.One(1, 23, MatchReason.SAME_NAME), debit(50_000, "rahul22@okaxis"))
+        assertEquals(PayBackSuggestion.None, debit(50_000, "b2b@ybl"))
+        // The shop test of R4 is unchanged: a shop's UPI ID never matches by amount.
+        assertEquals(PayBackSuggestion.None, debit(150_000, "paytmqr281005050101@paytm"))
+    }
+
     @Test fun theOverallLineShowsOnlyWhileSomethingIsOutBothWays() {
         assertNull(LendMath.overall(350_000, 0))
         assertNull(LendMath.overall(0, 50_000))

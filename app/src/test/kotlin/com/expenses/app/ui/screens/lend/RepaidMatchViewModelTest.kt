@@ -2,6 +2,8 @@ package com.expenses.app.ui.screens.lend
 
 import androidx.lifecycle.SavedStateHandle
 import com.expenses.app.data.category.Category
+import com.expenses.app.data.model.Account
+import com.expenses.app.data.model.AccountType
 import com.expenses.app.data.model.Expense
 import com.expenses.app.data.model.ExpenseSource
 import com.expenses.app.data.model.ExpenseStatus
@@ -32,6 +34,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -305,6 +308,36 @@ class RepaidMatchViewModelTest {
 
         val rahul = loans.observeLoan(loan).first()!!.person.id
         assertEquals(RepaidMatchUiState.OpenBorrow(rahul), vm.state.first { it is RepaidMatchUiState.OpenBorrow })
+    }
+
+    /**
+     * spec-E.md b3 (W3 deep review): money into a credit card or a wallet, or paid back by card, is a refund that cannot
+     * be marked as borrowed. The lending question is still asked (by amount or by name), but "Rahul lent me this" is not
+     * offered, and a tap that reaches it does nothing: the question stays.
+     */
+    @Test fun aRefundIntoACardOrWalletIsAskedAboutButHasNoThirdAnswer() = runTest {
+        lend()
+        val card = env.db.accountDao().insert(Account(bank = "HDFC Bank", type = AccountType.CREDIT_CARD, last4 = "8890", firstSeenAt = env.clock.instant()))
+        val wallet = env.db.accountDao().insert(Account(bank = "Paytm", type = AccountType.WALLET, last4 = null, firstSeenAt = env.clock.instant()))
+        val intoCard = env.expenses.get(credit(250_000, null))!!.copy(accountId = card)
+        env.expenses.update(intoCard)
+        val intoWallet = env.expenses.get(credit(200_000, "RAHUL MENON"))!!.copy(accountId = wallet)
+        env.expenses.update(intoWallet)
+        val byCard = env.expenses.get(credit(150_000, "RAHUL MENON"))!!.copy(paidWith = PaidWith.CARD)
+        env.expenses.update(byCard)
+
+        for (money in listOf(intoCard.id, intoWallet.id, byCard.id)) {
+            val vm = open(money)
+            val shown = vm.shown()
+            assertTrue("$money", shown.step is RepaidStep.Question)
+            assertFalse("$money", shown.canBorrow)
+
+            vm.onEvent(RepaidMatchEvent.FriendLent)
+
+            assertTrue("$money", vm.state.value is RepaidMatchUiState.Shown)
+        }
+        // Money into the bank account can be borrowed: the third answer is there.
+        assertTrue(open(credit(100_000, "RAHUL MENON")).shown().canBorrow)
     }
 
     @Test fun whoPaidYouBackHasNoThirdAnswer() = runTest {

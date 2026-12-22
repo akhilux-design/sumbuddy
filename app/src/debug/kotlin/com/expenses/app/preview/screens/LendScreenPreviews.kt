@@ -128,6 +128,8 @@ val lendScreenPreviews: List<PreviewEntry> = listOf(
     repaidPreview("lend-b36-money-received-who-paid-you-back", LendSamples.repaidChoose),
     repaidPreview("lend-b37-money-received-nothing-to-mark", LendSamples.repaidNothing),
     repaidPreview("lend-b38-money-received-who-paid-you-back-none-chosen", LendSamples.repaidChooseNone),
+    // Not drawn (W3 deep review, questions.md BW3-10): money into a card or wallet cannot be borrowed, so no third answer.
+    repaidPreview("lend-b31-money-received-a-refund-no-third-answer", LendSamples.repaidPart.copy(canBorrow = false)),
     paidBackPreview("lend-b39-paid-back-result-in-full", LendSamples.paidBackInFull),
     paidBackPreview("lend-b40-paid-back-result-part", LendSamples.paidBackPart),
     PreviewEntry(name = "lend-b41-expense-detail-money-in-can-be-marked", fullScreen = true) {

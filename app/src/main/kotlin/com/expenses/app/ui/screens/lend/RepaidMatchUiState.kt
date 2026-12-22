@@ -40,6 +40,9 @@ sealed interface RepaidMatchUiState {
      * @param saving true while the repayment is written.
      * @param refusedSubmits how many times "Mark as repaid" was refused with no loan chosen; each one plays the reject
      * haptic.
+     * @param canBorrow 1.0.0 (spec-E.md b3, E 111): true when this money in can be marked as borrowed
+     * ([com.expenses.app.lend.LendMath.whyNotBorrow] gives null), so "Rahul lent me this" is offered; false for money
+     * into a credit card or a wallet, or paid by card or wallet (a refund).
      */
     @Immutable
     data class Shown(
@@ -48,6 +51,7 @@ sealed interface RepaidMatchUiState {
         val canStepBack: Boolean = false,
         val saving: Boolean = false,
         val refusedSubmits: Int = 0,
+        val canBorrow: Boolean = true,
     ) : RepaidMatchUiState
 }
 

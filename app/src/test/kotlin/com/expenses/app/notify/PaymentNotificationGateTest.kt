@@ -3,6 +3,7 @@ package com.expenses.app.notify
 import android.app.Application
 import android.app.Notification
 import android.os.Process
+import android.os.UserHandle
 import android.service.notification.StatusBarNotification
 import com.expenses.app.data.category.Category
 import com.expenses.app.data.model.Expense
@@ -24,6 +25,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -55,7 +57,10 @@ class PaymentNotificationGateTest {
     }
     private val announced = ArrayList<Long>()
     private val followUp = NewPaymentsFollowUp(emptyList(), {}, { null }) { expense, _ -> announced += expense.id }
-    private val reader = PaymentNotificationReader(settings, ingest, followUp, Clock.fixed(nov(16, 9, 13), ZoneOffset.UTC), TestScope())
+    private val notOnThisPhone = HashSet<String>()
+    private val reader = PaymentNotificationReader(
+        settings, ingest, followUp, Clock.fixed(nov(16, 9, 13), ZoneOffset.UTC), TestScope(), isFound = { it !in notOnThisPhone },
+    )
 
     @Before fun logs() {
         ShadowLog.clear()
@@ -137,6 +142,42 @@ class PaymentNotificationGateTest {
         assertNotNull(reader.postOf(sbn(GPAY, postedAt = since.toEpochMilli())))
     }
 
+    /**
+     * spec.md edge case 11 (W3 deep review): Gmail switched off at 10:00 and back on at 11:00. What it posted at 10:30
+     * and left in the shade is not read when the listener connects again; what it posts from 11:00 is, and another app's
+     * 10:30 post is too.
+     */
+    @Test fun anAppSwitchedOffThenOnReadsOnlyWhatItPostsAfter() = runTest {
+        settings.value = settings.value.copy(paymentNotificationsAppsOnSince = mapOf(GMAIL to nov(16, 11, 0)))
+
+        assertNull(reader.postOf(sbn(GMAIL, postedAt = nov(16, 10, 30).toEpochMilli())))
+        assertNotNull(reader.postOf(sbn(GMAIL, postedAt = nov(16, 11, 0).toEpochMilli())))
+        assertNotNull(reader.postOf(sbn(GMAIL, postedAt = nov(16, 11, 1).toEpochMilli())))
+        assertNotNull(reader.postOf(sbn(PHONEPE, postedAt = nov(16, 10, 30).toEpochMilli())))
+        // The reconnect reads the shade through read(): nothing of the 10:30 post is stored.
+        reader.read(sbn(GMAIL, postedAt = nov(16, 10, 30).toEpochMilli()))
+        assertTrue(stored.isEmpty())
+    }
+
+    /**
+     * spec.md b1 (W3 deep review): a work profile's Gmail or Outlook, which Android also hands to this listener, is never
+     * read, nor a listed app that is not on this phone.
+     */
+    @Test fun anotherProfilesNotificationAndAnAppNotOnThisPhoneAreNotRead() = runTest {
+        val work = UserHandle.getUserHandleForUid(WORK_PROFILE_UID)
+
+        assertNull(reader.postOf(sbn(OUTLOOK, user = work)))
+        assertNull(reader.postOf(sbn(GPAY, user = work)))
+        reader.read(sbn(GPAY, user = work))
+        assertTrue(stored.isEmpty())
+        assertFalse(PaymentNotificationReader.isListedAndOwn(sbn(GPAY, user = work)))
+        assertTrue(PaymentNotificationReader.isListedAndOwn(sbn(GPAY)))
+
+        notOnThisPhone += OUTLOOK
+        assertNull(reader.postOf(sbn(OUTLOOK)))
+        assertNotNull(reader.postOf(sbn(GPAY)))
+    }
+
     @Test fun readStoresThePostAndRunsTheFollowUp() = runTest {
         reader.read(sbn(GPAY))
         reader.read(sbn("com.whatsapp"))
@@ -152,6 +193,8 @@ class PaymentNotificationGateTest {
         listener.onNotificationPosted(sbn("com.whatsapp"))
         listener.onNotificationPosted(sbn(app.packageName))
         listener.onNotificationPosted(null)
+        // A listed app of a work profile too.
+        listener.onNotificationPosted(sbn(GPAY, user = UserHandle.getUserHandleForUid(WORK_PROFILE_UID)))
     }
 
     private fun sbn(
@@ -161,11 +204,12 @@ class PaymentNotificationGateTest {
         flags: Int = 0,
         postedAt: Long = nov(16, 9, 12).toEpochMilli(),
         notification: Notification? = null,
+        user: UserHandle = Process.myUserHandle(),
     ): StatusBarNotification {
         val shown = notification ?: Notification.Builder(app, CHANNEL).setContentTitle(title).setContentText(text).build()
         shown.flags = shown.flags or flags
         @Suppress("DEPRECATION") // The only public constructor; Android builds these itself.
-        return StatusBarNotification(packageName, packageName, 1, GPAY_KEY_PART, Process.myUid(), 0, 0, shown, Process.myUserHandle(), postedAt)
+        return StatusBarNotification(packageName, packageName, 1, GPAY_KEY_PART, Process.myUid(), 0, 0, shown, user, postedAt)
     }
 
     private fun waiting(id: Long) = Expense(
@@ -185,6 +229,10 @@ class PaymentNotificationGateTest {
         const val GPAY = "com.google.android.apps.nbu.paisa.user"
         const val PHONEPE = "com.phonepe.app"
         const val GMAIL = "com.google.android.gm"
+        const val OUTLOOK = "com.microsoft.office.outlook"
         const val GPAY_KEY_PART = "arjun-tag"
+
+        /** An app's uid in user 10, a work profile's usual number (100000 uids per user). */
+        const val WORK_PROFILE_UID = 1_010_123
     }
 }

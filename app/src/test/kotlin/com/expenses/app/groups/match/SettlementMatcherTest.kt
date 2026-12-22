@@ -381,6 +381,55 @@ class SettlementMatcherTest {
         assertEquals(1, settlements().size)
     }
 
+    /** [id]'s row as a payment read from [app]'s notification (1.0.0 part A): no SMS id, no text, the app named. */
+    private suspend fun fromNotification(id: Long, app: String): Long {
+        val row = env.expenses.get(id)!!
+        env.expenses.update(row.copy(notificationApp = app, smsSender = app, smsId = null, originalMessage = null))
+        return id
+    }
+
+    /**
+     * W3 deep review (spec.md edge case 6): Rahul owes ₹1,200 and emails "HDFC Bank: Rs.1200.00 credited ... from Rahul
+     * Menon" from his own Gmail. Read from an email, it is only asked about: nothing settled, nothing sent.
+     */
+    @Test fun moneyReadFromAnEmailIsAskedAboutNeverSettled() = runTest {
+        env.seedGroup()
+        env.groupExpense(G1, M_ME, 240_000, listOf(M_ME, M_RAHUL))
+        val credit = fromNotification(env.smsCredit(120_000, "Rahul Menon"), GMAIL)
+
+        assertTrue(matcher.onNewPayments(credits(credit)).isEmpty())
+
+        assertTrue(settlements().isEmpty())
+        val posted = notifications().single()
+        assertEquals("Was this Rahul paying you back?", posted.title())
+        assertTrue(posted.opens(AppLink.MoneyReceived(credit)))
+    }
+
+    /** A payment app's own notification ("Rahul Menon paid you ₹1,200") still settles, as an SMS does (decision 4). */
+    @Test fun moneyReadFromAPaymentAppsNotificationStillSettles() = runTest {
+        env.seedGroup()
+        env.groupExpense(G1, M_ME, 240_000, listOf(M_ME, M_RAHUL))
+        val credit = fromNotification(env.smsCredit(120_000, "Rahul Menon"), GPAY)
+
+        assertEquals(setOf(credit), matcher.onNewPayments(credits(credit)))
+        assertEquals(1, settlements().size)
+        assertEquals("Rahul paid you ₹1,200", notifications().single().title())
+    }
+
+    /** A debit read from an email never settles a Pay by UPI: it waits for the person. */
+    @Test fun aDebitReadFromAnEmailNeverSettlesPayByUpi() = runTest {
+        payingRahul()
+        clock.advance(Duration.ofMinutes(10))
+        val debit = fromNotification(env.smsDebit(120_000, "rahul@okhdfc", clock.instant()), GMAIL)
+
+        assertTrue(matcher.onNewPayments(debits(debit)).isEmpty())
+
+        assertTrue(settlements().isEmpty())
+        assertEquals(ExpenseStatus.DETECTED, env.expenses.get(debit)!!.status)
+        assertEquals(1, extras.allPendingUpi().size)
+        assertTrue(notifications().isEmpty())
+    }
+
     @Test fun moneyNobodyOwesIsLeftAlone() = runTest {
         env.seedGroup()
         env.groupExpense(G1, M_ME, 240_000, listOf(M_ME, M_RAHUL))
@@ -628,5 +677,10 @@ class SettlementMatcherTest {
         // Only the refused record goes; this morning's stays, so the balance is never counted twice.
         assertEquals(listOf(earlier), settlements().map { it.id })
         assertEquals(-120_000L, env.groups.observeGroup(G1).first()!!.members.single { it.member.id == M_RAHUL }.pairMinor)
+    }
+
+    private companion object {
+        const val GMAIL = "com.google.android.gm"
+        const val GPAY = "com.google.android.apps.nbu.paisa.user"
     }
 }

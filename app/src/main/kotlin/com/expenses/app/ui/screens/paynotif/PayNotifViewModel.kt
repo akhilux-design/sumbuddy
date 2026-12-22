@@ -162,7 +162,8 @@ class PayNotifViewModel(
                 if (event.on) rebind()
             }
             is PayNotifEvent.SetAppOn -> viewModelScope.launch {
-                settings.setPaymentNotificationAppOff(event.packageName, off = !event.on)
+                // Back on reads from now: nothing it posted while off (spec.md edge case 11).
+                settings.setPaymentNotificationAppOff(event.packageName, off = !event.on, now = clock.instant())
             }
             PayNotifEvent.OpenAndroid, PayNotifEvent.Back -> Unit
         }

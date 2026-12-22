@@ -208,14 +208,15 @@ object LendMath {
      * Who money in [credit] may be borrowed from, among [candidates] (1.0.0, spec-E.md b5, R2), in their order. A
      * candidate matches when the money in's UPI ID is one of theirs, its cleaned name ([nameFromMoneyIn]) is theirs
      * ignoring case, or their first name (honorifics skipped) is a word of the cleaned name or of the UPI ID before "@".
-     * A first-name match is contradicted, and so not a match, when both names have more than one word and none of the
-     * candidate's other words is among the money in's ("Rahul Menon" against "RAHUL SHARMA").
+     * A word is a run of 2 letters or more: digits part words, so "rahul22@okaxis" gives "rahul" (E 105). A first-name
+     * match is contradicted, and so not a match, when both names have more than one word and none of the candidate's
+     * other words is among the money in's ("Rahul Menon" against "RAHUL SHARMA").
      */
     fun borrowMatches(credit: CreditFacts, candidates: List<Candidate>): List<Candidate> {
         val vpa = credit.counterpartyVpa?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }
         val cleaned = nameFromMoneyIn(credit.counterparty, credit.counterpartyVpa)
-        val nameWords = words(cleaned)
-        val vpaWords = words(vpa?.substringBefore('@'))
+        val nameWords = letterWords(cleaned)
+        val vpaWords = letterWords(vpa?.substringBefore('@'))
         return candidates.filter { candidate ->
             when {
                 vpa != null && candidate.upiIds.any { it.trim().lowercase() == vpa } -> true
@@ -230,7 +231,7 @@ object LendMath {
      * something out, in the payment's currency):
      * - a lender matches by name when the payee's UPI ID is the UPI ID of money in borrowed from them, the payee's name
      *   (honorifics off) is the name on that money in ignoring case, or their first name is a word of the payee's name or
-     *   of its UPI ID before "@", not contradicted ([borrowMatches]);
+     *   of its UPI ID before "@" (letters only: "rahul22@okaxis" gives "rahul"), not contradicted ([borrowMatches]);
      * - a lender matches by amount when the payment is exactly what is out on one of their loans or everything still to
      *   give back to them, only for a payment by UPI, bank transfer or an unknown way, and only when the payee does not
      *   look like a shop or company (its name, and its UPI ID even with no name; R4).
@@ -293,6 +294,13 @@ object LendMath {
     private fun words(text: String?): List<String> =
         text.orEmpty().lowercase().split(WORD_SPLIT).filter { it.length >= MIN_WORD }
 
+    /**
+     * The words borrowing matches names by (1.0.0, spec-E.md b5 (c) and b7; design E 105): runs of 2 letters or more,
+     * digits parting them, so a UPI ID's "rahul22" gives "rahul" and "b2b" gives nothing. Lending keeps [words].
+     */
+    private fun letterWords(text: String?): List<String> =
+        text.orEmpty().lowercase().split(NOT_A_LETTER).filter { it.length >= MIN_WORD }
+
     /** [name] without leading honorifics (Mr, Mrs, Ms, Miss, Dr, Smt, Shri, Shree, Sri, with or without a dot). */
     private fun withoutHonorifics(name: String): String {
         var rest = name.trim()
@@ -310,7 +318,7 @@ object LendMath {
      * (its name's, or its UPI ID's when it printed no name).
      */
     private fun firstNameMatches(name: String, nameWords: List<String>, vpaWords: List<String>): Boolean {
-        val theirs = words(withoutHonorifics(name))
+        val theirs = letterWords(withoutHonorifics(name))
         val first = theirs.firstOrNull() ?: return false
         if (first !in nameWords && first !in vpaWords) return false
         val other = nameWords.ifEmpty { vpaWords }
@@ -326,7 +334,7 @@ object LendMath {
         if (payee != null && loans.any { loan -> loan.payee?.let(::withoutHonorifics)?.equals(payee, ignoreCase = true) == true }) {
             return true
         }
-        return firstNameMatches(loans.first().person.name, words(payee), words(vpa?.substringBefore('@')))
+        return firstNameMatches(loans.first().person.name, letterWords(payee), letterWords(vpa?.substringBefore('@')))
     }
 
     /** Whether [debit]'s amount alone points at the lender of [loans] (b7, R4). */
@@ -344,6 +352,7 @@ object LendMath {
     private val AMOUNT_ALONE = setOf(PaidWith.UPI, PaidWith.BANK_TRANSFER, PaidWith.OTHER)
 
     private val WORD_SPLIT = Regex("[^\\p{L}\\p{N}]+")
+    private val NOT_A_LETTER = Regex("[^\\p{L}]+")
     private const val MIN_WORD = 2
 
     /** A firm's name: "M/s Shree Traders", "M/S. KUMAR AND SONS". */

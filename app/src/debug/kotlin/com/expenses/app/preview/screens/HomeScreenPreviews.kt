@@ -9,6 +9,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.expenses.app.preview.PreviewEntry
 import com.expenses.app.ui.components.MainTab
+import com.expenses.app.ui.screens.home.HomeContent
 import com.expenses.app.ui.screens.home.HomeScreen
 import com.expenses.app.ui.screens.home.HomeSamples
 import com.expenses.app.ui.screens.home.HomeUiState
@@ -72,6 +73,13 @@ val homeScreenPreviews: List<PreviewEntry> = listOf(
     homePreview(name = "home-f153-longest-home-end-of-the-list", state = HomeSamples.f153LongestHome, scroll = HomeScroll.ToEnd),
     homePreview(name = "home-f153-manual-mode-end-of-the-list", state = HomeSamples.f151ManualMode, scroll = HomeScroll.ToEnd),
     homePreview(name = "home-f153-family-month-end-of-the-list", state = HomeSamples.familyMonthRing, scroll = HomeScroll.ToEnd),
+    // Not drawn (W3 deep review, questions.md BW3-11): the Family side with no family and nothing marked Family yet, no
+    // bare LATEST heading at the end of the list.
+    homePreview(
+        name = "home-family-side-nothing-marked-yet",
+        state = HomeSamples.familyNoFamily.copy(content = (HomeSamples.familyNoFamily.content as HomeContent.Tracking).copy(latest = emptyList())),
+        scroll = HomeScroll.ToEnd,
+    ),
 )
 
 /** How far a preview's list is scrolled before the capture. */

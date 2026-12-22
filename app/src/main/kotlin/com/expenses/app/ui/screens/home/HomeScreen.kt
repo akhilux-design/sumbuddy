@@ -335,9 +335,12 @@ private fun LazyListScope.trackingItems(
         item(key = "card-bills") { AnimatedItem { CardBillsCard(bills = cardBills, onOpen = { onEvent(HomeEvent.OpenCardBill(it)) }) } }
     }
     lentItems(lent, onEvent)
-    // The LATEST label alone: the floating "+ Add expense" took the place of its "+ Add" (spec-F.md b1, F 150).
-    item(key = "latest-header") { AnimatedItem { SectionLabel(text = stringResource(R.string.home_latest_title)) } }
-    expenseItems(content.latest, onEvent)
+    // The LATEST label alone: the floating "+ Add expense" took the place of its "+ Add" (spec-F.md b1, F 150). With
+    // nothing under it, no label, as in manual mode (the Family side with no family yet, a waiting payment only).
+    if (content.latest.isNotEmpty()) {
+        item(key = "latest-header") { AnimatedItem { SectionLabel(text = stringResource(R.string.home_latest_title)) } }
+        expenseItems(content.latest, onEvent)
+    }
 }
 
 /**

@@ -178,8 +178,11 @@ fun AddExpenseScreen(
             icon = AppIcon.Calendar,
             onClick = { onEvent(AddExpenseEvent.PickDate) },
         )
+        // Its label and chips in one Column, as Paid with's: Reveal draws its children one over the other (F 159).
         Reveal(visible = !state.splitThis) {
-            ScopePicker(selected = state.scope, onSelect = { onEvent(AddExpenseEvent.ScopeChosen(it)) })
+            Column(verticalArrangement = Arrangement.spacedBy(Space.s12)) {
+                ScopePicker(selected = state.scope, onSelect = { onEvent(AddExpenseEvent.ScopeChosen(it)) })
+            }
         }
     }
     if (state.pickingDate) {

@@ -1,5 +1,6 @@
 package com.expenses.app.preview.screens
 
+import com.expenses.app.data.model.ExpenseScope
 import com.expenses.app.preview.PreviewEntry
 import com.expenses.app.ui.format.PayeeWording
 import com.expenses.app.ui.screens.payment.AddExpenseScreen
@@ -96,6 +97,10 @@ val paymentScreenPreviews: List<PreviewEntry> = listOf(
     },
     PreviewEntry(name = "payment-add-expense", fullScreen = true) {
         AddExpenseScreen(state = PaymentSamples.addExpense, onEvent = {}, focusAmount = false)
+    },
+    // design/spec/v1.0.0 F 159 (W3 deep review): Count it in on Family; scroll to the end to compare.
+    PreviewEntry(name = "payment-f159-add-expense-from-the-family-side", fullScreen = true) {
+        AddExpenseScreen(state = PaymentSamples.addExpense.copy(scope = ExpenseScope.FAMILY), onEvent = {}, focusAmount = false)
     },
     PreviewEntry(name = "payment-add-expense-error", fullScreen = true) {
         AddExpenseScreen(state = PaymentSamples.addExpenseError, onEvent = {}, focusAmount = false)

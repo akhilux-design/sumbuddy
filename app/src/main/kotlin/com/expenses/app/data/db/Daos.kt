@@ -676,6 +676,16 @@ interface ReadNotificationDao {
     suspend fun exists(packageName: String, postKey: String): Boolean
 
     /**
+     * True when a notification of [packageName] in slot [slotKey] posted at exactly [postedAt] was read: that very post,
+     * whatever its text was read as then (W3 deep review). Android gives every post and every update a new post time.
+     */
+    @Query(
+        "SELECT EXISTS(SELECT 1 FROM read_notifications WHERE packageName = :packageName AND slotKey = :slotKey " +
+            "AND postedAt = :postedAt)",
+    )
+    suspend fun existsAt(packageName: String, slotKey: String, postedAt: Instant): Boolean
+
+    /**
      * The latest notification of [packageName] read in slot [slotKey] with the same facts [factsKey] (nulls equal),
      * posted at [after] or later, or null: the same alert posted again (spec.md b5 step 2).
      */
