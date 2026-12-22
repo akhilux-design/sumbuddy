@@ -10,6 +10,7 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import com.expenses.app.lend.LoanDirection
 import com.expenses.app.ui.components.MainTab
 import com.expenses.app.ui.screens.home.HomeEvent
 import com.expenses.app.ui.screens.home.HomeScreen
@@ -46,11 +47,12 @@ class LentScreensTest {
                 HomeScreen(state = LendSamples.homeLentCard, contentPadding = padding, onEvent = { events += it })
             }
         }
-        compose.onNodeWithContentDescription("Lent").assertExists()
+        // 1.0.0 part E3 (S13b, E 146): the label reads LENT AND BORROWED.
+        compose.onNodeWithContentDescription("Lent and borrowed").assertExists()
         compose.onNodeWithText("₹7,000 still to come back").assertExists()
         compose.onNodeWithText("From 2 people").assertExists()
         compose.onNodeWithText("₹7,000 still to come back").performClick()
-        assertEquals(listOf<HomeEvent>(HomeEvent.OpenLent), events)
+        assertEquals(listOf<HomeEvent>(HomeEvent.OpenLent(LoanDirection.LENT)), events)
     }
 
     @Test fun youHasLentToFriendsFirstUnderMore() {
@@ -61,8 +63,9 @@ class LentScreensTest {
             }
         }
         compose.onNodeWithText("₹7,000 still to come back").assertExists()
-        compose.onNodeWithText("Lent to friends").performClick()
-        assertEquals(listOf<YouEvent>(YouEvent.OpenLent), events)
+        // 1.0.0 part E3 (S13b, E 148): the row is "Lent and borrowed"; with only lent money out it opens the Lent side.
+        compose.onNodeWithText("Lent and borrowed").performClick()
+        assertEquals(listOf<YouEvent>(YouEvent.OpenLent(LoanDirection.LENT)), events)
     }
 
     @Test fun lentShowsTheTotalsTheChipsAndWhoStillOwes() {

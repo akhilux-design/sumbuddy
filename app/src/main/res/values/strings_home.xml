@@ -63,6 +63,9 @@
     <string name="home_you_owe">You owe</string>
     <!-- Not in the design: what tapping a split tile does, for screen readers. It opens the Groups tab. -->
     <string name="home_open_groups">See your groups</string>
+    <!-- 1.0.0 part E3 (S13b; build/keep/v1.0.0/spec-E.md b12, Q3 A; design/spec/v1.0.0 E 146): the label above the two
+         tiles whenever they show. Shown in capitals; read as a heading, "Groups". -->
+    <string name="home_groups_label">Groups</string>
 
     <!-- Latest expenses. -->
     <string name="home_latest_title">Latest</string>

@@ -31,6 +31,7 @@ import com.expenses.app.preview.screens.groupsScreenPreviews
 import com.expenses.app.preview.screens.homeScreenPreviews
 import com.expenses.app.preview.screens.joinScreenPreviews
 import com.expenses.app.preview.screens.lendScreenPreviews
+import com.expenses.app.preview.screens.lentAndBorrowedHomePreviews
 import com.expenses.app.preview.screens.onboardingScreenPreviews
 import com.expenses.app.preview.screens.payNotifScreenPreviews
 import com.expenses.app.preview.screens.payNotifWiringPreviews
@@ -123,6 +124,8 @@ object PreviewRegistry {
             payBackWiringPreviews,
             // 1.0.0 part F prepared (W5 lane 2): the photo sheets and the photo viewer.
             photoScreenPreviews,
+            // 1.0.0 part E3 (S13b): Home's LENT AND BORROWED and GROUPS, You's "Lent and borrowed", the H frames.
+            lentAndBorrowedHomePreviews,
         ).flatten().sortedBy { it.name }
     }
 

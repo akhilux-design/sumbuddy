@@ -62,8 +62,9 @@ fun NavGraphBuilder.homeDestinations(navController: NavController) {
  * card opens Statistics on this month, for Me, or for Family on the Family side with a family (v0.3.3 91, 93). Each navigation runs once,
  * however fast the person taps. "Payment ignored" offers Undo for about 6 seconds (longer with Android's "Time to take
  * action", no limit with TalkBack on) and goes when Home leaves the screen; Undo plays `haptic/confirm`. After an
- * update, "Updated to <version>" shows once with the notes this build ships ([ShippedWhatsNew]). The LENT card opens the Lent
- * screen (design/spec/screens/02-everyday 248). The note about the banks' SMS for small payments opens as a sheet; its
+ * update, "Updated to <version>" shows once with the notes this build ships ([ShippedWhatsNew]). The LENT AND BORROWED
+ * card's rows open Lent and borrowed, the first on its Lent side and the second on its Borrowed side
+ * (design/spec/screens/02-everyday 248; 1.0.0 part E3, E 146). The note about the banks' SMS for small payments opens as a sheet; its
  * first row asks Android to add the Quick add tile (design/spec/v1.0.0 B 32) on Android 13 and later. The floating "+ Add
  * expense" and "Add one by hand" open Add expense (its screen rises as every form does), with Family chosen on the Family
  * side (build/keep/v1.0.0/spec-F.md b1). The note's "Try payment notifications" opens Payment notifications (part A:
@@ -91,7 +92,8 @@ private fun HomeRoute(contentPadding: PaddingValues, navController: NavControlle
                 )
             },
             lendLabels = app.loans.observePaymentLabels(),
-            lentSummary = app.settings.openCurrency.flatMapLatest { app.loans.observeSummary(it.code) },
+            // 1.0.0 part E3 (S13b): both sides for the LENT AND BORROWED card (spec-E.md b12, E 146).
+            lendSummary = app.settings.openCurrency.flatMapLatest { app.loans.observeLendSummary(it.code) },
             // 1.0.0 part A (S8): the note's second row follows the feature, Android's access and the apps found.
             paymentNotifications = { checks ->
                 observePayNotifStatus(
@@ -174,7 +176,8 @@ private fun HomeRoute(contentPadding: PaddingValues, navController: NavControlle
                     }
                     HomeEvent.SplitTotalsClicked -> once { navController.openTab(MainTab.Groups) }
                     is HomeEvent.OpenCardBill -> once { navController.navigate(CardBillView(event.billId)) { launchSingleTop = true } }
-                    HomeEvent.OpenLent -> once { navController.navigate(Lent()) { launchSingleTop = true } }
+                    // 1.0.0 part E3 (S13b, E 146): each row of LENT AND BORROWED opens its side.
+                    is HomeEvent.OpenLent -> once { navController.navigate(Lent(event.side)) { launchSingleTop = true } }
                     HomeEvent.TurnOnTracking -> if (context.hasSmsAccess()) {
                         viewModel.onSmsAccessGranted()
                     } else {

@@ -10,18 +10,12 @@ import com.expenses.app.notify.PaymentApp
 import com.expenses.app.notify.PaymentApps
 import com.expenses.app.preview.PreviewEntry
 import com.expenses.app.ui.components.MainTab
-import com.expenses.app.ui.icons.AppIcon
-import com.expenses.app.ui.screens.activity.ActivityItem
-import com.expenses.app.ui.screens.activity.ActivityItemDetail
-import com.expenses.app.ui.screens.activity.ActivityItemId
-import com.expenses.app.ui.screens.activity.PaidWithLabel
 import com.expenses.app.ui.screens.home.DetectedPayment
 import com.expenses.app.ui.screens.home.HomeContent
 import com.expenses.app.ui.screens.home.HomeSamples
 import com.expenses.app.ui.screens.home.HomeScreen
 import com.expenses.app.ui.screens.home.HomeUiState
 import com.expenses.app.ui.screens.home.SeenAt
-import com.expenses.app.ui.screens.home.SmsCutNoteSamples
 import com.expenses.app.ui.screens.lend.LendPaymentScreen
 import com.expenses.app.ui.screens.lend.LendSamples
 import com.expenses.app.ui.screens.payment.AddToExpensesScreen
@@ -51,8 +45,9 @@ import java.time.YearMonth
  * "you-a19-you-needs-access-in-android", "home-a11-home-a-payment-from-a-notification", "home-a17-home-manual-mode-a-
  * payment-waiting", "review-a12-review-payments-from-a-notification", "payment-a14-expense-detail-from-a-notification",
  * "payment-a15-expense-detail-money-in-from-a-notification", "payment-a16-add-to-expenses-from-a-notification",
- * "you-a18-what-we-ve-read-payment-notifications-on", "home-h230-...", "home-h231-home-scrolled" (drawn scrolled to
- * LATEST, whose "Chai Point" row reads "Food · Google Pay"), "home-h233-..." and "payment-h246-...". Not drawn (build/keep/v1.0.0/not-drawn.md, "Build S8"): "you-a00-on-no-apps-found",
+ * "you-a18-what-we-ve-read-payment-notifications-on" and "payment-h246-...". H 230, H 231 (whose "Chai Point" row reads
+ * "Food · Google Pay") and H 233 moved to LentAndBorrowedHomePreviews.kt in 1.0.0 step S13b, with part E's rows. Not drawn
+ * (build/keep/v1.0.0/not-drawn.md, "Build S8"): "you-a00-on-no-apps-found",
  * "you-a00-on-all-apps-off", "review-a12-no-account", "lend-a16-lent-to-a-friend-from-a-notification" and
  * "you-a18-feature-off-notifications-read". The design's sample: Monday 16 Nov 2026, ₹180 at Swiggy read from a Gmail
  * notification at 9:12 on ICICI Amazon Pay ••8890, ₹200 in from Rahul Menon read from a Google Pay notification at
@@ -66,9 +61,6 @@ val payNotifWiringPreviews: List<PreviewEntry> = listOf(
     you("you-a00-on-all-apps-off", PayNotifStatus.AllAppsOff),
     home("home-a11-home-a-payment-from-a-notification", PayNotifWiringSamples.homeA11),
     home("home-a17-home-manual-mode-a-payment-waiting", PayNotifWiringSamples.homeA17),
-    home("home-h230-home-the-day-after-the-update", PayNotifWiringSamples.homeH230),
-    home("home-h231-home-scrolled", PayNotifWiringSamples.homeH231),
-    home("home-h233-home-manual-mode-the-note-and-a-payment-waiting", PayNotifWiringSamples.homeH233),
     PreviewEntry(name = "review-a12-review-payments-from-a-notification", fullScreen = true) {
         ReviewPaymentsScreen(state = PayNotifWiringSamples.reviewA12, onEvent = {}, reduceMotion = false)
     },
@@ -129,32 +121,6 @@ private object PayNotifWiringSamples {
     /** A 17: manual mode (02-everyday/02) with A 11's card between the spent card and the tip. */
     val homeA17: HomeUiState = HomeSamples.manualMode.copy(
         content = (HomeSamples.manualMode.content as HomeContent.Manual).copy(detected = swiggyFromGmail),
-    )
-
-    /** H 230: D 71 (Updated to 1.0.0 and the note) with A 11's payment. */
-    val homeH230: HomeUiState = SmsCutNoteSamples.homeAfterUpdate.let { home ->
-        home.copy(content = (home.content as HomeContent.Tracking).copy(detected = swiggyFromGmail.copy(lendable = true)))
-    }
-
-    /** H 231's LATEST: "Chai Point" ₹60 "Food · Google Pay", a payment read from a Google Pay notification. */
-    val homeH231: HomeUiState = HomeSamples.default.copy(
-        content = tracking.copy(
-            detected = null,
-            latest = listOf(
-                ActivityItem(
-                    id = ActivityItemId.Expense(31),
-                    title = "Chai Point",
-                    icon = AppIcon.Food,
-                    amountPaise = 6_000,
-                    detail = ActivityItemDetail.Personal(Category.FOOD, PaidWithLabel.App(googlePay.name)),
-                ),
-            ) + tracking.latest,
-        ),
-    )
-
-    /** H 233: D 74 (manual mode with the note; no tip) with A 17's payment under the spent card. */
-    val homeH233: HomeUiState = SmsCutNoteSamples.manual.copy(
-        content = (SmsCutNoteSamples.manual.content as HomeContent.Manual).copy(detected = swiggyFromGmail),
     )
 
     private val reviewCard = ReviewPaymentsSamples.reviewing.card.copy(

@@ -10,6 +10,7 @@ import com.expenses.app.groups.auth.AuthState
 import com.expenses.app.groups.data.FamilyInfo
 import com.expenses.app.groups.data.FamilyMember
 import com.expenses.app.groups.data.LoadState
+import com.expenses.app.lend.LoanDirection
 import com.expenses.app.lend.PersonChoice
 import com.expenses.app.quickadd.TileAnswer
 import com.expenses.app.ui.components.AvatarColor
@@ -138,12 +139,15 @@ class YouViewModelTest {
         assertEquals(ThemeChoice.LIGHT, settings.settings.first { it.theme != ThemeChoice.SYSTEM }.theme)
     }
 
-    /** design/spec/screens/04-you 24: "Lent to friends" is always under MORE; its second line follows the loans. */
+    /**
+     * design/spec/screens/04-you 24: "Lent to friends" (1.0.0: "Lent and borrowed") is always under MORE; its second line
+     * follows the loans.
+     */
     @Test fun lentToFriendsSaysNothingYetWhatIsOutOrThatNothingIsOut() = runTest {
         val settings = SettingsRepository(PreferenceDataStoreFactory.create(scope = backgroundScope) { File(folder, "settings.preferences_pb") })
         val auth = MutableStateFlow<AuthState>(AuthState.SignedOut)
         val vm = viewModels.keep {
-            YouViewModel(settings, test.accounts, test.readSms, TestClock, auth, lentSummary = test.loans.observeSummary())
+            YouViewModel(settings, test.accounts, test.readSms, TestClock, auth, lendSummary = test.loans.observeLendSummary())
         }
         backgroundScope.launch { vm.state.collect {} }
         assertEquals(YouLent.NoneYet, vm.state.filterNotNull().first().lent)
@@ -152,6 +156,35 @@ class YouViewModelTest {
         assertEquals(YouLent.StillOut(700_000), vm.state.filterNotNull().first { it.lent is YouLent.StillOut }.lent)
 
         test.loans.markRepaid(loan)
+        assertEquals(YouLent.NothingOut, vm.state.filterNotNull().first { it.lent == YouLent.NothingOut }.lent)
+    }
+
+    /**
+     * 1.0.0 part E3 (S13b; spec-E.md b12, E 148, H 241): "Lent and borrowed" names both sides, apart; the row opens
+     * Borrowed while only borrowed money is out, else Lent; borrowed money alone counts as a loan for "nothing yet".
+     */
+    @Test fun lentAndBorrowedSaysBothSidesAndOpensTheSideThatIsOut() = runTest {
+        val settings = SettingsRepository(PreferenceDataStoreFactory.create(scope = backgroundScope) { File(folder, "settings.preferences_pb") })
+        val auth = MutableStateFlow<AuthState>(AuthState.SignedOut)
+        val vm = viewModels.keep {
+            YouViewModel(settings, test.accounts, test.readSms, TestClock, auth, lendSummary = test.loans.observeLendSummary())
+        }
+        backgroundScope.launch { vm.state.collect {} }
+        assertEquals(LoanDirection.LENT, vm.state.filterNotNull().first().lent.opensOn)
+
+        val sneha = test.loans.addLoan(PersonChoice.Typed("Sneha"), 400_000, LocalDate.of(2026, 11, 2), null, LoanDirection.BORROWED)!!
+        val onlyBorrowed = vm.state.filterNotNull().first { it.lent is YouLent.StillOut }.lent
+        assertEquals(YouLent.StillOut(toComeBackMinor = 0, toGiveBackMinor = 400_000), onlyBorrowed)
+        assertEquals(LoanDirection.BORROWED, onlyBorrowed.opensOn)
+
+        val rahul = test.loans.addLoan(PersonChoice.Typed("Rahul"), 700_000, LocalDate.of(2026, 11, 14), null)!!
+        val both = vm.state.filterNotNull().first { (it.lent as? YouLent.StillOut)?.toComeBackMinor == 700_000L }.lent
+        assertEquals(YouLent.StillOut(toComeBackMinor = 700_000, toGiveBackMinor = 400_000), both)
+        assertEquals(LoanDirection.LENT, both.opensOn)
+
+        test.loans.markRepaid(sneha)
+        assertEquals(LoanDirection.LENT, vm.state.filterNotNull().first { (it.lent as? YouLent.StillOut)?.toGiveBackMinor == 0L }.lent.opensOn)
+        test.loans.markRepaid(rahul)
         assertEquals(YouLent.NothingOut, vm.state.filterNotNull().first { it.lent == YouLent.NothingOut }.lent)
     }
 

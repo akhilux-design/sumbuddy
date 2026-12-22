@@ -8,6 +8,8 @@ import com.expenses.app.data.model.Expense
 import com.expenses.app.groups.data.FamilyPersonTotal
 import com.expenses.app.groups.data.FamilyRow
 import com.expenses.app.groups.data.LoadState
+import com.expenses.app.lend.LendSummary
+import com.expenses.app.lend.LoanDirection
 import com.expenses.app.lend.PayBackFace
 import com.expenses.app.notify.PaymentApp
 import com.expenses.app.ui.components.AvatarColor
@@ -47,8 +49,9 @@ import java.time.YearMonth
  * adds up to, in paise, largest first, as Statistics counts it for This month (the person's share on the Me side, full
  * amounts on the Family side with a family). Empty for no ring: nothing spent yet (92), and the Family side without a
  * family, which has no Family statistics to open.
- * @param lent the LENT card between CARD BILLS and LATEST (design/spec/screens/02-everyday 248, 250): what friends
- * still owe, on the Me side only, while something is still to come back; null for none.
+ * @param lent the LENT AND BORROWED card between CARD BILLS and LATEST (design/spec/screens/02-everyday 248, 250; 1.0.0
+ * part E3: design/spec/v1.0.0 E 146, E 147): what friends still owe and what is still to give back, on the Me side only,
+ * while either is above 0; null for none.
  * @param note the note about the banks' SMS for small payments (build/keep/v1.0.0/spec.md b9; design/spec/v1.0.0 D 70
  * to D 80): a banner right above the spent card, under "Updated to 1.0.0", that opens the note as a sheet; on both
  * sides, after onboarding, until "Got it". Null for none.
@@ -152,16 +155,54 @@ sealed interface PaymentNotificationsNote {
 }
 
 /**
- * Home's LENT card (design/spec/screens/02-everyday 248): "₹7,000 still to come back" / "From 2 people" ("From Rahul"
- * for one person), with a chevron; it opens the Lent screen.
+ * Home's LENT AND BORROWED card (1.0.0 part E3, step S13b; build/keep/v1.0.0/spec-E.md b12, decision 12; design/spec/v1.0.0
+ * E 146, E 147, H 231): one card with up to two rows, each with the cash icon and a chevron. "₹7,000 still to come back"
+ * / "From 2 people" ("From Rahul" for one person) opens Lent and borrowed on its Lent side; "₹4,000 still to give back" /
+ * "To 2 people" ("To Sneha") opens it on its Borrowed side. A row shows only while its amount is above 0, and the card
+ * while either is. The two amounts are never netted (spec-E.md decision 11: the overall line is the person page's only).
+ * Before 1.0.0 the card was LENT with the first row alone (design/spec/screens/02-everyday 248).
  *
- * @param stillOutMinor what friends still owe, above 0.
+ * @param stillOutMinor what friends still owe, still to come back; 0 leaves the first row out.
  * @param people how many people still owe something.
  * @param onlyName the short name of the one person who still owes, or null when it is not exactly one.
  * @param currency 1.0.0: the open currency, the loans' (spec-G.md b10).
+ * @param toGiveBackMinor 1.0.0 part E3: what the person still has to give back to the friends they borrowed from; 0
+ * leaves the second row out.
+ * @param lenders how many friends are still to be paid back.
+ * @param onlyLenderName the short name of the one friend still to be paid back, or null when it is not exactly one.
  */
 @Immutable
-data class LentEntry(val stillOutMinor: Long, val people: Int, val onlyName: String?, val currency: String = Expense.INR)
+data class LentEntry(
+    val stillOutMinor: Long,
+    val people: Int,
+    val onlyName: String?,
+    val currency: String = Expense.INR,
+    val toGiveBackMinor: Long = 0,
+    val lenders: Int = 0,
+    val onlyLenderName: String? = null,
+) {
+    /** Constants and the rule. */
+    companion object {
+        /**
+         * The card for both sides of lending in [currency] ([summary]), or null while nothing is out either way: the
+         * card shows while still to come back or still to give back is above 0 (spec-E.md b12).
+         */
+        fun of(summary: LendSummary, currency: String): LentEntry? {
+            val lent = summary.lent
+            val borrowed = summary.borrowed
+            if (lent.stillOutMinor <= 0 && borrowed.stillOutMinor <= 0) return null
+            return LentEntry(
+                stillOutMinor = lent.stillOutMinor.coerceAtLeast(0),
+                people = lent.openPeople,
+                onlyName = lent.onlyOpenName,
+                currency = currency,
+                toGiveBackMinor = borrowed.stillOutMinor.coerceAtLeast(0),
+                lenders = borrowed.openPeople,
+                onlyLenderName = borrowed.onlyOpenName,
+            )
+        }
+    }
+}
 
 /**
  * What's new on Home (suggestion 5): the bar "Updated to 0.3.3" / "See what's new" with See (v0.3.3 81), and the sheet
@@ -262,7 +303,8 @@ sealed interface HomeContent {
      *
      * @param detected the oldest payment found in SMS that still needs Add, Split or Ignore, or null when none waits.
      * @param splitTotals "Owed to you" and "You owe", or null when the person splits with nobody (signed out, or in
-     * no group or direct split); the tiles are then left out.
+     * no group or direct split); the tiles are then left out. 1.0.0 part E3 (spec-E.md b12, Q3 A): the label GROUPS
+     * sits above the tiles whenever they show, and goes with them.
      * @param latest the most recent expenses, newest first.
      */
     @Immutable
@@ -480,8 +522,12 @@ sealed interface HomeEvent {
      */
     data class UndoBillPaid(val paymentIds: List<Long>) : HomeEvent
 
-    /** The LENT card: open the Lent screen (design/spec/screens/02-everyday 248; 03-getting-paid-back 33). */
-    data object OpenLent : HomeEvent
+    /**
+     * A row of the LENT AND BORROWED card: open Lent and borrowed on [side] (1.0.0 part E3, spec-E.md b12, E 146): the
+     * first row on Lent, the second on Borrowed (design/spec/screens/02-everyday 248; 03-getting-paid-back 33; E 128,
+     * E 129).
+     */
+    data class OpenLent(val side: LoanDirection) : HomeEvent
 
     /** "See" on "Updated to 0.3.3": open the sheet "What's new in 0.3.3" (v0.3.3 82). */
     data object SeeWhatsNew : HomeEvent

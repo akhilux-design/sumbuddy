@@ -13,6 +13,7 @@ import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import com.expenses.app.di.appViewModel
+import com.expenses.app.lend.LoanDirection
 import com.expenses.app.notify.NotificationAccess
 import com.expenses.app.notify.PaymentApps
 import com.expenses.app.quickadd.QuickAdd
@@ -65,7 +66,8 @@ fun NavGraphBuilder.youDestinations(navController: NavController) {
             onSignIn = { once { navController.navigate(SignIn()) { launchSingleTop = true } } },
             onOpenImport = { once { navController.navigate(ImportSplitwise) { launchSingleTop = true } } },
             onOpenCategories = { once { navController.navigate(Categories) { launchSingleTop = true } } },
-            onOpenLent = { once { navController.navigate(Lent()) { launchSingleTop = true } } },
+            // 1.0.0 part E3 (S13b, spec-E.md b12): on the side the row names, Borrowed when only borrowed money is out.
+            onOpenLent = { side -> once { navController.navigate(Lent(side)) { launchSingleTop = true } } },
             onOpenAppUpdate = { once { navController.navigate(AppUpdate()) { launchSingleTop = true } } },
             onOpenFamily = { hasFamily ->
                 once { navController.navigate(if (hasFamily) FamilySettings() else SetUpFamily) { launchSingleTop = true } }
@@ -155,7 +157,7 @@ fun NavGraphBuilder.youDestinations(navController: NavController) {
  * @param onSignIn opens Sign in.
  * @param onOpenImport opens Import from Splitwise, which asks to sign in first when needed.
  * @param onOpenCategories opens Categories.
- * @param onOpenLent opens the Lent screen (design/spec/screens/04-you 24).
+ * @param onOpenLent opens Lent and borrowed on the side given (design/spec/screens/04-you 24; 1.0.0 part E3, E 148).
  * @param onOpenAppUpdate opens App update.
  * @param onOpenFamily opens Family settings when there is a family (true), else Set up Family; both ask to sign in
  * first when needed ("Share a family month").
@@ -173,7 +175,7 @@ private fun YouRoute(
     onSignIn: () -> Unit,
     onOpenImport: () -> Unit,
     onOpenCategories: () -> Unit,
-    onOpenLent: () -> Unit,
+    onOpenLent: (side: LoanDirection) -> Unit,
     onOpenAppUpdate: () -> Unit,
     onOpenFamily: (hasFamily: Boolean) -> Unit,
     onOpenPaymentNotifications: (hasAccess: Boolean) -> Unit,
@@ -185,7 +187,8 @@ private fun YouRoute(
             app.settings, app.accounts, app.readSms, app.clock, app.auth.state, app.family.observeFamily(),
             customCategories = app.customCategories.observeAll(),
             update = app.appUpdates.overview,
-            lentSummary = app.settings.openCurrency.flatMapLatest { app.loans.observeSummary(it.code) },
+            // 1.0.0 part E3 (S13b): both sides for MORE's "Lent and borrowed" (spec-E.md b12, E 148).
+            lendSummary = app.settings.openCurrency.flatMapLatest { app.loans.observeLendSummary(it.code) },
             // 1.0.0 part A (S8): TRACKING's Payment notifications row follows the feature, Android's access and the
             // apps found.
             paymentNotifications = { checks ->
@@ -217,7 +220,7 @@ private fun YouRoute(
                     YouEvent.SignIn -> onSignIn()
                     YouEvent.OpenImport -> onOpenImport()
                     YouEvent.OpenCategories -> onOpenCategories()
-                    YouEvent.OpenLent -> onOpenLent()
+                    is YouEvent.OpenLent -> onOpenLent(event.side)
                     YouEvent.OpenAppUpdate -> onOpenAppUpdate()
                     YouEvent.OpenFamily -> onOpenFamily(shown.family != YouFamily.None)
                     YouEvent.OpenSourceCode -> openSourceCode(context)

@@ -157,16 +157,13 @@ fun YouScreen(
         }
         SectionLabel(text = stringResource(R.string.you_section_more))
         SurfaceCard {
-            // First in MORE, always there, signed in or not (design/spec/screens/04-you 24).
+            // First in MORE, always there, signed in or not (design/spec/screens/04-you 24). 1.0.0 part E3 (spec-E.md b12,
+            // E 148, H 241): "Lent and borrowed", both sides on its second line; it opens the side the line is about.
             InfoRow(
                 title = stringResource(R.string.lend_you_title),
-                subtitle = when (val lent = state.lent) {
-                    YouLent.NoneYet -> stringResource(R.string.lend_you_none_yet)
-                    YouLent.NothingOut -> stringResource(R.string.lend_you_nothing_out)
-                    is YouLent.StillOut -> stringResource(R.string.lend_you_still_out, formatMoney(lent.amountMinor, lent.currency))
-                },
+                subtitle = youLentLine(state.lent),
                 icon = AppIcon.Cash,
-                onClick = { onEvent(YouEvent.OpenLent) },
+                onClick = { onEvent(YouEvent.OpenLent(state.lent.opensOn)) },
             )
             // Second in MORE (design/spec/v1.0.0 B 34, B 39): opens the Quick add sheet. No chevron: no row here has one.
             InfoRow(
@@ -450,6 +447,27 @@ private fun familySubtitle(family: YouFamily): String = when (family) {
     is YouFamily.Together -> stringResource(R.string.you_family_two, family.name, family.me, family.partner)
     is YouFamily.Waiting -> stringResource(R.string.you_family_waiting, family.name)
     is YouFamily.Alone -> stringResource(R.string.you_family_alone, family.name)
+}
+
+/**
+ * MORE's "Lent and borrowed" second line (1.0.0 part E3, spec-E.md b12; design/spec/v1.0.0 E 148, H 241): "₹7,000 to
+ * come back · ₹4,000 to give back" with both sides out, "₹7,000 still to come back" or "₹4,000 still to give back" with
+ * one, "Nothing still out" once everything is back, "Money you lent or borrowed" before any loan. Amounts in the open
+ * currency, with its mark.
+ */
+@Composable
+private fun youLentLine(lent: YouLent): String = when (lent) {
+    YouLent.NoneYet -> stringResource(R.string.lend_you_none_yet)
+    YouLent.NothingOut -> stringResource(R.string.lend_you_nothing_out)
+    is YouLent.StillOut -> when {
+        lent.toComeBackMinor > 0 && lent.toGiveBackMinor > 0 -> stringResource(
+            R.string.lend_you_both_out,
+            formatMoney(lent.toComeBackMinor, lent.currency),
+            formatMoney(lent.toGiveBackMinor, lent.currency),
+        )
+        lent.toGiveBackMinor > 0 -> stringResource(R.string.lend_you_still_to_give_back, formatMoney(lent.toGiveBackMinor, lent.currency))
+        else -> stringResource(R.string.lend_you_still_out, formatMoney(lent.toComeBackMinor, lent.currency))
+    }
 }
 
 /** A date as the design writes it, for example "1 Nov 2026", with month names in the phone's language. */

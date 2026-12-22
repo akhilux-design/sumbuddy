@@ -1729,4 +1729,54 @@ object LendSamples {
     val editLoanRestLentDeleteAsked: EditLoanUiState.Form = editLoanRestLent.copy(
         deleting = DeleteQuestion.ByHand(friend = "Sneha", amountMinor = 100_000, lentOn = today, repayments = 0, paidBackRest = true),
     )
+
+    // ---- 1.0.0 part E3, step S13b (spec-E.md b12; design/spec/v1.0.0 E 146 to E 148): Home's LENT AND BORROWED card,
+    // GROUPS over the group tiles, and You's "Lent and borrowed". Monday 16 Nov 2026: ₹7,000 lent to 2 people (Rahul and
+    // Priya) and ₹4,000 borrowed from 2 people (Sneha's ₹3,000 and Rahul's ₹1,000 of today).
+
+    /** Both sides out: "₹7,000 still to come back" / "From 2 people" and "₹4,000 still to give back" / "To 2 people". */
+    val lentAndBorrowedEntry: LentEntry = LentEntry(
+        stillOutMinor = 700_000,
+        people = 2,
+        onlyName = null,
+        toGiveBackMinor = 400_000,
+        lenders = 2,
+        onlyLenderName = null,
+    )
+
+    /**
+     * E 146 "Home (lent and borrowed, GROUPS)": ₹18,240 with its ring, GROUPS over OWED TO YOU ₹3,450 / YOU OWE ₹800, the
+     * card with both rows, then LATEST with Rahul's ₹1,000 borrowed today first ("Borrowed from Rahul · UPI", "Not
+     * spending") and Uber. Nothing waits.
+     */
+    val homeE146: HomeUiState = HomeSamples.detectedWithRing.let { home ->
+        val content = home.content as HomeContent.Tracking
+        home.copy(
+            content = content.copy(detected = null, latest = listOf(rahulBorrowedRow) + content.latest),
+            lent = lentAndBorrowedEntry,
+        )
+    }
+
+    /**
+     * E 147 "Home (only borrowed, not signed in)": nothing lent is out, no tiles and no GROUPS; LENT AND BORROWED under the
+     * spent card with one row, "₹3,000 still to give back" / "To Sneha"; Swiggy, Blinkit and Uber under LATEST.
+     */
+    val homeE147: HomeUiState = homeLentNotSignedIn.copy(
+        lent = LentEntry(stillOutMinor = 0, people = 0, onlyName = null, toGiveBackMinor = 300_000, lenders = 1, onlyLenderName = "Sneha"),
+    )
+
+    /**
+     * E 148 "You (More, Lent and borrowed)": B 34 with MORE's first row both ways, "₹7,000 to come back · ₹4,000 to give
+     * back"; Quick add second; "1.0.0 · Up to date".
+     */
+    val youE148: YouUiState = YouSamples.quickAddRow.copy(lent = YouLent.StillOut(toComeBackMinor = 700_000, toGiveBackMinor = 400_000))
+
+    /** Not drawn (spec-E.md b12): only borrowed money is out, "₹4,000 still to give back"; the row opens the Borrowed side. */
+    val youOnlyBorrowedOut: YouUiState = youE148.copy(lent = YouLent.StillOut(toComeBackMinor = 0, toGiveBackMinor = 400_000))
+
+    /** Not drawn (spec-E.md b12): loans either way, everything back: "Nothing still out". */
+    val youNothingStillOut: YouUiState = youE148.copy(lent = YouLent.NothingOut)
+
+    /** Not drawn (spec-E.md b12): no loan ever, either way: "Money you lent or borrowed". */
+    val youNoLoanYet: YouUiState = youE148.copy(lent = YouLent.NoneYet)
 }

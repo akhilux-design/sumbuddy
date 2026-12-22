@@ -11,7 +11,7 @@ import com.expenses.app.data.settings.TrackingMode
 import com.expenses.app.groups.auth.AuthState
 import com.expenses.app.groups.data.FamilyInfo
 import com.expenses.app.groups.data.FamilyState
-import com.expenses.app.lend.LentSummary
+import com.expenses.app.lend.LendSummary
 import com.expenses.app.quickadd.QuickAdd
 import com.expenses.app.quickadd.TileAnswer
 import com.expenses.app.ui.components.SelfAvatarColor
@@ -44,8 +44,9 @@ import kotlinx.coroutines.launch
  * @param customCategories the person's own categories (`CustomCategoryRepository.observeAll`), counted on the
  * Categories row.
  * @param update the app's update (`AppUpdates.overview`), for the banner and the App version row; null leaves both out.
- * @param lentSummary what friends still owe (`LendRepository.observeSummary`), for "Lent to friends" under MORE
- * (design/spec/screens/04-you 24).
+ * @param lendSummary both sides of lending in the open currency (`LendRepository.observeLendSummary`; before 1.0.0 the
+ * lent side alone), for "Lent and borrowed" under MORE (design/spec/screens/04-you 24; 1.0.0 part E3, spec-E.md b12,
+ * E 148).
  * @param canRequestTile whether Android can show its add-tile dialog ([QuickAdd.canRequestTile]; Android 13 and later):
  * false makes the Quick add sheet show the steps to add the tile by hand (design/spec/v1.0.0 B 37).
  * @param paymentNotifications 1.0.0 part A: payment notifications' state for TRACKING's row, read again at each of its
@@ -61,7 +62,7 @@ class YouViewModel(
     family: Flow<FamilyInfo?> = flowOf(null),
     customCategories: Flow<List<CustomCategory>> = flowOf(emptyList()),
     update: Flow<UpdateOverview?> = flowOf(null),
-    lentSummary: Flow<LentSummary> = flowOf(LentSummary.Empty),
+    lendSummary: Flow<LendSummary> = flowOf(LendSummary.Empty),
     private val canRequestTile: Boolean = QuickAdd.canRequestTile(),
     paymentNotifications: (checks: Flow<Unit>) -> Flow<PayNotifStatus> = { flowOf(PayNotifStatus.Off) },
 ) : ViewModel() {
@@ -85,9 +86,9 @@ class YouViewModel(
             customCategories,
             update,
             combine(themeSheetOpen, quickAddSheet, paymentNotifications(shownAgain.map {}), ::Triple),
-            lentSummary,
-        ) { familyInfo, own, updates, (themeOpen, quickAdd, notifications), lent ->
-            YouExtras(familyInfo, own.size, updates, themeOpen, quickAdd, lent.toYouLent(), notifications)
+            lendSummary,
+        ) { familyInfo, own, updates, (themeOpen, quickAdd, notifications), lend ->
+            YouExtras(familyInfo, own.size, updates, themeOpen, quickAdd, YouLent.of(lend), notifications)
         },
     ) { appSettings, allAccounts, counts, session, extras ->
         val (familyInfo, ownCategories, updates, sheetOpen, quickAdd, lent, notifications) = extras
@@ -154,7 +155,7 @@ class YouViewModel(
             YouEvent.CloseQuickAdd -> quickAddSheet.value = null
             YouEvent.OpenAccountsAndCards, YouEvent.OpenTrackingStartDate, YouEvent.OpenWhatWeRead,
             YouEvent.OpenAccount, YouEvent.SignIn, YouEvent.OpenImport, YouEvent.OpenFamily, YouEvent.OpenSourceCode,
-            YouEvent.OpenCategories, YouEvent.OpenAppUpdate, YouEvent.OpenLent, YouEvent.AddQuickTile,
+            YouEvent.OpenCategories, YouEvent.OpenAppUpdate, is YouEvent.OpenLent, YouEvent.AddQuickTile,
             YouEvent.OpenPaymentNotifications,
             -> Unit
         }
@@ -215,13 +216,6 @@ class YouViewModel(
      * out now ([asking]).
      */
     private data class QuickAddSheet(val answer: TileAnswer? = null, val asking: Boolean = false)
-
-    /** What "Lent to friends" says about these loans. */
-    private fun LentSummary.toYouLent(): YouLent = when {
-        nothingLent -> YouLent.NoneYet
-        stillOutMinor > 0 -> YouLent.StillOut(stillOutMinor)
-        else -> YouLent.NothingOut
-    }
 
     /** What the FAMILY row says about [this] family. */
     private fun FamilyInfo?.toYouFamily(): YouFamily {

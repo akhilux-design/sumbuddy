@@ -23,8 +23,8 @@ import com.expenses.app.groups.data.SplitLabel
 import com.expenses.app.lend.BorrowedOpen
 import com.expenses.app.lend.LendLabel
 import com.expenses.app.lend.LendMath
+import com.expenses.app.lend.LendSummary
 import com.expenses.app.lend.PayBackFaces
-import com.expenses.app.lend.LentSummary
 import com.expenses.app.notify.PaymentApps
 import com.expenses.app.quickadd.TileAnswer
 import com.expenses.app.ui.components.SelfAvatarColor
@@ -97,10 +97,10 @@ import kotlinx.coroutines.sync.withLock
  * null for none. Asked once, when the ViewModel is made.
  * @param lendLabels what lending says about each payment (`LendRepository.observePaymentLabels`): a lent payment in
  * LATEST reads "Lent to Priya · UPI" (design/spec/screens/02-everyday 246).
- * @param lentSummary what friends still owe in the open currency (`LendRepository.observeSummary`): the LENT card on
- * the Me side while
- * something is still to come back (design/spec/screens/02-everyday 248, 250), signed in or not, never on the Family
- * side.
+ * @param lendSummary both sides of lending in the open currency (`LendRepository.observeLendSummary`; before 1.0.0 the
+ * lent side alone): the LENT AND BORROWED card on the Me side while something is still to come back or still to give
+ * back (design/spec/screens/02-everyday 248, 250; 1.0.0 part E3, spec-E.md b12, E 146, E 147), signed in or not, never
+ * on the Family side. The two amounts are shown apart, never netted.
  * @param paymentNotifications what the note's second row says about payment notifications, read again at each of
  * its checks (Home shown again, [onResumed]: Android's access may have changed meanwhile): off, or on with how many
  * apps are read (part A, [PaymentNotificationsNote.of]).
@@ -149,7 +149,7 @@ class HomeViewModel(
     private val sleep: suspend (Long) -> Unit = { delay(it) },
     whatsNew: suspend () -> WhatsNew? = { null },
     lendLabels: Flow<Map<Long, LendLabel>> = flowOf(emptyMap()),
-    lentSummary: Flow<LentSummary> = flowOf(LentSummary.Empty),
+    lendSummary: Flow<LendSummary> = flowOf(LendSummary.Empty),
     paymentNotifications: (checks: Flow<Unit>) -> Flow<PaymentNotificationsNote> = { flowOf(PaymentNotificationsNote.Off) },
     borrowedOpen: (currency: String) -> Flow<BorrowedOpen> = { flowOf(BorrowedOpen()) },
 ) : ViewModel() {
@@ -259,15 +259,18 @@ class HomeViewModel(
         combine(family.observeFamily(), family.observeMonth(month)) { info, familyMonth -> FamilyData(info, familyMonth) }
     }
 
-    /** The toggle side, what only this screen decides, the family, what friends still owe and the note's second row. */
+    /**
+     * The toggle side, what only this screen decides, the family, what is still out either way and the note's second
+     * row.
+     */
     private val side = combine(
         homeView,
         local,
         familyData,
-        lentSummary.distinctUntilChanged(),
+        lendSummary.distinctUntilChanged(),
         paymentNotifications(shownAgain.map {}).distinctUntilChanged(),
-    ) { view, local, familyData, lent, notifications ->
-        Side(view, local, familyData, lent, notifications)
+    ) { view, local, familyData, lend, notifications ->
+        Side(view, local, familyData, lend, notifications)
     }
 
     /** What the tab shows; null until the first read from the database and the settings. */
@@ -493,8 +496,9 @@ class HomeViewModel(
             whatsNew = local.whatsNew,
             // Without a family the Family side has no Family statistics to open, so no ring.
             ringAmounts = if (family) emptyList() else ringAmountsOf(thisMonth.added, thisMonth.currency),
-            // Loans are the person's own: on the Me side only, while something is still to come back (C 50).
-            lent = side.lent.takeIf { !family && it.stillOutMinor > 0 }?.let { LentEntry(it.stillOutMinor, it.openPeople, it.onlyOpenName, thisMonth.currency) },
+            // Loans are the person's own: on the Me side only, while something is still to come back (C 50) or, 1.0.0
+            // part E3, still to give back (spec-E.md b12, E 146, E 147).
+            lent = if (family) null else LentEntry.of(side.lend, thisMonth.currency),
             note = note,
             // Family is rupees only (spec-G.md decision 7).
             currency = if (family) Expense.INR else thisMonth.currency,
@@ -695,12 +699,15 @@ class HomeViewModel(
     /** The family on this phone ([info]) and its month this month; both null without a family. */
     private data class FamilyData(val info: FamilyInfo?, val month: FamilyMonth?)
 
-    /** The toggle side, what only this screen decides, the family, what friends still owe and payment notifications. */
+    /**
+     * The toggle side, what only this screen decides, the family, both sides of lending in the open currency and payment
+     * notifications.
+     */
     private data class Side(
         val view: HomeView,
         val local: LocalState,
         val family: FamilyData,
-        val lent: LentSummary = LentSummary.Empty,
+        val lend: LendSummary = LendSummary.Empty,
         val notifications: PaymentNotificationsNote = PaymentNotificationsNote.Off,
     )
 

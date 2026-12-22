@@ -3,6 +3,8 @@ package com.expenses.app.ui.screens.you
 import androidx.compose.runtime.Immutable
 import com.expenses.app.data.model.Expense
 import com.expenses.app.data.settings.ThemeChoice
+import com.expenses.app.lend.LendSummary
+import com.expenses.app.lend.LoanDirection
 import com.expenses.app.ui.components.AvatarColor
 import com.expenses.app.ui.screens.paynotif.PayNotifStatus
 import java.time.LocalDate
@@ -31,7 +33,8 @@ import java.time.LocalDate
  * ([ThemeChoice.SYSTEM], the choice after the update and on a new install). The sheet ticks it and the round button
  * names it to screen readers.
  * @param themeSheetOpen true while the Theme sheet the round button opens is over You.
- * @param lent what the first row under MORE, "Lent to friends", says (design/spec/screens/04-you 24).
+ * @param lent what the first row under MORE, "Lent and borrowed" (before 1.0.0 "Lent to friends"), says under its title
+ * and which side it opens (design/spec/screens/04-you 24; 1.0.0 part E3: design/spec/v1.0.0 E 148, H 241).
  * @param quickTileAdded true while the Quick add tile is in Quick Settings: MORE's second row, Quick add, reads "Tile
  * added to Quick Settings" (design/spec/v1.0.0 B 39) instead of "Add an expense from Quick Settings" (B 34).
  * @param quickAdd the page of the Quick add sheet while it is open over You (B 35 to B 38), or null while it is closed.
@@ -91,17 +94,50 @@ fun quickAddPage(tileAdded: Boolean, canRequestTile: Boolean, refused: Boolean):
     else -> QuickAddPage.Offer
 }
 
-/** What "Lent to friends" under MORE says under its title (design/spec/screens/04-you 24). The row is always there. */
+/**
+ * What "Lent and borrowed" under MORE says under its title (design/spec/screens/04-you 24; 1.0.0 part E3, step S13b:
+ * build/keep/v1.0.0/spec-E.md b12, design/spec/v1.0.0 E 148, H 241), in the open currency. The row is always there,
+ * signed in or not.
+ */
 @Immutable
 sealed interface YouLent {
-    /** Nothing was ever lent: "Money you lent, and who paid it back". */
+    /** Nothing was ever lent or borrowed: "Money you lent or borrowed". */
     data object NoneYet : YouLent
 
-    /** Loans exist and everyone has paid back: "Nothing still to come back". */
+    /** Loans exist either way and nothing is out on either side: "Nothing still out". */
     data object NothingOut : YouLent
 
-    /** "₹7,000 still to come back", in [currency], the open one (1.0.0). */
-    data class StillOut(val amountMinor: Long, val currency: String = Expense.INR) : YouLent
+    /**
+     * Something is out, in [currency], the open one (1.0.0): both sides, "₹7,000 to come back · ₹4,000 to give back"
+     * (E 148); only lent, "₹7,000 still to come back"; only borrowed, "₹4,000 still to give back". The two amounts are
+     * never netted (spec-E.md decision 11).
+     *
+     * @param toComeBackMinor what friends still owe; 0 when only borrowed money is out.
+     * @param toGiveBackMinor what the person still has to give back; 0 when only lent money is out.
+     */
+    data class StillOut(val toComeBackMinor: Long, val toGiveBackMinor: Long = 0, val currency: String = Expense.INR) : YouLent
+
+    /**
+     * The side of Lent and borrowed the row opens: Borrowed while only borrowed money is out, else Lent (spec-E.md b12).
+     */
+    val opensOn: LoanDirection
+        get() = if (this is StillOut && toComeBackMinor <= 0 && toGiveBackMinor > 0) LoanDirection.BORROWED else LoanDirection.LENT
+
+    /** The rule. */
+    companion object {
+        /**
+         * What the row says about both sides of lending in one currency ([summary]): nothing ever, nothing out, or what is
+         * out on each side.
+         */
+        fun of(summary: LendSummary): YouLent = when {
+            summary.nothingEitherWay -> NoneYet
+            summary.lent.stillOutMinor > 0 || summary.borrowed.stillOutMinor > 0 -> StillOut(
+                toComeBackMinor = summary.lent.stillOutMinor.coerceAtLeast(0),
+                toGiveBackMinor = summary.borrowed.stillOutMinor.coerceAtLeast(0),
+            )
+            else -> NothingOut
+        }
+    }
 }
 
 /**
@@ -185,10 +221,10 @@ sealed interface YouEvent {
     data object OpenSourceCode : YouEvent
 
     /**
-     * The "Lent to friends" row under MORE was tapped: open the Lent screen (design/spec/screens/04-you 24;
-     * 03-getting-paid-back 33).
+     * The "Lent and borrowed" row under MORE was tapped: open Lent and borrowed on [side] (design/spec/screens/04-you 24;
+     * 03-getting-paid-back 33; 1.0.0 part E3: [YouLent.opensOn], E 128, E 129).
      */
-    data object OpenLent : YouEvent
+    data class OpenLent(val side: LoanDirection) : YouEvent
 
     /** The "Categories" row under MORE was tapped: open Categories (v0.3.3 27). */
     data object OpenCategories : YouEvent

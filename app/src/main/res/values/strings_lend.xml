@@ -228,8 +228,9 @@
 
     <!-- Part C: the Lent section (design/spec/README.md, "0.4.0 merged": C 50 to C 66, C 80). -->
 
-    <!-- Home's entry, Me side, while something is still to come back (C 50, C 52). -->
-    <string name="lend_home_label">Lent</string>
+    <!-- Home's entry, Me side, while something is still to come back (C 50, C 52). 1.0.0 part E3 (S13b; spec-E.md b12,
+         E 146, E 147): the label is LENT AND BORROWED whatever rows show (a heading, read "Lent and borrowed"). -->
+    <string name="lend_home_label">Lent and borrowed</string>
     <!-- "₹7,000 still to come back" -->
     <string name="lend_home_still_out">%1$s still to come back</string>
     <!-- "From 2 people"; one person is named ("From Rahul"). -->
@@ -238,13 +239,29 @@
         <item quantity="other">From %1$d people</item>
     </plurals>
     <string name="lend_home_from_one">From %1$s</string>
+    <!-- 1.0.0 part E3 (S13b; E 146, E 147): the card's second row, while something borrowed is still to give back.
+         "₹4,000 still to give back" -->
+    <string name="lend_home_still_to_give_back">%1$s still to give back</string>
+    <!-- "To 2 people"; one lender is named ("To Sneha"). -->
+    <plurals name="lend_home_to_people">
+        <item quantity="one">To %1$d person</item>
+        <item quantity="other">To %1$d people</item>
+    </plurals>
+    <string name="lend_home_to_one">To %1$s</string>
 
-    <!-- You > More (C 53) -->
-    <string name="lend_you_title">Lent to friends</string>
-    <!-- "₹7,000 still to come back" -->
+    <!-- You > More (C 53). 1.0.0 part E3 (S13b; spec-E.md b12, E 148, H 241): the row is "Lent and borrowed", its second
+         line names what is out on each side. -->
+    <string name="lend_you_title">Lent and borrowed</string>
+    <!-- Only lent out: "₹7,000 still to come back" -->
     <string name="lend_you_still_out">%1$s still to come back</string>
-    <string name="lend_you_nothing_out">Nothing still to come back</string>
-    <string name="lend_you_none_yet">Money you lent, and who paid it back</string>
+    <!-- Only borrowed out: "₹4,000 still to give back" -->
+    <string name="lend_you_still_to_give_back">%1$s still to give back</string>
+    <!-- Both out: "₹7,000 to come back · ₹4,000 to give back" -->
+    <string name="lend_you_both_out">%1$s to come back · %2$s to give back</string>
+    <!-- Loans either way, nothing out. -->
+    <string name="lend_you_nothing_out">Nothing still out</string>
+    <!-- No loan ever, either way. -->
+    <string name="lend_you_none_yet">Money you lent or borrowed</string>
 
     <!-- Lent (C 54 to C 59, C 80) -->
     <!-- 1.0.0 part E3 (spec-E.md E 128): the section is "Lent and borrowed". -->

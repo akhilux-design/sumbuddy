@@ -51,6 +51,7 @@ import com.expenses.app.cardbill.BillPaidNotice
 import com.expenses.app.cardbill.BillState
 import com.expenses.app.cardbill.CardBillSummary
 import com.expenses.app.data.model.Expense
+import com.expenses.app.lend.LoanDirection
 import com.expenses.app.notify.PaymentApp
 import com.expenses.app.ui.components.AppButton
 import com.expenses.app.ui.components.Avatar
@@ -317,8 +318,9 @@ private val HomeContent.spentCaption: Int
     }
 
 /**
- * The tracking body: payment waiting for a decision, split totals, CARD BILLS (design 02-everyday/145), LENT
- * (design/spec/screens/02-everyday 248, 250), the Latest header and the latest expenses.
+ * The tracking body: payment waiting for a decision, GROUPS and the split totals (1.0.0: the label, E 146), CARD BILLS
+ * (design 02-everyday/145), LENT AND BORROWED (design/spec/screens/02-everyday 248, 250; 1.0.0: E 146, E 147), the Latest
+ * header and the latest expenses.
  */
 private fun LazyListScope.trackingItems(
     content: HomeContent.Tracking,
@@ -331,6 +333,9 @@ private fun LazyListScope.trackingItems(
         item(key = "detected-${payment.id}") { AnimatedItem { DetectedPaymentCard(payment = payment, onEvent = onEvent) } }
     }
     content.splitTotals?.let { totals ->
+        // 1.0.0 part E3 (spec-E.md b12, Q3 A; E 146): GROUPS above the tiles whenever they show, so YOU OWE reads as
+        // group money and never as money borrowed. A heading, read "Groups".
+        item(key = "groups-label") { AnimatedItem { SectionLabel(text = stringResource(R.string.home_groups_label)) } }
         item(key = "split-totals") { AnimatedItem { SplitTotalTiles(totals = totals, onClick = { onEvent(HomeEvent.SplitTotalsClicked) }) } }
     }
     if (cardBills.isNotEmpty()) {
@@ -348,7 +353,7 @@ private fun LazyListScope.trackingItems(
 
 /**
  * The manual-mode body: the payment waiting while payment notifications are on (1.0.0 part A, A 17), the tracking tip,
- * LENT, the Latest label and the latest expenses. The floating "+ Add expense" replaced the button at the end of the
+ * LENT AND BORROWED (H 233), the Latest label and the latest expenses. The floating "+ Add expense" replaced the button at the end of the
  * list (spec-F.md b1, F 151).
  */
 private fun LazyListScope.manualItems(content: HomeContent.Manual, lent: LentEntry?, onEvent: (HomeEvent) -> Unit) {
@@ -374,9 +379,14 @@ private fun LazyListScope.manualItems(content: HomeContent.Manual, lent: LentEnt
 }
 
 /**
- * LENT and its card (design/spec/screens/02-everyday 248, 250): one Info Row, the 3D cash icon, "₹7,000 still to come
- * back" / "From 2 people" ("From Rahul" for one person) and a chevron; it opens the Lent screen. Nothing while nothing
- * is out.
+ * LENT AND BORROWED and its card (1.0.0 part E3, spec-E.md b12; design/spec/v1.0.0 E 146, E 147, H 231; before 1.0.0
+ * LENT, design/spec/screens/02-everyday 248, 250): up to two Info Rows, each with the 3D cash icon and a chevron.
+ * "₹7,000 still to come back" / "From 2 people" ("From Rahul" for one person) opens Lent and borrowed on its Lent side;
+ * "₹4,000 still to give back" / "To 2 people" ("To Sneha") opens it on its Borrowed side. A row only while its amount
+ * is above 0; nothing while nothing is out either way. The card's padding and the 12 between the rows are E 146's: each
+ * row's 4 above and below in the design is the row's own touch area, which [InfoRow] reaches past its 44 (48 in all).
+ * The label is a heading, read "Lent and borrowed"; each row is read as its two lines, "₹7,000 still to come back, From
+ * 2 people".
  */
 private fun LazyListScope.lentItems(lent: LentEntry?, onEvent: (HomeEvent) -> Unit) {
     if (lent == null) return
@@ -384,17 +394,32 @@ private fun LazyListScope.lentItems(lent: LentEntry?, onEvent: (HomeEvent) -> Un
     item(key = "lent") {
         AnimatedItem {
             SurfaceCard {
-                InfoRow(
-                    title = stringResource(R.string.lend_home_still_out, formatMoney(lent.stillOutMinor, lent.currency)),
-                    subtitle = if (lent.onlyName != null) {
-                        stringResource(R.string.lend_home_from_one, lent.onlyName)
-                    } else {
-                        pluralStringResource(R.plurals.lend_home_from_people, lent.people, lent.people)
-                    },
-                    icon = AppIcon.Cash,
-                    onClick = { onEvent(HomeEvent.OpenLent) },
-                    opens = true,
-                )
+                if (lent.stillOutMinor > 0) {
+                    InfoRow(
+                        title = stringResource(R.string.lend_home_still_out, formatMoney(lent.stillOutMinor, lent.currency)),
+                        subtitle = if (lent.onlyName != null) {
+                            stringResource(R.string.lend_home_from_one, lent.onlyName)
+                        } else {
+                            pluralStringResource(R.plurals.lend_home_from_people, lent.people, lent.people)
+                        },
+                        icon = AppIcon.Cash,
+                        onClick = { onEvent(HomeEvent.OpenLent(LoanDirection.LENT)) },
+                        opens = true,
+                    )
+                }
+                if (lent.toGiveBackMinor > 0) {
+                    InfoRow(
+                        title = stringResource(R.string.lend_home_still_to_give_back, formatMoney(lent.toGiveBackMinor, lent.currency)),
+                        subtitle = if (lent.onlyLenderName != null) {
+                            stringResource(R.string.lend_home_to_one, lent.onlyLenderName)
+                        } else {
+                            pluralStringResource(R.plurals.lend_home_to_people, lent.lenders, lent.lenders)
+                        },
+                        icon = AppIcon.Cash,
+                        onClick = { onEvent(HomeEvent.OpenLent(LoanDirection.BORROWED)) },
+                        opens = true,
+                    )
+                }
             }
         }
     }
