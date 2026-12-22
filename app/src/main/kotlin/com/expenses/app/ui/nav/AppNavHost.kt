@@ -14,6 +14,7 @@ import com.expenses.app.ui.screens.groups.groupsDestinations
 import com.expenses.app.ui.screens.home.homeDestinations
 import com.expenses.app.ui.screens.join.joinDestinations
 import com.expenses.app.ui.screens.lend.lendDestinations
+import com.expenses.app.ui.screens.lend.payBackDestinations
 import com.expenses.app.ui.screens.onboarding.onboardingGraph
 import com.expenses.app.ui.screens.paynotif.payNotifDestinations
 import com.expenses.app.ui.screens.payment.paymentDestinations
@@ -99,5 +100,8 @@ private fun AppNavGraph(
         lendDestinations(navController)
         // 1.0.0 part A (S6): Payment notifications' intro and settings.
         payNotifDestinations(navController)
+        // 1.0.0 part E2 (W4 lane 2): Lent or paid back and Paid back (result); opened from Home, Review, Add to
+        // expenses and Expense detail in W5.
+        payBackDestinations(navController)
     }
 }

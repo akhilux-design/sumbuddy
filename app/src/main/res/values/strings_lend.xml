@@ -485,4 +485,77 @@
 
     <!-- Activity and Month view: money in marked as borrowed. Sneha, UPI -->
     <string name="lend_row_borrowed_from">Borrowed from %1$s · %2$s</string>
+
+    <!-- 1.0.0 part E2 (W4 lane 2): a payment paying back money borrowed (build/keep/v1.0.0/spec-E.md b6 to b9,
+         E 115 to E 120, E 107). -->
+
+    <!-- Lent or paid back (E 115 to E 118): the screen's title. -->
+    <string name="lend_payback_title">Lent or paid back</string>
+    <!-- "What was this ₹3,000 to Sneha Rao?" -->
+    <string name="lend_payback_question">What was this %1$s to %2$s?</string>
+    <!-- No payee: "What was this ₹450?" -->
+    <string name="lend_payback_question_no_payee">What was this %1$s?</string>
+    <!-- Sneha -->
+    <string name="lend_payback_lent_to">Lent to %1$s</string>
+    <string name="lend_payback_lent_to_friend">Lent to a friend</string>
+    <string name="lend_payback_lent_body">Money that will come back</string>
+    <!-- Sneha -->
+    <string name="lend_payback_paying">Paying %1$s back</string>
+    <string name="lend_payback_paying_friend">Paying a friend back</string>
+    <!-- ₹3,000, Sneha: "₹3,000 still to give back to Sneha" (one lender, nobody suggested). -->
+    <string name="lend_payback_still_to_give_to">%1$s still to give back to %2$s</string>
+    <!-- ₹4,000, 2: "₹4,000 still to give back to 2 people" -->
+    <plurals name="lend_payback_still_to_give_people">
+        <item quantity="one">%1$s still to give back to %2$d person</item>
+        <item quantity="other">%1$s still to give back to %2$d people</item>
+    </plurals>
+    <string name="lend_payback_matches">Matches what you borrowed</string>
+    <!-- One loan open with the lender. ₹3,000, Sneha, 2 Nov: "You borrowed ₹3,000 from Sneha on 2 Nov." -->
+    <string name="lend_payback_borrowed_on">You borrowed %1$s from %2$s on %3$s.</string>
+    <!-- Not drawn: several loans open with the lender (spec-E.md b7's hint). ₹4,000, Sneha -->
+    <string name="lend_payback_still_to_give_back_to">%1$s still to give back to %2$s.</string>
+    <!-- After the sentence above: who the payment went to. Sneha Rao -->
+    <string name="lend_payback_goes_to">This goes to %1$s.</string>
+    <!-- Same amount, the name unclear. Sneha -->
+    <string name="lend_payback_same_amount_body">It matches what you still have to give back to %1$s, but the name on the SMS was unclear.</string>
+    <!-- Above the buttons, after the pill: what the loan becomes. -->
+    <string name="lend_payback_in_full">This gives back the loan in full.</string>
+    <!-- Spread over loans: "₹3,000 gives back the loan of 2 Nov." then "₹1,000 goes to the loan of 10 Nov." for each next one. -->
+    <string name="lend_payback_gives_back_loan_of">%1$s gives back the loan of %2$s.</string>
+    <string name="lend_payback_cancel">Cancel</string>
+    <!-- Who did you pay back? (E 117) -->
+    <string name="lend_payback_who">Who did you pay back?</string>
+    <!-- Not drawn: the loan chosen closed or went between the tap and the save. -->
+    <string name="lend_payback_loan_changed">That loan is not open any more. Choose a loan.</string>
+    <!-- More than you owed (E 118). Sneha, ₹3,000, ₹1,000 -->
+    <string name="lend_payback_extra_question">You owed %1$s %2$s. What was the other %3$s?</string>
+    <!-- Sneha, ₹1,000: "Sneha will owe you ₹1,000" -->
+    <string name="lend_payback_extra_lent_body">%1$s will owe you %2$s</string>
+    <string name="lend_payback_extra_not_a_loan">Not a loan</string>
+    <string name="lend_payback_extra_not_a_loan_body">A gift or interest. It is not counted anywhere.</string>
+    <string name="lend_payback_choose_one">Choose one.</string>
+
+    <!-- Nothing to mark here (E 107): one reason (spec-E.md b6). Gone is lend_cannot_gone's words. -->
+    <string name="lend_payback_cannot_split">This payment is split. Delete the split first.</string>
+    <string name="lend_payback_cannot_card_bill">A card bill payment does not pay back a friend.</string>
+    <string name="lend_payback_cannot_lent">This payment is marked as lent. Take that back first (Not lent).</string>
+    <string name="lend_payback_cannot_already">This payment is already marked as paying back a loan.</string>
+    <!-- The currency's name: "US dollars" -->
+    <string name="lend_payback_cannot_moved">This payment is marked as moved to %1$s. Take that back first (Not moved).</string>
+    <string name="lend_payback_cannot_currency">Only payments in rupees can be marked as paying back.</string>
+    <string name="lend_payback_cannot_nothing_open">Nothing you borrowed is still to give back.</string>
+
+    <!-- Paid back (result) of a payment (E 119, E 120). Sneha: "You paid Sneha back" -->
+    <string name="lend_gave_back_title">You paid %1$s back</string>
+    <!-- ₹2,000, Sneha: "₹2,000 given back to Sneha" -->
+    <string name="lend_gave_back_part_title">%1$s given back to %2$s</string>
+    <!-- ₹3,000, 2 Nov: "The ₹3,000 borrowed on 2 Nov is given back in full." -->
+    <string name="lend_gave_back_in_full">The %1$s borrowed on %2$s is given back in full.</string>
+    <!-- ₹1,000, ₹3,000, 2 Nov -->
+    <string name="lend_gave_back_still_out">%1$s of the %2$s borrowed on %3$s is still to give back.</string>
+    <!-- ₹1,000, Sneha -->
+    <string name="lend_gave_back_rest_lent">The other %1$s is now lent to %2$s.</string>
+    <!-- ₹1,000 -->
+    <string name="lend_gave_back_rest_not_counted">The other %1$s is not counted anywhere.</string>
+    <string name="lend_gave_back_nothing_out">nothing still to give back</string>
 </resources>

@@ -83,6 +83,9 @@ class ScreenTransitionsTest {
         // 1.0.0 part A (S6): Payment notifications.
         PayNotifIntro::class to Push,
         PayNotif::class to Push,
+        // 1.0.0 part E2 (W4 lane 2).
+        PayBack::class to Modal,
+        PaidBack::class to Result,
     )
 
     @Test fun everyRouteMapsToItsKind() {

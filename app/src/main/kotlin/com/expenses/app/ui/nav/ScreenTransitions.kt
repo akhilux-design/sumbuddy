@@ -108,10 +108,14 @@ private val ModalRoutes: Set<KClass<*>> =
         LendPayment::class, AddLoan::class, EditLoan::class,
         // 1.0.0 part E1 (S11): Borrowed from a friend rises as a modal.
         BorrowPayment::class,
+        // 1.0.0 part E2 (W4 lane 2): Lent or paid back rises as a modal.
+        PayBack::class,
     )
 
 private val ResultRoutes: Set<KClass<*>> =
-    setOf(ExpenseAdded::class, SplitAdded::class, BalanceCleared::class, GroupImported::class, LoanAdded::class, LoanRepaid::class)
+    setOf(ExpenseAdded::class, SplitAdded::class, BalanceCleared::class, GroupImported::class, LoanAdded::class, LoanRepaid::class) +
+        // 1.0.0 part E2 (W4 lane 2): Paid back (result) of a payment.
+        PaidBack::class
 
 /** Screens drawn inside [SignInGate]: signed out, they draw nothing and open Sign in once resumed. */
 private val GateRoutes: Set<KClass<*>> =

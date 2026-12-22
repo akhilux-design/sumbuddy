@@ -25,6 +25,10 @@ import com.expenses.app.ui.screens.lend.LoanRepaidScreen
 import com.expenses.app.ui.screens.lend.LoanRepaidUiState
 import com.expenses.app.ui.screens.lend.LoanScreen
 import com.expenses.app.ui.screens.lend.LoanUiState
+import com.expenses.app.ui.screens.lend.PaidBackScreen
+import com.expenses.app.ui.screens.lend.PaidBackUiState
+import com.expenses.app.ui.screens.lend.PayBackScreen
+import com.expenses.app.ui.screens.lend.PayBackUiState
 import com.expenses.app.ui.screens.lend.RepaidMatchScreen
 import com.expenses.app.ui.screens.lend.RepaidMatchUiState
 import com.expenses.app.ui.screens.month.MonthScreen
@@ -55,6 +59,12 @@ import com.expenses.app.ui.shell.MainScaffold
  * "lend-e106-borrowed-from-a-friend-nobody-known-yet", "lend-e109-expense-detail-money-in-borrowed-part-repaid",
  * "lend-e109-expense-detail-money-in-borrowed-deleted", "lend-e110-expense-detail-not-borrowed-asked-repaid" and
  * "lend-e1-activity-borrowed-row".
+ *
+ * 1.0.0 part E2 (W4 lane 2): "lend-e115-lent-or-paid-back-a-match" to "lend-e120-paid-back-result-part" and
+ * "lend-e107-paying-back-nothing-to-mark-here" (E 107 with a payment's words). Not drawn: E 115's "same-amount",
+ * "less-than-the-loan", "over-two-loans", "lent-chosen" and "more-than-owed"; E 116's "no-match-one-lender" and
+ * "several-lenders-match"; E 117's "none-chosen" and "loan-changed"; E 118's "none-chosen"; E 107's
+ * "moved-to-another-currency"; E 120's "over-two-loans", "the-rest-lent" and "the-rest-not-counted".
  */
 val lendScreenPreviews: List<PreviewEntry> = listOf(
     lendHomePreview("lend-a00-home-payment-waiting", LendSamples.homeWaiting),
@@ -213,7 +223,39 @@ val lendScreenPreviews: List<PreviewEntry> = listOf(
     detailPreview("lend-e110-expense-detail-not-borrowed-asked-repaid", LendSamples.detailNotBorrowedAskedRepaid),
     repaidPreview("lend-e111-money-received-rahul-lent-me-this", LendSamples.repaidRahulLentMe),
     lendActivityPreview("lend-e1-activity-borrowed-row", LendSamples.activityBorrowed),
+    // 1.0.0 part E2 (W4 lane 2): a payment paying back money borrowed.
+    payBackPreview("lend-e115-lent-or-paid-back-a-match", LendSamples.payBackMatch),
+    payBackPreview("lend-e115-lent-or-paid-back-same-amount", LendSamples.payBackSameAmount),
+    payBackPreview("lend-e115-lent-or-paid-back-less-than-the-loan", LendSamples.payBackLess),
+    payBackPreview("lend-e115-lent-or-paid-back-over-two-loans", LendSamples.payBackTwoLoans),
+    payBackPreview("lend-e115-lent-or-paid-back-lent-chosen", LendSamples.payBackLentChosen),
+    payBackPreview("lend-e115-lent-or-paid-back-more-than-owed", LendSamples.payBackMoreThanOwed),
+    payBackPreview("lend-e116-lent-or-paid-back-no-match", LendSamples.payBackNoMatch),
+    payBackPreview("lend-e116-lent-or-paid-back-no-match-one-lender", LendSamples.payBackNoMatchOneLender),
+    payBackPreview("lend-e116-lent-or-paid-back-several-lenders-match", LendSamples.payBackSeveralMatch),
+    payBackPreview("lend-e117-who-did-you-pay-back", LendSamples.payBackWhoChosen),
+    payBackPreview("lend-e117-who-did-you-pay-back-none-chosen", LendSamples.payBackWhoNone),
+    payBackPreview("lend-e117-who-did-you-pay-back-loan-changed", LendSamples.payBackWhoChanged),
+    payBackPreview("lend-e118-more-than-you-owed", LendSamples.payBackMoreThanYouOwed),
+    payBackPreview("lend-e118-more-than-you-owed-none-chosen", LendSamples.payBackMoreThanYouOwedNone),
+    payBackPreview("lend-e107-paying-back-nothing-to-mark-here", LendSamples.payBackCannot),
+    payBackPreview("lend-e107-paying-back-moved-to-another-currency", LendSamples.payBackCannotMoved),
+    gaveBackPreview("lend-e119-paid-back-result-in-full", LendSamples.gaveBackInFull),
+    gaveBackPreview("lend-e120-paid-back-result-part", LendSamples.gaveBackPart),
+    gaveBackPreview("lend-e120-paid-back-result-over-two-loans", LendSamples.gaveBackTwoLoans),
+    gaveBackPreview("lend-e120-paid-back-result-the-rest-lent", LendSamples.gaveBackRestLent),
+    gaveBackPreview("lend-e120-paid-back-result-the-rest-not-counted", LendSamples.gaveBackRestNotCounted),
 )
+
+/** A full-screen preview of Lent or paid back in [state] (1.0.0, E 115 to E 118, E 107). */
+private fun payBackPreview(name: String, state: PayBackUiState): PreviewEntry = PreviewEntry(name = name, fullScreen = true) {
+    PayBackScreen(state = state, onEvent = {})
+}
+
+/** A full-screen preview of Paid back (result) of a payment in [state] (1.0.0, E 119, E 120), its row as drawn. */
+private fun gaveBackPreview(name: String, state: PaidBackUiState): PreviewEntry = PreviewEntry(name = name, fullScreen = true) {
+    PaidBackScreen(state = state, onEvent = {})
+}
 
 /** A full-screen preview of Expense detail in [state] with the loan page in the app (1.0.0, E 100, E 101, E 109, E 110). */
 private fun detailPreview(name: String, state: ExpenseDetailUiState): PreviewEntry = PreviewEntry(name = name, fullScreen = true) {

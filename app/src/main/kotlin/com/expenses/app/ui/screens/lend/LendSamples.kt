@@ -10,6 +10,7 @@ import com.expenses.app.lend.BorrowRefusal
 import com.expenses.app.lend.CannotLend
 import com.expenses.app.lend.LoanStatus
 import com.expenses.app.lend.MatchReason
+import com.expenses.app.lend.PayBackRefusal
 import com.expenses.app.ui.components.AvatarColor
 import com.expenses.app.ui.format.PayeeWording
 import com.expenses.app.ui.icons.AppIcon
@@ -63,7 +64,8 @@ import java.time.YearMonth
  * 46, C 50 to C 80), with the design's data: Monday 16 Nov 2026, ₹2,500 paid by UPI to "Priya Nair" from HDFC Bank
  * ••4521 at 9:12; Rahul still owes ₹6,500 (₹5,000 Bike repair of 12 Nov, ₹1,500 Concert tickets of 14 Nov) and Kiran
  * has paid back everything; in part B Rahul's ₹2,000 arrives. 1.0.0 part E1 (build/keep/v1.0.0/spec-E.md E 100 to
- * E 111): Sneha Rao's ₹3,000 of 2 Nov 18:30 and Rahul Menon's ₹1,000 of today 8:15, marked as borrowed. For previews.
+ * E 111): Sneha Rao's ₹3,000 of 2 Nov 18:30 and Rahul Menon's ₹1,000 of today 8:15, marked as borrowed. Part E2 (E 115
+ * to E 120): ₹3,000 paid to Sneha Rao today at 9:12 gives it back. For previews.
  */
 object LendSamples {
     private val today = LocalDate.of(2026, 11, 16)
@@ -989,4 +991,188 @@ object LendSamples {
             ),
         )
     }
+
+    // ---- 1.0.0 part E2 (W4 lane 2): a payment paying back money borrowed (spec-E.md E 115 to E 120, E 107). Sneha
+    // (Orange) lent the person ₹3,000 on 2 Nov (Rent share), Rahul (Green) ₹1,000 today; ₹3,000 goes to Sneha Rao from
+    // HDFC Bank ••4521 today at 9:12. Not wired into Home, Review, Add to expenses or Expense detail until W5.
+
+    private val nov2 = LocalDate.of(2026, 11, 2)
+    private val nov10 = LocalDate.of(2026, 11, 10)
+
+    private val payBackHeader = PayBackHeader(
+        amountMinor = 300_000,
+        time = nineTwelve,
+        account = hdfcBankAccount,
+        paidWith = PaidWith.UPI,
+        payee = "Sneha Rao",
+    )
+
+    private val snehaMatch = PayBackMatch(
+        personId = 4,
+        friend = "Sneha",
+        loanId = 21,
+        loanMinor = 300_000,
+        borrowedOn = nov2,
+        lenderOutMinor = 300_000,
+        lenderLoans = 1,
+        reason = MatchReason.SAME_NAME,
+        outcome = PayBackOutcome.InFull,
+    )
+
+    private val chooseMatch = PayBackStep.Choose(
+        match = snehaMatch,
+        owedMinor = 400_000,
+        lenders = 2,
+        onlyLender = null,
+        chosen = PayBackSide.PAYING_BACK,
+    )
+
+    /** E 115 "Lent or paid back (a match)": "Paying Sneha back" chosen; it gives back the loan of 2 Nov in full. */
+    val payBackMatch: PayBackUiState.Shown = PayBackUiState.Shown(header = payBackHeader, step = chooseMatch)
+
+    /** E 115, same amount: the SMS printed only an unclear UPI ID. Not drawn (spec-E.md words). */
+    val payBackSameAmount: PayBackUiState.Shown = payBackMatch.copy(
+        header = payBackHeader.copy(payee = "sr1990@okicici"),
+        step = chooseMatch.copy(match = snehaMatch.copy(reason = MatchReason.SAME_AMOUNT)),
+    )
+
+    /** E 115, less than the loan: ₹2,000 of the ₹3,000; ₹1,000 will still be out. Not drawn. */
+    val payBackLess: PayBackUiState.Shown = payBackMatch.copy(
+        header = payBackHeader.copy(amountMinor = 200_000),
+        step = chooseMatch.copy(match = snehaMatch.copy(outcome = PayBackOutcome.StillOut(100_000))),
+    )
+
+    /** E 115 over two loans: ₹4,000 to Sneha, who lent ₹3,000 on 2 Nov and ₹1,000 on 10 Nov. Not drawn. */
+    val payBackTwoLoans: PayBackUiState.Shown = payBackMatch.copy(
+        header = payBackHeader.copy(amountMinor = 400_000),
+        step = chooseMatch.copy(
+            match = snehaMatch.copy(
+                lenderOutMinor = 400_000,
+                lenderLoans = 2,
+                outcome = PayBackOutcome.Spread(listOf(PartFace(300_000, nov2), PartFace(100_000, nov10))),
+            ),
+            owedMinor = 500_000,
+        ),
+    )
+
+    /** E 115 with "Lent to Sneha" chosen: no "Another loan or person", no pill and no line. Not drawn. */
+    val payBackLentChosen: PayBackUiState.Shown = payBackMatch.copy(step = chooseMatch.copy(chosen = PayBackSide.LENT))
+
+    /** E 115, more than everything owed to Sneha: ₹4,000; E 118 asks about the other ₹1,000 next. Not drawn. */
+    val payBackMoreThanOwed: PayBackUiState.Shown = payBackMatch.copy(
+        header = payBackHeader.copy(amountMinor = 400_000),
+        step = chooseMatch.copy(match = snehaMatch.copy(outcome = PayBackOutcome.MoreThanOwed(listOf(PartFace(300_000, nov2)), 100_000))),
+    )
+
+    /** E 116 "Lent or paid back (no match)": ₹450 to Raj Kumar; "Lent to a friend" chosen; ₹4,000 to give back to 2. */
+    val payBackNoMatch: PayBackUiState.Shown = PayBackUiState.Shown(
+        header = payBackHeader.copy(amountMinor = 45_000, payee = "Raj Kumar"),
+        step = PayBackStep.Choose(match = null, owedMinor = 400_000, lenders = 2, onlyLender = null, chosen = PayBackSide.LENT),
+    )
+
+    /** E 116 with one lender: "₹3,000 still to give back to Sneha". Not drawn. */
+    val payBackNoMatchOneLender: PayBackUiState.Shown = payBackNoMatch.copy(
+        step = PayBackStep.Choose(match = null, owedMinor = 300_000, lenders = 1, onlyLender = "Sneha", chosen = PayBackSide.LENT),
+    )
+
+    /** E 116 with several lenders matched: "Paying a friend back" chosen. Not drawn. */
+    val payBackSeveralMatch: PayBackUiState.Shown = payBackNoMatch.copy(
+        header = payBackHeader.copy(amountMinor = 100_000, payee = null),
+        step = (payBackNoMatch.step as PayBackStep.Choose).copy(chosen = PayBackSide.PAYING_BACK),
+    )
+
+    private val payBackWho = PayBackStep.Who(
+        loans = listOf(
+            LoanOption(loanId = 21, friend = "Sneha", amountMinor = 300_000, lentOn = nov2, note = "Rent share", outMinor = 300_000),
+            LoanOption(loanId = 22, friend = "Rahul", amountMinor = 100_000, lentOn = today, note = null, outMinor = 100_000),
+        ),
+        chosenLoanId = 21,
+        outcome = PayBackOutcome.InFull,
+    )
+
+    /** E 117 "Who did you pay back?": Sneha's loan chosen, from "Another loan or person". */
+    val payBackWhoChosen: PayBackUiState.Shown = PayBackUiState.Shown(header = payBackHeader, step = payBackWho, canStepBack = true)
+
+    /** E 117 with none chosen and "Mark as repaid" tapped: "Choose a loan.". Not drawn (spec-E.md words). */
+    val payBackWhoNone: PayBackUiState.Shown = payBackWhoChosen.copy(
+        step = payBackWho.copy(chosenLoanId = null, outcome = null, error = WhoError.CHOOSE),
+        refusedSubmits = 1,
+    )
+
+    /** E 117 after the loan chosen closed meanwhile: "That loan is not open any more. Choose a loan.". Not drawn. */
+    val payBackWhoChanged: PayBackUiState.Shown = payBackWhoNone.copy(
+        step = payBackWho.copy(loans = payBackWho.loans.drop(1), chosenLoanId = null, outcome = null, error = WhoError.CHANGED),
+    )
+
+    private val payBackExtra = PayBackStep.Extra(
+        friend = "Sneha",
+        owedMinor = 300_000,
+        leftoverMinor = 100_000,
+        parts = listOf(PartFace(300_000, nov2)),
+        chosen = null,
+    )
+
+    /** E 118 "More than you owed": ₹4,000 to Sneha Rao, who was owed ₹3,000; nothing chosen. */
+    val payBackMoreThanYouOwed: PayBackUiState.Shown = PayBackUiState.Shown(
+        header = payBackHeader.copy(amountMinor = 400_000),
+        step = payBackExtra,
+        canStepBack = true,
+    )
+
+    /** E 118 with none chosen and "Mark as repaid" tapped: "Choose one.". Not drawn (spec-E.md words). */
+    val payBackMoreThanYouOwedNone: PayBackUiState.Shown = payBackMoreThanYouOwed.copy(
+        step = payBackExtra.copy(showError = true),
+        refusedSubmits = 1,
+    )
+
+    /** E 107 "Nothing to mark here" for a payment: already marked as paying back a loan. */
+    val payBackCannot: PayBackUiState = PayBackUiState.Cannot(PayBackRefusal.ALREADY)
+
+    /** E 107 for a payment moved to US dollars: the currency's name. Not drawn. */
+    val payBackCannotMoved: PayBackUiState = PayBackUiState.Cannot(PayBackRefusal.MOVED, movedTo = "USD")
+
+    /** E 119 "Paid back (result, in full)": the ₹3,000 of 2 Nov given back; nothing still to give back to Sneha. */
+    val gaveBackInFull: PaidBackUiState.Shown = PaidBackUiState.Shown(
+        friend = "Sneha",
+        initial = "S",
+        avatarColor = AvatarColor.Orange,
+        placedMinor = 300_000,
+        allRepaid = true,
+        line = RepaidLine.InFull(300_000, nov2),
+        rest = null,
+        stillToGiveMinor = 0,
+        lentOutMinor = 0,
+        paymentMinor = 300_000,
+        month = november,
+        today = today,
+    )
+
+    /** E 120 "Paid back (result, part)": ₹2,000 of the ₹3,000; ₹1,000 still to give back. */
+    val gaveBackPart: PaidBackUiState.Shown = gaveBackInFull.copy(
+        placedMinor = 200_000,
+        allRepaid = false,
+        line = RepaidLine.StillOut(100_000, 300_000, nov2),
+        stillToGiveMinor = 100_000,
+        paymentMinor = 200_000,
+    )
+
+    /** E 120 over two loans: ₹3,000 to 2 Nov's, ₹1,000 to 10 Nov's ₹2,000, which has ₹1,000 still out. Not drawn. */
+    val gaveBackTwoLoans: PaidBackUiState.Shown = gaveBackPart.copy(
+        placedMinor = 400_000,
+        line = RepaidLine.Spread(listOf(PartFace(300_000, nov2), PartFace(100_000, nov10))),
+        paymentMinor = 400_000,
+    )
+
+    /** E 120, more than owed with the rest lent: "The other ₹1,000 is now lent to Sneha."; Sneha owes ₹1,000. Not drawn. */
+    val gaveBackRestLent: PaidBackUiState.Shown = gaveBackInFull.copy(
+        rest = PaidBackRest.Lent(100_000),
+        lentOutMinor = 100_000,
+        paymentMinor = 400_000,
+    )
+
+    /** E 120, more than owed, "Not a loan": "The other ₹1,000 is not counted anywhere.". Not drawn. */
+    val gaveBackRestNotCounted: PaidBackUiState.Shown = gaveBackInFull.copy(
+        rest = PaidBackRest.NotCounted(100_000),
+        paymentMinor = 400_000,
+    )
 }

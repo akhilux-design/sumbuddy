@@ -669,6 +669,29 @@ data object PayNotifIntro
 @Serializable
 data object PayNotif
 
+// ---- 1.0.0 part E2 (W4 lane 2): a payment paying back money borrowed. ----
+
+/**
+ * Lent or paid back (build/keep/v1.0.0/spec-E.md E 115 to E 118, E 107): whether a payment was lent to a friend or pays
+ * back money borrowed; steps Choose (E 115, E 116), Who (E 117) and Extra (E 118) inside one screen. A modal, opened by
+ * "Lent or paid back" on Home's payment card, Review payments' Lent, Add to expenses and Expense detail (wired in W5).
+ * Continue with "Lent to …" replaces it with [LendPayment]; marking replaces it with [PaidBack]. Owned by the lend
+ * feature.
+ *
+ * @param debitExpenseId the payment.
+ */
+@Serializable
+data class PayBack(val debitExpenseId: Long)
+
+/**
+ * Paid back (result) of a payment (spec-E.md E 119, E 120): "You paid Sneha back" or "₹2,000 given back to Sneha", with
+ * Done and Undo, after [PayBack] marked it.
+ *
+ * @param debitExpenseId the payment that pays back.
+ */
+@Serializable
+data class PaidBack(val debitExpenseId: Long)
+
 /** The route of each main tab. */
 val MainTab.route: Any
     get() = when (this) {
