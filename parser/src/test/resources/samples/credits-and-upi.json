@@ -153,6 +153,7 @@
       "direction": "CREDIT",
       "amountMinor": 8500000,
       "currency": "INR",
+      "counterparty": "Acme Technologies Pvt Ltd",
       "vpa": null,
       "bank": "HDFC Bank",
       "instrumentType": "BANK_ACCOUNT",

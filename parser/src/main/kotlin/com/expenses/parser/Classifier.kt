@@ -328,4 +328,35 @@ internal object Classifier {
             else -> Direction.CREDIT
         }
     }
+
+    // ---- what kind of money in (1.0.0, part I: spec-I.md b2, b3) ----
+
+    /**
+     * The words of each kind that is never income by itself, first match wins. "Salary advance" is a loan paid out, so
+     * it is LOAN, as "disbursed" is.
+     */
+    private val NOT_INCOME_KINDS = listOf(
+        MoneyInKind.REVERSAL to rx("\\brevers(?:al|ed)\\b"),
+        MoneyInKind.REFUND to rx("\\brefund(?:s|ed)?\\b"),
+        MoneyInKind.CASHBACK to rx("\\bcash\\s?-?back\\b"),
+        MoneyInKind.LOAN to rx("\\bdisburs(?:ed|al|ement)\\b|\\bsalary\\s+advance\\b|\\bloans?\\b"),
+        MoneyInKind.INTEREST to rx("\\bint\\.?\\s?pd\\b|\\binterest\\b"),
+    )
+
+    /**
+     * A salary word as a whole word, so "SALARY OCT 2026", "SLRY NOV26" and "ACME PAYROLL" count, and "SALARY_NOV" too.
+     * A salary or payroll account is the account's kind ("credited to your Salary A/c XX4521 by UPI"), not the payment's.
+     */
+    private val SALARY = rx("(?<![A-Za-z])(?:salary|salaries|slry|payroll)(?![A-Za-z])(?!\\s?(?:a/c|ac|acct|account)\\b)")
+
+    /**
+     * What the money in of [text] says it is ([MoneyInKind]), or null for a debit and for money in that says nothing of
+     * it. A salary word counts only when no word of another kind is in the message, so a refund of tax cut from a
+     * salary, a salary advance or interest paid into a salary account is never SALARY.
+     */
+    fun moneyIn(text: String, direction: Direction): MoneyInKind? {
+        if (direction != Direction.CREDIT) return null
+        NOT_INCOME_KINDS.firstOrNull { (_, words) -> words.containsMatchIn(text) }?.let { return it.first }
+        return if (SALARY.containsMatchIn(text)) MoneyInKind.SALARY else null
+    }
 }

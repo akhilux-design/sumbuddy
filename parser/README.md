@@ -55,7 +55,9 @@ optional two-letter operator prefix and hyphen (`VM-HDFCBK`) and an optional suf
   debit word already. The sender gate does not change: a foreign bank's letters-only sender is read, a phone number
   is not.
 - `counterparty` is cleaned for display: no "VPA", no reference numbers, no trailing punctuation.
-  Text in ALL CAPS becomes Title Case (`SWIGGY` becomes `Swiggy`). Null when the message does not say.
+  Text in ALL CAPS becomes Title Case (`SWIGGY` becomes `Swiggy`). Null when the message does not say. For money in,
+  HDFC's narration `NEFT Cr-<IFSC>-<payer>-<your name>-<reference>` (or with no name, and `RTGS Cr-` in the same
+  shape) gives the payer, the part after the bank code (1.0.0): "Acme Technologies Pvt Ltd".
 - `vpa` is the other side's UPI address when printed.
 - `bank` uses the display names in `Banks.kt`. Null when the sender and text do not identify one.
 - `instrumentLast4` is the last digits as printed (`XX4521`, `**4521`, `ending 4521` all give `4521`).
@@ -76,6 +78,8 @@ optional two-letter operator prefix and hyphen (`VM-HDFCBK`) and an optional suf
 - `occurredAtMillis` is set only when the message prints a date; time defaults to 00:00 when only a date is given.
 - `confidence` is `HIGH` when amount and direction are certain and the message identifies the account or card
   (last digits) or the bank. Otherwise `LOW`.
+- `moneyIn` is what a money in says it is (1.0.0, `MoneyInKind`; "Money in: what it says it is" below). Null for every
+  debit and for money in that says none of it.
 
 **Decisions where the table leaves room.** Each one picks the reading where a wrong expense is less likely.
 
@@ -185,6 +189,31 @@ during testing on a phone should be added here (with names and numbers changed) 
   against SMS gives exactly the answers above. Two notifications of the same app are one payment only with the same
   reference (two ₹20 teas stay two); a notification and an SMS that is not a bank's, or two different apps, keep the
   first; a bank SMS wins in either order.
+
+## Money in: what it says it is (1.0.0, part I)
+
+`ParsedPayment.moneyIn` (`MoneyInKind`) is a hint the app reads when it stores a money in, to tell income from money
+that is never income by itself (`build/keep/v1.0.0/spec-I.md` b2, b3). The app never stores it; it reads a kept SMS
+again in memory (`readIgnoringSkips` gives the same kind) when a page needs it. Words are matched whole, in any case:
+
+| Kind | Words |
+|---|---|
+| `REVERSAL` | reversal, reversed |
+| `REFUND` | refund, refunds, refunded |
+| `CASHBACK` | cashback, cash back |
+| `LOAN` | disbursed, disbursal, disbursement, salary advance, loan |
+| `INTEREST` | Int.Pd, interest |
+| `SALARY` | salary, SLRY, payroll, only when no word of a kind above is in the message |
+
+- The first row that matches wins. A salary word next to any other kind's word is never `SALARY` ("salary advance ...
+  disbursed" is `LOAN`, a refund of tax cut from a salary is `REFUND`), so `SALARY`, the one kind the app counts as
+  income by itself, is said only when nothing else is.
+- A salary or payroll account ("credited to your Salary A/c XX4521 by UPI from ...") is the account's kind, not a
+  salary word.
+- A debit never gets a kind, whatever it says ("Info: SALARY NOV" paid to staff).
+- A notification's kind comes from its alert (the title and the paragraphs up to the amount), so an email footer's
+  loan offer or interest rates do not change it.
+- The channel of bank transfers in reads as before: NEFT, IMPS or RTGS when the message says so.
 
 ## Payment notifications (1.0.0)
 

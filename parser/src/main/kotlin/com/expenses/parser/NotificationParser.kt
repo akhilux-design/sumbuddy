@@ -18,8 +18,9 @@ import java.time.ZoneId
  * - **No biller rule.** "Payment successful" from a payment app is the payment itself, not a receipt of one.
  * - **The alert decides the skips.** The title and the paragraphs of the text up to the first that prints an amount
  *   (the whole text when none does) decide the skip reasons, the direction and the amount, so an email footer with
- *   "offers", "T&C" or "failed transactions" cannot turn a bank alert into something else. The payee, account, card,
- *   reference and date are read from the whole notification.
+ *   "offers", "T&C" or "failed transactions" cannot turn a bank alert into something else. It also decides what a money
+ *   in says it is ([ParsedPayment.moneyIn]), so a footer's loan offer or interest rates cannot change that either. The
+ *   payee, account, card, reference and date are read from the whole notification.
  * - **Skipped as SMS are:** one-time codes, offers, failed or declined payments, requests and "pending", payments still
  *   to come, money moved between the person's own places, and balances. Also cashback or a reward won ("You won ₹25
  *   cashback"), as `REWARD_POINTS`. A card statement or due reminder is `Skipped(BALANCE_INFO)`: card bills are not
@@ -72,7 +73,7 @@ class NotificationParser(private val zone: ZoneId = ZoneId.of("Asia/Kolkata")) {
                 when {
                     amount == null -> ParseResult.Unreadable(HINT_AMOUNT)
                     direction != Direction.DEBIT && isWon(alert, amount) -> ParseResult.Skipped(SkipReason.REWARD_POINTS)
-                    else -> ParseResult.Payment(payment(notification, whole, direction, amount, bank))
+                    else -> ParseResult.Payment(payment(notification, whole, alert, direction, amount, bank))
                 }
             }
         }
@@ -89,6 +90,7 @@ class NotificationParser(private val zone: ZoneId = ZoneId.of("Asia/Kolkata")) {
     private fun payment(
         notification: AppNotification,
         whole: String,
+        alert: String,
         direction: Direction,
         amount: Amount,
         bank: String?,
@@ -122,6 +124,7 @@ class NotificationParser(private val zone: ZoneId = ZoneId.of("Asia/Kolkata")) {
             occurredAtMillis = occurredAt(whole, notification.postedAtMillis),
             confidence = if (payeeRead || (paidFrom != null && instrument.last4 != null)) Confidence.HIGH else Confidence.LOW,
             paysCardLast4 = paysCard ?: Instruments.paidCard(whole, instrument, direction),
+            moneyIn = Classifier.moneyIn(alert, direction),
         )
     }
 

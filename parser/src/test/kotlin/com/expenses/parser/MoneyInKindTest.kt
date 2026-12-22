@@ -1,0 +1,293 @@
+package com.expenses.parser
+
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+import java.time.OffsetDateTime
+
+/**
+ * What a money in says it is ([ParsedPayment.moneyIn]), HDFC's "NEFT Cr-" payer and the channel of bank transfers in
+ * (1.0.0, part I: build/keep/v1.0.0/spec-I.md (e), S20). Cases by id are the samples of src/test/resources; every other
+ * message is made up in the banks' and apps' formats, never a real person's. Failures name cases by id, never by text.
+ */
+class MoneyInKindTest {
+    private val sms = SmsParser()
+    private val notifications = NotificationParser()
+
+    // ---- salary ----
+
+    @Test
+    fun onlyAMessageThatSaysSalaryIsSalary() {
+        assertEquals(MoneyInKind.SALARY, sample("cu-sbi-neft-salary-01").moneyIn)
+        assertEquals(MoneyInKind.SALARY, sample("core-neft-credit-salary").moneyIn)
+        // HDFC's and ICICI's salaries print only NEFT and the employer: a tap counts them, then "Every time".
+        assertNull(sample("cu-hdfc-neft-salary-01").moneyIn)
+        assertNull(sample("cu-icici-neft-salary-01").moneyIn)
+    }
+
+    @Test
+    fun anHrTeamsSalaryMessageIsSalaryWithNoBank() {
+        val payment = sample("cu-payroll-salary-unknown-bank-01")
+        assertEquals(MoneyInKind.SALARY, payment.moneyIn)
+        assertNull(payment.bank)
+        assertEquals(Confidence.LOW, payment.confidence)
+    }
+
+    @Test
+    fun slryAndPayrollAreSalaryWordsToo() {
+        val slry = "INR 48,000.00 credited to A/c XX3307 on 30-11-26. Info: NEFT-UTIBN26334123456-SLRY NOV26 HARBOR LABS. " +
+            "Avl Bal INR 61,214.80 -IndusInd Bank"
+        assertEquals(MoneyInKind.SALARY, read("VM-INDUSB", slry).moneyIn)
+        assertEquals(MoneyInKind.SALARY, sample("rk-bank-credit-mentions-points-01").moneyIn)
+    }
+
+    @Test
+    fun aSalaryAccountIsNotASalary() {
+        val friend = "Rs 2,000.00 credited to your Salary A/c XX4521 on 03-12-26 by UPI from RAHUL MENON. -Axis Bank"
+        assertNull(read("VM-AXISBK", friend).moneyIn)
+        val salary = "Salary for Nov of Rs 48,000.00 credited to your Salary Account XX4521 on 30-11-26. -Axis Bank"
+        assertEquals(MoneyInKind.SALARY, read("VM-AXISBK", salary).moneyIn)
+    }
+
+    @Test
+    fun aWordCountsOnlyWhole() {
+        val cafe = "Rs 1,500.00 credited to A/c XX4521 on 02-12-26 by UPI from INTERESTING TIMES CAFE. -Axis Bank"
+        assertNull(read("VM-AXISBK", cafe).moneyIn)
+        val shop = "Rs 900.00 credited to A/c XX4521 on 02-12-26 by UPI from SALARYMAN STORES. -Axis Bank"
+        assertNull(read("VM-AXISBK", shop).moneyIn)
+        val glued = "Rs 52,000.00 credited to A/c XX4521 on 30-11-26 by NEFT from NIMBUS LABS SALARY_NOV26. -Axis Bank"
+        assertEquals(MoneyInKind.SALARY, read("VM-AXISBK", glued).moneyIn)
+    }
+
+    // ---- what is never income by itself ----
+
+    @Test
+    fun interestPaidIsInterest() {
+        assertEquals(MoneyInKind.INTEREST, sample("cu-hdfc-interest-01").moneyIn)
+        val sbi = "Dear Customer, Interest of Rs 412.00 credited to your SB A/c XX7788 on 30/11/26. -SBI"
+        assertEquals(MoneyInKind.INTEREST, read("VM-SBIINB", sbi).moneyIn)
+    }
+
+    @Test
+    fun refundsAreRefunds() {
+        for (id in listOf("cu-indusind-refund-01", "cu-icici-card-refund-01", "rv-falsepos-near-refund-failed-01", "fx-charged-then-refunded")) {
+            assertEquals(id, MoneyInKind.REFUND, sample(id).moneyIn)
+        }
+    }
+
+    @Test
+    fun reversalsAreReversals() {
+        for (id in listOf("cu-federal-upi-reversal-credit-01", "cc-sbicard-reversal-01", "rv-accuracy-reversed-to-account")) {
+            assertEquals(id, MoneyInKind.REVERSAL, sample(id).moneyIn)
+        }
+    }
+
+    @Test
+    fun cashbackIsCashback() {
+        for (id in listOf("cu-sbicard-cashback-01", "cu-paytm-wallet-cashback-01", "rk-bank-cashback-credited-07")) {
+            assertEquals(id, MoneyInKind.CASHBACK, sample(id).moneyIn)
+        }
+        val spaced = "Cash back of Rs 50.00 credited to your A/c XX4521 on 02-12-26 for your card spends. -HDFC Bank"
+        assertEquals(MoneyInKind.CASHBACK, read("VM-HDFCBK", spaced).moneyIn)
+    }
+
+    @Test
+    fun aLoanPaidOutIsLoan() {
+        assertEquals(MoneyInKind.LOAN, sample("np-pay-bob-loan-disbursed-07").moneyIn)
+        val app = "Your loan of Rs 15,000.00 has been credited to your A/c XX4521 on 04-12-26 by IMPS. -QuickRupee"
+        assertEquals(MoneyInKind.LOAN, read("VM-QKRUPE", app).moneyIn)
+    }
+
+    @Test
+    fun disbursedAndASalaryAdvanceWinOverSalary() {
+        val disbursed = "Dear Customer, your SALARY advance of Rs 20,000.00 has been disbursed to A/c XX7788 on 05-12-26. -SBI"
+        assertEquals(MoneyInKind.LOAN, read("VM-SBIINB", disbursed).moneyIn)
+        val advance = "Rs 20,000.00 credited to A/c XX7788 on 05-12-26 by NEFT from EARLYPAY FINANCE, INFO: SALARY ADVANCE-SBI"
+        assertEquals(MoneyInKind.LOAN, read("VM-SBIINB", advance).moneyIn)
+    }
+
+    @Test
+    fun aSalaryWordBesideAWordOfAnotherKindIsNeverSalary() {
+        val refund = "Rs 200.00 credited to A/c XX4521 on 05-12-26 by NEFT from HARBOR LABS, INFO: REFUND OF TAX CUT FROM SALARY -SBI"
+        assertEquals(MoneyInKind.REFUND, read("VM-SBIINB", refund).moneyIn)
+        val interest = "Rs 318.00 credited to A/c XX4521 on 01-12-26. Info: Interest on SALARY SAVINGS A/c. -Axis Bank"
+        assertEquals(MoneyInKind.INTEREST, read("VM-AXISBK", interest).moneyIn)
+    }
+
+    // ---- debits ----
+
+    @Test
+    fun aDebitNeverHasAKindWhateverItSays() {
+        val staff = "Rs 18,000.00 debited from A/c XX4521 on 01-12-26 to SUNITA DEVI. Info: SALARY NOV. -HDFC Bank"
+        val payment = read("VM-HDFCBK", staff)
+        assertEquals(Direction.DEBIT, payment.direction)
+        assertNull(payment.moneyIn)
+    }
+
+    @Test
+    fun noDebitOfTheSamplesHasAKind() {
+        val debits = sampleMessages().values.mapNotNull { (sms.parse(it) as? ParseResult.Payment)?.payment } +
+            sampleNotifications().mapNotNull { (notifications.parse(it) as? ParseResult.Payment)?.payment }
+        val withKind = debits.filter { it.direction == Direction.DEBIT && it.moneyIn != null }
+        assertTrue("debits with a kind: ${withKind.size}", withKind.isEmpty())
+        // The samples hold debits that say refund ("Refunds are credited within 5 days") and loan ("Home Loan A/c").
+        assertTrue(debits.count { it.direction == Direction.DEBIT } > 100)
+    }
+
+    // ---- a kept SMS read again (S21: the sheet's line and why an income counted) ----
+
+    @Test
+    fun readingAKeptMessageAgainGivesTheSameKind() {
+        val kept = sampleMessages().getValue("cu-sbi-neft-salary-01")
+        assertEquals(MoneyInKind.SALARY, sms.readIgnoringSkips(kept)?.moneyIn)
+        assertEquals(MoneyInKind.REFUND, sms.readIgnoringSkips(sampleMessages().getValue("cu-indusind-refund-01"))?.moneyIn)
+    }
+
+    // ---- notifications ----
+
+    @Test
+    fun aBankAppsSalaryNotificationIsSalary() {
+        val payment = notification(
+            AppKind.BANK_APP,
+            "Money received",
+            "₹85,000.00 credited to your a/c XX4521 by NEFT from ACME TECHNOLOGIES. Info: SALARY NOV 2026",
+            Banks.HDFC,
+        )
+        assertEquals(MoneyInKind.SALARY, payment.moneyIn)
+        assertEquals(Channel.NEFT, payment.channel)
+    }
+
+    @Test
+    fun onlyTheAlertOfANotificationSaysWhatTheMoneyInIs() {
+        val text = "Dear Customer,\n\nRs.62,000.00 has been credited to your account **4521 by NEFT. Info: SALARY NOV 2026.\n\n" +
+            "Need funds? Get a personal loan at 10.5% p.a. and earn higher interest on deposits. T&C apply."
+        val payment = notification(AppKind.EMAIL, "HDFC Bank InstaAlerts", text, null)
+        assertEquals(Direction.CREDIT, payment.direction)
+        assertEquals(MoneyInKind.SALARY, payment.moneyIn)
+    }
+
+    @Test
+    fun aPaymentAppsRefundIsARefundAndItsSalaryPaidOutHasNoKind() {
+        val refund = notification(AppKind.PAYMENT_APP, "Refund received", "₹349 refunded to your bank account by Zomato.", null)
+        assertEquals(MoneyInKind.REFUND, refund.moneyIn)
+        val paid = notification(AppKind.PAYMENT_APP, "Paid ₹12,000 to Sunita Devi", "Salary for November", null)
+        assertEquals(Direction.DEBIT, paid.direction)
+        assertNull(paid.moneyIn)
+    }
+
+    // ---- the payer of HDFC's "NEFT Cr-" ----
+
+    @Test
+    fun hdfcsNeftCrNarrationGivesThePayer() {
+        assertEquals("Acme Technologies Pvt Ltd", sample("cu-hdfc-neft-salary-01").counterparty)
+        // The same shape with no name of the person paid: payer, then the reference.
+        assertEquals("Zenith Labs Private Limited", sample("rv-accuracy-limited-company-then-balance").counterparty)
+    }
+
+    @Test
+    fun anRtgsCrNarrationGivesThePayerAndItsChannel() {
+        val body = "Update! INR 3,50,000.00 deposited in HDFC Bank A/c XX4521 on 15-DEC-26 for RTGS Cr-ICIC0000104-HARBOR LABS " +
+            "PRIVATE LIMITED-ANITA RAO-ICICR52026121500123456.Avl bal INR 4,10,000.00. Cheque deposits in A/C are subject to clearing"
+        val payment = read("VM-HDFCBK-S", body)
+        assertEquals("Harbor Labs Private Limited", payment.counterparty)
+        assertEquals(Channel.RTGS, payment.channel)
+    }
+
+    @Test
+    fun aBankAppsNotificationWithTheNarrationGivesThePayer() {
+        val text = "INR 85,000.00 deposited in A/c XX4521 on 30-NOV-26 for NEFT Cr-CITI0000004-ACME TECHNOLOGIES PVT LTD-ANITA RAO-" +
+            "CITIN26334456789."
+        val payment = notification(AppKind.BANK_APP, "Money received", text, Banks.HDFC)
+        assertEquals("Acme Technologies Pvt Ltd", payment.counterparty)
+    }
+
+    @Test
+    fun theNarrationsPayerIsReadForMoneyInOnly() {
+        val body = "Rs 25,000.00 debited from A/c XX4521 on 15-12-26 to ANITA RAO. Info: NEFT Cr-SBIN0001234-ACME TECHNOLOGIES " +
+            "PVT LTD-N349261234567. -HDFC Bank"
+        val payment = read("VM-HDFCBK", body)
+        assertEquals(Direction.DEBIT, payment.direction)
+        assertEquals("Anita Rao", payment.counterparty)
+    }
+
+    // ---- the channel of bank transfers in (Home's question needs it) ----
+
+    @Test
+    fun neftImpsAndRtgsCreditsReadTheirChannel() {
+        val expected = mapOf(
+            "cu-sbi-neft-salary-01" to Channel.NEFT,
+            "cu-hdfc-neft-salary-01" to Channel.NEFT,
+            "cu-icici-neft-salary-01" to Channel.NEFT,
+            "rv-accuracy-limited-company-then-balance" to Channel.NEFT,
+            "cu-sbi-imps-credit-name-01" to Channel.IMPS,
+            "fe-idbi-one-rupee-credit" to Channel.IMPS,
+            "fe-yes-rtgs-crore-amount-long-name" to Channel.RTGS,
+        )
+        for ((id, channel) in expected) {
+            val payment = sample(id)
+            assertEquals(id, Direction.CREDIT, payment.direction)
+            assertEquals(id, channel, payment.channel)
+        }
+        val imps = notification(AppKind.BANK_APP, "Money received", "₹15,000.00 credited to your a/c XX1102 by IMPS from NIMBUS LABS.", Banks.KOTAK)
+        assertEquals(Channel.IMPS, imps.channel)
+    }
+
+    // ---- helpers ----
+
+    private fun read(sender: String, body: String): ParsedPayment {
+        val result = sms.parse(SmsMessage(sender, body, DEC_16))
+        assertTrue("not a payment: $result", result is ParseResult.Payment)
+        return (result as ParseResult.Payment).payment
+    }
+
+    private fun notification(kind: AppKind, title: String, text: String, bankHint: String?): ParsedPayment {
+        val result = notifications.parse(AppNotification(kind, bankHint, title, text, DEC_16))
+        assertTrue("not a payment: $result", result is ParseResult.Payment)
+        return (result as ParseResult.Payment).payment
+    }
+
+    private fun sample(id: String): ParsedPayment {
+        val result = sms.parse(sampleMessages().getValue(id))
+        assertTrue("$id is not a payment", result is ParseResult.Payment)
+        return (result as ParseResult.Payment).payment
+    }
+
+    private fun resource(name: String): File =
+        File((javaClass.classLoader.getResource(name) ?: error("$name is not on the test classpath")).toURI())
+
+    private fun JsonObject.string(key: String): String? = (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.content
+
+    private fun millis(text: String?): Long = OffsetDateTime.parse(text).toInstant().toEpochMilli()
+
+    /** Every SMS sample by id (format: parser/README.md, "Test samples"). */
+    private fun sampleMessages(): Map<String, SmsMessage> =
+        resource("samples").listFiles { f -> f.name.endsWith(".json") }.orEmpty().sortedBy { it.name }.flatMap { file ->
+            (Json.parseToJsonElement(file.readText()) as JsonArray).map { element ->
+                val case = element as JsonObject
+                case.string("id")!! to SmsMessage(case.string("sender")!!, case.string("body")!!, millis(case.string("receivedAt")))
+            }
+        }.toMap()
+
+    /** Every notification sample of notifications.json. */
+    private fun sampleNotifications(): List<AppNotification> =
+        (Json.parseToJsonElement(resource("notifications.json").readText()) as JsonArray).map { element ->
+            val case = element as JsonObject
+            AppNotification(
+                AppKind.valueOf(case.string("kind")!!),
+                case.string("bankHint"),
+                case.string("title")!!,
+                case.string("text")!!,
+                millis(case.string("postedAt")),
+            )
+        }
+
+    private companion object {
+        val DEC_16 = OffsetDateTime.parse("2026-12-16T10:15:00+05:30").toInstant().toEpochMilli()
+    }
+}

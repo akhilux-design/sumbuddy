@@ -99,6 +99,7 @@ class SmsParser(private val zone: ZoneId = ZoneId.of("Asia/Kolkata")) {
                 occurredAtMillis = date?.let { Dates.toMillis(it.dateTime, zone) },
                 confidence = confidence,
                 paysCardLast4 = Instruments.paidCard(text, instrument, direction),
+                moneyIn = Classifier.moneyIn(text, direction),
             ),
         )
     }

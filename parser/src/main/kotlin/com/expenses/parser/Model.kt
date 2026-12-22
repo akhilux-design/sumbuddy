@@ -43,6 +43,31 @@ enum class Direction { DEBIT, CREDIT }
 
 enum class Channel { UPI, CARD, NET_BANKING, IMPS, NEFT, RTGS, ATM, WALLET, AUTOPAY, CHEQUE, UNKNOWN }
 
+/**
+ * What a money in says it is, from its words (1.0.0, part I: build/keep/v1.0.0/spec-I.md b2, b3). A hint only: the app
+ * reads it when it stores the payment and never stores it. Only money in gets one; a debit never does, whatever it says
+ * ("salary" paid to staff).
+ */
+enum class MoneyInKind {
+    /** "salary", "SLRY", "payroll", only in a message with no word of another kind; not "salary advance" nor a salary account. */
+    SALARY,
+
+    /** "Int.Pd", "interest". */
+    INTEREST,
+
+    /** "refund", "refunded". */
+    REFUND,
+
+    /** "cashback", "cash back". */
+    CASHBACK,
+
+    /** "reversal", "reversed". */
+    REVERSAL,
+
+    /** A loan paid out: "disbursed", "disbursal", "disbursement", "salary advance", "loan". */
+    LOAN,
+}
+
 enum class InstrumentType { BANK_ACCOUNT, CREDIT_CARD, DEBIT_CARD, WALLET, UNKNOWN }
 
 /** HIGH: amount, direction and instrument were read cleanly. LOW: something was guessed, so the app asks the user to check. */
@@ -115,6 +140,8 @@ data class ParsedPayment(
      * spends included.
      */
     val paysCardLast4: String? = null,
+    /** What this money in says it is ([MoneyInKind]); null for every debit and for money in that says none of it. */
+    val moneyIn: MoneyInKind? = null,
 )
 
 /** A credit card bill or statement notice. Shown in the card bill view and used for reminders. */

@@ -42,6 +42,12 @@ internal object Parties {
     /** "UPI/P2M/<ref>/<name>/...", "UPI/DR/<ref>/<name>/...", "UPI/<ref>/<name>", "NEFT/<ref>/<name>". */
     private val SLASH_NARRATION = rx("\\b(?:UPI/(?:P2[AMB]|DR|CR)|UPI|NEFT|IMPS|RTGS)/([A-Z0-9]{6,25})/([^/\\n]{2,60})")
     private val DASH_NARRATION = rx("\\b(?:UPI|NEFT|IMPS|RTGS)-([A-Z0-9]{9,25})-([^\\n.]{2,60})")
+    /**
+     * HDFC's narration of money in (1.0.0, part I): "NEFT Cr-<IFSC>-<payer>-<your name>-<reference>", or with no name
+     * ("NEFT Cr-<IFSC>-<payer>-<reference>"), and "RTGS Cr-" in the same shape. The payer is the part after the bank
+     * code (an IFSC: four letters, a zero, six letters or digits). [DASH_NARRATION] needs "NEFT-" and misses it.
+     */
+    private val CREDIT_NARRATION = rx("\\b(?:NEFT|RTGS)\\s?Cr\\s?-\\s?[A-Z]{4}0[A-Z0-9]{6}\\s?-([^\\n-]{2,60})-")
     private val DIGIT = Regex("\\d")
     private val DIGITS4 = Regex("(?:\\D*\\d){4}")
 
@@ -92,6 +98,7 @@ internal object Parties {
     private val HONORIFIC_ONLY = rx("^$HONORIFIC\\.?$")
 
     fun counterparty(text: String, direction: Direction): String? {
+        if (direction == Direction.CREDIT) creditNarrationPayer(text)?.let { return it }
         val narration = SLASH_NARRATION.find(text)?.groupValues?.get(2) ?: DASH_NARRATION.find(text)?.groupValues?.get(2)
         if (narration != null) return clean(narration.substringBefore(" - ").substringBefore("/"))
         val patterns = when (direction) {
@@ -109,6 +116,13 @@ internal object Parties {
         return MULTILINE_MERCHANT.find(text)?.groupValues?.get(1)
             ?.takeUnless { NOT_A_NAME.containsMatchIn(it) || it.contains('/') || DIGIT.containsMatchIn(it) }
             ?.let(::clean)
+    }
+
+    /** The payer of HDFC's "NEFT Cr-" or "RTGS Cr-" narration ([CREDIT_NARRATION]), or null when there is none or it is not a name. */
+    private fun creditNarrationPayer(text: String): String? {
+        val payer = CREDIT_NARRATION.find(text)?.groupValues?.get(1)?.trim() ?: return null
+        if (NOT_A_NAME.containsMatchIn(payer) || isOwnInstrument(payer)) return null
+        return clean(payer)
     }
 
     private fun isOwnInstrument(name: String): Boolean =
