@@ -23,6 +23,7 @@ import com.expenses.app.ui.nav.CATEGORY_CHANGED_KEY
 import com.expenses.app.ui.nav.CHOSEN_CATEGORY_KEY
 import com.expenses.app.ui.nav.AddExpense
 import com.expenses.app.ui.nav.AddToExpenses
+import com.expenses.app.ui.nav.BorrowPayment
 import com.expenses.app.ui.nav.CardBillView
 import com.expenses.app.ui.nav.ChooseCategory
 import com.expenses.app.ui.nav.ExpenseAdded
@@ -316,6 +317,15 @@ private fun ExpenseDetailRoute(navController: NavController, entry: NavBackStack
                 // Deleted money in is not asked about any more (spec b10).
                 ExpenseDetailEvent.ConfirmDelete -> {
                     LendNotifications.cancel(context, expenseId)
+                    viewModel.onEvent(event)
+                }
+                // 1.0.0 part E1 (S11): "Borrowed from a friend" on money in (E 100, E 101) opens Borrowed from a friend.
+                ExpenseDetailEvent.Borrow -> once {
+                    navController.navigate(BorrowPayment(expenseId)) { launchSingleTop = true }
+                }
+                // Not borrowed (E 110): the person's dialog action is done (`haptic/confirm`); the loan goes.
+                ExpenseDetailEvent.ConfirmNotBorrowed -> {
+                    haptics.confirm()
                     viewModel.onEvent(event)
                 }
                 // The others moved, or went back: the person's dialog action or undo is done (`haptic/confirm`).
