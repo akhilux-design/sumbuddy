@@ -13,6 +13,8 @@ import com.expenses.app.data.model.OpenCurrency
 import com.expenses.app.data.model.PaidWith
 import com.expenses.app.data.model.payee
 import com.expenses.app.data.repository.ExpenseRepository
+import com.expenses.app.notify.PaymentApp
+import com.expenses.app.notify.PaymentApps
 import com.expenses.app.ui.format.PayeeWording
 import com.expenses.app.ui.format.payeeWording
 import java.time.Clock
@@ -60,6 +62,8 @@ sealed interface ExpenseAddedUiState {
      * @param monthTotalMinor what is spent in that month so far, this expense included, in paise.
      * @param custom the person's own category it is in, shown in place of [category]; null for a built-in one.
      * @param currency 1.0.0: the saved row's currency (spec-G.md R6): the amount and the month's total are in it.
+     * @param app 1.0.0 part A: the listed app whose notification it was read from, named in the row when no account is
+     * known ("Food · Google Pay"), as on Home.
      */
     @Immutable
     data class Shown(
@@ -75,6 +79,7 @@ sealed interface ExpenseAddedUiState {
         val monthTotalMinor: Long,
         val custom: CustomCategory? = null,
         val currency: String = Expense.INR,
+        val app: PaymentApp? = null,
     ) : ExpenseAddedUiState
 }
 
@@ -132,6 +137,7 @@ class ExpenseAddedViewModel(
                     monthTotalMinor = total,
                     custom = row.customCategory,
                     currency = expense.currency,
+                    app = PaymentApps.of(expense.notificationApp),
                 )
             }
         }

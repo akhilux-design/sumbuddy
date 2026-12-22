@@ -123,4 +123,41 @@
     <string name="paynotif_status_no_apps">On · no apps found</string>
     <string name="paynotif_status_all_off">On · all apps off</string>
     <string name="paynotif_status_needs_access">Needs access in Android</string>
+
+    <!-- 1.0.0 part A wiring (S8): where a payment read from a notification says so (design/spec/v1.0.0 A 11, A 12,
+         A 14 to A 18). -->
+    <!-- The Tag of such a payment on Review payments, Expense detail, Add to expenses and Lent to a friend (A 12, A 14,
+         A 16); it replaces "From SMS" and "Money in". -->
+    <string name="paynotif_tag">From a notification</string>
+    <!-- Home's payment card, top right (A 11): "Gmail · now". %1$s is the app, %2$s when it was seen. -->
+    <string name="paynotif_home_source">%1$s · %2$s</string>
+    <!-- Screen reader for Home's payment card (A 11): "Payment detected from a Gmail notification, ₹180 at Swiggy".
+         %1$s is the app's phrase (paynotif_from_*), %2$s the card's title. -->
+    <string name="paynotif_home_detected_description">Payment detected from %1$s, %2$s</string>
+    <!-- The same with the card's line about the last split: %3$s. -->
+    <string name="paynotif_home_detected_description_last_split">Payment detected from %1$s, %2$s. %3$s</string>
+    <!-- Review payments' card (A 12): the row "Read from" / "Gmail notification". %1$s is the app. -->
+    <string name="paynotif_review_read_from">Read from</string>
+    <string name="paynotif_review_read_from_value">%1$s notification</string>
+    <!-- Add to expenses and Lent to a friend (A 16): "Today 9:12 · ICICI Amazon Pay ••8890 · Gmail". %1$s is when,
+         %2$s the account, %3$s the app. -->
+    <string name="paynotif_when_account_app">%1$s · %2$s · %3$s</string>
+    <!-- Expense detail (A 14, A 15), in place of ORIGINAL MESSAGE. The card's title is the app's phrase
+         (paynotif_from_*) with a capital first letter: "A Gmail notification". %1$s is the time it was read. -->
+    <string name="paynotif_where_label">Where it came from</string>
+    <string name="paynotif_where_body">Read at %1$s. The notification\'s text was not kept.</string>
+    <!-- What we've read (A 18): after SKIPPED, while the feature is on or a notification was ever read. The title is
+         paynotif_so_far_found ("5 payments found"). -->
+    <string name="paynotif_read_label">Payment notifications</string>
+    <string name="paynotif_read_never_stored">Text never stored</string>
+    <!-- A loan's page (not drawn): a repayment read from a notification, "16 Nov · from a Google Pay notification",
+         with its account "16 Nov · from a Gmail notification · ICICI ••8890". %1$s is the day, %2$s the app's phrase
+         (paynotif_from_*), %3$s the account. -->
+    <string name="paynotif_loan_from_app">%1$s · from %2$s</string>
+    <string name="paynotif_loan_from_app_account">%1$s · from %2$s · %3$s</string>
+    <!-- Its screen reader words: "₹2,000, 16 Nov, from a Google Pay notification". -->
+    <string name="paynotif_loan_read_from_app">%1$s, %2$s, from %3$s</string>
+    <!-- Expense detail of money in read from a notification (A 15): the amount with a plus, as the Tag no longer says
+         Money in. %1$s is the amount, for example ₹200. -->
+    <string name="paynotif_money_in_amount">+%1$s</string>
 </resources>

@@ -5,6 +5,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.createSavedStateHandle
 import androidx.navigation.NavBackStackEntry
@@ -12,6 +13,8 @@ import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import com.expenses.app.di.appViewModel
+import com.expenses.app.notify.NotificationAccess
+import com.expenses.app.notify.PaymentApps
 import com.expenses.app.quickadd.QuickAdd
 import com.expenses.app.ui.components.MainTab
 import com.expenses.app.ui.nav.AccountsAndCards
@@ -37,9 +40,12 @@ import com.expenses.app.ui.nav.rememberNavigateOnce
 import com.expenses.app.ui.screens.onboarding.CollectEffects
 import com.expenses.app.ui.screens.onboarding.hasSmsAccess
 import com.expenses.app.ui.screens.payment.SystemDatePicker
+import com.expenses.app.ui.screens.paynotif.observePayNotifStatus
+import com.expenses.app.ui.screens.paynotif.payNotifRoute
 import com.expenses.app.ui.screens.signin.ActionProblemHaptic
 import com.expenses.app.ui.theme.LocalAppHaptics
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 
 /**
  * Registers the You tab, Accounts and cards, What we've read, Tracking start date, Account, and turning SMS tracking
@@ -63,6 +69,10 @@ fun NavGraphBuilder.youDestinations(navController: NavController) {
             onOpenAppUpdate = { once { navController.navigate(AppUpdate()) { launchSingleTop = true } } },
             onOpenFamily = { hasFamily ->
                 once { navController.navigate(if (hasFamily) FamilySettings() else SetUpFamily) { launchSingleTop = true } }
+            },
+            // 1.0.0 part A (S8): the settings while Android's access is given (A 05), else the intro (A 02, A 09).
+            onOpenPaymentNotifications = { hasAccess ->
+                once { navController.navigate(payNotifRoute(hasAccess)) { launchSingleTop = true } }
             },
         )
     }
@@ -100,7 +110,14 @@ fun NavGraphBuilder.youDestinations(navController: NavController) {
     composable<WhatWeHaveRead> { entry ->
         val once = rememberNavigateOnce()
         val context = LocalContext.current
-        val viewModel = appViewModel { app -> WhatWeReadViewModel(app.expenses, app.readSms, app.clock) }
+        val viewModel = appViewModel { app ->
+            WhatWeReadViewModel(
+                app.expenses, app.readSms, app.clock,
+                // 1.0.0 part A (S8): PAYMENT NOTIFICATIONS (A 18).
+                notificationCounts = app.readNotifications.observeCounts(),
+                paymentNotificationsOn = app.settings.settings.map { it.paymentNotificationsOn },
+            )
+        }
         val state by viewModel.state.collectAsStateWithLifecycle()
         state?.let { shown ->
             WhatWeReadScreen(
@@ -142,6 +159,8 @@ fun NavGraphBuilder.youDestinations(navController: NavController) {
  * @param onOpenAppUpdate opens App update.
  * @param onOpenFamily opens Family settings when there is a family (true), else Set up Family; both ask to sign in
  * first when needed ("Share a family month").
+ * @param onOpenPaymentNotifications opens Payment notifications: its settings when Android gives access (true), else its
+ * intro (1.0.0 part A).
  */
 @Composable
 private fun YouRoute(
@@ -157,17 +176,34 @@ private fun YouRoute(
     onOpenLent: () -> Unit,
     onOpenAppUpdate: () -> Unit,
     onOpenFamily: (hasFamily: Boolean) -> Unit,
+    onOpenPaymentNotifications: (hasAccess: Boolean) -> Unit,
 ) {
+    val context = LocalContext.current
+    val appContext = context.applicationContext
     val viewModel = appViewModel { app ->
         YouViewModel(
             app.settings, app.accounts, app.readSms, app.clock, app.auth.state, app.family.observeFamily(),
             customCategories = app.customCategories.observeAll(),
             update = app.appUpdates.overview,
             lentSummary = app.settings.openCurrency.flatMapLatest { app.loans.observeSummary(it.code) },
+            // 1.0.0 part A (S8): TRACKING's Payment notifications row follows the feature, Android's access and the
+            // apps found.
+            paymentNotifications = { checks ->
+                observePayNotifStatus(
+                    settings = app.settings.settings,
+                    checks = checks,
+                    hasAccess = { NotificationAccess.hasAccess(appContext) },
+                    foundApps = { PaymentApps.found(appContext.packageManager) },
+                )
+            },
         )
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val context = LocalContext.current
+    // Back in front: payment notifications' access and apps are read again (part A).
+    LifecycleResumeEffect(viewModel) {
+        viewModel.onResumed()
+        onPauseOrDispose {}
+    }
     state?.let { shown ->
         YouScreen(
             state = shown,
@@ -185,6 +221,7 @@ private fun YouRoute(
                     YouEvent.OpenAppUpdate -> onOpenAppUpdate()
                     YouEvent.OpenFamily -> onOpenFamily(shown.family != YouFamily.None)
                     YouEvent.OpenSourceCode -> openSourceCode(context)
+                    YouEvent.OpenPaymentNotifications -> onOpenPaymentNotifications(NotificationAccess.hasAccess(appContext))
                     is YouEvent.SetSmsTracking -> when {
                         !event.on -> viewModel.onEvent(event)
                         context.hasSmsAccess() -> viewModel.onSmsAccessGranted()

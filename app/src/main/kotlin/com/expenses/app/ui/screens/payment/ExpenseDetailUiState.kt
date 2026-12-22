@@ -10,9 +10,11 @@ import com.expenses.app.data.model.ExpenseSource
 import com.expenses.app.data.model.ExpenseStatus
 import com.expenses.app.data.model.PaidWith
 import com.expenses.app.lend.LoanStatus
+import com.expenses.app.notify.PaymentApp
 import com.expenses.parser.Direction
 import com.expenses.splits.SplitMethod
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.YearMonth
 
 /** What Expense detail (design 02-everyday/08-expense-detail, 47-expense-detail-delete-split) shows. */
@@ -257,6 +259,11 @@ data class ExpenseSplit(
  * @param inFamilyMonth true while it is shared in the family month (it has a family expense): the delete question says
  * it leaves the family month too (06-family/26).
  * @param custom the person's own category it is in, shown in place of [category]; null for a built-in one.
+ * @param app 1.0.0 part A: the listed app whose notification it was read from (design/spec/v1.0.0 A 14, A 15), or null:
+ * the Tag reads "From a notification", the line under the amount names the app when no account is known, and WHERE IT
+ * CAME FROM takes the original message's place.
+ * @param readAt when that notification was read (its post time), in the phone's time zone: "Read at 9:12"; null when
+ * [app] is null.
  */
 @Immutable
 data class ExpenseDetails(
@@ -277,6 +284,8 @@ data class ExpenseDetails(
     val linked: Boolean = false,
     val inFamilyMonth: Boolean = false,
     val custom: CustomCategory? = null,
+    val app: PaymentApp? = null,
+    val readAt: LocalDateTime? = null,
 ) {
     /**
      * True for a payment of a card bill that is added or waits (category Card bill, money out): it is listed but not

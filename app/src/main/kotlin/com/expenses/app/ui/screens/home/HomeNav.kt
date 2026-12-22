@@ -5,12 +5,15 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import com.expenses.app.BuildConfig
 import com.expenses.app.di.appViewModel
+import com.expenses.app.notify.NotificationAccess
+import com.expenses.app.notify.PaymentApps
 import com.expenses.app.quickadd.QuickAdd
 import com.expenses.app.ui.components.MainTab
 import com.expenses.app.ui.nav.AddExpense
@@ -34,9 +37,12 @@ import com.expenses.app.ui.nav.openTab
 import com.expenses.app.ui.nav.rememberNavigateOnce
 import com.expenses.app.ui.screens.activity.ActivityItemId
 import com.expenses.app.ui.screens.onboarding.hasSmsAccess
+import com.expenses.app.ui.screens.paynotif.observePayNotifStatus
+import com.expenses.app.ui.screens.paynotif.payNotifRoute
 import com.expenses.app.ui.theme.LocalAppHaptics
 import com.expenses.app.ui.time.undoBarMillis
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 
 /** Registers the Home tab. Owned by the home feature. */
 fun NavGraphBuilder.homeDestinations(navController: NavController) {
@@ -59,7 +65,8 @@ fun NavGraphBuilder.homeDestinations(navController: NavController) {
  * screen (design/spec/screens/02-everyday 248). The note about the banks' SMS for small payments opens as a sheet; its
  * first row asks Android to add the Quick add tile (design/spec/v1.0.0 B 32) on Android 13 and later. The floating "+ Add
  * expense" and "Add one by hand" open Add expense (its screen rises as every form does), with Family chosen on the Family
- * side (build/keep/v1.0.0/spec-F.md b1).
+ * side (build/keep/v1.0.0/spec-F.md b1). The note's "Try payment notifications" opens Payment notifications (part A:
+ * the settings with Android's access, else the intro).
  *
  * @param contentPadding the space to keep clear of the status bar and the bottom navigation.
  * @param navController moves to the screens Home opens.
@@ -84,6 +91,15 @@ private fun HomeRoute(contentPadding: PaddingValues, navController: NavControlle
             },
             lendLabels = app.loans.observePaymentLabels(),
             lentSummary = app.settings.openCurrency.flatMapLatest { app.loans.observeSummary(it.code) },
+            // 1.0.0 part A (S8): the note's second row follows the feature, Android's access and the apps found.
+            paymentNotifications = { checks ->
+                observePayNotifStatus(
+                    settings = app.settings.settings,
+                    checks = checks,
+                    hasAccess = { NotificationAccess.hasAccess(appContext) },
+                    foundApps = { PaymentApps.found(appContext.packageManager) },
+                ).map(PaymentNotificationsNote::of)
+            },
         )
     }
     val haptics = LocalAppHaptics.current
@@ -93,6 +109,11 @@ private fun HomeRoute(contentPadding: PaddingValues, navController: NavControlle
     // stops the screen too, but Home comes straight back, so the bar stays.
     LifecycleStartEffect(viewModel) {
         onStopOrDispose { if (activity?.isChangingConfigurations != true) viewModel.onHomeLeft() }
+    }
+    // Back in front: payment notifications' access and apps are read again (part A).
+    LifecycleResumeEffect(viewModel) {
+        viewModel.onResumed()
+        onPauseOrDispose {}
     }
     val once = rememberNavigateOnce()
     state?.let { shown ->
@@ -166,9 +187,16 @@ private fun HomeRoute(contentPadding: PaddingValues, navController: NavControlle
                     } else {
                         viewModel.onEvent(event)
                     }
-                    // The note's second row closes the sheet. Part A opens its screen here (A 02, or A 05 while on); the
-                    // row is not shown before part A is in this build (PaymentNotificationsFeature).
-                    HomeEvent.TryPaymentNotifications -> viewModel.onEvent(event)
+                    // The note's second row closes the sheet and opens part A's screen: the settings while Android's
+                    // access is given (A 05), else the intro (A 02, A 09).
+                    HomeEvent.TryPaymentNotifications -> {
+                        viewModel.onEvent(event)
+                        once {
+                            navController.navigate(payNotifRoute(NotificationAccess.hasAccess(appContext))) {
+                                launchSingleTop = true
+                            }
+                        }
+                    }
                     is HomeEvent.ViewChanged,
                     is HomeEvent.IgnoreDetectedPayment,
                     HomeEvent.DismissTrackingTip,

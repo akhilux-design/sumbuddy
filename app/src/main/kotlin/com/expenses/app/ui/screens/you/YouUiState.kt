@@ -4,6 +4,7 @@ import androidx.compose.runtime.Immutable
 import com.expenses.app.data.model.Expense
 import com.expenses.app.data.settings.ThemeChoice
 import com.expenses.app.ui.components.AvatarColor
+import com.expenses.app.ui.screens.paynotif.PayNotifStatus
 import java.time.LocalDate
 
 /**
@@ -34,6 +35,9 @@ import java.time.LocalDate
  * @param quickTileAdded true while the Quick add tile is in Quick Settings: MORE's second row, Quick add, reads "Tile
  * added to Quick Settings" (design/spec/v1.0.0 B 39) instead of "Add an expense from Quick Settings" (B 34).
  * @param quickAdd the page of the Quick add sheet while it is open over You (B 35 to B 38), or null while it is closed.
+ * @param paymentNotifications 1.0.0 part A: what TRACKING's Payment notifications row says (spec.md b6;
+ * design/spec/v1.0.0 A 00, A 01, A 19): "Off", "On · 5 apps", "On · no apps found", "On · all apps off" or "Needs access
+ * in Android".
  */
 @Immutable
 data class YouUiState(
@@ -54,6 +58,7 @@ data class YouUiState(
     val lent: YouLent = YouLent.NoneYet,
     val quickTileAdded: Boolean = false,
     val quickAdd: QuickAddPage? = null,
+    val paymentNotifications: PayNotifStatus = PayNotifStatus.Off,
 )
 
 /** What the Quick add sheet over You shows (design/spec/v1.0.0 B 35 to B 38; spec b7). */
@@ -166,6 +171,12 @@ sealed interface YouEvent {
 
     /** The "Tracking start date" row was tapped: open Tracking start date. */
     data object OpenTrackingStartDate : YouEvent
+
+    /**
+     * 1.0.0 part A: the "Payment notifications" row under TRACKING was tapped: open its settings while Android's access
+     * is given (A 05), else its intro (A 02, A 09).
+     */
+    data object OpenPaymentNotifications : YouEvent
 
     /** The "What we've read" row was tapped: open What we've read. */
     data object OpenWhatWeRead : YouEvent

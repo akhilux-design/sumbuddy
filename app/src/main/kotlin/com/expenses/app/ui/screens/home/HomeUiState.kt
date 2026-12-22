@@ -8,10 +8,12 @@ import com.expenses.app.data.model.Expense
 import com.expenses.app.groups.data.FamilyPersonTotal
 import com.expenses.app.groups.data.FamilyRow
 import com.expenses.app.groups.data.LoadState
+import com.expenses.app.notify.PaymentApp
 import com.expenses.app.ui.components.AvatarColor
 import com.expenses.app.ui.format.PayeeWording
 import com.expenses.app.ui.screens.activity.ActivityItem
 import com.expenses.app.ui.screens.activity.ActivityItemId
+import com.expenses.app.ui.screens.paynotif.PayNotifStatus
 import java.time.LocalDate
 import java.time.YearMonth
 
@@ -136,6 +138,16 @@ sealed interface PaymentNotificationsNote {
      * @param apps how many listed apps are read.
      */
     data class On(val apps: Int) : PaymentNotificationsNote
+
+    companion object {
+        /**
+         * The row for payment notifications' [status] (1.0.0 part A, S8): the tick only while apps are read; off, on
+         * with no app read and access taken away all offer "Try payment notifications", which opens the screen that
+         * says what is missing (A 05 with access, else the intro: A 09).
+         */
+        fun of(status: PayNotifStatus): PaymentNotificationsNote =
+            if (status is PayNotifStatus.On) On(status.apps) else Off
+    }
 }
 
 /**
@@ -268,11 +280,15 @@ sealed interface HomeContent {
      *
      * @param showTrackingTip true while the tip that offers automatic tracking is shown; false once dismissed.
      * @param latest the most recent expenses, newest first.
+     * @param detected 1.0.0 part A (design/spec/v1.0.0 A 17, H 233): while payment notifications are on, the oldest
+     * payment that waits for a decision, as the tracking body shows it, between the spent card and the tip; null when
+     * none waits or the feature is off.
      */
     @Immutable
     data class Manual(
         val showTrackingTip: Boolean,
         val latest: List<ActivityItem>,
+        val detected: DetectedPayment? = null,
     ) : HomeContent
 
     /**
@@ -308,7 +324,8 @@ sealed interface HomeContent {
 data class SplitTotals(val owedToYouMinor: Long, val youOweMinor: Long)
 
 /**
- * A payment read from a bank SMS that waits for the person to add, split or ignore it.
+ * A payment read from a bank SMS (or, 1.0.0 part A, a notification) that waits for the person to add, split or ignore
+ * it.
  *
  * @param id the expense id of the payment, sent back with the person's choice.
  * @param merchant who was paid, for example "Swiggy", or null when the SMS names nobody.
@@ -325,6 +342,9 @@ data class SplitTotals(val owedToYouMinor: Long, val youOweMinor: Long)
  * "Lent to a friend" shows under the buttons (design/spec/screens/02-everyday 00). False for a card bill payment.
  * @param currency 1.0.0: the payment's own currency (an ISO 4217 code), whose mark the card writes: "$12.99", never
  * "₹12.99" (spec-G.md decision 14).
+ * @param app 1.0.0 part A: the listed app whose notification the payment was read from, or null for an SMS's: the card
+ * names the app in place of the account ("Gmail · now", design/spec/v1.0.0 A 11), and a screen reader hears "Payment
+ * detected from a Gmail notification, ₹180 at Swiggy".
  */
 @Immutable
 data class DetectedPayment(
@@ -339,7 +359,16 @@ data class DetectedPayment(
     val splittable: Boolean = true,
     val lendable: Boolean = true,
     val currency: String = Expense.INR,
+    val app: PaymentApp? = null,
 )
+
+/** The payment card's payment, in the tracking body or (1.0.0 part A) in manual mode; null in every other body. */
+val HomeContent.detectedPayment: DetectedPayment?
+    get() = when (this) {
+        is HomeContent.Tracking -> detected
+        is HomeContent.Manual -> detected
+        else -> null
+    }
 
 /** How long ago a payment was seen, as the payment card writes it. */
 @Immutable

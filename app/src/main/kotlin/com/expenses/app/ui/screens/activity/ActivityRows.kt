@@ -13,6 +13,7 @@ import androidx.compose.ui.res.stringResource
 import com.expenses.app.R
 import com.expenses.app.data.category.Category
 import com.expenses.app.data.repository.ExpenseRepository
+import com.expenses.app.notify.PaymentApps
 import com.expenses.app.ui.format.categoryIcon
 import com.expenses.app.ui.motion.AnimatedItem
 import com.expenses.app.data.model.AccountType
@@ -104,7 +105,8 @@ internal fun ExpenseWithAccount.toActivityItem(
 
 /**
  * How the expense was paid, as the row names it: the account or card for card payments and bank transfers when it
- * is known ("HDFC Bank ••4521"), otherwise the way of paying ("UPI").
+ * is known ("HDFC Bank ••4521"), otherwise the app whose notification it was read from ("Google Pay", 1.0.0 part A),
+ * otherwise the way of paying ("UPI").
  */
 internal fun ExpenseWithAccount.paidWithLabel(): PaidWithLabel {
     val account = account
@@ -115,7 +117,7 @@ internal fun ExpenseWithAccount.paidWithLabel(): PaidWithLabel {
     return if (account != null && namesAccount && name != null && account.type != AccountType.UPI_ID) {
         PaidWithLabel.Account(name, account.last4)
     } else {
-        PaidWithLabel.Method(method)
+        PaymentApps.of(expense.notificationApp)?.let { PaidWithLabel.App(it.name) } ?: PaidWithLabel.Method(method)
     }
 }
 
@@ -286,7 +288,7 @@ private fun ActivityItemDetail.untitled(): Int =
         R.string.activity_row_untitled
     }
 
-/** How a payment was made, as words: "UPI" or "HDFC Bank ••4521". */
+/** How a payment was made, as words: "UPI", "HDFC Bank ••4521" or (1.0.0 part A) "Google Pay". */
 @Composable
 internal fun PaidWithLabel.text(): String = when (this) {
     is PaidWithLabel.Method -> stringResource(method.label())
@@ -295,6 +297,7 @@ internal fun PaidWithLabel.text(): String = when (this) {
     } else {
         name
     }
+    is PaidWithLabel.App -> stringResource(name)
 }
 
 /** The name of a way of paying. */

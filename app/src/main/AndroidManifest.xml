@@ -52,6 +52,22 @@
             <action android:name="android.intent.action.VIEW" />
             <data android:mimeType="text/csv" />
         </intent>
+        <!-- 1.0.0 part A (S8, build/keep/v1.0.0/spec.md b1): the listed apps whose notifications may be read for
+             payments (notify/PaymentApps.kt, in its order), so the app can tell which are on this phone. Nothing else
+             of them is read. -->
+        <package android:name="com.google.android.gm" />
+        <package android:name="com.microsoft.office.outlook" />
+        <package android:name="com.google.android.apps.nbu.paisa.user" />
+        <package android:name="com.phonepe.app" />
+        <package android:name="net.one97.paytm" />
+        <package android:name="in.org.npci.upiapp" />
+        <package android:name="in.amazon.mShop.android.shopping" />
+        <package android:name="com.dreamplug.androidapp" />
+        <package android:name="com.csam.icici.bank.imobile" />
+        <package android:name="com.snapwork.hdfc" />
+        <package android:name="com.sbi.lotusintouch" />
+        <package android:name="com.msf.kbank.mobile" />
+        <package android:name="com.axis.mobile" />
     </queries>
 
     <application
@@ -195,6 +211,25 @@
             android:name="com.google.mlkit.common.internal.MlKitInitProvider"
             android:authorities="${applicationId}.mlkitinitprovider"
             tools:node="remove" />
+
+        <!-- 1.0.0 part A (S8, build/keep/v1.0.0/spec.md b2): Payment notifications' listener. Exported so Android can
+             bind it once the person gives notification access; only the system holds
+             BIND_NOTIFICATION_LISTENER_SERVICE. Its first line drops every app not listed (notify/PaymentApps.kt)
+             without reading it; it reads alerting and silent notifications only (no conversations, no ongoing), never
+             acts on one, and unbinds itself while the feature is off. Its label is the line under the app's name on
+             Android's Notification access page (design/spec/v1.0.0 A 03). -->
+        <service
+            android:name=".notify.PaymentNotificationListener"
+            android:exported="true"
+            android:label="@string/paynotif_top_bar"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.notification.default_filter_types"
+                android:value="alerting|silent" />
+        </service>
     </application>
 
 </manifest>

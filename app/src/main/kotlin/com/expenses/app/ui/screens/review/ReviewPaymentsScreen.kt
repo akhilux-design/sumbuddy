@@ -728,7 +728,7 @@ private fun EditSheet(edit: ReviewEdit, onEvent: (ReviewPaymentsEvent) -> Unit, 
             subtitle = stringResource(
                 R.string.review_edit_payment,
                 formatMoney(card.amountMinor, card.currency),
-                whenAndSourceText(card.time, card.account, card.paidWith),
+                whenAndSourceText(card.time, card.account, card.paidWith, card.app),
             ),
         ) {
             Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.s12)) {

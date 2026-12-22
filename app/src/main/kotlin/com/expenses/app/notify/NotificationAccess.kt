@@ -51,11 +51,27 @@ object NotificationAccess {
      * and access is given, because the listener can stay unbound after an update. Nothing happens without access.
      */
     fun rebind(context: Context) {
-        if (!hasAccess(context)) return
+        rebindIfGiven(hasAccess = { hasAccess(context) }) { requestRebind(context) }
+    }
+
+    /**
+     * At every app start (spec.md b2): asks Android to connect the listener again while the feature is [on] and access
+     * is given ([hasAccess]), because Android can leave it unbound after an update. Nothing happens while it is off.
+     */
+    fun rebindAtStart(on: Boolean, hasAccess: () -> Boolean, rebind: () -> Unit) {
+        if (on) rebindIfGiven(hasAccess, rebind)
+    }
+
+    /** Runs [rebind] only while access is given. */
+    private inline fun rebindIfGiven(hasAccess: () -> Boolean, rebind: () -> Unit) {
+        if (hasAccess()) rebind()
+    }
+
+    private fun requestRebind(context: Context) {
         try {
             NotificationListenerService.requestRebind(component(context))
         } catch (_: RuntimeException) {
-            // Android refused (the listener is not in this build's manifest yet, or access went away meanwhile).
+            // Android refused (access went away meanwhile).
         }
     }
 }

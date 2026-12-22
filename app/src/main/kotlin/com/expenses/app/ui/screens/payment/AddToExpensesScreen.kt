@@ -103,10 +103,11 @@ private fun AddToExpensesForm(
         },
     ) {
         AmountHeader(
-            tag = stringResource(R.string.payment_tag_from_sms),
-            tagTone = TagTone.Blue,
+            // 1.0.0 part A (A 16): a payment read from a notification says so, and names its app.
+            tag = stringResource(if (state.app != null) R.string.paynotif_tag else R.string.payment_tag_from_sms),
+            tagTone = if (state.app != null) TagTone.Purple else TagTone.Blue,
             amount = formatMoney(state.amountMinor, state.currency),
-            caption = whenAndSourceText(state.time, state.account, state.paidWith),
+            caption = whenSourceAndAppText(state.time, state.account, state.paidWith, state.app),
         )
         AppInput(
             value = state.payee,
@@ -132,6 +133,8 @@ private fun AddToExpensesForm(
             onValueChange = { onEvent(AddToExpensesEvent.NoteChanged(it)) },
             label = stringResource(R.string.payment_input_note),
             modifier = Modifier.fillMaxWidth(),
+            // A 16 draws the empty note with Add expense's hint.
+            placeholder = stringResource(R.string.payment_manual_what_for),
             keyboardOptions = KeyboardOptions(
                 capitalization = KeyboardCapitalization.Sentences,
                 imeAction = ImeAction.Done,

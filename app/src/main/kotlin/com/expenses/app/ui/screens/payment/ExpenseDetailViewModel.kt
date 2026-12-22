@@ -24,6 +24,7 @@ import com.expenses.app.lend.LendMath
 import com.expenses.app.lend.LendRepository
 import com.expenses.app.lend.LoanDetail
 import com.expenses.app.lend.LoanDirection
+import com.expenses.app.notify.PaymentApps
 import com.expenses.app.ui.state.keepForm
 import com.expenses.app.ui.time.UNDO_BAR_MILLIS
 import com.expenses.parser.Direction
@@ -246,6 +247,9 @@ class ExpenseDetailViewModel(
                     linked = expense.groupExpenseId != null,
                     inFamilyMonth = expense.familyExpenseId != null,
                     custom = row.customCategory,
+                    app = PaymentApps.of(expense.notificationApp),
+                    readAt = expense.smsReceivedAt?.takeIf { expense.notificationApp != null }
+                        ?.atZone(clock.zone)?.toLocalDateTime(),
                 ),
                 edit = local.edit,
                 confirmingDelete = local.confirmingDelete,

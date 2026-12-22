@@ -84,7 +84,7 @@ class HomeNoteTest {
                 MutableStateFlow(true), env.family, homeView,
                 whatsNew = whatsNew,
                 paymentNotificationsBuilt = built,
-                paymentNotifications = notifications,
+                paymentNotifications = { notifications },
             )
         }
         backgroundScope.launch { vm.state.collect {} }

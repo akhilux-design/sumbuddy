@@ -11,6 +11,8 @@ import com.expenses.app.lend.LendReminder
 import com.expenses.app.lend.LendRepository
 import com.expenses.app.lend.LoanStatus
 import com.expenses.app.lend.LoanView
+import com.expenses.app.notify.PaymentApp
+import com.expenses.app.notify.PaymentApps
 import com.expenses.app.ui.format.PayeeWording
 import com.expenses.app.ui.format.payeeWording
 import com.expenses.app.ui.screens.payment.PaymentAccount
@@ -120,6 +122,8 @@ sealed interface LoanSource {
      * @param payeeWording how the amount and [payee] read together ("₹2,500 to Priya Nair").
      * @param account the account it was paid from, or null.
      * @param paidWith how it was paid, said when there is no account.
+     * @param app 1.0.0 part A: the listed app whose notification the payment was read from, or null; named when there
+     * is no account ("The payment · Google Pay").
      */
     data class Payment(
         val expenseId: Long,
@@ -127,6 +131,7 @@ sealed interface LoanSource {
         val payeeWording: PayeeWording,
         val account: PaymentAccount?,
         val paidWith: PaidWith,
+        val app: PaymentApp? = null,
     ) : LoanSource
 
     /** Made from a payment that is no longer on this phone (C 66). */
@@ -237,6 +242,7 @@ internal fun LoanView.sourceOf(): LoanSource {
             payeeWording = paid.expense.payeeWording(),
             account = PaymentAccount.from(paid.account),
             paidWith = paid.expense.paidWith,
+            app = PaymentApps.of(paid.expense.notificationApp),
         )
     }
 }

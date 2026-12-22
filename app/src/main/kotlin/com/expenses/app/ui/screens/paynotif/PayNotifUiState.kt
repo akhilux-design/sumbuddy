@@ -2,11 +2,16 @@ package com.expenses.app.ui.screens.paynotif
 
 import androidx.compose.runtime.Immutable
 import com.expenses.app.data.model.ReadOutcome
+import com.expenses.app.data.settings.AppSettings
 import com.expenses.app.notify.PaymentApp
 import com.expenses.app.notify.PaymentApps
 import com.expenses.app.ui.nav.PayNotif
 import com.expenses.app.ui.nav.PayNotifIntro
 import java.time.LocalDate
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 
 // Payment notifications (1.0.0, part A; build/keep/v1.0.0/spec.md b6; design/spec/v1.0.0 A 02 to A 10).
 
@@ -149,6 +154,27 @@ fun payNotifStatus(on: Boolean, hasAccess: Boolean, found: List<PaymentApp>, app
     found.isEmpty() -> PayNotifStatus.NoAppsFound
     else -> found.count { it.packageName !in appsOff }.let { read -> if (read == 0) PayNotifStatus.AllAppsOff else PayNotifStatus.On(read) }
 }
+
+/**
+ * [payNotifStatus] as it changes (1.0.0 part A, S8: You's Tracking row and Home's note): read again when the feature's
+ * settings change, and at each of [checks] (the screen came to the front again: Android's access and the apps on this
+ * phone have no flow of their own, and either may have changed in Android meanwhile).
+ *
+ * @param settings the person's settings: the feature's switch and the apps switched off.
+ * @param checks one value each time the screen is shown again.
+ * @param hasAccess whether Android gives the listener notification access now (`NotificationAccess.hasAccess`).
+ * @param foundApps the listed apps on this phone now (`PaymentApps.found`).
+ */
+fun observePayNotifStatus(
+    settings: Flow<AppSettings>,
+    checks: Flow<Unit>,
+    hasAccess: () -> Boolean,
+    foundApps: () -> List<PaymentApp>,
+): Flow<PayNotifStatus> = combine(
+    settings.map { it.paymentNotificationsOn to it.paymentNotificationsAppsOff }.distinctUntilChanged(),
+    checks,
+) { (on, appsOff), _ -> payNotifStatus(on, hasAccess(), foundApps(), appsOff) }
+    .distinctUntilChanged()
 
 /**
  * Where a tap on You's Payment notifications row goes (spec.md b6): the settings screen while Android's access is given

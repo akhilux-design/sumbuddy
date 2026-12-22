@@ -23,7 +23,7 @@ import com.expenses.app.ui.icons.AppIcon
 import com.expenses.app.ui.screens.payment.AmountHeader
 import com.expenses.app.ui.screens.payment.PaymentLoading
 import com.expenses.app.ui.screens.payment.PaymentPage
-import com.expenses.app.ui.screens.payment.whenAndSourceText
+import com.expenses.app.ui.screens.payment.whenSourceAndAppText
 import com.expenses.app.ui.theme.Space
 
 /**
@@ -103,10 +103,16 @@ private fun LendForm(state: LendPaymentUiState.Form, onEvent: (LendPaymentEvent)
 @Composable
 private fun LendHeaderBlock(header: LendHeader) {
     AmountHeader(
-        tag = stringResource(if (header.typed) R.string.payment_tag_by_hand else R.string.payment_tag_from_sms),
-        tagTone = if (header.typed) TagTone.Purple else TagTone.Blue,
+        tag = stringResource(
+            when {
+                header.typed -> R.string.payment_tag_by_hand
+                header.app != null -> R.string.paynotif_tag // 1.0.0 part A, as on Add to expenses (A 16).
+                else -> R.string.payment_tag_from_sms
+            },
+        ),
+        tagTone = if (header.typed || header.app != null) TagTone.Purple else TagTone.Blue,
         amount = formatMoney(header.amountMinor, header.currency),
-        caption = whenAndSourceText(header.time, header.account, header.paidWith),
+        caption = whenSourceAndAppText(header.time, header.account, header.paidWith, header.app),
         line = header.payee?.takeIf(String::isNotBlank)?.let { stringResource(R.string.lend_pick_paid_to, it) },
     )
 }

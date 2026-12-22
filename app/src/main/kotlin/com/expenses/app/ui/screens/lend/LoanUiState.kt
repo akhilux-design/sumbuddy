@@ -3,6 +3,7 @@ package com.expenses.app.ui.screens.lend
 import androidx.compose.runtime.Immutable
 import com.expenses.app.data.model.Expense
 import com.expenses.app.lend.LoanStatus
+import com.expenses.app.notify.PaymentApp
 import com.expenses.app.ui.components.AvatarColor
 import com.expenses.app.ui.screens.payment.PaymentAccount
 import java.time.LocalDate
@@ -136,8 +137,10 @@ sealed interface AmountError {
  * @param repaymentId the repayment.
  * @param amountMinor how much came back.
  * @param paidOn the day.
- * @param fromSms true when it came from money in read from an SMS.
+ * @param fromSms true when it came from money in read from an SMS (or, 1.0.0 part A, from a notification: [app]).
  * @param account the account the money came into, or null.
+ * @param app 1.0.0 part A: the listed app whose notification that money in was read from, or null: "16 Nov · from a
+ * Google Pay notification" in place of "from SMS".
  */
 @Immutable
 data class LoanRepaymentRow(
@@ -146,6 +149,7 @@ data class LoanRepaymentRow(
     val paidOn: LocalDate,
     val fromSms: Boolean,
     val account: PaymentAccount?,
+    val app: PaymentApp? = null,
 )
 
 /**

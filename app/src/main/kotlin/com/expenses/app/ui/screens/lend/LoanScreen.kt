@@ -243,7 +243,8 @@ private fun LoanSourceRow(amountMinor: Long, currency: String, source: LoanSourc
     when (source) {
         is LoanSource.Payment -> {
             val amount = formatMoney(amountMinor, currency)
-            val account = source.account?.let { accountText(it) }
+            // 1.0.0 part A: with no account, a payment read from a notification names its app.
+            val account = source.account?.let { accountText(it) } ?: source.app?.let { stringResource(it.name) }
             InfoRow(
                 title = source.payee?.let { stringResource(source.payeeWording.amountAndPayee, amount, it) } ?: amount,
                 subtitle = account?.let { stringResource(R.string.lend_loan_payment_from, it) } ?: stringResource(R.string.lend_loan_payment),
@@ -265,21 +266,33 @@ private fun LoanSourceRow(amountMinor: Long, currency: String, source: LoanSourc
     }
 }
 
-/** "₹2,000" / "16 Nov · from SMS · HDFC ••4521" (or "1 Nov · by hand") with "Remove". */
+/**
+ * "₹2,000" / "16 Nov · from SMS · HDFC ••4521" (or "1 Nov · by hand", or "16 Nov · from a Google Pay notification")
+ * with "Remove".
+ */
 @Composable
 private fun Repayment(paid: LoanRepaymentRow, today: LocalDate, currency: String, onEvent: (LoanEvent) -> Unit) {
     val amount = formatMoney(paid.amountMinor, currency)
     val day = shortDate(paid.paidOn, today)
     val account = paid.account?.let { accountText(it) }
+    // 1.0.0 part A: money in read from a notification says which ("from a Google Pay notification").
+    val from = paid.app?.let { stringResource(it.from) }
     val subtitle = when {
         !paid.fromSms -> stringResource(R.string.lend_person_by_hand, day)
+        from != null && account != null -> stringResource(R.string.paynotif_loan_from_app_account, day, from, account)
+        from != null -> stringResource(R.string.paynotif_loan_from_app, day, from)
         account != null -> stringResource(R.string.lend_loan_from_sms_account, day, account)
         else -> stringResource(R.string.lend_loan_from_sms, day)
+    }
+    val description = when {
+        !paid.fromSms -> stringResource(R.string.lend_loan_read_by_hand, amount, day)
+        from != null -> stringResource(R.string.paynotif_loan_read_from_app, amount, day, from)
+        else -> stringResource(R.string.lend_loan_read_from_sms, amount, day)
     }
     RepaymentRow(
         amount = amount,
         subtitle = subtitle,
-        description = stringResource(if (paid.fromSms) R.string.lend_loan_read_from_sms else R.string.lend_loan_read_by_hand, amount, day),
+        description = description,
         actionLabel = stringResource(R.string.lend_loan_remove),
         actionDescription = stringResource(R.string.lend_loan_remove_read),
         onAction = { onEvent(LoanEvent.RemoveRepayment(paid.repaymentId)) },

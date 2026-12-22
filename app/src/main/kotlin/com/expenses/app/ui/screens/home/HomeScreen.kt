@@ -51,6 +51,7 @@ import com.expenses.app.cardbill.BillPaidNotice
 import com.expenses.app.cardbill.BillState
 import com.expenses.app.cardbill.CardBillSummary
 import com.expenses.app.data.model.Expense
+import com.expenses.app.notify.PaymentApp
 import com.expenses.app.ui.components.AppButton
 import com.expenses.app.ui.components.Avatar
 import com.expenses.app.ui.components.BalanceCard
@@ -77,6 +78,7 @@ import com.expenses.app.ui.components.core.AppText
 import com.expenses.app.ui.components.core.RaisedSurface
 import com.expenses.app.ui.format.formatMoney
 import com.expenses.app.ui.format.readAs
+import com.expenses.app.ui.format.spokenMoneyText
 import com.expenses.app.ui.format.upiIdLineBreaks
 import com.expenses.app.ui.icons.AppIcon
 import com.expenses.app.ui.motion.AnimatedItem
@@ -344,10 +346,15 @@ private fun LazyListScope.trackingItems(
 }
 
 /**
- * The manual-mode body: the tracking tip, LENT, the Latest label and the latest expenses. The floating "+ Add expense"
- * replaced the button at the end of the list (spec-F.md b1, F 151).
+ * The manual-mode body: the payment waiting while payment notifications are on (1.0.0 part A, A 17), the tracking tip,
+ * LENT, the Latest label and the latest expenses. The floating "+ Add expense" replaced the button at the end of the
+ * list (spec-F.md b1, F 151).
  */
 private fun LazyListScope.manualItems(content: HomeContent.Manual, lent: LentEntry?, onEvent: (HomeEvent) -> Unit) {
+    content.detected?.let { payment ->
+        // Keyed by the payment, as in the tracking body, so a new one fades in where the decided one was.
+        item(key = "detected-${payment.id}") { AnimatedItem { DetectedPaymentCard(payment = payment, onEvent = onEvent) } }
+    }
     if (content.showTrackingTip) {
         item(key = "tracking-tip") {
             AnimatedItem {
@@ -558,8 +565,9 @@ internal fun HighlightCard(content: @Composable ColumnScope.() -> Unit) {
 }
 
 /**
- * The payment found in SMS with its Add, Split and Ignore buttons (no Split for a card bill payment), and "Lent to a
- * friend" under them for a payment that can be lent (design/spec/screens/02-everyday 00).
+ * The payment found in SMS (or, 1.0.0 part A, in a notification: A 11) with its Add, Split and Ignore buttons (no Split
+ * for a card bill payment), and "Lent to a friend" under them for a payment that can be lent
+ * (design/spec/screens/02-everyday 00).
  *
  * @param payment the payment to decide on.
  * @param onEvent receives the choice.
@@ -568,18 +576,22 @@ internal fun HighlightCard(content: @Composable ColumnScope.() -> Unit) {
 private fun DetectedPaymentCard(payment: DetectedPayment, onEvent: (HomeEvent) -> Unit) {
     HighlightCard {
         // The tag, the source, the title and the note describe one payment: screen readers read them as one item,
-        // with the same 12dp gap between the two parts as the card has. The buttons stay separate.
+        // with the same 12dp gap between the two parts as the card has. The buttons stay separate. One read from a
+        // notification is read as "Payment detected from a Gmail notification, ₹180 at Swiggy" (A 11).
+        val fromNotification = payment.app?.let { detectedFromNotification(payment, it) }
         Column(
-            modifier = Modifier.semantics(mergeDescendants = true) {},
+            modifier = if (fromNotification != null) {
+                Modifier.clearAndSetSemantics { contentDescription = fromNotification }
+            } else {
+                Modifier.semantics(mergeDescendants = true) {}
+            },
             verticalArrangement = Arrangement.spacedBy(Space.s12),
         ) {
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Tag(label = stringResource(R.string.home_detected_tag), tone = TagTone.Yellow)
                 // Pushed to the end; the start padding keeps it clear of the tag when a large font makes both wide.
-                val seenAt = payment.seenAt.label()
                 AppText(
-                    text = payment.accountLast4?.let { stringResource(R.string.home_detected_source, it, seenAt) }
-                        ?: seenAt,
+                    text = detectedSourceText(payment),
                     style = AppTheme.type.caption,
                     modifier = Modifier.weight(1f).padding(start = Space.s8),
                     color = AppTheme.colors.textSecondary,
@@ -662,6 +674,39 @@ private fun DetectedPaymentCard(payment: DetectedPayment, onEvent: (HomeEvent) -
             )
         }
     }
+}
+
+/**
+ * The top right of the payment card: where the payment was read and when, "••4521 · now"; a notification's payment
+ * names its app in place of the account (1.0.0 part A, A 11: "Gmail · now"); "now" alone when neither is known.
+ */
+@Composable
+internal fun detectedSourceText(payment: DetectedPayment): String {
+    val seenAt = payment.seenAt.label()
+    return payment.app?.let { stringResource(R.string.paynotif_home_source, stringResource(it.name), seenAt) }
+        ?: payment.accountLast4?.let { stringResource(R.string.home_detected_source, it, seenAt) }
+        ?: seenAt
+}
+
+/**
+ * What a screen reader says for the payment card of a payment read from [app]'s notification (A 11): "Payment detected
+ * from a Gmail notification, ₹180 at Swiggy", then the line about the last split when there is one. An amount in
+ * another currency is read by its name.
+ */
+@Composable
+private fun detectedFromNotification(payment: DetectedPayment, app: PaymentApp): String {
+    val merchant = payment.merchant ?: stringResource(R.string.home_detected_no_merchant)
+    val headline = stringResource(payment.payeeWording.amountAndPayee, formatMoney(payment.amountMinor, payment.currency), merchant)
+    val from = stringResource(app.from)
+    val said = payment.lastSplitWith?.let { group ->
+        stringResource(
+            R.string.paynotif_home_detected_description_last_split,
+            from,
+            headline,
+            stringResource(R.string.home_detected_last_split, merchant, group),
+        )
+    } ?: stringResource(R.string.paynotif_home_detected_description, from, headline)
+    return spokenMoneyText(said)
 }
 
 /**

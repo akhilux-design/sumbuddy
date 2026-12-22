@@ -6,6 +6,7 @@ import com.expenses.app.data.category.CustomCategory
 import com.expenses.app.data.model.Expense
 import com.expenses.app.data.model.ExpenseScope
 import com.expenses.app.data.model.PaidWith
+import com.expenses.app.notify.PaymentApp
 import java.time.YearMonth
 
 /** What Add to expenses (design 02-everyday/05-add-to-expenses) shows. */
@@ -48,6 +49,8 @@ sealed interface AddToExpensesUiState {
      * @param saving true while the payment is being added; the button ignores more taps.
      * @param custom the person's own category the payment is in, shown in place of [category]; null for a built-in one.
      * @param currency 1.0.0: the payment's own currency (an ISO 4217 code), whose mark the amount is written with.
+     * @param app 1.0.0 part A: the listed app whose notification the payment was read from, or null for an SMS's: the
+     * Tag reads "From a notification" and the line under the amount names the app (design/spec/v1.0.0 A 16).
      */
     @Immutable
     data class Form(
@@ -64,6 +67,7 @@ sealed interface AddToExpensesUiState {
         val saving: Boolean,
         val custom: CustomCategory? = null,
         val currency: String = Expense.INR,
+        val app: PaymentApp? = null,
     ) : AddToExpensesUiState
 }
 

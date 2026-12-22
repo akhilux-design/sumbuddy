@@ -107,7 +107,7 @@ private fun ExpenseAddedContent(
         )
         ExpenseRow(
             title = merchant ?: category,
-            subtitle = stringResource(R.string.payment_row_subtitle, category, sourceText(state.account, state.paidWith)),
+            subtitle = stringResource(R.string.payment_row_subtitle, category, sourceText(state.account, state.paidWith, state.app)),
             amount = amount,
             meta = stringResource(
                 when {

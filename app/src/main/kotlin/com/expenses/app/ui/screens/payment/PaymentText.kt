@@ -2,11 +2,14 @@ package com.expenses.app.ui.screens.payment
 
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import com.expenses.app.R
 import com.expenses.app.data.model.AccountType
 import com.expenses.app.data.model.PaidWith
+import com.expenses.app.notify.PaymentApp
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -39,6 +42,9 @@ internal fun dayText(date: LocalDate, today: LocalDate): String = when (date) {
     else -> shortDate(date, today)
 }
 
+/** The time of day in the phone's own style, "9:12" (1.0.0 part A: "Read at 9:12", design/spec/v1.0.0 A 14). */
+internal fun clockTimeText(at: LocalDateTime): String = at.toLocalTime().format(ShortTime)
+
 /** When a payment was made: "Today 9:12", "Yesterday 18:40" or "14 Nov 9:12". */
 @Composable
 internal fun paymentTimeText(time: PaymentTime): String {
@@ -66,15 +72,43 @@ internal fun accountText(account: PaymentAccount): String? {
     }
 }
 
-/** Where the money came from: the account when there is one, else how it was paid ("Cash"). */
+/**
+ * Where the money came from: the account when there is one, else the app whose notification it was read from ([app],
+ * 1.0.0 part A: "Google Pay", design/spec/v1.0.0 A 15), else how it was paid ("Cash").
+ */
 @Composable
-internal fun sourceText(account: PaymentAccount?, paidWith: PaidWith): String =
-    account?.let { accountText(it) } ?: stringResource(paidWith.label)
+internal fun sourceText(account: PaymentAccount?, paidWith: PaidWith, app: PaymentApp? = null): String =
+    account?.let { accountText(it) } ?: app?.let { stringResource(it.name) } ?: stringResource(paidWith.label)
 
-/** The line under the amount: "Today 9:12 · HDFC card ••4521". */
+/** The line under the amount: "Today 9:12 · HDFC card ••4521", or "Today 8:40 · Google Pay" for a notification's. */
 @Composable
-internal fun whenAndSourceText(time: PaymentTime, account: PaymentAccount?, paidWith: PaidWith): String =
-    stringResource(R.string.payment_when_with_source, paymentTimeText(time), sourceText(account, paidWith))
+internal fun whenAndSourceText(time: PaymentTime, account: PaymentAccount?, paidWith: PaidWith, app: PaymentApp? = null): String =
+    stringResource(R.string.payment_when_with_source, paymentTimeText(time), sourceText(account, paidWith, app))
+
+/**
+ * The line under the amount where a payment is decided on (Add to expenses, Lent to a friend; 1.0.0 part A,
+ * design/spec/v1.0.0 A 16): a payment read from a notification names its account and the app, "Today 9:12 · ICICI
+ * Amazon Pay ••8890 · Gmail", or the app alone without an account; any other payment as [whenAndSourceText].
+ */
+@Composable
+internal fun whenSourceAndAppText(time: PaymentTime, account: PaymentAccount?, paidWith: PaidWith, app: PaymentApp?): String {
+    val named = account?.let { accountText(it) }
+    return if (app != null && named != null) {
+        stringResource(R.string.paynotif_when_account_app, paymentTimeText(time), named, stringResource(app.name))
+    } else {
+        whenAndSourceText(time, account, paidWith, app)
+    }
+}
+
+/**
+ * One notification of [app] at the start of a line (1.0.0 part A, design/spec/v1.0.0 A 14): "A Gmail notification",
+ * the app's own phrase (`paynotif_from_*`, whose article fits the app) with a capital first letter.
+ */
+@Composable
+internal fun notificationTitle(app: PaymentApp): String {
+    val locale = LocalConfiguration.current.locales[0]
+    return stringResource(app.from).replaceFirstChar { it.titlecase(locale) }
+}
 
 /** The merchant, or "Unknown merchant" when the SMS did not name one. */
 @Composable

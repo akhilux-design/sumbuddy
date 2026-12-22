@@ -85,6 +85,15 @@ fun WhatWeReadScreen(
             subtitle = pluralStringResource(R.plurals.you_read_skipped_count, state.skipped, formatCount(state.skipped)),
             icon = AppIcon.Ban,
         )
+        // 1.0.0 part A (A 18): payments found in notifications, whose text was never kept.
+        state.paymentNotificationsFound?.let { found ->
+            SectionLabel(text = stringResource(R.string.paynotif_read_label))
+            InfoRow(
+                title = pluralStringResource(R.plurals.paynotif_so_far_found, found, formatCount(found)),
+                subtitle = stringResource(R.string.paynotif_read_never_stored),
+                icon = AppIcon.Bell,
+            )
+        }
     }
 }
 

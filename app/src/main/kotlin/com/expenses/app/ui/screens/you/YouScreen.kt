@@ -1,7 +1,10 @@
 package com.expenses.app.ui.screens.you
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -40,10 +43,15 @@ import com.expenses.app.ui.components.SettingRow
 import com.expenses.app.ui.components.SurfaceCard
 import com.expenses.app.ui.components.ThemeButton
 import com.expenses.app.ui.components.core.AppText
+import com.expenses.app.ui.components.core.IconBubble
+import com.expenses.app.ui.components.touchOverhang
 import com.expenses.app.ui.format.formatCount
 import com.expenses.app.ui.format.formatMoney
 import com.expenses.app.ui.icons.AppIcon
+import com.expenses.app.ui.icons.LineIcon
+import com.expenses.app.ui.icons.TintedIcon
 import com.expenses.app.ui.motion.AnimatedOverlay
+import com.expenses.app.ui.screens.paynotif.PayNotifStatus
 import com.expenses.app.ui.shell.TabOverlay
 import com.expenses.app.ui.theme.AppTheme
 import com.expenses.app.ui.theme.Radius
@@ -303,8 +311,9 @@ private fun Profile(
 private const val PROFILE_NAME_LINES = 2
 
 /**
- * The three rows under TRACKING, 8dp apart: SMS auto-tracking (the row opens Accounts and cards, its switch turns
- * tracking on or off), Automatic reminders (the whole row is the switch) and the tracking start date.
+ * The rows under TRACKING, 8dp apart: SMS auto-tracking (the row opens Accounts and cards, its switch turns tracking on
+ * or off), Payment notifications (1.0.0 part A: A 00, A 01, A 19; it opens its screen), Automatic reminders (the whole
+ * row is the switch) and the tracking start date.
  */
 @Composable
 private fun TrackingSection(state: YouUiState, onEvent: (YouEvent) -> Unit) {
@@ -327,6 +336,7 @@ private fun TrackingSection(state: YouUiState, onEvent: (YouEvent) -> Unit) {
                 )
             },
         )
+        PaymentNotificationsRow(state.paymentNotifications, onClick = { onEvent(YouEvent.OpenPaymentNotifications) })
         SettingRow(
             title = stringResource(R.string.you_reminders_title),
             subtitle = pluralStringResource(
@@ -350,6 +360,85 @@ private fun TrackingSection(state: YouUiState, onEvent: (YouEvent) -> Unit) {
         }
     }
 }
+
+/**
+ * 1.0.0 part A's row under TRACKING (design/spec/v1.0.0 A 00, A 01, A 19), on its own card as the rows around it: the
+ * 3D bell, "Payment notifications" and the feature's state in a few words ([payNotifStatusText]), with a chevron, as it
+ * opens its screen. With Android's access taken away the state is a warning: the alert icon and "Needs access in
+ * Android" in `color/text/warning` (A 19); the words say it, not the colour.
+ */
+@Composable
+private fun PaymentNotificationsRow(status: PayNotifStatus, onClick: () -> Unit) {
+    val title = stringResource(R.string.paynotif_top_bar)
+    SurfaceCard {
+        if (status == PayNotifStatus.NeedsAccess) {
+            NeedsAccessRow(title = title, onClick = onClick)
+        } else {
+            InfoRow(title = title, subtitle = payNotifStatusText(status), icon = AppIcon.Bell, onClick = onClick, opens = true)
+        }
+    }
+}
+
+/** The words of payment notifications' state on You's row (spec.md b6): "Off", "On · 5 apps", "On · no apps found"... */
+@Composable
+internal fun payNotifStatusText(status: PayNotifStatus): String = when (status) {
+    PayNotifStatus.Off -> stringResource(R.string.paynotif_status_off)
+    is PayNotifStatus.On -> pluralStringResource(R.plurals.paynotif_status_on, status.apps, formatCount(status.apps))
+    PayNotifStatus.NoAppsFound -> stringResource(R.string.paynotif_status_no_apps)
+    PayNotifStatus.AllAppsOff -> stringResource(R.string.paynotif_status_all_off)
+    PayNotifStatus.NeedsAccess -> stringResource(R.string.paynotif_status_needs_access)
+}
+
+/**
+ * The row of A 19: an Info Row whose subtitle is the Warning Line (Style=Subtitle: the 16 alert line icon, 4 apart,
+ * then Caption, both `color/text/warning`). As every Info Row that opens something, its touch area reaches 2 past the
+ * 44 line above and below (48) and it ends in the 24 chevron.
+ */
+@Composable
+private fun NeedsAccessRow(title: String, onClick: () -> Unit) {
+    val colors = AppTheme.colors
+    val interactionSource = remember { MutableInteractionSource() }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .touchOverhang(horizontal = Space.s0, vertical = RowTouchOverhang)
+            .clickable(interactionSource = interactionSource, indication = null, role = Role.Button, onClick = onClick)
+            .padding(vertical = RowTouchOverhang)
+            .indication(interactionSource, LocalIndication.current),
+        horizontalArrangement = Arrangement.spacedBy(Space.s8),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Row(
+            modifier = Modifier.weight(1f),
+            horizontalArrangement = Arrangement.spacedBy(Space.s12),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconBubble(icon = AppIcon.Bell)
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.s2)) {
+                AppText(text = title, style = AppTheme.type.title, color = colors.textPrimary)
+                Row(horizontalArrangement = Arrangement.spacedBy(Space.s4)) {
+                    LineIcon(icon = AppIcon.Alert, size = WarningSubtitleIconSize, tint = colors.textWarning)
+                    AppText(
+                        text = stringResource(R.string.paynotif_status_needs_access),
+                        style = AppTheme.type.caption,
+                        modifier = Modifier.weight(1f),
+                        color = colors.textWarning,
+                    )
+                }
+            }
+        }
+        TintedIcon(id = R.drawable.ic_chevron_end, size = ChevronSize, tint = colors.textSecondary)
+    }
+}
+
+/** How far the row's touch area reaches past its 44 line above and below: 2 + 44 + 2 = 48, as an Info Row's. */
+private val RowTouchOverhang = 2.dp
+
+/** The alert icon of the Warning Line, Style=Subtitle (A 19). */
+private val WarningSubtitleIconSize = 16.dp
+
+/** The chevron at the end of a row that opens something (24). */
+private val ChevronSize = 24.dp
 
 /**
  * The FAMILY row's subtitle (04-you/00 and 06): "Share a monthly total with your partner", "Home · Arjun and Meera",

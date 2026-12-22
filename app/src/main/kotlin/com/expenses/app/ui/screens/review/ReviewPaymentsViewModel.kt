@@ -20,6 +20,7 @@ import com.expenses.app.data.settings.ReviewSessionDecision
 import com.expenses.app.data.settings.ReviewSessionStore
 import com.expenses.app.lend.LendMath
 import com.expenses.app.lend.LendRepository
+import com.expenses.app.notify.PaymentApps
 import com.expenses.app.ui.screens.payment.PaymentAccount
 import com.expenses.app.ui.screens.payment.PaymentTime
 import com.expenses.app.ui.screens.payment.countedScope
@@ -651,6 +652,7 @@ class ReviewPaymentsViewModel(
         custom = customCategory,
         lendable = loans != null && LendMath.canLend(expense),
         currency = expense.currency,
+        app = PaymentApps.of(expense.notificationApp),
     )
 
     /**

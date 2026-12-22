@@ -11,40 +11,53 @@ import com.expenses.app.data.repository.ReadSmsRepository
 import com.expenses.parser.Direction
 import java.time.Clock
 import java.time.LocalDate
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 
 /**
  * Holds What we've read: how many bank messages were used, the newest payments read from SMS (added or still
- * waiting), and how many other messages were skipped. The message text itself is never shown here.
+ * waiting), and how many other messages were skipped; with payment notifications (1.0.0 part A, A 18) how many payments
+ * were found in notifications. The message text itself is never shown here (a notification's was never kept).
  *
  * @param expenses the expenses, for the newest payments read from SMS.
  * @param readSms the counts of messages read, by outcome.
  * @param clock gives today and the time zone.
+ * @param notificationCounts how many payment notifications were read, by outcome (`ReadNotificationRepository`).
+ * @param paymentNotificationsOn whether payment notifications are on: with them on, or once any notification was read,
+ * PAYMENT NOTIFICATIONS shows.
  */
 class WhatWeReadViewModel(
     expenses: ExpenseRepository,
     readSms: ReadSmsRepository,
     private val clock: Clock,
+    notificationCounts: Flow<Map<ReadOutcome, Int>> = flowOf(emptyMap()),
+    paymentNotificationsOn: Flow<Boolean> = flowOf(false),
 ) : ViewModel() {
     /** What the screen shows; null until the first read from the database. */
     val state: StateFlow<WhatWeReadUiState?> = combine(
         expenses.observeLatest(LATEST_READ),
         expenses.observeDetected(),
         readSms.observeCounts(),
-    ) { added, detected, counts ->
+        combine(notificationCounts, paymentNotificationsOn.distinctUntilChanged(), ::Pair),
+    ) { added, detected, counts, (notifications, notificationsOn) ->
         WhatWeReadUiState(
             sentOffPhone = 0,
             bankMessagesRead = counts.used,
+            // Messages used: a payment read from a notification is no message, and is counted below instead (A 18).
             latestUsed = (added + detected)
-                .filter { it.expense.source == ExpenseSource.SMS }
+                .filter { it.expense.source == ExpenseSource.SMS && it.expense.notificationApp == null }
                 .sortedByDescending { it.expense.smsReceivedAt ?: it.expense.occurredAt }
                 .take(SHOWN)
                 .map { it.toUsedMessage() },
             today = LocalDate.now(clock),
             skipped = counts.byOutcome[ReadOutcome.SKIPPED] ?: 0,
+            paymentNotificationsFound = (notifications[ReadOutcome.PAYMENT] ?: 0)
+                .takeIf { notificationsOn || notifications.values.any { it > 0 } },
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), null)
 

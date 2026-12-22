@@ -1,5 +1,6 @@
 package com.expenses.app.ui.screens.activity
 
+import androidx.annotation.StringRes
 import androidx.compose.runtime.Immutable
 import com.expenses.app.data.category.Category
 import com.expenses.app.data.model.Expense
@@ -185,6 +186,14 @@ sealed interface PaidWithLabel {
      * @param last4 its last digits, or null when unknown.
      */
     data class Account(val name: String, val last4: String?) : PaidWithLabel
+
+    /**
+     * 1.0.0 part A: the app whose notification a payment was read from, when no account is named: "Google Pay"
+     * (design/spec/v1.0.0 H 231, "Food · Google Pay").
+     *
+     * @param name the app's name.
+     */
+    data class App(@StringRes val name: Int) : PaidWithLabel
 }
 
 /** What sort of payment an [ActivityItem] is. It decides the second line and the note under the amount. */

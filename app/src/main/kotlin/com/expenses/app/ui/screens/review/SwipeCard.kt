@@ -180,7 +180,7 @@ fun SwipeCard(
             verticalArrangement = Arrangement.spacedBy(Space.s16),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            TopSlot(stamp, armed)
+            TopSlot(stamp, armed, fromNotification = card.app != null)
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -210,7 +210,18 @@ fun SwipeCard(
             Divider()
             Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.s8)) {
                 DetailRow(label = stringResource(R.string.review_when), value = whenText(card.time))
-                DetailRow(label = stringResource(R.string.review_account), value = cardAccountText(card))
+                // 1.0.0 part A (A 12): a payment read from a notification names its app, and has an Account row only
+                // when it names an account.
+                val app = card.app
+                if (app == null || card.account != null) {
+                    DetailRow(label = stringResource(R.string.review_account), value = cardAccountText(card))
+                }
+                if (app != null) {
+                    DetailRow(
+                        label = stringResource(R.string.paynotif_review_read_from),
+                        value = stringResource(R.string.paynotif_review_read_from_value, stringResource(app.name)),
+                    )
+                }
                 // Shown only when they say something: a Family payment is shared once added, so it never goes unseen.
                 // A card bill payment counts for nobody, so it never says Family.
                 if (card.scope == ExpenseScope.FAMILY && card.category.countsAsSpending) {
@@ -266,11 +277,11 @@ fun SwipeCard(
 }
 
 /**
- * The 40dp slot at the top: the tag at rest, the stamp at the start (Add) or the end (Ignore) while dragging. The stamp
- * pops when [armed] turns true.
+ * The 40dp slot at the top: the tag at rest ("From SMS", or "From a notification" when [fromNotification], 1.0.0 part
+ * A), the stamp at the start (Add) or the end (Ignore) while dragging. The stamp pops when [armed] turns true.
  */
 @Composable
-private fun TopSlot(stamp: SwipeStamp, armed: Boolean) {
+private fun TopSlot(stamp: SwipeStamp, armed: Boolean, fromNotification: Boolean) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -282,7 +293,11 @@ private fun TopSlot(stamp: SwipeStamp, armed: Boolean) {
         },
     ) {
         when (stamp) {
-            SwipeStamp.None -> Tag(label = stringResource(R.string.review_from_sms), tone = TagTone.Blue)
+            SwipeStamp.None -> if (fromNotification) {
+                Tag(label = stringResource(R.string.paynotif_tag), tone = TagTone.Purple)
+            } else {
+                Tag(label = stringResource(R.string.review_from_sms), tone = TagTone.Blue)
+            }
             SwipeStamp.Add -> Stamp(
                 icon = AppIcon.Check,
                 label = stringResource(R.string.review_add),

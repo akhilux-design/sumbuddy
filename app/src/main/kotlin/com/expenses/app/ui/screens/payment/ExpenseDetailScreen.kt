@@ -20,6 +20,7 @@ import com.expenses.app.data.model.ExpenseSource
 import com.expenses.app.data.model.ExpenseStatus
 import com.expenses.app.data.repository.ExpenseRepository
 import com.expenses.app.lend.LoanStatus
+import com.expenses.app.notify.PaymentApp
 import com.expenses.app.ui.components.AppButton
 import com.expenses.app.ui.components.AppInput
 import com.expenses.app.ui.components.AppInputState
@@ -53,6 +54,7 @@ import java.time.LocalDate
 import com.expenses.app.ui.theme.AppTheme
 import com.expenses.parser.Direction
 import com.expenses.splits.SplitMethod
+import java.time.LocalDateTime
 
 /**
  * Expense detail (design 02-everyday/08-expense-detail): the amount with where it came from, then who was paid,
@@ -253,7 +255,7 @@ private fun LentView(
                 icon = AppIcon.Edit,
             )
         }
-        details.originalMessage?.takeIf(String::isNotBlank)?.let { OriginalMessage(it) }
+        SourceSection(details)
     }
 }
 
@@ -369,7 +371,7 @@ private fun DetailView(
                 )
             }
         }
-        details.originalMessage?.takeIf(String::isNotBlank)?.let { OriginalMessage(it) }
+        SourceSection(details)
     }
 }
 
@@ -414,6 +416,9 @@ private fun DetailHeader(details: ExpenseDetails, split: ExpenseSplit?) {
     val friendPaid = details.source == ExpenseSource.GROUP && split != null
     val (tag, tone) = when {
         details.status == ExpenseStatus.IGNORED -> stringResource(R.string.payment_tag_not_counted) to TagTone.Neutral
+        // 1.0.0 part A (A 14, A 15; DA9): read from a notification, in place of "From SMS" and "Money in"; the "+" on
+        // the amount and the rows still say money in is money in.
+        details.app != null -> stringResource(R.string.paynotif_tag) to TagTone.Purple
         details.direction == Direction.CREDIT -> stringResource(R.string.payment_tag_money_in) to TagTone.Brand
         details.source == ExpenseSource.SMS -> stringResource(R.string.payment_tag_from_sms) to TagTone.Blue
         friendPaid -> stringResource(R.string.payment_tag_from_group, split.groupName) to TagTone.Neutral
@@ -423,7 +428,14 @@ private fun DetailHeader(details: ExpenseDetails, split: ExpenseSplit?) {
     AmountHeader(
         tag = tag,
         tagTone = tone,
-        amount = amountText(details.amountMinor, details.currency),
+        amount = amountText(details.amountMinor, details.currency).let { amount ->
+            // A 15: with the notification's Tag in place of "Money in", the plus says it.
+            if (details.app != null && details.direction == Direction.CREDIT) {
+                stringResource(R.string.paynotif_money_in_amount, amount)
+            } else {
+                amount
+            }
+        },
         caption = if (friendPaid && payer != null) {
             stringResource(
                 R.string.payment_when_with_source,
@@ -431,7 +443,7 @@ private fun DetailHeader(details: ExpenseDetails, split: ExpenseSplit?) {
                 stringResource(R.string.payment_detail_someone_paid, payer),
             )
         } else {
-            whenAndSourceText(details.time, details.account, details.paidWith)
+            whenAndSourceText(details.time, details.account, details.paidWith, details.app)
         },
     )
 }
@@ -566,6 +578,43 @@ private fun ColumnScope.AddedActions(state: ExpenseDetailUiState.Shown, onEvent:
             size = ButtonSize.Medium,
         )
     }
+}
+
+/**
+ * Where the payment was read: the notification it came from (1.0.0 part A), else the bank's message, each with the
+ * promise that it stays on this phone; nothing for a payment typed in by hand.
+ */
+@Composable
+private fun SourceSection(details: ExpenseDetails) {
+    val app = details.app
+    if (app != null) {
+        WhereItCameFrom(app, details.readAt)
+    } else {
+        details.originalMessage?.takeIf(String::isNotBlank)?.let { OriginalMessage(it) }
+    }
+}
+
+/**
+ * 1.0.0 part A (design/spec/v1.0.0 A 14, A 15): in place of ORIGINAL MESSAGE for a payment read from a notification,
+ * whose text was never kept: "WHERE IT CAME FROM", the bell, "A Gmail notification" / "Read at 9:12. The notification's
+ * text was not kept.", and the same caption.
+ */
+@Composable
+private fun WhereItCameFrom(app: PaymentApp, readAt: LocalDateTime?) {
+    SectionLabel(text = stringResource(R.string.paynotif_where_label))
+    SurfaceCard {
+        InfoRow(
+            title = notificationTitle(app),
+            // The post time is always kept with the app; "" only for a row written before it was.
+            subtitle = stringResource(R.string.paynotif_where_body, readAt?.let(::clockTimeText).orEmpty()),
+            icon = AppIcon.Bell,
+        )
+    }
+    AppText(
+        text = stringResource(R.string.payment_detail_original_message_privacy),
+        style = AppTheme.type.caption,
+        color = AppTheme.colors.textSecondary,
+    )
 }
 
 /** The bank's message the payment was read from, with the promise that it stays on this phone. */

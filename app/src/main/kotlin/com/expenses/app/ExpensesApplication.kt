@@ -4,6 +4,7 @@ import android.app.Application
 import com.expenses.app.data.model.ExpenseStatus
 import com.expenses.app.data.settings.TrackingMode
 import com.expenses.app.di.AppContainer
+import com.expenses.app.notify.NotificationAccess
 import com.expenses.app.quickadd.QuickAdd
 import com.expenses.app.sms.IncomingSmsWorker
 import com.expenses.app.sms.PaymentNotifications
@@ -15,6 +16,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -25,7 +27,8 @@ import kotlinx.coroutines.launch
  * removes a payment's notification once the payment stops waiting, wherever it was added or ignored, catches up
  * on SMS that arrived while nothing read them: when the app starts with SMS tracking on, and each time tracking
  * begins (onboarding done, or tracking turned on again), plans the card bill reminders (docs/card-bills.md 2.7) and
- * the daily update check (v0.3.3, App update), and publishes the launcher shortcut "Add expense" (Quick add, spec b7).
+ * the daily update check (v0.3.3, App update), publishes the launcher shortcut "Add expense" (Quick add, spec b7), and
+ * asks Android to connect the payment notifications listener again while that feature is on (1.0.0 part A, spec b2).
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class ExpensesApplication : Application() {
@@ -117,6 +120,16 @@ class ExpensesApplication : Application() {
             } catch (_: Exception) {
                 // No launcher shortcut this time; the next start tries again.
             }
+        }
+        container.appScope.launch {
+            // 1.0.0 part A (S8, build/keep/v1.0.0/spec.md b2): Android can leave the payment notifications listener
+            // unbound after an update, so every start asks it to connect again while the feature is on and access is
+            // given. Nothing of any notification is read here.
+            NotificationAccess.rebindAtStart(
+                on = container.settings.settings.first().paymentNotificationsOn,
+                hasAccess = { NotificationAccess.hasAccess(this@ExpensesApplication) },
+                rebind = { NotificationAccess.rebind(this@ExpensesApplication) },
+            )
         }
         container.appScope.launch {
             container.settings.settings

@@ -7,6 +7,7 @@ import com.expenses.app.data.model.ExpenseScope
 import com.expenses.app.data.model.ExpenseStatus
 import com.expenses.app.data.model.payee
 import com.expenses.app.data.repository.ExpenseRepository
+import com.expenses.app.notify.PaymentApps
 import com.expenses.app.ui.state.keepForm
 import java.time.Clock
 import java.time.YearMonth
@@ -96,6 +97,7 @@ class AddToExpensesViewModel(
                 month = YearMonth.from(expense.occurredAt.atZone(clock.zone)),
                 saving = edits.saving,
                 currency = expense.currency,
+                app = PaymentApps.of(expense.notificationApp),
             )
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), AddToExpensesUiState.Loading)

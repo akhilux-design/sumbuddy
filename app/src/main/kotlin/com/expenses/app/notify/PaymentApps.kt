@@ -67,9 +67,19 @@ object PaymentApps {
         PaymentApp("com.axis.mobile", AppKind.BANK_APP, Banks.AXIS, R.string.paynotif_app_axis, R.string.paynotif_from_axis),
     )
 
-    private val byPackage: Map<String, PaymentApp> = ALL.associateBy { it.packageName }
+    /**
+     * Every app read in this build: [ALL], and in debug builds only the shell's test notifications ("Test (debug
+     * build)", `adb shell cmd notification post`; spec.md (e), "After the parts"). Release builds read [ALL] alone
+     * (`src/release`'s [debugPaymentApps] is empty).
+     */
+    val LISTED: List<PaymentApp> = ALL + debugPaymentApps
 
-    /** The listed app with [packageName], or null for every other app (SumBuddy's own notifications included). */
+    private val byPackage: Map<String, PaymentApp> = LISTED.associateBy { it.packageName }
+
+    /**
+     * The listed app with [packageName], or null for every other app (SumBuddy's own notifications included). In debug
+     * builds the shell's test app too ([LISTED]).
+     */
     fun of(packageName: String?): PaymentApp? = packageName?.let(byPackage::get)
 
     /**
@@ -81,10 +91,11 @@ object PaymentApps {
     fun readFromEmail(expense: Expense): Boolean = of(expense.notificationApp)?.kind == AppKind.EMAIL
 
     /**
-     * The listed apps on this phone, in b1's order: installed and enabled. Read each time it is asked (cheap), so an app
-     * installed later shows at once. Nothing of the apps is read but whether they are there.
+     * The listed apps on this phone, in b1's order (in debug builds the shell's test app last): installed and enabled.
+     * Read each time it is asked (cheap), so an app installed later shows at once. Nothing of the apps is read but
+     * whether they are there.
      */
-    fun found(packages: PackageManager): List<PaymentApp> = ALL.filter { isFound(packages, it.packageName) }
+    fun found(packages: PackageManager): List<PaymentApp> = LISTED.filter { isFound(packages, it.packageName) }
 
     /** True when [packageName] is installed and enabled on this phone. */
     fun isFound(packages: PackageManager, packageName: String): Boolean = try {

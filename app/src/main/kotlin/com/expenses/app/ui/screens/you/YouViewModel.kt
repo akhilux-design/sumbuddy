@@ -15,6 +15,7 @@ import com.expenses.app.lend.LentSummary
 import com.expenses.app.quickadd.QuickAdd
 import com.expenses.app.quickadd.TileAnswer
 import com.expenses.app.ui.components.SelfAvatarColor
+import com.expenses.app.ui.screens.paynotif.PayNotifStatus
 import com.expenses.app.update.UpdateOverview
 import java.time.Clock
 import kotlinx.coroutines.flow.Flow
@@ -24,6 +25,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -46,6 +48,9 @@ import kotlinx.coroutines.launch
  * (design/spec/screens/04-you 24).
  * @param canRequestTile whether Android can show its add-tile dialog ([QuickAdd.canRequestTile]; Android 13 and later):
  * false makes the Quick add sheet show the steps to add the tile by hand (design/spec/v1.0.0 B 37).
+ * @param paymentNotifications 1.0.0 part A: payment notifications' state for TRACKING's row, read again at each of its
+ * checks (You shown again, [onResumed]: Android's access or the apps on this phone may have changed meanwhile;
+ * `observePayNotifStatus`).
  */
 class YouViewModel(
     private val settings: SettingsRepository,
@@ -58,7 +63,11 @@ class YouViewModel(
     update: Flow<UpdateOverview?> = flowOf(null),
     lentSummary: Flow<LentSummary> = flowOf(LentSummary.Empty),
     private val canRequestTile: Boolean = QuickAdd.canRequestTile(),
+    paymentNotifications: (checks: Flow<Unit>) -> Flow<PayNotifStatus> = { flowOf(PayNotifStatus.Off) },
 ) : ViewModel() {
+    /** Counts the times You was shown again ([onResumed]), when payment notifications' state is read again. */
+    private val shownAgain = MutableStateFlow(0)
+
     /** Whether the Theme sheet is open (v0.3.3 85). It lives as long as this ViewModel, so a rotation keeps it open. */
     private val themeSheetOpen = MutableStateFlow(false)
 
@@ -71,12 +80,17 @@ class YouViewModel(
         accounts.observeAll(),
         readSms.observeCounts(),
         auth.filter { it != AuthState.Loading },
-        combine(family, customCategories, update, combine(themeSheetOpen, quickAddSheet, ::Pair), lentSummary) {
-                familyInfo, own, updates, (themeOpen, quickAdd), lent ->
-            YouExtras(familyInfo, own.size, updates, themeOpen, quickAdd, lent.toYouLent())
+        combine(
+            family,
+            customCategories,
+            update,
+            combine(themeSheetOpen, quickAddSheet, paymentNotifications(shownAgain.map {}), ::Triple),
+            lentSummary,
+        ) { familyInfo, own, updates, (themeOpen, quickAdd, notifications), lent ->
+            YouExtras(familyInfo, own.size, updates, themeOpen, quickAdd, lent.toYouLent(), notifications)
         },
     ) { appSettings, allAccounts, counts, session, extras ->
-        val (familyInfo, ownCategories, updates, sheetOpen, quickAdd, lent) = extras
+        val (familyInfo, ownCategories, updates, sheetOpen, quickAdd, lent, notifications) = extras
         val signedIn = session as? AuthState.SignedIn
         YouUiState(
             // The name used on Home; saving the profile sets it too. Signed in without one, the account's name.
@@ -115,6 +129,7 @@ class YouViewModel(
                     refused = sheet.answer == TileAnswer.NotAdded,
                 )
             },
+            paymentNotifications = notifications,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), null)
 
@@ -140,6 +155,7 @@ class YouViewModel(
             YouEvent.OpenAccountsAndCards, YouEvent.OpenTrackingStartDate, YouEvent.OpenWhatWeRead,
             YouEvent.OpenAccount, YouEvent.SignIn, YouEvent.OpenImport, YouEvent.OpenFamily, YouEvent.OpenSourceCode,
             YouEvent.OpenCategories, YouEvent.OpenAppUpdate, YouEvent.OpenLent, YouEvent.AddQuickTile,
+            YouEvent.OpenPaymentNotifications,
             -> Unit
         }
     }
@@ -167,14 +183,22 @@ class YouViewModel(
         if (answer == TileAnswer.Added) viewModelScope.launch { settings.setQuickTileAdded(true) }
     }
 
+    /**
+     * You is in front again (1.0.0 part A): payment notifications' row is read again, as Android's access or the apps on
+     * this phone may have changed while the person was away.
+     */
+    fun onResumed() {
+        shownAgain.update { it + 1 }
+    }
+
     /** Turns SMS tracking on when SMS access is already allowed. */
     fun onSmsAccessGranted() {
         viewModelScope.launch { settings.turnSmsTrackingOn(clock) }
     }
 
     /**
-     * The parts of [state] read from the family, the own categories, the update, the Theme sheet, the Quick add sheet
-     * and the loans.
+     * The parts of [state] read from the family, the own categories, the update, the Theme sheet, the Quick add sheet,
+     * the loans and payment notifications.
      */
     private data class YouExtras(
         val family: FamilyInfo?,
@@ -183,6 +207,7 @@ class YouViewModel(
         val themeSheetOpen: Boolean,
         val quickAdd: QuickAddSheet?,
         val lent: YouLent,
+        val paymentNotifications: PayNotifStatus,
     )
 
     /**

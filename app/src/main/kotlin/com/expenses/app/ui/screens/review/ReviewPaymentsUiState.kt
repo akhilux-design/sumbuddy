@@ -8,6 +8,7 @@ import com.expenses.app.data.model.CategoryTotal
 import com.expenses.app.data.model.Expense
 import com.expenses.app.data.model.ExpenseScope
 import com.expenses.app.data.model.PaidWith
+import com.expenses.app.notify.PaymentApp
 import com.expenses.app.ui.screens.payment.PaymentAccount
 import com.expenses.app.ui.screens.payment.PaymentTime
 import java.time.YearMonth
@@ -103,6 +104,9 @@ sealed interface ReviewPaymentsUiState {
  * (design/spec/screens/02-everyday 34). False for a card bill payment, whose footer stays Ignore and Add.
  * @param currency 1.0.0: the payment's own currency (an ISO 4217 code), whose mark the card writes: "$12.99", never
  * "₹12.99" (spec-G.md decision 14).
+ * @param app 1.0.0 part A: the listed app whose notification the payment was read from, or null for an SMS's: the Tag
+ * reads "From a notification", a "Read from" row names the app ("Gmail notification"), and the Account row is left out
+ * when no account is known (design/spec/v1.0.0 A 12).
  */
 @Immutable
 data class ReviewCard(
@@ -118,6 +122,7 @@ data class ReviewCard(
     val custom: CustomCategory? = null,
     val lendable: Boolean = true,
     val currency: String = Expense.INR,
+    val app: PaymentApp? = null,
 )
 
 /**

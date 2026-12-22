@@ -13,6 +13,7 @@ import com.expenses.app.lend.LendPerson
 import com.expenses.app.lend.LendRepository
 import com.expenses.app.lend.PersonChoice
 import com.expenses.app.lend.PickerPerson
+import com.expenses.app.notify.PaymentApps
 import com.expenses.app.ui.components.AvatarColors
 import com.expenses.app.ui.screens.payment.PaymentAccount
 import com.expenses.app.ui.screens.payment.PaymentTime
@@ -125,6 +126,7 @@ class LendPaymentViewModel(
                     payee = expense.payee,
                     typed = expense.source == ExpenseSource.MANUAL,
                     currency = expense.currency,
+                    app = PaymentApps.of(expense.notificationApp),
                 ),
                 picker = pickerState(listed, local, lentTo, colors, expense.currency),
                 note = local.note,

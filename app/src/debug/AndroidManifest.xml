@@ -1,5 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- 1.0.0 part A (S8): debug builds only read the shell's made-up payment notifications, "Test (debug build)"
+         (notify/DebugPaymentApps.kt), so the app must see that the shell is on this phone. -->
+    <queries>
+        <package android:name="com.android.shell" />
+    </queries>
     <application>
         <!-- Debug builds only: shows one component or screen by name so it can be compared with the design. -->
         <activity

@@ -162,7 +162,7 @@ private fun PersonLoanRow(loan: PersonLoan, today: LocalDate, currency: String, 
 @Composable
 internal fun loanDayAndSource(day: String, source: LoanSource): String = when (source) {
     LoanSource.ByHand -> stringResource(R.string.lend_person_by_hand, day)
-    is LoanSource.Payment -> stringResource(R.string.lend_lent_row_detail, day, sourceText(source.account, source.paidWith))
+    is LoanSource.Payment -> stringResource(R.string.lend_lent_row_detail, day, sourceText(source.account, source.paidWith, source.app))
     LoanSource.PaymentGone -> day
 }
 

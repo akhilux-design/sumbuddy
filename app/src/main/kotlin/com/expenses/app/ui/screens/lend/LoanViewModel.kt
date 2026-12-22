@@ -8,6 +8,7 @@ import com.expenses.app.lend.LendReminder
 import com.expenses.app.lend.LendRepository
 import com.expenses.app.lend.LoanDetail
 import com.expenses.app.lend.lendAvatarColors
+import com.expenses.app.notify.PaymentApps
 import com.expenses.app.ui.components.AvatarColor
 import com.expenses.app.ui.components.AvatarColors
 import com.expenses.app.ui.screens.payment.PaymentAccount
@@ -215,6 +216,7 @@ class LoanViewModel(
                         paidOn = paid.repayment.paidOn,
                         fromSms = paid.fromCredit,
                         account = PaymentAccount.from(paid.credit?.account),
+                        app = PaymentApps.of(paid.credit?.expense?.notificationApp),
                     )
                 },
             today = today(),

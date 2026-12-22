@@ -4,6 +4,7 @@ import androidx.compose.runtime.Immutable
 import com.expenses.app.data.model.Expense
 import com.expenses.app.data.model.PaidWith
 import com.expenses.app.lend.BorrowRefusal
+import com.expenses.app.notify.PaymentApp
 import com.expenses.app.ui.screens.payment.PaymentAccount
 import com.expenses.app.ui.screens.payment.PaymentTime
 
@@ -67,6 +68,8 @@ sealed interface BorrowPaymentUiState {
  * out).
  * @param typed true for money in typed in by hand: the tag reads "Added by hand".
  * @param currency the money in's currency, the loan's (spec-E.md b13).
+ * @param app 1.0.0 part A: the listed app whose notification the money in was read from, or null: the tag reads "From a
+ * notification" and the line under the amount names the app, as on Lent to a friend.
  */
 @Immutable
 data class BorrowHeader(
@@ -77,6 +80,7 @@ data class BorrowHeader(
     val from: String?,
     val typed: Boolean = false,
     val currency: String = Expense.INR,
+    val app: PaymentApp? = null,
 )
 
 /** Everything the person can do on Borrowed from a friend. */

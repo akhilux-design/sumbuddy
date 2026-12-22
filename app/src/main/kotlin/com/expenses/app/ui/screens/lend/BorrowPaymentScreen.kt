@@ -21,7 +21,7 @@ import com.expenses.app.ui.icons.AppIcon
 import com.expenses.app.ui.screens.payment.AmountHeader
 import com.expenses.app.ui.screens.payment.PaymentLoading
 import com.expenses.app.ui.screens.payment.PaymentPage
-import com.expenses.app.ui.screens.payment.whenAndSourceText
+import com.expenses.app.ui.screens.payment.whenSourceAndAppText
 
 /**
  * Borrowed from a friend (1.0.0, build/keep/v1.0.0/spec-E.md E 102 to E 106): the money in at the top, "Who did you
@@ -110,10 +110,16 @@ private fun BorrowForm(state: BorrowPaymentUiState.Form, onEvent: (BorrowPayment
 @Composable
 private fun BorrowHeaderBlock(header: BorrowHeader) {
     AmountHeader(
-        tag = stringResource(if (header.typed) R.string.payment_tag_by_hand else R.string.payment_tag_from_sms),
-        tagTone = if (header.typed) TagTone.Purple else TagTone.Blue,
+        tag = stringResource(
+            when {
+                header.typed -> R.string.payment_tag_by_hand
+                header.app != null -> R.string.paynotif_tag // 1.0.0 part A, as on Lent to a friend.
+                else -> R.string.payment_tag_from_sms
+            },
+        ),
+        tagTone = if (header.typed || header.app != null) TagTone.Purple else TagTone.Blue,
         amount = "+" + formatMoney(header.amountMinor, header.currency),
-        caption = whenAndSourceText(header.time, header.account, header.paidWith),
+        caption = whenSourceAndAppText(header.time, header.account, header.paidWith, header.app),
         line = header.from?.let { stringResource(R.string.lend_borrow_from, it.replace("@", "@$ZERO_WIDTH_SPACE")) },
     )
 }

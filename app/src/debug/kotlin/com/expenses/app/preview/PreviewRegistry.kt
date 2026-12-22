@@ -32,6 +32,7 @@ import com.expenses.app.preview.screens.joinScreenPreviews
 import com.expenses.app.preview.screens.lendScreenPreviews
 import com.expenses.app.preview.screens.onboardingScreenPreviews
 import com.expenses.app.preview.screens.payNotifScreenPreviews
+import com.expenses.app.preview.screens.payNotifWiringPreviews
 import com.expenses.app.preview.screens.paymentScreenPreviews
 import com.expenses.app.preview.screens.profilePictureScreenPreviews
 import com.expenses.app.preview.screens.quickAddScreenPreviews
@@ -108,6 +109,8 @@ object PreviewRegistry {
             youScreenPreviews,
             // 1.0.0 part A (S6): Payment notifications' intro and settings.
             payNotifScreenPreviews,
+            // 1.0.0 part A (S8): part A on You, Home, Review payments, Expense detail, Add to expenses, What we've read.
+            payNotifWiringPreviews,
         ).flatten().sortedBy { it.name }
     }
 

@@ -23,6 +23,7 @@ import com.expenses.app.groups.data.SplitLabel
 import com.expenses.app.lend.LendLabel
 import com.expenses.app.lend.LendMath
 import com.expenses.app.lend.LentSummary
+import com.expenses.app.notify.PaymentApps
 import com.expenses.app.notify.PaymentNotificationsFeature
 import com.expenses.app.quickadd.TileAnswer
 import com.expenses.app.ui.components.SelfAvatarColor
@@ -101,8 +102,9 @@ import kotlinx.coroutines.sync.withLock
  * side.
  * @param paymentNotificationsBuilt whether payment notifications are in this build
  * ([PaymentNotificationsFeature.BUILT]): without them the note has no second row.
- * @param paymentNotifications what the note's second row says about payment notifications: off, or on with how many
- * apps are read (part A gives its state here).
+ * @param paymentNotifications what the note's second row says about payment notifications, read again at each of
+ * its checks (Home shown again, [onResumed]: Android's access may have changed meanwhile): off, or on with how many
+ * apps are read (part A, [PaymentNotificationsNote.of]).
  *
  * Ignore on the payment card puts "Payment ignored" / "₹450 at Swiggy" with Undo in the card's place (v0.3.3 70; flow
  * lane 10). With more payments waiting the next one takes the card's place under the bar (71). The bar goes when its
@@ -146,9 +148,12 @@ class HomeViewModel(
     lendLabels: Flow<Map<Long, LendLabel>> = flowOf(emptyMap()),
     lentSummary: Flow<LentSummary> = flowOf(LentSummary.Empty),
     private val paymentNotificationsBuilt: Boolean = PaymentNotificationsFeature.BUILT,
-    paymentNotifications: Flow<PaymentNotificationsNote> = flowOf(PaymentNotificationsNote.Off),
+    paymentNotifications: (checks: Flow<Unit>) -> Flow<PaymentNotificationsNote> = { flowOf(PaymentNotificationsNote.Off) },
 ) : ViewModel() {
     private val local = MutableStateFlow(LocalState())
+
+    /** Counts the times Home was shown again ([onResumed]), when payment notifications' state is read again. */
+    private val shownAgain = MutableStateFlow(0)
 
     /** Ignore and Undo write one after the other, so a quick Undo always follows the Ignore it takes back. */
     private val writes = Mutex()
@@ -250,7 +255,7 @@ class HomeViewModel(
         local,
         familyData,
         lentSummary.distinctUntilChanged(),
-        paymentNotifications.distinctUntilChanged(),
+        paymentNotifications(shownAgain.map {}).distinctUntilChanged(),
     ) { view, local, familyData, lent, notifications ->
         Side(view, local, familyData, lent, notifications)
     }
@@ -339,7 +344,7 @@ class HomeViewModel(
      * bar already shown for another payment is replaced, and that payment stays ignored.
      */
     private fun ignore(paymentId: Long) {
-        val payment = (state.value?.content as? HomeContent.Tracking)?.detected?.takeIf { it.id == paymentId }
+        val payment = state.value?.content?.detectedPayment?.takeIf { it.id == paymentId }
         local.update {
             it.copy(
                 // Without the card's details there is nothing to name; the payment is still ignored.
@@ -396,6 +401,14 @@ class HomeViewModel(
         local.update { if (it.ignored == bar) it.copy(ignored = null) else it }
     }
 
+    /**
+     * Home is in front again (1.0.0 part A, S8): payment notifications' state is read again, as Android's access or the
+     * apps on this phone may have changed while the person was away.
+     */
+    fun onResumed() {
+        shownAgain.update { it + 1 }
+    }
+
     /** Turns automatic tracking on from the tip when SMS access is already allowed. */
     fun onSmsAccessGranted() {
         viewModelScope.launch { settings.turnSmsTrackingOn(clock) }
@@ -437,6 +450,11 @@ class HomeViewModel(
                 // Two yellow cards never show together: the tip waits until the note's "Got it" (spec b9, D 74).
                 showTrackingTip = !local.tipDismissed && note == null,
                 latest = latestItems,
+                // 1.0.0 part A (A 17): payments read from notifications wait here too while that feature is on; the
+                // oldest, as in the tracking body.
+                detected = detected.firstOrNull()
+                    ?.takeIf { appSettings.paymentNotificationsOn }
+                    ?.toDetectedPayment(now, detected.size - 1, split.lastSplitWith),
             )
             !family && detected.isEmpty() && latest.isEmpty() && lists.cardBills.isEmpty() -> HomeContent.StartFresh
             else -> HomeContent.Tracking(
@@ -460,8 +478,8 @@ class HomeViewModel(
             // Card bills are the person's own, on the Me side only (D16 hides them in manual mode, in the reader).
             cardBills = if (family) emptyList() else lists.cardBills,
             billPaidNotices = if (family) emptyList() else lists.paidNotices,
-            // Manual mode has no payment card, so nothing to have ignored there.
-            ignored = bar?.payment?.takeUnless { content is HomeContent.Manual },
+            // Manual mode has a payment card only while payment notifications are on (A 17); else nothing to ignore.
+            ignored = bar?.payment?.takeUnless { content is HomeContent.Manual && !appSettings.paymentNotificationsOn },
             whatsNew = local.whatsNew,
             // Without a family the Family side has no Family statistics to open, so no ring.
             ringAmounts = if (family) emptyList() else ringAmountsOf(thisMonth.added, thisMonth.currency),
@@ -574,6 +592,7 @@ class HomeViewModel(
             splittable = splittable,
             lendable = LendMath.canLend(expense),
             currency = expense.currency,
+            app = PaymentApps.of(expense.notificationApp),
         )
     }
 
