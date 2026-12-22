@@ -1,21 +1,27 @@
 package com.expenses.app.ui.screens.onboarding
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
@@ -34,14 +40,11 @@ import com.expenses.app.ui.components.ExpenseRowKind
 import com.expenses.app.ui.components.Tag
 import com.expenses.app.ui.components.TagTone
 import com.expenses.app.ui.components.core.AppText
-import com.expenses.app.ui.components.core.EdgeHeight
-import com.expenses.app.ui.components.core.RaisedSurface
 import com.expenses.app.ui.format.formatRupees
 import com.expenses.app.ui.icons.AppIcon
 import com.expenses.app.ui.theme.AppTheme
 import com.expenses.app.ui.theme.LocalReducedMotion
 import com.expenses.app.ui.theme.Motion
-import com.expenses.app.ui.theme.Radius
 import com.expenses.app.ui.theme.Space
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -49,8 +52,14 @@ import kotlinx.coroutines.launch
 /** Height of the illustration at the top of Welcome. */
 private val HeroHeight = 270.dp
 
-/** Diameter of the pink rupee coin in the illustration. */
-private val CoinSize = 60.dp
+/** Diameter of the app's icon in the illustration, and where it sits in it (design/spec/v1.0.0 H 239). */
+private val AppIconSize = 64.dp
+private val AppIconX = 22.dp
+private val AppIconY = (-2).dp
+
+/** A launcher icon's layers are 108 on a side, of which a launcher shows the middle 72. */
+private const val LauncherLayer = 108f
+private const val LauncherShown = 72f
 
 /** The "No typing" badge is the Tag component drawn 1.7 times its size, as in the design. */
 private const val HeroTagScale = 1.7f
@@ -113,8 +122,8 @@ fun WelcomeScreen(onGetStarted: () -> Unit, modifier: Modifier = Modifier, onHav
 }
 
 /**
- * The illustration: three sample expense cards at slight angles, the yellow "No typing" badge and the pink rupee
- * coin. Positions and angles are the design's, each turned about its top left corner as Figma does. It is
+ * The illustration: three sample expense cards at slight angles, the yellow "No typing" badge and the app's icon in a
+ * circle ([RoundAppIcon]). Positions and angles are the design's, each turned about its top left corner as Figma does. It is
  * decoration, so screen readers skip it.
  */
 @Composable
@@ -159,20 +168,30 @@ private fun WelcomeHero() {
             tone = TagTone.Yellow,
             modifier = Modifier.tilted(x = 177.dp, y = (-6).dp, degrees = -8f, scale = HeroTagScale),
         )
-        RaisedSurface(
-            faceColor = AppTheme.colors.accentPink,
-            edgeColor = AppTheme.colors.accentPinkEdge,
-            modifier = Modifier
-                .offset(x = Space.s24)
-                .size(width = CoinSize, height = CoinSize + EdgeHeight),
-            cornerRadius = Radius.full,
-        ) {
-            AppText(
-                text = stringResource(R.string.onboarding_welcome_coin),
-                style = AppTheme.type.headingL,
-                color = AppTheme.colors.textOnBrand,
-            )
-        }
+        RoundAppIcon(modifier = Modifier.offset(x = AppIconX, y = AppIconY))
+    }
+}
+
+/**
+ * The app's icon in a circle, [AppIconSize] across, where the pink rupee coin was (1.0.0; owner, 23 Dec 2026: "i want C
+ * with circle icon, not square", build/keep/v1.0.0/questions.md OW-7; design/spec/v1.0.0 H 239): the launcher icon's two
+ * layers, drawn as a round launcher draws them. The layers are 108 on a side and a launcher shows the middle 72, so
+ * here they are drawn [AppIconSize] * 108 / 72 across behind a circle of [AppIconSize]. Flat, with no raised edge.
+ */
+@Composable
+internal fun RoundAppIcon(modifier: Modifier = Modifier) {
+    val layer = AppIconSize * (LauncherLayer / LauncherShown)
+    Box(modifier = modifier.size(AppIconSize).clip(CircleShape), contentAlignment = Alignment.Center) {
+        Image(
+            painter = painterResource(R.drawable.ic_launcher_background),
+            contentDescription = null,
+            modifier = Modifier.requiredSize(layer),
+        )
+        Image(
+            painter = painterResource(R.mipmap.ic_launcher_foreground),
+            contentDescription = null,
+            modifier = Modifier.requiredSize(layer),
+        )
     }
 }
 

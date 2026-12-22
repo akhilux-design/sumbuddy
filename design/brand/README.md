@@ -28,6 +28,9 @@ icon's two layers:
   layer (coin, pocket, stitch, rivets, face) with their soft shadows, rendered by Figma per density. The solid shapes
   stay inside the 66 dp safe circle (29.3 dp from the centre at most); only the pocket's soft shadow reaches further.
 
+Welcome's illustration shows the same two layers in a circle of 64 (1.0.0, `design/spec/v1.0.0` H 239;
+`RoundAppIcon` in `WelcomeScreen.kt`), so it follows the launcher icon with no export of its own.
+
 The flat mark on the tile (Style=Flat) is not used by the app. The store icon,
 `fastlane/metadata/android/en-US/images/icon.png` (512 x 512), is the same clay icon as a full square (Figma renders
 `1039:13861` at 512/300 without the corner radius; the stores round it); the website's `apple-touch-icon.png` is made

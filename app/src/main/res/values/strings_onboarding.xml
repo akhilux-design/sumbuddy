@@ -5,7 +5,6 @@
 
     <!-- Welcome (00-welcome). The cards at the top are an illustration, not the person's data. -->
     <string name="onboarding_welcome_tag">No typing</string>
-    <string name="onboarding_welcome_coin">₹</string>
     <string name="onboarding_welcome_sample_food_title">Swiggy</string>
     <string name="onboarding_welcome_sample_food_subtitle">Read from your bank SMS</string>
     <string name="onboarding_welcome_sample_food_meta">Just you</string>
