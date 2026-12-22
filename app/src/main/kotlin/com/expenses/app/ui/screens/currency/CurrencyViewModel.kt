@@ -133,6 +133,9 @@ class CurrencyViewModel(
     private val lines = MutableStateFlow<Map<String, CurrencySheetItem>>(emptyMap())
     private val deleting = MutableStateFlow<CurrencyDeleteAsk?>(null)
     private val lineTimers = mutableMapOf<String, Job>()
+
+    /** The currencies a Remove is being written for: a second tap meanwhile does nothing (W4 review, BW4-8). */
+    private val removing = mutableSetOf<String>()
     private val effects = Channel<CurrencySheetEffect>(Channel.BUFFERED)
 
     /** What the host does once ([CurrencySheetEffect]). */
@@ -181,19 +184,30 @@ class CurrencyViewModel(
         }
     }
 
+    /**
+     * Remove on [code]'s row. The row stays on screen a moment after the currency is removed (until the settings and
+     * the totals are read again), so a second tap can come: while a Remove of [code] is being written, or its removed
+     * line shows, it does nothing; before, its "not removable" answer took the first one's line, and its Undo, away.
+     */
     private fun remove(code: String) {
+        if (code in removing || lines.value[code] is CurrencySheetItem.Removed) return
+        removing += code
         viewModelScope.launch {
-            // The line is set first: it shows only once the currency is gone, in the same frame as the row goes.
-            val line = CurrencySheetItem.Removed(code)
-            lines.update { it + (code to line) }
-            when (currencies.remove(code)) {
-                RemoveOutcome.Removed -> startLineTimer(line)
-                RemoveOutcome.HoldsData -> {
-                    dropLine(line)
-                    val use = currencies.observeUse().first()[code] ?: CurrencyUse.None
-                    deleting.value = CurrencyDeleteAsk(code, typed = use.typed, loans = use.loans, fromPhone = use.fromPhone)
+            try {
+                // The line is set first: it shows only once the currency is gone, in the same frame as the row goes.
+                val line = CurrencySheetItem.Removed(code)
+                lines.update { it + (code to line) }
+                when (currencies.remove(code)) {
+                    RemoveOutcome.Removed -> startLineTimer(line)
+                    RemoveOutcome.HoldsData -> {
+                        dropLine(line)
+                        val use = currencies.observeUse().first()[code] ?: CurrencyUse.None
+                        deleting.value = CurrencyDeleteAsk(code, typed = use.typed, loans = use.loans, fromPhone = use.fromPhone)
+                    }
+                    RemoveOutcome.Open, RemoveOutcome.NotRemovable -> dropLine(line)
                 }
-                RemoveOutcome.Open, RemoveOutcome.NotRemovable -> dropLine(line)
+            } finally {
+                removing -= code
             }
         }
     }

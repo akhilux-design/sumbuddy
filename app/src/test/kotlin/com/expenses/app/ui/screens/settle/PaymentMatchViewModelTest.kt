@@ -14,6 +14,7 @@ import com.expenses.app.groups.match.seedGoaWithRahul
 import com.expenses.app.groups.match.smsCredit
 import com.expenses.app.groups.match.smsDebit
 import com.expenses.app.groups.match.untrackedAccount
+import com.expenses.app.notify.PaymentApps
 import com.expenses.app.ui.components.AvatarColor
 import java.time.Duration
 import kotlinx.coroutines.Dispatchers
@@ -27,6 +28,7 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -51,6 +53,13 @@ class PaymentMatchViewModelTest {
     private fun viewModel(creditId: Long) = PaymentMatchViewModel(creditId, env.groups, env.expenses, env.clock)
 
     private suspend fun PaymentMatchViewModel.settled(): PaymentMatchUiState = state.first { it != PaymentMatchUiState.Loading }
+
+    /** [id]'s row as money read from [app]'s notification (1.0.0 part A): no SMS id, no text, the app named. */
+    private suspend fun fromNotification(id: Long, app: String): Long {
+        val row = env.expenses.get(id)!!
+        env.expenses.update(row.copy(notificationApp = app, smsSender = app, smsId = null, originalMessage = null))
+        return id
+    }
 
     @Test fun anUnclearCreditAsksAboutTheFriendWhoOwesThatAmount() = runTest {
         env.seedGroup()
@@ -132,6 +141,70 @@ class PaymentMatchViewModelTest {
         assertTrue(env.groups.observeGroup(G1).first()!!.settlements.isEmpty())
     }
 
+    /** W4 review (BW4-1): an SMS's money names no app; the name was unclear, so the reason row is "Same amount". */
+    @Test fun anSmsCreditNamesNoAppAndAnUnclearNameIsSameAmount() = runTest {
+        env.seedGroup()
+        env.groupExpense(G1, M_ME, 240_000, listOf(M_ME, M_RAHUL))
+        val vm = viewModel(env.smsCredit(120_000, "IMPS 1234"))
+        backgroundScope.launch { vm.state.collect {} }
+
+        val shown = vm.settled() as PaymentMatchUiState.Shown
+        assertNull(shown.app)
+        assertNull(shown.payerName)
+    }
+
+    /** W4 review (BW4-1): money read from Google Pay's notification names the app; an unclear name stays "Same amount". */
+    @Test fun aPaymentAppsCreditNamesTheApp() = runTest {
+        env.seedGroup()
+        env.groupExpense(G1, M_ME, 240_000, listOf(M_ME, M_RAHUL))
+        val vm = viewModel(fromNotification(env.smsCredit(120_000, null), GPAY))
+        backgroundScope.launch { vm.state.collect {} }
+
+        val shown = vm.settled() as PaymentMatchUiState.Shown
+        assertEquals(PaymentApps.of(GPAY), shown.app)
+        assertNull(shown.payerName)
+    }
+
+    /**
+     * W4 review (BW4-2): an HDFC alert email "Rahul Menon paid you ₹1,200" names Rahul clearly; it is asked about only
+     * because it came by email (BW3-6), so the reason row is "Same name" with the name, not "the name was unclear".
+     */
+    @Test fun anEmailCreditWithAClearNameIsAskedAboutBySameName() = runTest {
+        env.seedGroup()
+        env.groupExpense(G1, M_ME, 240_000, listOf(M_ME, M_RAHUL))
+        val vm = viewModel(fromNotification(env.smsCredit(120_000, "Rahul Menon"), GMAIL))
+        backgroundScope.launch { vm.state.collect {} }
+
+        val shown = vm.settled() as PaymentMatchUiState.Shown
+        assertEquals(PaymentApps.of(GMAIL), shown.app)
+        assertEquals("Rahul Menon", shown.payerName)
+    }
+
+    /** W4 review (BW4-2): an SMS naming Rahul clearly, asked about because a loan is open with him: "Same name". */
+    @Test fun anSmsCreditWithAClearNameIsSameName() = runTest {
+        env.seedGroup()
+        env.groupExpense(G1, M_ME, 240_000, listOf(M_ME, M_RAHUL))
+        val vm = viewModel(env.smsCredit(120_000, "RAHUL MENON"))
+        backgroundScope.launch { vm.state.collect {} }
+
+        val shown = vm.settled() as PaymentMatchUiState.Shown
+        assertNull(shown.app)
+        assertEquals("RAHUL MENON", shown.payerName)
+    }
+
+    /** W4 review (BW4-3): Yes on money read from a notification tells All square which app it was. */
+    @Test fun yesOnANotificationsCreditTellsAllSquareTheApp() = runTest {
+        env.seedGroup()
+        env.groupExpense(G1, M_ME, 240_000, listOf(M_ME, M_RAHUL))
+        val vm = viewModel(fromNotification(env.smsCredit(120_000, null), GPAY))
+        backgroundScope.launch { vm.state.collect {} }
+        vm.settled()
+
+        vm.onEvent(PaymentMatchEvent.Yes)
+
+        assertEquals(PaymentMatchUiState.Cleared(G1, M_RAHUL, 120_000, app = GPAY), vm.state.first { it is PaymentMatchUiState.Cleared })
+    }
+
     @Test fun aDebitIsNeverMoneyReceived() = runTest {
         env.seedGroup()
         env.groupExpense(G1, M_ME, 240_000, listOf(M_ME, M_RAHUL))
@@ -140,5 +213,10 @@ class PaymentMatchViewModelTest {
         backgroundScope.launch { vm.state.collect {} }
 
         assertEquals(PaymentMatchUiState.Gone, vm.settled())
+    }
+
+    private companion object {
+        const val GMAIL = "com.google.android.gm"
+        const val GPAY = "com.google.android.apps.nbu.paisa.user"
     }
 }

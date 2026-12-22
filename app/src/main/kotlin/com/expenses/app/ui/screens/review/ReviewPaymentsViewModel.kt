@@ -578,6 +578,7 @@ class ReviewPaymentsViewModel(
             else -> {
                 // A card bill payment is added but not spent: it stays out of the amount, as it does of "so far".
                 val (counted, cardBills) = added.partition { it.countsAsSpending }
+                val decidedPayments = local.decisions.flatMap { it.items } + local.splitDone.values
                 ReviewPaymentsUiState.Sorted(
                     addedCount = added.size,
                     addedMinor = counted.sumOf { it.spentMinor(currency) },
@@ -589,6 +590,8 @@ class ReviewPaymentsViewModel(
                     notCountedCount = cardBills.size,
                     lentCount = lentCount,
                     currency = currency,
+                    // 1.0.0 W4 review (BW4-4): All sorted names the source only when every payment had it.
+                    notificationCount = decidedPayments.count { it.payment.expense.notificationApp != null },
                 )
             }
         }

@@ -157,6 +157,49 @@ class ReviewPaymentsViewModelTest {
         vm.state.first { (it as? ReviewPaymentsUiState.Sorted)?.monthTotalMinor == 45_000L }
     }
 
+    /**
+     * W4 review (BW4-4): manual mode with no SMS access and payment notifications on (A 17's "Review all N"): every
+     * payment of the run came from a notification, and All sorted says so; a run with an SMS too counts them apart.
+     */
+    @Test fun allSortedKnowsHowManyCameFromANotification() = runTest {
+        val googlePay = "com.google.android.apps.nbu.paisa.user"
+        val a = repo.insert(debit(10_000, nov(9)).copy(notificationApp = googlePay, smsSender = googlePay))
+        val b = repo.insert(debit(20_000, nov(10)).copy(notificationApp = googlePay, smsSender = googlePay))
+        val vm = viewModel()
+        backgroundScope.launch { vm.state.collect {} }
+
+        vm.awaitReviewing(a)
+        vm.onEvent(ReviewPaymentsEvent.Decide(a, ReviewDecision.Add))
+        vm.awaitReviewing(b)
+        vm.onEvent(ReviewPaymentsEvent.Decide(b, ReviewDecision.Ignore))
+        var sorted = vm.state.first { it is ReviewPaymentsUiState.Sorted } as ReviewPaymentsUiState.Sorted
+        assertEquals(2, sorted.sortedCount)
+        assertEquals(2, sorted.notificationCount)
+
+        // An SMS arrives and is decided in the same run: one of two came from a notification.
+        vm.onEvent(ReviewPaymentsEvent.Undo)
+        vm.awaitReviewing(b)
+        awaitStatus(b, ExpenseStatus.DETECTED)
+        val sms = repo.insert(debit(30_000, nov(11)))
+        vm.onEvent(ReviewPaymentsEvent.Decide(b, ReviewDecision.Ignore))
+        vm.awaitReviewing(sms)
+        vm.onEvent(ReviewPaymentsEvent.Decide(sms, ReviewDecision.Add))
+        sorted = vm.state.first { it is ReviewPaymentsUiState.Sorted } as ReviewPaymentsUiState.Sorted
+        assertEquals(3, sorted.sortedCount)
+        assertEquals(2, sorted.notificationCount)
+    }
+
+    @Test fun anSmsOnlyRunCountsNoNotification() = runTest {
+        val a = repo.insert(debit(10_000, nov(9)))
+        val vm = viewModel()
+        backgroundScope.launch { vm.state.collect {} }
+        vm.awaitReviewing(a)
+
+        vm.onEvent(ReviewPaymentsEvent.Decide(a, ReviewDecision.Add))
+
+        assertEquals(0, (vm.state.first { it is ReviewPaymentsUiState.Sorted } as ReviewPaymentsUiState.Sorted).notificationCount)
+    }
+
     @Test fun nothingWaitingLetsTheScreenLeave() = runTest {
         repo.insert(debit(99_000, nov(8), direction = Direction.CREDIT))
         val vm = viewModel()

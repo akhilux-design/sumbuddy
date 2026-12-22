@@ -18,6 +18,7 @@ import com.expenses.app.groups.match.observeGroupDetails
 import com.expenses.app.lend.LendRepository
 import com.expenses.app.lend.MatchReason
 import com.expenses.app.lend.PersonChoice
+import com.expenses.app.notify.PaymentApps
 import com.expenses.app.ui.components.AvatarColor
 import com.expenses.app.ui.screens.family.ClearedViewModels
 import com.expenses.app.ui.screens.settle.OwedFor
@@ -134,6 +135,25 @@ class RepaidMatchViewModelTest {
         // More than everything Rahul owes.
         val leftOver = open(credit(700_000, "RAHUL MENON")).step() as RepaidStep.Question
         assertEquals(RepaidOutcome.LeftOver("Rahul", 650_000, 50_000), leftOver.outcome)
+    }
+
+    /**
+     * W4 review (BW4-1; the A 15 / H 246 sample): ₹2,000 in from "Rahul Menon" read from a Google Pay notification names
+     * the app, so the screen says the notification, not an SMS, named him; an SMS's money names no app.
+     */
+    @Test fun moneyReadFromANotificationNamesTheApp() = runTest {
+        lend()
+        val fromSms = credit(200_000, "RAHUL MENON")
+        val googlePay = credit(250_000, "NEFT 0042").let { id ->
+            val row = env.expenses.get(id)!!
+            env.expenses.update(row.copy(notificationApp = GPAY, smsSender = GPAY, smsId = null, originalMessage = null))
+            id
+        }
+
+        assertNull(open(fromSms).shown().header.app)
+        val shown = open(googlePay).shown()
+        assertEquals(PaymentApps.of(GPAY), shown.header.app)
+        assertEquals(MatchReason.SAME_AMOUNT, (shown.step as RepaidStep.Question).reason)
     }
 
     @Test fun yesWritesThePartsAndEndsMarked() = runTest {
@@ -356,5 +376,9 @@ class RepaidMatchViewModelTest {
         loans.borrowPayment(money, PersonChoice.Typed("Rahul Menon"), null)!!
 
         assertEquals(RepaidMatchUiState.NothingToMark, open(money).state.first { it != RepaidMatchUiState.Loading })
+    }
+
+    private companion object {
+        const val GPAY = "com.google.android.apps.nbu.paisa.user"
     }
 }

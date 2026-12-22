@@ -8,6 +8,8 @@ import com.expenses.app.groups.data.GroupDetail
 import com.expenses.app.groups.data.GroupsRepository
 import com.expenses.app.groups.data.SettleMethod
 import com.expenses.app.groups.data.personKeyOf
+import com.expenses.app.notify.PaymentApp
+import com.expenses.app.notify.PaymentApps
 import com.expenses.app.ui.components.AvatarColor
 import com.expenses.app.ui.format.shortName
 import kotlinx.coroutines.flow.SharingStarted
@@ -32,6 +34,8 @@ sealed interface BalanceClearedUiState {
      * @param friendNetMinor the friend's balance with the person over every group now: 0 when all settled, above 0
      * when they still owe the person elsewhere, below 0 when the person owes them.
      * @param avatar the friend's colour, the same on every screen (`MemberBalance.avatar`).
+     * @param app 1.0.0 part A (W4 review, BW4-3): the listed app whose notification the money was read from, or null
+     * for an SMS: "We matched the Google Pay notification to what Rahul owed.".
      */
     @Immutable
     data class Shown(
@@ -40,6 +44,7 @@ sealed interface BalanceClearedUiState {
         val byUpi: Boolean,
         val friendNetMinor: Long,
         val avatar: AvatarColor,
+        val app: PaymentApp? = null,
     ) : BalanceClearedUiState {
         /** The friend's initial for the avatar. */
         val initial: String get() = initialOf(name)
@@ -51,12 +56,16 @@ sealed interface BalanceClearedUiState {
  * several groups opens this once, naming the group with the largest transfer; the Balance Row shows the friend over
  * every group (`observeFriends()` by the friend's key; not listed means all settled), so it reads right whatever group
  * the link names.
+ *
+ * @param app 1.0.0 (W4 review): the package of the listed app whose notification the money was read from, or null for
+ * an SMS ([com.expenses.app.ui.nav.BalanceCleared.app]).
  */
 class BalanceClearedViewModel(
     private val groupId: String,
     private val memberId: String,
     private val amountMinor: Long,
     groups: GroupsRepository,
+    private val app: String? = null,
 ) : ViewModel() {
     /** The screen's state. */
     val state: StateFlow<BalanceClearedUiState> = combine(groups.observeGroup(groupId), groups.observeFriends()) { detail, friends ->
@@ -77,6 +86,7 @@ class BalanceClearedViewModel(
             byUpi = matched == null || matched.method == SettleMethod.UPI,
             friendNetMinor = friends.firstOrNull { it.key == key }?.netMinor ?: 0L,
             avatar = friend.avatar,
+            app = PaymentApps.of(app),
         )
     }
 

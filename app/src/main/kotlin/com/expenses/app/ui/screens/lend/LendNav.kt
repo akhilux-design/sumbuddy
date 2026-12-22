@@ -276,13 +276,15 @@ private fun LeaveWhenGone(navController: NavController, entry: NavBackStackEntry
 private fun LendPaymentRoute(navController: NavController, entry: NavBackStackEntry) {
     val viewModel = appViewModel { app ->
         val savedState = createSavedStateHandle()
+        val route = savedState.toRoute<LendPayment>()
         LendPaymentViewModel(
-            expenseId = savedState.toRoute<LendPayment>().expenseId,
+            expenseId = route.expenseId,
             expenses = app.expenses,
             loans = app.loans,
             clock = app.clock,
             savedState = savedState,
             groupColors = app.groups.observeAvatarColors(),
+            personId = route.personId,
         )
     }
     val state by viewModel.state.collectAsStateWithLifecycle()

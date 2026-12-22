@@ -96,7 +96,9 @@ fun BalanceClearedScreen(state: BalanceClearedUiState, onEvent: (BalanceClearedE
         )
         InfoRow(
             title = stringResource(R.string.settle_cleared_nothing_title),
-            subtitle = stringResource(R.string.settle_cleared_nothing_body, shown.name),
+            // 1.0.0 W4 review (BW4-3): money read from a notification names it, not an SMS.
+            subtitle = shown.app?.let { stringResource(R.string.paynotif_cleared_nothing_body, stringResource(it.name), shown.name) }
+                ?: stringResource(R.string.settle_cleared_nothing_body, shown.name),
             icon = AppIcon.Sparkle,
         )
     }

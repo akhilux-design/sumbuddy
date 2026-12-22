@@ -42,6 +42,7 @@ import com.expenses.app.preview.screens.reviewScreenPreviews
 import com.expenses.app.preview.screens.settleScreenPreviews
 import com.expenses.app.preview.screens.signInScreenPreviews
 import com.expenses.app.preview.screens.smsCutNoteScreenPreviews
+import com.expenses.app.preview.screens.sourceWordsPreviews
 import com.expenses.app.preview.screens.splitScreenPreviews
 import com.expenses.app.preview.screens.splitwiseScreenPreviews
 import com.expenses.app.preview.screens.statsScreenPreviews
@@ -114,6 +115,8 @@ object PreviewRegistry {
             payNotifWiringPreviews,
             // 1.0.0 part G1 prepared (W4 lane 2): the Currency sheet and Add a currency.
             currencyScreenPreviews,
+            // 1.0.0 W4 review: Money received, All square, All sorted and Lent or paid back for money read from a notification.
+            sourceWordsPreviews,
         ).flatten().sortedBy { it.name }
     }
 

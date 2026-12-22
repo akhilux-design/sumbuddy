@@ -872,8 +872,14 @@ private fun SortedContent(
                 .fillMaxWidth()
                 .semantics { heading() },
         )
+        // 1.0.0 W4 review (BW4-4): "from your SMS" only when none of them came from a notification.
+        val sortedBody = when {
+            state.notificationCount <= 0 -> R.plurals.review_sorted_body
+            state.notificationCount >= state.sortedCount -> R.plurals.paynotif_sorted_body
+            else -> R.plurals.paynotif_sorted_body_mixed
+        }
         AppText(
-            text = pluralStringResource(R.plurals.review_sorted_body, state.sortedCount, state.sortedCount),
+            text = pluralStringResource(sortedBody, state.sortedCount, state.sortedCount),
             style = AppTheme.type.bodyL,
             modifier = Modifier.fillMaxWidth(),
             color = AppTheme.colors.textSecondary,

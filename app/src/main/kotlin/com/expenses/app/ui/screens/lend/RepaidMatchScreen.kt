@@ -19,6 +19,7 @@ import androidx.compose.ui.text.style.TextAlign
 import com.expenses.app.R
 import com.expenses.app.data.model.Expense
 import com.expenses.app.lend.MatchReason
+import com.expenses.app.notify.PaymentApp
 import com.expenses.app.ui.components.AppButton
 import com.expenses.app.ui.components.BalanceRow
 import com.expenses.app.ui.components.BalanceRowDirection
@@ -36,13 +37,15 @@ import com.expenses.app.ui.icons.AppIcon
 import com.expenses.app.ui.screens.payment.shortDate
 import com.expenses.app.ui.screens.settle.MoneyReceivedHeader
 import com.expenses.app.ui.screens.settle.OwedFor
+import com.expenses.app.ui.screens.settle.sameNameText
 import com.expenses.app.ui.theme.AppTheme
 import com.expenses.app.ui.theme.Space
 import java.time.LocalDate
 
 /**
  * Money received for a loan (design/spec/screens/03-getting-paid-back 77, 81 to 84, 87, 89, 90): the money in at the
- * top ("From SMS", "+₹2,000", "HDFC Bank ••4521 · just now"), then the question of the step:
+ * top ("From SMS", "+₹2,000", "HDFC Bank ••4521 · just now"; "From a notification" and the app for money read from one),
+ * then the question of the step:
  * - "Was this Rahul paying you back?" (B 31 to B 34): MONEY YOU LENT with the loan's Balance Row, "Another loan or
  *   person", why ("Same name" or "Same amount"), and above "Yes, mark as repaid" / "No, something else" the Loan Status
  *   pill of what the loan becomes with its line;
@@ -98,9 +101,10 @@ private fun RepaidPage(state: RepaidMatchUiState.Shown, title: String, onEvent: 
             minutesAgo = header.minutesAgo,
             day = header.olderDay?.let { shortDate(it, header.today) },
             currency = header.currency,
+            app = header.app,
         )
         when (step) {
-            is RepaidStep.Question -> QuestionBody(step, header.today, header.currency, onEvent)
+            is RepaidStep.Question -> QuestionBody(step, header.today, header.currency, header.app, onEvent)
             is RepaidStep.LoanOrGroup -> LoanOrGroupBody(step, header.amountMinor, onEvent)
             is RepaidStep.Choose -> ChooseBody(step, header.today, header.currency, onEvent)
         }
@@ -119,9 +123,18 @@ private fun StepHeading(text: String) {
     )
 }
 
-/** B 31 to B 34: the loan suggested, "Another loan or person" and why it was suggested. */
+/**
+ * B 31 to B 34: the loan suggested, "Another loan or person" and why it was suggested. Money read from a notification
+ * ([app]) says the notification named the friend, or that the name in it was unclear (1.0.0 W4 review, BW4-1).
+ */
 @Composable
-private fun QuestionBody(step: RepaidStep.Question, today: LocalDate, currency: String, onEvent: (RepaidMatchEvent) -> Unit) {
+private fun QuestionBody(
+    step: RepaidStep.Question,
+    today: LocalDate,
+    currency: String,
+    app: PaymentApp?,
+    onEvent: (RepaidMatchEvent) -> Unit,
+) {
     val loan = step.loan
     StepHeading(stringResource(R.string.lend_repaid_question, loan.friend))
     SectionLabel(text = stringResource(R.string.lend_repaid_money_you_lent))
@@ -143,12 +156,15 @@ private fun QuestionBody(step: RepaidStep.Question, today: LocalDate, currency: 
     when (step.reason) {
         MatchReason.SAME_NAME -> InfoRow(
             title = stringResource(R.string.lend_repaid_same_name),
-            subtitle = stringResource(R.string.lend_repaid_same_name_body, step.smsName),
+            subtitle = sameNameText(app, step.smsName),
             icon = AppIcon.User,
         )
         MatchReason.SAME_AMOUNT -> InfoRow(
             title = stringResource(R.string.lend_repaid_same_amount),
-            subtitle = stringResource(R.string.lend_repaid_same_amount_body, loan.friend),
+            subtitle = stringResource(
+                if (app != null) R.string.paynotif_repaid_same_amount_body else R.string.lend_repaid_same_amount_body,
+                loan.friend,
+            ),
             icon = AppIcon.Target,
         )
     }

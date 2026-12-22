@@ -14,8 +14,11 @@ import kotlinx.coroutines.flow.Flow
  * Deleting the currency deletes them.
  * @param fromPhone payments read from the phone in it (bank SMS and payment notifications: source SMS), whatever their
  * status. Adding the currency moves them there; deleting it puts them back under rupees.
- * @param fromPhoneKept of [fromPhone], the ones the person added, marked lent or marked as paying back (ADDED, LENT,
- * GAVE_BACK): with [typed] and the loans, what makes a currency hold data. Waiting and ignored ones do not.
+ * @param fromPhoneKept of [fromPhone], the ones the person added, marked lent or marked as paying back (debits ADDED,
+ * and LENT or GAVE_BACK): with [typed] and the loans, what makes a currency hold data. Waiting and ignored ones do not,
+ * nor does money in: the app lists every credit read as ADDED by itself, so ADDED on a credit never means the person
+ * did anything (1.0.0 W4 review, questions.md BW4-7). Money in marked as borrowed or as paying back a loan counts
+ * through its loan.
  */
 data class CurrencyRowCounts(
     val currency: String,
@@ -54,7 +57,8 @@ interface CurrencyDao {
         "SELECT currency, " +
             "SUM(CASE WHEN source = 'MANUAL' THEN 1 ELSE 0 END) AS typed, " +
             "SUM(CASE WHEN source = 'SMS' THEN 1 ELSE 0 END) AS fromPhone, " +
-            "SUM(CASE WHEN source = 'SMS' AND status IN ('ADDED', 'LENT', 'GAVE_BACK') THEN 1 ELSE 0 END) AS fromPhoneKept " +
+            "SUM(CASE WHEN source = 'SMS' AND ((status = 'ADDED' AND direction = 'DEBIT') OR status IN ('LENT', 'GAVE_BACK')) " +
+            "THEN 1 ELSE 0 END) AS fromPhoneKept " +
             "FROM expenses GROUP BY currency",
     )
     fun observeRowCounts(): Flow<List<CurrencyRowCounts>>

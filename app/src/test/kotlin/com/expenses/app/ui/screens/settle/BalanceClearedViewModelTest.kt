@@ -15,6 +15,7 @@ import com.expenses.app.groups.match.groupExpense
 import com.expenses.app.groups.match.seedGoaWithRahul
 import com.expenses.app.groups.match.smsCredit
 import com.expenses.app.ingest.IngestResult
+import com.expenses.app.notify.PaymentApps
 import com.expenses.app.ui.components.AvatarColor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -101,6 +102,25 @@ class BalanceClearedViewModelTest {
         assertEquals("Priya", shown.name)
         assertEquals(false, shown.byUpi)
         assertEquals(0L, shown.friendNetMinor)
+    }
+
+    /**
+     * W4 review (BW4-3): money read from a notification ([com.expenses.app.ui.nav.BalanceCleared.app]) names the app
+     * for "We matched the Google Pay notification…"; an SMS's and a package that is not listed name none.
+     */
+    @Test fun moneyReadFromANotificationNamesTheApp() = runTest {
+        env.seedGroup()
+        env.groupExpense(G1, M_ME, 240_000, listOf(M_ME, M_RAHUL))
+        receive(120_000, "Rahul")
+        val googlePay = "com.google.android.apps.nbu.paisa.user"
+
+        suspend fun appOf(app: String?) = BalanceClearedViewModel(G1, M_RAHUL, 120_000, env.groups, app).let { vm ->
+            backgroundScope.launch { vm.state.collect {} }
+            vm.shown().app
+        }
+        assertEquals(PaymentApps.of(googlePay), appOf(googlePay))
+        assertEquals(null, appOf(null))
+        assertEquals(null, appOf("com.example.other"))
     }
 
     @Test fun aGroupThatIsGoneGoesHome() = runTest {

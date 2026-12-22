@@ -14,6 +14,8 @@ import com.expenses.app.groups.match.CreditMatching
 import com.expenses.app.groups.match.OwingFriend
 import com.expenses.app.groups.match.SettlementMatcher
 import com.expenses.app.groups.match.observeGroupDetails
+import com.expenses.app.notify.PaymentApp
+import com.expenses.app.notify.PaymentApps
 import com.expenses.app.ui.components.AvatarColor
 import com.expenses.app.ui.format.shortName
 import com.expenses.parser.Direction
@@ -51,8 +53,10 @@ sealed interface PaymentMatchUiState {
      * "Yes, clear it" was done: the caller opens All square for [memberId] in [groupId] (the largest transfer).
      *
      * @param amountMinor what arrived, in paise.
+     * @param app 1.0.0 (W4 review, BW4-3): the package of the listed app the money was read from, for All square's
+     * words; null for an SMS.
      */
-    data class Cleared(val groupId: String, val memberId: String, val amountMinor: Long) : PaymentMatchUiState
+    data class Cleared(val groupId: String, val memberId: String, val amountMinor: Long, val app: String? = null) : PaymentMatchUiState
 
     /**
      * Money in that may be a friend paying back.
@@ -65,6 +69,11 @@ sealed interface PaymentMatchUiState {
      * @param owedFor what they owe for.
      * @param owedMinor what they owe, in paise (the same as [amountMinor]).
      * @param friendAvatar the friend's colour, the same on every screen (`MemberBalance.avatar`).
+     * @param app 1.0.0 part A (W4 review, BW4-1): the listed app whose notification the money was read from, or null for
+     * an SMS: the Tag reads "From a notification" and the line names the app.
+     * @param payerName the name (else the UPI ID) the message printed when it names the friend clearly
+     * ([CreditMatch.Clear]: asked because a loan is open with them, or because it came by email): the reason row is
+     * "Same name" with it. Null when the name was unclear ([CreditMatch.Ask]): "Same amount", as drawn.
      */
     @Immutable
     data class Shown(
@@ -76,6 +85,8 @@ sealed interface PaymentMatchUiState {
         val owedFor: OwedFor,
         val owedMinor: Long,
         val friendAvatar: AvatarColor,
+        val app: PaymentApp? = null,
+        val payerName: String? = null,
     ) : PaymentMatchUiState {
         /** The friend's initial for the avatar. */
         val friendInitial: String get() = initialOf(friendName)
@@ -138,7 +149,8 @@ class PaymentMatchViewModel(
             return PaymentMatchUiState.Gone
         }
         val friends = CreditMatching.owingFriends(details)
-        val friend = when (val match = CreditMatching.match(credit.amountMinor, credit.counterparty, credit.counterpartyVpa, friends)) {
+        val match = CreditMatching.match(credit.amountMinor, credit.counterparty, credit.counterpartyVpa, friends)
+        val friend = when (match) {
             CreditMatch.None -> null
             is CreditMatch.Ask -> match.friend
             is CreditMatch.Clear -> match.friend
@@ -166,8 +178,16 @@ class PaymentMatchViewModel(
             owedFor = owedFor(friend),
             owedMinor = friend.totalMinor,
             friendAvatar = avatar,
+            app = PaymentApps.of(credit.notificationApp),
+            payerName = if (match is CreditMatch.Clear) payerNameOf(credit, friend) else null,
         )
     }
+
+    /** The name the message printed, else its UPI ID, else (named by the UPI ID the friend has) the friend's name. */
+    private fun payerNameOf(credit: Expense, friend: OwingFriend): String =
+        credit.counterparty?.trim()?.takeIf(String::isNotEmpty)
+            ?: credit.counterpartyVpa?.trim()?.takeIf(String::isNotEmpty)
+            ?: friend.name
 
     private fun clear() {
         if (clearing.value || cleared.value != null) return
@@ -177,7 +197,14 @@ class PaymentMatchViewModel(
             try {
                 val settled = SettlementMatcher.settleCredit(groups, friend, credit, clock.zone)
                 val largest = settled.maxByOrNull { it.amountMinor }
-                if (largest != null) cleared.value = PaymentMatchUiState.Cleared(largest.groupId, largest.memberId, credit.amountMinor)
+                if (largest != null) {
+                    cleared.value = PaymentMatchUiState.Cleared(
+                        largest.groupId,
+                        largest.memberId,
+                        credit.amountMinor,
+                        app = PaymentApps.of(credit.notificationApp)?.packageName,
+                    )
+                }
             } finally {
                 clearing.value = false
             }

@@ -4,6 +4,7 @@ import androidx.compose.runtime.Immutable
 import com.expenses.app.data.model.Expense
 import com.expenses.app.lend.LoanStatus
 import com.expenses.app.lend.MatchReason
+import com.expenses.app.notify.PaymentApp
 import com.expenses.app.ui.components.AvatarColor
 import com.expenses.app.ui.screens.settle.OwedFor
 import java.time.LocalDate
@@ -56,7 +57,8 @@ sealed interface RepaidMatchUiState {
 }
 
 /**
- * The money in at the top of Money received: "From SMS", "+₹2,000", "HDFC Bank ••4521 · just now".
+ * The money in at the top of Money received: "From SMS", "+₹2,000", "HDFC Bank ••4521 · just now"; for money read from a
+ * notification "From a notification" and the app (1.0.0 W4 review, BW4-1).
  *
  * @param amountMinor what arrived, in paise.
  * @param accountName the account it arrived in (its name, else its bank), or null.
@@ -65,6 +67,8 @@ sealed interface RepaidMatchUiState {
  * @param olderDay the day it arrived when that is more than a day ago (said in place of "N hours ago"), else null.
  * @param today the day today, for [olderDay]'s year.
  * @param currency 1.0.0: the money in's currency, the one of every loan this screen offers (spec-G.md R3).
+ * @param app 1.0.0 part A (W4 review, BW4-1): the listed app whose notification the money was read from, or null for
+ * an SMS. The reason rows then speak of the notification, not the SMS.
  */
 @Immutable
 data class MoneyInHeader(
@@ -75,6 +79,7 @@ data class MoneyInHeader(
     val olderDay: LocalDate? = null,
     val today: LocalDate,
     val currency: String = Expense.INR,
+    val app: PaymentApp? = null,
 )
 
 /** The question Money received asks. */
@@ -85,7 +90,8 @@ sealed interface RepaidStep {
      *
      * @param loan the loan suggested.
      * @param reason why the friend was suggested: "Same name" or "Same amount".
-     * @param smsName the name (else the UPI ID) the SMS prints, for "The SMS says it came from Rahul Menon.".
+     * @param smsName the name (else the UPI ID) the message prints, for "The SMS says it came from Rahul Menon." (or
+     * "The Google Pay notification says…", [MoneyInHeader.app]).
      * @param outcome what "Yes, mark as repaid" would do.
      */
     data class Question(val loan: LoanFace, val reason: MatchReason, val smsName: String, val outcome: RepaidOutcome) : RepaidStep

@@ -61,6 +61,9 @@ sealed interface ReviewPaymentsUiState {
      * @param lentCount payments marked as lent to a friend in this run (design/spec/screens/02-everyday 252): "Lent 1"
      * / "Not counted. Listed under Lent."
      * @param currency 1.0.0: the open currency [addedMinor] and [monthTotalMinor] are in.
+     * @param notificationCount 1.0.0 part A (W4 review, BW4-4): of the [sortedCount] payments, how many were read from a
+     * notification. None: "3 payments from your SMS are sorted." (as drawn); all: "3 payments from your notifications
+     * are sorted."; some: "3 payments are sorted.".
      */
     @Immutable
     data class Sorted(
@@ -74,6 +77,7 @@ sealed interface ReviewPaymentsUiState {
         val notCountedCount: Int = 0,
         val lentCount: Int = 0,
         val currency: String = Expense.INR,
+        val notificationCount: Int = 0,
     ) : ReviewPaymentsUiState {
         /** Every payment decided in this review. */
         val sortedCount: Int get() = addedCount + ignoredCount + lentCount

@@ -221,9 +221,17 @@ private fun ChooseBody(step: PayBackStep.Choose, header: PayBackHeader, onEvent:
                 icon = AppIcon.CheckCircle,
             )
         }
+        // 1.0.0 W4 review (BW4-5): the drawn words speak of an SMS; a notification's payment and a typed one say theirs.
         MatchReason.SAME_AMOUNT -> InfoRow(
             title = stringResource(R.string.lend_repaid_same_amount),
-            subtitle = stringResource(R.string.lend_payback_same_amount_body, match.friend),
+            subtitle = stringResource(
+                when {
+                    header.typed -> R.string.lend_payback_same_amount_body_typed
+                    header.app != null -> R.string.paynotif_payback_same_amount_body
+                    else -> R.string.lend_payback_same_amount_body
+                },
+                match.friend,
+            ),
             icon = AppIcon.Target,
         )
     }

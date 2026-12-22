@@ -420,9 +420,11 @@ data class PaymentMatch(val creditExpenseId: Long)
  * @param groupId the group.
  * @param memberId the friend who paid.
  * @param amountMinor what arrived, in paise.
+ * @param app 1.0.0 W4 review (part A, questions.md BW4-3): the package of the listed app whose notification the money
+ * was read from, for "We matched the Google Pay notification…"; null for an SMS.
  */
 @Serializable
-data class BalanceCleared(val groupId: String, val memberId: String, val amountMinor: Long)
+data class BalanceCleared(val groupId: String, val memberId: String, val amountMinor: Long, val app: String? = null)
 
 /**
  * Remind on WhatsApp (design 03-getting-paid-back/05-remind-on-whatsapp): the message and the friend's pay link, sent
@@ -559,9 +561,12 @@ data class StatisticsCategory(
  * opened from Home's payment card, Review payments, Add to expenses and Expense detail. Owned by the lend feature.
  *
  * @param expenseId the payment to mark as lent.
+ * @param personId 1.0.0 part E (W4 review, questions.md BW4-6): the friend chosen to start with, as "Lent to Sneha" on
+ * Lent or paid back named them (E 115, [com.expenses.app.lend.LendPerson.id]); null for the friend the payment names
+ * (0.4.0).
  */
 @Serializable
-data class LendPayment(val expenseId: Long)
+data class LendPayment(val expenseId: Long, val personId: Long? = null)
 
 /**
  * Lent (result) (design/spec/screens/02-everyday 261): "Lent to Priya" with Done and Undo, after "Mark as lent".

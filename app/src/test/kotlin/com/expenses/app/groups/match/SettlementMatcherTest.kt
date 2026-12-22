@@ -416,6 +416,22 @@ class SettlementMatcherTest {
         assertEquals("Rahul paid you ₹1,200", notifications().single().title())
     }
 
+    /**
+     * W4 review (BW4-3): the notification's All square link names the app the money was read from, so All square says
+     * "We matched the Google Pay notification…", not the payment SMS.
+     */
+    @Test fun allSquareFromAPaymentAppsNotificationNamesTheApp() = runTest {
+        env.seedGroup()
+        env.groupExpense(G1, M_ME, 240_000, listOf(M_ME, M_RAHUL))
+        val credit = fromNotification(env.smsCredit(120_000, "Rahul Menon"), GPAY)
+
+        assertEquals(setOf(credit), matcher.onNewPayments(credits(credit)))
+
+        val posted = notifications().single()
+        assertTrue(posted.opens(AppLink.AllSquare(G1, M_RAHUL, 120_000, app = GPAY)))
+        assertFalse(posted.opens(AppLink.AllSquare(G1, M_RAHUL, 120_000)))
+    }
+
     /** A debit read from an email never settles a Pay by UPI: it waits for the person. */
     @Test fun aDebitReadFromAnEmailNeverSettlesPayByUpi() = runTest {
         payingRahul()

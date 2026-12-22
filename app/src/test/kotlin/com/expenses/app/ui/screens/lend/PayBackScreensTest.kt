@@ -81,6 +81,35 @@ class PayBackScreensTest {
         ).assertExists()
     }
 
+    /**
+     * W4 review (BW4-5): a Gmail payment of ₹3,000 with no payee matching Sneha's ₹3,000 by amount says the name in the
+     * notification was unclear, under its own "From a notification · Gmail" header; never "the SMS".
+     */
+    @Test fun sameAmountFromANotificationSpeaksOfTheNotification() {
+        val gmail = PaymentApps.of(PaymentApps.GMAIL)!!
+        val sample = LendSamples.payBackSameAmount
+        show { PayBackScreen(state = sample.copy(header = sample.header.copy(payee = null, app = gmail)), onEvent = {}) }
+
+        compose.onNodeWithText("FROM A NOTIFICATION", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText(
+            "It matches what you still have to give back to Sneha, but the name in the notification was unclear.",
+            useUnmergedTree = true,
+        ).assertExists()
+        compose.onNodeWithText("SMS", substring = true, useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    /** W4 review (BW4-5): ₹3,000 typed by hand to "Landlord" matches by amount; no message named anyone. */
+    @Test fun sameAmountTypedByHandNamesNoMessage() {
+        val sample = LendSamples.payBackSameAmount
+        val state = sample.copy(header = sample.header.copy(account = null, payee = "Landlord", typed = true))
+        show { PayBackScreen(state = state, onEvent = {}) }
+
+        compose.onNodeWithText("ADDED BY HAND", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("It matches what you still have to give back to Sneha.", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("SMS", substring = true, useUnmergedTree = true).assertDoesNotExist()
+        compose.onNodeWithText("notification", substring = true, useUnmergedTree = true).assertDoesNotExist()
+    }
+
     @Test fun lessAndOverTwoLoans() {
         show { PayBackScreen(state = LendSamples.payBackLess, onEvent = {}) }
         compose.onNodeWithContentDescription("Part repaid", useUnmergedTree = true).assertExists()

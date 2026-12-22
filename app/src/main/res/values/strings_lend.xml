@@ -518,6 +518,9 @@
     <string name="lend_payback_goes_to">This goes to %1$s.</string>
     <!-- Same amount, the name unclear. Sneha -->
     <string name="lend_payback_same_amount_body">It matches what you still have to give back to %1$s, but the name on the SMS was unclear.</string>
+    <!-- 1.0.0 W4 review (questions.md BW4-5; not drawn): the same for a payment typed in by hand, which no message named.
+         Sneha. A payment read from a notification: paynotif_payback_same_amount_body. -->
+    <string name="lend_payback_same_amount_body_typed">It matches what you still have to give back to %1$s.</string>
     <!-- Above the buttons, after the pill: what the loan becomes. -->
     <string name="lend_payback_in_full">This gives back the loan in full.</string>
     <!-- Spread over loans: "₹3,000 gives back the loan of 2 Nov." then "₹1,000 goes to the loan of 10 Nov." for each next one. -->

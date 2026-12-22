@@ -49,6 +49,8 @@ import kotlinx.coroutines.launch
  * @param savedState where the typed name, the choice and the note are kept while Android stops the app.
  * @param groupColors the avatar colours of the person's groups (`GroupsRepository.observeAvatarColors`), so a group
  * friend has the colour they have in Groups.
+ * @param personId 1.0.0 (W4 review, questions.md BW4-6): the friend to start with, as "Lent to Sneha" on Lent or paid
+ * back named them (E 115); null for the person the payment names. Either way only when nothing was kept from before.
  */
 class LendPaymentViewModel(
     private val expenseId: Long,
@@ -57,6 +59,7 @@ class LendPaymentViewModel(
     private val clock: Clock,
     savedState: SavedStateHandle = SavedStateHandle(),
     groupColors: Flow<AvatarColors> = flowOf(AvatarColors.None),
+    private val personId: Long? = null,
 ) : ViewModel() {
     /** What only this screen holds. */
     private data class Local(
@@ -94,8 +97,10 @@ class LendPaymentViewModel(
             val payment = expenses.get(expenseId)
             val listed = loans.pickerPeople(payment?.payee, payment?.counterpartyVpa, currency = payment?.currency ?: Expense.INR)
             if (!restored) {
-                // The person the payment names is chosen to start with (A 06); with nobody named, nobody is (A 09).
-                listed.firstOrNull { it.matchesPayment }?.let { first -> local.update { it.copy(chosenKey = keyOf(first)) } }
+                // The friend Lent or paid back named (E 115; pickerPeople lists every lender), else the person the
+                // payment names is chosen to start with (A 06); with nobody named, nobody is (A 09).
+                val named = personId?.let { id -> listed.firstOrNull { (it.choice as? PersonChoice.Existing)?.personId == id } }
+                (named ?: listed.firstOrNull { it.matchesPayment })?.let { first -> local.update { it.copy(chosenKey = keyOf(first)) } }
             }
             people.value = listed
         }

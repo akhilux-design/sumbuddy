@@ -58,15 +58,18 @@ private fun PayBackRoute(navController: NavController, entry: NavBackStackEntry)
     LaunchedEffect(state) {
         if (!navController.isCurrent(entry)) return@LaunchedEffect
         val fromAddToExpenses = navController.previousBackStackEntry?.destination?.hasRoute<AddToExpenses>() == true
-        when (state) {
+        when (val now = state) {
             PayBackUiState.Marked -> {
                 haptics.confirm()
                 navController.navigate(PaidBack(debitId)) {
                     if (fromAddToExpenses) popUpTo<AddToExpenses> { inclusive = true } else popUpTo<PayBack> { inclusive = true }
                 }
             }
-            // Lent to a friend decides for itself whether Add to expenses goes, as when it is opened from there.
-            is PayBackUiState.OpenLend -> navController.navigate(LendPayment(debitId)) { popUpTo<PayBack> { inclusive = true } }
+            // Lent to a friend decides for itself whether Add to expenses goes, as when it is opened from there. The
+            // friend "Lent to Sneha" named is chosen there (W4 review, BW4-6).
+            is PayBackUiState.OpenLend -> navController.navigate(LendPayment(debitId, now.personId)) {
+                popUpTo<PayBack> { inclusive = true }
+            }
             else -> Unit
         }
     }

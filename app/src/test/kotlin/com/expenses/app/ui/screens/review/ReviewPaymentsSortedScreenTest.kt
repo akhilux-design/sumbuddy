@@ -56,6 +56,31 @@ class ReviewPaymentsSortedScreenTest {
         compose.onAllNodesWithText("is in your", substring = true, useUnmergedTree = true).assertCountEquals(0)
     }
 
+    /** Design 38's words for a run of SMS only. */
+    @Test fun aRunOfSmsSaysFromYourSms() {
+        show(ReviewPaymentsSamples.sorted)
+        compose.onNodeWithText("14 payments from your SMS are sorted.", useUnmergedTree = true).assertExists()
+    }
+
+    /** W4 review (BW4-4): a run of notification payments only never claims an SMS. */
+    @Test fun aRunOfNotificationsSaysFromYourNotifications() {
+        show(ReviewPaymentsSamples.sorted.copy(addedCount = 3, ignoredCount = 0, notificationCount = 3))
+        compose.onNodeWithText("3 payments from your notifications are sorted.", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("SMS", substring = true, useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    /** W4 review (BW4-4): a run of both names neither. */
+    @Test fun aMixedRunNamesNoSource() {
+        show(ReviewPaymentsSamples.sorted.copy(notificationCount = 3))
+        compose.onNodeWithText("14 payments are sorted.", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("SMS", substring = true, useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test fun oneNotificationPayment() {
+        show(ReviewPaymentsSamples.sorted.copy(addedCount = 1, ignoredCount = 0, notificationCount = 1))
+        compose.onNodeWithText("1 payment from your notifications is sorted.", useUnmergedTree = true).assertExists()
+    }
+
     @Test fun doneAndBackEndTheRun() {
         show(ReviewPaymentsSamples.sorted)
         compose.onNodeWithText("Done").performClick()

@@ -10,6 +10,7 @@ import com.expenses.app.data.repository.TestDatabase
 import com.expenses.app.data.repository.nov
 import com.expenses.app.groups.data.Person
 import com.expenses.app.lend.CannotLend
+import com.expenses.app.lend.LoanDirection
 import com.expenses.app.lend.PersonChoice
 import com.expenses.app.ui.screens.family.ClearedViewModels
 import com.expenses.parser.Direction
@@ -76,8 +77,8 @@ class LendPaymentViewModelTest {
         loans.addLoan(PersonChoice.Typed("Rahul"), 150_000, LocalDate.of(2026, 11, 14), "Concert tickets")
     }
 
-    private fun TestScope.open(expenseId: Long, saved: SavedStateHandle = SavedStateHandle()): LendPaymentViewModel {
-        val vm = viewModels.keep { LendPaymentViewModel(expenseId, expenses, loans, test.clock, saved) }
+    private fun TestScope.open(expenseId: Long, saved: SavedStateHandle = SavedStateHandle(), personId: Long? = null): LendPaymentViewModel {
+        val vm = viewModels.keep { LendPaymentViewModel(expenseId, expenses, loans, test.clock, saved, personId = personId) }
         backgroundScope.launch { vm.state.collect {} }
         return vm
     }
@@ -103,6 +104,43 @@ class LendPaymentViewModelTest {
         assertEquals(250_000L, form.header.amountMinor)
         assertFalse(form.header.typed)
         assertFalse(form.picker.nobodyYet)
+    }
+
+    /**
+     * Sneha Iyer owes ₹2,000 (lent 1 Nov) and Sneha Rao lent the person ₹3,000 (2 Nov); returns Sneha Rao's id.
+     * People lent to are listed before people only borrowed from, and 0.4.0's rule compares first names only.
+     */
+    private suspend fun twoSnehas(): Long {
+        loans.addLoan(PersonChoice.Typed("Sneha Iyer"), 200_000, LocalDate.of(2026, 11, 1), null)
+        val rao = loans.addLoan(PersonChoice.Typed("Sneha Rao"), 300_000, LocalDate.of(2026, 11, 2), null, LoanDirection.BORROWED)!!
+        return loans.observeLoan(rao).first()!!.person.id
+    }
+
+    /**
+     * W4 review (BW4-6; E 115): "Lent to Sneha" on Lent or paid back, for a payment to "SNEHA RAO", opens Lent to a
+     * friend with Sneha Rao chosen, not the first Sneha in the list.
+     */
+    @Test fun theFriendLentOrPaidBackNamedIsChosen() = runTest {
+        val rao = twoSnehas()
+        val payment = debit(300_000, payee = "SNEHA RAO")
+
+        // Without one: 0.4.0's first match, Sneha Iyer (lent to, so listed first).
+        assertEquals("Sneha Iyer", open(payment).form().picker.rows.single { it.chosen }.name)
+        // Named: Sneha Rao, and "Mark as lent" lends to her.
+        val vm = open(payment, personId = rao)
+        assertEquals("Sneha Rao", vm.form().picker.rows.single { it.chosen }.name)
+        vm.onEvent(LendPaymentEvent.Mark)
+        val loanId = (vm.state.first { it is LendPaymentUiState.Lent } as LendPaymentUiState.Lent).loanId
+        assertEquals(rao, loans.observeLoan(loanId).first()!!.person.id)
+    }
+
+    /** W4 review (BW4-6): matched by amount or by a UPI ID that names nobody, the friend is still chosen. */
+    @Test fun theFriendNamedIsChosenWhenThePaymentNamesNobody() = runTest {
+        val rao = twoSnehas()
+        val payment = debit(300_000, payee = "9876543210@ybl")
+
+        assertTrue(open(payment).form().picker.rows.none { it.chosen })
+        assertEquals("Sneha Rao", open(payment, personId = rao).form().picker.rows.single { it.chosen }.name)
     }
 
     @Test fun markAsLentWritesTheLoanAndMovesOn() = runTest {

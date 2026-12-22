@@ -109,7 +109,7 @@ private fun PaymentMatchRoute(navController: NavController, entry: NavBackStackE
     LaunchedEffect(cleared) {
         if (cleared == null || !navController.isCurrent(entry)) return@LaunchedEffect
         GroupNotifications(context).cancelAsk(creditId)
-        navController.navigate(BalanceCleared(cleared.groupId, cleared.memberId, cleared.amountMinor)) {
+        navController.navigate(BalanceCleared(cleared.groupId, cleared.memberId, cleared.amountMinor, cleared.app)) {
             popUpTo<PaymentMatch> { inclusive = true }
         }
     }
@@ -132,7 +132,7 @@ private fun PaymentMatchRoute(navController: NavController, entry: NavBackStackE
 private fun BalanceClearedRoute(navController: NavController, entry: NavBackStackEntry) {
     val viewModel = appViewModel { app ->
         val route = createSavedStateHandle().toRoute<BalanceCleared>()
-        BalanceClearedViewModel(route.groupId, route.memberId, route.amountMinor, app.groups)
+        BalanceClearedViewModel(route.groupId, route.memberId, route.amountMinor, app.groups, route.app)
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
     LaunchedEffect(state == BalanceClearedUiState.Gone) {

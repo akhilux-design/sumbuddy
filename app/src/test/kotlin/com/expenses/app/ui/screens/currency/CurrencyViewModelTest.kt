@@ -9,6 +9,7 @@ import com.expenses.app.data.model.ExpenseStatus
 import com.expenses.app.data.model.OpenCurrency
 import com.expenses.app.data.model.PaidWith
 import com.expenses.app.data.repository.CurrencyRepository
+import com.expenses.app.data.repository.RemoveOutcome
 import com.expenses.app.data.repository.RoomTransactionRunner
 import com.expenses.app.data.repository.TestDatabase
 import com.expenses.app.data.repository.nov
@@ -197,6 +198,32 @@ class CurrencyViewModelTest {
         val back = vm.shown { it.items[2] is CurrencySheetItem.Currency }
         assertEquals(listOf("INR", "USD", "AED", "EUR"), back.codes())
         assertEquals(setOf("INR", "USD", "AED", "EUR"), settings.openCurrency.first().added)
+    }
+
+    /**
+     * W4 review (BW4-8): two quick taps on Remove before the row goes (the settings and totals are read again a moment
+     * later). The second does nothing, so the first one's "UAE dirham removed" line and its Undo stay.
+     */
+    @Test fun aSecondRemoveBeforeTheRowGoesKeepsTheRemovedLineAndItsUndo() = runTest {
+        start("USD", "AED")
+        val vm = sheet()
+        vm.shown { it.codes().size == 3 }
+
+        vm.onEvent(CurrencySheetEvent.Remove("AED"))
+        vm.onEvent(CurrencySheetEvent.Remove("AED"))
+        vm.shown { it.items.none { item -> item is CurrencySheetItem.Currency && item.code == "AED" } }
+        // Changes to the currencies run one at a time: once this one is through, both taps' are too.
+        assertEquals(RemoveOutcome.NotRemovable, currencies.remove(Expense.INR))
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(setOf("INR", "USD"), settings.openCurrency.first().added)
+        val shown = vm.state.value!!
+        assertEquals(listOf("INR", "USD", "AED"), shown.codes())
+        assertEquals(CurrencySheetItem.Removed("AED"), shown.items.single { it.code == "AED" })
+
+        vm.onEvent(CurrencySheetEvent.Undo("AED"))
+
+        assertEquals(setOf("INR", "USD", "AED"), vm.shown { it.items.count { item -> item is CurrencySheetItem.Currency } == 3 }.codes().toSet())
     }
 
     @Test fun theRemovedLineGoesWhenItsTimeIsUp() = runTest {

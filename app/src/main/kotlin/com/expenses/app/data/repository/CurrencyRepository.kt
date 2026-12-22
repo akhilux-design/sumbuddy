@@ -20,7 +20,8 @@ import kotlinx.coroutines.sync.withLock
  * @param fromPhone payments read from the phone in it (bank SMS, payment notifications), whatever their status: they
  * move to the currency when it is added ("3 card payments … move here", G 192) and go back under rupees when it is
  * deleted (G 187).
- * @param fromPhoneKept of [fromPhone], the ones added, marked lent or marked as paying back.
+ * @param fromPhoneKept of [fromPhone], the payments out added, and the ones marked lent or marked as paying back; never
+ * money in, which the app lists as added by itself (W4 review, questions.md BW4-7).
  * @param loans its loans, lent or borrowed: deleted with the currency, as Delete loan does.
  */
 data class CurrencyUse(
@@ -31,7 +32,8 @@ data class CurrencyUse(
 ) {
     /**
      * Whether the currency "holds data" (b1): a typed payment, a payment read from the phone that the person added,
-     * marked lent or marked as paying back, or a loan. Waiting and ignored payments read from the phone do not count:
+     * marked lent or marked as paying back, or a loan. Waiting and ignored payments read from the phone do not count,
+     * nor does money in read from the phone (a refund in dollars), which was never the person's doing (BW4-7):
      * such a currency is removed at once, with Undo (G 186); one that holds data asks first (G 187).
      */
     val holdsData: Boolean get() = typed > 0 || fromPhoneKept > 0 || loans > 0

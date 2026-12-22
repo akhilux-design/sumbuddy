@@ -210,7 +210,12 @@ class SettlementMatcher(
                     friendName = shortName(match.friend.name, everyone),
                     amountMinor = credit.amountMinor,
                     cleared = settled.map { it.groupKind to it.groupName },
-                    open = AppLink.AllSquare(largest.groupId, largest.memberId, credit.amountMinor),
+                    open = AppLink.AllSquare(
+                        largest.groupId,
+                        largest.memberId,
+                        credit.amountMinor,
+                        app = PaymentApps.of(credit.notificationApp)?.packageName,
+                    ),
                 )
                 true
             }

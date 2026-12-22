@@ -37,9 +37,14 @@ sealed interface AppLink {
     @Serializable
     data class Repaid(val creditExpenseId: Long) : AppLink
 
-    /** A balance that closed by itself from an SMS: "All square with Rahul" (03-getting-paid-back/03). */
+    /**
+     * A balance that closed by itself from an SMS: "All square with Rahul" (03-getting-paid-back/03).
+     *
+     * @param app 1.0.0 W4 review (part A, questions.md BW4-3): the package of the listed app whose notification the
+     * money was read from, or null for an SMS (and for links posted before 1.0.0).
+     */
     @Serializable
-    data class AllSquare(val groupId: String, val memberId: String, val amountMinor: Long) : AppLink
+    data class AllSquare(val groupId: String, val memberId: String, val amountMinor: Long, val app: String? = null) : AppLink
 
     /** A friend's pay link opened in the app: Join group (02-everyday/32). [token] is never logged. */
     @Serializable
@@ -83,7 +88,7 @@ fun AppLink.route(): Any = when (this) {
     is AppLink.Group -> GroupPage(groupId)
     is AppLink.MoneyReceived -> PaymentMatch(creditExpenseId)
     is AppLink.Repaid -> RepaidMatch(creditExpenseId)
-    is AppLink.AllSquare -> BalanceCleared(groupId, memberId, amountMinor)
+    is AppLink.AllSquare -> BalanceCleared(groupId, memberId, amountMinor, app)
     is AppLink.Join -> JoinGroup(token)
     is AppLink.CardBill -> CardBillView(billId, remind)
     AppLink.Family -> Home

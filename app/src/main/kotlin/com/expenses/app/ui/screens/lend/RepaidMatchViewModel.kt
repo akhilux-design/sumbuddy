@@ -21,6 +21,7 @@ import com.expenses.app.lend.LoanDirection
 import com.expenses.app.lend.OpenLoan
 import com.expenses.app.lend.RepaidSuggestion
 import com.expenses.app.lend.lendAvatarColors
+import com.expenses.app.notify.PaymentApps
 import com.expenses.app.ui.components.AvatarColor
 import com.expenses.app.ui.components.AvatarColors
 import com.expenses.app.ui.format.shortName
@@ -357,6 +358,7 @@ class RepaidMatchViewModel(
             olderDay = receivedAt.atZone(clock.zone).toLocalDate().takeIf { minutes >= MINUTES_PER_DAY },
             today = today,
             currency = row.expense.currency,
+            app = PaymentApps.of(row.expense.notificationApp),
         )
     }
 

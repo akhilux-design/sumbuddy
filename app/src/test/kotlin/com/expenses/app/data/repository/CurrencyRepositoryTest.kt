@@ -66,10 +66,16 @@ class CurrencyRepositoryTest {
     private suspend fun typed(currency: String, amount: Long = 1_000, photo: String? = null): Long =
         test.expenses.addManual(amount, "Shop", Category.FOOD, occurredAt = nov(10), currency = currency, photoFile = photo)
 
-    private suspend fun fromPhone(currency: String, status: ExpenseStatus, amount: Long = 1_299, at: Instant = nov(9)): Long =
+    private suspend fun fromPhone(
+        currency: String,
+        status: ExpenseStatus,
+        amount: Long = 1_299,
+        at: Instant = nov(9),
+        direction: Direction = Direction.DEBIT,
+    ): Long =
         test.expenses.insert(
             Expense(
-                amountMinor = amount, currency = currency, direction = Direction.DEBIT, counterparty = "Netflix",
+                amountMinor = amount, currency = currency, direction = direction, counterparty = "Netflix",
                 category = Category.FUN, occurredAt = at, source = ExpenseSource.SMS, status = status, paidWith = PaidWith.CARD,
                 smsId = nextSms++, smsReceivedAt = at, smsSender = "VM-ICICIB", originalMessage = "Spent",
             ),
@@ -164,6 +170,20 @@ class CurrencyRepositoryTest {
         fromPhone("USD", ExpenseStatus.ADDED)
         assertEquals(RemoveOutcome.HoldsData, currencies.remove("USD"))
         assertTrue("USD" in settings.openCurrency.first().added)
+    }
+
+    /**
+     * W4 review (BW4-7): "USD 12.99 refund credited to card" is read and listed as money in (ADDED) by the app itself;
+     * the person did nothing in dollars, so US dollars holds no data and goes at once, with Undo (G 186), not G 187.
+     */
+    @Test fun moneyInReadFromThePhoneNeverHoldsData() = runTest {
+        val (currencies, settings) = repository()
+        settings.have("USD")
+        fromPhone("USD", ExpenseStatus.ADDED, direction = Direction.CREDIT)
+
+        assertEquals(CurrencyUse(fromPhone = 1, fromPhoneKept = 0), currencies.observeUse().first()["USD"])
+        assertEquals(RemoveOutcome.Removed, currencies.remove("USD"))
+        assertEquals(setOf("INR"), settings.openCurrency.first().added)
     }
 
     @Test fun deletingRemovesTypedRowsTheirPhotosAndLoansAndKeepsPhoneRows() = runTest {

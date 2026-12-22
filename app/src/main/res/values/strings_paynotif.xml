@@ -160,4 +160,30 @@
     <!-- Expense detail of money in read from a notification (A 15): the amount with a plus, as the Tag no longer says
          Money in. %1$s is the amount, for example ₹200. -->
     <string name="paynotif_money_in_amount">+%1$s</string>
+    <!-- 1.0.0 W4 review (build/keep/v1.0.0/questions.md BW4-1 to BW4-5; not drawn): the screens that said "SMS" for a
+         payment read from a notification. -->
+    <!-- Money received (03-getting-paid-back/02) and Money received for a loan (B 31 to B 34): the "Same name" row when
+         the notification names the friend. %1$s is the app ("Google Pay"), %2$s the name it printed ("Rahul Menon"). -->
+    <string name="paynotif_same_name_body">The %1$s notification says it came from %2$s.</string>
+    <!-- The same on Money received for money read from an email app (Gmail, Outlook), which is never cleared by itself
+         (questions.md BW3-6). -->
+    <string name="paynotif_same_name_body_email">The %1$s notification says it came from %2$s. Anyone can send an email, so we always ask.</string>
+    <!-- Money received: the "Same amount" row. %1$s is the friend. -->
+    <string name="paynotif_settle_same_amount_body">It matches what %1$s owes, but the name in the notification was unclear.</string>
+    <!-- Money received for a loan: the same. %1$s is the friend. -->
+    <string name="paynotif_repaid_same_amount_body">It matches what %1$s still owes, but the name in the notification was unclear.</string>
+    <!-- Lent or paid back (E 115): the same. %1$s is the lender. -->
+    <string name="paynotif_payback_same_amount_body">It matches what you still have to give back to %1$s, but the name in the notification was unclear.</string>
+    <!-- All square (03-getting-paid-back/03) after money read from a notification. %1$s is the app, %2$s the friend. -->
+    <string name="paynotif_cleared_nothing_body">We matched the %1$s notification to what %2$s owed.</string>
+    <!-- All sorted (Review payments, design 38) after a run of payments read from notifications only. -->
+    <plurals name="paynotif_sorted_body">
+        <item quantity="one">%d payment from your notifications is sorted.</item>
+        <item quantity="other">%d payments from your notifications are sorted.</item>
+    </plurals>
+    <!-- All sorted after a run of payments from SMS and from notifications. -->
+    <plurals name="paynotif_sorted_body_mixed">
+        <item quantity="one">%d payment is sorted.</item>
+        <item quantity="other">%d payments are sorted.</item>
+    </plurals>
 </resources>
