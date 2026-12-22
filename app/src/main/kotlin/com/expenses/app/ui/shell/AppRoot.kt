@@ -1,5 +1,6 @@
 package com.expenses.app.ui.shell
 
+import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -14,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import androidx.navigation.compose.rememberNavController
@@ -49,7 +51,8 @@ import kotlinx.coroutines.flow.first
  * Provides [LocalAppHaptics]: [ViewHaptics] on the activity's root view, so a confirm played as a dialog closes is
  * not lost with the dialog's window. Provides [LocalTabMemory], the tab shown last, so a tab reached from another tab
  * slides its pill from there; it is cleared whenever a screen that is not a tab shows. Provides [LocalSelfPhoto], the
- * signed-in person's Google picture for their own avatars (v0.3.3, 07), or null. Provides [LocalOpenCurrency], the open
+ * signed-in person's Google picture for their own avatars (v0.3.3, 07), or null, and asks Google for it once when
+ * someone is signed in without one (1.0.0, OW-8). Provides [LocalOpenCurrency], the open
  * currency read with the same settings, so every screen's first frame has it (1.0.0, spec-G.md b1), and amounts in it
  * are read by name ([com.expenses.app.ui.format.spokenMoneyOrNull]).
  *
@@ -58,7 +61,7 @@ import kotlinx.coroutines.flow.first
  */
 @Composable
 fun AppRoot(openLink: AppLink?, onOpenLinkHandled: () -> Unit) {
-    val viewModel = appViewModel { app -> AppRootViewModel(app.settings, app.profilePhoto.photo) }
+    val viewModel = appViewModel { app -> AppRootViewModel(app.settings, app.profilePhoto.photo, app.auth::askForPicture) }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val selfPhoto by viewModel.selfPhoto.collectAsStateWithLifecycle()
     val start = state.startAtOnboarding
@@ -69,6 +72,14 @@ fun AppRoot(openLink: AppLink?, onOpenLinkHandled: () -> Unit) {
     val tabScope = rememberCoroutineScope()
     val tabMemory = remember { TabMemory(scope = tabScope) }
     val reduced = LocalReducedMotion.current
+    val activity = LocalActivity.current
+    // 1.0.0 (OW-8): someone signed in before the app kept Google pictures gets theirs, once the app's own screens show.
+    if (state.onboardingDone) {
+        LifecycleResumeEffect(viewModel, activity) {
+            activity?.let(viewModel::onScreensShown)
+            onPauseOrDispose { }
+        }
+    }
     // Shown at once when the settings are already there; otherwise the first screen fades in when they arrive.
     val firstScreen = remember { Animatable(if (start != null) 1f else 0f) }
     LaunchedEffect(start != null) {

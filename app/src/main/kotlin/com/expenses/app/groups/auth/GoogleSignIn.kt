@@ -42,6 +42,18 @@ sealed interface GoogleResult {
     data object Failed : GoogleResult
 }
 
+/** What asking Google for the signed-in person's picture gave ([GoogleIdTokens.picture]). */
+sealed interface GooglePicture {
+    /** Google answered for an account: [url] is its profile picture (an https address), or null when it has none. */
+    data class Found(val url: String?) : GooglePicture
+
+    /** No account on this phone signed in to the app before, or the person closed Google's sheet: not asked again. */
+    data object None : GooglePicture
+
+    /** Credential Manager failed (offline, for one). Nothing about the error is kept; it is asked again another time. */
+    data object Failed : GooglePicture
+}
+
 /** Gets a Google ID token for the app's web client id. [GoogleSignIn] is the real one; tests pass a fake. */
 interface GoogleIdTokens {
     /** False while no web client id is set (no Google project yet): sign-in fails at once. */
@@ -56,6 +68,15 @@ interface GoogleIdTokens {
      * the app before, without a tap. False after the person signed out.
      */
     suspend fun idToken(activity: Activity, nonce: String, auto: Boolean, autoSelect: Boolean): GoogleResult
+
+    /**
+     * The profile picture of the Google account that signed in to the app on this phone, for someone who is signed in
+     * without one (1.0.0; owner, 23 Dec 2026, build/keep/v1.0.0/questions.md OW-8). Asks Google only for accounts
+     * that signed in to the app before, never for every account on the phone: with one such account Google answers by
+     * itself, with several it asks which. The ID token Google gives is read here for its picture and dropped: it goes
+     * nowhere, so it has no server nonce.
+     */
+    suspend fun picture(activity: Activity): GooglePicture = GooglePicture.None
 
     /**
      * The person signed out or deleted the account: tells every credential provider to forget this app's session, so
@@ -106,6 +127,15 @@ class GoogleSignIn(private val webClientId: String, private val credentials: Cre
             ?: GoogleResult.Cancelled
     }
 
+    override suspend fun picture(activity: Activity): GooglePicture {
+        if (!configured) return GooglePicture.None
+        return when (val result = ask(activity, googleIdOption(nonce = null, authorisedOnly = true, autoSelect = true))) {
+            is GoogleResult.Token -> GooglePicture.Found(result.pictureUrl)
+            GoogleResult.Cancelled, null -> GooglePicture.None
+            GoogleResult.Failed -> GooglePicture.Failed
+        }
+    }
+
     override suspend fun clearState() {
         try {
             withTimeoutOrNull(CLEAR_TIMEOUT_MS) { credentials.clear() }
@@ -114,12 +144,13 @@ class GoogleSignIn(private val webClientId: String, private val credentials: Cre
         }
     }
 
-    private fun googleIdOption(nonce: String, authorisedOnly: Boolean, autoSelect: Boolean): GetGoogleIdOption =
+    /** @param nonce the server's nonce for a sign-in; null for a token that is not sent anywhere ([picture]). */
+    private fun googleIdOption(nonce: String?, authorisedOnly: Boolean, autoSelect: Boolean): GetGoogleIdOption =
         GetGoogleIdOption.Builder()
             .setServerClientId(webClientId)
             .setFilterByAuthorizedAccounts(authorisedOnly)
             .setAutoSelectEnabled(autoSelect)
-            .setNonce(nonce)
+            .apply { if (nonce != null) setNonce(nonce) }
             .build()
 
     /** One request. Null when the phone has no account to offer for it, so the caller can ask more widely. */

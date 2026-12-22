@@ -1,10 +1,13 @@
 package com.expenses.app.ui.shell
 
+import android.app.Activity
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.expenses.app.data.model.Expense
 import com.expenses.app.data.settings.SettingsRepository
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -12,6 +15,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.runningFold
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 
 /**
  * What [AppRoot] needs to know.
@@ -32,11 +36,28 @@ data class AppRootUiState(
  * Decides where the app starts, and hands out the person's own profile picture.
  *
  * @param selfPhoto the signed-in person's Google picture, or null ([com.expenses.app.groups.auth.ProfilePhotoStore]).
+ * @param askForPicture asks Google for that picture when someone is signed in without one
+ * ([com.expenses.app.groups.auth.AuthRepository.askForPicture]; 1.0.0, OW-8).
  */
 class AppRootViewModel(
     settings: SettingsRepository,
     val selfPhoto: StateFlow<ImageBitmap?> = MutableStateFlow(null),
+    private val askForPicture: suspend (Activity) -> Unit = {},
 ) : ViewModel() {
+    private var pictureAsk: Job? = null
+
+    /**
+     * The app's screens are showing over [activity]: a moment later, so Google's sheet does not cover the first screen
+     * as it arrives, asks Google for the person's picture if they are signed in without one. Once for this ViewModel.
+     */
+    fun onScreensShown(activity: Activity) {
+        if (pictureAsk != null) return
+        pictureAsk = viewModelScope.launch {
+            delay(PICTURE_ASK_DELAY_MS)
+            askForPicture(activity)
+        }
+    }
+
     /** The current [AppRootUiState]. */
     val state: StateFlow<AppRootUiState> = settings.settings
         .map { it.onboardingDone to it.currentCurrency }
@@ -45,4 +66,9 @@ class AppRootViewModel(
             AppRootUiState(startAtOnboarding = previous.startAtOnboarding ?: !done, onboardingDone = done, openCurrency = currency)
         }
         .stateIn(viewModelScope, SharingStarted.Eagerly, AppRootUiState())
+
+    private companion object {
+        /** After the first screen's fade (250 ms) and its own first movements. */
+        const val PICTURE_ASK_DELAY_MS = 1_500L
+    }
 }

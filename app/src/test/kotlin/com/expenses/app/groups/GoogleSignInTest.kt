@@ -6,8 +6,10 @@ import androidx.credentials.Credential
 import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.ClearCredentialUnknownException
 import androidx.credentials.exceptions.GetCredentialCancellationException
+import androidx.credentials.exceptions.GetCredentialUnknownException
 import androidx.credentials.exceptions.NoCredentialException
 import com.expenses.app.groups.auth.CredentialCalls
+import com.expenses.app.groups.auth.GooglePicture
 import com.expenses.app.groups.auth.GoogleResult
 import com.expenses.app.groups.auth.GoogleSignIn
 import com.expenses.app.groups.auth.pictureClaim
@@ -195,6 +197,52 @@ class GoogleSignInTest {
         assertNull(safePictureUrl("https://lh3.googleusercontent.com/" + "a".repeat(2_100)))
         assertNull(safePictureUrl("file:///sdcard/photo.jpg"))
         assertEquals("https://lh3.googleusercontent.com/a/p=s96-c", safePictureUrl("https://lh3.googleusercontent.com/a/p=s96-c"))
+    }
+
+    // ---- 1.0.0, OW-8: the picture of someone already signed in ----
+
+    @Test fun thePictureIsAskedOnlyOfAccountsThatSignedInBeforeAndWithoutANonce() = runTest {
+        val picture = "https://lh3.googleusercontent.com/a/ACg8ocJ-x_y=s96-c"
+        val withPicture = tokenWith("""{"sub":"1","name":"Alice","picture":"$picture"}""")
+        val credentials = FakeCredentials(GoogleIdTokenCredential.Builder().setId("alice@example.com").setIdToken(withPicture).build())
+        val google = GoogleSignIn(CLIENT_ID, credentials)
+
+        assertEquals(GooglePicture.Found(picture), google.picture(activity))
+
+        val option = credentials.requests.single().googleId()
+        assertTrue(option.filterByAuthorizedAccounts)
+        assertTrue(option.autoSelectEnabled)
+        assertNull(option.nonce)
+        assertEquals(CLIENT_ID, option.serverClientId)
+    }
+
+    @Test fun anAccountWithNoPictureIsStillAnAnswer() = runTest {
+        val google = GoogleSignIn(CLIENT_ID, FakeCredentials(token))
+
+        assertEquals(GooglePicture.Found(null), google.picture(activity))
+    }
+
+    @Test fun withNoAccountUsedBeforeThePictureIsNotAskedOfEveryAccount() = runTest {
+        val credentials = FakeCredentials(NoCredentialException())
+        val google = GoogleSignIn(CLIENT_ID, credentials)
+
+        assertEquals(GooglePicture.None, google.picture(activity))
+        // One request: never the sheet of every Google account on the phone, which a sign-in falls back to.
+        assertTrue(credentials.requests.single().googleId().filterByAuthorizedAccounts)
+    }
+
+    @Test fun closingGooglesSheetForThePictureIsAnAnswerAndAFailureIsNot() = runTest {
+        val google = GoogleSignIn(CLIENT_ID, FakeCredentials(GetCredentialCancellationException(), GetCredentialUnknownException()))
+
+        assertEquals(GooglePicture.None, google.picture(activity))
+        assertEquals(GooglePicture.Failed, google.picture(activity))
+    }
+
+    @Test fun withoutAClientIdThePictureIsNotAsked() = runTest {
+        val credentials = FakeCredentials()
+
+        assertEquals(GooglePicture.None, GoogleSignIn("", credentials).picture(activity))
+        assertTrue(credentials.requests.isEmpty())
     }
 
     private companion object {

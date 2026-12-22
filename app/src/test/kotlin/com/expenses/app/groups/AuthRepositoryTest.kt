@@ -1,7 +1,11 @@
 package com.expenses.app.groups
 
 import android.app.Activity
+import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
 import com.expenses.app.data.category.Category
 import com.expenses.app.data.settings.SettingsRepository
 import com.expenses.app.groups.api.ApiJson
@@ -16,6 +20,7 @@ import com.expenses.app.groups.auth.AuthRepository
 import com.expenses.app.groups.auth.AuthState
 import com.expenses.app.groups.auth.DEV_PICTURE_URL
 import com.expenses.app.groups.auth.GoogleIdTokens
+import com.expenses.app.groups.auth.GooglePicture
 import com.expenses.app.groups.auth.GoogleResult
 import com.expenses.app.groups.auth.SentPushToken
 import com.expenses.app.groups.auth.SignInResult
@@ -87,6 +92,17 @@ private class FakeGoogle(
 
     var cleared = 0
 
+    /** What Google answers when asked for the picture of someone already signed in. */
+    var picture: GooglePicture = GooglePicture.None
+
+    /** How often it was asked for that picture. */
+    var pictureAsks = 0
+
+    override suspend fun picture(activity: Activity): GooglePicture {
+        pictureAsks++
+        return picture
+    }
+
     override suspend fun idToken(activity: Activity, nonce: String, auto: Boolean, autoSelect: Boolean): GoogleResult {
         this.nonce = nonce
         autoSelects += autoSelect
@@ -138,6 +154,7 @@ class AuthRepositoryTest {
     private val clock = MovableClock(Instant.parse("2026-11-16T06:30:00Z"))
     private val hooks = FakeHooks()
     private lateinit var store: TokenStore
+    private lateinit var authPrefs: DataStore<Preferences>
     private lateinit var settings: SettingsRepository
 
     @After fun close() {
@@ -146,7 +163,8 @@ class AuthRepositoryTest {
     }
 
     private fun TestScope.auth(google: GoogleIdTokens = FakeGoogle(), client: OkHttpClient = OkHttpClient()): AuthRepository {
-        store = TokenStore(PreferenceDataStoreFactory.create(scope = backgroundScope) { File(folder, "auth.preferences_pb") }, MarkingCipher)
+        authPrefs = PreferenceDataStoreFactory.create(scope = backgroundScope) { File(folder, "auth.preferences_pb") }
+        store = TokenStore(authPrefs, MarkingCipher)
         settings = SettingsRepository(PreferenceDataStoreFactory.create(scope = backgroundScope) { File(folder, "settings.preferences_pb") })
         return newProcess(google, client)
     }
@@ -705,5 +723,146 @@ class AuthRepositoryTest {
         assertEquals(DEV_PICTURE_URL, auth.pictureUrl.first { it != null })
         // The made-up address is never sent either.
         assertFalse(env.fake.requests.any { it.body.readUtf8().contains("invalid") })
+    }
+
+    // ---- 1.0.0, OW-8: someone signed in before pictures were kept gets theirs without signing in again. ----
+
+    /** Signs Alice in with Google, with [picture] or none, and returns the activity used. */
+    private suspend fun TestScope.aliceSignedIn(picture: String? = null): Activity {
+        val auth = auth(FakeGoogle(result = GoogleResult.Token("google-id-token", picture)))
+        env.fake.on("POST", "/v1/auth/nonce", json(200, """{"nonce":"n-1"}"""))
+        env.fake.on("POST", "/v1/auth/google", signedIn("alice"))
+        val activity = Robolectric.buildActivity(Activity::class.java).get()
+        assertTrue(auth.signInWithGoogle(activity, auto = false) is SignInResult.Success)
+        return activity
+    }
+
+    /** Makes the stored session what a sign-in before 1.0.0 left: nothing says Google was asked for the picture. */
+    private suspend fun asSignedInBefore() {
+        authPrefs.edit { prefs -> prefs.remove(stringPreferencesKey("picture_ask")) }
+        assertFalse(store.current().pictureAsked)
+    }
+
+    @Test fun someoneSignedInBeforePicturesWereKeptGetsTheirsWithoutSigningInAgain() = runTest {
+        val picture = "https://lh3.googleusercontent.com/a/photo-1=s96-c"
+        val activity = aliceSignedIn()
+        asSignedInBefore()
+        val before = env.fake.requests.size
+        val google = FakeGoogle().apply { this.picture = GooglePicture.Found(picture) }
+        val auth = newProcess(google)
+
+        auth.askForPicture(activity)
+
+        assertEquals(picture, auth.pictureUrl.first { it != null })
+        assertEquals(picture, store.current().pictureUrl)
+        assertEquals("alice", store.current().userId)
+        // Nothing is asked of the server or sent to it, and the address is stored encrypted.
+        assertEquals(before, env.fake.requests.size)
+        assertFalse(File(folder, "auth.preferences_pb").readText(Charsets.ISO_8859_1).contains("googleusercontent"))
+        // Once: not again in this start of the app, and not at the next.
+        auth.askForPicture(activity)
+        assertEquals(1, google.pictureAsks)
+        val next = FakeGoogle()
+        newProcess(next).askForPicture(activity)
+        assertEquals(0, next.pictureAsks)
+    }
+
+    @Test fun aSignInWithThisVersionIsItselfTheAsk() = runTest {
+        val activity = aliceSignedIn()
+        assertTrue(store.current().pictureAsked)
+        val google = FakeGoogle().apply { picture = GooglePicture.Found("https://lh3.googleusercontent.com/a/other") }
+
+        newProcess(google).askForPicture(activity)
+
+        assertEquals(0, google.pictureAsks)
+        assertNull(store.current().pictureUrl)
+    }
+
+    @Test fun noAccountOrAClosedSheetIsNotAskedAgain() = runTest {
+        val activity = aliceSignedIn()
+        asSignedInBefore()
+        val google = FakeGoogle()
+
+        newProcess(google).askForPicture(activity)
+
+        assertEquals(1, google.pictureAsks)
+        assertNull(store.current().pictureUrl)
+        assertTrue(store.current().pictureAsked)
+        val next = FakeGoogle().apply { picture = GooglePicture.Found("https://lh3.googleusercontent.com/a/late") }
+        newProcess(next).askForPicture(activity)
+        assertEquals(0, next.pictureAsks)
+    }
+
+    @Test fun aFailedAskIsTriedAtTheNextStartButOnlyThreeTimes() = runTest {
+        val activity = aliceSignedIn()
+        asSignedInBefore()
+
+        for (tries in 1..3) {
+            val google = FakeGoogle().apply { picture = GooglePicture.Failed }
+            val auth = newProcess(google)
+            auth.askForPicture(activity)
+            auth.askForPicture(activity)
+            assertEquals("once in start $tries", 1, google.pictureAsks)
+            assertEquals(tries, store.current().pictureTries)
+            assertFalse(store.current().pictureAsked)
+        }
+
+        val fourth = FakeGoogle().apply { picture = GooglePicture.Found("https://lh3.googleusercontent.com/a/late") }
+        newProcess(fourth).askForPicture(activity)
+        assertEquals(0, fourth.pictureAsks)
+        assertNull(store.current().pictureUrl)
+    }
+
+    @Test fun aSecondTryThatWorksKeepsThePicture() = runTest {
+        val picture = "https://lh3.googleusercontent.com/a/photo-2=s96-c"
+        val activity = aliceSignedIn()
+        asSignedInBefore()
+        newProcess(FakeGoogle().apply { this.picture = GooglePicture.Failed }).askForPicture(activity)
+
+        newProcess(FakeGoogle().apply { this.picture = GooglePicture.Found(picture) }).askForPicture(activity)
+
+        assertEquals(picture, store.current().pictureUrl)
+        assertTrue(store.current().pictureAsked)
+        assertEquals(0, store.current().pictureTries)
+    }
+
+    @Test fun thePictureIsNotAskedWhileSignedOutWithOneKeptOrWithoutGoogle() = runTest {
+        val activity = Robolectric.buildActivity(Activity::class.java).get()
+        val signedOut = FakeGoogle().apply { picture = GooglePicture.Found("https://lh3.googleusercontent.com/a/p") }
+        auth(signedOut).askForPicture(activity)
+        assertEquals(0, signedOut.pictureAsks)
+
+        // Signed in with a picture kept (0.3.3 to 0.4.0): there is nothing to ask for.
+        env.fake.on("POST", "/v1/auth/nonce", json(200, """{"nonce":"n-1"}"""))
+        env.fake.on("POST", "/v1/auth/google", signedIn("alice"))
+        val kept = "https://lh3.googleusercontent.com/a/kept"
+        newProcess(FakeGoogle(result = GoogleResult.Token("google-id-token", kept))).signInWithGoogle(activity, auto = false)
+        asSignedInBefore()
+        val withPicture = FakeGoogle().apply { picture = GooglePicture.Found("https://lh3.googleusercontent.com/a/other") }
+        newProcess(withPicture).askForPicture(activity)
+        assertEquals(0, withPicture.pictureAsks)
+        assertEquals(kept, store.current().pictureUrl)
+
+        // A build with no Google client (debug): never.
+        authPrefs.edit { prefs -> prefs.remove(stringPreferencesKey("picture_url")) }
+        val noGoogle = FakeGoogle(configured = false)
+        newProcess(noGoogle).askForPicture(activity)
+        assertEquals(0, noGoogle.pictureAsks)
+    }
+
+    @Test fun anAnswerForSomeoneNoLongerSignedInIsDropped() = runTest {
+        aliceSignedIn()
+        asSignedInBefore()
+
+        // Another account's answer.
+        store.savePictureAsk("bob", done = true, pictureUrl = "https://lh3.googleusercontent.com/a/bob")
+        assertNull(store.current().pictureUrl)
+        assertFalse(store.current().pictureAsked)
+
+        // An answer that comes after the sign-out.
+        store.clearSession()
+        store.savePictureAsk("alice", done = true, pictureUrl = "https://lh3.googleusercontent.com/a/alice")
+        assertNull(store.current().pictureUrl)
+        assertFalse(store.current().pictureAsked)
     }
 }

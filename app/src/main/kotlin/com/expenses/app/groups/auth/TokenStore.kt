@@ -92,6 +92,10 @@ class KeystoreCipher : ValueCipher {
  * @param pictureUrl the address of the Google account's profile picture, read from the ID token at the last Google
  * sign-in, or null (no picture, a dev sign-in, or signed in before 0.3.3). Kept on this phone only, never stored or used
  * by the server (it is a claim in the ID token, which the server ignores) (v0.3.3, 07).
+ * @param pictureAsked true once Google was asked for this session's picture: by its sign-in from 1.0.0 on, or after it
+ * ([TokenStore.savePictureAsk]). False for a session from before 1.0.0, which is how someone signed in before 0.3.3
+ * (no picture kept) is told from an account that has none (1.0.0, OW-8).
+ * @param pictureTries how often asking after the sign-in failed; 0 once [pictureAsked].
  */
 data class StoredSession(
     val userId: String?,
@@ -106,6 +110,8 @@ data class StoredSession(
     val signedOutByUser: Boolean = false,
     val profileCheckedAt: Long? = null,
     val pictureUrl: String? = null,
+    val pictureAsked: Boolean = false,
+    val pictureTries: Int = 0,
 ) {
     /** True while a refresh token is kept. */
     val signedIn: Boolean get() = userId != null && refreshToken != null
@@ -142,6 +148,8 @@ class TokenStore(private val store: DataStore<Preferences>, private val cipher: 
             signedOutByUser = prefs.read(SIGNED_OUT_BY_USER) != null,
             profileCheckedAt = prefs.read(PROFILE_CHECKED_AT)?.toLongOrNull(),
             pictureUrl = prefs.read(PICTURE_URL),
+            pictureAsked = prefs.read(PICTURE_ASK) == PICTURE_ASK_DONE,
+            pictureTries = prefs.read(PICTURE_ASK)?.toIntOrNull() ?: 0,
         )
     }.distinctUntilChanged()
 
@@ -179,6 +187,8 @@ class TokenStore(private val store: DataStore<Preferences>, private val cipher: 
             prefs.write(PHONE, phone)
             prefs.write(UPI_ID, upiId)
             prefs.write(PICTURE_URL, pictureUrl)
+            // A sign-in is itself the ask: with no picture now, the account has none.
+            prefs.write(PICTURE_ASK, PICTURE_ASK_DONE)
             prefs.writeTokens(tokens)
             prefs.remove(SIGNED_OUT_BY_USER)
             if (profileCheckedAt != null) prefs.write(PROFILE_CHECKED_AT, profileCheckedAt.toString())
@@ -210,6 +220,25 @@ class TokenStore(private val store: DataStore<Preferences>, private val cipher: 
         return stored
     }
 
+    /**
+     * Stores what asking Google for the picture after the sign-in gave (1.0.0, OW-8), only while [userId] is still the
+     * one signed in: an answer that comes after a sign-out, or after another account signed in, is dropped.
+     *
+     * @param done true when Google answered, so it is not asked again; false counts one failed try.
+     * @param pictureUrl with [done]: the picture's address, or null when there is none.
+     */
+    suspend fun savePictureAsk(userId: String, done: Boolean, pictureUrl: String? = null) {
+        store.edit { prefs ->
+            if (prefs[REFRESH_TOKEN] == null || prefs.read(USER_ID) != userId) return@edit
+            if (done) {
+                if (pictureUrl != null) prefs.write(PICTURE_URL, pictureUrl)
+                prefs.write(PICTURE_ASK, PICTURE_ASK_DONE)
+            } else if (prefs.read(PICTURE_ASK) != PICTURE_ASK_DONE) {
+                prefs.write(PICTURE_ASK, ((prefs.read(PICTURE_ASK)?.toIntOrNull() ?: 0) + 1).toString())
+            }
+        }
+    }
+
     /** Notes that the profile was asked of the server at [at], epoch millis (the app's start asks once in 10 minutes). */
     suspend fun markProfileChecked(at: Long) {
         store.edit { prefs -> prefs.write(PROFILE_CHECKED_AT, at.toString()) }
@@ -224,13 +253,13 @@ class TokenStore(private val store: DataStore<Preferences>, private val cipher: 
     }
 
     /**
-     * Forgets the session and profile (the person signed out or deleted the account), the profile picture's address,
-     * and the push token the server had: it drops this install's device row on sign-out. The install id and the last
+     * Forgets the session and profile (the person signed out or deleted the account), the profile picture's address
+     * and whether it was asked for, and the push token the server had: it drops this install's device row on sign-out. The install id and the last
      * user id stay, and the sign-out is remembered ([StoredSession.signedOutByUser]).
      */
     suspend fun clearSession() {
         store.edit { prefs ->
-            (listOf(USER_ID, NAME, PHONE, UPI_ID, PROFILE_CHECKED_AT, PICTURE_URL) + TOKEN_KEYS + PUSH_KEYS).forEach(prefs::remove)
+            (listOf(USER_ID, NAME, PHONE, UPI_ID, PROFILE_CHECKED_AT, PICTURE_URL, PICTURE_ASK) + TOKEN_KEYS + PUSH_KEYS).forEach(prefs::remove)
             prefs.write(SIGNED_OUT_BY_USER, "1")
         }
     }
@@ -285,6 +314,10 @@ class TokenStore(private val store: DataStore<Preferences>, private val cipher: 
         val SIGNED_OUT_BY_USER = stringPreferencesKey("signed_out_by_user")
         val PROFILE_CHECKED_AT = stringPreferencesKey("profile_checked_at")
         val PICTURE_URL = stringPreferencesKey("picture_url")
+
+        /** [PICTURE_ASK_DONE], or the number of failed tries so far. */
+        val PICTURE_ASK = stringPreferencesKey("picture_ask")
+        const val PICTURE_ASK_DONE = "done"
         val PUSH_USER_ID = stringPreferencesKey("push_user_id")
         val PUSH_TOKEN = stringPreferencesKey("push_token")
         val PUSH_SENT_AT = stringPreferencesKey("push_sent_at")

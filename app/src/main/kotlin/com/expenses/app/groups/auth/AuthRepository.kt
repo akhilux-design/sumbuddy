@@ -13,6 +13,7 @@ import com.expenses.app.groups.api.Unchanged
 import com.expenses.app.groups.api.UserDto
 import java.time.Clock
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
@@ -132,12 +133,15 @@ class AuthRepository(
 
     /**
      * The address of the signed-in person's Google profile picture, or null while signed out or when there is none
-     * (v0.3.3, 07). It comes with a Google sign-in, so people signed in before 0.3.3 get it at their next sign-in; it is
-     * kept on this phone only and goes at once on sign-out.
+     * (v0.3.3, 07). It comes with a Google sign-in; people signed in before 0.3.3 get it from [askForPicture] (1.0.0).
+     * It is kept on this phone only and goes at once on sign-out.
      */
     val pictureUrl: Flow<String?> = store.session
         .map { stored -> stored.pictureUrl.takeIf { stored.signedIn } }
         .distinctUntilChanged()
+
+    /** True once this process asked Google for the picture ([askForPicture]): at most once each time the app starts. */
+    private val pictureAskedNow = AtomicBoolean(false)
 
     /** True when Google sign-in can work in this build (a web client id is set). */
     val googleConfigured: Boolean get() = google.configured
@@ -176,6 +180,38 @@ class AuthRepository(
         val answer = api.signInWithGoogle(GoogleSignInRequest(token.idToken, nonce, store.installationId()))
         val response = (answer as? ApiResult.Ok)?.value ?: return failed
         complete(response, token.pictureUrl)
+    }
+
+    /**
+     * Gets the Google picture of someone who is signed in without one (1.0.0; owner, 23 Dec 2026,
+     * build/keep/v1.0.0/questions.md OW-8): everyone who signed in before 0.3.3 and never signed out, who until now
+     * kept their initial until the next sign-in. Google's sheet may show over [activity]
+     * ([GoogleIdTokens.picture]); nothing is asked of the server and nothing is sent to it. The address is kept on
+     * this phone only, as a sign-in's is, and the picture then follows from [pictureUrl].
+     *
+     * Asked at most once each time the app starts, and never again once Google answered (a picture, no picture, no
+     * account, or the person closed the sheet) or after [MAX_PICTURE_TRIES] failed tries. Does nothing while signed
+     * out, while an address is kept, after a sign-in with this version (the sign-in is the ask) or in a build without
+     * Google sign-in.
+     *
+     * The phone does not know which Google account its session belongs to (only the server does), so the picture is
+     * that of the account Google gives: the only one that signed in to the app on this phone, or the one the person
+     * picks on Google's sheet.
+     */
+    suspend fun askForPicture(activity: Activity) {
+        if (!google.configured || pictureAskedNow.get()) return
+        signInLock.withLock {
+            val stored = store.current()
+            val userId = stored.userId
+            if (userId == null || !stored.signedIn || stored.pictureUrl != null) return
+            if (stored.pictureAsked || stored.pictureTries >= MAX_PICTURE_TRIES) return
+            if (!pictureAskedNow.compareAndSet(false, true)) return
+            when (val found = google.picture(activity)) {
+                is GooglePicture.Found -> store.savePictureAsk(userId, done = true, pictureUrl = found.url)
+                GooglePicture.None -> store.savePictureAsk(userId, done = true)
+                GooglePicture.Failed -> store.savePictureAsk(userId, done = false)
+            }
+        }
     }
 
     /**
@@ -414,5 +450,8 @@ class AuthRepository(
         /** The app's start reads the profile again only this long after it was last read, saved or signed in. */
         const val PROFILE_CHECK_GAP_MS = 10 * 60_000L
         const val SERVICE_UNAVAILABLE = 503
+
+        /** Asking Google for the picture after sign-in stops after this many failed tries, one each time the app starts. */
+        const val MAX_PICTURE_TRIES = 3
     }
 }
