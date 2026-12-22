@@ -1,0 +1,126 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 1.0.0 part A, Payment notifications (build/keep/v1.0.0/spec.md part A; design/spec/v1.0.0 A 02 to A 10).
+         Owned by the paynotif screens, notify/PaymentApps.kt and the listener. -->
+
+    <!-- The listed apps (spec.md b1), named by SumBuddy, never read from the other app. -->
+    <string name="paynotif_app_gmail">Gmail</string>
+    <string name="paynotif_app_outlook">Outlook</string>
+    <string name="paynotif_app_google_pay">Google Pay</string>
+    <string name="paynotif_app_phonepe">PhonePe</string>
+    <string name="paynotif_app_paytm">Paytm</string>
+    <string name="paynotif_app_bhim">BHIM</string>
+    <string name="paynotif_app_amazon">Amazon</string>
+    <string name="paynotif_app_cred">CRED</string>
+    <string name="paynotif_app_icici">ICICI iMobile</string>
+    <string name="paynotif_app_hdfc">HDFC Bank</string>
+    <string name="paynotif_app_sbi">SBI YONO</string>
+    <string name="paynotif_app_kotak">Kotak</string>
+    <string name="paynotif_app_axis">Axis Mobile</string>
+
+    <!-- One notification of each app, after "From" ("From a Google Pay notification", A 13) and wherever a payment
+         says where it was read. Each has its own article. -->
+    <string name="paynotif_from_gmail">a Gmail notification</string>
+    <string name="paynotif_from_outlook">an Outlook notification</string>
+    <string name="paynotif_from_google_pay">a Google Pay notification</string>
+    <string name="paynotif_from_phonepe">a PhonePe notification</string>
+    <string name="paynotif_from_paytm">a Paytm notification</string>
+    <string name="paynotif_from_bhim">a BHIM notification</string>
+    <string name="paynotif_from_amazon">an Amazon notification</string>
+    <string name="paynotif_from_cred">a CRED notification</string>
+    <string name="paynotif_from_icici">an ICICI iMobile notification</string>
+    <string name="paynotif_from_hdfc">an HDFC Bank notification</string>
+    <string name="paynotif_from_sbi">an SBI YONO notification</string>
+    <string name="paynotif_from_kotak">a Kotak notification</string>
+    <string name="paynotif_from_axis">an Axis Mobile notification</string>
+
+    <!-- What each kind of app is, under its name on the settings screen (A 05). -->
+    <string name="paynotif_kind_email">Bank alert emails</string>
+    <string name="paynotif_kind_payment_app">Payment app</string>
+    <string name="paynotif_kind_bank_app">Bank app</string>
+
+    <!-- Both screens. -->
+    <string name="paynotif_top_bar">Payment notifications</string>
+    <string name="paynotif_experimental">Experimental</string>
+
+    <!-- The intro (A 02, A 20, A 21, A 09). %1$s is the app's name (app_name). -->
+    <string name="paynotif_intro_title">Find payments in your notifications</string>
+    <!-- Before 1 Jan 2027 in India (A 02). -->
+    <string name="paynotif_intro_body_from_january">From January, many banks stop sending an SMS for small payments. %1$s can also look for payments in notifications from a few apps. It may catch only some: many apps post nothing when you pay.</string>
+    <!-- From 1 Jan 2027 in India (A 21). -->
+    <string name="paynotif_intro_body_since_january">Since January, many banks no longer send an SMS for small payments. %1$s can also look for payments in notifications from a few apps. It may catch only some: many apps post nothing when you pay.</string>
+    <string name="paynotif_intro_emails_title">Bank emails</string>
+    <string name="paynotif_intro_emails_body">Alerts your bank sends to Gmail or Outlook.</string>
+    <string name="paynotif_intro_apps_title">Payment and bank apps</string>
+    <string name="paynotif_intro_apps_body">Google Pay, PhonePe, Paytm, BHIM, CRED, Amazon and your bank\'s app.</string>
+    <string name="paynotif_intro_phone_title">Stays on this phone</string>
+    <string name="paynotif_intro_phone_body">Only the amount, who and when are kept. The notification\'s text is never stored or uploaded.</string>
+    <!-- %1$s is the app's name (app_name), twice. -->
+    <string name="paynotif_intro_note">Next, Android shows Notification access. Turn %1$s on there. Android warns that it could read every notification: %1$s skips every app not listed here without reading it.</string>
+    <string name="paynotif_intro_allow">Allow notification access</string>
+    <string name="paynotif_intro_not_now">Not now</string>
+    <!-- A 09: the feature is on but Android's access was taken away. -->
+    <string name="paynotif_intro_access_off">Notification access is off in Android, so nothing is read. Turn it on again to go on.</string>
+
+    <!-- The settings screen (A 05 to A 08, A 10). -->
+    <string name="paynotif_intro_line">Reads only the apps below. It may catch only some payments.</string>
+    <string name="paynotif_main_title">Read payment notifications</string>
+    <!-- %1$s is the day it was turned on: "12 Nov" ("12 Nov 2026" in another year). -->
+    <string name="paynotif_main_on_since">On since %1$s</string>
+    <string name="paynotif_main_off">Off</string>
+    <string name="paynotif_apps_label">Apps on this phone</string>
+    <!-- A 07: the main switch is off. -->
+    <string name="paynotif_apps_paused">Not read while payment notifications are off.</string>
+    <!-- Screen reader for an app row while the main switch is off (A 07): "Gmail, bank alert emails, off while payment
+         notifications are off". %1$s is the app, %2$s what it is. -->
+    <string name="paynotif_app_paused_description">%1$s, %2$s, off while payment notifications are off</string>
+    <!-- A 08: none of the listed apps is on this phone. %1$s is the app's name (app_name). -->
+    <string name="paynotif_none_title">None of these apps are on this phone</string>
+    <string name="paynotif_none_body">%1$s reads Gmail, Outlook, Google Pay, PhonePe, Paytm, BHIM, Amazon, CRED and the apps of ICICI, HDFC, SBI, Kotak and Axis. Install one and it shows here, switched on.</string>
+    <string name="paynotif_so_far_label">So far</string>
+    <!-- "5 payments found": payments read from notifications and stored. -->
+    <plurals name="paynotif_so_far_found">
+        <item quantity="one">%1$s payment found</item>
+        <item quantity="other">%1$s payments found</item>
+    </plurals>
+    <!-- "3 were already in SumBuddy": notifications of payments SumBuddy had already. %2$s is the app's name. -->
+    <plurals name="paynotif_so_far_already">
+        <item quantity="one">%1$s was already in %2$s</item>
+        <item quantity="other">%1$s were already in %2$s</item>
+    </plurals>
+    <!-- "2 could not be read". -->
+    <plurals name="paynotif_so_far_unreadable">
+        <item quantity="one">%1$s could not be read</item>
+        <item quantity="other">%1$s could not be read</item>
+    </plurals>
+    <!-- Joins the parts of the line under "5 payments found": "3 were already in SumBuddy · 2 could not be read". -->
+    <string name="paynotif_so_far_join">%1$s · %2$s</string>
+    <!-- A 08: nothing read yet. Also the line under "5 payments found" when nothing else was counted (not drawn). -->
+    <string name="paynotif_so_far_nothing_title">Nothing found yet</string>
+    <string name="paynotif_so_far_nothing_body">Payments show up in Review payments as they come.</string>
+    <string name="paynotif_tip_tag">Tip</string>
+    <!-- A 06: while Gmail is found and switched on. %1$s is the app's name (app_name). -->
+    <string name="paynotif_tip_gmail_title">Bank emails in Gmail</string>
+    <string name="paynotif_tip_gmail_body">Gmail often puts bank alerts in Updates, which does not notify you, so %1$s cannot see them. In Gmail, open Settings, your account, Manage labels, then Updates, and turn on Label notifications. Or turn them on for a label your bank alerts go to.</string>
+    <!-- A 10: while Outlook is found and switched on and Gmail is not. -->
+    <string name="paynotif_tip_outlook_title">Bank emails in Outlook</string>
+    <string name="paynotif_tip_outlook_body">Outlook notifies only for your Focused inbox, so bank alerts in Other stay silent. In Outlook, open Settings, then Notifications, and choose to be notified for all email.</string>
+    <string name="paynotif_kept">Kept on this phone: the amount, who, when, the app and a reference. The notification\'s text is never stored, never logged and never leaves this phone.</string>
+    <!-- The listed apps not on this phone, in the order of spec.md b1. %1$s is the list: "Outlook, BHIM, Amazon, CRED,
+         HDFC Bank, SBI YONO, Kotak and Axis Mobile" (paynotif_list_*). -->
+    <string name="paynotif_also_reads">Also reads %1$s when they are on this phone.</string>
+    <!-- Joining names in a list: "A and B"; "A, B" before the last two. -->
+    <string name="paynotif_list_two">%1$s and %2$s</string>
+    <string name="paynotif_list_more">%1$s, %2$s</string>
+    <string name="paynotif_open_android">Open Android\'s notification access</string>
+
+    <!-- The You row's subtitle (spec.md b6), for You's Tracking row (part A wiring). -->
+    <string name="paynotif_status_off">Off</string>
+    <plurals name="paynotif_status_on">
+        <item quantity="one">On · %1$s app</item>
+        <item quantity="other">On · %1$s apps</item>
+    </plurals>
+    <string name="paynotif_status_no_apps">On · no apps found</string>
+    <string name="paynotif_status_all_off">On · all apps off</string>
+    <string name="paynotif_status_needs_access">Needs access in Android</string>
+</resources>

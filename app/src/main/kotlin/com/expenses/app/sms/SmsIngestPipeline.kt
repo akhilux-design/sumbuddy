@@ -10,6 +10,7 @@ import com.expenses.app.data.model.ExpenseScope
 import com.expenses.app.data.model.ExpenseSource
 import com.expenses.app.data.model.ExpenseStatus
 import com.expenses.app.data.model.PaidWith
+import com.expenses.app.data.model.ReadNotification
 import com.expenses.app.data.model.ReadOutcome
 import com.expenses.app.data.model.ReadSms
 import com.expenses.app.data.model.ReviewItem
@@ -17,24 +18,33 @@ import com.expenses.app.data.model.SmsKey
 import com.expenses.app.data.repository.AccountRepository
 import com.expenses.app.data.repository.CardBillRepository
 import com.expenses.app.data.repository.ExpenseRepository
+import com.expenses.app.data.repository.ReadNotificationRepository
 import com.expenses.app.data.repository.ReadSmsRepository
 import com.expenses.app.data.repository.ReviewRepository
 import com.expenses.app.data.repository.TransactionRunner
 import com.expenses.app.ingest.InboxSms
 import com.expenses.app.ingest.IngestPipeline
 import com.expenses.app.ingest.IngestResult
+import com.expenses.app.ingest.NotificationIngest
+import com.expenses.app.ingest.NotificationPost
 import com.expenses.app.ingest.SmsTimes
+import com.expenses.app.notify.PostKeys
 import com.expenses.parser.Banks
+import com.expenses.parser.Channel
 import com.expenses.parser.Confidence
 import com.expenses.parser.Direction
 import com.expenses.parser.Duplicates
+import com.expenses.parser.InstrumentType
+import com.expenses.parser.Keep
+import com.expenses.parser.NotificationParser
 import com.expenses.parser.ParseResult
 import com.expenses.parser.ParsedCardBill
 import com.expenses.parser.ParsedPayment
 import com.expenses.parser.ReadPayment
-import com.expenses.parser.SmsMessage
+import com.expenses.parser.Reporter
 import com.expenses.parser.SmsParser
 import java.time.Clock
+import java.time.Duration
 import java.time.Instant
 import java.time.LocalTime
 import java.time.ZoneId
@@ -61,7 +71,12 @@ import kotlinx.coroutines.withContext
  *   reuses the id of a deleted newest message and renumbers messages after a restore.
  * - An account is made only when the SMS names a bank or prints last digits; an SMS that names neither gives a
  *   payment with no account.
- * - Only payments read from SMS are compared for duplicates; an expense typed in by hand is never merged.
+ * - Only payments read by the phone (SMS and, from 1.0.0, payment notifications) are compared for duplicates, with
+ *   [Duplicates.compare]; an expense typed in by hand is never merged.
+ *
+ * From 1.0.0 it also reads payment notifications ([ingestNotification], [NotificationIngest]; spec.md b5): a
+ * notification payment is a row like an SMS payment with the app in `notificationApp` and no SMS id or text, and a later
+ * bank SMS for the same payment rewrites it into an SMS payment.
  *
  * @param parser the SMS parser.
  * @param transactions runs one batch as one transaction.
@@ -73,6 +88,8 @@ import kotlinx.coroutines.withContext
  * @param clock "now", for the time each message was read.
  * @param parsing the dispatcher that parsing runs on, never the main thread.
  * @param parserZone the time zone [parser] reads printed dates in, used to turn a due date back into a date.
+ * @param notificationParser reads payment notifications ([ingestNotification]).
+ * @param readNotifications which payment notifications were read; needed only by [ingestNotification].
  */
 class SmsIngestPipeline(
     private val parser: SmsParser,
@@ -85,7 +102,9 @@ class SmsIngestPipeline(
     private val clock: Clock,
     private val parsing: CoroutineDispatcher,
     private val parserZone: ZoneId = PARSER_ZONE,
-) : IngestPipeline {
+    private val notificationParser: NotificationParser = NotificationParser(parserZone),
+    private val readNotifications: ReadNotificationRepository? = null,
+) : IngestPipeline, NotificationIngest {
 
     /**
      * Stores what [messages] give and returns what was new. [IngestResult.detected] holds the new DETECTED debits of
@@ -100,6 +119,108 @@ class SmsIngestPipeline(
             .sortedWith(compareBy<InboxSms>({ it.message.receivedAtMillis }, { it.providerId }))
         val parsed = withContext(parsing) { fresh.map { Parsed(it, parser.parse(it.message)) } }
         return transactions.run { store(parsed, alreadyRead = messages.size - fresh.size) }
+    }
+
+    /**
+     * Reads one payment notification and stores what it gives (1.0.0, part A; spec.md b5), in one transaction. The text
+     * is parsed on [parsing] and not kept past [NotificationParser.parse]: only what it read and the post's hashed keys
+     * ([PostKeys]) go on. [IngestResult.detected] holds the payment when it waits and its account is tracked or unknown.
+     */
+    override suspend fun ingestNotification(post: NotificationPost): IngestResult {
+        val read = checkNotNull(readNotifications) { "This pipeline reads no payment notifications" }
+        val result = withContext(parsing) { notificationParser.parse(post.notification) }
+        val facts = PostKeys.factsKey(result)
+        val row = ReadNotification(
+            packageName = post.packageName,
+            postKey = PostKeys.postKey(post.notificationKey, post.whenMillis, facts),
+            slotKey = PostKeys.slotKey(post.notificationKey),
+            factsKey = facts,
+            postedAt = post.postedAt,
+            readAt = clock.instant(),
+            // Set below, by what the post gives.
+            outcome = ReadOutcome.SKIPPED,
+        )
+        return transactions.run {
+            if (read.wasRead(row.packageName, row.postKey)) return@run IngestResult(alreadyRead = 1)
+            val (outcome, stored) = storeNotification(row, result)
+            read.record(row.copy(outcome = outcome))
+            stored
+        }
+    }
+
+    /** Steps 2 to 5 of spec.md b5 for one post not read before: its outcome and what it stored. */
+    private suspend fun storeNotification(row: ReadNotification, result: ParseResult): Pair<ReadOutcome, IngestResult> {
+        val read = checkNotNull(readNotifications)
+        // The same alert again: the app posted it anew or updated it, with the same facts, at most 10 minutes later. A
+        // post that read nothing (facts null) is counted once: its repost is only skipped.
+        val repost = read.repostOf(row.packageName, row.slotKey, row.factsKey, row.postedAt.minus(REPOST_WINDOW))
+        if (repost != null) {
+            return if (row.factsKey != null) {
+                ReadOutcome.DUPLICATE to IngestResult(duplicates = 1)
+            } else {
+                ReadOutcome.SKIPPED to IngestResult(skipped = 1)
+            }
+        }
+        return when (result) {
+            is ParseResult.Payment -> storeNotificationPayment(row, result.payment)
+            // Counted, nothing else: a Needs review item would keep the text.
+            is ParseResult.Unreadable -> ReadOutcome.UNREADABLE to IngestResult()
+            // Card bills are not read from notifications in 1.0 (spec.md b3); the parser skips them already.
+            is ParseResult.CardBill, is ParseResult.Skipped -> ReadOutcome.SKIPPED to IngestResult(skipped = 1)
+        }
+    }
+
+    /**
+     * Stores a payment read from a notification (spec.md b5): a copy of a stored payment ([Duplicates.compare], the
+     * notification as the later report) is a DUPLICATE; otherwise a new row with the app in `notificationApp`, no SMS id
+     * and no text, and an account only when the phone already knows it.
+     */
+    private suspend fun storeNotificationPayment(row: ReadNotification, payment: ParsedPayment): Pair<ReadOutcome, IngestResult> {
+        val incoming = ReadPayment(Reporter.App(row.packageName), row.postedAt.toEpochMilli(), payment)
+        // A notification is never the bank's SMS, so it never rewrites a stored row: any pair that is one payment keeps
+        // the stored one.
+        // The stored report is the earlier one and a notification is never a bank's SMS: any match keeps the stored row.
+        if (storedCopies(incoming).any { (_, keep) -> keep != Keep.BOTH }) return ReadOutcome.DUPLICATE to IngestResult(duplicates = 1)
+
+        val type = AccountType.from(payment.instrumentType)
+        val account = if (payment.bank == null && payment.instrumentLast4 == null) {
+            null
+        } else {
+            accounts.find(payment.bank, type, payment.instrumentLast4)
+        }
+        val paysCard = payment.paysCardLast4.takeIf { payment.direction == Direction.DEBIT }
+        val guess = if (paysCard != null) CategoryChoice(Category.CARD_BILL) else expenses.guessChoice(payment.counterparty, payment.vpa)
+        val expense = Expense(
+            amountMinor = payment.amountMinor,
+            currency = payment.currency,
+            direction = payment.direction,
+            counterparty = payment.counterparty ?: paysCard?.let { cardPayee(it) },
+            counterpartyVpa = payment.vpa,
+            category = guess.category,
+            customCategoryId = guess.customId,
+            occurredAt = occurredAt(payment, row.postedAt.toEpochMilli()),
+            scope = scopeFor(payment),
+            source = ExpenseSource.SMS,
+            status = if (payment.direction == Direction.DEBIT) ExpenseStatus.DETECTED else ExpenseStatus.ADDED,
+            paidWith = PaidWith.from(payment.channel),
+            accountId = account?.id,
+            referenceId = payment.referenceId,
+            smsId = null,
+            smsSender = row.packageName,
+            smsReceivedAt = row.postedAt,
+            originalMessage = null,
+            lowConfidence = payment.confidence == Confidence.LOW,
+            paysCardLast4 = paysCard,
+            notificationApp = row.packageName,
+        )
+        val stored = expense.copy(id = expenses.insert(expense))
+        val result = when {
+            stored.direction == Direction.CREDIT -> IngestResult(credits = listOf(stored))
+            // A switched-off account's payment is kept out of the waiting list, as an SMS payment is.
+            account?.tracked != false -> IngestResult(detected = listOf(stored))
+            else -> IngestResult()
+        }
+        return ReadOutcome.PAYMENT to result
     }
 
     private suspend fun store(parsed: List<Parsed>, alreadyRead: Int): IngestResult {
@@ -136,21 +257,14 @@ class SmsIngestPipeline(
     private suspend fun storePayment(sms: InboxSms, payment: ParsedPayment, batch: Batch) {
         val message = sms.message
         val receivedAt = Instant.ofEpochMilli(message.receivedAtMillis)
-        val fromBank = isBank(message.sender)
-        val copies = expenses.findPossibleCopies(
-            direction = payment.direction,
-            amountMinor = payment.amountMinor,
-            currency = payment.currency,
-            receivedAt = receivedAt,
-            referenceId = payment.referenceId,
-        ).filter { it.source == ExpenseSource.SMS }
+        val copies = storedCopies(ReadPayment(message, payment))
 
-        // The same rules as Duplicates.keepBankCopies: the bank's SMS wins, and two bank SMS are one payment only
-        // when they print the same reference. A stored row from the same sender at the same moment is this very
-        // message read again under a new provider id (after an SMS restore or a new default SMS app).
-        val isCopy = copies.any { stored ->
-            !fromBank || (isBank(stored.smsSender) && sameReference(payment, stored)) ||
-                (stored.smsSender == message.sender && stored.smsReceivedAt == receivedAt)
+        // Duplicates.compare decides, as for the messages of one batch: the bank's SMS wins, and two bank SMS are one
+        // payment only when they print the same reference. A stored SMS row from the same sender at the same moment is
+        // this very message read again under a new provider id (after an SMS restore or a new default SMS app).
+        val isCopy = copies.any { (stored, keep) ->
+            keep == Keep.FIRST ||
+                (stored.notificationApp == null && stored.smsSender == message.sender && stored.smsReceivedAt == receivedAt)
         }
         if (isCopy) {
             batch.duplicate(sms)
@@ -160,7 +274,8 @@ class SmsIngestPipeline(
         val account = accountFor(payment.bank, AccountType.from(payment.instrumentType), payment.instrumentLast4, batch)
         // The person switched this account off: the row is kept so the message is not offered again, without its text.
         val keptText = message.body.takeIf { account?.tracked != false }
-        val replaced = copies.firstOrNull { !isBank(it.smsSender) }
+        // A stored report that is not a bank's SMS (another SMS, or a payment notification): the bank's SMS rewrites it.
+        val replaced = copies.firstOrNull { (_, keep) -> keep == Keep.SECOND }?.first
         if (replaced != null) {
             expenses.update(bankVersionOf(replaced, sms, payment, receivedAt, account))
             batch.stored(sms, ReadOutcome.PAYMENT)
@@ -180,14 +295,8 @@ class SmsIngestPipeline(
             counterpartyVpa = payment.vpa,
             category = guess.category,
             customCategoryId = guess.customId,
-            occurredAt = occurredAt(payment, message),
-            // "Do this every time" with Family: the payment waits with Family pre-selected; Add still needs a tap. Family is
-            // rupees only: a payment in another currency is always Just me (1.0.0, spec-G.md b1, R12).
-            scope = if (payment.direction == Direction.DEBIT && payment.currency == Expense.INR) {
-                expenses.guessScope(payment.counterparty, payment.vpa)
-            } else {
-                ExpenseScope.ME
-            },
+            occurredAt = occurredAt(payment, message.receivedAtMillis),
+            scope = scopeFor(payment),
             source = ExpenseSource.SMS,
             status = if (payment.direction == Direction.DEBIT) ExpenseStatus.DETECTED else ExpenseStatus.ADDED,
             paidWith = PaidWith.from(payment.channel),
@@ -209,12 +318,71 @@ class SmsIngestPipeline(
     }
 
     /**
+     * The stored payments read by the phone that [incoming] could repeat, each with what [Duplicates.compare] says of
+     * the pair, the stored one as the earlier report. [Keep.BOTH] pairs stay in: two bank SMS with no reference are
+     * two payments by the rules, yet the very same message read again under a new id ([storePayment]).
+     */
+    private suspend fun storedCopies(incoming: ReadPayment): List<Pair<Expense, Keep>> {
+        val payment = incoming.payment
+        return expenses.findPossibleCopies(
+            direction = payment.direction,
+            amountMinor = payment.amountMinor,
+            currency = payment.currency,
+            receivedAt = Instant.ofEpochMilli(incoming.atMillis),
+            referenceId = payment.referenceId,
+        )
+            .filter { it.source == ExpenseSource.SMS }
+            .map { stored -> stored to Duplicates.compare(readPaymentOf(stored), incoming) }
+    }
+
+    /**
+     * A stored payment as the report it was read from: a payment notification's app ([Expense.notificationApp]), else a
+     * bank SMS or another SMS by its sender ([isBank]), at the time it arrived, with what [Duplicates.compare] reads.
+     */
+    private fun readPaymentOf(stored: Expense): ReadPayment {
+        val app = stored.notificationApp
+        val reporter = when {
+            app != null -> Reporter.App(app)
+            isBank(stored) -> Reporter.BankSms
+            else -> Reporter.OtherSms
+        }
+        val payment = ParsedPayment(
+            direction = stored.direction,
+            amountMinor = stored.amountMinor,
+            currency = stored.currency,
+            counterparty = stored.counterparty,
+            vpa = stored.counterpartyVpa,
+            bank = null,
+            instrumentType = InstrumentType.UNKNOWN,
+            instrumentLast4 = null,
+            channel = Channel.UNKNOWN,
+            referenceId = stored.referenceId,
+            balanceMinor = null,
+            occurredAtMillis = stored.occurredAt.toEpochMilli(),
+            confidence = if (stored.lowConfidence) Confidence.LOW else Confidence.HIGH,
+        )
+        return ReadPayment(reporter, (stored.smsReceivedAt ?: stored.occurredAt).toEpochMilli(), payment)
+    }
+
+    /**
+     * Who a payment is shared with when it is stored: "Do this every time" with Family makes a debit wait with Family
+     * pre-selected (Add still needs a tap). Family is rupees only: a payment in another currency, from an SMS or a
+     * notification, is always Just me (1.0.0, spec-G.md b1, R12).
+     */
+    private suspend fun scopeFor(payment: ParsedPayment): ExpenseScope =
+        if (payment.direction == Direction.DEBIT && payment.currency == Expense.INR) {
+            expenses.guessScope(payment.counterparty, payment.vpa)
+        } else {
+            ExpenseScope.ME
+        }
+
+    /**
      * The stored copy [stored] (from a sender that is not a bank) rewritten with the fields of the bank's SMS. The id,
      * the person's decision (status), note, scope and share stay as they were, and so does the category, with one
      * exception: when the bank's SMS says the debit pays a credit card and the copy, not added yet, still has the
      * category the app guessed for it (not one the person chose), it becomes a Card bill payment, as a new row from
      * that SMS would (docs/card-bills.md D27). With no payee from either SMS, it is named after the card, as a new row
-     * is.
+     * is. A payment notification's row becomes an SMS payment in every way: its app is cleared (1.0.0, spec.md b5).
      */
     private suspend fun bankVersionOf(
         stored: Expense,
@@ -231,7 +399,7 @@ class SmsIngestPipeline(
         return (if (becomesCardBill) stored.withChoice(CategoryChoice(Category.CARD_BILL)) else stored).copy(
             counterparty = payment.counterparty ?: stored.counterparty ?: paysCard?.let { cardPayee(it) },
             counterpartyVpa = payment.vpa ?: stored.counterpartyVpa,
-            occurredAt = occurredAt(payment, sms.message),
+            occurredAt = occurredAt(payment, sms.message.receivedAtMillis),
             paidWith = PaidWith.from(payment.channel),
             accountId = account?.id ?: stored.accountId,
             referenceId = payment.referenceId ?: stored.referenceId,
@@ -241,6 +409,7 @@ class SmsIngestPipeline(
             originalMessage = sms.message.body.takeIf { stored.status != ExpenseStatus.IGNORED && account?.tracked != false },
             lowConfidence = payment.confidence == Confidence.LOW,
             paysCardLast4 = paysCard ?: stored.paysCardLast4,
+            notificationApp = null,
         )
     }
 
@@ -285,21 +454,26 @@ class SmsIngestPipeline(
     }
 
     /**
-     * When the payment happened: the date and time the SMS prints, else the time it arrived. Most bank SMS print only
-     * a date, which the parser reads as midnight; on the day the SMS arrived its arrival time is the better guess.
+     * When the payment happened: the date and time the SMS or notification prints, else the time it arrived
+     * ([receivedAtMillis]). Most bank SMS print only a date, which the parser reads as midnight; on the day the SMS
+     * arrived its arrival time is the better guess.
      */
-    private fun occurredAt(payment: ParsedPayment, message: SmsMessage): Instant {
-        val received = Instant.ofEpochMilli(message.receivedAtMillis)
+    private fun occurredAt(payment: ParsedPayment, receivedAtMillis: Long): Instant {
+        val received = Instant.ofEpochMilli(receivedAtMillis)
         val printed = payment.occurredAtMillis?.let(Instant::ofEpochMilli) ?: return received
         val printedLocal = printed.atZone(parserZone)
         val dateOnly = printedLocal.toLocalTime() == LocalTime.MIDNIGHT
         return if (dateOnly && printedLocal.toLocalDate() == received.atZone(parserZone).toLocalDate()) received else printed
     }
 
-    private fun isBank(sender: String?): Boolean = sender != null && Banks.fromSender(sender) != null
-
-    private fun sameReference(payment: ParsedPayment, stored: Expense): Boolean =
-        payment.referenceId != null && payment.referenceId == stored.referenceId
+    /**
+     * True when [row] was read from a bank's SMS. Never for a payment notification's row, whatever its `smsSender`
+     * holds (the app's package; spec.md b4).
+     */
+    private fun isBank(row: Expense): Boolean {
+        val sender = row.smsSender ?: return false
+        return row.notificationApp == null && Banks.fromSender(sender) != null
+    }
 
     /** One message and what the parser made of it. */
     private class Parsed(val sms: InboxSms, val result: ParseResult)
@@ -356,6 +530,9 @@ class SmsIngestPipeline(
     companion object {
         /** The time zone `SmsParser()` reads printed dates in by default: India. */
         val PARSER_ZONE: ZoneId = ZoneId.of("Asia/Kolkata")
+
+        /** How long after a post the same alert posted again with the same facts is that post, not a new one (spec.md b5). */
+        val REPOST_WINDOW: Duration = Duration.ofMinutes(10)
     }
 }
 

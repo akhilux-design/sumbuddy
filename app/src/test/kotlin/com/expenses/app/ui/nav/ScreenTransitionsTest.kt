@@ -80,6 +80,9 @@ class ScreenTransitionsTest {
         EditLoan::class to Modal,
         // 1.0.0 part E1 (S11).
         BorrowPayment::class to Modal,
+        // 1.0.0 part A (S6): Payment notifications.
+        PayNotifIntro::class to Push,
+        PayNotif::class to Push,
     )
 
     @Test fun everyRouteMapsToItsKind() {

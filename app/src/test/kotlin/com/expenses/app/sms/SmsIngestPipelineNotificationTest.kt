@@ -1,0 +1,291 @@
+package com.expenses.app.sms
+
+import com.expenses.app.data.category.Category
+import com.expenses.app.data.model.AccountType
+import com.expenses.app.data.model.ExpenseScope
+import com.expenses.app.data.model.ExpenseStatus
+import com.expenses.app.data.model.PaidWith
+import com.expenses.app.data.model.ReadOutcome
+import com.expenses.app.data.repository.RoomTransactionRunner
+import com.expenses.app.data.repository.TestDatabase
+import com.expenses.app.data.repository.nov
+import com.expenses.app.ingest.InboxSms
+import com.expenses.app.ingest.NotificationPost
+import com.expenses.parser.AppKind
+import com.expenses.parser.AppNotification
+import com.expenses.parser.Direction
+import com.expenses.parser.SmsMessage
+import com.expenses.parser.SmsParser
+import java.time.Instant
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+/**
+ * Payments read from payment notifications (1.0.0, part A; build/keep/v1.0.0/spec.md b4, b5) and how they meet SMS
+ * payments. Every notification here is made up.
+ */
+@RunWith(RobolectricTestRunner::class)
+class SmsIngestPipelineNotificationTest {
+    private val test = TestDatabase()
+    private val pipeline = SmsIngestPipeline(
+        parser = SmsParser(),
+        transactions = RoomTransactionRunner(test.db),
+        expenses = test.expenses,
+        accounts = test.accounts,
+        cardBills = test.cardBills,
+        reviews = test.reviews,
+        readSms = test.readSms,
+        clock = test.clock,
+        parsing = Dispatchers.Unconfined,
+        readNotifications = test.readNotifications,
+    )
+
+    @After fun close() = test.close()
+
+    @Test fun aDebitWaitsWithItsAppAndNoText() = runTest {
+        val result = pipeline.ingestNotification(post(GPAY, "k1", "Paid ₹180 to Swiggy", "", nov(16, 9, 12)))
+
+        val debit = result.detected.single()
+        assertEquals(ExpenseStatus.DETECTED, debit.status)
+        assertEquals(18_000L, debit.amountMinor)
+        assertEquals("Swiggy", debit.counterparty)
+        assertEquals(GPAY, debit.notificationApp)
+        assertEquals(GPAY, debit.smsSender)
+        assertNull(debit.smsId)
+        assertNull(debit.originalMessage)
+        assertNull(debit.accountId)
+        assertEquals(PaidWith.UPI, debit.paidWith)
+        assertEquals(nov(16, 9, 12), debit.smsReceivedAt)
+        assertEquals(debit, test.expenses.get(debit.id))
+        assertEquals(mapOf(ReadOutcome.PAYMENT to 1), counts())
+    }
+
+    @Test fun moneyInIsAddedAsSmsMoneyInIs() = runTest {
+        val result = pipeline.ingestNotification(post(GPAY, "k1", "Rahul Menon paid you ₹200.00", "Tap to view.", nov(16, 8, 40)))
+
+        val credit = result.credits.single()
+        assertEquals(Direction.CREDIT, credit.direction)
+        assertEquals(ExpenseStatus.ADDED, credit.status)
+        assertTrue(result.detected.isEmpty())
+    }
+
+    @Test fun anUnreadableNotificationIsOnlyCounted() = runTest {
+        val result = pipeline.ingestNotification(post(GPAY, "k1", "You received money", "Tap to see who sent it.", nov(16, 8, 30)))
+
+        assertTrue(result.detected.isEmpty() && result.credits.isEmpty() && result.reviewItems.isEmpty())
+        assertEquals(0, count("expenses"))
+        // A Needs review item would keep the text.
+        assertEquals(0, count("review_items"))
+        assertEquals(mapOf(ReadOutcome.UNREADABLE to 1), counts())
+    }
+
+    @Test fun anOfferIsSkipped() = runTest {
+        val result = pipeline.ingestNotification(post(GPAY, "k1", "Win up to ₹1,000 cashback", "Pay any bill this week. T&C apply.", nov(16, 9, 0)))
+
+        assertEquals(1, result.skipped)
+        assertEquals(0, count("expenses"))
+        assertEquals(mapOf(ReadOutcome.SKIPPED to 1), counts())
+    }
+
+    @Test fun theSamePostReadTwiceIsStoredOnce() = runTest {
+        val once = post(GPAY, "k1", "Paid ₹180 to Swiggy", "", nov(16, 9, 12))
+        pipeline.ingestNotification(once)
+
+        // A listener reconnect reads what is still in the shade again.
+        val again = pipeline.ingestNotification(post(GPAY, "k1", "Paid ₹180 to Swiggy", "", nov(16, 9, 12)))
+
+        assertEquals(1, again.alreadyRead)
+        assertTrue(again.detected.isEmpty())
+        assertEquals(1, count("expenses"))
+        assertEquals(1, count("read_notifications"))
+    }
+
+    @Test fun theSameAlertPostedAgainWithinTenMinutesIsADuplicate() = runTest {
+        pipeline.ingestNotification(post(GPAY, "k1", "Paid ₹180 to Swiggy", "", nov(16, 9, 12)))
+
+        // The app posts the same alert again in the same place, with a new time.
+        val repost = pipeline.ingestNotification(post(GPAY, "k1", "Paid ₹180 to Swiggy", "", nov(16, 9, 20)))
+
+        assertEquals(1, repost.duplicates)
+        assertEquals(1, count("expenses"))
+        assertEquals(mapOf(ReadOutcome.PAYMENT to 1, ReadOutcome.DUPLICATE to 1), counts())
+    }
+
+    @Test fun theSamePlaceLaterWithNewFactsIsANewPayment() = runTest {
+        pipeline.ingestNotification(post(GPAY, "k1", "Paid ₹180 to Swiggy", "", nov(16, 9, 12)))
+
+        val next = pipeline.ingestNotification(post(GPAY, "k1", "Paid ₹60 to Chai Point", "", nov(16, 9, 24)))
+
+        assertEquals(6_000L, next.detected.single().amountMinor)
+        assertEquals(2, count("expenses"))
+    }
+
+    @Test fun anUnreadableAlertPostedAgainIsCountedOnce() = runTest {
+        pipeline.ingestNotification(post(GPAY, "k1", "You received money", "Tap to see who sent it.", nov(16, 8, 30)))
+        pipeline.ingestNotification(post(GPAY, "k1", "You received money", "Tap to see who sent it.", nov(16, 8, 32)))
+
+        assertEquals(mapOf(ReadOutcome.UNREADABLE to 1, ReadOutcome.SKIPPED to 1), counts())
+    }
+
+    @Test fun twoTeasFromOneAppAreTwoPayments() = runTest {
+        pipeline.ingestNotification(post(GPAY, "k1", "Paid ₹20 to Chai Point", "", nov(16, 16, 0)))
+        val second = pipeline.ingestNotification(post(GPAY, "k2", "Paid ₹20 to Chai Point", "", nov(16, 16, 3)))
+
+        assertEquals(1, second.detected.size)
+        assertEquals(2, count("expenses"))
+    }
+
+    @Test fun theSamePaymentFromTwoAppsIsStoredOnce() = runTest {
+        pipeline.ingestNotification(post(GMAIL, "m1", "HDFC Bank InstaAlerts", HDFC_UPI_EMAIL, nov(16, 14, 20), AppKind.EMAIL))
+        val app = pipeline.ingestNotification(post(GPAY, "k1", "Paid ₹250 to Rahul Menon", "", nov(16, 14, 21)))
+
+        assertEquals(1, app.duplicates)
+        assertEquals(GMAIL, test.expenses.observeDetected().first().single().expense.notificationApp)
+    }
+
+    @Test fun aLaterBankSmsRewritesTheRowAndItBecomesAnSmsPayment() = runTest {
+        val read = pipeline.ingestNotification(post(PHONEPE, "k1", "Paid ₹450 to Swiggy", SWIGGY_FROM_HDFC, nov(16, 13, 1))).detected.single()
+        test.expenses.add(read.id, Category.FOOD)
+
+        val sms = pipeline.ingest(listOf(sms(1, HDFC, SWIGGY_BANK, nov(16, 13, 2))))
+
+        assertTrue(sms.detected.isEmpty())
+        assertEquals(1, count("expenses"))
+        val row = test.expenses.get(read.id)!!
+        assertNull(row.notificationApp)
+        assertEquals(HDFC, row.smsSender)
+        assertEquals(1L, row.smsId)
+        assertEquals(SWIGGY_BANK, row.originalMessage)
+        // The person's decision stays.
+        assertEquals(ExpenseStatus.ADDED, row.status)
+        assertEquals(Category.FOOD, row.category)
+        assertEquals(1, count("read_sms", "outcome = 'PAYMENT'"))
+    }
+
+    @Test fun aBankSmsFirstMakesTheNotificationACopy() = runTest {
+        pipeline.ingest(listOf(sms(1, HDFC, SWIGGY_BANK, nov(16, 13, 2))))
+
+        val later = pipeline.ingestNotification(post(PHONEPE, "k1", "Paid ₹450 to Swiggy", SWIGGY_FROM_HDFC, nov(16, 13, 3)))
+
+        assertEquals(1, later.duplicates)
+        assertEquals(1, count("expenses"))
+        assertEquals(1, count("expenses", "notificationApp IS NULL AND smsSender = '$HDFC'"))
+        assertEquals(mapOf(ReadOutcome.DUPLICATE to 1), counts())
+    }
+
+    @Test fun aNotificationAndAPaymentAppsSmsKeepTheFirst() = runTest {
+        // The notification first: the app's SMS is the copy, whichever app sent it.
+        pipeline.ingestNotification(post(PHONEPE, "k1", "Paid ₹450 to Swiggy", "", nov(16, 13, 1)))
+        val appSms = pipeline.ingest(listOf(sms(1, APP_SMS, SWIGGY_APP, nov(16, 13, 2))))
+        assertEquals(1, appSms.duplicates)
+
+        // The app's SMS first: the notification is the copy.
+        pipeline.ingest(listOf(sms(2, APP_SMS, CHAI_APP, nov(16, 15, 0))))
+        val notification = pipeline.ingestNotification(post(GPAY, "k2", "Paid ₹60 to Chai Point", "", nov(16, 15, 1)))
+        assertEquals(1, notification.duplicates)
+        assertEquals(2, count("expenses"))
+    }
+
+    @Test fun noAccountIsEverMadeButAKnownOneIsUsed() = runTest {
+        val unknown = pipeline.ingestNotification(post(PHONEPE, "k1", "Paid ₹180 to Swiggy", "From HDFC Bank a/c XX4521.", nov(16, 9, 0)))
+        assertNull(unknown.detected.single().accountId)
+        assertEquals(0, count("accounts"))
+
+        // An SMS made the account; a later notification of the same account finds it.
+        pipeline.ingest(listOf(sms(1, HDFC, TEA_1, nov(16, 10, 0))))
+        val account = test.accounts.find("HDFC Bank", AccountType.BANK_ACCOUNT, "4521")!!
+        val known = pipeline.ingestNotification(post(PHONEPE, "k2", "Paid ₹90 to Chaayos", "From HDFC Bank a/c XX4521.", nov(16, 12, 0)))
+        assertEquals(account.id, known.detected.single().accountId)
+        assertEquals(1, count("accounts"))
+    }
+
+    @Test fun aSwitchedOffAccountsPaymentIsStoredButDoesNotWait() = runTest {
+        pipeline.ingest(listOf(sms(1, HDFC, TEA_1, nov(16, 10, 0))))
+        val account = test.accounts.find("HDFC Bank", AccountType.BANK_ACCOUNT, "4521")!!
+        test.accounts.setTracked(account.id, false)
+
+        val result = pipeline.ingestNotification(post(PHONEPE, "k1", "Paid ₹90 to Chaayos", "From HDFC Bank a/c XX4521.", nov(16, 12, 0)))
+
+        assertTrue(result.detected.isEmpty())
+        assertEquals(1, count("expenses", "notificationApp = '$PHONEPE' AND status = 'DETECTED'"))
+        assertEquals(mapOf(ReadOutcome.PAYMENT to 1), counts())
+    }
+
+    @Test fun aPaymentInAnotherCurrencyIsAlwaysJustMe() = runTest {
+        // "Do this every time" with Family for the merchant: rupee payments would wait as Family.
+        test.expenses.rememberCategory("Blue Bottle Coffee", Category.FOOD, ExpenseScope.FAMILY)
+        test.expenses.rememberCategory("Blue Bottle", Category.FOOD, ExpenseScope.FAMILY)
+
+        val notification = pipeline.ingestNotification(post(GMAIL, "m1", "HDFC Bank InstaAlerts", USD_CARD_EMAIL, nov(16, 20, 16), AppKind.EMAIL))
+        val fromNotification = notification.detected.single()
+        assertEquals("USD", fromNotification.currency)
+        assertEquals(ExpenseScope.ME, fromNotification.scope)
+
+        val sms = pipeline.ingest(listOf(sms(1, HDFC, USD_CARD_SMS, nov(17, 9, 0)))).detected.single()
+        assertEquals("USD", sms.currency)
+        assertEquals(ExpenseScope.ME, sms.scope)
+    }
+
+    @Test fun onlyHashesAndTheOutcomeAreRemembered() = runTest {
+        val key = "0|com.google.android.gm|7|arjun.mail@example.com|10123"
+        pipeline.ingestNotification(post(GMAIL, key, "HDFC Bank InstaAlerts", HDFC_UPI_EMAIL, nov(16, 14, 20), AppKind.EMAIL))
+
+        test.db.query("SELECT * FROM read_notifications", null).use { cursor ->
+            assertTrue(cursor.moveToFirst())
+            val values = (0 until cursor.columnCount).mapNotNull { if (cursor.getType(it) == android.database.Cursor.FIELD_TYPE_STRING) cursor.getString(it) else null }
+            for (value in values) {
+                assertFalse(value, "arjun" in value || "InstaAlerts" in value || "632011112222" in value || "rahul" in value.lowercase())
+            }
+            val hashes = listOf("postKey", "slotKey", "factsKey").map { cursor.getString(cursor.getColumnIndexOrThrow(it)) }
+            assertTrue(hashes.all { Regex("[0-9a-f]{32}").matches(it) })
+        }
+    }
+
+    private fun post(packageName: String, key: String, title: String, text: String, at: Instant, kind: AppKind = AppKind.PAYMENT_APP) =
+        NotificationPost(
+            packageName = packageName,
+            notificationKey = key,
+            whenMillis = at.toEpochMilli(),
+            notification = AppNotification(kind = kind, bankHint = null, title = title, text = text, postedAtMillis = at.toEpochMilli()),
+        )
+
+    private fun sms(id: Long, sender: String, body: String, at: Instant) =
+        InboxSms(providerId = id, message = SmsMessage(sender = sender, body = body, receivedAtMillis = at.toEpochMilli()))
+
+    private suspend fun counts(): Map<ReadOutcome, Int> = test.readNotifications.observeCounts().first()
+
+    private fun count(table: String, where: String = "1"): Int =
+        test.db.query("SELECT COUNT(*) FROM $table WHERE $where", null).use { cursor ->
+            cursor.moveToFirst()
+            cursor.getInt(0)
+        }
+
+    private companion object {
+        const val GPAY = "com.google.android.apps.nbu.paisa.user"
+        const val PHONEPE = "com.phonepe.app"
+        const val GMAIL = "com.google.android.gm"
+        const val HDFC = "VM-HDFCBK"
+        const val APP_SMS = "VM-GPAYIN"
+        const val SWIGGY_BANK = "Sent Rs.450.00\nFrom HDFC Bank A/C *4521\nTo SWIGGY\nOn 16/11/26\nRef 632045671234\n" +
+            "Not You?\nCall 18002586161/SMS BLOCK UPI to 7308080808"
+        const val SWIGGY_FROM_HDFC = "From HDFC Bank a/c XX4521. UPI Ref 632045671234."
+        const val SWIGGY_APP = "Paid Rs.450.00 to Swiggy via UPI. UPI Ref 632045671234."
+        const val CHAI_APP = "Paid Rs.60.00 to Chai Point via UPI. UPI Ref 632045670001."
+        const val TEA_1 = "Rs.20.00 debited from A/c XX4521 on 16-11-26 to VPA chai@ybl (UPI Ref No 632000000001). -HDFC Bank"
+        const val HDFC_UPI_EMAIL = "You have done a UPI txn. Check details!\nDear Customer,\n\nRs.250.00 has been debited from " +
+            "account **4521 to VPA rahul.menon@okaxis RAHUL MENON on 16-11-26. Your UPI transaction reference number is " +
+            "632011112222.\n\nWarm Regards,\nHDFC Bank"
+        const val USD_CARD_EMAIL = "Alert: Card transaction\nUSD 12.50 spent on HDFC Bank Credit Card XX4521 at BLUE BOTTLE COFFEE " +
+            "on 2026-11-16:20:15:32."
+        const val USD_CARD_SMS = "USD 8.75 spent on HDFC Bank Credit Card XX4521 at BLUE BOTTLE COFFEE on 2026-11-17:08:55:10."
+    }
+}

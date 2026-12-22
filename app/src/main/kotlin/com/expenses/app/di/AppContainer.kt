@@ -52,9 +52,12 @@ import com.expenses.app.groups.sync.SyncEngine
 import com.expenses.app.groups.sync.SyncScheduler
 import com.expenses.app.groups.sync.WorkSyncScheduler
 import com.expenses.app.ingest.IngestPipeline
+import com.expenses.app.ingest.NewPaymentsFollowUp
 import com.expenses.app.ingest.NewPaymentsHook
+import com.expenses.app.ingest.NotificationIngest
 import com.expenses.app.lend.LendMatcher
 import com.expenses.app.lend.LendRepository
+import com.expenses.app.notify.PaymentNotificationReader
 import com.expenses.app.photo.DevicePhotoFiles
 import com.expenses.app.photo.MlKitPhotoReader
 import com.expenses.app.photo.PhotoFileProvider
@@ -63,6 +66,7 @@ import com.expenses.app.photo.PhotoReader
 import com.expenses.app.sms.AndroidSmsInbox
 import com.expenses.app.sms.PagedSmsInbox
 import com.expenses.app.sms.ParserRulesCleanup
+import com.expenses.app.sms.PaymentNotifications
 import com.expenses.app.sms.SmsIngestPipeline
 import com.expenses.app.ui.screens.home.HomeView
 import com.expenses.app.update.AppUpdates
@@ -503,6 +507,34 @@ class AppContainer(context: Context) {
             open = { uri -> appContext.contentResolver.openInputStream(Uri.parse(uri)) },
             uriOf = { file -> PhotoFileProvider.uriOf(appContext, file) },
         )
+    }
+
+    // ---- 1.0.0 part A ingest (S6, build/keep/v1.0.0/spec.md b2, b5) ----
+
+    /**
+     * Stores payments read from payment notifications: the SMS reader's rules, its own instance, with the notification
+     * parser and the read-once keys. Nothing of a notification's text is kept.
+     */
+    val notificationIngest: NotificationIngest by lazy {
+        SmsIngestPipeline(
+            parser, transactions, expenses, accounts, cardBills, reviews, readSms, clock,
+            parsing = dispatchers.default, parserZone = ZONE, readNotifications = readNotifications,
+        )
+    }
+
+    /** What runs after a notification payment was stored: the hooks, the card bill reminders, "Payment detected". */
+    val newPaymentsFollowUp: NewPaymentsFollowUp by lazy {
+        NewPaymentsFollowUp(
+            hooks = newPaymentsHooks,
+            planCardBillReminders = { cardBillReminders.syncQuietly() },
+            account = { accounts.get(it) },
+            notify = { expense, account -> PaymentNotifications.show(appContext, expense, account) },
+        )
+    }
+
+    /** The payment notification listener's work, off the main thread in [appScope]. */
+    val paymentNotificationReader: PaymentNotificationReader by lazy {
+        PaymentNotificationReader(settings.settings, notificationIngest, newPaymentsFollowUp, clock, appScope)
     }
 
     /** Constants of the container. */

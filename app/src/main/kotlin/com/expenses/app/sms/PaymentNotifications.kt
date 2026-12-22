@@ -17,20 +17,24 @@ import com.expenses.app.data.model.Account
 import com.expenses.app.data.model.AccountType
 import com.expenses.app.data.model.Expense
 import com.expenses.app.data.model.payee
-import com.expenses.app.ui.format.formatRupees
+import com.expenses.app.notify.PaymentApps
+import com.expenses.app.ui.format.formatMoney
 import com.expenses.app.ui.format.payeeWording
 import com.expenses.app.ui.nav.AppLink
 import com.expenses.app.ui.theme.appLook
-import java.math.BigDecimal
 import java.time.YearMonth
 import java.time.format.TextStyle
-import java.util.Currency
 import java.util.Locale
 
 /**
  * The "Payment detected" notifications: one per new detected debit, with Add, Split and Ignore (no Split for a card
- * bill payment, which is not spending). And, in their place, the notification of a payment that split itself by an
- * automatic rule ([showAutoSplit]).
+ * bill payment, which is not spending, nor for a payment in another currency, which is never split: 1.0.0,
+ * spec-G.md b8). And, in their place, the notification of a payment that split itself by an automatic rule
+ * ([showAutoSplit]).
+ *
+ * Every amount is written in its own currency ([formatMoney]). A payment read from a payment notification (1.0.0,
+ * spec.md b5) names its app after the account, "ICICI Amazon Pay card ••8890 · Gmail", or with no account, "From a
+ * Google Pay notification".
  *
  * The notification shows only the amount, the merchant and the account, never the SMS text. Add, Split and a tap on
  * the notification open the app at Add to expenses for the payment, the same as Add and Split on Home, so the person
@@ -51,7 +55,6 @@ object PaymentNotifications {
     private const val REQUEST_ADD = 2
     private const val REQUEST_IGNORE = 3
     private const val REQUESTS_PER_PAYMENT = 4
-    private const val DEFAULT_FRACTION_DIGITS = 2
     private const val NO_ICON = 0
 
     /**
@@ -66,13 +69,13 @@ object PaymentNotifications {
             return
         }
         createChannel(context)
-        val amount = formatAmount(context, expense.amountMinor, expense.currency)
+        val amount = formatMoney(expense.amountMinor, expense.currency)
         val payment = expense.payee?.let { context.getString(expense.payeeWording().amountAndPayee, amount, it) } ?: amount
         val title = context.getString(R.string.sms_notification_title, payment)
         val builder = NotificationCompat.Builder(context, CHANNEL_ID)
             .appLook(context)
             .setContentTitle(title)
-            .setContentText(accountLabel(context, account))
+            .setContentText(sourceLine(context, expense, account))
             .setCategory(NotificationCompat.CATEGORY_STATUS)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
@@ -85,8 +88,9 @@ object PaymentNotifications {
                 context.getString(R.string.sms_notification_action_add),
                 openApp(context, expense.id, REQUEST_ADD, split = false),
             )
-        // A card bill payment is not spending, so it is not split: Add and Ignore only, as on Home's card.
-        if (expense.category.countsAsSpending) {
+        // A card bill payment is not spending, and a payment in another currency is never split: Add and Ignore only,
+        // as on Home's card.
+        if (offersSplit(expense)) {
             builder.addAction(
                 NO_ICON,
                 context.getString(R.string.sms_notification_action_split),
@@ -110,7 +114,7 @@ object PaymentNotifications {
      * Split or Ignore. Does nothing without POST_NOTIFICATIONS on Android 13 and later.
      *
      * @param groupName the group's name; for a direct split, the friend's name.
-     * @param myShareMinor the person's share in paise, the part that counts in [month].
+     * @param myShareMinor the person's share in minor units of the payment's currency, the part that counts in [month].
      * @param month the month the share counts in.
      */
     fun showAutoSplit(
@@ -128,13 +132,13 @@ object PaymentNotifications {
             return
         }
         createChannel(context)
-        val amount = formatAmount(context, expense.amountMinor, expense.currency)
+        val amount = formatMoney(expense.amountMinor, expense.currency)
         val payment = expense.payee?.let { context.getString(expense.payeeWording().amountAndPayee, amount, it) } ?: amount
         val monthName = month.month.getDisplayName(TextStyle.FULL, Locale.getDefault())
         val notification = NotificationCompat.Builder(context, AUTO_SPLIT_CHANNEL_ID)
             .appLook(context)
             .setContentTitle(context.getString(R.string.sms_auto_split_title, payment, groupName))
-            .setContentText(context.getString(R.string.sms_auto_split_text, formatRupees(myShareMinor), monthName))
+            .setContentText(context.getString(R.string.sms_auto_split_text, formatMoney(myShareMinor, expense.currency), monthName))
             .setCategory(NotificationCompat.CATEGORY_STATUS)
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
@@ -209,11 +213,28 @@ object PaymentNotifications {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
 
+    /** Whether "Payment detected" for [expense] offers Split: only a rupee payment that counts as spending. */
+    internal fun offersSplit(expense: Expense): Boolean = expense.category.countsAsSpending && expense.currency == Expense.INR
+
+    /**
+     * The notification's text: where the payment was read. From an SMS, the account ("HDFC Bank card ••4521", or "Read
+     * from a bank SMS" with none). From a payment notification (spec.md b5), the account and the app ("ICICI Amazon Pay
+     * card ••8890 · Gmail"), or with no account "From a Google Pay notification".
+     */
+    internal fun sourceLine(context: Context, expense: Expense, account: Account?): String {
+        val app = PaymentApps.of(expense.notificationApp) ?: return accountLabel(context, account)
+        if (account == null || accountName(account) == null) {
+            return context.getString(R.string.sms_notification_from_app, context.getString(app.from))
+        }
+        return context.getString(R.string.sms_notification_account_and_app, accountLabel(context, account), context.getString(app.name))
+    }
+
+    private fun accountName(account: Account): String? = account.displayName ?: account.bank ?: account.upiId
+
     /** "HDFC Bank card ••4521", the account the payment came from as shown in the design. */
     private fun accountLabel(context: Context, account: Account?): String {
         if (account == null) return context.getString(R.string.sms_notification_account_unknown)
-        val name = account.displayName ?: account.bank ?: account.upiId
-            ?: return context.getString(R.string.sms_notification_account_unknown)
+        val name = accountName(account) ?: return context.getString(R.string.sms_notification_account_unknown)
         val last4 = account.last4 ?: return name
         val isCard = account.type == AccountType.CREDIT_CARD || account.type == AccountType.DEBIT_CARD
         return if (isCard && account.displayName == null) {
@@ -221,15 +242,5 @@ object PaymentNotifications {
         } else {
             context.getString(R.string.sms_notification_account_digits, name, last4)
         }
-    }
-
-    /** Rupees as "₹450"; any other currency as its code and amount ("USD 12.50"). */
-    private fun formatAmount(context: Context, amountMinor: Long, currency: String): String {
-        if (currency == Expense.INR) return formatRupees(amountMinor)
-        val digits = runCatching { Currency.getInstance(currency).defaultFractionDigits }
-            .getOrDefault(DEFAULT_FRACTION_DIGITS)
-            .coerceAtLeast(0)
-        val amount = BigDecimal.valueOf(amountMinor).movePointLeft(digits).toPlainString()
-        return context.getString(R.string.sms_notification_amount_foreign, currency, amount)
     }
 }

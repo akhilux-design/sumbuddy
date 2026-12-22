@@ -1,0 +1,179 @@
+package com.expenses.app.notify
+
+import android.app.Notification
+import android.service.notification.NotificationListenerService
+import android.service.notification.StatusBarNotification
+import com.expenses.app.ExpensesApplication
+import com.expenses.app.data.settings.AppSettings
+import com.expenses.app.ingest.NewPaymentsFollowUp
+import com.expenses.app.ingest.NotificationIngest
+import com.expenses.app.ingest.NotificationPost
+import com.expenses.parser.AppNotification
+import java.time.Clock
+import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+
+/**
+ * Reads payments from the notifications of the listed apps (1.0.0, part A; build/keep/v1.0.0/spec.md b2), while the
+ * person has turned Payment notifications on and given notification access in Android.
+ *
+ * The first line of [onNotificationPosted] is the per-app filter: a notification of any app not in [PaymentApps]
+ * (SumBuddy's own "Payment detected" included) returns at once, and nothing of it but its package is read. The rest
+ * runs in the app's scope off the main thread ([PaymentNotificationReader]): never through WorkManager, an Intent,
+ * saved state or a file.
+ *
+ * The listener never cancels, snoozes or acts on a notification; it only reads. On connecting it reads, once, what of
+ * the listed apps is still in the shade (posted while it was down); the read-once keys make that safe. While the
+ * feature is off it asks Android to disconnect it, and it does so at once when the feature is turned off. Android's
+ * access stays as the person set it.
+ *
+ * Nothing is logged.
+ */
+class PaymentNotificationListener : NotificationListenerService() {
+    /** Follows the feature's switch while connected; cancelled when the listener disconnects. */
+    private var watching: Job? = null
+
+    override fun onNotificationPosted(sbn: StatusBarNotification?) {
+        // 1. Only the listed apps. Of any other notification nothing but its package is read.
+        if (sbn == null || PaymentApps.of(sbn.packageName) == null) return
+        (applicationContext as ExpensesApplication).container.paymentNotificationReader.onPosted(sbn)
+    }
+
+    override fun onListenerConnected() {
+        val app = (applicationContext as ExpensesApplication).container
+        watching?.cancel()
+        watching = app.appScope.launch {
+            var shadeRead = false
+            app.settings.settings.map { it.paymentNotificationsOn }.distinctUntilChanged().collect { on ->
+                if (!on) {
+                    unbind()
+                } else if (!shadeRead) {
+                    shadeRead = true
+                    for (sbn in stillInShade()) app.paymentNotificationReader.read(sbn)
+                }
+            }
+        }
+    }
+
+    override fun onListenerDisconnected() {
+        watching?.cancel()
+        watching = null
+    }
+
+    override fun onDestroy() {
+        watching?.cancel()
+        watching = null
+        super.onDestroy()
+    }
+
+    /** The listed apps' notifications in the shade, oldest first; nothing of the others is read. */
+    private fun stillInShade(): List<StatusBarNotification> {
+        val active = try {
+            activeNotifications
+        } catch (_: RuntimeException) {
+            // Not connected after all (access taken away meanwhile): nothing to read.
+            null
+        }
+        return active.orEmpty().filter { PaymentApps.of(it.packageName) != null }.sortedBy { it.postTime }
+    }
+
+    private fun unbind() {
+        try {
+            requestUnbind()
+        } catch (_: RuntimeException) {
+            // Already disconnected.
+        }
+    }
+}
+
+/**
+ * What the listener does with one notification of a listed app (spec.md b2, steps 2 to 7), apart from Android so it
+ * can be tested: the gates, then reading the text in memory, then [NotificationIngest.ingestNotification] and the
+ * shared follow-up ([NewPaymentsFollowUp]: the hooks and "Payment detected").
+ *
+ * @param settings the app's settings: the feature's switch, onboarding, the apps switched off and when it was turned on.
+ * @param ingest stores what a notification gives.
+ * @param followUp what runs after new payments were stored.
+ * @param clock "now", for the follow-up.
+ * @param scope where [onPosted] runs its work: the app's scope.
+ */
+class PaymentNotificationReader(
+    private val settings: Flow<AppSettings>,
+    private val ingest: NotificationIngest,
+    private val followUp: NewPaymentsFollowUp,
+    private val clock: Clock,
+    private val scope: CoroutineScope,
+) {
+    /** Reads [sbn] later in [scope] ([read]); for a notification Android hands over. */
+    fun onPosted(sbn: StatusBarNotification) {
+        if (PaymentApps.of(sbn.packageName) == null) return
+        scope.launch { read(sbn) }
+    }
+
+    /**
+     * Reads [sbn] when it passes every gate and stores what it gives. A failure stores nothing and is not logged: the
+     * post was not marked read, so a reconnect may read it again.
+     */
+    suspend fun read(sbn: StatusBarNotification) {
+        val post = postOf(sbn) ?: return
+        val result = try {
+            ingest.ingestNotification(post)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            return
+        }
+        followUp.run(result, clock.instant())
+    }
+
+    /**
+     * The gates of spec.md b2 in their order, each returning at once, then (only then) the text read in memory. Null
+     * when the notification is not to be read.
+     */
+    internal suspend fun postOf(sbn: StatusBarNotification): NotificationPost? {
+        // 1. A listed app.
+        val app = PaymentApps.of(sbn.packageName) ?: return null
+        val now = settings.first()
+        // 2. The feature on, onboarding done.
+        if (!now.paymentNotificationsOn || !now.onboardingDone) return null
+        // 3. The app not switched off.
+        if (app.packageName in now.paymentNotificationsAppsOff) return null
+        // 4. Not a group summary, not ongoing, not a foreground service's.
+        val notification = sbn.notification ?: return null
+        if (notification.flags and SKIPPED_FLAGS != 0) return null
+        // 5. Not posted before the feature was turned on.
+        val since = now.paymentNotificationsSince ?: return null
+        if (sbn.postTime < since.toEpochMilli()) return null
+        // 6. Only then: the title, the big text (else the text) and the text lines, each turned into one string.
+        val extras = notification.extras ?: return null
+        val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
+        val body = (extras.getCharSequence(Notification.EXTRA_BIG_TEXT) ?: extras.getCharSequence(Notification.EXTRA_TEXT))
+            ?.toString().orEmpty()
+        val lines = extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)?.joinToString("\n").orEmpty()
+        val text = listOf(body, lines).filter { it.isNotBlank() }.joinToString("\n")
+        return NotificationPost(
+            packageName = app.packageName,
+            notificationKey = sbn.key,
+            whenMillis = notification.`when`,
+            notification = AppNotification(
+                kind = app.kind,
+                bankHint = app.bankHint,
+                title = title,
+                text = text,
+                postedAtMillis = sbn.postTime,
+            ),
+        )
+    }
+
+    private companion object {
+        /** Step 4: a group summary repeats its children; ongoing and foreground service notifications are not alerts. */
+        const val SKIPPED_FLAGS =
+            Notification.FLAG_GROUP_SUMMARY or Notification.FLAG_ONGOING_EVENT or Notification.FLAG_FOREGROUND_SERVICE
+    }
+}

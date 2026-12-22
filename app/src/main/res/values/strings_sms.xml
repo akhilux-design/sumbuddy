@@ -4,7 +4,8 @@
 
     <!-- Notification channel of detected payments, shown in the phone's notification settings. -->
     <string name="sms_channel_payment_detected">Payment detected</string>
-    <string name="sms_channel_payment_detected_description">A payment was read from a bank SMS and waits for you to add, split or ignore it.</string>
+    <!-- 1.0.0 (spec.md b5): payments are also read from payment notifications. -->
+    <string name="sms_channel_payment_detected_description">A payment was read from a bank SMS or a payment notification and waits for you to add, split or ignore it.</string>
 
     <!-- Notification title. %1$s is the amount ("₹450"), with its payee when the SMS names one ("₹450 at Swiggy":
          format_amount_at, _to or _for, ui/format/PayeeWording.kt). -->
@@ -15,8 +16,11 @@
     <string name="sms_notification_account_digits">%1$s ••%2$s</string>
     <string name="sms_notification_account_unknown">Read from a bank SMS</string>
 
-    <!-- An amount in a currency other than rupees. %1$s is the currency code ("USD"), %2$s the amount ("12.50"). -->
-    <string name="sms_notification_amount_foreign">%1$s %2$s</string>
+    <!-- 1.0.0 (spec.md b5, design/spec/v1.0.0 A 13): a payment read from a payment notification. "ICICI Amazon Pay card
+         ••8890 · Gmail": %1$s is the account as above, %2$s the app's name (paynotif_app_*). -->
+    <string name="sms_notification_account_and_app">%1$s · %2$s</string>
+    <!-- With no account: "From a Google Pay notification". %1$s is the app's phrase (paynotif_from_*). -->
+    <string name="sms_notification_from_app">From %1$s</string>
 
     <!-- Notification buttons. -->
     <string name="sms_notification_action_add">Add</string>

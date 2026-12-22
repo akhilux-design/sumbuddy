@@ -651,6 +651,24 @@ data class EditLoan(val loanId: Long)
 @Serializable
 data class BorrowPayment(val creditExpenseId: Long, val personId: Long? = null)
 
+// ---- 1.0.0 part A (S6): Payment notifications (build/keep/v1.0.0/spec.md b6; design/spec/v1.0.0 A 02 to A 10) ----
+
+/**
+ * Payment notifications' intro (A 02, A 09): what the feature reads and keeps, then Android's Notification access. A
+ * push screen, opened from You's Tracking row without access and from Home's note; back with access the settings
+ * screen replaces it. Owned by the paynotif screens.
+ */
+@Serializable
+data object PayNotifIntro
+
+/**
+ * Payment notifications' settings (A 05 to A 08, A 10): the main switch, the listed apps on this phone and what was
+ * found. A push screen, opened from You's Tracking row with access, or in place of the intro once access is given.
+ * Owned by the paynotif screens.
+ */
+@Serializable
+data object PayNotif
+
 /** The route of each main tab. */
 val MainTab.route: Any
     get() = when (this) {

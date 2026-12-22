@@ -15,6 +15,7 @@ import com.expenses.app.ui.screens.home.homeDestinations
 import com.expenses.app.ui.screens.join.joinDestinations
 import com.expenses.app.ui.screens.lend.lendDestinations
 import com.expenses.app.ui.screens.onboarding.onboardingGraph
+import com.expenses.app.ui.screens.paynotif.payNotifDestinations
 import com.expenses.app.ui.screens.payment.paymentDestinations
 import com.expenses.app.ui.screens.review.reviewDestinations
 import com.expenses.app.ui.screens.settle.settleDestinations
@@ -96,5 +97,7 @@ private fun AppNavGraph(
         statsDestinations(navController)
         updateDestinations(navController)
         lendDestinations(navController)
+        // 1.0.0 part A (S6): Payment notifications' intro and settings.
+        payNotifDestinations(navController)
     }
 }

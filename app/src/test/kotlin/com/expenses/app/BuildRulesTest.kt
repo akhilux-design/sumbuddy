@@ -45,8 +45,8 @@ class BuildRulesTest {
     /**
      * 1.0.0 part G (build/keep/v1.0.0/spec-G.md (e)): an amount is written with `formatMoney` and its currency;
      * `formatRupees` stays only where money is in rupees by nature: groups, splits, settling up, Family, card bills,
-     * Import from Splitwise, Needs review, Welcome, and Money.kt itself. `sms/PaymentNotifications.kt` waits for part G's
-     * step 2 (S6).
+     * Import from Splitwise, Needs review, Welcome, and Money.kt itself. `sms/PaymentNotifications.kt` writes every
+     * amount in its own currency since the ingest step (S6).
      */
     @Test fun formatRupeesOnlyWhereMoneyIsRupees() {
         val rupeeOnly = listOf(
@@ -55,7 +55,7 @@ class BuildRulesTest {
             "com/expenses/app/ui/screens/split/", "com/expenses/app/ui/screens/settle/", "com/expenses/app/ui/screens/family/",
             "com/expenses/app/ui/screens/cardbill/", "com/expenses/app/ui/screens/splitwise/",
             "com/expenses/app/ui/screens/payment/NeedsReviewScreen.kt", "com/expenses/app/ui/screens/onboarding/WelcomeScreen.kt",
-            "com/expenses/app/ui/format/Money.kt", "com/expenses/app/sms/PaymentNotifications.kt",
+            "com/expenses/app/ui/format/Money.kt",
         )
         val used = Regex("""\bformatRupees\(""")
         val wrong = kotlinSources().filter { (path, code) -> used.containsMatchIn(code) && rupeeOnly.none { it in path } }.map { it.first }
@@ -72,6 +72,21 @@ class BuildRulesTest {
             "com/expenses/app/photo/ReceiptRules.kt",
         )
         val wrong = kotlinSources().filter { (path, code) -> '\u20B9' in code && allowed.none { path.endsWith(it) } }.map { it.first }
+        assertEquals(emptyList<String>(), wrong)
+    }
+
+    /**
+     * 1.0.0 part A (build/keep/v1.0.0/spec.md (e), (f)): nothing is logged, so no SMS, notification or photo text can
+     * reach a log. No `android.util.Log`, `println` or `printStackTrace` in the app's or the parser's sources.
+     */
+    @Test fun nothingIsLogged() {
+        val logging = Regex("""\bandroid\.util\.Log\b|(?<![\w.])Log\.(?:v|d|i|w|e|wtf)\(|\bprintln\(|\bprint\(|\.printStackTrace\(""")
+        val roots = listOf(File("src/main/kotlin"), File("../parser/src/main/kotlin"))
+        val files = roots.flatMap { root -> root.walkTopDown().filter { it.isFile && it.extension == "kt" }.toList() }
+        assertTrue("no sources found from ${File(".").absolutePath}", files.size > 100)
+        val comments = Regex("""/\*[\s\S]*?\*/|//[^\n]*""")
+        val wrong = files.filter { logging.containsMatchIn(it.readText().replace(comments, "")) }
+            .map { it.path.replace(File.separatorChar, '/') }
         assertEquals(emptyList<String>(), wrong)
     }
 

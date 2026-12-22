@@ -16,9 +16,9 @@ import com.expenses.app.data.settings.SettingsRepository
 import com.expenses.app.data.settings.TrackingMode
 import com.expenses.app.di.AppContainer
 import com.expenses.app.ingest.IngestPipeline
+import com.expenses.app.ingest.NewPaymentsFollowUp
 import com.expenses.app.ingest.NewPaymentsHook
 import com.expenses.app.ingest.SmsTimes
-import com.expenses.app.ingest.runNewPaymentsHooks
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
@@ -92,21 +92,14 @@ class IncomingSmsWorker internal constructor(
             .scan(from, until = null, keepFirstRead = { isTheSms(it, arrivedAt, sentAt) })
         app.settings.setLastScan(now)
 
-        // Splitting looks first (a payment that settles a balance, then an automatic split rule): what it handled gets
-        // no "Payment detected" notification, and a payment one hook handled is not given to the next. A failing hook
-        // never stops the others or the notifications.
-        val handled = runNewPaymentsHooks(app.hooks, summary.result)
-
-        // A new card bill, or a payment on a card that may pay one: the bill reminders are planned again.
-        if (summary.result.cardBills.isNotEmpty() || summary.result.credits.isNotEmpty()) app.planCardBillReminders()
-
-        val notifyFrom = now.minus(NOTIFY_WINDOW)
-        for (expense in summary.result.detected) {
-            if (expense.id in handled) continue
-            if ((expense.smsReceivedAt ?: expense.occurredAt) < notifyFrom) continue
-            val account = expense.accountId?.let { app.account(it) }
-            PaymentNotifications.show(applicationContext, expense, account)
-        }
+        // Splitting looks first (a payment that settles a balance, then an automatic split rule, then lending), then the
+        // card bill reminders, then "Payment detected": the step both readers share (1.0.0, NewPaymentsFollowUp).
+        NewPaymentsFollowUp(
+            hooks = app.hooks,
+            planCardBillReminders = { app.planCardBillReminders() },
+            account = { app.account(it) },
+            notify = { expense, account -> PaymentNotifications.show(applicationContext, expense, account) },
+        ).run(summary.result, now)
 
         // The SMS is in only when this run read it for the first time. A message read before (by an earlier run, or by
         // another reader meanwhile) says nothing about this SMS, however close.
@@ -146,7 +139,6 @@ class IncomingSmsWorker internal constructor(
         private const val CATCH_UP = "sms_catch_up"
         private val OVERLAP: Duration = Duration.ofMinutes(30)
         private val ARRIVAL_MARGIN: Duration = Duration.ofMinutes(2)
-        private val NOTIFY_WINDOW: Duration = Duration.ofDays(1)
         private val RETRY_DELAY: Duration = Duration.ofSeconds(10)
 
         /**

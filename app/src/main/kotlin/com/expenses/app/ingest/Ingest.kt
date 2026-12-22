@@ -4,6 +4,7 @@ import com.expenses.app.data.model.Account
 import com.expenses.app.data.model.CardBill
 import com.expenses.app.data.model.Expense
 import com.expenses.app.data.model.ReviewItem
+import com.expenses.parser.AppNotification
 import com.expenses.parser.SmsMessage
 import java.time.Instant
 
@@ -97,3 +98,48 @@ data class IngestResult(
     val alreadyRead: Int = 0,
     val firstRead: List<SmsTimes> = emptyList(),
 )
+
+/**
+ * One notification of a listed app, as the listener read it in memory (1.0.0, part A; build/keep/v1.0.0/spec.md b2).
+ * It is handed straight to [NotificationIngest.ingestNotification] and never kept: not in WorkManager, an Intent,
+ * saved state or a file. [toString] leaves out the key and the text, so a stray log line or crash report cannot carry
+ * them.
+ *
+ * @param packageName the listed app that posted it.
+ * @param notificationKey `StatusBarNotification.key`. Only its hashes are stored ([com.expenses.app.notify.PostKeys]):
+ * it can hold a Gmail account name.
+ * @param whenMillis the notification's own time (`Notification.when`), part of the key of this one post.
+ * @param notification what the parser reads: the app's kind and bank, the title, the text and the post time
+ * (`StatusBarNotification.postTime`).
+ */
+class NotificationPost(
+    val packageName: String,
+    val notificationKey: String,
+    val whenMillis: Long,
+    val notification: AppNotification,
+) {
+    /** When the app posted it. */
+    val postedAt: Instant get() = Instant.ofEpochMilli(notification.postedAtMillis)
+
+    override fun toString(): String = "NotificationPost($packageName, postedAt=$postedAt)"
+}
+
+/**
+ * Turns a payment notification into a stored payment, or only remembers it was read (1.0.0, part A; spec.md b5).
+ *
+ * Contract for [ingestNotification], one transaction per notification:
+ * - The same post read before ([com.expenses.app.data.repository.ReadNotificationRepository.wasRead]): nothing happens.
+ * - The same alert posted again with the same facts at most 10 minutes later: DUPLICATE, nothing stored.
+ * - A payment is compared with the stored payments read by the phone ([com.expenses.parser.Duplicates.compare]): a copy
+ *   is DUPLICATE; otherwise a new row with the app's package in `notificationApp`, no SMS id and no text, and an
+ *   account only when the phone already knows it (never made). A debit waits (DETECTED), a credit is ADDED. A payment in
+ *   another currency is Just me.
+ * - Unreadable: only counted (UNREADABLE); no Needs review item, which would keep text. Skipped or a card bill:
+ *   SKIPPED.
+ * - Every post read leaves exactly one [com.expenses.app.data.model.ReadNotification] row: hashes and the outcome.
+ * - Never logs, stores or sends the notification's text.
+ */
+fun interface NotificationIngest {
+    /** Reads [post] and stores what it gives; returns what was new, as [IngestPipeline.ingest] does. */
+    suspend fun ingestNotification(post: NotificationPost): IngestResult
+}
