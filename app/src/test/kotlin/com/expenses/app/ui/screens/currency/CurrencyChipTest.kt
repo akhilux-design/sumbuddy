@@ -1,9 +1,12 @@
 package com.expenses.app.ui.screens.currency
 
+import android.graphics.Bitmap
+import android.graphics.Rect
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.captureToImage
@@ -34,6 +37,9 @@ import org.robolectric.annotation.GraphicsMode
 class CurrencyChipTest {
     @get:Rule
     val compose = createComposeRule()
+
+    /** A row or column of a chip's picture is part of its circle when it holds this many pixels of the circle's colour. */
+    private val CirclePixels = 8
 
     @Test fun onlyACurrencyWithNoSignOfItsOwnIsItsCodeAlone() {
         listOf("INR", "USD", "CAD", "AED", "SAR", "OMR").forEach { assertTrue(it, hasCurrencySign(it)) }
@@ -82,8 +88,90 @@ class CurrencyChipTest {
         listOf("AED", "SAR", "OMR").forEach { assertEquals(it, typed, compose.onNodeWithTag(it).fetchSemanticsNode().size.height) }
     }
 
-    @Test fun aDrawnSignShowsOnTheTileAtEveryTextSizeWithRoomAroundIt() {
+    @Test fun aDrawnSignSitsInTheSameCircleAsATypedOneInTheTextsColour() {
+        val codes = listOf("USD", "AED", "SAR", "OMR", "CHF")
         val scales = listOf(1f, 2f)
+        val themes = listOf(false, true)
+        val circle = mutableMapOf<Boolean, Int>()
+        val ink = mutableMapOf<Boolean, Int>()
+        compose.setContent {
+            Column {
+                for (dark in themes) AppTheme(dark = dark, reducedMotion = true) {
+                    circle[dark] = AppTheme.colors.bgOnRaised.toArgb()
+                    ink[dark] = AppTheme.colors.textPrimary.toArgb()
+                    for (scale in scales) CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, scale)) {
+                        for (code in codes) CurrencyChip(code, code, false, onClick = {}, modifier = Modifier.testTag("$code $scale $dark"))
+                    }
+                }
+            }
+        }
+        for (scale in scales) {
+            fun chip(code: String, dark: Boolean) = compose.onNodeWithTag("$code $scale $dark").captureToImage().asAndroidBitmap()
+            // Measured in Light, where no other part of a chip has the circle's colour (in Dark the outline has it).
+            val typed = chip("USD", false).boundsOf(circle.getValue(false), atLeast = CirclePixels)
+            assertTrue("USD's circle at $scale: $typed", typed != null && typed.width() == typed.height())
+            for (code in listOf("AED", "SAR", "OMR")) {
+                val bounds = chip(code, false).boundsOf(circle.getValue(false), atLeast = CirclePixels)
+                assertEquals("$code's circle at $scale", typed, bounds)
+                // The sign itself: pixels of exactly color/text/primary, inside the circle and clear of its edge.
+                for (dark in themes) {
+                    val sign = chip(code, dark).boundsOf(ink.getValue(dark), within = bounds!!)
+                    assertTrue("$code's sign at $scale, dark $dark: $sign in $bounds", sign != null && sign.left > bounds.left + 4 && sign.right < bounds.right - 4)
+                }
+            }
+            assertNull("CHF has no circle at $scale", chip("CHF", false).boundsOf(circle.getValue(false), atLeast = CirclePixels))
+        }
+    }
+
+    @Config(qualifiers = "w411dp-h1600dp-420dpi")
+    @Test fun aChipWithTheCodeAloneIsAsHighAsItsNeighboursToThePixel() {
+        val scales = listOf(1f, 1.3f, 1.8f)
+        compose.setContent {
+            AppTheme(dark = false, reducedMotion = true) {
+                Column {
+                    for (scale in scales) CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, scale)) {
+                        for (code in listOf("USD", "AED", "CHF")) CurrencyChip(code, code, false, onClick = {}, modifier = Modifier.testTag("$code $scale"))
+                    }
+                }
+            }
+        }
+        fun height(tag: String) = compose.onNodeWithTag(tag).fetchSemanticsNode().size.height
+        for (scale in scales) for (code in listOf("AED", "CHF")) assertEquals("$code at $scale", height("USD $scale"), height("$code $scale"))
+    }
+
+    @Test fun aTypedMarkOnTheTileStopsGrowingAtItsSidesAndIsNeverCutShort() {
+        val codes = listOf("CHF", "CAD", "AUD")
+        val scales = listOf(1f, 2f, 3f)
+        compose.setContent {
+            AppTheme(dark = false, reducedMotion = true) {
+                Column {
+                    for (scale in scales) CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, scale)) {
+                        for (code in codes) CurrencyTile(code, onRaised = false, modifier = Modifier.testTag("$code $scale"))
+                    }
+                }
+            }
+        }
+        for (code in codes) {
+            fun ink(scale: Float): Rect {
+                val tile = compose.onNodeWithTag("$code $scale").captureToImage().asAndroidBitmap()
+                val ground = tile.getPixel(tile.width / 2, 4)
+                val corner = tile.height * 12 / 40
+                return requireNotNull(tile.boundsOf(within = Rect(0, corner, tile.width, tile.height - corner)) { it != ground }) { "$code at $scale" }
+            }
+            val design = ink(1f)
+            val side = 120 * 4 / 40 - 2 // the tile is 120 px here: 4, less two pixels of rounding and soft edges
+            for (scale in listOf(2f, 3f)) {
+                val large = ink(scale)
+                // As wide as the design's or wider (so not "C…"), and 4 clear at each side.
+                assertTrue("$code at $scale is whole: $large against $design", large.width() >= design.width() - 1)
+                assertTrue("$code at $scale keeps its sides: $large", large.left >= side && large.right <= 120 - side)
+            }
+            assertEquals("$code no longer grows", ink(2f).width().toFloat(), ink(3f).width().toFloat(), 2f)
+        }
+    }
+
+    @Test fun aDrawnSignShowsOnTheTileAtEveryTextSizeWithRoomAroundIt() {
+        val scales = listOf(1f, 2f, 3f)
         compose.setContent {
             AppTheme(dark = false, reducedMotion = true) {
                 Column {
@@ -103,5 +191,28 @@ class CurrencyChipTest {
             val side = tile.width * 4 / 40 - 1 // 4, less a pixel of rounding
             assertTrue("${sign.code} at $scale keeps 4 at each side: $inked", inked.first() >= side && inked.last() < tile.width - side)
         }
+    }
+
+    /**
+     * The box around the rows and columns of [within] (the whole picture) that hold [atLeast] or more pixels of [colour],
+     * or of those [matches] takes. [atLeast] leaves out the odd pixel of a soft edge that happens to blend to [colour].
+     */
+    private fun Bitmap.boundsOf(
+        colour: Int = 0,
+        within: Rect = Rect(0, 0, width, height),
+        atLeast: Int = 1,
+        matches: (Int) -> Boolean = { it == colour },
+    ): Rect? {
+        val rows = IntArray(height)
+        val columns = IntArray(width)
+        for (y in within.top until within.bottom) for (x in within.left until within.right) {
+            if (matches(getPixel(x, y))) {
+                rows[y]++
+                columns[x]++
+            }
+        }
+        val ys = rows.indices.filter { rows[it] >= atLeast }
+        val xs = columns.indices.filter { columns[it] >= atLeast }
+        return if (ys.isEmpty() || xs.isEmpty()) null else Rect(xs.first(), ys.first(), xs.last() + 1, ys.last() + 1)
     }
 }

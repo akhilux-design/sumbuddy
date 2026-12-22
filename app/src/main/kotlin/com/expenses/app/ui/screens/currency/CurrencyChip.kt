@@ -134,7 +134,9 @@ fun CurrencyChip(
             }
             // Chosen or not, so its width never changes: the circle sits 4 inside the pill's round end; with no circle, the
             // code sits as in the Chip, 16 at each side.
-            .padding(start = if (hasSign) Space.s4 else Space.s16, end = Space.s16, top = Space.s4, bottom = Space.s4),
+            .padding(start = if (hasSign) Space.s4 else Space.s16, end = Space.s16, top = Space.s4, bottom = Space.s4)
+            // With no circle the pill is still 4, the circle's 32 and 4, so it is as high as its neighbours to the pixel.
+            .heightIn(min = SmallTileSize),
         horizontalArrangement = Arrangement.spacedBy(Space.s8),
         verticalAlignment = Alignment.CenterVertically,
     ) {

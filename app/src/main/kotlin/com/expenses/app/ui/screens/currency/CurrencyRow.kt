@@ -12,14 +12,20 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.expenses.app.ui.components.AppButton
 import com.expenses.app.ui.components.ButtonSize
@@ -40,8 +46,8 @@ private const val LargeMarkLength = 2
 /** A drawn sign's height on the tile, of Heading/M's 20: 14, as high as the letters and digits beside it. */
 private const val DrawnSignHeight = 14f / 20f
 
-/** The tile does not grow with the text, so a drawn sign stops at 4 from its sides at the largest text sizes. */
-private val DrawnSignMaxWidth = TileSize - Space.s4 * 2
+/** The tile does not grow with the text, so its mark, drawn or typed, stops growing at 4 from its sides. */
+private val MarkMaxWidth = TileSize - Space.s4 * 2
 
 /** A row of the Currency sheet: 64 high (G 182 to G 186), as the Theme sheet's. */
 private val SheetRowHeight = 64.dp
@@ -61,7 +67,7 @@ enum class CurrencyRowLook {
 /**
  * The Currency Tile (design/spec/v1.0.0 Group/01; DG13): the currency's mark centred in a 40 by 40 rounded square,
  * radius md. The sign when it is one or two characters ("₹", "$", "A$") in Heading/M; a longer mark ("CHF", "CA$",
- * "JP¥") in Label; the new signs of the UAE dirham, the Saudi riyal and the Omani rial, which no font has, as pictures
+ * "JP¥") in Label, each growing with the phone's text size until it is 4 from the tile's sides; the new signs of the UAE dirham, the Saudi riyal and the Omani rial, which no font has, as pictures
  * ([DrawnCurrencySign]; owner, 23 Dec 2026). Never a flag. Hidden from screen readers: the row says the currency's name.
  *
  * @param code the currency's ISO 4217 code.
@@ -81,16 +87,31 @@ fun CurrencyTile(code: String, onRaised: Boolean, modifier: Modifier = Modifier)
         contentAlignment = Alignment.Center,
     ) {
         if (drawn != null) {
-            CurrencySignImage(drawn, style = AppTheme.type.headingM, heightInText = DrawnSignHeight, maxWidth = DrawnSignMaxWidth)
+            CurrencySignImage(drawn, style = AppTheme.type.headingM, heightInText = DrawnSignHeight, maxWidth = MarkMaxWidth)
         } else {
-            AppText(
-                text = mark,
-                style = if (mark.length <= LargeMarkLength) AppTheme.type.headingM else AppTheme.type.label,
-                color = colors.textPrimary,
-                textAlign = TextAlign.Center,
-                maxLines = 1,
-            )
+            val style = if (mark.length <= LargeMarkLength) AppTheme.type.headingM else AppTheme.type.label
+            CompositionLocalProvider(LocalDensity provides typedMarkDensity(mark, style)) {
+                AppText(text = mark, style = style, color = colors.textPrimary, textAlign = TextAlign.Center, maxLines = 1)
+            }
         }
+    }
+}
+
+/**
+ * The density a typed [mark] is drawn at on the tile: the phone's, with the text size held where the mark is
+ * [MarkMaxWidth] wide, so "CHF" at the largest text sizes is whole and never "C…". Never below the design's own size, so
+ * at 100% it is drawn as the design has it.
+ */
+@Composable
+private fun typedMarkDensity(mark: String, style: TextStyle): Density {
+    val density = LocalDensity.current
+    if (density.fontScale <= 1f) return density
+    val measurer = rememberTextMeasurer()
+    return remember(mark, style, density) {
+        val unscaled = Density(density.density, fontScale = 1f)
+        val width = measurer.measure(mark, style, softWrap = false, maxLines = 1, density = unscaled).size.width
+        val fits = if (width > 0) with(density) { MarkMaxWidth.toPx() } / width else density.fontScale
+        Density(density.density, fontScale = fits.coerceIn(1f, density.fontScale))
     }
 }
 
