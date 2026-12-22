@@ -178,9 +178,11 @@ data class ExpenseDetail(val expenseId: Long)
  *
  * @param groupId the group to split it with, when opened from a Group page's "Add" ("Split this" starts on, with that
  * group); null from Home and Activity.
+ * @param family 1.0.0 (build/keep/v1.0.0/spec-F.md b1, F 155, F 156): opened from Home's Family side, so Count it in
+ * starts on Family (ignored outside rupees); false everywhere else.
  */
 @Serializable
-data class AddExpense(val groupId: String? = null)
+data class AddExpense(val groupId: String? = null, val family: Boolean = false)
 
 /**
  * Review payments (design 02-everyday/34 to 38): the payments waiting for a decision as a stack of cards, swiped

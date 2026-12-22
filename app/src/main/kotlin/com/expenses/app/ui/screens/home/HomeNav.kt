@@ -57,7 +57,9 @@ fun NavGraphBuilder.homeDestinations(navController: NavController) {
  * action", no limit with TalkBack on) and goes when Home leaves the screen; Undo plays `haptic/confirm`. After an
  * update, "Updated to <version>" shows once with the notes this build ships ([ShippedWhatsNew]). The LENT card opens the Lent
  * screen (design/spec/screens/02-everyday 248). The note about the banks' SMS for small payments opens as a sheet; its
- * first row asks Android to add the Quick add tile (design/spec/v1.0.0 B 32) on Android 13 and later.
+ * first row asks Android to add the Quick add tile (design/spec/v1.0.0 B 32) on Android 13 and later. The floating "+ Add
+ * expense" and "Add one by hand" open Add expense (its screen rises as every form does), with Family chosen on the Family
+ * side (build/keep/v1.0.0/spec-F.md b1).
  *
  * @param contentPadding the space to keep clear of the status bar and the bottom navigation.
  * @param navController moves to the screens Home opens.
@@ -99,7 +101,10 @@ private fun HomeRoute(contentPadding: PaddingValues, navController: NavControlle
             contentPadding = contentPadding,
             onEvent = { event ->
                 when (event) {
-                    HomeEvent.AddExpense -> once { navController.navigate(AddExpense()) { launchSingleTop = true } }
+                    // Add expense starts in this Home's context: Family chosen on the Family side (spec-F.md b1).
+                    HomeEvent.AddExpense -> once {
+                        navController.navigate(AddExpense(family = shown.addsToFamily)) { launchSingleTop = true }
+                    }
                     HomeEvent.SpentClicked -> once {
                         // The Family side with a family opens the family month; otherwise the person's own month.
                         if (shown.content is HomeContent.FamilyMonth) {

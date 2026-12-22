@@ -1,5 +1,12 @@
 package com.expenses.app.preview.screens
 
+import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import com.expenses.app.preview.PreviewEntry
 import com.expenses.app.ui.components.MainTab
 import com.expenses.app.ui.screens.home.HomeScreen
@@ -12,7 +19,8 @@ import com.expenses.app.ui.shell.MainScaffold
  * "screen-home" (00-home), "screen-home-start-fresh" (01), "screen-home-manual" (02) and
  * "screen-home-offline" (03) and "screen-home-several-waiting" (33), and "groups-home-home-no-splits" (00 for
  * someone who splits with nobody: no split tiles and no "Last time you split" line). Each shows the screen inside the
- * main scaffold with Home active.
+ * main scaffold with Home active. 1.0.0's floating "+ Add expense" (design/spec/v1.0.0 F 150 to F 157) is "home-f150-..."
+ * to "home-f157-...", named after the design's numbers.
  */
 val homeScreenPreviews: List<PreviewEntry> = listOf(
     homePreview(name = "screen-home", state = HomeSamples.default),
@@ -49,11 +57,50 @@ val homeScreenPreviews: List<PreviewEntry> = listOf(
     homePreview(name = "screen-home-family-month-ring", state = HomeSamples.familyMonthRing),
     // Not drawn: the same in September, the longest label, still on one line beside the ring.
     homePreview(name = "screen-home-family-month-ring-long-label", state = HomeSamples.familyMonthRingLongLabel),
+    // 1.0.0 step S7 (build/keep/v1.0.0/spec-F.md F1): the floating "+ Add expense", design/spec/v1.0.0 F 150 to F 157.
+    // F 157 is F 150 captured with Android's font size at its largest (`adb shell settings put system font_scale 2.0`).
+    homePreview(name = "home-f150-home-payment-waiting", state = HomeSamples.f150PaymentWaiting),
+    homePreview(name = "home-f151-home-manual-mode", state = HomeSamples.f151ManualMode),
+    // F 152's scroll: the greeting is 160 above where it rests.
+    homePreview(name = "home-f152-home-scrolled-two-adds", state = HomeSamples.f152ThreeLatest, scroll = HomeScroll.By(160.dp)),
+    homePreview(name = "home-f153-home-end-of-the-list", state = HomeSamples.f152ThreeLatest, scroll = HomeScroll.ToEnd),
+    homePreview(name = "home-f154-home-start-fresh", state = HomeSamples.startFresh),
+    homePreview(name = "home-f155-family-month", state = HomeSamples.familyMonthRing),
+    homePreview(name = "home-f156-home-family-side-without-a-family", state = HomeSamples.familyNoFamily),
+    homePreview(name = "home-f157-home-at-the-largest-text", state = HomeSamples.f150PaymentWaiting),
+    // Not drawn: the end room of the longest Me side (CARD BILLS, LENT, five rows), of manual mode and of the family month.
+    homePreview(name = "home-f153-longest-home-end-of-the-list", state = HomeSamples.f153LongestHome, scroll = HomeScroll.ToEnd),
+    homePreview(name = "home-f153-manual-mode-end-of-the-list", state = HomeSamples.f151ManualMode, scroll = HomeScroll.ToEnd),
+    homePreview(name = "home-f153-family-month-end-of-the-list", state = HomeSamples.familyMonthRing, scroll = HomeScroll.ToEnd),
 )
 
-/** A full-screen preview of [state] inside the main scaffold with the Home tab active. */
-private fun homePreview(name: String, state: HomeUiState): PreviewEntry = PreviewEntry(name = name, fullScreen = true) {
-    MainScaffold(active = MainTab.Home, onSelect = {}) { padding ->
-        HomeScreen(state = state, contentPadding = padding)
-    }
+/** How far a preview's list is scrolled before the capture. */
+private sealed interface HomeScroll {
+    /** Scrolled down by [distance] (F 152: the design's 160). */
+    data class By(val distance: Dp) : HomeScroll
+
+    /** Scrolled to the end of the list (F 153). */
+    data object ToEnd : HomeScroll
 }
+
+/** A full-screen preview of [state] inside the main scaffold with the Home tab active, scrolled as [scroll] says. */
+private fun homePreview(name: String, state: HomeUiState, scroll: HomeScroll? = null): PreviewEntry =
+    PreviewEntry(name = name, fullScreen = true) {
+        val list = rememberLazyListState()
+        val density = LocalDensity.current
+        if (scroll != null) {
+            LaunchedEffect(list) {
+                // Once the list is laid out, with the floating Add measured and its end room in place.
+                withFrameNanos { }
+                withFrameNanos { }
+                when (scroll) {
+                    is HomeScroll.By -> list.scrollBy(with(density) { scroll.distance.toPx() })
+                    // The last item at the top when it could be; the list stops at its end, the end room included.
+                    HomeScroll.ToEnd -> list.scrollToItem((list.layoutInfo.totalItemsCount - 1).coerceAtLeast(0))
+                }
+            }
+        }
+        MainScaffold(active = MainTab.Home, onSelect = {}) { padding ->
+            HomeScreen(state = state, contentPadding = padding, listState = list)
+        }
+    }

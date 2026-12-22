@@ -71,7 +71,15 @@ data class HomeUiState(
     val lent: LentEntry? = null,
     val note: SmsCutNote? = null,
     val currency: String = Expense.INR,
-)
+) {
+    /**
+     * 1.0.0 (build/keep/v1.0.0/spec-F.md b1, the owner's Q5): whether the floating "+ Add expense" opens Add expense
+     * with Count it in: Family chosen. True on the Family side, with a family or without one (Start fresh is on the Me
+     * side only); the button is then read "Add expense, counts in Family". Family is rupees only (spec-G.md R5): outside
+     * rupees Add expense ignores it.
+     */
+    val addsToFamily: Boolean get() = view == HomeView.Family
+}
 
 /**
  * Home's note about the banks' SMS for small payments (spec b9; design/spec/v1.0.0 D 70 to D 80): from January 2027
@@ -396,7 +404,10 @@ sealed interface HomeEvent {
     /** "Review all N" on the payment card: open Review payments with every waiting payment. */
     data object ReviewAll : HomeEvent
 
-    /** One of the add buttons ("+ Add", "Add one by hand", "Add expense"): add an expense by hand. */
+    /**
+     * The floating "+ Add expense" or Start fresh's "Add one by hand": add an expense by hand, with Family chosen when
+     * [HomeUiState.addsToFamily].
+     */
     data object AddExpense : HomeEvent
 
     /** The expense row [id] was tapped: open its details. */

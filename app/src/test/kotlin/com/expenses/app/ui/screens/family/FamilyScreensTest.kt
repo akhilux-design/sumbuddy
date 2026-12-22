@@ -310,9 +310,12 @@ class FamilyScreensTest {
             described("Top categories")
             described("Rent and bills")
             described("Groceries")
-            // Kind=Shared rows say "Family" in words; no payment card, no split tiles, no "+ Add".
+            // Kind=Shared rows say "Family" in words; no payment card, no split tiles, no "+ Add" by LATEST (1.0.0: the
+            // floating "+ Add expense" is on every Home, its name saying it counts in Family; spec-F.md b1).
             compose.onAllNodesWithText("Family", useUnmergedTree = true).fetchSemanticsNodes().let { assertTrue(it.size >= 2) }
-            absent("Payment detected", "Owed to you", "+ Add", "Set up Family")
+            absent("Payment detected", "Owed to you", "Set up Family")
+            compose.onAllNodesWithText("+ Add", useUnmergedTree = true).assertCountEquals(0)
+            described("Add expense, counts in Family")
         }
         // The partner's row is not tappable; the person's own opens Expense detail.
         compose.onNode(hasText("BigBasket") and hasClickAction()).assertDoesNotExist()

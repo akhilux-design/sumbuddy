@@ -296,6 +296,24 @@ class HomeViewModelTest {
         assertTrue(shown.offline)
     }
 
+    // ---- 1.0.0 S7: Add expense from a Home starts in its context (build/keep/v1.0.0/spec-F.md b1, F 155, F 156) ----
+
+    @Test fun theFamilySideAddsToFamilyWithOrWithoutAFamilyAndTheMeSideDoesNot() = runTest {
+        val vm = viewModel()
+        assertFalse(vm.state.first { it?.view == HomeView.Me }!!.addsToFamily)
+
+        // No family on this phone (F 156).
+        homeView.value = HomeView.Family
+        assertTrue(vm.familySide().addsToFamily)
+
+        // A family (F 155).
+        env.seedFamily()
+        assertTrue(vm.familySide { it.content is HomeContent.FamilyMonth }.addsToFamily)
+
+        homeView.value = HomeView.Me
+        assertFalse(vm.state.first { it?.view == HomeView.Me }!!.addsToFamily)
+    }
+
     // ---- Card bills (docs/card-bills.md 2.4; 02-everyday/145) ----
 
     private suspend fun cardWithBill(name: String, last4: String, due: Int, total: Long, smsId: Long): Long {

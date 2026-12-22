@@ -78,6 +78,12 @@ enum class MainTab {
 /** Width of the border of the dock. The design counts it as part of the dock's inner spacing. */
 private val BottomNavDockBorder = 1.5.dp
 
+/**
+ * The space between the top of [BottomNav] and the top of its dock (the pill-shaped bar). Home's floating "+ Add
+ * expense" measures its 12 above the dock from it (build/keep/v1.0.0/spec-F.md b1).
+ */
+val BottomNavDockTop = Space.s16
+
 /** Size of a tab that is not active. It is also its touch area. */
 private val BottomNavTabSize = 48.dp
 
@@ -224,7 +230,7 @@ fun BottomNav(
     Layout(
         modifier = modifier
             .fillMaxWidth()
-            .padding(start = Space.s16, top = Space.s16, end = Space.s16, bottom = Space.s8)
+            .padding(start = Space.s16, top = BottomNavDockTop, end = Space.s16, bottom = Space.s8)
             .clip(dockShape)
             .background(colors.bgSurfaceRaised)
             .border(BottomNavDockBorder, colors.borderSubtle, dockShape)

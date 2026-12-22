@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import com.expenses.app.data.category.Category
 import com.expenses.app.data.category.CategoryChoice
 import com.expenses.app.data.category.CustomCategory
+import com.expenses.app.data.model.Expense
 import com.expenses.app.data.model.ExpenseScope
 import com.expenses.app.data.model.PaidWith
 import com.expenses.app.data.repository.ExpenseRepository
@@ -173,12 +174,19 @@ internal val ManualPaidWith: List<PaidWith> = listOf(PaidWith.CASH, PaidWith.UPI
  * lists that group's people after You; turning "Split this" off puts Paid by back to You. From Home or Activity the
  * payer is You (not designed: the group is chosen on the next step, so its people are not known here).
  *
+ * Opened from Home's Family side ([family]; 1.0.0, build/keep/v1.0.0/spec-F.md b1, F 159) Count it in starts on Family;
+ * the person can still choose Just me. Family is rupees only (spec-G.md R5), so outside rupees the form starts on Just
+ * me as from anywhere else.
+ *
  * @param groupId the group the expense is for (a Group page's "Add"), or null.
  * @param expenses where the expense is stored and the category is guessed.
  * @param groups the group's people for "Paid by".
  * @param clock for today's date, the time of day and the time zone.
  * @param savedState where the form is kept while Android stops the app in the background.
  * @param customCategories the person's own categories (`CustomCategoryRepository.observeAll`).
+ * @param family 1.0.0: opened from Home's Family side ([com.expenses.app.ui.nav.AddExpense.family]).
+ * @param openCurrency 1.0.0: the open currency's code when the form opened (the app root's, read with the settings
+ * before the first screen), so the first frame already shows the right Count it in.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class AddExpenseViewModel(
@@ -188,6 +196,8 @@ class AddExpenseViewModel(
     private val clock: Clock,
     savedState: SavedStateHandle,
     customCategories: Flow<List<CustomCategory>> = flowOf(emptyList()),
+    private val family: Boolean = false,
+    private val openCurrency: String = Expense.INR,
 ) : ViewModel() {
     private val form = MutableStateFlow(restore(savedState, LocalDate.now(clock)))
 
@@ -322,9 +332,14 @@ class AddExpenseViewModel(
         }
     }
 
-    /** The form as it was kept in [savedState], or the empty form for [today] ("Split this" on for a group). */
+    /**
+     * The form as it was kept in [savedState], or the empty form for [today] ("Split this" on for a group, Family chosen
+     * from the Family side in rupees).
+     */
     private fun restore(savedState: SavedStateHandle, today: LocalDate): AddExpenseUiState {
-        val empty = AddExpenseUiState.empty(today)
+        val empty = AddExpenseUiState.empty(today).let {
+            if (family && openCurrency == Expense.INR) it.copy(scope = ExpenseScope.FAMILY) else it
+        }
         return empty.copy(
             amountText = savedState[AMOUNT_KEY] ?: empty.amountText,
             whatFor = savedState[WHAT_FOR_KEY] ?: empty.whatFor,

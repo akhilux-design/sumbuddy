@@ -381,6 +381,50 @@ object HomeSamples {
     /** 06-family/07 "offline": 02 with the offline banner, which says the family month syncs when back online. */
     val familyOffline: HomeUiState = familyMonth.copy(offline = true)
 
+    // ---- 1.0.0 part F, step S7 (build/keep/v1.0.0/spec-F.md b1): the floating "+ Add expense", v1.0.0 F 150 to F 157 ----
+
+    /**
+     * F 150 "Home (payment waiting)" (and F 157 at the largest text): ₹2,500 to Priya Nair waits, with the month ring;
+     * the LATEST label alone over Uber, and the floating "+ Add expense" over it.
+     */
+    val f150PaymentWaiting: HomeUiState = detectedWithRing.copy(
+        content = tracking.copy(
+            detected = DetectedPayment(
+                id = 40,
+                merchant = "Priya Nair",
+                payeeWording = PayeeWording.TO,
+                amountMinor = 250_000,
+                accountLast4 = "4521",
+                seenAt = SeenAt.Now,
+                lastSplitWith = null,
+                othersWaiting = 0,
+            ),
+        ),
+    )
+
+    /** F 151 "Home (manual mode)": 02 with its month ring (Food, all of it), no Add expense at the end of the list. */
+    val f151ManualMode: HomeUiState = manualMode.copy(ringAmounts = listOf(20_000))
+
+    /**
+     * F 152 "Home (scrolled, two Adds)" and F 153 "Home (end of the list)": ₹450 at Swiggy waits (Flat 302 last time), the
+     * month ring, and three rows under LATEST: Uber, Swiggy and Blinkit.
+     */
+    val f152ThreeLatest: HomeUiState = detectedWithRing.copy(
+        content = tracking.copy(latest = listOf(uber) + (cardBills.content as HomeContent.Tracking).latest),
+    )
+
+    /**
+     * Not drawn: F 153's end room on the longest Home of the Me side: CARD BILLS with two cards, LENT, and the five rows
+     * LATEST holds at most.
+     */
+    val f153LongestHome: HomeUiState = f152ThreeLatest.copy(
+        content = tracking.copy(
+            latest = listOf(uber) + (cardBills.content as HomeContent.Tracking).latest + blinkitAndUber,
+        ),
+        cardBills = cardBills.cardBills,
+        lent = LentEntry(stillOutMinor = 700_000, people = 2, onlyName = null),
+    )
+
     private fun moneyIn(id: Long, from: String, amountPaise: Long) = ActivityItem(
         id = ActivityItemId.Expense(id),
         title = from,

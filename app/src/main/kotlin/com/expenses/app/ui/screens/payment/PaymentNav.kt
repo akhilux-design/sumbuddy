@@ -18,6 +18,7 @@ import androidx.navigation.toRoute
 import com.expenses.app.data.category.CategoryChoice
 import com.expenses.app.di.appViewModel
 import com.expenses.app.lend.LendNotifications
+import com.expenses.app.ui.format.LocalOpenCurrency
 import com.expenses.app.ui.nav.CATEGORY_CHANGED_KEY
 import com.expenses.app.ui.nav.CHOSEN_CATEGORY_KEY
 import com.expenses.app.ui.nav.AddExpense
@@ -330,11 +331,16 @@ private fun ExpenseDetailRoute(navController: NavController, entry: NavBackStack
 
 @Composable
 private fun AddExpenseRoute(navController: NavController, entry: NavBackStackEntry) {
+    // Known before the first screen is drawn, so the form's first frame already has its Count it in (F 159).
+    val open = LocalOpenCurrency.current
     val viewModel = appViewModel { app ->
         val savedState = createSavedStateHandle()
+        val route = savedState.toRoute<AddExpense>()
         AddExpenseViewModel(
-            savedState.toRoute<AddExpense>().groupId, app.expenses, app.groups, app.clock, savedState,
+            route.groupId, app.expenses, app.groups, app.clock, savedState,
             customCategories = app.customCategories.observeAll(),
+            family = route.family,
+            openCurrency = open,
         )
     }
     val state by viewModel.state.collectAsStateWithLifecycle()

@@ -66,8 +66,12 @@
 
     <!-- Latest expenses. -->
     <string name="home_latest_title">Latest</string>
-    <string name="home_latest_add">+ Add</string>
+
+    <!-- 1.0.0 (build/keep/v1.0.0/spec-F.md b1, F 150 to F 157): the floating button on every Home. The label is what it
+         shows; screen readers read the name instead, and on the Family side the name says where it counts. -->
+    <string name="home_add_expense_label">+ Add expense</string>
     <string name="home_add_expense">Add expense</string>
+    <string name="home_add_expense_family">Add expense, counts in Family</string>
 
     <!-- Start fresh empty state. -->
     <string name="home_start_fresh_title">Fresh start</string>
