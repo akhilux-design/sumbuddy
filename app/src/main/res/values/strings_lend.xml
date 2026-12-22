@@ -419,4 +419,70 @@
     <string name="lend_delete_cannot_undo">This cannot be undone.</string>
     <string name="lend_delete_confirm">Delete loan</string>
     <string name="lend_delete_keep">Keep it</string>
+
+    <!-- 1.0.0 part E1 (S11): money in marked as borrowed (build/keep/v1.0.0/spec-E.md b3 to b5, E 100 to E 111). -->
+
+    <!-- Expense detail of money in (E 100, E 101), and the screen's title (E 102 to E 107). -->
+    <string name="lend_borrow_action">Borrowed from a friend</string>
+    <!-- Borrowed from a friend (E 102 to E 106). "From Rahul Menon", "From sneha.rao@okicici": who the money in came from. -->
+    <string name="lend_borrow_from">From %1$s</string>
+    <string name="lend_borrow_heading">Who did you borrow it from?</string>
+    <string name="lend_borrow_matches">Matches the name on the money in</string>
+    <!-- ₹3,000 -->
+    <string name="lend_borrow_still_out">%1$s still to give back</string>
+    <string name="lend_borrow_gave_back">Gave back everything</string>
+    <!-- Someone only lent to, listed on the Borrowed side. -->
+    <string name="lend_borrow_lent_before">Lent to before</string>
+    <!-- Someone only borrowed from, listed on the Lent side (spec-E.md b5). -->
+    <string name="lend_pick_borrowed_before">Borrowed from before</string>
+    <!-- Under "Add “Sneha Rao”" while the Name field holds the name cleaned from the money in (E 103). -->
+    <string name="lend_borrow_name_on_money_in">Name on the money in</string>
+    <!-- Under Name when the SMS printed only a UPI ID (E 104). -->
+    <string name="lend_borrow_upi_only">The bank showed only a UPI ID. Type who it was from.</string>
+    <!-- Under PEOPLE when two or more people match and nobody is chosen (E 105). -->
+    <plurals name="lend_borrow_several_match">
+        <item quantity="one">%1$d person matches. Choose who it was from.</item>
+        <item quantity="other">%1$d people match. Choose who it was from.</item>
+    </plurals>
+    <!-- Nobody known yet (E 106 variant). -->
+    <string name="lend_borrow_nobody_yet">Type the name of the person who lent it to you.</string>
+    <!-- "Mark as borrowed" with nobody chosen (E 106). -->
+    <string name="lend_borrow_choose_someone">Choose who you borrowed it from.</string>
+    <string name="lend_borrow_private_title">Kept on this phone only</string>
+    <string name="lend_borrow_private_body">Your friend is not told. Money in is never counted as spending.</string>
+    <string name="lend_borrow_mark">Mark as borrowed</string>
+
+    <!-- Nothing to mark here (E 107): one reason (spec-E.md b3). -->
+    <string name="lend_borrow_cannot_gone">This money in is not here any more.</string>
+    <string name="lend_borrow_cannot_deleted">This money in was deleted. Count it again first.</string>
+    <string name="lend_borrow_cannot_refund">Money into a credit card or wallet, or a refund, cannot be marked as borrowed.</string>
+    <string name="lend_borrow_cannot_currency">Only money in rupees can be marked as borrowed.</string>
+    <string name="lend_borrow_cannot_repayment">This money in is marked as a friend paying you back. Take that back first (Not a repayment).</string>
+    <string name="lend_borrow_cannot_already">This money in is already marked as borrowed.</string>
+
+    <!-- Borrowed (result) (E 108). Sneha -->
+    <string name="lend_borrowed_title">Borrowed from %1$s</string>
+    <string name="lend_borrowed_body">Money in is never counted, so your spending does not change.</string>
+    <string name="lend_borrowed_still_out">still to give back</string>
+    <!-- What a screen reader says for the friend's row, never "minus": Sneha, ₹3,000 -->
+    <string name="lend_borrowed_row_spoken">%1$s, %2$s still to give back</string>
+    <string name="lend_borrowed_see_all">See everything you lent and borrowed</string>
+
+    <!-- Expense detail of money in marked as borrowed (E 109). Sneha -->
+    <string name="lend_detail_borrowed_from">Borrowed from %1$s</string>
+    <string name="lend_detail_not_borrowed">Not borrowed</string>
+    <!-- Not borrowed after all? (E 110). Sneha, ₹3,000 -->
+    <string name="lend_detail_not_borrowed_title">Not borrowed after all?</string>
+    <string name="lend_detail_not_borrowed_body">The loan from %1$s is removed. The %2$s stays in your list as money in.</string>
+    <plurals name="lend_detail_not_borrowed_payments">
+        <item quantity="one">The payment you gave it back with is put back as it was.</item>
+        <item quantity="other">The %1$d payments you gave it back with are put back as they were.</item>
+    </plurals>
+
+    <!-- Money received's third answer (E 111): Rahul -->
+    <string name="lend_repaid_lent_me">%1$s lent me this</string>
+    <string name="lend_repaid_friend_lent_me">A friend lent me this</string>
+
+    <!-- Activity and Month view: money in marked as borrowed. Sneha, UPI -->
+    <string name="lend_row_borrowed_from">Borrowed from %1$s · %2$s</string>
 </resources>

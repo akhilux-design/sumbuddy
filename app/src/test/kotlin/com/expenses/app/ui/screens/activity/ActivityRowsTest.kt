@@ -102,4 +102,23 @@ class ActivityRowsTest {
         compose.setContent { AppTheme(dark = false) { ActivityItemRow(item = item, onClick = {}) } }
         compose.onNodeWithText("Lent to a friend · UPI", useUnmergedTree = true).assertExists()
     }
+
+    // ---- 1.0.0 part E1 (spec-E.md b1, b11): money in marked as borrowed. ----
+
+    private val borrowedLabel = LendLabel.Borrowed(personId = 4, name = "Sneha Rao", shortName = "Sneha", loanId = 9, note = "Rent share")
+
+    @Test fun moneyInMarkedAsBorrowedIsABorrowedRowWithTheCashIcon() {
+        val item = moneyIn.toActivityItem(lendLabels = mapOf(8L to borrowedLabel))
+        assertEquals(ActivityItemDetail.Borrowed("Sneha", PaidWithLabel.Method(PaidWith.UPI)), item.detail)
+        assertEquals(AppIcon.Cash, item.icon)
+        assertEquals(200_000L, item.amountPaise)
+    }
+
+    @Test fun theBorrowedRowSaysFromWhomAndNotSpending() {
+        val item = moneyIn.toActivityItem(lendLabels = mapOf(8L to borrowedLabel))
+        compose.setContent { AppTheme(dark = false) { ActivityItemRow(item = item, onClick = {}) } }
+        compose.onNodeWithText("Borrowed from Sneha · UPI", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("+₹2,000", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("Not spending", useUnmergedTree = true).assertExists()
+    }
 }

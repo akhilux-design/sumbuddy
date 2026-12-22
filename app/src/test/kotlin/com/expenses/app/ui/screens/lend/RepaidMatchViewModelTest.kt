@@ -102,10 +102,11 @@ class RepaidMatchViewModelTest {
     @Test fun moneyNamingAFriendOpensOnTheQuestionWithTheLoanSuggested() = runTest {
         val (bike) = lend()
         val shown = open(credit(200_000, "RAHUL MENON")).shown()
+        val rahul = loans.observeLoan(bike).first()!!.person.id
 
         assertEquals(
             RepaidStep.Question(
-                loan = LoanFace(bike, "Rahul", "R", AvatarColor.Green, 500_000, nov12, 500_000),
+                loan = LoanFace(bike, "Rahul", "R", AvatarColor.Green, 500_000, nov12, 500_000, rahul),
                 reason = MatchReason.SAME_NAME,
                 smsName = "RAHUL MENON",
                 outcome = RepaidOutcome.StillOut(300_000),
@@ -234,7 +235,7 @@ class RepaidMatchViewModelTest {
         // Rahul owes ₹1,200 in Flat 302 and has a ₹5,000 loan open.
         env.seedGroup()
         env.groupExpense(G1, M_ME, 240_000, listOf(M_ME, M_RAHUL))
-        loans.addLoan(PersonChoice.Typed("Rahul"), 500_000, nov12, null)
+        val loan = loans.addLoan(PersonChoice.Typed("Rahul"), 500_000, nov12, null)!!
         val money = credit(120_000, "Rahul")
         val vm = open(money)
 
@@ -248,6 +249,7 @@ class RepaidMatchViewModelTest {
                 groupOwedMinor = 120_000,
                 owedFor = OwedFor.Group("Flat 302"),
                 chosen = RepaidSide.LOAN,
+                samePersonId = loans.observeLoan(loan).first()!!.person.id,
             ),
             vm.step(),
         )
@@ -273,5 +275,53 @@ class RepaidMatchViewModelTest {
         assertEquals(listOf(loan to 120_000L), env.db.lendDao().repaymentsOfCredit(money).map { it.loanId to it.amountMinor })
         // The group balance is left as it was.
         assertEquals(120_000L, env.groups.observeGroup(G1).first()!!.members.single { it.member.id == M_RAHUL }.pairMinor)
+    }
+
+    // ---- 1.0.0 part E1 (spec-E.md b11, E 111): the third answer. ----
+
+    @Test fun rahulLentMeThisOpensBorrowedFromAFriendWithRahulAndWritesNothing() = runTest {
+        val (bike) = lend()
+        val money = credit(200_000, "RAHUL MENON")
+        val vm = open(money)
+        vm.shown()
+
+        vm.onEvent(RepaidMatchEvent.FriendLent)
+
+        val rahul = loans.observeLoan(bike).first()!!.person.id
+        assertEquals(RepaidMatchUiState.OpenBorrow(rahul), vm.state.first { it is RepaidMatchUiState.OpenBorrow })
+        assertTrue(env.db.lendDao().repaymentsOfCredit(money).isEmpty())
+        assertNull(env.db.lendDao().loanOfPayment(money))
+        assertEquals(ExpenseStatus.ADDED, env.expenses.get(money)!!.status)
+    }
+
+    @Test fun onALoanOrAGroupTheThirdAnswerNamesTheFriendOnlyWhenOneFriendIsNamed() = runTest {
+        env.seedGroup()
+        env.groupExpense(G1, M_ME, 240_000, listOf(M_ME, M_RAHUL))
+        val loan = loans.addLoan(PersonChoice.Typed("Rahul"), 500_000, nov12, null)!!
+        val vm = open(credit(120_000, "Rahul"))
+        vm.shown()
+
+        vm.onEvent(RepaidMatchEvent.FriendLent)
+
+        val rahul = loans.observeLoan(loan).first()!!.person.id
+        assertEquals(RepaidMatchUiState.OpenBorrow(rahul), vm.state.first { it is RepaidMatchUiState.OpenBorrow })
+    }
+
+    @Test fun whoPaidYouBackHasNoThirdAnswer() = runTest {
+        lend()
+        val vm = open(credit(100_000, "NEFT 0042"))
+        assertTrue(vm.step() is RepaidStep.Choose)
+
+        vm.onEvent(RepaidMatchEvent.FriendLent)
+
+        assertTrue(vm.state.value is RepaidMatchUiState.Shown)
+    }
+
+    @Test fun moneyInMarkedAsBorrowedIsNeverAskedAboutALentLoan() = runTest {
+        lend()
+        val money = credit(200_000, "RAHUL MENON")
+        loans.borrowPayment(money, PersonChoice.Typed("Rahul Menon"), null)!!
+
+        assertEquals(RepaidMatchUiState.NothingToMark, open(money).state.first { it != RepaidMatchUiState.Loading })
     }
 }

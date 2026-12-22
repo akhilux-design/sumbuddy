@@ -638,6 +638,19 @@ data class AddLoan(val personId: Long? = null)
 @Serializable
 data class EditLoan(val loanId: Long)
 
+// ---- 1.0.0 part E1 (S11): money in marked as borrowed. ----
+
+/**
+ * Borrowed from a friend (build/keep/v1.0.0/spec-E.md E 102 to E 107): who lent the money in, and a note. A modal, opened
+ * from "Borrowed from a friend" on the money in's Expense detail (E 100, E 101), and in Money received's place by "Rahul
+ * lent me this" (E 111). "Mark as borrowed" replaces it with [LoanAdded] (E 108). Owned by the lend feature.
+ *
+ * @param creditExpenseId the money in.
+ * @param personId the friend chosen to start with ("Rahul lent me this"), or null for the rules of spec-E.md b5.
+ */
+@Serializable
+data class BorrowPayment(val creditExpenseId: Long, val personId: Long? = null)
+
 /** The route of each main tab. */
 val MainTab.route: Any
     get() = when (this) {

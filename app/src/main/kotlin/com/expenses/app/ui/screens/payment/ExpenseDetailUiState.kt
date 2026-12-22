@@ -49,6 +49,10 @@ sealed interface ExpenseDetailUiState {
      * @param canMarkRepaid true when "Mark as repaid" shows (B 41): listed rupee money in that is no repayment yet, while
      * a loan is open.
      * @param confirmingNotRepayment true while "Not a repayment?" is asked (B 43).
+     * @param borrowable 1.0.0 (spec-E.md b3, E 100, E 101): true when "Borrowed from a friend" shows: money in that can be
+     * marked as borrowed ([com.expenses.app.lend.LendMath.whyNotBorrow] gives no reason).
+     * @param borrowed 1.0.0 (E 109): the borrowed loan of money in marked as borrowed, or null.
+     * @param confirmingNotBorrowed 1.0.0: true while "Not borrowed after all?" is asked (E 110).
      */
     @Immutable
     data class Shown(
@@ -66,6 +70,9 @@ sealed interface ExpenseDetailUiState {
         val paidBack: PaidBackInfo? = null,
         val canMarkRepaid: Boolean = false,
         val confirmingNotRepayment: Boolean = false,
+        val borrowable: Boolean = false,
+        val borrowed: BorrowedInfo? = null,
+        val confirmingNotBorrowed: Boolean = false,
     ) : ExpenseDetailUiState {
         /**
          * True when "Split this expense" shows: a counted rupee debit that is not part of a split and not a card bill
@@ -99,6 +106,31 @@ data class LentInfo(
     val outMinor: Long,
     val before: ExpenseStatus,
     val repayments: Int,
+    val currency: String = Expense.INR,
+)
+
+/**
+ * The loan of money in marked as borrowed, as Expense detail says it (1.0.0, spec-E.md E 109, E 110): "Borrowed from
+ * Sneha" / "₹3,000 · not repaid".
+ *
+ * @param loanId the loan.
+ * @param friend the friend's short name.
+ * @param status where the loan stands.
+ * @param amountMinor the loan, in minor units of [currency].
+ * @param outMinor what is still to give back on it.
+ * @param repayments how many repayments typed in by hand "Not borrowed" removes too.
+ * @param payments how many payments that gave it back "Not borrowed" puts back as they were.
+ * @param currency the loan's currency, the money in's.
+ */
+@Immutable
+data class BorrowedInfo(
+    val loanId: Long,
+    val friend: String,
+    val status: LoanStatus,
+    val amountMinor: Long,
+    val outMinor: Long,
+    val repayments: Int = 0,
+    val payments: Int = 0,
     val currency: String = Expense.INR,
 )
 
@@ -394,4 +426,16 @@ sealed interface ExpenseDetailEvent {
 
     /** The "Pays the HDFC Millennia bill" row: open the Card bill view of [billId]. Handled by the caller. */
     data class OpenCardBill(val billId: Long) : ExpenseDetailEvent
+
+    /** 1.0.0: "Borrowed from a friend" on money in (E 100, E 101): open Borrowed from a friend. Handled by the caller. */
+    data object Borrow : ExpenseDetailEvent
+
+    /** 1.0.0: "Not borrowed" on money in marked as borrowed (E 109): ask first (E 110). */
+    data object NotBorrowed : ExpenseDetailEvent
+
+    /** 1.0.0: "Not borrowed" in the question: the loan goes; the money in stays plain money in. */
+    data object ConfirmNotBorrowed : ExpenseDetailEvent
+
+    /** 1.0.0: "Keep it" in the question, or the question was dismissed. */
+    data object DismissNotBorrowed : ExpenseDetailEvent
 }

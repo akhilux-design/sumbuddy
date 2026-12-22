@@ -23,6 +23,15 @@ sealed interface RepaidMatchUiState {
     data object OpenGroup : RepaidMatchUiState
 
     /**
+     * 1.0.0 (spec-E.md b11, E 111): "Rahul lent me this" was tapped. Nothing is written; the caller takes the notification
+     * away and opens Borrowed from a friend for this money in, in this screen's place.
+     *
+     * @param personId the friend to start with ([com.expenses.app.lend.LendPerson.id]), or null for "A friend lent me
+     * this".
+     */
+    data class OpenBorrow(val personId: Long?) : RepaidMatchUiState
+
+    /**
      * The money in and the step the person is on.
      *
      * @param header the money in at the top.
@@ -89,6 +98,8 @@ sealed interface RepaidStep {
      * @param groupOwedMinor what they owe there.
      * @param owedFor where they owe it: a group, a direct split or several groups.
      * @param chosen the card chosen; the loan to start with.
+     * @param samePersonId 1.0.0 (E 111): the friend [sameFriend] names, for "Rahul lent me this"; null when no one friend
+     * is named ("A friend lent me this").
      */
     data class LoanOrGroup(
         val sameFriend: String?,
@@ -99,6 +110,7 @@ sealed interface RepaidStep {
         val groupOwedMinor: Long,
         val owedFor: OwedFor,
         val chosen: RepaidSide,
+        val samePersonId: Long? = null,
     ) : RepaidStep
 
     /**
@@ -130,6 +142,7 @@ enum class RepaidSide {
  * @param amountMinor the loan.
  * @param lentOn the day it was lent.
  * @param outMinor what is still out on it.
+ * @param personId 1.0.0 (E 111): the friend ([com.expenses.app.lend.LendPerson.id]), for "Rahul lent me this".
  */
 @Immutable
 data class LoanFace(
@@ -140,6 +153,7 @@ data class LoanFace(
     val amountMinor: Long,
     val lentOn: LocalDate,
     val outMinor: Long,
+    val personId: Long,
 )
 
 /**
@@ -221,4 +235,7 @@ sealed interface RepaidMatchEvent {
 
     /** "Mark as repaid" on B 36. */
     data object MarkChosen : RepaidMatchEvent
+
+    /** 1.0.0 (E 111): "Rahul lent me this" (or "A friend lent me this"), on B 31 to B 35. */
+    data object FriendLent : RepaidMatchEvent
 }

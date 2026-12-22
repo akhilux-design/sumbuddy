@@ -114,22 +114,36 @@ private fun LendHeaderBlock(header: LendHeader) {
 /** Nothing to mark here (A 12): why, and "Go back". */
 @Composable
 internal fun NothingToMark(reason: CannotLend, onBack: () -> Unit, modifier: Modifier = Modifier) {
-    PaymentPage(title = stringResource(R.string.lend_pick_title), onBack = onBack, modifier = modifier) {
+    NothingToMarkPage(
+        title = stringResource(R.string.lend_pick_title),
+        body = stringResource(
+            when (reason) {
+                CannotLend.GONE, CannotLend.NOT_A_PAYMENT -> R.string.lend_cannot_gone
+                CannotLend.SPLIT -> R.string.lend_cannot_split
+                CannotLend.CARD_BILL -> R.string.lend_cannot_card_bill
+                CannotLend.ALREADY_LENT -> R.string.lend_cannot_already
+                CannotLend.NOT_RUPEES -> R.string.lend_cannot_not_rupees
+                // 1.0.0: a payment paying back money borrowed or moved to another currency. Nothing can mark one
+                // so before parts E and G add their screens, which give these their own words (questions.md Build S1).
+                CannotLend.PAYING_BACK, CannotLend.MOVED -> R.string.lend_cannot_title
+            },
+        ),
+        onBack = onBack,
+        modifier = modifier,
+    )
+}
+
+/**
+ * Nothing to mark here (A 12; 1.0.0 E 107) under the top bar [title]: the cash tile, "Nothing to mark here", one reason
+ * line [body], and "Go back".
+ */
+@Composable
+internal fun NothingToMarkPage(title: String, body: String, onBack: () -> Unit, modifier: Modifier = Modifier) {
+    PaymentPage(title = title, onBack = onBack, modifier = modifier) {
         EmptyState(
             icon = AppIcon.Cash,
             title = stringResource(R.string.lend_cannot_title),
-            body = stringResource(
-                when (reason) {
-                    CannotLend.GONE, CannotLend.NOT_A_PAYMENT -> R.string.lend_cannot_gone
-                    CannotLend.SPLIT -> R.string.lend_cannot_split
-                    CannotLend.CARD_BILL -> R.string.lend_cannot_card_bill
-                    CannotLend.ALREADY_LENT -> R.string.lend_cannot_already
-                    CannotLend.NOT_RUPEES -> R.string.lend_cannot_not_rupees
-                    // 1.0.0: a payment paying back money borrowed or moved to another currency. Nothing can mark one
-                    // so before parts E and G add their screens, which give these their own words (questions.md Build S1).
-                    CannotLend.PAYING_BACK, CannotLend.MOVED -> R.string.lend_cannot_title
-                },
-            ),
+            body = body,
             modifier = Modifier.padding(top = Space.s16),
         ) {
             AppButton(

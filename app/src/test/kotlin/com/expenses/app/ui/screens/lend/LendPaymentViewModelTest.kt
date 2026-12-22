@@ -227,4 +227,24 @@ class LendPaymentViewModelTest {
         assertTrue(form.picker.newChosen)
         assertEquals("Bus tickets", form.note)
     }
+
+    // ---- 1.0.0 part E1 (spec-E.md b5, b11): people only borrowed from, on the Lent side. ----
+
+    @Test fun peopleOnlyBorrowedFromComeAfterPeopleLentToSayingBorrowedFromBefore() = runTest {
+        rahulAndKiran()
+        val credit = expenses.insert(
+            Expense(
+                amountMinor = 300_000, direction = Direction.CREDIT, counterparty = "Sneha", category = Category.OTHER,
+                occurredAt = nov(2, 18, 30), source = ExpenseSource.SMS, status = ExpenseStatus.ADDED, paidWith = PaidWith.UPI,
+                smsId = nextSms++, smsReceivedAt = nov(2, 18, 30), smsSender = "VM-HDFCBK", originalMessage = "Rs credited",
+            ),
+        )
+        loans.borrowPayment(credit, PersonChoice.Typed("Sneha"), null)!!
+
+        val form = open(debit()).form()
+
+        assertEquals(listOf("Rahul", "Kiran", "Sneha"), form.picker.rows.map { it.name })
+        // What Sneha lent is never "still to come back" here (b11).
+        assertEquals(listOf(PickerLine.StillOut(650_000), PickerLine.PaidBack, PickerLine.BorrowedBefore), form.picker.rows.map { it.line })
+    }
 }

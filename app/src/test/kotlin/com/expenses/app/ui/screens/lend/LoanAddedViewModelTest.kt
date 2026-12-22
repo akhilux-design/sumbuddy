@@ -25,6 +25,7 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -32,6 +33,7 @@ import org.robolectric.RobolectricTestRunner
 
 /**
  * Lent (result) (design/spec/screens/02-everyday 261): what it says, and Undo putting the payment back without asking.
+ * 1.0.0, Borrowed (result) (spec-E.md E 108): only the borrowed side, and Undo leaving the money in as it was.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -100,5 +102,42 @@ class LoanAddedViewModelTest {
         vm.state.first { it is LoanAddedUiState.Shown }
         test.loans.deleteLoan(loanId)
         assertEquals(LoanAddedUiState.Gone, vm.state.first { it !is LoanAddedUiState.Shown })
+    }
+
+    // ---- 1.0.0 part E1 (spec-E.md b4, E 108): Borrowed (result). ----
+
+    private suspend fun moneyIn(amount: Long, from: String): Long = test.expenses.insert(
+        Expense(
+            amountMinor = amount, direction = Direction.CREDIT, counterparty = from, category = Category.OTHER, occurredAt = nov(2, 18, 30),
+            source = ExpenseSource.SMS, status = ExpenseStatus.ADDED, paidWith = PaidWith.UPI, smsId = 7_000 + amount,
+            smsReceivedAt = nov(2, 18, 30), smsSender = "VM-HDFCBK", originalMessage = "Rs credited",
+        ),
+    )
+
+    @Test fun borrowedSaysFromWhomAndOnlyWhatIsStillToGiveBack() = runTest {
+        // Sneha owes ₹2,500 on a loan to her; that is never netted with the ₹3,000 borrowed from her.
+        test.loans.addLoan(PersonChoice.Typed("Sneha Rao"), 250_000, LocalDate.of(2026, 10, 20), null)
+        test.loans.borrowPayment(moneyIn(100_000, "Sneha Rao"), PersonChoice.Typed("Sneha Rao"), null)!!
+        val loanId = test.loans.borrowPayment(moneyIn(300_000, "SNEHA RAO"), PersonChoice.Typed("Sneha Rao"), null)!!
+
+        val shown = open(loanId).state.first { it is LoanAddedUiState.Shown } as LoanAddedUiState.Shown
+        assertTrue(shown.borrowed)
+        assertEquals("Sneha", shown.name)
+        assertEquals(300_000L, shown.amountMinor)
+        assertEquals(400_000L, shown.stillOutMinor)
+    }
+
+    @Test fun undoDeletesTheBorrowedLoanAndTheMoneyInStaysAsItWas() = runTest {
+        val money = moneyIn(300_000, "Sneha Rao")
+        val loanId = test.loans.borrowPayment(money, PersonChoice.Typed("Sneha Rao"), null)!!
+        val vm = open(loanId)
+        vm.state.first { it is LoanAddedUiState.Shown }
+
+        vm.onEvent(LoanAddedEvent.Undo)
+        vm.state.first { it == LoanAddedUiState.Undone }
+        assertNull(test.loans.observeLoan(loanId).first())
+        val after = test.expenses.get(money)!!
+        assertEquals(ExpenseStatus.ADDED, after.status)
+        assertEquals(300_000L, after.amountMinor)
     }
 }

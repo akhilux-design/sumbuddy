@@ -18,10 +18,12 @@ import com.expenses.app.groups.data.GroupText
 import com.expenses.app.groups.data.GroupsRepository
 import com.expenses.app.groups.data.SplitLabel
 import com.expenses.app.groups.data.SplitRule
+import com.expenses.app.lend.BorrowRefusal
 import com.expenses.app.lend.CreditRepayment
 import com.expenses.app.lend.LendMath
 import com.expenses.app.lend.LendRepository
 import com.expenses.app.lend.LoanDetail
+import com.expenses.app.lend.LoanDirection
 import com.expenses.app.ui.state.keepForm
 import com.expenses.app.ui.time.UNDO_BAR_MILLIS
 import com.expenses.parser.Direction
@@ -40,6 +42,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -81,6 +84,11 @@ import kotlinx.coroutines.sync.withLock
  * repayment shows "Rahul paid you back" after who it counts for, and offers "Not a repayment", which asks first and
  * then makes it plain money in again (every part of it goes; the loans follow).
  *
+ * Money in borrowed (1.0.0, build/keep/v1.0.0/spec-E.md b3, b4, E 100, E 101, E 109, E 110): money in that can be marked
+ * as borrowed ([LendRepository.borrowRefusalFor] gives no reason) offers "Borrowed from a friend" (the caller opens
+ * Borrowed from a friend). Money in marked as borrowed shows "Borrowed from Sneha" after who it counts for, is never
+ * offered "Mark as repaid", and offers "Not borrowed", which asks first and then deletes the loan; the money in stays.
+ *
  * Change the others too (v0.3.3 76 to 78; flow lane 05, suggestion 3): when the person changes the category of a
  * payment (on Choose category, or with Save changes) and older payments of their own to the same payee are in another
  * category, "Change the others too?" asks whether to move them as well ([SamePayeeOffer]). Only the person's own added
@@ -112,6 +120,7 @@ class ExpenseDetailViewModel(
         val moved: Moved? = null,
         val confirmingNotLent: Boolean = false,
         val confirmingNotRepayment: Boolean = false,
+        val confirmingNotBorrowed: Boolean = false,
     )
 
     /**
@@ -178,11 +187,30 @@ class ExpenseDetailViewModel(
     /** Whether a lent loan is open in rupees, for "Mark as repaid" on money in (B 41; 1.0.0, spec-E.md b11: lent only). */
     private val anyOpen: Flow<Boolean> = loans?.observeOpenLoans()?.map { it.isNotEmpty() }?.distinctUntilChanged() ?: flowOf(false)
 
+    /**
+     * Why this money in cannot be marked as borrowed (1.0.0, spec-E.md b3), read again whenever it, its loan or its
+     * repayments change; [BorrowRefusal.NOT_MONEY_IN] for anything but money in, and without lending.
+     */
+    private val borrowRefusal: Flow<BorrowRefusal?> = loans?.let { lending ->
+        combine(row, loan, repaid) { row, loan, repaid -> Triple(row?.expense, loan?.loan?.id, repaid != null) }
+            .distinctUntilChanged()
+            .mapLatest { (expense, _, _) ->
+                if (expense?.direction == Direction.CREDIT) lending.borrowRefusalFor(expenseId) else BorrowRefusal.NOT_MONEY_IN
+            }
+    } ?: flowOf(BorrowRefusal.NOT_MONEY_IN)
+
     /** What lending says about this row, read together. */
-    private data class Lending(val loan: LoanDetail?, val repaid: CreditRepayment?, val anyOpen: Boolean)
+    private data class Lending(
+        val loan: LoanDetail?,
+        val repaid: CreditRepayment?,
+        val anyOpen: Boolean,
+        val borrowRefusal: BorrowRefusal? = BorrowRefusal.NOT_MONEY_IN,
+    )
 
     /** The bill this payment pays (while it is a Card bill payment that pays one) and what lending says, read together. */
-    private val extras = combine(billPaidBy(expenseId), loan, repaid, anyOpen) { bill, loan, repaid, open -> bill to Lending(loan, repaid, open) }
+    private val extras = combine(billPaidBy(expenseId), loan, repaid, anyOpen, borrowRefusal) { bill, loan, repaid, open, refusal ->
+        bill to Lending(loan, repaid, open, refusal)
+    }
 
     /** The screen's state. */
     val state: StateFlow<ExpenseDetailUiState> = combine(
@@ -194,6 +222,8 @@ class ExpenseDetailViewModel(
     ) { row, linked, local, (bill, lending), custom ->
         val loan = lending.loan
         val expense = row?.expense
+        // 1.0.0 (spec-E.md b11): a loan of money in is a borrowed one; only a lent loan is shown as lent.
+        val borrowed = loan?.takeIf { it.loan.direction == LoanDirection.BORROWED && expense?.direction == Direction.CREDIT }
         when {
             local.removed -> ExpenseDetailUiState.Removed
             expense == null -> ExpenseDetailUiState.Gone
@@ -226,13 +256,16 @@ class ExpenseDetailViewModel(
                 moved = local.moved?.let { MovedOthers(it.undo.size, it.target, it.target.ownIn(custom)) },
                 lendable = loans != null && LendMath.canLend(expense) &&
                     (expense.status == ExpenseStatus.ADDED || expense.status == ExpenseStatus.IGNORED),
-                lent = loan?.takeIf { expense.status == ExpenseStatus.LENT }?.let(::lentInfo),
+                lent = loan?.takeIf { expense.status == ExpenseStatus.LENT && it.loan.direction == LoanDirection.LENT }?.let(::lentInfo),
                 confirmingNotLent = local.confirmingNotLent && expense.status == ExpenseStatus.LENT,
                 paidBack = lending.repaid?.takeIf { expense.direction == Direction.CREDIT }?.let(::paidBackInfo),
                 // Money in marked as borrowed (1.0.0, spec-E.md b11) has a loan of its own and is never offered it.
                 canMarkRepaid = loans != null && lending.anyOpen && lending.repaid == null && lending.loan == null &&
                     isListedRupeeCredit(expense),
                 confirmingNotRepayment = local.confirmingNotRepayment && lending.repaid != null,
+                borrowable = loans != null && lending.borrowRefusal == null,
+                borrowed = borrowed?.let(::borrowedInfo),
+                confirmingNotBorrowed = local.confirmingNotBorrowed && borrowed != null,
             )
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), ExpenseDetailUiState.Loading)
@@ -248,6 +281,24 @@ class ExpenseDetailViewModel(
         repayments = detail.repayments.size,
         currency = detail.loan.currency,
     )
+
+    /**
+     * The borrowed loan of this money in, as Expense detail says it (E 109, E 110): repayments typed in by hand are counted
+     * apart from the payments that gave it back, which "Not borrowed" puts back as they were.
+     */
+    private fun borrowedInfo(detail: LoanDetail): BorrowedInfo {
+        val payments = detail.repayments.mapNotNull { it.repayment.creditExpenseId }.toSet()
+        return BorrowedInfo(
+            loanId = detail.loan.id,
+            friend = detail.shortName,
+            status = detail.view.status,
+            amountMinor = detail.loan.amountMinor,
+            outMinor = detail.view.outMinor,
+            repayments = detail.repayments.count { it.repayment.creditExpenseId == null },
+            payments = payments.size,
+            currency = detail.loan.currency,
+        )
+    }
 
     /** What money in paid back, as Expense detail says it (B 42, B 46). */
     private fun paidBackInfo(repaid: CreditRepayment): PaidBackInfo {
@@ -339,10 +390,13 @@ class ExpenseDetailViewModel(
             ExpenseDetailEvent.NotRepayment -> local.update { it.copy(confirmingNotRepayment = true) }
             ExpenseDetailEvent.DismissNotRepayment -> local.update { it.copy(confirmingNotRepayment = false) }
             ExpenseDetailEvent.ConfirmNotRepayment -> notRepayment()
+            ExpenseDetailEvent.NotBorrowed -> local.update { it.copy(confirmingNotBorrowed = true) }
+            ExpenseDetailEvent.DismissNotBorrowed -> local.update { it.copy(confirmingNotBorrowed = false) }
+            ExpenseDetailEvent.ConfirmNotBorrowed -> notBorrowed()
             ExpenseDetailEvent.ChangeCategory, ExpenseDetailEvent.Split, ExpenseDetailEvent.OpenSplitRule,
             ExpenseDetailEvent.Review, ExpenseDetailEvent.Back, is ExpenseDetailEvent.OpenCardBill,
             ExpenseDetailEvent.Lend, is ExpenseDetailEvent.OpenLoan, ExpenseDetailEvent.MarkRepaid,
-            is ExpenseDetailEvent.OpenPerson,
+            is ExpenseDetailEvent.OpenPerson, ExpenseDetailEvent.Borrow,
             -> Unit
         }
     }
@@ -550,6 +604,17 @@ class ExpenseDetailViewModel(
     private fun notLent() {
         val loanId = (state.value as? ExpenseDetailUiState.Shown)?.lent?.loanId
         local.update { it.copy(confirmingNotLent = false) }
+        if (loanId == null || loans == null) return
+        viewModelScope.launch { loans.deleteLoan(loanId) }
+    }
+
+    /**
+     * "Not borrowed" in the question (1.0.0, E 110): the borrowed loan and its repayments go, each payment that gave it
+     * back is put back as it was ([LendRepository.deleteLoan]); the money in stays plain money in.
+     */
+    private fun notBorrowed() {
+        val loanId = (state.value as? ExpenseDetailUiState.Shown)?.borrowed?.loanId
+        local.update { it.copy(confirmingNotBorrowed = false) }
         if (loanId == null || loans == null) return
         viewModelScope.launch { loans.deleteLoan(loanId) }
     }

@@ -137,3 +137,35 @@ internal fun NotLentDialog(
         overlay = overlay,
     )
 }
+
+/**
+ * "Not borrowed after all?" (1.0.0, spec-E.md E 110), the question of "Not borrowed" on money in marked as borrowed (and,
+ * from part E3, of "Delete loan" on such a loan, E 145): the loan from [friend] goes and the [amountMinor] stays as money
+ * in; with [repayments] typed in by hand "Its 1 repayment is removed too."; with [payments] that gave it back "The
+ * payment you gave it back with is put back as it was.".
+ */
+@Composable
+internal fun NotBorrowedDialog(
+    friend: String,
+    amountMinor: Long,
+    repayments: Int,
+    payments: Int,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+    overlay: OverlayScope,
+    currency: String = Expense.INR,
+) {
+    val what = stringResource(R.string.lend_detail_not_borrowed_body, friend, formatMoney(amountMinor, currency))
+    val repaid = repayments.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.lend_detail_not_lent_repayments, it, it) }
+    val gaveBack = payments.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.lend_detail_not_borrowed_payments, it, it) }
+    ChoiceDialog(
+        icon = AppIcon.Cash,
+        title = stringResource(R.string.lend_detail_not_borrowed_title),
+        body = listOfNotNull(what, repaid, gaveBack).joinToString(" "),
+        confirmLabel = stringResource(R.string.lend_detail_not_borrowed),
+        dismissLabel = stringResource(R.string.lend_detail_not_lent_keep),
+        onConfirm = onConfirm,
+        onDismiss = onDismiss,
+        overlay = overlay,
+    )
+}

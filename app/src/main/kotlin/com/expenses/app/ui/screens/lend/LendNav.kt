@@ -21,6 +21,7 @@ import com.expenses.app.lend.LendNotifications
 import com.expenses.app.lend.LendRemindShare
 import com.expenses.app.ui.format.LocalOpenCurrency
 import com.expenses.app.ui.nav.AddLoan
+import com.expenses.app.ui.nav.BorrowPayment
 import com.expenses.app.ui.nav.EditLoan
 import com.expenses.app.ui.nav.AddToExpenses
 import com.expenses.app.ui.nav.ExpenseDetail
@@ -52,6 +53,8 @@ fun NavGraphBuilder.lendDestinations(navController: NavController) {
     composable<LoanPage> { entry -> LoanPageRoute(navController, entry) }
     composable<AddLoan> { entry -> AddLoanRoute(navController, entry) }
     composable<EditLoan> { entry -> EditLoanRoute(navController, entry) }
+    // 1.0.0 part E1 (S11): Borrowed from a friend, a modal.
+    composable<BorrowPayment> { entry -> BorrowPaymentRoute(navController, entry) }
 }
 
 /**
@@ -307,6 +310,50 @@ private fun LendPaymentRoute(navController: NavController, entry: NavBackStackEn
 }
 
 /**
+ * Borrowed from a friend with its ViewModel (1.0.0, spec-E.md E 102 to E 107). "Mark as borrowed" plays `haptic/confirm`
+ * (as Add does), takes the "Money you lent" question about this money in away (spec-E.md b4 3) and replaces the screen
+ * with Borrowed (result), whose Done and Undo go back to where the person started.
+ */
+@Composable
+private fun BorrowPaymentRoute(navController: NavController, entry: NavBackStackEntry) {
+    val viewModel = appViewModel { app ->
+        val savedState = createSavedStateHandle()
+        val route = savedState.toRoute<BorrowPayment>()
+        BorrowPaymentViewModel(
+            creditId = route.creditExpenseId,
+            personId = route.personId,
+            expenses = app.expenses,
+            loans = app.loans,
+            clock = app.clock,
+            savedState = savedState,
+            groupColors = app.groups.observeAvatarColors(),
+        )
+    }
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val haptics = LocalAppHaptics.current
+    val context = LocalContext.current
+    val creditId = entry.toRoute<BorrowPayment>().creditExpenseId
+    val borrowed = state as? BorrowPaymentUiState.Borrowed
+    LaunchedEffect(borrowed) {
+        if (borrowed == null || !navController.isCurrent(entry)) return@LaunchedEffect
+        haptics.confirm()
+        LendNotifications.cancel(context, creditId)
+        navController.navigate(LoanAdded(borrowed.loanId)) { popUpTo<BorrowPayment> { inclusive = true } }
+    }
+    val refused = (state as? BorrowPaymentUiState.Form)?.refusedSubmits ?: 0
+    LaunchedEffect(refused) { if (refused > 0) haptics.reject() }
+    BorrowPaymentScreen(
+        state = state,
+        onEvent = { event ->
+            when (event) {
+                BorrowPaymentEvent.Back -> navController.leave(entry)
+                else -> viewModel.onEvent(event)
+            }
+        },
+    )
+}
+
+/**
  * Lent (result) with its ViewModel. Done goes back to where lending started (Home, Activity, Expense detail or the
  * Review stack, which shows its next card); Undo does the same once the payment is put back (`haptic/confirm`). "See
  * everything you lent" opens the Lent section in the result's place.
@@ -349,8 +396,9 @@ private fun LoanAddedRoute(navController: NavController, entry: NavBackStackEntr
 /**
  * Money received for a loan with its ViewModel (design/spec/screens/03-getting-paid-back 77, 81 to 84, 87, 89, 90).
  * Marking plays `haptic/confirm` and replaces the screen with Paid back (result); "Settling up in Flat 302" replaces it
- * with the group's Money received. Either answer, and "No, something else", takes the "Money you lent" notification
- * away (spec b10); Back leaves it.
+ * with the group's Money received; 1.0.0, "Rahul lent me this" (spec-E.md E 111) replaces it with Borrowed from a friend,
+ * Rahul chosen, writing nothing. Each answer, and "No, something else", takes the "Money you lent" notification away
+ * (spec b10); Back leaves it.
  */
 @Composable
 private fun RepaidMatchRoute(navController: NavController, entry: NavBackStackEntry) {
@@ -381,6 +429,11 @@ private fun RepaidMatchRoute(navController: NavController, entry: NavBackStackEn
             RepaidMatchUiState.OpenGroup -> {
                 LendNotifications.cancel(context, creditId)
                 navController.navigate(PaymentMatch(creditId)) { popUpTo<RepaidMatch> { inclusive = true } }
+            }
+            is RepaidMatchUiState.OpenBorrow -> {
+                val borrow = state as RepaidMatchUiState.OpenBorrow
+                LendNotifications.cancel(context, creditId)
+                navController.navigate(BorrowPayment(creditId, borrow.personId)) { popUpTo<RepaidMatch> { inclusive = true } }
             }
             else -> Unit
         }

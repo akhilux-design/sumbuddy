@@ -125,4 +125,31 @@ class ActivityLentTest {
             assertEquals(ActivityFound(count = 1, countedPaise = 0), found.search?.found)
         }
     }
+
+    // ---- 1.0.0 part E1 (spec-E.md b1, b11): money in marked as borrowed. ----
+
+    @Test fun moneyInMarkedAsBorrowedIsABorrowedRowFoundByTheFriendAndTheNoteAndCountsForNothing() = lentTest {
+        val vm = viewModel()
+        val credit = env.expenses.insert(
+            Expense(
+                amountMinor = 300_000, direction = Direction.CREDIT, counterparty = "SNEHA RAO", category = Category.OTHER,
+                occurredAt = nov(16, 8, 15), source = ExpenseSource.SMS, status = ExpenseStatus.ADDED, paidWith = PaidWith.UPI,
+            ),
+        )
+        loans.borrowPayment(credit, PersonChoice.Typed("Sneha Rao"), "Deposit")!!
+        runCurrent()
+        val all = vm.state.first { state -> state?.rows()?.any { it.detail is ActivityItemDetail.Borrowed } == true }!!
+
+        val row = all.rows().first { it.id == ActivityItemId.Expense(credit) }
+        assertEquals(AppIcon.Cash, row.icon)
+        assertEquals(ActivityItemDetail.Borrowed("Sneha", PaidWithLabel.Method(PaidWith.UPI)), row.detail)
+        assertEquals(20_000L, all.spentPaise)
+
+        vm.onEvent(ActivityEvent.SearchClicked)
+        for (query in listOf("sneha", "deposit")) {
+            val found = after(vm, ActivityEvent.SearchChanged(query))
+            assertEquals(listOf(ActivityItemId.Expense(credit)), found.rows().map { it.id })
+            assertEquals(0L, found.search?.found?.countedPaise)
+        }
+    }
 }

@@ -6,6 +6,7 @@ import com.expenses.app.data.model.ExpenseScope
 import com.expenses.app.data.model.ExpenseSource
 import com.expenses.app.data.model.ExpenseStatus
 import com.expenses.app.data.model.PaidWith
+import com.expenses.app.lend.BorrowRefusal
 import com.expenses.app.lend.CannotLend
 import com.expenses.app.lend.LoanStatus
 import com.expenses.app.lend.MatchReason
@@ -36,6 +37,7 @@ import com.expenses.app.ui.screens.month.MonthLent
 import com.expenses.app.ui.screens.month.MonthSamples
 import com.expenses.app.ui.screens.month.MonthUiState
 import com.expenses.app.ui.screens.payment.AddToExpensesUiState
+import com.expenses.app.ui.screens.payment.BorrowedInfo
 import com.expenses.app.ui.screens.payment.ExpenseDetailUiState
 import com.expenses.app.ui.screens.payment.ExpenseDetails
 import com.expenses.app.ui.screens.payment.LentInfo
@@ -60,7 +62,8 @@ import java.time.YearMonth
  * Sample states of money lent to friends, parts A to D (design/spec/README.md, "0.4.0 merged": A 00 to A 22, B 31 to B
  * 46, C 50 to C 80), with the design's data: Monday 16 Nov 2026, ₹2,500 paid by UPI to "Priya Nair" from HDFC Bank
  * ••4521 at 9:12; Rahul still owes ₹6,500 (₹5,000 Bike repair of 12 Nov, ₹1,500 Concert tickets of 14 Nov) and Kiran
- * has paid back everything; in part B Rahul's ₹2,000 arrives. For previews.
+ * has paid back everything; in part B Rahul's ₹2,000 arrives. 1.0.0 part E1 (build/keep/v1.0.0/spec-E.md E 100 to
+ * E 111): Sneha Rao's ₹3,000 of 2 Nov 18:30 and Rahul Menon's ₹1,000 of today 8:15, marked as borrowed. For previews.
  */
 object LendSamples {
     private val today = LocalDate.of(2026, 11, 16)
@@ -366,6 +369,7 @@ object LendSamples {
         amountMinor = 500_000,
         lentOn = nov12,
         outMinor = 500_000,
+        personId = 1,
     )
 
     /** B 31 "Money received (a loan, part)": ₹2,000 from Rahul Menon, his ₹5,000 of 12 Nov becomes Part repaid. */
@@ -378,7 +382,7 @@ object LendSamples {
     val repaidInFull: RepaidMatchUiState.Shown = RepaidMatchUiState.Shown(
         header = moneyIn(250_000),
         step = RepaidStep.Question(
-            LoanFace(14, "Priya", "P", AvatarColor.Pink, 250_000, today, 250_000),
+            LoanFace(14, "Priya", "P", AvatarColor.Pink, 250_000, today, 250_000, personId = 3),
             MatchReason.SAME_AMOUNT,
             "PRIYA N",
             RepaidOutcome.InFull,
@@ -414,6 +418,7 @@ object LendSamples {
             groupOwedMinor = 120_000,
             owedFor = OwedFor.Group("Flat 302"),
             chosen = RepaidSide.LOAN,
+            samePersonId = 1,
         ),
     )
 
@@ -818,4 +823,170 @@ object LendSamples {
         whatsNew = WhatsNewBar(WhatsNew040, sheetOpen = true),
         ringAmounts = HomeSamples.monthRing.ringAmounts,
     )
+
+    // ---- 1.0.0 part E1 (S11): money in marked as borrowed (spec-E.md E 100 to E 111). Sneha (Orange) sent ₹3,000 on
+    // 2 Nov 18:30 (her UPI ID only on the SMS); Rahul Menon (Green) ₹1,000 today at 8:15. Vikram (Yellow) was given back
+    // everything; Priya (Pink) and Kiran (Blue) were only lent to.
+
+    private val twoNov = PaymentTime(at = LocalDateTime.of(2026, 11, 2, 18, 30), today = today)
+    private val eightFifteen = PaymentTime(at = LocalDateTime.of(2026, 11, 16, 8, 15), today = today)
+
+    private const val SNEHA_SMS = "Rs 3000.00 credited to A/c XX4521 from VPA sneha.rao@okicici on 02-11-26. UPI Ref 630611872245"
+    private const val RAHUL_SMS = "Rs 1000.00 credited to A/c XX4521 from VPA rk.menon@okaxis on 16-11-26. UPI Ref 632008154417"
+
+    private val snehaMoneyIn = ExpenseDetails(
+        source = ExpenseSource.SMS,
+        status = ExpenseStatus.ADDED,
+        direction = Direction.CREDIT,
+        merchant = "Sneha Rao",
+        amountMinor = 300_000,
+        currency = "INR",
+        category = Category.OTHER,
+        scope = ExpenseScope.ME,
+        note = null,
+        time = twoNov,
+        account = hdfcBankAccount,
+        paidWith = PaidWith.UPI,
+        originalMessage = SNEHA_SMS,
+        month = november,
+    )
+
+    /** E 100 "Expense detail (money in, can be borrowed)": "Borrowed from a friend" over "Delete expense". */
+    val detailCanBeBorrowed: ExpenseDetailUiState.Shown = ExpenseDetailUiState.Shown(
+        details = snehaMoneyIn,
+        edit = null,
+        confirmingDelete = false,
+        borrowable = true,
+    )
+
+    /** E 101 "... can be borrowed or marked as repaid": Rahul's ₹1,000 while a loan to him is open. */
+    val detailCanBeBorrowedOrRepaid: ExpenseDetailUiState.Shown = detailCanBeBorrowed.copy(
+        details = snehaMoneyIn.copy(merchant = "Rahul Menon", amountMinor = 100_000, time = eightFifteen, originalMessage = RAHUL_SMS),
+        canMarkRepaid = true,
+    )
+
+    /** E 109 "Expense detail (money in, borrowed)": "Borrowed from Sneha" / "₹3,000 · not repaid"; "Not borrowed". */
+    val detailBorrowed: ExpenseDetailUiState.Shown = ExpenseDetailUiState.Shown(
+        details = snehaMoneyIn,
+        edit = null,
+        confirmingDelete = false,
+        borrowed = BorrowedInfo(loanId = 21, friend = "Sneha", status = LoanStatus.NOT_REPAID, amountMinor = 300_000, outMinor = 300_000),
+    )
+
+    /** E 109, part given back: "₹1,000 of ₹3,000 still out". Not drawn. */
+    val detailBorrowedPartRepaid: ExpenseDetailUiState.Shown = detailBorrowed.copy(
+        borrowed = detailBorrowed.borrowed?.copy(status = LoanStatus.PART_REPAID, outMinor = 100_000, payments = 1),
+    )
+
+    /** E 109 after "Delete expense": the row stays; "Count it again". Not drawn (spec-E.md names the variant). */
+    val detailBorrowedDeleted: ExpenseDetailUiState.Shown = detailBorrowed.copy(details = snehaMoneyIn.copy(status = ExpenseStatus.IGNORED))
+
+    /** E 110 "Expense detail (not borrowed, asked)". */
+    val detailNotBorrowedAsked: ExpenseDetailUiState.Shown = detailBorrowed.copy(confirmingNotBorrowed = true)
+
+    /** E 110 with a by-hand repayment and a payment that gave it back: both sentences. Not drawn. */
+    val detailNotBorrowedAskedRepaid: ExpenseDetailUiState.Shown = detailBorrowedPartRepaid.copy(
+        borrowed = detailBorrowedPartRepaid.borrowed?.copy(repayments = 1),
+        confirmingNotBorrowed = true,
+    )
+
+    private val rahulHeader = BorrowHeader(
+        amountMinor = 100_000,
+        time = eightFifteen,
+        account = hdfcBankAccount,
+        paidWith = PaidWith.UPI,
+        from = "Rahul Menon",
+    )
+    private val snehaHeader = rahulHeader.copy(amountMinor = 300_000, time = twoNov, from = "Sneha Rao")
+
+    private val rahulLender = PickerRow("p:1", "Rahul", "R", AvatarColor.Green, PickerLine.MatchesMoneyIn, chosen = true)
+    private val snehaLender = PickerRow("p:4", "Sneha", "S", AvatarColor.Orange, PickerLine.StillToGiveBack(300_000), chosen = false)
+    private val vikramLender = PickerRow("p:5", "Vikram", "V", AvatarColor.Yellow, PickerLine.GaveBack, chosen = false)
+    private val priyaLender = PickerRow("p:3", "Priya", "P", AvatarColor.Pink, PickerLine.LentBefore, chosen = false)
+    private val kiranLender = PickerRow("p:2", "Kiran", "K", AvatarColor.Blue, PickerLine.LentBefore, chosen = false)
+
+    /** E 102 "Borrowed from a friend (a known person matches)": Rahul chosen, then everyone else lent to or borrowed from. */
+    val borrowMatches: BorrowPaymentUiState.Form = BorrowPaymentUiState.Form(
+        header = rahulHeader,
+        picker = PersonPickerState(query = "", rows = listOf(rahulLender, snehaLender, vikramLender, priyaLender, kiranLender)),
+        note = "",
+    )
+
+    /** E 103 "... (name from the money in)": nobody matches; "Sneha Rao" typed in and added, chosen. */
+    val borrowNameFromMoneyIn: BorrowPaymentUiState.Form = BorrowPaymentUiState.Form(
+        header = snehaHeader,
+        picker = PersonPickerState(query = "Sneha Rao", rows = emptyList(), newName = "Sneha Rao", newChosen = true, newFromMoneyIn = true),
+        note = "",
+    )
+
+    /** E 104 "... (only a UPI ID)": the SMS printed only "sneha.rao@okicici"; nobody chosen, the Name field empty. */
+    val borrowUpiOnly: BorrowPaymentUiState.Form = BorrowPaymentUiState.Form(
+        header = snehaHeader.copy(from = "sneha.rao@okicici"),
+        picker = PersonPickerState(query = "", rows = listOf(vikramLender, kiranLender)),
+        note = "",
+        upiOnly = true,
+    )
+
+    /** E 105 "... (two people match)": Rahul Menon and Rahul Shah both match "rahul22@okaxis"; nobody chosen. */
+    val borrowTwoMatch: BorrowPaymentUiState.Form = BorrowPaymentUiState.Form(
+        header = rahulHeader.copy(from = "rahul22@okaxis"),
+        picker = PersonPickerState(
+            query = "",
+            rows = listOf(
+                rahulLender.copy(name = "Rahul Menon", chosen = false),
+                PickerRow("p:6", "Rahul Shah", "R", AvatarColor.Purple, PickerLine.MatchesMoneyIn, chosen = false),
+                snehaLender,
+                vikramLender,
+                priyaLender,
+            ),
+        ),
+        note = "",
+        matching = 2,
+    )
+
+    /** E 106 "... (nobody chosen)": "Mark as borrowed" with nobody chosen. */
+    val borrowNobodyChosen: BorrowPaymentUiState.Form = borrowUpiOnly.copy(showError = true, refusedSubmits = 1)
+
+    /** E 106, nobody known yet (signed out, the first loan): no people to list. Not drawn. */
+    val borrowNobodyYet: BorrowPaymentUiState.Form = borrowUpiOnly.copy(picker = PersonPickerState(query = "", rows = emptyList(), nobodyYet = true))
+
+    /** E 107 "Nothing to mark here": already marked as borrowed. */
+    val borrowCannot: BorrowPaymentUiState = BorrowPaymentUiState.Cannot(BorrowRefusal.ALREADY)
+
+    /** E 108 "Borrowed (result)": "Borrowed from Sneha", You owe Sneha ₹3,000 still to give back. */
+    val borrowedResult: LoanAddedUiState.Shown = LoanAddedUiState.Shown(
+        name = "Sneha",
+        initial = "S",
+        avatarColor = AvatarColor.Orange,
+        amountMinor = 300_000,
+        month = november,
+        stillOutMinor = 300_000,
+        borrowed = true,
+    )
+
+    /** E 111 "Money received (Rahul lent me this)": ₹1,000 from Rahul Menon, who still owes ₹3,000 of his ₹5,000. */
+    val repaidRahulLentMe: RepaidMatchUiState.Shown = RepaidMatchUiState.Shown(
+        header = moneyIn(100_000),
+        step = RepaidStep.Question(rahulBike.copy(outMinor = 300_000), MatchReason.SAME_NAME, "Rahul Menon", RepaidOutcome.StillOut(200_000)),
+    )
+
+    /** Sneha's ₹3,000 marked as borrowed, as Activity, Home and Month view list it. Not drawn. */
+    val borrowedRow: ActivityItem = ActivityItem(
+        id = ActivityItemId.Expense(42),
+        title = "Sneha Rao",
+        icon = AppIcon.Cash,
+        amountPaise = 300_000,
+        detail = ActivityItemDetail.Borrowed(friend = "Sneha", paidWith = PaidWithLabel.Method(PaidWith.UPI)),
+    )
+
+    /** Activity with the borrowed row first under TODAY: money in, "Not spending", the tiles unchanged. Not drawn. */
+    val activityBorrowed: ActivityUiState = ActivitySamples.default.let { activity ->
+        val days = (activity.content as ActivityContent.Days).days
+        activity.copy(
+            content = ActivityContent.Days(
+                selectedFilter = ActivityFilter.All,
+                days = listOf(days.first().copy(items = listOf(borrowedRow, paidBackRow) + days.first().items)) + days.drop(1),
+            ),
+        )
+    }
 }

@@ -106,6 +106,8 @@ private val ModalRoutes: Set<KClass<*>> =
     setOf(
         SignIn::class, AddExpense::class, ChooseCategory::class, NewGroup::class, AddFriend::class, ImportSplitwise::class,
         LendPayment::class, AddLoan::class, EditLoan::class,
+        // 1.0.0 part E1 (S11): Borrowed from a friend rises as a modal.
+        BorrowPayment::class,
     )
 
 private val ResultRoutes: Set<KClass<*>> =

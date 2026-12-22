@@ -41,6 +41,7 @@ import com.expenses.app.ui.format.LocalOpenCurrency
 import com.expenses.app.ui.format.ReadAmountsIn
 import com.expenses.app.ui.icons.AppIcon
 import com.expenses.app.ui.motion.AnimatedOverlay
+import com.expenses.app.ui.screens.lend.NotBorrowedDialog
 import com.expenses.app.ui.screens.lend.NotLentDialog
 import com.expenses.app.ui.motion.FadeThroughContent
 import com.expenses.app.ui.motion.OverlayScope
@@ -79,8 +80,14 @@ import com.expenses.splits.SplitMethod
  * in that is a repayment (B 42, B 46) shows "Rahul paid you back" after who it counts for, and "Not a repayment" beside
  * "Delete expense", which asks first (B 43).
  *
- * @param canOpenLoan true when the loan page is in the app: the "Lent to Priya" row of a lent payment, and the "Rahul
- * paid you back" row of money in that repaid one loan, then open it and end in a chevron; otherwise they only inform.
+ * 1.0.0 (build/keep/v1.0.0/spec-E.md E 100, E 101, E 109, E 110): money in that can be marked as borrowed offers
+ * "Borrowed from a friend" and "Delete expense" as two full-width Ghosts, under "Mark as repaid" when that shows. Money in
+ * marked as borrowed shows "Borrowed from Sneha" after who it counts for, and "Not borrowed" beside "Delete expense",
+ * which asks first (E 110).
+ *
+ * @param canOpenLoan true when the loan page is in the app: the "Lent to Priya" row of a lent payment, the "Rahul
+ * paid you back" row of money in that repaid one loan and the "Borrowed from Sneha" row of money in marked as borrowed
+ * then open it and end in a chevron; otherwise they only inform.
  * @param canOpenPerson true when a person's page is in the app: the "Rahul paid you back" row of money in that repaid
  * several loans then opens it and ends in a chevron; otherwise it only informs.
  */
@@ -128,6 +135,20 @@ fun ExpenseDetailScreen(
         }
         AnimatedOverlay((state as? ExpenseDetailUiState.Shown)?.takeIf { it.confirmingNotRepayment }) { shown ->
             shown.paidBack?.let { NotRepaymentQuestion(it, onEvent, overlay = this) }
+        }
+        AnimatedOverlay((state as? ExpenseDetailUiState.Shown)?.takeIf { it.confirmingNotBorrowed }) { shown ->
+            shown.borrowed?.let { borrowed ->
+                NotBorrowedDialog(
+                    friend = borrowed.friend,
+                    amountMinor = borrowed.amountMinor,
+                    repayments = borrowed.repayments,
+                    payments = borrowed.payments,
+                    onConfirm = { onEvent(ExpenseDetailEvent.ConfirmNotBorrowed) },
+                    onDismiss = { onEvent(ExpenseDetailEvent.DismissNotBorrowed) },
+                    overlay = this,
+                    currency = borrowed.currency,
+                )
+            }
         }
     }
 }
@@ -238,13 +259,32 @@ private fun LentView(
 
 /** "₹2,500 · not repaid", "₹3,000 of ₹5,000 still out" or "₹5,000 · repaid": where the loan stands, in words. */
 @Composable
-private fun loanLine(lent: LentInfo): String {
-    val amount = formatMoney(lent.amountMinor, lent.currency)
-    return when (lent.status) {
+private fun loanLine(lent: LentInfo): String = loanLine(lent.status, lent.amountMinor, lent.outMinor, lent.currency)
+
+/** Where a loan of [amountMinor] with [outMinor] still out stands, in words (A 14; 1.0.0 E 109 for a borrowed one). */
+@Composable
+private fun loanLine(status: LoanStatus, amountMinor: Long, outMinor: Long, currency: String): String {
+    val amount = formatMoney(amountMinor, currency)
+    return when (status) {
         LoanStatus.NOT_REPAID -> stringResource(R.string.lend_detail_not_repaid, amount)
-        LoanStatus.PART_REPAID -> stringResource(R.string.lend_detail_part_repaid, formatMoney(lent.outMinor, lent.currency), amount)
+        LoanStatus.PART_REPAID -> stringResource(R.string.lend_detail_part_repaid, formatMoney(outMinor, currency), amount)
         LoanStatus.REPAID -> stringResource(R.string.lend_detail_repaid, amount)
     }
+}
+
+/**
+ * "Borrowed from Sneha" / "₹3,000 · not repaid" (1.0.0, spec-E.md E 109): the loan of money in marked as borrowed, which
+ * opens the loan when [canOpenLoan]; its line follows the loan ("₹1,000 of ₹3,000 still out", "₹3,000 · repaid").
+ */
+@Composable
+private fun BorrowedRow(borrowed: BorrowedInfo, onEvent: (ExpenseDetailEvent) -> Unit, canOpenLoan: Boolean) {
+    InfoRow(
+        title = stringResource(R.string.lend_detail_borrowed_from, borrowed.friend),
+        subtitle = loanLine(borrowed.status, borrowed.amountMinor, borrowed.outMinor, borrowed.currency),
+        icon = AppIcon.Cash,
+        onClick = if (canOpenLoan) ({ onEvent(ExpenseDetailEvent.OpenLoan(borrowed.loanId)) }) else null,
+        opens = canOpenLoan,
+    )
 }
 
 /**
@@ -319,6 +359,7 @@ private fun DetailView(
             }
             state.cardBill?.let { bill -> CardBillRow(bill, onOpen = { onEvent(ExpenseDetailEvent.OpenCardBill(it)) }) }
             state.paidBack?.let { PaidBackRow(it, details.time.today, onEvent, canOpenLoan, canOpenPerson) }
+            state.borrowed?.let { BorrowedRow(it, onEvent, canOpenLoan) }
             // A card bill payment shows its note only when it has one (v0.3.3 18 draws no "No note" row).
             if (note != null || !details.paysCardBill || split != null) {
                 InfoRow(
@@ -454,22 +495,32 @@ private fun ColumnScope.DetailActions(state: ExpenseDetailUiState.Shown, onEvent
         // A lent payment has its own page (LentView). 1.0.0: a payment paying back money borrowed or moved to another
         // currency has no action until parts E and G add theirs (plan-1.0.md 1.4).
         ExpenseStatus.LENT, ExpenseStatus.GAVE_BACK, ExpenseStatus.MOVED -> Unit
-        ExpenseStatus.ADDED -> if (state.paidBack != null) {
+        ExpenseStatus.ADDED -> when {
+            // Money in marked as borrowed: "Not borrowed" beside "Delete expense" (1.0.0, spec-E.md E 109).
+            state.borrowed != null -> GhostButtonPair(
+                first = stringResource(R.string.lend_detail_not_borrowed),
+                onFirst = { onEvent(ExpenseDetailEvent.NotBorrowed) },
+                second = stringResource(R.string.payment_detail_delete),
+                onSecond = { onEvent(ExpenseDetailEvent.Delete) },
+            )
             // Money in that is a repayment: "Not a repayment" beside "Delete expense" (design/spec/screens/02-everyday
             // 270).
-            GhostButtonPair(
+            state.paidBack != null -> GhostButtonPair(
                 first = stringResource(R.string.lend_detail_not_repayment),
                 onFirst = { onEvent(ExpenseDetailEvent.NotRepayment) },
                 second = stringResource(R.string.payment_detail_delete),
                 onSecond = { onEvent(ExpenseDetailEvent.Delete) },
             )
-        } else {
-            AddedActions(state, onEvent)
+            else -> AddedActions(state, onEvent)
         }
     }
 }
 
-/** The buttons of a counted expense: Mark as repaid (money in, B 41), Split, Lent to a friend and Delete. */
+/**
+ * The buttons of a counted expense: Mark as repaid (money in, B 41), Split, Lent to a friend and Delete; 1.0.0, money in
+ * that can be borrowed: "Borrowed from a friend" over "Delete expense", both full width (E 100, E 101: side by side the
+ * first label does not fit).
+ */
 @Composable
 private fun ColumnScope.AddedActions(state: ExpenseDetailUiState.Shown, onEvent: (ExpenseDetailEvent) -> Unit) {
     // Money in that may be a friend paying back a loan (B 41).
@@ -498,6 +549,15 @@ private fun ColumnScope.AddedActions(state: ExpenseDetailUiState.Shown, onEvent:
             onSecond = { onEvent(ExpenseDetailEvent.Delete) },
         )
     } else {
+        if (state.borrowable) {
+            AppButton(
+                label = stringResource(R.string.lend_borrow_action),
+                onClick = { onEvent(ExpenseDetailEvent.Borrow) },
+                modifier = Modifier.fillMaxWidth(),
+                style = ButtonStyle.Ghost,
+                size = ButtonSize.Medium,
+            )
+        }
         AppButton(
             label = stringResource(R.string.payment_detail_delete),
             onClick = { onEvent(ExpenseDetailEvent.Delete) },

@@ -78,6 +78,8 @@ class ScreenTransitionsTest {
         LentPerson::class to Push,
         AddLoan::class to Modal,
         EditLoan::class to Modal,
+        // 1.0.0 part E1 (S11).
+        BorrowPayment::class to Modal,
     )
 
     @Test fun everyRouteMapsToItsKind() {

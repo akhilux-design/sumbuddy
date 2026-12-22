@@ -83,6 +83,8 @@ data class LendHeader(
  * @param newChosen true when that new person is the one chosen.
  * @param nobodyYet true when there is nobody to list at all and nothing is typed (A 08): the PEOPLE label and rows are
  * left out, and a line says to type the name.
+ * @param newFromMoneyIn 1.0.0 (spec-E.md b5, E 103): true while [newName] is the name cleaned from the money in: its row
+ * says "Name on the money in" in place of "New person".
  */
 @Immutable
 data class PersonPickerState(
@@ -91,6 +93,7 @@ data class PersonPickerState(
     val newName: String? = null,
     val newChosen: Boolean = false,
     val nobodyYet: Boolean = false,
+    val newFromMoneyIn: Boolean = false,
 ) {
     /** True when someone is chosen: a listed person or the new one. */
     val anyoneChosen: Boolean get() = newChosen || rows.any { it.chosen }
@@ -130,6 +133,21 @@ sealed interface PickerLine {
 
     /** "From your groups": a friend from a group never lent to. */
     data object FromGroups : PickerLine
+
+    /** 1.0.0 (spec-E.md b5), the Borrowed side: "Matches the name on the money in" (E 102). */
+    data object MatchesMoneyIn : PickerLine
+
+    /** The Borrowed side: "₹3,000 still to give back" ([outMinor] in minor units of [currency]). */
+    data class StillToGiveBack(val outMinor: Long, val currency: String = Expense.INR) : PickerLine
+
+    /** The Borrowed side: "Gave back everything". */
+    data object GaveBack : PickerLine
+
+    /** The Borrowed side: someone only lent to, "Lent to before". */
+    data object LentBefore : PickerLine
+
+    /** The Lent side: someone only borrowed from, "Borrowed from before" (b11: never their borrowed figure). */
+    data object BorrowedBefore : PickerLine
 }
 
 /** Everything the person can do on Lent to a friend. */

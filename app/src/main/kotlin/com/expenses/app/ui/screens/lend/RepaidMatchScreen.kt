@@ -61,12 +61,12 @@ import java.time.LocalDate
 fun RepaidMatchScreen(state: RepaidMatchUiState, onEvent: (RepaidMatchEvent) -> Unit, modifier: Modifier = Modifier) {
     val last = remember { LastShown() }
     if (state is RepaidMatchUiState.Shown) last.shown = state
-    val leaving = state == RepaidMatchUiState.Marked || state == RepaidMatchUiState.OpenGroup
+    val leaving = state == RepaidMatchUiState.Marked || state == RepaidMatchUiState.OpenGroup || state is RepaidMatchUiState.OpenBorrow
     val drawn = if (leaving) last.shown ?: state else state
     val events: (RepaidMatchEvent) -> Unit = if (leaving) ({}) else onEvent
     val title = stringResource(R.string.settle_match_title)
     when (drawn) {
-        RepaidMatchUiState.Loading, RepaidMatchUiState.Marked, RepaidMatchUiState.OpenGroup ->
+        RepaidMatchUiState.Loading, RepaidMatchUiState.Marked, RepaidMatchUiState.OpenGroup, is RepaidMatchUiState.OpenBorrow ->
             PageFrame(title = title, onBack = { events(RepaidMatchEvent.Back) }, modifier = modifier) {}
         RepaidMatchUiState.NothingToMark -> NothingToMarkPage(title, onBack = { events(RepaidMatchEvent.Back) }, modifier)
         is RepaidMatchUiState.Shown -> RepaidPage(drawn, title, events, modifier)
@@ -262,6 +262,20 @@ private fun ColumnScope.RepaidFooter(
         onClick = { onEvent(RepaidMatchEvent.No) },
         modifier = Modifier.fillMaxWidth(),
         style = ButtonStyle.Secondary,
+    )
+    // 1.0.0 (spec-E.md b11, E 111): the third answer, on the question and on B 35, never on "Who paid you back?".
+    val lender = when (step) {
+        is RepaidStep.Question -> step.loan.friend
+        is RepaidStep.LoanOrGroup -> step.sameFriend
+        is RepaidStep.Choose -> return
+    }
+    AppButton(
+        label = lender?.let { stringResource(R.string.lend_repaid_lent_me, it) } ?: stringResource(R.string.lend_repaid_friend_lent_me),
+        onClick = { onEvent(RepaidMatchEvent.FriendLent) },
+        modifier = Modifier.fillMaxWidth(),
+        style = ButtonStyle.Ghost,
+        size = ButtonSize.Medium,
+        enabled = !saving,
     )
 }
 

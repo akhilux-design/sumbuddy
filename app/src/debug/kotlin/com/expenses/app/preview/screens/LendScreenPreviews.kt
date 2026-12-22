@@ -11,6 +11,8 @@ import com.expenses.app.ui.screens.home.HomeScreen
 import com.expenses.app.ui.screens.home.HomeUiState
 import com.expenses.app.ui.screens.lend.AddLoanScreen
 import com.expenses.app.ui.screens.lend.AddLoanUiState
+import com.expenses.app.ui.screens.lend.BorrowPaymentScreen
+import com.expenses.app.ui.screens.lend.BorrowPaymentUiState
 import com.expenses.app.ui.screens.lend.EditLoanScreen
 import com.expenses.app.ui.screens.lend.EditLoanUiState
 import com.expenses.app.ui.screens.lend.LendPaymentScreen
@@ -28,6 +30,7 @@ import com.expenses.app.ui.screens.lend.RepaidMatchUiState
 import com.expenses.app.ui.screens.month.MonthScreen
 import com.expenses.app.ui.screens.payment.AddToExpensesScreen
 import com.expenses.app.ui.screens.payment.ExpenseDetailScreen
+import com.expenses.app.ui.screens.payment.ExpenseDetailUiState
 import com.expenses.app.ui.screens.review.ReviewPaymentsScreen
 import com.expenses.app.ui.screens.split.SplitScreen
 import com.expenses.app.ui.screens.you.YouScreen
@@ -46,6 +49,12 @@ import com.expenses.app.ui.shell.MainScaffold
  * "lend-a15-expense-detail-not-lent-asked-added" (the text for an added payment with one repayment) and
  * "lend-c57-lent-nobody-repaid" (Repaid chosen while nobody has paid back in full) and "lend-c60-person-large-text" (C 60
  * at Android's font size 130%: each Loan Row's status under its text).
+ *
+ * 1.0.0 part E1 (build/keep/v1.0.0/spec-E.md, S11): "lend-e100-expense-detail-money-in-can-be-borrowed" to
+ * "lend-e111-money-received-rahul-lent-me-this" (E 101 and E 111 are drawn scrolled to their ends). Not drawn:
+ * "lend-e106-borrowed-from-a-friend-nobody-known-yet", "lend-e109-expense-detail-money-in-borrowed-part-repaid",
+ * "lend-e109-expense-detail-money-in-borrowed-deleted", "lend-e110-expense-detail-not-borrowed-asked-repaid" and
+ * "lend-e1-activity-borrowed-row".
  */
 val lendScreenPreviews: List<PreviewEntry> = listOf(
     lendHomePreview("lend-a00-home-payment-waiting", LendSamples.homeWaiting),
@@ -182,7 +191,37 @@ val lendScreenPreviews: List<PreviewEntry> = listOf(
     editLoanPreview("lend-c78-edit-loan-not-lent-asked", LendSamples.editLoanNotLentAsked),
     // The version step: What's new in 0.4.0 over Home.
     lendHomePreview("lend-c79-whats-new-in-0-4-0", LendSamples.homeWhatsNew040),
+    // 1.0.0 part E1 (S11): money in marked as borrowed.
+    detailPreview("lend-e100-expense-detail-money-in-can-be-borrowed", LendSamples.detailCanBeBorrowed),
+    detailPreview("lend-e101-expense-detail-money-in-can-be-borrowed-or-marked-as-repaid", LendSamples.detailCanBeBorrowedOrRepaid),
+    borrowPreview("lend-e102-borrowed-from-a-friend-a-known-person-matches", LendSamples.borrowMatches),
+    borrowPreview("lend-e103-borrowed-from-a-friend-name-from-the-money-in", LendSamples.borrowNameFromMoneyIn),
+    borrowPreview("lend-e104-borrowed-from-a-friend-only-a-upi-id", LendSamples.borrowUpiOnly),
+    borrowPreview("lend-e105-borrowed-from-a-friend-two-people-match", LendSamples.borrowTwoMatch),
+    borrowPreview("lend-e106-borrowed-from-a-friend-nobody-chosen", LendSamples.borrowNobodyChosen),
+    borrowPreview("lend-e106-borrowed-from-a-friend-nobody-known-yet", LendSamples.borrowNobodyYet),
+    borrowPreview("lend-e107-nothing-to-mark-here", LendSamples.borrowCannot),
+    PreviewEntry(name = "lend-e108-borrowed-result", fullScreen = true) {
+        LoanAddedScreen(state = LendSamples.borrowedResult, onEvent = {})
+    },
+    detailPreview("lend-e109-expense-detail-money-in-borrowed", LendSamples.detailBorrowed),
+    detailPreview("lend-e109-expense-detail-money-in-borrowed-part-repaid", LendSamples.detailBorrowedPartRepaid),
+    detailPreview("lend-e109-expense-detail-money-in-borrowed-deleted", LendSamples.detailBorrowedDeleted),
+    detailPreview("lend-e110-expense-detail-not-borrowed-asked", LendSamples.detailNotBorrowedAsked),
+    detailPreview("lend-e110-expense-detail-not-borrowed-asked-repaid", LendSamples.detailNotBorrowedAskedRepaid),
+    repaidPreview("lend-e111-money-received-rahul-lent-me-this", LendSamples.repaidRahulLentMe),
+    lendActivityPreview("lend-e1-activity-borrowed-row", LendSamples.activityBorrowed),
 )
+
+/** A full-screen preview of Expense detail in [state] with the loan page in the app (1.0.0, E 100, E 101, E 109, E 110). */
+private fun detailPreview(name: String, state: ExpenseDetailUiState): PreviewEntry = PreviewEntry(name = name, fullScreen = true) {
+    ExpenseDetailScreen(state = state, onEvent = {}, canOpenLoan = true)
+}
+
+/** A full-screen preview of Borrowed from a friend in [state] (1.0.0, E 102 to E 107). */
+private fun borrowPreview(name: String, state: BorrowPaymentUiState): PreviewEntry = PreviewEntry(name = name, fullScreen = true) {
+    BorrowPaymentScreen(state = state, onEvent = {})
+}
 
 /** A full-screen preview of Add a loan in [state] (C 73 to C 75), with no keyboard. */
 private fun addLoanPreview(name: String, state: AddLoanUiState): PreviewEntry = PreviewEntry(name = name, fullScreen = true) {

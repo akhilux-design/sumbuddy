@@ -95,12 +95,16 @@ class RepaidMatchViewModel(
         val done: RepaidMatchUiState? = null,
     )
 
-    /** Everything lent, read together. */
+    /**
+     * Everything lent, read together; [borrowed] is true when the money in is a borrowed loan's (1.0.0, spec-E.md b11):
+     * never asked "paying you back?".
+     */
     private data class Lend(
         val open: List<OpenLoan>,
         val people: Map<Long, LentPersonRow>,
         val repaid: CreditRepayment?,
         val colors: Map<Long, AvatarColor>,
+        val borrowed: Boolean = false,
     )
 
     private val local = MutableStateFlow(
@@ -132,7 +136,8 @@ class RepaidMatchViewModel(
                 loans.observePeople(LoanDirection.LENT, currency),
                 loans.observeCreditRepayment(creditId),
                 colors,
-            ) { open, people, repaid, avatars -> Lend(open, people.associateBy { it.person.id }, repaid, avatars) }
+                loans.observeLoanOfPayment(creditId).map { it?.loan?.direction == LoanDirection.BORROWED }.distinctUntilChanged(),
+            ) { open, people, repaid, avatars, borrowed -> Lend(open, people.associateBy { it.person.id }, repaid, avatars, borrowed) }
         }
 
     /** The screen's state. */
@@ -158,7 +163,22 @@ class RepaidMatchViewModel(
             RepaidMatchEvent.Continue -> continueWith(shown)
             is RepaidMatchEvent.LoanPicked -> local.update { it.copy(chosenLoanId = event.loanId, showError = false) }
             RepaidMatchEvent.MarkChosen -> markChosen(shown)
+            RepaidMatchEvent.FriendLent -> friendLent(shown)
         }
+    }
+
+    /**
+     * "Rahul lent me this" (1.0.0, spec-E.md E 111) on the question (B 31 to B 34) or on "What was this ₹1,200 from
+     * Rahul?" (B 35): nothing is written; Borrowed from a friend opens with the friend named, or nobody.
+     */
+    private fun friendLent(shown: RepaidMatchUiState.Shown?) {
+        if (local.value.saving || local.value.done != null || shown == null || shown.canStepBack) return
+        val personId = when (val step = shown.step) {
+            is RepaidStep.Question -> step.loan.personId
+            is RepaidStep.LoanOrGroup -> step.samePersonId
+            is RepaidStep.Choose -> return
+        }
+        local.update { it.copy(done = RepaidMatchUiState.OpenBorrow(personId)) }
     }
 
     /** "Continue" on B 35: the group's Money received, the loan suggested, or Who paid you back? for several friends. */
@@ -198,7 +218,7 @@ class RepaidMatchViewModel(
 
     private fun shownOf(row: ExpenseWithAccount?, lend: Lend, details: List<GroupDetail>, local: Local): RepaidMatchUiState {
         val credit = row?.expense
-        if (credit == null || !isListedRupeeCredit(credit) || lend.repaid != null || lend.open.isEmpty()) {
+        if (credit == null || !isListedRupeeCredit(credit) || lend.repaid != null || lend.borrowed || lend.open.isEmpty()) {
             suggestedLoanId = null
             return RepaidMatchUiState.NothingToMark
         }
@@ -246,6 +266,7 @@ class RepaidMatchViewModel(
                 amountMinor = chosen.loan.amountMinor,
                 lentOn = chosen.loan.lentOn,
                 outMinor = chosen.outMinor,
+                personId = chosen.person.id,
             ),
             reason = one.reason,
             smsName = credit.counterparty?.trim()?.takeIf(String::isNotEmpty)
@@ -280,6 +301,7 @@ class RepaidMatchViewModel(
             groupOwedMinor = credit.amountMinor,
             owedFor = owedFor(group),
             chosen = local.side,
+            samePersonId = loanPerson?.id.takeIf { same },
         )
     }
 

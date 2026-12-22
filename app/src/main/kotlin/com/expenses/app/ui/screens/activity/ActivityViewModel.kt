@@ -205,11 +205,12 @@ class ActivityViewModel(
         }
         val splitTotal = (item.detail as? ActivityItemDetail.Split)?.totalPaise
         // A lent payment is found by its friend's name and the loan's note too (A 21); money in that paid a loan back
-        // by its friend's name (spec b1).
+        // by its friend's name (spec b1); 1.0.0, money in marked as borrowed by its friend's name and the loan's note.
         val loan = lend[expense.id] as? LendLabel.Lent
         val paidBack = (lend[expense.id] as? LendLabel.PaidBack)?.takeIf { expense.direction == Direction.CREDIT }
+        val borrowed = (lend[expense.id] as? LendLabel.Borrowed)?.takeIf { expense.direction == Direction.CREDIT }
         return query.matches(
-            texts = listOf(expense.payee, expense.note, category, loan?.name, loan?.note, paidBack?.name),
+            texts = listOf(expense.payee, expense.note, category, loan?.name, loan?.note, paidBack?.name, borrowed?.name, borrowed?.note),
             amountsPaise = listOf(expense.amountMinor, expense.myShareMinor, splitTotal),
             currency = expense.currency,
         )
