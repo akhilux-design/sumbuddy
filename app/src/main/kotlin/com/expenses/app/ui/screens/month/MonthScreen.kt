@@ -153,8 +153,8 @@ private fun MonthPage(shown: MonthUiState, onEvent: (MonthEvent) -> Unit) {
                 }
             }
         }
-        if (shown.notCounted.isNotEmpty() || shown.lent != null || shown.paidBack != null) {
-            notCountedRows(shown.notCounted, shown.lent, shown.currency, shown.paidBack)
+        if (shown.notCounted.isNotEmpty() || shown.lent != null || shown.paidBack != null || shown.moved != null) {
+            notCountedRows(shown.notCounted, shown.lent, shown.currency, shown.paidBack, shown.moved)
         }
         activityDays(days = shown.days, onItemClick = { onEvent(MonthEvent.ItemClicked(it)) })
     }
@@ -164,7 +164,13 @@ private fun MonthPage(shown: MonthUiState, onEvent: (MonthEvent) -> Unit) {
  * Card bill payments under their own heading, "Not counted" in place of a percent, and a line that says why (v0.3.3
  * 31-month-view-your-own-category-and-card-bill): 12 dp around the heading and the line, as around "By category".
  */
-private fun LazyListScope.notCountedRows(rows: List<MonthCategory>, lent: MonthLent?, currency: String, paidBack: MonthLent? = null) {
+private fun LazyListScope.notCountedRows(
+    rows: List<MonthCategory>,
+    lent: MonthLent?,
+    currency: String,
+    paidBack: MonthLent? = null,
+    moved: MonthLent? = null,
+) {
     item(key = "not-counted") {
         AnimatedItem {
             SectionLabel(
@@ -180,10 +186,17 @@ private fun LazyListScope.notCountedRows(rows: List<MonthCategory>, lent: MonthL
     if (lent != null) item(key = "not-counted-lent") { AnimatedItem { LentRow(lent, currency) } }
     // 1.0.0 part E2 (E 127): payments paying back money borrowed, one line after "Lent".
     if (paidBack != null) item(key = "not-counted-paid-back") { AnimatedItem { PaidBackRow(paidBack, currency) } }
+    // 1.0.0 part G5 (G 226): payments moved to another currency, one line after "Paid back".
+    if (moved != null) item(key = "not-counted-moved") { AnimatedItem { MovedRow(moved, currency) } }
     item(key = "not-counted-note") {
         AnimatedItem {
             AppText(
-                text = stringResource(notCountedNote(cardBills = rows.isNotEmpty(), lent = lent != null, paidBack = paidBack != null)),
+                text = notCountedNoteText(
+                    cardBills = rows.isNotEmpty(),
+                    lent = lent != null,
+                    paidBack = paidBack != null,
+                    moved = moved != null,
+                ),
                 style = AppTheme.type.caption,
                 color = AppTheme.colors.textSecondary,
                 modifier = Modifier.fillMaxWidth().padding(top = SectionExtraGap),
@@ -218,6 +231,44 @@ internal fun notCountedNote(cardBills: Boolean, lent: Boolean, paidBack: Boolean
     !lent -> R.string.month_not_counted_note
     !cardBills -> R.string.lend_month_note_lent
     else -> R.string.lend_month_note_both
+}
+
+/**
+ * The line under NOT COUNTED IN SPENDING with 1.0.0 part G5's moved money (G 226): without it, [notCountedNote]'s words;
+ * with it, each reason the month lists joined as the others are ("…, lent money comes back, paying back a loan is not
+ * spending, and money moved to another currency is spent there.").
+ */
+@Composable
+private fun notCountedNoteText(cardBills: Boolean, lent: Boolean, paidBack: Boolean, moved: Boolean): String {
+    if (!moved) return stringResource(notCountedNote(cardBills = cardBills, lent = lent, paidBack = paidBack))
+    val reasons = buildList {
+        if (cardBills) add(stringResource(R.string.currency_month_note_card_bill))
+        if (lent) add(stringResource(R.string.currency_month_note_lent))
+        if (paidBack) add(stringResource(R.string.currency_month_note_paid_back))
+        add(stringResource(R.string.currency_month_note_moved))
+    }
+    val joined = if (reasons.size == 1) {
+        reasons.single()
+    } else {
+        stringResource(R.string.currency_month_note_last, reasons.dropLast(1).joinToString(stringResource(R.string.currency_month_note_separator)), reasons.last())
+    }
+    return stringResource(R.string.currency_month_note, joined)
+}
+
+/**
+ * 1.0.0 part G5 (spec-G.md b9, G 226): the month's payments moved to another currency: "Moved to other currencies · 1
+ * payment · ₹40,000 · Not counted", with the coins icon.
+ */
+@Composable
+private fun MovedRow(moved: MonthLent, currency: String) {
+    ExpenseRow(
+        title = stringResource(R.string.currency_month_moved),
+        subtitle = pluralStringResource(R.plurals.month_not_counted_count, moved.count, moved.count),
+        amount = formatMoney(moved.totalMinor, currency),
+        meta = stringResource(R.string.month_not_counted_meta),
+        icon = AppIcon.Coins,
+        kind = ExpenseRowKind.Personal,
+    )
 }
 
 /**

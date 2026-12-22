@@ -108,6 +108,8 @@ private fun HomeRoute(contentPadding: PaddingValues, navController: NavControlle
             },
             // 1.0.0 part E2 (S12): "Lent or paid back" and its hint on the payment card (E 112).
             borrowedOpen = app.loans::observeBorrowedOpen,
+            // 1.0.0 part G5 (S17, G 199): the switched bar the links set.
+            switchedByLink = app.switchedByLink,
         )
     }
     val haptics = LocalAppHaptics.current

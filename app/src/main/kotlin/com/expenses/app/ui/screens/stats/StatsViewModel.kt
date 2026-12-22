@@ -173,12 +173,19 @@ class StatsViewModel(
     private val view: Flow<StatsView> = savedState.getStateFlow(KEY_VIEW, StatsView.CATEGORY.name)
         .map { name -> StatsView.entries.firstOrNull { it.name == name } ?: StatsView.CATEGORY }
 
-    /** Me, Family when there is one, then each group and friend; null until read. */
-    private val choices: Flow<List<ScopeChoice>?> = combine(sources.family, sources.groups) { family, groups ->
+    /**
+     * Me, Family when there is one, then each group and friend; null until read. 1.0.0 part G5 (spec-G.md b7, G 211): Me
+     * alone while another currency than rupees is open (Family and groups are rupees), so the scope is Me there.
+     */
+    private val choices: Flow<List<ScopeChoice>?> = combine(
+        sources.family,
+        sources.groups,
+        sources.openCurrency.map { it.isRupees }.distinctUntilChanged(),
+    ) { family, groups, rupees ->
         buildList {
             add(ScopeChoice(StatsScope.Me))
-            if (family != null) add(ScopeChoice(StatsScope.Family))
-            groups.forEach { add(ScopeChoice(StatsScope.Group(it.id), it.name, it.avatar, it.direct)) }
+            if (rupees && family != null) add(ScopeChoice(StatsScope.Family))
+            if (rupees) groups.forEach { add(ScopeChoice(StatsScope.Group(it.id), it.name, it.avatar, it.direct)) }
         }
     }.distinctUntilChanged().map<List<ScopeChoice>, List<ScopeChoice>?> { it }.onStart { emit(null) }
 
@@ -210,7 +217,8 @@ class StatsViewModel(
             choices = all ?: listOf(ScopeChoice(StatsScope.Me)),
             range = r,
             today = days.value,
-            view = v,
+            // 1.0.0 part G5 (G 211): People is not offered in another currency; the saved view comes back in rupees.
+            view = v.takeIf { it in StatsView.shownIn(currency) } ?: StatsView.CATEGORY,
             content = c,
             sheet = open,
             earliest = earliest,

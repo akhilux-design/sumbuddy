@@ -1,6 +1,7 @@
 package com.expenses.app.ui.screens.stats
 
 import androidx.activity.compose.BackHandler
+import androidx.annotation.StringRes
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -36,9 +37,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -53,6 +54,8 @@ import com.expenses.app.ui.components.ExpenseRowKind
 import com.expenses.app.ui.components.LocalSelfPhoto
 import com.expenses.app.ui.components.ScopePickerButton
 import com.expenses.app.ui.components.SectionLabel
+import com.expenses.app.ui.components.SegmentedToggle
+import com.expenses.app.ui.components.SegmentedToggleSide
 import com.expenses.app.ui.components.SegmentedToggleThree
 import com.expenses.app.ui.components.ShareRow
 import com.expenses.app.ui.components.ShareRowLeading
@@ -111,7 +114,8 @@ fun StatsScreen(
         Column(modifier = Modifier.fillMaxSize().safeDrawingPadding()) {
             TopBar(
                 title = stringResource(R.string.stats_title),
-                currencyTag = currencyTag(state.currency),
+                // 1.0.0 part G5 (questions.md CL-8): the figures' currency.
+                currencyTag = currencyTag(state.tagCurrency),
                 onBack = { onEvent(StatsEvent.Back) },
                 trailing = if (state.showsPicker) {
                     {
@@ -273,19 +277,37 @@ private val StatsPreset.label: Int
         StatsPreset.CUSTOM -> R.string.stats_preset_custom
     }
 
+/** The name of a view on the toggle. */
+private val StatsView.label: Int
+    @StringRes get() = when (this) {
+        StatsView.CATEGORY -> R.string.stats_view_category
+        StatsView.PEOPLE -> R.string.stats_view_people
+        StatsView.TIME -> R.string.stats_view_time
+    }
+
 /** The toggle, the tiles and the chosen view: 12 between parts and 8 between the rows of one part. */
 private fun LazyListScope.statsItems(state: StatsUiState, content: StatsContent, onEvent: (StatsEvent) -> Unit) {
     item(key = "view") {
-        SegmentedToggleThree(
-            labels = listOf(
-                stringResource(R.string.stats_view_category),
-                stringResource(R.string.stats_view_people),
-                stringResource(R.string.stats_view_time),
-            ),
-            selected = state.view.ordinal,
-            onSelect = { onEvent(StatsEvent.ViewChosen(StatsView.entries[it])) },
-            modifier = Modifier.padding(horizontal = Space.s16).padding(top = SectionExtraGap),
-        )
+        val views = state.views
+        val toggleModifier = Modifier.padding(horizontal = Space.s16).padding(top = SectionExtraGap)
+        if (views.size == 2) {
+            // 1.0.0 part G5 (G 211): Category and Time, the two-option Segmented Toggle: its track across the width, the
+            // options as wide as their labels from its start.
+            SegmentedToggle(
+                left = stringResource(views[0].label),
+                right = stringResource(views[1].label),
+                selected = if (state.view == views[1]) SegmentedToggleSide.Right else SegmentedToggleSide.Left,
+                onSelectedChange = { side -> onEvent(StatsEvent.ViewChosen(if (side == SegmentedToggleSide.Right) views[1] else views[0])) },
+                modifier = toggleModifier.fillMaxWidth(),
+            )
+        } else {
+            SegmentedToggleThree(
+                labels = views.map { stringResource(it.label) },
+                selected = views.indexOf(state.view),
+                onSelect = { onEvent(StatsEvent.ViewChosen(views[it])) },
+                modifier = toggleModifier,
+            )
+        }
     }
     item(key = "totals") {
         val spent = stringResource(

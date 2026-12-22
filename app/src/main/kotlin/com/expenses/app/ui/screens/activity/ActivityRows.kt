@@ -12,25 +12,26 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import com.expenses.app.R
 import com.expenses.app.data.category.Category
-import com.expenses.app.data.repository.ExpenseRepository
-import com.expenses.app.notify.PaymentApps
-import com.expenses.app.ui.format.categoryIcon
-import com.expenses.app.ui.motion.AnimatedItem
 import com.expenses.app.data.model.AccountType
 import com.expenses.app.data.model.ExpenseScope
 import com.expenses.app.data.model.ExpenseStatus
 import com.expenses.app.data.model.ExpenseWithAccount
 import com.expenses.app.data.model.PaidWith
 import com.expenses.app.data.model.payee
+import com.expenses.app.data.repository.ExpenseRepository
 import com.expenses.app.groups.data.SplitLabel
 import com.expenses.app.lend.LendLabel
+import com.expenses.app.notify.PaymentApps
 import com.expenses.app.ui.components.ExpenseRow
 import com.expenses.app.ui.components.ExpenseRowKind
 import com.expenses.app.ui.components.SectionLabel
 import com.expenses.app.ui.format.CurrencyInfo
-import com.expenses.app.ui.format.formatMoney
 import com.expenses.app.ui.format.ReadAmountsIn
+import com.expenses.app.ui.format.categoryIcon
+import com.expenses.app.ui.format.formatMoney
 import com.expenses.app.ui.icons.AppIcon
+import com.expenses.app.ui.motion.AnimatedItem
+import com.expenses.app.ui.screens.currency.currencyWords
 import com.expenses.app.ui.theme.Space
 import com.expenses.parser.Direction
 import java.time.Instant
@@ -60,10 +61,15 @@ internal val SectionExtraGap = Space.s12 - Space.s8
  * marked as borrowed is [ActivityItemDetail.Borrowed] ("Borrowed from Sneha · UPI", the cash icon); 1.0.0 part E2, a
  * payment marked as paying back money borrowed ([ExpenseStatus.GAVE_BACK]) is [ActivityItemDetail.GaveBack] ("Paid Sneha
  * back · UPI", the cash icon, its whole amount; E 126).
+ * @param openCurrency 1.0.0 part G5: the currency of the list the row is in, or null when it does not matter. An added
+ * payment in another currency (one not added, listed under rupees: spec-G.md D2) is
+ * [ActivityItemDetail.InAnotherCurrency]: "Netflix" / "ICICI card ••4521" / "$15.49" / "Not counted"
+ * (design/spec/v1.0.0 G 222).
  */
 internal fun ExpenseWithAccount.toActivityItem(
     splitLabels: Map<String, SplitLabel> = emptyMap(),
     lendLabels: Map<Long, LendLabel> = emptyMap(),
+    openCurrency: String? = null,
 ): ActivityItem {
     val paidWith = paidWithLabel()
     val split = expense.groupExpenseId?.let(splitLabels::get)
@@ -92,6 +98,19 @@ internal fun ExpenseWithAccount.toActivityItem(
             currency = expense.currency,
         )
     }
+    val movedTo = expense.movedTo
+    if (expense.status == ExpenseStatus.MOVED && movedTo != null) {
+        // 1.0.0 part G5 (spec-G.md b9): moved to another currency, "Moved to US dollars" and "Not spending", its whole
+        // amount, never counted; the coins icon of G 224 to G 226.
+        return ActivityItem(
+            id = ActivityItemId.Expense(expense.id),
+            title = expense.payee,
+            icon = AppIcon.Coins,
+            amountPaise = expense.amountMinor,
+            detail = ActivityItemDetail.Moved(movedTo),
+            currency = expense.currency,
+        )
+    }
     val paidBack = (lendLabels[expense.id] as? LendLabel.PaidBack)?.takeIf { expense.direction == Direction.CREDIT }
     val borrowed = (lendLabels[expense.id] as? LendLabel.Borrowed)?.takeIf { expense.direction == Direction.CREDIT }
     val detail = when {
@@ -99,8 +118,10 @@ internal fun ExpenseWithAccount.toActivityItem(
         borrowed != null -> ActivityItemDetail.Borrowed(borrowed.shortName, paidWith)
         expense.direction == Direction.CREDIT -> ActivityItemDetail.MoneyIn(paidWith)
         expense.status == ExpenseStatus.IGNORED -> ActivityItemDetail.Ignored(expense.category, paidWith)
-        // 1.0.0 (plan-1.0.md 1.4): moved to another currency (and paying back money borrowed whose label is not read
-        // yet): listed, "Not counted", until part G gives the moved row its own words ("Moved to US dollars").
+        // 1.0.0 part G5 (G 222): listed under rupees in a currency not added, never counted.
+        openCurrency != null && expense.currency != openCurrency -> ActivityItemDetail.InAnotherCurrency(paidWith)
+        // 1.0.0 (plan-1.0.md 1.4): paying back money borrowed whose label is not read yet (and a moved row that names
+        // no currency): listed, "Not counted".
         !expense.category.countsAsSpending || expense.status in ExpenseRepository.SET_ASIDE ->
             ActivityItemDetail.CardBill(expense.category, paidWith)
         expense.scope == ExpenseScope.FAMILY -> ActivityItemDetail.Pooled(expense.category, paidWith, groupName = null)
@@ -256,6 +277,18 @@ private fun ActivityItemDetail.rowText(ownCategory: String?, currency: String): 
     is ActivityItemDetail.CardBill -> ActivityRowText(
         subtitle = stringResource(R.string.activity_row_paid_with, categoryText(category, ownCategory), paidWith.text()),
         meta = stringResource(R.string.activity_row_not_counted),
+        kind = ExpenseRowKind.Personal,
+    )
+
+    is ActivityItemDetail.InAnotherCurrency -> ActivityRowText(
+        subtitle = paidWith.text(),
+        meta = stringResource(R.string.activity_row_not_counted),
+        kind = ExpenseRowKind.Personal,
+    )
+
+    is ActivityItemDetail.Moved -> ActivityRowText(
+        subtitle = stringResource(R.string.currency_activity_moved_to, currencyWords(to)),
+        meta = stringResource(R.string.activity_row_not_spending),
         kind = ExpenseRowKind.Personal,
     )
 

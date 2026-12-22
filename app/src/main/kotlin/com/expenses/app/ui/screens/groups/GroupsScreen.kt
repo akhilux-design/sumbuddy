@@ -18,17 +18,23 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.expenses.app.R
-import com.expenses.app.ui.motion.AnimatedItem
+import com.expenses.app.data.model.Expense
 import com.expenses.app.ui.components.AppButton
 import com.expenses.app.ui.components.BalanceCard
 import com.expenses.app.ui.components.BalanceCardTone
 import com.expenses.app.ui.components.BalanceRow
 import com.expenses.app.ui.components.BalanceRowDirection
 import com.expenses.app.ui.components.ButtonSize
+import com.expenses.app.ui.components.ButtonStyle
 import com.expenses.app.ui.components.EmptyState
 import com.expenses.app.ui.components.InfoRow
 import com.expenses.app.ui.components.PlaceholderCard
@@ -37,8 +43,11 @@ import com.expenses.app.ui.components.PlaceholderRowCount
 import com.expenses.app.ui.components.SectionLabel
 import com.expenses.app.ui.components.TabHeader
 import com.expenses.app.ui.components.core.AppText
+import com.expenses.app.ui.format.CurrencyInfo
+import com.expenses.app.ui.format.currencyTag
 import com.expenses.app.ui.format.formatRupees
 import com.expenses.app.ui.icons.AppIcon
+import com.expenses.app.ui.motion.AnimatedItem
 import com.expenses.app.ui.screens.signin.GoogleButton
 import com.expenses.app.ui.theme.AppTheme
 import com.expenses.app.ui.theme.Space
@@ -67,6 +76,9 @@ private val HeaderHeight = 52.dp
  * @param contentPadding space to keep clear of the status bar (top) and the bottom navigation (bottom), as given
  * by the shell. The top is kept above the first element; the bottom is added after the last one.
  * @param onEvent called with what the person tapped; see [GroupsEvent].
+ * @param currency 1.0.0 part G5 (spec-G.md b5, b7; design/spec/v1.0.0 G 209): the open currency. In another than rupees
+ * the tab says that groups are in rupees, with "Switch to ₹" ([GroupsEvent.SwitchToRupees]), whatever [state] is: no
+ * New group, and the groups are kept for when rupees are open.
  */
 @Composable
 fun GroupsScreen(
@@ -74,8 +86,13 @@ fun GroupsScreen(
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(),
     onEvent: (GroupsEvent) -> Unit = {},
+    currency: String = Expense.INR,
 ) {
     GroupsBody(contentPadding, modifier) {
+        if (currency != Expense.INR) {
+            otherCurrencyContent(currency, onEvent)
+            return@GroupsBody
+        }
         when (state) {
             is GroupsUiState.Loaded -> {
                 header(onEvent)
@@ -133,6 +150,53 @@ private fun LazyListScope.header(onEvent: (GroupsEvent) -> Unit) {
                 title = stringResource(R.string.groups_title),
                 actionLabel = stringResource(R.string.groups_new),
                 onAction = { onEvent(GroupsEvent.NewGroupClicked) },
+            )
+        }
+    }
+}
+
+/**
+ * The Groups tab in another currency than rupees (1.0.0 part G5, spec-G.md b5, b7; design/spec/v1.0.0 G 209): the title
+ * with the currency's Tag 8 after it ("Groups, US dollars" to a screen reader) and no New group, then the card in an
+ * empty state's look: the 3D users, "Groups are in rupees for now" / "Splitting, settling up and the friends' link work
+ * in rupees. Your groups are all there." and a Secondary Medium "Switch to ₹", read "Switch to rupees", which opens
+ * rupees (the groups then show).
+ */
+private fun LazyListScope.otherCurrencyContent(currency: String, onEvent: (GroupsEvent) -> Unit) {
+    item(key = "header-$currency") {
+        AnimatedItem {
+            TabHeader(
+                title = stringResource(R.string.groups_title),
+                actionLabel = null,
+                onAction = {},
+                currencyTag = currencyTag(currency),
+            )
+        }
+    }
+    item(key = "in-rupees") {
+        AnimatedItem {
+            val spoken = stringResource(R.string.currency_groups_switch_spoken)
+            EmptyState(
+                icon = AppIcon.Users,
+                title = stringResource(R.string.currency_groups_title),
+                body = stringResource(R.string.currency_groups_body),
+                action = {
+                    AppButton(
+                        label = stringResource(R.string.currency_groups_switch, CurrencyInfo.of(Expense.INR).mark.trim()),
+                        onClick = { onEvent(GroupsEvent.SwitchToRupees) },
+                        // Read "Switch to rupees, button", not the mark (spec-G.md "Accessibility names").
+                        modifier = Modifier.clearAndSetSemantics {
+                            contentDescription = spoken
+                            role = Role.Button
+                            onClick {
+                                onEvent(GroupsEvent.SwitchToRupees)
+                                true
+                            }
+                        },
+                        style = ButtonStyle.Secondary,
+                        size = ButtonSize.Medium,
+                    )
+                },
             )
         }
     }

@@ -126,6 +126,17 @@ enum class StatsView {
 
     /** Spent each day, week or month, and the biggest expenses. */
     TIME,
+    ;
+
+    /** The views and the rule. */
+    companion object {
+        /**
+         * The views offered while [currency] is open (1.0.0 part G5, spec-G.md b7, G 211): People is about splits and
+         * Family, which are rupees only, so another currency has Category and Time.
+         */
+        fun shownIn(currency: String): List<StatsView> =
+            if (currency == Expense.INR) entries else listOf(CATEGORY, TIME)
+    }
 }
 
 /**
@@ -175,8 +186,10 @@ sealed interface StatsSheet {
  * @param earliest the first day Choose dates offers (the first expense of the scope, or the tracking start), or null
  * for no limit.
  * @param exportMessage the bar above "Export as CSV" after Share or Save to Downloads (v0.3.3 89, 90), or null.
- * @param currency 1.0.0: the open currency (an ISO 4217 code); another than rupees shows its Tag under the title
- * (build/keep/v1.0.0/plan-1.0.md 2.7). The figures are in [StatsContent.currency].
+ * @param currency 1.0.0: the open currency (an ISO 4217 code). The figures are in [StatsContent.currency], and the Tag
+ * under the title says theirs ([tagCurrency]; plan-1.0.md 2.7). 1.0.0 part G5 (spec-G.md b7; design/spec/v1.0.0 G 211):
+ * in another currency than rupees Statistics is for Me only (no picker: Family and groups are rupees) and has the views
+ * Category and Time ([views]; People is about splits, in rupees).
  */
 @Immutable
 data class StatsUiState(
@@ -197,6 +210,15 @@ data class StatsUiState(
 
     /** The last day counted: [StatsRange.to], or today for a range that goes on after it. */
     val countedTo: LocalDate get() = minOf(range.to, today)
+
+    /** 1.0.0 part G5: the views the toggle offers, in order: all three in rupees, Category and Time in another (G 211). */
+    val views: List<StatsView> get() = StatsView.shownIn(currency)
+
+    /**
+     * 1.0.0 part G5 (questions.md CL-8): the currency the Tag under the title names: the figures' own (Family and groups
+     * are rupees whatever is open), the open one until they are read.
+     */
+    val tagCurrency: String get() = content?.currency ?: currency
 }
 
 /**

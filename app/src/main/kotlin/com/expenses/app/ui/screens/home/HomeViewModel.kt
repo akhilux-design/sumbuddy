@@ -30,6 +30,8 @@ import com.expenses.app.quickadd.TileAnswer
 import com.expenses.app.ui.components.SelfAvatarColor
 import com.expenses.app.ui.format.payeeWording
 import com.expenses.app.ui.screens.activity.toActivityItem
+import com.expenses.app.ui.screens.currency.SwitchedBar
+import com.expenses.app.ui.screens.currency.SwitchedByLink
 import com.expenses.app.ui.screens.stats.StatsBuilder
 import com.expenses.app.ui.screens.you.turnSmsTrackingOn
 import com.expenses.app.ui.time.UNDO_BAR_MILLIS
@@ -108,6 +110,16 @@ import kotlinx.coroutines.sync.withLock
  * the payment card's friend button reads "Lent or paid back" for a payment that can be paying back, with the hint
  * line when one lender is suggested (build/keep/v1.0.0/spec-E.md b6, b7, E 112). Nothing is ever marked by itself
  * (questions.md BW3-6).
+ * @param switchedByLink 1.0.0 part G5 (spec-G.md b5; G 199): the switched bar the links set (`AppContainer.switchedByLink`).
+ * Home shows it in its top slot while its currency is the one shown; it goes when Home is left after showing it.
+ *
+ * **In another currency than rupees** (1.0.0 part G5; build/keep/v1.0.0/spec-G.md b7, b11, part G2; design/spec/v1.0.0
+ * G 194 to G 203; owner G1, option C): Home is the Me side (Family is rupees only, R5) with no toggle; the spent card
+ * says "your spending in US dollars" ("added by hand in …" in manual mode, "nothing yet in …" with nothing listed and
+ * no payment card, which then shows "Spending in US dollars" in Fresh start's place, G 194); GROUPS and its tiles, CARD
+ * BILLS, the bill-paid bars, the note and the tip are left out; the payment card has no Split. In any currency a line
+ * under the spent card says how many payments wait in other currencies and where to switch (G 197, G 198), words only;
+ * in manual mode only while payment notifications are on, as the payment card.
  *
  * Ignore on the payment card puts "Payment ignored" / "₹450 at Swiggy" with Undo in the card's place (v0.3.3 70; flow
  * lane 10). With more payments waiting the next one takes the card's place under the bar (71). The bar goes when its
@@ -152,6 +164,7 @@ class HomeViewModel(
     lendSummary: Flow<LendSummary> = flowOf(LendSummary.Empty),
     paymentNotifications: (checks: Flow<Unit>) -> Flow<PaymentNotificationsNote> = { flowOf(PaymentNotificationsNote.Off) },
     borrowedOpen: (currency: String) -> Flow<BorrowedOpen> = { flowOf(BorrowedOpen()) },
+    private val switchedByLink: SwitchedByLink = SwitchedByLink(),
 ) : ViewModel() {
     private val local = MutableStateFlow(LocalState())
 
@@ -163,6 +176,12 @@ class HomeViewModel(
 
     /** Ends "Payment ignored" when its time is up; null while no bar is timed. */
     private var undoTimer: Job? = null
+
+    /** Counts the moment Home stays in front before its switched bar is seen ([onResumed]); null while none runs. */
+    private var switchedTimer: Job? = null
+
+    /** True once Home stayed in front [SWITCHED_BAR_SEEN_MILLIS]: leaving it then ends the switched bar ([onHomeLeft]). */
+    @Volatile private var switchedSeen: Boolean = false
 
     /** "Now", every minute, so the month, today's date and "5 min ago" stay right while Home stays open. */
     private val now = minuteTicks(clock).shareIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), 1)
@@ -183,7 +202,7 @@ class HomeViewModel(
         .distinctUntilChanged()
         .flatMapLatest { (month, currency) ->
             combine(expenses.observeMonthTotal(month, currency), expenses.observeMonth(month, currency)) { spent, added ->
-                MonthData(month, spent, added, currency.code)
+                MonthData(month, spent, added, currency.code, currency.added)
             }
         }
 
@@ -223,9 +242,23 @@ class HomeViewModel(
      */
     private val waitingWithBorrowed = combine(waiting, open.flatMapLatest { borrowedOpen(it.code) }, ::Pair)
 
-    private val lists = combine(waitingWithBorrowed, latest, splitLabels, bills, notices) {
-            (detected, borrowed), (latest, lend), labels, cards, paid ->
-        Lists(detected, latest, labels, cards, paid, lend, borrowed)
+    /**
+     * 1.0.0 part G5 (spec-G.md b11): the payments that wait in other currencies than the open one, for the line under the
+     * spent card. Read in every currency (as the "Payment detected" notifications read them) and counted by home currency.
+     */
+    private val waitingElsewhere: Flow<WaitingElsewhere?> = combine(open, expenses.observeWaiting(null)) { currency, all ->
+        WaitingElsewhere.of(currency, all.map { it.expense.currency })
+    }.distinctUntilChanged()
+
+    /** The card bills and the bills just marked as paid, together. */
+    private val cardsAndNotices = combine(bills, notices, ::Pair)
+
+    /** 1.0.0 part G5: what Home says about other currencies: the waiting line and the switched bar. */
+    private val currencyLines = combine(waitingElsewhere, switchedByLink.current, ::Pair)
+
+    private val lists = combine(waitingWithBorrowed, latest, splitLabels, cardsAndNotices, currencyLines) {
+            (detected, borrowed), (latest, lend), labels, (cards, paid), (elsewhere, switched) ->
+        Lists(detected, latest, labels, cards, paid, lend, borrowed, elsewhere, switched)
     }
 
     /**
@@ -358,6 +391,11 @@ class HomeViewModel(
     fun onHomeLeft() {
         undoTimer?.cancel()
         local.update { it.copy(ignored = null, whatsNew = it.whatsNew?.takeIf { bar -> bar.sheetOpen }) }
+        // 1.0.0 part G5 (spec-G.md b5, G 199): the switched bar goes once Home was left after showing it. Not when Home
+        // was in front only for the moment a link took to open its screen over it: the person comes back to it.
+        switchedTimer?.cancel()
+        if (switchedSeen) state.value?.switched?.let(switchedByLink::end)
+        switchedSeen = false
     }
 
     /**
@@ -424,10 +462,17 @@ class HomeViewModel(
 
     /**
      * Home is in front again (1.0.0 part A, S8): payment notifications' state is read again, as Android's access or the
-     * apps on this phone may have changed while the person was away.
+     * apps on this phone may have changed while the person was away. 1.0.0 part G5: after [SWITCHED_BAR_SEEN_MILLIS] in
+     * front, the switched bar Home shows counts as seen, and goes when Home is left ([onHomeLeft]).
      */
     fun onResumed() {
         shownAgain.update { it + 1 }
+        switchedTimer?.cancel()
+        switchedSeen = false
+        switchedTimer = viewModelScope.launch {
+            sleep(SWITCHED_BAR_SEEN_MILLIS)
+            switchedSeen = true
+        }
     }
 
     /** Turns automatic tracking on from the tip when SMS access is already allowed. */
@@ -450,9 +495,13 @@ class HomeViewModel(
         val today = now.atZone(clock.zone).toLocalDate()
         val info = side.family.info
         val note = noteOf(appSettings, now, side, thisMonth.currency)
-        if (side.view == HomeView.Family && info != null) {
+        // 1.0.0 part G5: in another currency Home is the Me side (Family is rupees only, R5) and leaves out what is
+        // rupees only (spec-G.md b7).
+        val rupees = thisMonth.currency == Expense.INR
+        val view = if (rupees) side.view else HomeView.Me
+        if (view == HomeView.Family && info != null) {
             return familyMonthState(user, today, thisMonth.month, info, side.family.month, split.offline)
-                .copy(whatsNew = side.local.whatsNew, note = note)
+                .copy(whatsNew = side.local.whatsNew, note = note, switched = lists.switched?.takeIf { it.shown == Expense.INR })
         }
         val local = side.local
         // The payment just ignored is off the card from the tap, before the database says so, and stays off until
@@ -461,34 +510,39 @@ class HomeViewModel(
         val hidden = if (bar != null && !bar.undoWritten) local.ignoring + bar.payment.paymentId else local.ignoring
         val detected = lists.detected.filterNot { it.expense.id in hidden }
         val latest = lists.latest
-        val family = side.view == HomeView.Family
+        val family = view == HomeView.Family
         val familyMonth = thisMonth.added.filter { it.expense.scope == ExpenseScope.FAMILY }
         val shownLatest = if (family) familyMonth.take(LATEST_LIMIT) else latest
-        val latestItems = shownLatest.map { it.toActivityItem(lists.splitLabels, lists.lendLabels) }
+        val latestItems = shownLatest.map { it.toActivityItem(lists.splitLabels, lists.lendLabels, openCurrency = thisMonth.currency) }
+        val manual = appSettings.trackingMode == TrackingMode.MANUAL
+        // 1.0.0 part A (A 17): in manual mode payments read from notifications wait here too while that feature is on.
+        val cardShown = !manual || appSettings.paymentNotificationsOn
+        // The waiting list is oldest first, as on Review payments; the oldest waits longest, so it is shown.
+        val card = detected.firstOrNull()?.takeIf { cardShown }
+            ?.toDetectedPayment(now, detected.size - 1, split.lastSplitWith, lists.borrowed, thisMonth.addedCurrencies)
         val content = when {
+            // 1.0.0 part G5 (G 194): another currency with nothing listed and no payment card, in either mode.
+            !rupees && card == null && latest.isEmpty() -> HomeContent.StartFresh
             // 02 draws no split tiles, also for someone who splits (its Latest has a Flat 302 share).
-            appSettings.trackingMode == TrackingMode.MANUAL -> HomeContent.Manual(
-                // Two yellow cards never show together: the tip waits until the note's "Got it" (spec b9, D 74).
-                showTrackingTip = !local.tipDismissed && note == null,
+            manual -> HomeContent.Manual(
+                // Two yellow cards never show together: the tip waits until the note's "Got it" (spec b9, D 74). It is
+                // about bank SMS in rupees: none in another currency (spec-G.md b7, G 201).
+                showTrackingTip = rupees && !local.tipDismissed && note == null,
                 latest = latestItems,
-                // 1.0.0 part A (A 17): payments read from notifications wait here too while that feature is on; the
-                // oldest, as in the tracking body.
-                detected = detected.firstOrNull()
-                    ?.takeIf { appSettings.paymentNotificationsOn }
-                    ?.toDetectedPayment(now, detected.size - 1, split.lastSplitWith, lists.borrowed),
+                detected = card,
             )
             !family && detected.isEmpty() && latest.isEmpty() && lists.cardBills.isEmpty() -> HomeContent.StartFresh
             else -> HomeContent.Tracking(
-                // The waiting list is oldest first, as on Review payments; the oldest waits longest, so it is shown.
-                detected = detected.firstOrNull()?.toDetectedPayment(now, detected.size - 1, split.lastSplitWith, lists.borrowed),
-                splitTotals = split.totals,
+                detected = card,
+                // Groups are in rupees (spec-G.md decision 7): no GROUPS and no tiles in another currency (G 196, G 200).
+                splitTotals = split.totals.takeIf { rupees },
                 latest = latestItems,
             )
         }
         return HomeUiState(
             user = user,
             today = today,
-            view = side.view,
+            view = view,
             month = thisMonth.month,
             spentMinor = if (family) familyMonth.sumOf { it.expense.familySpend() } else thisMonth.spentMinor,
             offline = split.offline,
@@ -496,9 +550,10 @@ class HomeViewModel(
             // No family on this phone: the person's own Family expenses, and the card that sets one up (51).
             familyCard = if (family) FamilyCard.SetUp else null,
             familyCaption = if (family) FamilyCaption.Local else null,
-            // Card bills are the person's own, on the Me side only (D16 hides them in manual mode, in the reader).
-            cardBills = if (family) emptyList() else lists.cardBills,
-            billPaidNotices = if (family) emptyList() else lists.paidNotices,
+            // Card bills are the person's own, on the Me side only (D16 hides them in manual mode, in the reader), and in
+            // rupees only (spec-G.md decision 7).
+            cardBills = if (family || !rupees) emptyList() else lists.cardBills,
+            billPaidNotices = if (family || !rupees) emptyList() else lists.paidNotices,
             // Manual mode has a payment card only while payment notifications are on (A 17); else nothing to ignore.
             ignored = bar?.payment?.takeUnless { content is HomeContent.Manual && !appSettings.paymentNotificationsOn },
             whatsNew = local.whatsNew,
@@ -510,6 +565,9 @@ class HomeViewModel(
             note = note,
             // Family is rupees only (spec-G.md decision 7).
             currency = if (family) Expense.INR else thisMonth.currency,
+            // 1.0.0 part G5 (b11): with the payment card's gate in manual mode.
+            waitingElsewhere = lists.waitingElsewhere?.takeIf { cardShown },
+            switched = lists.switched?.takeIf { it.shown == (if (family) Expense.INR else thisMonth.currency) },
         )
     }
 
@@ -602,9 +660,11 @@ class HomeViewModel(
         othersWaiting: Int,
         lastSplitWith: String?,
         borrowed: BorrowedOpen,
+        added: Set<String>,
     ): DetectedPayment {
-        // A card bill payment is never split: no Split button, and no "split with … last time" line either.
-        val splittable = expense.category.countsAsSpending
+        // A card bill payment is never split: no Split button, and no "split with … last time" line either. 1.0.0 part
+        // G5: nor one in another currency than rupees (splits are in rupees, spec-G.md b7, G 195).
+        val splittable = expense.category.countsAsSpending && expense.currency == Expense.INR
         // 1.0.0 part E2 (spec-E.md b6, b7, E 112): a payment that can be paying back money borrowed; its hint takes the
         // place of "Last time you split …" when both apply.
         val payBack = PayBackFaces.of(expense, borrowed, now.atZone(clock.zone).toLocalDate())
@@ -618,7 +678,8 @@ class HomeViewModel(
             lastSplitWith = lastSplitWith.takeIf { splittable && payBack?.hint == null },
             othersWaiting = othersWaiting,
             splittable = splittable,
-            lendable = LendMath.canLend(expense),
+            // 1.0.0 part G5 (questions.md CL-2, CL-7): with the added currencies, as PayBackFaces reads them.
+            lendable = LendMath.canLend(expense, added),
             currency = expense.currency,
             app = PaymentApps.of(expense.notificationApp),
             payBack = payBack,
@@ -643,6 +704,7 @@ class HomeViewModel(
         val spentMinor: Long,
         val added: List<ExpenseWithAccount>,
         val currency: String = Expense.INR,
+        val addedCurrencies: Set<String> = setOf(Expense.INR),
     )
 
     /**
@@ -657,6 +719,8 @@ class HomeViewModel(
         val paidNotices: List<BillPaidNotice> = emptyList(),
         val lendLabels: Map<Long, LendLabel> = emptyMap(),
         val borrowed: BorrowedOpen = BorrowedOpen(),
+        val waitingElsewhere: WaitingElsewhere? = null,
+        val switched: SwitchedBar? = null,
     )
 
     /**
@@ -725,5 +789,11 @@ class HomeViewModel(
 
         /** How long the reads stay active after the screen stops watching, so a rotation does not restart them. */
         const val STOP_TIMEOUT_MILLIS = 5_000L
+
+        /**
+         * How long Home stays in front before its switched bar counts as seen: a link opens its screen over Home within
+         * a moment, so Home left then does not end the bar the person has not seen yet.
+         */
+        const val SWITCHED_BAR_SEEN_MILLIS = 1_500L
     }
 }

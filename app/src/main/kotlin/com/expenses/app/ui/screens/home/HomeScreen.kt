@@ -87,6 +87,9 @@ import com.expenses.app.ui.motion.AnimatedOverlay
 import com.expenses.app.ui.screens.activity.ActivityItem
 import com.expenses.app.ui.screens.activity.ActivityItemRow
 import com.expenses.app.ui.screens.cardbill.dayMonth
+import com.expenses.app.ui.screens.currency.SwitchedBar
+import com.expenses.app.ui.screens.currency.SwitchedBy
+import com.expenses.app.ui.screens.currency.currencyWords
 import com.expenses.app.ui.screens.lend.payBackHintText
 import com.expenses.app.ui.screens.you.QuickAddPage
 import com.expenses.app.ui.screens.you.QuickAddSheet
@@ -127,6 +130,13 @@ private enum class HomeSlot { FloatingAdd, List }
  * about the banks' SMS for small payments is a banner in the same place, under "Updated to 1.0.0" (design/spec/v1.0.0
  * D 70, D 71); it opens the note as a sheet over the whole scaffold (D 78), and Back closes that sheet.
  *
+ * **Currencies** (1.0.0 part G5; build/keep/v1.0.0/spec-G.md b5, b7, b11, part G2; design/spec/v1.0.0 G 194 to G 203):
+ * in another currency than rupees nothing is beside the greeting (owner G1, option C), the spent card's caption names
+ * the currency, and with nothing listed the card "Spending in US dollars" (3D coins) takes Fresh start's place (G 194).
+ * In any currency, the line under the spent card says how many payments wait in other currencies and where to switch
+ * (G 197, G 198; on the Family side after the Family card), and after a link opened this currency the switched bar
+ * says so in the top slot, under the offline and bill-paid bars (G 199). Both are words only, read as text.
+ *
  * **The floating "+ Add expense"** (1.0.0, build/keep/v1.0.0/spec-F.md b1; design/spec/v1.0.0 F 150 to F 157) is on
  * every Home, Me and Family, whatever follows the spent card: a Primary Large button 16 from the right edge and 12
  * above the bottom navigation's dock, over the list. It never hides or moves while the list scrolls; it moves with the
@@ -158,8 +168,12 @@ fun HomeScreen(
 ) {
     val layoutDirection = LocalLayoutDirection.current
     // The design gives the body 8 top padding on the tracking and family month screens and 12 on start fresh and
-    // manual mode.
-    val bodyTop = if (state.content is HomeContent.Tracking || state.content is HomeContent.FamilyMonth) Space.s8 else Space.s12
+    // manual mode in rupees; in another currency 8 on all (G 194, G 201).
+    val bodyTop = if (state.content is HomeContent.Tracking || state.content is HomeContent.FamilyMonth || state.currency != Expense.INR) {
+        Space.s8
+    } else {
+        Space.s12
+    }
     val start = contentPadding.calculateStartPadding(layoutDirection) + Space.s16
     val end = contentPadding.calculateEndPadding(layoutDirection) + Space.s16
     // The floating Add's bottom edge: 12 above the dock, which starts BottomNavDockTop below the navigation's top.
@@ -235,6 +249,7 @@ private fun LazyListScope.homeItems(state: HomeUiState, onEvent: (HomeEvent) -> 
                 user = state.user,
                 today = state.today,
                 view = state.view,
+                showsToggle = state.showsSideToggle,
                 onViewChange = { onEvent(HomeEvent.ViewChanged(it)) },
             )
         }
@@ -246,6 +261,10 @@ private fun LazyListScope.homeItems(state: HomeUiState, onEvent: (HomeEvent) -> 
         item(key = "bill-paid-${notice.billId}") {
             AnimatedItem { BillPaidBanner(notice, onUndo = { onEvent(HomeEvent.UndoBillPaid(notice.paymentIds)) }) }
         }
+    }
+    state.switched?.let { bar ->
+        // 1.0.0 part G5 (G 199): under the offline and bill-paid bars, above "Updated to 1.0.0" (spec-G.md part G2).
+        item(key = "switched-${bar.shown}") { AnimatedItem { SwitchedBanner(bar) } }
     }
     state.whatsNew?.let { bar ->
         // Right above the spent card (v0.3.3 81).
@@ -273,7 +292,7 @@ private fun LazyListScope.homeItems(state: HomeUiState, onEvent: (HomeEvent) -> 
                 BalanceCard(
                     label = if (caption != null) familySpentLabel(caption, month) else stringResource(R.string.home_spent_label, month),
                     amount = formatMoney(state.spentMinor, state.currency),
-                    caption = if (caption != null) familyCaptionText(caption) else stringResource(state.content.spentCaption),
+                    caption = if (caption != null) familyCaptionText(caption) else spentCaption(state),
                     onClick = { onEvent(HomeEvent.SpentClicked) },
                     fadeKey = state.view,
                     ring = state.ringAmounts.takeIf { it.isNotEmpty() }?.let { MonthRingData(it, ringDescription) },
@@ -284,6 +303,10 @@ private fun LazyListScope.homeItems(state: HomeUiState, onEvent: (HomeEvent) -> 
     }
     state.familyCard?.let { card ->
         item(key = "family-card") { AnimatedItem { FamilyCardView(card = card, onEvent = onEvent) } }
+    }
+    state.waitingElsewhere?.let { waiting ->
+        // 1.0.0 part G5 (G 197, G 198): under the spent card (the Family card on the Family side), above the payment card.
+        item(key = "waiting-elsewhere") { AnimatedItem { WaitingElsewhereLine(waiting) } }
     }
     state.ignored?.let { ignored ->
         // In the payment card's place, above the next payment when more wait (v0.3.3 70, 71). Keyed by the payment,
@@ -297,13 +320,33 @@ private fun LazyListScope.homeItems(state: HomeUiState, onEvent: (HomeEvent) -> 
         is HomeContent.Tracking -> trackingItems(content, state.cardBills, state.lent, onEvent)
         HomeContent.StartFresh -> {
             lentItems(state.lent, onEvent)
-            item(key = "start-fresh") {
+            item(key = "start-fresh-${state.currency}") {
                 AnimatedItem {
-                    StartFreshState(onAdd = { onEvent(HomeEvent.AddExpense) })
+                    if (state.currency == Expense.INR) {
+                        StartFreshState(onAdd = { onEvent(HomeEvent.AddExpense) })
+                    } else {
+                        NewCurrencyState(currency = state.currency, onAdd = { onEvent(HomeEvent.AddExpense) })
+                    }
                 }
             }
         }
         is HomeContent.Manual -> manualItems(content, state.lent, onEvent)
+    }
+}
+
+/**
+ * The caption under the month's amount on the Me side: by the kind of content, and in another currency than rupees
+ * with its name (1.0.0 part G5, spec-G.md b7): "your spending in US dollars" (G 196), "added by hand in US dollars"
+ * (G 201), "nothing yet in US dollars" (G 194).
+ */
+@Composable
+private fun spentCaption(state: HomeUiState): String {
+    if (state.currency == Expense.INR) return stringResource(state.content.spentCaption)
+    val words = currencyWords(state.currency)
+    return when (state.content) {
+        HomeContent.StartFresh -> stringResource(R.string.home_spent_caption_other_empty, words)
+        is HomeContent.Manual -> stringResource(R.string.home_spent_caption_other_manual, words)
+        else -> stringResource(R.string.home_spent_caption_other, words)
     }
 }
 
@@ -470,10 +513,12 @@ private fun SeenAt.label(): String = when (this) {
  * @param user who the greeting is for.
  * @param today today's date.
  * @param view the chosen side of the toggle.
+ * @param showsToggle 1.0.0 part G5: false in another currency than rupees, where nothing is beside the greeting (owner
+ * G1, option C; G 194 to G 203), so the name and the date have the whole row.
  * @param onViewChange called with the side the person switched to.
  */
 @Composable
-private fun Greeting(user: HomeUser, today: LocalDate, view: HomeView, onViewChange: (HomeView) -> Unit) {
+private fun Greeting(user: HomeUser, today: LocalDate, view: HomeView, showsToggle: Boolean, onViewChange: (HomeView) -> Unit) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(Space.s12),
@@ -496,14 +541,61 @@ private fun Greeting(user: HomeUser, today: LocalDate, view: HomeView, onViewCha
             )
             AppText(text = todayLabel(today), style = AppTheme.type.caption, color = AppTheme.colors.textSecondary)
         }
-        SegmentedToggle(
-            left = stringResource(R.string.home_view_me),
-            right = stringResource(R.string.home_view_family),
-            selected = if (view == HomeView.Me) SegmentedToggleSide.Left else SegmentedToggleSide.Right,
-            onSelectedChange = { side ->
-                onViewChange(if (side == SegmentedToggleSide.Left) HomeView.Me else HomeView.Family)
-            },
-        )
+        if (showsToggle) {
+            SegmentedToggle(
+                left = stringResource(R.string.home_view_me),
+                right = stringResource(R.string.home_view_family),
+                selected = if (view == HomeView.Me) SegmentedToggleSide.Left else SegmentedToggleSide.Right,
+                onSelectedChange = { side ->
+                    onViewChange(if (side == SegmentedToggleSide.Left) HomeView.Me else HomeView.Family)
+                },
+            )
+        }
+    }
+}
+
+/**
+ * The switched bar (1.0.0 part G5, spec-G.md b5; design/spec/v1.0.0 G 199): a link opened [SwitchedBar.shown] while
+ * another currency was open. The look of the offline bar (`color/accent/yellow-soft`, the 3D coins): "Showing rupees" /
+ * "You opened a payment in rupees. For US dollars, go to You and switch back." No button (owner G1, 21 Dec); read as
+ * text when it appears.
+ */
+@Composable
+private fun SwitchedBanner(bar: SwitchedBar) {
+    val opened = when (bar.by) {
+        SwitchedBy.Payment -> stringResource(R.string.currency_switched_payment, currencyWords(bar.shown))
+        SwitchedBy.Groups -> stringResource(R.string.currency_switched_groups)
+        SwitchedBy.CardBills -> stringResource(R.string.currency_switched_card_bills)
+        SwitchedBy.Family -> stringResource(R.string.currency_switched_family)
+    }
+    Banner(
+        title = stringResource(R.string.currency_switched_title, currencyWords(bar.shown)),
+        subtitle = stringResource(R.string.currency_switched_body, opened, currencyWords(bar.previous)),
+        icon = AppIcon.Coins,
+    )
+}
+
+/**
+ * The line about payments that wait in other currencies (1.0.0 part G5, spec-G.md b11; design/spec/v1.0.0 G 197, G 198):
+ * a list card with the 3D clock, "2 payments in rupees are waiting" / "To add or ignore them, go to You and switch to
+ * rupees.", or with more than one other currency "3 payments in other currencies are waiting" / "Choose a currency in
+ * You to see them.". Words only: no chevron and no tap (owner G1, 21 Dec); a screen reader reads it as text.
+ */
+@Composable
+private fun WaitingElsewhereLine(waiting: WaitingElsewhere) {
+    val currency = waiting.currency
+    val title = if (currency != null) {
+        pluralStringResource(R.plurals.currency_waiting_title, waiting.count, waiting.count, currencyWords(currency))
+    } else {
+        pluralStringResource(R.plurals.currency_waiting_others_title, waiting.count, waiting.count)
+    }
+    val body = if (currency != null) {
+        pluralStringResource(R.plurals.currency_waiting_body, waiting.count, currencyWords(currency))
+    } else {
+        stringResource(R.string.currency_waiting_others_body)
+    }
+    SurfaceCard {
+        InfoRow(title = title, subtitle = body, icon = AppIcon.Clock, modifier = Modifier.semantics(mergeDescendants = true) {})
     }
 }
 
@@ -918,6 +1010,32 @@ private fun StartFreshState(onAdd: () -> Unit) {
         action = {
             AppButton(
                 label = stringResource(R.string.home_start_fresh_action),
+                onClick = onAdd,
+                style = ButtonStyle.Secondary,
+                size = ButtonSize.Medium,
+            )
+        },
+    )
+}
+
+/**
+ * Home in a currency with nothing in it yet (1.0.0 part G5; design/spec/v1.0.0 G 194), in Fresh start's place and with
+ * its look: the 3D coins, "Spending in US dollars" / "Add what you pay in US dollars. It stays apart from your rupees."
+ * and "Add one by hand", which opens Add expense in this currency.
+ *
+ * @param currency the open currency.
+ * @param onAdd called by "Add one by hand".
+ */
+@Composable
+private fun NewCurrencyState(currency: String, onAdd: () -> Unit) {
+    val words = currencyWords(currency)
+    EmptyState(
+        icon = AppIcon.Coins,
+        title = stringResource(R.string.currency_home_empty_title, words),
+        body = stringResource(R.string.currency_home_empty_body, words),
+        action = {
+            AppButton(
+                label = stringResource(R.string.currency_home_empty_action),
                 onClick = onAdd,
                 style = ButtonStyle.Secondary,
                 size = ButtonSize.Medium,

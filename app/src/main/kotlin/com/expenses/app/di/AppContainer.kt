@@ -72,6 +72,7 @@ import com.expenses.app.sms.PagedSmsInbox
 import com.expenses.app.sms.ParserRulesCleanup
 import com.expenses.app.sms.PaymentNotifications
 import com.expenses.app.sms.SmsIngestPipeline
+import com.expenses.app.ui.screens.currency.SwitchedByLink
 import com.expenses.app.ui.screens.home.HomeView
 import com.expenses.app.update.AppUpdates
 import com.expenses.app.update.HttpUpdateSource
@@ -585,6 +586,14 @@ class AppContainer(context: Context) {
             clock = clock,
         )
     }
+
+    // ---- 1.0.0 part G5 (S17, W9 lane 1, Home and tabs per currency, build/keep/v1.0.0/spec-G.md b5) ----
+
+    /**
+     * The switched bar Home shows after a link opened another currency (G 199), in memory only. The links set it when they
+     * change the open currency (`SwitchedByLink.switched`); the switch on any other currency and Home end it.
+     */
+    val switchedByLink: SwitchedByLink = SwitchedByLink()
 
     /** Constants of the container. */
     companion object {

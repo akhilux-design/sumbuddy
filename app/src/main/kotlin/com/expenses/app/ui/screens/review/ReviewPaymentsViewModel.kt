@@ -163,11 +163,13 @@ class ReviewPaymentsViewModel(
     /** The screen's state. */
     val state: StateFlow<ReviewPaymentsUiState> = combine(
         waiting,
-        open.flatMapLatest { currency -> expenses.observeMonthTotal(month, currency).map { it to currency.code } },
+        open.flatMapLatest { currency -> expenses.observeMonthTotal(month, currency).map { it to currency } },
         local,
         customCategories,
         borrowed,
-    ) { waiting, (monthTotal, currency), local, custom, borrowed -> uiState(waiting, monthTotal, local, custom, currency, borrowed) }
+    ) { waiting, (monthTotal, currency), local, custom, borrowed ->
+        uiState(waiting, monthTotal, local, custom, currency.code, borrowed, currency.added)
+    }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), ReviewPaymentsUiState.Loading)
 
     /** The payments on the stack now, oldest first, as last read; Add all takes these. */
@@ -586,6 +588,7 @@ class ReviewPaymentsViewModel(
         custom: List<CustomCategory>,
         currency: String = Expense.INR,
         borrowed: BorrowedOpen = BorrowedOpen(),
+        addedCurrencies: Set<String> = setOf(Expense.INR),
     ): ReviewPaymentsUiState {
         if (!local.restored) return ReviewPaymentsUiState.Loading
         val hidden = local.hiddenIds
@@ -602,11 +605,11 @@ class ReviewPaymentsViewModel(
         val nothingStands = local.decisions.isEmpty() && local.splitDone.isEmpty()
         val top = visible.firstOrNull()
         val editing = local.edit?.let { draft ->
-            visible.firstOrNull { it.expense.id == draft.id }?.let { draft.toEdit(it.toCard(borrowed), custom) }
+            visible.firstOrNull { it.expense.id == draft.id }?.let { draft.toEdit(it.toCard(borrowed, addedCurrencies), custom) }
         }
         val screen = when {
             top != null -> ReviewPaymentsUiState.Reviewing(
-                card = top.toCard(borrowed),
+                card = top.toCard(borrowed, addedCurrencies),
                 cardsBehind = (visible.size - 1).coerceAtMost(MAX_CARDS_BEHIND),
                 position = decided + 1,
                 total = decided + visible.size,
@@ -687,7 +690,7 @@ class ReviewPaymentsViewModel(
         )
     }
 
-    private fun ExpenseWithAccount.toCard(borrowed: BorrowedOpen): ReviewCard = ReviewCard(
+    private fun ExpenseWithAccount.toCard(borrowed: BorrowedOpen, added: Set<String>): ReviewCard = ReviewCard(
         id = expense.id,
         amountMinor = expense.amountMinor,
         payee = expense.payee,
@@ -698,7 +701,8 @@ class ReviewPaymentsViewModel(
         scope = expense.scope,
         note = expense.note?.takeIf { it.isNotBlank() },
         custom = customCategory,
-        lendable = loans != null && LendMath.canLend(expense),
+        // 1.0.0 part G5 (questions.md CL-2, CL-7): with the added currencies, as PayBackFaces reads them.
+        lendable = loans != null && LendMath.canLend(expense, added),
         currency = expense.currency,
         app = PaymentApps.of(expense.notificationApp),
         // 1.0.0 part E2 (spec-E.md b6, b7, E 113).

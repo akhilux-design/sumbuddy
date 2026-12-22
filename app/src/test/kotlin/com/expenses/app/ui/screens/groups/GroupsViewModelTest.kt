@@ -103,11 +103,15 @@ class GroupsViewModelTest {
                 signInCalls++
                 signInResult
             },
+            openRupees = { rupeesOpened++ },
         )
         made += vm
         backgroundScope.launch { vm.state.collect { seen += it } }
         return vm
     }
+
+    /** How many times "Switch to ₹" opened rupees (G 209). */
+    private var rupeesOpened = 0
 
     /** Every state the tab went through, in order. */
     private val seen = CopyOnWriteArrayList<GroupsUiState?>()
@@ -565,5 +569,12 @@ class GroupsViewModelTest {
         assertEquals(5, signInCalls)
         // A new account gives its name; a known one just shows the tab; Cancelled stays; failures open Sign in.
         assertEquals(listOf(GroupsEffect.OpenSignInName, GroupsEffect.OpenSignIn, GroupsEffect.OpenSignIn), effects)
+    }
+
+    /** 1.0.0 part G5 (G 209): "Switch to ₹" on the Groups tab in another currency opens rupees, once per tap. */
+    @Test fun switchToRupeesOpensRupees() = runTest {
+        val vm = viewModel()
+        vm.switchToRupees()
+        assertEquals(1, rupeesOpened)
     }
 }

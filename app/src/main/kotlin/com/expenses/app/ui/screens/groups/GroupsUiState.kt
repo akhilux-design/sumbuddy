@@ -110,4 +110,7 @@ sealed interface GroupsEvent {
 
     /** Tapped "Try again" on Could not load. */
     data object TryAgainClicked : GroupsEvent
+
+    /** 1.0.0 part G5 (G 209): tapped "Switch to ₹" while another currency is open: rupees open, and the groups show. */
+    data object SwitchToRupees : GroupsEvent
 }

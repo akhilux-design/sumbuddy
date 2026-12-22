@@ -21,7 +21,9 @@ import java.time.YearMonth
  * only the payments that match both the filter and the search.
  * @param search the Search field and what it found, or null while search is closed.
  * @param currency 1.0.0: the open currency (an ISO 4217 code) the tiles and the search total are in; another than rupees
- * shows its Tag after the title (build/keep/v1.0.0/plan-1.0.md 2.7).
+ * shows its Tag after the title (build/keep/v1.0.0/plan-1.0.md 2.7). 1.0.0 part G5 (spec-G.md b7; design/spec/v1.0.0
+ * G 206 to G 208): in another currency the tab has one tile, "SPENT IN NOV" (splits are in rupees), the chips All, Me
+ * and Ignored ([filters]), no Needs review rows (they are rupees), and the empty and search-empty words name it.
  */
 @Immutable
 data class ActivityUiState(
@@ -31,7 +33,13 @@ data class ActivityUiState(
     val content: ActivityContent,
     val search: ActivitySearch? = null,
     val currency: String = Expense.INR,
-)
+) {
+    /** 1.0.0 part G5: whether "From splits" shows beside "Spent in Nov": only in rupees (G 206). */
+    val showsFromSplits: Boolean get() = currency == Expense.INR
+
+    /** 1.0.0 part G5: the chips, in order: every filter in rupees, All, Me and Ignored in another currency (G 206). */
+    val filters: List<ActivityFilter> get() = ActivityFilter.shownIn(currency)
+}
 
 /**
  * Search in Activity (v0.3.3 suggestion 2, 72 to 75): the field in the tiles' place and the line under the chips.
@@ -93,6 +101,17 @@ enum class ActivityFilter {
 
     /** Only payments the user chose to ignore. */
     Ignored,
+    ;
+
+    /** The filters and the rule. */
+    companion object {
+        /**
+         * The chips shown while [currency] is open (1.0.0 part G5, spec-G.md b7, G 206): Family and Splits are rupees
+         * only (spec-G.md decision 7), so another currency has All, Me and Ignored.
+         */
+        fun shownIn(currency: String): List<ActivityFilter> =
+            if (currency == Expense.INR) entries else listOf(All, Me, Ignored)
+    }
 }
 
 /**
@@ -242,6 +261,24 @@ sealed interface ActivityItemDetail {
      * @param paidWith how it was paid.
      */
     data class CardBill(val category: Category, val paidWith: PaidWithLabel) : ActivityItemDetail
+
+    /**
+     * 1.0.0 part G5 (spec-G.md D2; design/spec/v1.0.0 G 222): a payment added in a currency not added, listed under
+     * rupees with its own mark and never counted. The second line names only how it was paid ("ICICI card ••4521"); the
+     * note says "Not counted" in words.
+     *
+     * @param paidWith how it was paid.
+     */
+    data class InAnotherCurrency(val paidWith: PaidWithLabel) : ActivityItemDetail
+
+    /**
+     * 1.0.0 part G5 (build/keep/v1.0.0/spec-G.md b9): a rupee payment the person marked as moved to another currency (a
+     * forex card load, cash for a trip): listed with the coins icon, "Moved to US dollars", its whole amount and "Not
+     * spending" under it, never counted. Listed under All and Me, never under Family, Splits or Ignored.
+     *
+     * @param to the currency it was moved to (an ISO 4217 code); the row names it even after it is removed.
+     */
+    data class Moved(val to: String) : ActivityItemDetail
 
     /**
      * A payment read from SMS that the user ignored. It is listed only under the Ignored filter, never counts, and

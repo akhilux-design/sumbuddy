@@ -126,21 +126,21 @@ val currencyPreviews: List<PreviewEntry> = listOf(
     PreviewEntry(name = "currency-marks") { Marks() },
 )
 
-private const val USD = "USD"
+internal const val USD = "USD"
 
 /**
  * [content] with dollars open, as the app's root provides it (`AppRoot`): screen readers then say the open currency's
  * amounts by name ("$54.10" as "54 US dollars 10 cents").
  */
 @Composable
-private fun InUsd(content: @Composable () -> Unit) {
+internal fun InUsd(content: @Composable () -> Unit) {
     CompositionLocalProvider(LocalOpenCurrency provides USD, content = content)
 }
 
-private val november: YearMonth = YearMonth.of(2026, 11)
+internal val november: YearMonth = YearMonth.of(2026, 11)
 
 /** One dollar row as G 206 draws it: "Food · Card", "Just you". */
-private fun usdRow(id: Long, title: String, icon: AppIcon, cents: Long, category: Category, paidWith: PaidWith) = ActivityItem(
+internal fun usdRow(id: Long, title: String, icon: AppIcon, cents: Long, category: Category, paidWith: PaidWith) = ActivityItem(
     id = ActivityItemId.Expense(id),
     title = title,
     icon = icon,
@@ -150,7 +150,7 @@ private fun usdRow(id: Long, title: String, icon: AppIcon, cents: Long, category
 )
 
 /** G 206: US dollars open, $412.50 spent in November, five dollar payments over two days. */
-private val UsdActivity: ActivityUiState = ActivityUiState(
+internal val UsdActivity: ActivityUiState = ActivityUiState(
     month = november,
     spentPaise = 41_250,
     fromSplitsPaise = 0,
@@ -197,7 +197,7 @@ private val ForeignRowActivity: ActivityUiState = run {
 }
 
 /** G 210: November in US dollars, by category. */
-private val UsdMonth = MonthSamples.default.copy(
+internal val UsdMonth = MonthSamples.default.copy(
     spentMinor = 41_250,
     currency = USD,
     categories = listOf(
@@ -211,7 +211,7 @@ private val UsdMonth = MonthSamples.default.copy(
 )
 
 /** G 213's figures: $50 lent to Sam Carter, nothing back. */
-private val UsdLent = LentUiState.Shown(
+internal val UsdLent = LentUiState.Shown(
     stillOutMinor = 5_000,
     openPeople = 1,
     onlyOpenName = "Sam Carter",

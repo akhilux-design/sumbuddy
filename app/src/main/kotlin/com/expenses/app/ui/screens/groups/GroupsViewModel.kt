@@ -67,6 +67,8 @@ sealed interface GroupsEffect {
  * `SyncEngine.sync()`).
  * @param signInWithGoogle signs in with Google's sheet, asked by the person (`auth.signInWithGoogle(activity, auto =
  * false)`).
+ * @param openRupees 1.0.0 part G5 (spec-G.md b5; G 209): opens rupees (`CurrencyRepository.open(INR)`), for "Switch to ₹"
+ * while another currency is open ([switchToRupees]).
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class GroupsViewModel(
@@ -76,6 +78,7 @@ class GroupsViewModel(
     private val online: StateFlow<Boolean>,
     private val loadGroups: suspend () -> Boolean,
     private val signInWithGoogle: suspend (Activity) -> SignInResult,
+    private val openRupees: suspend () -> Unit = {},
 ) : ViewModel() {
     /** What the tab knows of the server's list of the person's groups, for one sign-in. */
     private enum class ListLoad {
@@ -164,6 +167,14 @@ class GroupsViewModel(
 
     /** "Try again" on Could not load: asks for the list again, whatever the phone says about the connection. */
     fun tryAgain() = retryIfFailed()
+
+    /**
+     * 1.0.0 part G5 (G 209): "Switch to ₹" on the tab in another currency: rupees open, so the tab shows the groups. The
+     * one way to change the currency outside You (spec-G.md b5).
+     */
+    fun switchToRupees() {
+        viewModelScope.launch { openRupees() }
+    }
 
     private fun retryIfFailed() {
         val session = who.value as? Who.SignedIn ?: return

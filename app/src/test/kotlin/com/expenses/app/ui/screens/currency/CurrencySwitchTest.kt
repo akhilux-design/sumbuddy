@@ -175,4 +175,55 @@ class CurrencySwitchTest {
         runCurrent()
         assertEquals(HomeView.Family, side.value)
     }
+
+    /**
+     * 1.0.0 part G5 (questions.md CL-6, R5 app-wide): the Family side chosen while another currency stays open (a saved
+     * side, a link) goes back to Me at once; Home never shows a dollar Family.
+     */
+    @Test fun aFamilySideChosenWhileAnotherCurrencyIsOpenGoesBackToMe() = runTest {
+        val open = MutableStateFlow(OpenCurrency("USD", setOf(Expense.INR, "USD")))
+        val side = MutableStateFlow(HomeView.Me)
+        backgroundScope.launch { CurrencySwitch.keepHomeOnMeOutsideRupees(open, side) }
+        runCurrent()
+        side.value = HomeView.Family
+        runCurrent()
+        assertEquals(HomeView.Me, side.value)
+        // A link to the family switches to rupees first: its Family side stays.
+        open.value = OpenCurrency(Expense.INR, setOf(Expense.INR, "USD"))
+        side.value = HomeView.Family
+        runCurrent()
+        assertEquals(HomeView.Family, side.value)
+    }
+
+    /** spec-G.md b5 (G 199): the switched bar goes on any other switch, and stays while the currency it names is open. */
+    @Test fun theSwitchedBarGoesOnAnotherSwitch() = runTest {
+        val open = MutableStateFlow(OpenCurrency("USD", setOf(Expense.INR, "USD")))
+        val bar = SwitchedByLink()
+        backgroundScope.launch { CurrencySwitch.endSwitchedBarOnAnotherSwitch(open, bar) }
+        runCurrent()
+
+        open.value = OpenCurrency(Expense.INR, setOf(Expense.INR, "USD"))
+        bar.switched(previous = "USD", shown = Expense.INR, by = SwitchedBy.Payment)
+        runCurrent()
+        assertEquals(SwitchedBar(Expense.INR, "USD", SwitchedBy.Payment), bar.current.value)
+
+        open.value = OpenCurrency("USD", setOf(Expense.INR, "USD"))
+        runCurrent()
+        assertEquals(null, bar.current.value)
+    }
+
+    /** [SwitchedByLink]: a link that changed nothing shows no bar; Home ends only the bar it showed, not a newer one. */
+    @Test fun theSwitchedBarIsOnlyForARealSwitchAndHomeEndsOnlyItsOwn() {
+        val bar = SwitchedByLink()
+        bar.switched(previous = Expense.INR, shown = Expense.INR, by = SwitchedBy.Groups)
+        assertEquals(null, bar.current.value)
+
+        bar.switched(previous = "USD", shown = Expense.INR, by = SwitchedBy.Groups)
+        val shown = bar.current.value!!
+        bar.switched(previous = "EUR", shown = Expense.INR, by = SwitchedBy.Family)
+        bar.end(shown)
+        assertEquals(SwitchedBar(Expense.INR, "EUR", SwitchedBy.Family), bar.current.value)
+        bar.end(bar.current.value!!)
+        assertEquals(null, bar.current.value)
+    }
 }

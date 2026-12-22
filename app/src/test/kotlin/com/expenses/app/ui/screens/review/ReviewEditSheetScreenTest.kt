@@ -10,9 +10,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.text.TextLayoutResult
@@ -58,6 +60,27 @@ class ReviewEditSheetScreenTest {
         compose.onNodeWithText("Count it in").assertDoesNotExist()
         compose.onNodeWithText("Note").assertDoesNotExist()
         compose.onNodeWithText("Swipe right to add, left to ignore.").assertExists()
+    }
+
+    /** 1.0.0 part G5 (G 215, H 249): a card in another currency than rupees has Edit details alone (splits are in rupees). */
+    @Test
+    fun aCardInAnotherCurrencyHasEditDetailsAloneWithoutSplit() {
+        val sample = ReviewPaymentsSamples.reviewing
+        show(sample.copy(card = sample.card.copy(currency = "USD")))
+        compose.onNodeWithText("Edit details").assertExists()
+        compose.onNodeWithText("Split it instead").assertDoesNotExist()
+    }
+
+    /** 1.0.0 part G5 (not drawn): its Edit payment sheet has no Count it in either (Family is rupees only). */
+    @Test
+    fun theSheetOfACardInAnotherCurrencyHasNoCountItIn() {
+        val sample = ReviewPaymentsSamples.editPayment
+        var state: ReviewPaymentsUiState by mutableStateOf(sample)
+        compose.setContent { AppTheme(dark = false) { ReviewPaymentsScreen(state = state, onEvent = {}, reduceMotion = true) } }
+        compose.onAllNodesWithContentDescription("Count it in", substring = true).assertCountEquals(1)
+        val dollars = sample.card.copy(currency = "USD")
+        state = sample.copy(card = dollars, edit = sample.edit!!.copy(card = dollars, scope = ExpenseScope.ME))
+        compose.onAllNodesWithContentDescription("Count it in", substring = true).assertCountEquals(0)
     }
 
     @Test

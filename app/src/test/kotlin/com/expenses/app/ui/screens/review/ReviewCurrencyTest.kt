@@ -10,6 +10,7 @@ import com.expenses.app.data.model.PaidWith
 import com.expenses.app.data.repository.TestDatabase
 import com.expenses.app.data.repository.nov
 import com.expenses.app.data.settings.ReviewSessionStore
+import com.expenses.app.lend.LendRepository
 import com.expenses.app.ui.screens.family.ClearedViewModels
 import com.expenses.parser.Direction
 import java.io.File
@@ -29,6 +30,8 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -59,11 +62,13 @@ class ReviewCurrencyTest {
     private fun TestScope.viewModel(
         openCurrency: Flow<OpenCurrency> = flowOf(OpenCurrency.Rupees),
         initialCurrency: String = Expense.INR,
+        loans: LendRepository? = null,
     ): ReviewPaymentsViewModel {
         val store = ReviewSessionStore(PreferenceDataStoreFactory.create(scope = backgroundScope) { File(folder, "review.preferences_pb") })
         return viewModels.keep {
             ReviewPaymentsViewModel(
                 repo, test.clock, store, backgroundScope, openCurrency = openCurrency, initialCurrency = initialCurrency,
+                loans = loans,
             )
         }
     }
@@ -132,5 +137,26 @@ class ReviewCurrencyTest {
         assertEquals("USD", vm.currency.value)
         settings.emit(OpenCurrency.Rupees)
         assertEquals(Expense.INR, vm.currency.value)
+    }
+
+    /**
+     * 1.0.0 part G5 (questions.md CL-2, CL-7): a waiting dollar card offers Lent while dollars are added, as Home's card
+     * does; read while dollars are not added it waits with the rupees and cannot be lent.
+     */
+    @Test fun aDollarCardCanBeLentWhileDollarsAreAdded() = runTest {
+        repo.insert(debit(1_299, "USD", Category.FUN, "Netflix", nov(9)))
+        val dollars = OpenCurrency("USD", setOf(Expense.INR, "USD"))
+        val added = viewModel(openCurrency = flowOf(dollars), initialCurrency = "USD", loans = test.loans)
+        backgroundScope.launch { added.state.collect {} }
+        assertTrue((added.state.first { it is ReviewPaymentsUiState.Reviewing } as ReviewPaymentsUiState.Reviewing).card.lendable)
+    }
+
+    @Test fun aDollarCardReadWhileDollarsAreNotAddedCannotBeLent() = runTest {
+        repo.insert(debit(1_299, "USD", Category.FUN, "Netflix", nov(9)))
+        val notAdded = viewModel(loans = test.loans)
+        backgroundScope.launch { notAdded.state.collect {} }
+        val card = (notAdded.state.first { it is ReviewPaymentsUiState.Reviewing } as ReviewPaymentsUiState.Reviewing).card
+        assertEquals("USD", card.currency)
+        assertFalse(card.lendable)
     }
 }

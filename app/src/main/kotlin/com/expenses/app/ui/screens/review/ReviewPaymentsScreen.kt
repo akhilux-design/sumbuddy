@@ -761,7 +761,8 @@ private fun EditSheet(edit: ReviewEdit, onEvent: (ReviewPaymentsEvent) -> Unit, 
                     customCategories = listOfNotNull(edit.custom),
                 )
                 // A card bill payment counts for nobody: no Count it in, as on Add to expenses and Expense detail's edit.
-                if (edit.category.countsAsSpending) {
+                // 1.0.0 part G5: nor one in another currency than rupees (Family is rupees only, spec-G.md decision 7).
+                if (edit.category.countsAsSpending && edit.card.currency == Expense.INR) {
                     ScopePicker(selected = edit.scope, onSelect = { onEvent(ReviewPaymentsEvent.EditScope(it)) })
                 }
                 AppInput(

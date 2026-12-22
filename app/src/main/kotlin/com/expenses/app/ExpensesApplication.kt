@@ -157,5 +157,9 @@ class ExpensesApplication : Application() {
             // while another currency is open, and stays there back in rupees.
             CurrencySwitch.keepHomeOnMeOutsideRupees(container.settings.openCurrency, container.homeView)
         }
+        container.appScope.launch {
+            // 1.0.0 part G5 (S17, spec-G.md b5, G 199): the switched bar goes on any other switch.
+            CurrencySwitch.endSwitchedBarOnAnotherSwitch(container.settings.openCurrency, container.switchedByLink)
+        }
     }
 }

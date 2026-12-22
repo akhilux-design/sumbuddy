@@ -63,7 +63,9 @@ import kotlinx.coroutines.flow.stateIn
  * 1.0.0 (plan-1.0.md 1.4): payments paying back money borrowed and payments moved to another currency are listed the
  * same way: under All and Me whatever their scope, never counted.
  * @param openCurrency 1.0.0: the open currency (`SettingsRepository.openCurrency`; rupees until part G): the lists and
- * the month's figures are in it.
+ * the month's figures are in it. 1.0.0 part G5 (spec-G.md b7, G 206): in another currency than rupees the open Needs
+ * review messages are left out (they are rupees, R10) and a chip that is not shown there (Family, Splits) lists as All;
+ * in rupees a payment added in a currency not added reads "Not counted" (G 222).
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class ActivityViewModel(
@@ -109,7 +111,8 @@ class ActivityViewModel(
         combine(
             expenses.observeLatest(limit, currency),
             expenses.observeIgnored(limit, currency),
-            reviews.observeOpen(),
+            // Needs review is rupees (spec-G.md R10): its rows are not in another currency's list.
+            if (currency.isRupees) reviews.observeOpen() else flowOf(emptyList<ReviewItem>()),
             splitLabels,
             lent,
         ) { added, ignored, openReviews, labels, (lentRows, lend) ->
@@ -122,7 +125,9 @@ class ActivityViewModel(
     /** The tab without the Search field's text: worked out on [compute], as a search reads many payments at each key. */
     private val shown: Flow<Shown> = combine(header, lists, choices) { (instant, numbers), read, (selected, typed) ->
         val query = typed?.let { ActivitySearchQuery.parse(it, read.currency) }
-        val (content, found) = content(read, selected, instant.atZone(clock.zone).toLocalDate(), query)
+        // A chip another currency does not show (Family, Splits) lists as All there, and again as itself in rupees.
+        val shownFilter = selected.takeIf { it in ActivityFilter.shownIn(read.currency) } ?: ActivityFilter.All
+        val (content, found) = content(read, shownFilter, instant.atZone(clock.zone).toLocalDate(), query)
         Shown(numbers, content, found)
     }.flowOn(compute)
 
@@ -176,7 +181,7 @@ class ActivityViewModel(
             ActivityFilter.Family, ActivityFilter.Splits -> lists.added
         }
         val expenseRows = listed
-            .map { it to it.toActivityItem(lists.splitLabels, lists.lendLabels) }
+            .map { it to it.toActivityItem(lists.splitLabels, lists.lendLabels, openCurrency = lists.currency) }
             .filter { (row, item) -> matches(row, item, selected) && (query == null || found(row, item, query, lists.lendLabels)) }
         val reviewRows = if (selected == ActivityFilter.All) {
             lists.openReviews.filter { query == null || query.matches(texts = listOf(it.sender), amountsPaise = emptyList()) }

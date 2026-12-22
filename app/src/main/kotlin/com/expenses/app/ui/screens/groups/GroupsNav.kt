@@ -26,9 +26,11 @@ import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
+import com.expenses.app.data.model.Expense
 import com.expenses.app.di.appViewModel
 import com.expenses.app.groups.sync.SyncOutcome
 import com.expenses.app.ui.components.MainTab
+import com.expenses.app.ui.format.LocalOpenCurrency
 import com.expenses.app.ui.nav.ADDED_FRIEND_KEY
 import com.expenses.app.ui.nav.AddFriend
 import com.expenses.app.ui.nav.AddedFriend
@@ -80,6 +82,8 @@ private fun GroupsRoute(contentPadding: PaddingValues, navController: NavControl
             // everything arrived.
             loadGroups = { withContext(app.dispatchers.default) { app.syncEngine.sync() == SyncOutcome.DONE } },
             signInWithGoogle = { activity -> app.auth.signInWithGoogle(activity, auto = false) },
+            // 1.0.0 part G5 (S17, G 209): "Switch to ₹".
+            openRupees = { app.currencies.open(Expense.INR) },
         )
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -96,9 +100,12 @@ private fun GroupsRoute(contentPadding: PaddingValues, navController: NavControl
             GroupsEffect.OpenSignIn -> navController.navigate(SignIn()) { launchSingleTop = true }
         }
     }
+    // 1.0.0 part G5 (G 209): the open currency, as the app reads it.
+    val currency = LocalOpenCurrency.current
     state?.let { shown ->
         GroupsScreen(
             state = shown,
+            currency = currency,
             contentPadding = contentPadding,
             onEvent = { event ->
                 when (event) {
@@ -111,6 +118,7 @@ private fun GroupsRoute(contentPadding: PaddingValues, navController: NavControl
                     }
                     GroupsEvent.ContinueWithGoogle -> activity?.let(viewModel::continueWithGoogle)
                     GroupsEvent.TryAgainClicked -> viewModel.tryAgain()
+                    GroupsEvent.SwitchToRupees -> viewModel.switchToRupees()
                 }
             },
         )

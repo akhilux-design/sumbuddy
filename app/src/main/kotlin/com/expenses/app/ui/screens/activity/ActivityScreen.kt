@@ -38,6 +38,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import com.expenses.app.R
+import com.expenses.app.data.model.Expense
 import com.expenses.app.ui.motion.AnimatedItem
 import com.expenses.app.ui.motion.FadeThroughContent
 import com.expenses.app.ui.components.AppButton
@@ -58,6 +59,7 @@ import com.expenses.app.ui.icons.AppIcon
 import com.expenses.app.ui.theme.AppTheme
 import com.expenses.app.ui.theme.Radius
 import com.expenses.app.ui.theme.Space
+import com.expenses.app.ui.screens.currency.currencyWords
 import java.time.format.DateTimeFormatter
 
 /**
@@ -120,7 +122,12 @@ fun ActivityScreen(
                     EmptyState(
                         icon = AppIcon.Receipt,
                         title = stringResource(R.string.activity_empty_title),
-                        body = stringResource(R.string.activity_empty_body),
+                        // 1.0.0 part G5 (G 207): in another currency the words say where its payments show.
+                        body = if (state.currency == Expense.INR) {
+                            stringResource(R.string.activity_empty_body)
+                        } else {
+                            stringResource(R.string.currency_activity_empty_body, currencyWords(state.currency))
+                        },
                         modifier = Modifier.padding(top = SectionExtraGap),
                         action = {
                             AppButton(
@@ -140,6 +147,7 @@ fun ActivityScreen(
                         SearchEmpty(
                             filter = content.selectedFilter,
                             query = state.search.query,
+                            currency = state.currency,
                             onClear = { onEvent(ActivityEvent.SearchCleared) },
                         )
                     }
@@ -215,6 +223,7 @@ private fun ActivityTop(
         }
         if (content is ActivityContent.Days) {
             ActivityFilters(
+                filters = state.filters,
                 selected = content.selectedFilter,
                 scrollState = filterScroll,
                 onSelect = { onEvent(ActivityEvent.FilterSelected(it)) },
@@ -290,14 +299,20 @@ private fun ActivityFound.text(currency: String): String {
 
 /**
  * Nothing matches the search (74): "No payments match", a line that names the chip so the person sees why, and "Clear
- * search", which empties the field and shows every payment again.
+ * search", which empties the field and shows every payment again. 1.0.0 part G5 (G 208): in another [currency] than
+ * rupees the line names the currency instead, so nobody thinks a rupee payment is gone ("Nothing in US dollars matches
+ * “uber”."): search looks only in the open currency (R11).
  */
 @Composable
-private fun SearchEmpty(filter: ActivityFilter, query: String, onClear: () -> Unit, modifier: Modifier = Modifier) {
+private fun SearchEmpty(filter: ActivityFilter, query: String, currency: String, onClear: () -> Unit, modifier: Modifier = Modifier) {
     EmptyState(
         icon = AppIcon.Search,
         title = stringResource(R.string.activity_search_empty_title),
-        body = stringResource(R.string.activity_search_empty_body, filter.label(), query.trim()),
+        body = if (currency == Expense.INR) {
+            stringResource(R.string.activity_search_empty_body, filter.label(), query.trim())
+        } else {
+            stringResource(R.string.currency_activity_search_empty_body, currencyWords(currency), query.trim())
+        },
         modifier = modifier.padding(top = SectionExtraGap),
         action = {
             AppButton(
@@ -312,6 +327,7 @@ private fun SearchEmpty(filter: ActivityFilter, query: String, onClear: () -> Un
 
 /**
  * The two month tiles side by side, 12dp apart, kept the same height when one of them wraps. Each opens Month view.
+ * 1.0.0 part G5 (G 206, G 207): in another currency "Spent in Nov" alone, across the width (splits are in rupees).
  */
 @Composable
 private fun ActivityStats(state: ActivityUiState, onClick: () -> Unit, modifier: Modifier = Modifier) {
@@ -323,6 +339,14 @@ private fun ActivityStats(state: ActivityUiState, onClick: () -> Unit, modifier:
     val tileModifier = Modifier
         .clip(RoundedCornerShape(Radius.lg))
         .clickable(onClickLabel = openLabel, role = Role.Button, onClick = onClick)
+    if (!state.showsFromSplits) {
+        StatTile(
+            label = spentLabel,
+            value = formatMoney(state.spentPaise, state.currency),
+            modifier = modifier.fillMaxWidth().then(tileModifier),
+        )
+        return
+    }
     StatTilePair(
         modifier = modifier,
         first = { StatTile(label = spentLabel, value = formatMoney(state.spentPaise, state.currency), modifier = tileModifier) },
@@ -338,6 +362,7 @@ private fun ActivityStats(state: ActivityUiState, onClick: () -> Unit, modifier:
  */
 @Composable
 private fun ActivityFilters(
+    filters: List<ActivityFilter>,
     selected: ActivityFilter,
     scrollState: ScrollState,
     onSelect: (ActivityFilter) -> Unit,
@@ -350,7 +375,7 @@ private fun ActivityFilters(
             .selectableGroup(),
         horizontalArrangement = Arrangement.spacedBy(Space.s4),
     ) {
-        ActivityFilter.entries.forEach { filter ->
+        filters.forEach { filter ->
             AppChip(
                 label = filter.label(),
                 selected = filter == selected,

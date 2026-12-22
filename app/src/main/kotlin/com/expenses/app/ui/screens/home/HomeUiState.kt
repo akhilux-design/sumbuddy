@@ -5,6 +5,7 @@ import com.expenses.app.cardbill.BillPaidNotice
 import com.expenses.app.cardbill.CardBillSummary
 import com.expenses.app.data.model.CategoryTotal
 import com.expenses.app.data.model.Expense
+import com.expenses.app.data.model.OpenCurrency
 import com.expenses.app.groups.data.FamilyPersonTotal
 import com.expenses.app.groups.data.FamilyRow
 import com.expenses.app.groups.data.LoadState
@@ -16,6 +17,7 @@ import com.expenses.app.ui.components.AvatarColor
 import com.expenses.app.ui.format.PayeeWording
 import com.expenses.app.ui.screens.activity.ActivityItem
 import com.expenses.app.ui.screens.activity.ActivityItemId
+import com.expenses.app.ui.screens.currency.SwitchedBar
 import com.expenses.app.ui.screens.paynotif.PayNotifStatus
 import java.time.LocalDate
 import java.time.YearMonth
@@ -57,6 +59,10 @@ import java.time.YearMonth
  * sides, after onboarding, until "Got it". Null for none.
  * @param currency 1.0.0: the currency [spentMinor] and [lent] are in: the open one on the Me side, rupees on the Family
  * side (Family is rupees only, spec-G.md decision 7).
+ * @param waitingElsewhere 1.0.0 part G5 (spec-G.md b11; design/spec/v1.0.0 G 197, G 198): the line under the spent card
+ * about payments that wait in other currencies than this one, words only; null for none. Never on the family month.
+ * @param switched 1.0.0 part G5 (spec-G.md b5; G 199): the switched bar in the top slot after a link opened this
+ * currency, words only; null for none.
  */
 @Immutable
 data class HomeUiState(
@@ -77,7 +83,16 @@ data class HomeUiState(
     val lent: LentEntry? = null,
     val note: SmsCutNote? = null,
     val currency: String = Expense.INR,
+    val waitingElsewhere: WaitingElsewhere? = null,
+    val switched: SwitchedBar? = null,
 ) {
+    /**
+     * 1.0.0 part G5 (owner G1, option C; spec-G.md b7; G 194 to G 203): whether the greeting has the Me / Family toggle.
+     * Only in rupees: in another currency nothing is beside the greeting, as Family is rupees only and nothing on Home
+     * changes the currency.
+     */
+    val showsSideToggle: Boolean get() = currency == Expense.INR
+
     /**
      * 1.0.0 (build/keep/v1.0.0/spec-F.md b1, the owner's Q5): whether the floating "+ Add expense" opens Add expense
      * with Count it in: Family chosen. True on the Family side, with a family or without one (Start fresh is on the Me
@@ -95,6 +110,34 @@ data class HomeUiState(
      */
     fun readForAnotherCurrency(openCurrency: String?): Boolean =
         openCurrency != null && view == HomeView.Me && currency != openCurrency
+}
+
+/**
+ * The line under Home's spent card about payments that wait in other currencies than the one shown (1.0.0 part G5,
+ * spec-G.md b11; design/spec/v1.0.0 G 197, G 198): a list card with the 3D clock, words only, no chevron and no tap
+ * (owner G1, 21 Dec). "2 payments in rupees are waiting" / "To add or ignore them, go to You and switch to rupees.";
+ * "1 payment in US dollars is waiting" / "To add or ignore it, go to You and switch to US dollars."; "3 payments in other
+ * currencies are waiting" / "Choose a currency in You to see them.".
+ *
+ * @param count how many payments wait there.
+ * @param currency the one currency they are listed in (rupees, or an added currency), or null when they wait in more
+ * than one.
+ */
+@Immutable
+data class WaitingElsewhere(val count: Int, val currency: String?) {
+    /** The rule. */
+    companion object {
+        /**
+         * The line for the payments that wait (in [waiting], each one's own currency) while [open] is open, or null when
+         * none waits elsewhere. A payment waits in its home currency ([OpenCurrency.homeOf]): one in a currency not
+         * added waits under rupees (spec-G.md D2).
+         */
+        fun of(open: OpenCurrency, waiting: List<String>): WaitingElsewhere? {
+            val elsewhere = waiting.groupingBy(open::homeOf).eachCount().filterKeys { it != open.code }
+            if (elsewhere.isEmpty()) return null
+            return WaitingElsewhere(count = elsewhere.values.sum(), currency = elsewhere.keys.singleOrNull())
+        }
+    }
 }
 
 /**
@@ -324,7 +367,11 @@ sealed interface HomeContent {
         val latest: List<ActivityItem>,
     ) : HomeContent
 
-    /** The person chose to start fresh and nothing has been spent yet: an empty state invites the first expense. */
+    /**
+     * The person chose to start fresh and nothing has been spent yet: an empty state invites the first expense. 1.0.0
+     * part G5 (G 194): in another currency than rupees with nothing listed and no payment card, in either tracking
+     * mode: the card "Spending in US dollars" in Fresh start's place.
+     */
     data object StartFresh : HomeContent
 
     /**
@@ -390,9 +437,11 @@ data class SplitTotals(val owedToYouMinor: Long, val youOweMinor: Long)
  * @param othersWaiting how many more payments wait after this one. When there are any, the card offers "Review all"
  * with every waiting payment, this one included.
  * @param splittable false for a card bill payment: it is not spending, so the card offers Add and Ignore only, as the
- * Review card leaves out "Split it instead".
- * @param lendable true when the payment can be marked as lent to a friend ([com.expenses.app.lend.LendMath.canLend]):
- * "Lent to a friend" shows under the buttons (design/spec/screens/02-everyday 00). False for a card bill payment.
+ * Review card leaves out "Split it instead". 1.0.0 part G5: false too for a payment in another currency than rupees
+ * (splits are in rupees, spec-G.md b7; G 195).
+ * @param lendable true when the payment can be marked as lent to a friend ([com.expenses.app.lend.LendMath.canLend],
+ * given the added currencies): "Lent to a friend" shows under the buttons (design/spec/screens/02-everyday 00). False
+ * for a card bill payment and for one in a currency not added.
  * @param currency 1.0.0: the payment's own currency (an ISO 4217 code), whose mark the card writes: "$12.99", never
  * "₹12.99" (spec-G.md decision 14).
  * @param app 1.0.0 part A: the listed app whose notification the payment was read from, or null for an SMS's: the card

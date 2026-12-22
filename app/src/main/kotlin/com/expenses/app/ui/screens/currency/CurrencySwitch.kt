@@ -11,7 +11,9 @@ import com.expenses.app.data.model.OpenCurrency
 import com.expenses.app.ui.screens.home.HomeView
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 /**
@@ -24,13 +26,28 @@ object CurrencySwitch {
     /**
      * Keeps Home on its Me side while a currency other than rupees is open (R5): Family is rupees only (spec-G.md
      * decision 7), so opening another currency puts the Me / Family side on Me, and coming back to rupees keeps Me.
-     * Collects [open] for as long as it runs (the app's scope, `ExpensesApplication`); [homeView] is the app's side of
-     * the toggle (`AppContainer.homeView`). Nothing else is written, and no notification is touched.
+     * Collects [open] and [homeView] for as long as it runs (the app's scope, `ExpensesApplication`); [homeView] is the
+     * app's side of the toggle (`AppContainer.homeView`). Nothing else is written, and no notification is touched.
+     *
+     * 1.0.0 part G5 (S17; questions.md CL-6): app-wide, so whatever puts Home on Family while another currency is open
+     * (`openFamilyMonth`: "Meera joined Home", Set up Family, Family settings) is put back on Me; Home never shows rupee
+     * Family figures under another currency. A link that opens rupees and Family together (spec-G.md edge case 10) writes
+     * the currency first; its Family can be seen here before the new currency is, so the currency is read once more
+     * before Family is undone.
      */
     suspend fun keepHomeOnMeOutsideRupees(open: Flow<OpenCurrency>, homeView: MutableStateFlow<HomeView>) {
-        open.map { it.isRupees }.distinctUntilChanged().collect { rupees ->
-            if (!rupees) homeView.value = HomeView.Me
-        }
+        combine(open.map { it.isRupees }.distinctUntilChanged(), homeView) { rupees, view -> rupees to view }
+            .collect { (rupees, view) ->
+                if (!rupees && view == HomeView.Family && !open.first().isRupees) homeView.value = HomeView.Me
+            }
+    }
+
+    /**
+     * Ends the switched bar ([SwitchedByLink], G 199) on any other switch (spec-G.md b5): collects [open] for as long as
+     * it runs (the app's scope) and tells [bar] each currency opened.
+     */
+    suspend fun endSwitchedBarOnAnotherSwitch(open: Flow<OpenCurrency>, bar: SwitchedByLink) {
+        open.map { it.code }.distinctUntilChanged().collect(bar::onOpen)
     }
 }
 

@@ -41,6 +41,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.expenses.app.R
 import com.expenses.app.data.model.AccountType
+import com.expenses.app.data.model.Expense
 import com.expenses.app.data.model.ExpenseScope
 import com.expenses.app.ui.components.AppButton
 import com.expenses.app.ui.components.ButtonSize
@@ -50,10 +51,10 @@ import com.expenses.app.ui.components.TagTone
 import com.expenses.app.ui.components.core.AppText
 import com.expenses.app.ui.components.core.EdgeHeight
 import com.expenses.app.ui.components.core.RaisedSurface
+import com.expenses.app.ui.format.ReadAmountsIn
 import com.expenses.app.ui.format.categoryIcon
 import com.expenses.app.ui.format.categoryName
 import com.expenses.app.ui.format.formatMoney
-import com.expenses.app.ui.format.ReadAmountsIn
 import com.expenses.app.ui.format.readAs
 import com.expenses.app.ui.format.upiIdLineBreaks
 import com.expenses.app.ui.icons.AppIcon
@@ -64,14 +65,14 @@ import com.expenses.app.ui.motion.fadingColor
 import com.expenses.app.ui.screens.lend.payBackHintText
 import com.expenses.app.ui.screens.payment.PaymentTime
 import com.expenses.app.ui.screens.payment.accountText
-import com.expenses.app.ui.screens.payment.merchantText
 import com.expenses.app.ui.screens.payment.label
+import com.expenses.app.ui.screens.payment.merchantText
 import com.expenses.app.ui.theme.AppTheme
 import com.expenses.app.ui.theme.LocalReducedMotion
 import com.expenses.app.ui.theme.Motion
-import com.expenses.app.ui.theme.motion
 import com.expenses.app.ui.theme.Radius
 import com.expenses.app.ui.theme.Space
+import com.expenses.app.ui.theme.motion
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
@@ -253,7 +254,9 @@ fun SwipeCard(
                 )
                 CategoryChip(card = card, onClick = onChangeCategory)
             }
-            if (card.category.countsAsSpending) {
+            // 1.0.0 part G5 (spec-G.md b7; G 215, H 249): nor a payment in another currency than rupees (splits are in
+            // rupees): "Edit details" alone.
+            if (card.category.countsAsSpending && card.currency == Expense.INR) {
                 CardActions(onEditDetails = onEditDetails, onSplit = onSplit)
             } else {
                 // A card bill payment is never split (not drawn): "Edit details" alone, across the card.

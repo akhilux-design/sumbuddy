@@ -100,11 +100,14 @@ class MonthViewModel(
             val paidBackRows = asideRows.filter { it.expense.status == ExpenseStatus.GAVE_BACK }
             val paidBackLine = paidBackRows.takeIf { it.isNotEmpty() }
                 ?.let { rows -> MonthLent(rows.size, rows.sumOf { it.expense.amountMinor }) }
+            // 1.0.0 part G5 (G 226): payments moved to another currency, one line after "Paid back".
+            val movedLine = asideRows.filter { it.expense.status == ExpenseStatus.MOVED }.takeIf { it.isNotEmpty() }
+                ?.let { rows -> MonthLent(rows.size, rows.sumOf { it.expense.amountMinor }) }
             groupByDay(
-                items = (added + asideRows).map { it.toActivityItem(labels, lend) to it.expense.occurredAt },
+                items = (added + asideRows).map { it.toActivityItem(labels, lend, openCurrency = currency.code) to it.expense.occurredAt },
                 zone = clock.zone,
                 today = LocalDate.now(clock),
-            ) to (lentLine to paidBackLine)
+            ) to Triple(lentLine, paidBackLine, movedLine)
         }
         return combine(
             expenses.observeMonthTotal(month, currency),
@@ -113,7 +116,7 @@ class MonthViewModel(
             days,
             firstMonth.filterNotNull(),
         ) { spent, categories, notCounted, (byDay, lines), first ->
-            val (lentLine, paidBackLine) = lines
+            val (lentLine, paidBackLine, movedLine) = lines
             val now = YearMonth.now(clock)
             MonthUiState(
                 month = month,
@@ -122,6 +125,7 @@ class MonthViewModel(
                 notCounted = notCounted.map { MonthCategory(it.category, it.count, it.totalMinor, percent = 0) },
                 lent = lentLine,
                 paidBack = paidBackLine,
+                moved = movedLine,
                 days = byDay,
                 canGoPrevious = month > first,
                 canGoNext = month < now,

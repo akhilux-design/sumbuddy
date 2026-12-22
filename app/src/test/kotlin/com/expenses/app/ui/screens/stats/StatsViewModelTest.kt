@@ -3,6 +3,7 @@ package com.expenses.app.ui.screens.stats
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import com.expenses.app.data.category.Category
+import com.expenses.app.data.model.OpenCurrency
 import com.expenses.app.data.repository.TestClock
 import com.expenses.app.data.repository.TestDatabase
 import com.expenses.app.data.repository.TestZone
@@ -62,6 +63,7 @@ class StatsViewModelTest {
     private val groups = MutableStateFlow<List<StatsGroup>>(emptyList())
     private val groupDetail = MutableStateFlow<GroupDetail?>(null)
     private val files = FakeExportFiles()
+    private val open = MutableStateFlow(OpenCurrency.Rupees)
 
     @Before fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
 
@@ -82,6 +84,7 @@ class StatsViewModelTest {
         group = { id -> if (id == "flat") groupDetail else flowOf(null) },
         trackingStart = flowOf(null),
         findGroupExpenseRow = findRow,
+        openCurrency = open,
     )
 
     private fun TestScope.viewModel(
@@ -401,6 +404,41 @@ class StatsViewModelTest {
         assertTrue(vm.state.first { it?.exportMessage != null }!!.exportMessage is StatsExportMessage.Saved)
         assertEquals(listOf("cache", "content://documents/11"), files.written.map { it.first })
         assertTrue(files.discarded.isEmpty())
+    }
+
+    /**
+     * 1.0.0 part G5 (spec-G.md b7, G 211): in another currency Statistics is for Me only (a group chosen in rupees
+     * gives way to Me) with Category and Time (People chosen in rupees gives way to Category); back in rupees both come
+     * back. The Tag names the figures' currency (questions.md CL-8).
+     */
+    @Test fun inAnotherCurrencyStatisticsIsMeWithCategoryAndTime() = runTest {
+        showFlat()
+        val vm = viewModel(scope = StatsScope.Group("flat"), month = null)
+        vm.state.first { it?.scope == StatsScope.Group("flat") && it.content != null }
+        vm.onEvent(StatsEvent.ViewChosen(StatsView.PEOPLE))
+        assertEquals(StatsView.PEOPLE, vm.state.first { it?.view == StatsView.PEOPLE }!!.view)
+
+        open.value = OpenCurrency("USD", setOf("INR", "USD"))
+        val dollars = vm.state.first { it?.currency == "USD" && it.content?.currency == "USD" }!!
+        assertEquals(listOf(StatsScope.Me), dollars.choices.map { it.scope })
+        assertFalse(dollars.showsPicker)
+        assertEquals(StatsScope.Me, dollars.scope)
+        assertEquals(StatsView.CATEGORY, dollars.view)
+        assertEquals(listOf(StatsView.CATEGORY, StatsView.TIME), dollars.views)
+        assertEquals("USD", dollars.tagCurrency)
+
+        open.value = OpenCurrency.Rupees
+        val rupees = vm.state.first { it?.scope == StatsScope.Group("flat") }!!
+        assertEquals(StatsView.PEOPLE, rupees.view)
+        assertEquals(StatsView.entries.toList(), rupees.views)
+    }
+
+    /** CL-8: the Tag says the figures' currency, not the open one, while figures of another are still on screen. */
+    @Test fun theTagNamesTheCurrencyOfTheFiguresShown() {
+        val inRupees = StatsSamples.default
+        assertEquals("INR", inRupees.copy(currency = "USD").tagCurrency)
+        assertEquals("USD", inRupees.copy(currency = "USD", content = inRupees.content!!.copy(currency = "USD")).tagCurrency)
+        assertEquals("USD", inRupees.copy(currency = "USD", content = null).tagCurrency)
     }
 
     @Test fun nothingInTheDatesHasNothingToExport() = runTest {

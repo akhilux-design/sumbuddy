@@ -125,4 +125,77 @@
     <!-- What a screen reader says for the row, without the mark: "Currency, Indian rupee". %1$s the row's title, %2$s
          the open currency's name for one. -->
     <string name="currency_you_spoken">%1$s, %2$s</string>
+
+    <!-- ==== 1.0.0 part G5 (S17): Home and the tabs in another currency (spec-G.md b5, b7, b11; design/spec/v1.0.0
+         G 194 to G 215). %s holds a currency's words for many: "rupees" for the Indian rupee (currency_words_rupees),
+         its name for many otherwise ("US dollars"). ==== -->
+    <!-- How a sentence names the Indian rupee for many: "2 payments in rupees are waiting", "Showing rupees". -->
+    <string name="currency_words_rupees">rupees</string>
+
+    <!-- Home in a currency with nothing in it yet (G 194), in Fresh start's place. -->
+    <string name="currency_home_empty_title">Spending in %1$s</string>
+    <string name="currency_home_empty_body">Add what you pay in %1$s. It stays apart from your rupees.</string>
+    <string name="currency_home_empty_action">Add one by hand</string>
+
+    <!-- The line under Home's spent card (b11; G 197, G 198), words only. "2 payments in rupees are waiting": %1$d the
+         count, %2$s the currency's words. -->
+    <plurals name="currency_waiting_title">
+        <item quantity="one">%1$d payment in %2$s is waiting</item>
+        <item quantity="other">%1$d payments in %2$s are waiting</item>
+    </plurals>
+    <!-- "To add or ignore them, go to You and switch to rupees.": %1$s the currency's words. -->
+    <plurals name="currency_waiting_body">
+        <item quantity="one">To add or ignore it, go to You and switch to %1$s.</item>
+        <item quantity="other">To add or ignore them, go to You and switch to %1$s.</item>
+    </plurals>
+    <!-- Payments waiting in more than one other currency: "3 payments in other currencies are waiting". -->
+    <plurals name="currency_waiting_others_title">
+        <item quantity="one">%1$d payment in other currencies is waiting</item>
+        <item quantity="other">%1$d payments in other currencies are waiting</item>
+    </plurals>
+    <string name="currency_waiting_others_body">Choose a currency in You to see them.</string>
+
+    <!-- The switched bar in Home's top slot after a link opened another currency (b5; G 199), words only. "Showing
+         rupees": %1$s the currency's words. -->
+    <string name="currency_switched_title">Showing %1$s</string>
+    <!-- What the link opened: %1$s the currency's words ("You opened a payment in rupees."). -->
+    <string name="currency_switched_payment">You opened a payment in %1$s.</string>
+    <string name="currency_switched_groups">Groups are in rupees.</string>
+    <string name="currency_switched_card_bills">Card bills are in rupees.</string>
+    <string name="currency_switched_family">Family is in rupees.</string>
+    <!-- "You opened a payment in rupees. For US dollars, go to You and switch back.": %1$s what the link opened (above),
+         %2$s the words of the currency that was open. -->
+    <string name="currency_switched_body">%1$s For %2$s, go to You and switch back.</string>
+
+    <!-- Activity in another currency (G 207, G 208). -->
+    <string name="currency_activity_empty_body">Payments in %1$s are listed here, newest first.</string>
+    <!-- %1$s the currency's words, %2$s what was typed. -->
+    <string name="currency_activity_search_empty_body">Nothing in %1$s matches “%2$s”. Try a payee, a note, a category or an amount.</string>
+
+    <!-- The Groups tab in another currency (G 209). -->
+    <string name="currency_groups_title">Groups are in rupees for now</string>
+    <string name="currency_groups_body">Splitting, settling up and the friends\' link work in rupees. Your groups are all there.</string>
+    <!-- The button's face: "Switch to ₹" (%1$s the rupee's mark); a screen reader says currency_groups_switch_spoken. -->
+    <string name="currency_groups_switch">Switch to %1$s</string>
+    <string name="currency_groups_switch_spoken">Switch to rupees</string>
+
+    <!-- Lent and borrowed in another currency with nothing on a side (G 214): E's words with the currency. -->
+    <string name="currency_lent_empty_title">Nothing lent in %1$s yet</string>
+    <string name="currency_borrowed_empty_title">Nothing borrowed in %1$s yet</string>
+
+    <!-- A rupee payment moved to another currency (spec-G.md b9): its row in Activity, Home and the days of Your month.
+         %1$s the currency's words ("Moved to US dollars"). -->
+    <string name="currency_activity_moved_to">Moved to %1$s</string>
+    <!-- Your month's line under NOT COUNTED IN SPENDING (G 226) and the note under it, built from the reasons shown:
+         "Left out of the month's total: a card bill is already counted, lent money comes back, paying back a loan is not
+         spending, and money moved to another currency is spent there." -->
+    <string name="currency_month_moved">Moved to other currencies</string>
+    <string name="currency_month_note">Left out of the month\'s total: %1$s.</string>
+    <string name="currency_month_note_card_bill">a card bill is already counted</string>
+    <string name="currency_month_note_lent">lent money comes back</string>
+    <string name="currency_month_note_paid_back">paying back a loan is not spending</string>
+    <string name="currency_month_note_moved">money moved to another currency is spent there</string>
+    <!-- Between the reasons ("a, b"), and before the last one: %1$s the ones before, %2$s the last ("a, b, and c"). -->
+    <string name="currency_month_note_separator">,\u0020</string>
+    <string name="currency_month_note_last">%1$s, and %2$s</string>
 </resources>

@@ -80,7 +80,8 @@ fun SectionLabel(text: String, modifier: Modifier = Modifier) {
  * takes the room the button leaves and wraps when it does not fit. Screen readers announce it as a heading.
  *
  * @param title name of the tab, for example "Activity".
- * @param actionLabel text of the button, for example "+ Add".
+ * @param actionLabel text of the button, for example "+ Add"; 1.0.0 part G5: null for none (the Groups tab in another
+ * currency, G 209: no New group).
  * @param onAction called when the button is tapped.
  * @param modifier outer modifier. The header fills the width it is given.
  * @param extraAction drawn left of the button, 8dp from it (the design's Actions frame), or null for none: the round
@@ -93,7 +94,7 @@ fun SectionLabel(text: String, modifier: Modifier = Modifier) {
 @Composable
 fun TabHeader(
     title: String,
-    actionLabel: String,
+    actionLabel: String?,
     onAction: () -> Unit,
     modifier: Modifier = Modifier,
     extraAction: (@Composable () -> Unit)? = null,
@@ -130,7 +131,9 @@ fun TabHeader(
             extraAction()
             Spacer(Modifier.width(Space.s8))
         }
-        AppButton(label = actionLabel, onClick = onAction, style = ButtonStyle.Secondary, size = ButtonSize.Medium)
+        if (actionLabel != null) {
+            AppButton(label = actionLabel, onClick = onAction, style = ButtonStyle.Secondary, size = ButtonSize.Medium)
+        }
     }
 }
 

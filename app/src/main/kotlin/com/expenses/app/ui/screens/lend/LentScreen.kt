@@ -37,6 +37,7 @@ import com.expenses.app.ui.format.currencyTag
 import com.expenses.app.ui.format.formatMoney
 import com.expenses.app.ui.icons.AppIcon
 import com.expenses.app.ui.motion.FadeThroughContent
+import com.expenses.app.ui.screens.currency.currencyWords
 import com.expenses.app.ui.screens.payment.shortDate
 import com.expenses.app.ui.theme.AppTheme
 import com.expenses.app.ui.theme.Space
@@ -90,7 +91,7 @@ fun LentScreen(
             Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.s12)) {
                 when (shown) {
                     LentUiState.Loading -> LentLoading(side)
-                    is LentUiState.Empty -> LentEmpty(shown.side, onEvent)
+                    is LentUiState.Empty -> LentEmpty(shown.side, currency, onEvent)
                     is LentUiState.Shown -> LentContent(shown, onEvent)
                 }
             }
@@ -122,13 +123,20 @@ internal fun LendSideToggle(side: LoanDirection, onSide: (LoanDirection) -> Unit
     )
 }
 
-/** Nothing on this side yet (C 58, E 132): the empty card with "Add a loan". */
+/**
+ * Nothing on this side yet (C 58, E 132): the empty card with "Add a loan". 1.0.0 part G5 (G 214): in another [currency]
+ * than rupees the title names it, "Nothing lent in US dollars yet" ("Nothing borrowed in US dollars yet").
+ */
 @Composable
-private fun LentEmpty(side: LoanDirection, onEvent: (LentEvent) -> Unit) {
+private fun LentEmpty(side: LoanDirection, currency: String, onEvent: (LentEvent) -> Unit) {
     val borrowed = side == LoanDirection.BORROWED
     EmptyState(
         icon = AppIcon.Cash,
-        title = stringResource(if (borrowed) R.string.lend_borrowed_empty_title else R.string.lend_lent_empty_title),
+        title = when {
+            currency == Expense.INR -> stringResource(if (borrowed) R.string.lend_borrowed_empty_title else R.string.lend_lent_empty_title)
+            borrowed -> stringResource(R.string.currency_borrowed_empty_title, currencyWords(currency))
+            else -> stringResource(R.string.currency_lent_empty_title, currencyWords(currency))
+        },
         body = stringResource(if (borrowed) R.string.lend_borrowed_empty_body else R.string.lend_lent_empty_body),
         action = {
             AppButton(
