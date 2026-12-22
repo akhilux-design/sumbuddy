@@ -157,6 +157,34 @@ class BorrowPaymentViewModelTest {
         assertFalse(vm.form().upiOnly)
     }
 
+    /** E 104: the line asks to type who it was from, so choosing someone instead takes it away too (b5). */
+    @Test fun choosingSomeoneOnAUpiIdTakesTheLineAway() = runTest {
+        lend("Vikram")
+        lend("Kiran", day = 12)
+        val vm = open(moneyIn(300_000, from = null, vpa = "sneha.rao@okicici"))
+        assertTrue(vm.form().upiOnly)
+
+        vm.onEvent(BorrowPaymentEvent.PersonPicked(PickerChoices.keyOfPerson(personId("Kiran"))))
+
+        val form = vm.form()
+        assertEquals(listOf("Kiran"), form.picker.rows.filter { it.chosen }.map { it.name })
+        assertEquals("", form.picker.query)
+        assertFalse(form.upiOnly)
+    }
+
+    /** E 111: "Rahul lent me this" on money in with only a UPI ID opens with Rahul chosen and no line under Name. */
+    @Test fun rahulLentMeThisOnAUpiIdStartsWithoutTheLine() = runTest {
+        lend("Rahul Menon")
+        lend("Kiran", day = 12)
+
+        val form = open(moneyIn(100_000, from = null, vpa = "98xxxxxx10@ybl"), personId = personId("Rahul Menon")).form()
+
+        assertEquals(listOf("Rahul"), form.picker.rows.filter { it.chosen }.map { it.name })
+        assertEquals("", form.picker.query)
+        assertFalse(form.upiOnly)
+        assertEquals(0, form.matching)
+    }
+
     @Test fun aBankOrShopNameIsNeverPutInAsAName() = runTest {
         val form = open(moneyIn(300_000, "HDFC BANK LTD")).form()
         assertEquals("", form.picker.query)

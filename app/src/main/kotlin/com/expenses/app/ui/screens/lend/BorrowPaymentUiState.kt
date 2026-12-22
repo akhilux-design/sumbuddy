@@ -32,8 +32,8 @@ sealed interface BorrowPaymentUiState {
      * @param header the money in, read-only, at the top.
      * @param picker the Name field and the PEOPLE rows, on the Borrowed side.
      * @param note the note field as typed.
-     * @param upiOnly true when the SMS printed only a UPI ID, nobody matches it and the Name field is empty (E 104): "The
-     * bank showed only a UPI ID. Type who it was from." under Name.
+     * @param upiOnly true when the SMS printed only a UPI ID, nobody matches it, nobody is chosen and the Name field is
+     * empty (E 104): "The bank showed only a UPI ID. Type who it was from." under Name.
      * @param matching how many people match the money in while two or more do, nobody is chosen and nothing is typed
      * (E 105): "2 people match. Choose who it was from." under PEOPLE; 0 otherwise.
      * @param showError true after "Mark as borrowed" with nobody chosen (E 106): "Choose who you borrowed it from." until

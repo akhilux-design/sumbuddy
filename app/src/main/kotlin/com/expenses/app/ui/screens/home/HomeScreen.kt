@@ -24,17 +24,12 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.SubcomposeLayout
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -112,6 +107,9 @@ private val DividerHeight = 1.dp
  */
 private val FloatingAddGap = Space.s12
 
+/** The two parts of Home's layout, measured in this order: the floating "+ Add expense", then the list under it. */
+private enum class HomeSlot { FloatingAdd, List }
+
 /**
  * The Home tab: greeting with the Me or Family toggle, the month's spending, and below it either the payment
  * waiting for a decision with split totals and the latest expenses, an empty state for a fresh start, or the
@@ -126,14 +124,15 @@ private val FloatingAddGap = Space.s12
  * D 70, D 71); it opens the note as a sheet over the whole scaffold (D 78), and Back closes that sheet.
  *
  * **The floating "+ Add expense"** (1.0.0, build/keep/v1.0.0/spec-F.md b1; design/spec/v1.0.0 F 150 to F 157) is on
- * every Home, Me and Family, whatever follows the spent card: a Primary Large button 16 from the right edge and 12 above
- * the bottom navigation's dock, over the list. It never hides or moves while the list scrolls; it moves with the page
- * when tabs change and presses as every Primary button (the 3D press and `haptic/press`). It opens Add expense, with
- * Family chosen on the Family side ([HomeUiState.addsToFamily]). The list ends with room for it (its measured height,
- * so it holds at any font size): scrolled to the end, the last item stops 12 above it, so nothing stays covered. Screen
- * readers read it first on the page, as "Add expense" ("Add expense, counts in Family" on the Family side). The sheets
- * over Home cover it with their scrim. LATEST has no "+ Add" and manual mode no "Add expense" at the end; Start fresh
- * keeps "Add one by hand".
+ * every Home, Me and Family, whatever follows the spent card: a Primary Large button 16 from the right edge and 12
+ * above the bottom navigation's dock, over the list. It never hides or moves while the list scrolls; it moves with the
+ * page when tabs change and presses as every Primary button (the 3D press and `haptic/press`). It opens Add expense,
+ * with Family chosen on the Family side ([HomeUiState.addsToFamily]). The list ends with room for it (its measured
+ * height, so it holds at any font size; measured before the list, so the room is there from the list's first frame,
+ * also when Home comes back at the end of its list): scrolled to the end, the last item stops 12 above it, so nothing
+ * stays covered. Screen readers read it first on the page, as "Add expense" ("Add expense, counts in Family" on the
+ * Family side). The sheets over Home cover it with their scrim. LATEST has no "+ Add" and manual mode no "Add expense"
+ * at the end; Start fresh keeps "Add one by hand".
  *
  * The screen draws only what lies between the status bar and the bottom navigation; the body scrolls and runs
  * under the bottom navigation.
@@ -154,7 +153,6 @@ fun HomeScreen(
     onEvent: (HomeEvent) -> Unit = {},
 ) {
     val layoutDirection = LocalLayoutDirection.current
-    val density = LocalDensity.current
     // The design gives the body 8 top padding on the tracking and family month screens and 12 on start fresh and
     // manual mode.
     val bodyTop = if (state.content is HomeContent.Tracking || state.content is HomeContent.FamilyMonth) Space.s8 else Space.s12
@@ -162,108 +160,45 @@ fun HomeScreen(
     val end = contentPadding.calculateEndPadding(layoutDirection) + Space.s16
     // The floating Add's bottom edge: 12 above the dock, which starts BottomNavDockTop below the navigation's top.
     val addBottom = (contentPadding.calculateBottomPadding() - BottomNavDockTop).coerceAtLeast(0.dp) + FloatingAddGap
-    // Its height as measured (it grows with the font size, F 157); 0 until it is first measured.
-    var addHeight by remember { mutableIntStateOf(0) }
+    // The floating Add is measured before the list, in the same pass, so the list's first measure already ends with the
+    // room for it (it grows with the font size, F 157). Coming back to Home with a kept scroll position near the end,
+    // the list then keeps it as it was instead of first fitting it to a list without that room.
     // One traversal group, so screen readers can be told to read the floating Add before the list.
-    Box(modifier = modifier.fillMaxSize().semantics { isTraversalGroup = true }) {
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            state = listState,
-            contentPadding = PaddingValues(
-                start = start,
-                top = contentPadding.calculateTopPadding() + bodyTop,
-                end = end,
-                // The end room (F 153): scrolled to the end, the last item stops 12 above the floating Add.
-                bottom = addBottom + with(density) { addHeight.toDp() } + FloatingAddGap,
-            ),
-            verticalArrangement = Arrangement.spacedBy(Space.s12),
-        ) {
-            item(key = "greeting") {
-                AnimatedItem {
-                    Greeting(
-                        user = state.user,
-                        today = state.today,
-                        view = state.view,
-                        onViewChange = { onEvent(HomeEvent.ViewChanged(it)) },
-                    )
-                }
-            }
-            if (state.offline) {
-                item(key = "offline") { AnimatedItem { OfflineBanner(familyMonth = state.content is HomeContent.FamilyMonth) } }
-            }
-            state.billPaidNotices.forEach { notice ->
-                item(key = "bill-paid-${notice.billId}") {
-                    AnimatedItem { BillPaidBanner(notice, onUndo = { onEvent(HomeEvent.UndoBillPaid(notice.paymentIds)) }) }
-                }
-            }
-            state.whatsNew?.let { bar ->
-                // Right above the spent card (v0.3.3 81).
-                item(key = "whats-new") { AnimatedItem { WhatsNewBanner(bar.whatsNew, onSee = { onEvent(HomeEvent.SeeWhatsNew) }) } }
-            }
-            state.note?.let { note ->
-                // Under "Updated to 1.0.0", right above the spent card (design/spec/v1.0.0 D 70, D 71). "Got it" removes it
-                // with the list's motion.
-                item(key = "sms-cut-note") { AnimatedItem { SmsCutNoteBanner(note, onOpen = { onEvent(HomeEvent.OpenNote) }) } }
-            }
-            if ((state.content as? HomeContent.FamilyMonth)?.loading == true) {
-                // The first pull of the family month: the card's placeholder (06-family/06).
-                item(key = "spent-loading") {
-                    AnimatedItem { PlaceholderCard(description = stringResource(R.string.home_family_loading)) }
-                }
-            } else {
-                item(key = "spent") {
-                    AnimatedItem {
-                        val month = monthName(state.month)
-                        val caption = state.familyCaption
-                        // The month ring opens Statistics (v0.3.3 91, 93); none with nothing spent (92).
-                        val ringDescription = stringResource(
-                            if (state.content is HomeContent.FamilyMonth) R.string.home_ring_family else R.string.home_ring_me,
-                        )
-                        BalanceCard(
-                            label = if (caption != null) familySpentLabel(caption, month) else stringResource(R.string.home_spent_label, month),
-                            amount = formatMoney(state.spentMinor, state.currency),
-                            caption = if (caption != null) familyCaptionText(caption) else stringResource(state.content.spentCaption),
-                            onClick = { onEvent(HomeEvent.SpentClicked) },
-                            fadeKey = state.view,
-                            ring = state.ringAmounts.takeIf { it.isNotEmpty() }?.let { MonthRingData(it, ringDescription) },
-                            onRingClick = { onEvent(HomeEvent.StatisticsClicked) },
-                        )
-                    }
-                }
-            }
-            state.familyCard?.let { card ->
-                item(key = "family-card") { AnimatedItem { FamilyCardView(card = card, onEvent = onEvent) } }
-            }
-            state.ignored?.let { ignored ->
-                // In the payment card's place, above the next payment when more wait (v0.3.3 70, 71). Keyed by the payment,
-                // so a bar that names the next one ignored comes in as new and is read out again.
-                item(key = "ignored-${ignored.paymentId}") {
-                    AnimatedItem { IgnoredBanner(ignored, onUndo = { onEvent(HomeEvent.UndoIgnore(ignored.paymentId)) }) }
-                }
-            }
-            when (val content = state.content) {
-                is HomeContent.FamilyMonth -> familyMonthItems(content, onEvent)
-                is HomeContent.Tracking -> trackingItems(content, state.cardBills, state.lent, onEvent)
-                HomeContent.StartFresh -> {
-                    lentItems(state.lent, onEvent)
-                    item(key = "start-fresh") {
-                        AnimatedItem {
-                            StartFreshState(onAdd = { onEvent(HomeEvent.AddExpense) })
-                        }
-                    }
-                }
-                is HomeContent.Manual -> manualItems(content, state.lent, onEvent)
-            }
-        }
-        FloatingAddExpense(
-            family = state.addsToFamily,
-            onClick = { onEvent(HomeEvent.AddExpense) },
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
+    SubcomposeLayout(modifier = modifier.fillMaxSize().semantics { isTraversalGroup = true }) { constraints ->
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val add = subcompose(HomeSlot.FloatingAdd) {
+            FloatingAddExpense(
+                family = state.addsToFamily,
+                onClick = { onEvent(HomeEvent.AddExpense) },
                 // The start padding keeps it within the page at the largest text: at most 328 wide on a 360 phone.
-                .padding(start = start, end = end, bottom = addBottom)
-                .onSizeChanged { addHeight = it.height },
-        )
+                modifier = Modifier.padding(start = start, end = end, bottom = addBottom),
+            )
+        }.map { it.measure(loose) }
+        // From the page's bottom to the floating Add's top: its height and the space under it down to the page's bottom.
+        val addHeight = add.maxOfOrNull { it.height } ?: 0
+        val list = subcompose(HomeSlot.List) {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                state = listState,
+                contentPadding = PaddingValues(
+                    start = start,
+                    top = contentPadding.calculateTopPadding() + bodyTop,
+                    end = end,
+                    // The end room (F 153): scrolled to the end, the last item stops 12 above the floating Add.
+                    bottom = addHeight.toDp() + FloatingAddGap,
+                ),
+                verticalArrangement = Arrangement.spacedBy(Space.s12),
+            ) {
+                homeItems(state, onEvent)
+            }
+        }.map { it.measure(constraints) }
+        val width = list.maxOfOrNull { it.width } ?: constraints.minWidth
+        val height = list.maxOfOrNull { it.height } ?: constraints.minHeight
+        layout(width, height) {
+            // The list first, so the floating Add is drawn over it and takes the touches where it is.
+            list.forEach { it.placeRelative(0, 0) }
+            add.forEach { it.placeRelative(width - it.width, height - it.height) }
+        }
     }
     val whatsNewSheet = state.whatsNew?.takeIf { it.sheetOpen }?.whatsNew
     val noteSheet = state.note?.takeIf { it.sheet == NoteSheet.Note }
@@ -283,6 +218,88 @@ fun HomeScreen(
                 overlay = this,
             )
         }
+    }
+}
+
+/**
+ * Everything in Home's list, top to bottom: the greeting, the banners, the spent card and the body of [HomeUiState.content].
+ */
+private fun LazyListScope.homeItems(state: HomeUiState, onEvent: (HomeEvent) -> Unit) {
+    item(key = "greeting") {
+        AnimatedItem {
+            Greeting(
+                user = state.user,
+                today = state.today,
+                view = state.view,
+                onViewChange = { onEvent(HomeEvent.ViewChanged(it)) },
+            )
+        }
+    }
+    if (state.offline) {
+        item(key = "offline") { AnimatedItem { OfflineBanner(familyMonth = state.content is HomeContent.FamilyMonth) } }
+    }
+    state.billPaidNotices.forEach { notice ->
+        item(key = "bill-paid-${notice.billId}") {
+            AnimatedItem { BillPaidBanner(notice, onUndo = { onEvent(HomeEvent.UndoBillPaid(notice.paymentIds)) }) }
+        }
+    }
+    state.whatsNew?.let { bar ->
+        // Right above the spent card (v0.3.3 81).
+        item(key = "whats-new") { AnimatedItem { WhatsNewBanner(bar.whatsNew, onSee = { onEvent(HomeEvent.SeeWhatsNew) }) } }
+    }
+    state.note?.let { note ->
+        // Under "Updated to 1.0.0", right above the spent card (design/spec/v1.0.0 D 70, D 71). "Got it" removes it
+        // with the list's motion.
+        item(key = "sms-cut-note") { AnimatedItem { SmsCutNoteBanner(note, onOpen = { onEvent(HomeEvent.OpenNote) }) } }
+    }
+    if ((state.content as? HomeContent.FamilyMonth)?.loading == true) {
+        // The first pull of the family month: the card's placeholder (06-family/06).
+        item(key = "spent-loading") {
+            AnimatedItem { PlaceholderCard(description = stringResource(R.string.home_family_loading)) }
+        }
+    } else {
+        item(key = "spent") {
+            AnimatedItem {
+                val month = monthName(state.month)
+                val caption = state.familyCaption
+                // The month ring opens Statistics (v0.3.3 91, 93); none with nothing spent (92).
+                val ringDescription = stringResource(
+                    if (state.content is HomeContent.FamilyMonth) R.string.home_ring_family else R.string.home_ring_me,
+                )
+                BalanceCard(
+                    label = if (caption != null) familySpentLabel(caption, month) else stringResource(R.string.home_spent_label, month),
+                    amount = formatMoney(state.spentMinor, state.currency),
+                    caption = if (caption != null) familyCaptionText(caption) else stringResource(state.content.spentCaption),
+                    onClick = { onEvent(HomeEvent.SpentClicked) },
+                    fadeKey = state.view,
+                    ring = state.ringAmounts.takeIf { it.isNotEmpty() }?.let { MonthRingData(it, ringDescription) },
+                    onRingClick = { onEvent(HomeEvent.StatisticsClicked) },
+                )
+            }
+        }
+    }
+    state.familyCard?.let { card ->
+        item(key = "family-card") { AnimatedItem { FamilyCardView(card = card, onEvent = onEvent) } }
+    }
+    state.ignored?.let { ignored ->
+        // In the payment card's place, above the next payment when more wait (v0.3.3 70, 71). Keyed by the payment,
+        // so a bar that names the next one ignored comes in as new and is read out again.
+        item(key = "ignored-${ignored.paymentId}") {
+            AnimatedItem { IgnoredBanner(ignored, onUndo = { onEvent(HomeEvent.UndoIgnore(ignored.paymentId)) }) }
+        }
+    }
+    when (val content = state.content) {
+        is HomeContent.FamilyMonth -> familyMonthItems(content, onEvent)
+        is HomeContent.Tracking -> trackingItems(content, state.cardBills, state.lent, onEvent)
+        HomeContent.StartFresh -> {
+            lentItems(state.lent, onEvent)
+            item(key = "start-fresh") {
+                AnimatedItem {
+                    StartFreshState(onAdd = { onEvent(HomeEvent.AddExpense) })
+                }
+            }
+        }
+        is HomeContent.Manual -> manualItems(content, state.lent, onEvent)
     }
 }
 

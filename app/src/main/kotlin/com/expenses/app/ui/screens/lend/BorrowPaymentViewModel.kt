@@ -45,8 +45,8 @@ import kotlinx.coroutines.launch
  * - two or more match: nobody is chosen, and "2 people match. Choose who it was from." shows (E 105);
  * - nobody matches and the SMS names a person: the Name field holds the cleaned name ([LendMath.nameFromMoneyIn]) and
  *   "Add “Sneha Rao”" / "Name on the money in" is chosen (E 103);
- * - otherwise the Name field is empty and nobody is chosen; when the SMS printed only a UPI ID, a line says so (E 104).
- *   A UPI ID or a bank's name is never put in as a person's name.
+ * - otherwise the Name field is empty and nobody is chosen; when the SMS printed only a UPI ID, a line says so (E 104)
+ *   until a name is typed or someone is chosen. A UPI ID or a bank's name is never put in as a person's name.
  *
  * Typing works as on Lent to a friend ([PickerChoices]). Money in that cannot be marked shows Nothing to mark here
  * (E 107), at once or when "Mark as borrowed" finds it so ([LendRepository.borrowRefusalFor]). Nothing about the SMS is
@@ -165,7 +165,9 @@ class BorrowPaymentViewModel(
                     ),
                     picker = picker,
                     note = local.note,
-                    upiOnly = local.query.isBlank() && read.cleaned == null && matching == 0 && printsOnlyUpiId(expense),
+                    // Only while nobody is chosen (b5): a person picked, or "Rahul lent me this" (E 111), takes it away.
+                    upiOnly = local.query.isBlank() && !picker.anyoneChosen && read.cleaned == null && matching == 0 &&
+                        printsOnlyUpiId(expense),
                     matching = if (matching >= 2 && !picker.anyoneChosen && local.query.isBlank()) matching else 0,
                     showError = local.showError,
                     saving = local.saving,
