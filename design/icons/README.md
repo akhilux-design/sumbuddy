@@ -1,12 +1,10 @@
 # Icons
 
-58 icons from the Figma design system (Design System page, block "Icons"; `medical`, `sun`, `moon`, `download`,
-`pet`, `gift`, `fuel` and `school` came with 0.3.3; `half`, for a loan that is part repaid, came with
-0.4.0 and is on the Design System page since the merge of 5 Dec 2026), each in two styles:
-
-New in 1.0.0, on the Figma page `v1.0.0` (Group/01 New components and icons) until 1.0.0 is merged into the Design
-System page: `camera` (Fill in from a photo, part F) and `coins` (other currencies, part G). Both are converted to
-drawables like the rest (`ic_camera_line`, `ic_camera_3d`, `ic_coins_line`, `ic_coins_3d`) and are in the names below.
+60 icons, each in two styles. 58 are from the Figma design system (Design System page, block "Icons"; `medical`, `sun`,
+`moon`, `download`, `pet`, `gift`, `fuel` and `school` came with 0.3.3; `half`, for a loan that is part repaid, came
+with 0.4.0 and is on the Design System page since the merge of 5 Dec 2026). Two are new in 1.0.0 and are on the Figma
+page `v1.0.0` (Group/01 New components and icons) until that page is merged: `camera` (Fill in from a photo) and `coins`
+(other currencies).
 
 | Style | SVG source | Android drawable | Size | Colour |
 |---|---|---|---|---|
@@ -22,7 +20,8 @@ licence, Copyright (c) 2013-2023 Cole Bemis); `pet`, `fuel` and `school` are dra
 ISC licence, a fork of Feather). The notices are in `THIRD_PARTY_NOTICES.md`.
 `pet`, `gift`, `fuel` and `school` are offered only to categories of your own (`CustomCategoryIcons`).
 The bottom bar and back arrow have their own drawables (`ic_nav_home`, `ic_nav_groups`, `ic_nav_activity`,
-`ic_nav_you`, `ic_back`), taken from the Bottom Nav and Top Bar components.
+`ic_nav_you`, `ic_back`), taken from the Bottom Nav and Top Bar components. The plus of the bar's Add tab (1.0.0) is
+the line icon `plus`.
 The launcher icon and the notifications' small icon (`ic_notification`) are the logo, not icons: their sources are in
 `design/brand/` (see its README). Every notification uses the small icon with the brand colour (`appLook` in
 `ui/theme/NotificationLook.kt`).
@@ -49,8 +48,8 @@ The central bank of the UAE asks for at least 12 px in height, a clear space of 
 the shape unchanged; `CurrencySignImage` keeps the first two at every text size, for all three signs. Its guide also
 says (page 11): "Never use the currency symbol and 'AED' together — use one or the other, not both." The app reads that
 as a rule for amounts, and no amount carries the sign; the chip and the rows are labels that name the currency, where
-the sign is new and the code is what tells people which it is (build/keep/v1.0.0/questions.md OW-4). Where the signs
-come from: `THIRD_PARTY_NOTICES.md`.
+the sign is new and the code is what tells people which it is (decided 2026-12-23). Where the signs come from:
+`THIRD_PARTY_NOTICES.md`.
 
 ## Updating icons
 
