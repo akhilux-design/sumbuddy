@@ -168,7 +168,8 @@ that bill and tap Mark as paid." (`CardBillReader.observeBillPaidBy`).
 
 On the Me side, between Split totals and the "Latest" header: Label "CARD BILLS" (Label, upper, `text/secondary`),
 then one List card (`surface`, radius 16, padding 12, gap 12) with one Info Row per bill on Home (2.2), `Icon/card`
-3D, tap → `CardBillView(billId)`. Hidden when there is none, in manual mode and on the Family side.
+3D, tap → `CardBillView(billId)`. Hidden when there is none, in manual mode, on the Family side and, since 1.0.0,
+while a currency other than rupees is open (the message below too).
 
 - Title: "HDFC Millennia bill".
 - Subtitle: "₹24,300 due in 5 days" (or "due today", "due tomorrow", "was due 14 Nov", "₹24,300 to pay" without a
@@ -217,12 +218,13 @@ The push carries only group and member ids (`docs/server.md` 4.11). Nothing abou
   are off (`areNotificationsEnabled` false), does nothing; else posts and sets `remindedAt = now`.
 - `CardBillNotifications`: channel, post, cancel.
 
-**`sync()` is called**: after each `ingest` whose result has `cardBills` or `credits` (`IncomingSmsWorker`,
-`ScanWorker`); after `setRemindersOn`, `setTrackingMode`, `setTracked` and any bill deletion (`deleteBefore`); once
-in `ExpensesApplication.onCreate` (heals after an update or a missed run). Group changes need no sync: the text is
-made at run time. Since 0.3.3 also whenever a bill is marked paid or not (the `card_bills` table is watched) and
-whenever the Card bill payments change: one stored, a category changed into or out of Card bill, a match undone
-(`observeCardBillPayments` is watched in `ExpensesApplication`).
+**`sync()` is called**: after each `ingest` whose result has `cardBills` or `credits` (`ScanWorker`, and
+`NewPaymentsFollowUp` for a new SMS and, since 1.0.0, a payment notification); after `setRemindersOn`,
+`setTrackingMode`, `setTracked` and any bill deletion (`deleteBefore`); once in `ExpensesApplication.onCreate` (heals
+after an update or a missed run). Group changes need no sync: the text is made at run time. Since 0.3.3 also whenever
+a bill is marked paid or not (the `card_bills` table is watched) and whenever the Card bill payments change: one
+stored, a category changed into or out of Card bill, a match undone (`observeCardBillPayments` is watched in
+`ExpensesApplication`).
 
 **Reboot**: WorkManager keeps the work and re-schedules it after a reboot itself (its own boot receiver comes with
 the library). The start-up `sync()` covers the rest.

@@ -49,11 +49,11 @@ Read from `design/spec/screens/02-everyday` (Groups tab, split screens), `03-get
    JWKS and issues its own access token (24 h; every request still checks the session row, 4.4) and refresh token
    (60 days, rotated). No phone OTP.
 3. **The phone is the source of its own truth; the server holds only what is shared.** SMS text, personal (unsplit)
-   expenses, accounts, cards, card bills, notes, categories rules, the person's own categories (0.3.3: their names
-   and icons; a shared expense in one goes as Other), split rules and money lent to friends (0.4.0: loans, the
-   friends' names, repayments) never leave the phone. The server
-   gets a group expense only when the user puts it in a group (Split, Add expense with Split, or a recurring rule the
-   user turned on).
+   expenses, accounts, cards, card bills, notes, categories rules, the person's own categories (0.3.3: their names and
+   icons; a shared expense in one goes as Other), split rules, money lent to friends (0.4.0: loans, the friends'
+   names, repayments) and, since 1.0.0, money borrowed, income, payments in other currencies, photos and the text of
+   payment notifications never leave the phone. The server gets a group expense only when the user puts it in a
+   group (Split, Add expense with Split, or a recurring rule the user turned on).
 4. **Offline first.** Every write happens in Room first, goes into an outbox with a client-made id and an
    idempotency key, and is sent later. Reads come from Room only.
 5. **One version counter per group.** Every accepted mutation bumps the group's version by one; every row it touches
@@ -2038,9 +2038,14 @@ it through personal rows:
   payment may already count in full.
 - **Recurring rule** (`grp_split_rules.auto`): a new DETECTED payment whose merchant key has an auto rule is split by
   `IngestPipeline`'s caller right after detection, with a notification ("Split with Flat 302") as flow lane 03 says;
-  the expense has `auto = true`.
+  the expense has `auto = true`. Since 1.0.0 a payment read from an email is never split by itself: it waits.
 
 ### 9.5 Settling up on the phone
+
+Since 1.0.0 a payment the app read from a payment notification (`docs/product.md` "Small payments after the bank SMS
+cut") goes through the same matching, so "SMS" below stands for both. Two things are never settled by themselves any
+more: a payment read from an email, since anyone can send one (a debit waits, and a credit is asked about), and money
+in from a friend with a loan either way, lent or borrowed (it is asked about). Only rupees are matched.
 
 - **Pay by UPI** (03/00): open `upi://pay?...` with the friend's `upiId`; insert `grp_pending_upi`. When a DEBIT SMS of
   that exact amount arrives within 30 minutes (and, when the SMS shows the payee's UPI ID, it is the friend's), record
@@ -2247,8 +2252,8 @@ The full rules are docs/family.md 6 to 8; the server's side is 4.18. In short:
 
 ## 10. Security and privacy checklist
 
-- [ ] No SMS text, SMS sender, account, card, bank, bill, note, "paid with", exact time or personal (unsplit) expense
-      in any request. A unit test on the DTOs and a review of every `GroupsApi` call.
+- [ ] No SMS text, SMS sender, notification or photo text, account, card, bank, bill, note, "paid with", exact time or
+      personal (unsplit) expense in any request. A unit test on the DTOs and a review of every `GroupsApi` call.
 - [ ] Phone number and UPI ID only if the user typed them; shown only to members of their groups; the phone number
       never in the link page. The UPI ID is on the link page for whoever owes that person (it may contain a phone
       number; the field must say so, 13). The SMS-detected UPI ID is never uploaded without the user choosing it.
@@ -2379,8 +2384,9 @@ hand-written router; hand-written validators. (`@cloudflare/vitest-pool-workers`
 - **Splitwise import**: the server route is built (4.17, 2026-11-18); the file is read on the phone only
   (docs/splitwise-import.md).
 - **Plus**: never.
-- Foreign currencies (INR only), receipt scan, exports, automatic WhatsApp sending (Android cannot send for the user;
-  automatic card bill reminders remain local notifications to the user).
+- Foreign currencies (INR only: since 1.0.0 the app tracks other currencies on the phone, and groups stay in rupees),
+  receipt scan (Fill in from a photo reads on the phone and sends nothing), exports, automatic WhatsApp sending
+  (Android cannot send for the user; automatic card bill reminders remain local notifications to the user).
 
 ## 13. Open points for the lead and product
 
