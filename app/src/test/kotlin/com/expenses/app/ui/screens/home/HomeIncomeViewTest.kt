@@ -207,6 +207,13 @@ class HomeIncomeViewTest {
         assertEquals(1, count("1 more after this"))
     }
 
+    /** At a larger text size the letters reach past their line; the card's tap area does not cut them ("company."). */
+    @Test fun theQuestionsLastLineIsNotCutAtALargerText() {
+        show(HomeIncomeSamples.asksTwo, fontScale = 1.6f)
+        val ask = compose.onNodeWithText("Is this income?", substring = true, useUnmergedTree = true).fetchSemanticsNode()
+        assertEquals("the part on the screen is the whole text", ask.size.height.toFloat(), ask.boundsInRoot.height, 0.5f)
+    }
+
     // ---- the bars ----
 
     @Test fun eachBarSaysWhatWasAnsweredOnceWithUndo() {

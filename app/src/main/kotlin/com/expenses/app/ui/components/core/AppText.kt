@@ -8,6 +8,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -22,6 +23,8 @@ import com.expenses.app.ui.theme.AppTheme
  * An amount in it that is not in rupees is read by its currency's name ("JP¥4,500" as "4,500 Japanese yen", 1.0.0
  * spec-G.md "Accessibility names"; [spokenMoneyOrNull]): in the open currency, or in the one a row or a page provides
  * ([com.expenses.app.ui.format.ReadAmountsIn]). Rupees are read as written.
+ *
+ * @param onTextLayout called while the text is measured, with its lines, for a caller that sizes itself by them.
  */
 @Composable
 fun AppText(
@@ -32,11 +35,13 @@ fun AppText(
     textAlign: TextAlign = TextAlign.Unspecified,
     maxLines: Int = Int.MAX_VALUE,
     overflow: TextOverflow = TextOverflow.Ellipsis,
+    onTextLayout: ((TextLayoutResult) -> Unit)? = null,
 ) {
     BasicText(
         text = text,
         modifier = modifier.spokenAs(spokenMoneyOrNull(text)).designLineHeight(style),
         style = style.copy(color = color, textAlign = textAlign),
+        onTextLayout = onTextLayout,
         maxLines = maxLines,
         overflow = overflow,
     )

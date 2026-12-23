@@ -67,6 +67,13 @@ val homeScreenPreviews: List<PreviewEntry> = listOf(
     homePreview(name = "home-f155-family-month", state = HomeSamples.familyMonth),
     homePreview(name = "home-f156-home-family-side-without-a-family", state = HomeSamples.familyNoFamily),
     homePreview(name = "home-f157-home-at-the-largest-text", state = HomeSamples.f150PaymentWaiting, largestText = true),
+    // F 157b: the same scrolled to the payment card, whose source stands under its tag at this text size.
+    homePreview(
+        name = "home-f157b-home-payment-card-at-the-largest-text",
+        state = HomeSamples.f150PaymentWaiting,
+        scroll = HomeScroll.By(470.dp),
+        largestText = true,
+    ),
     // Not drawn: the end of the list (8 above the bar, spec-J.md R43) of the longest Me side (CARD BILLS, LENT, five rows), of manual mode and of the family month.
     homePreview(name = "home-f153-longest-home-end-of-the-list", state = HomeSamples.f153LongestHome, scroll = HomeScroll.ToEnd),
     homePreview(name = "home-f153-manual-mode-end-of-the-list", state = HomeSamples.f151ManualMode, scroll = HomeScroll.ToEnd),
@@ -91,8 +98,8 @@ val homeScreenPreviews: List<PreviewEntry> = listOf(
     homePreview(name = "home-i263-home-not-income-from-the-question", state = HomeIncomeSamples.kept),
     homePreview(name = "home-i264-home-two-waiting-to-be-asked", state = HomeIncomeSamples.asksTwo),
     homePreview(name = "home-i265-home-manual-mode-asks", state = HomeIncomeSamples.manualAsks),
-    // Not drawn: money in of an earlier day ("••4521 · 15 Nov") with "2 more after this"; the question at Android's largest
-    // font size; and I 258's long amounts in rupees, "₹1,23,45,678" over "+₹2,00,00,000".
+    // Not drawn: money in of an earlier day ("••4521 · 15 Nov") with "2 more after this"; and I 258's long amounts in
+    // rupees, "₹1,23,45,678" over "+₹2,00,00,000". The question at Android's largest font size is I 264b.
     homePreview(name = "home-i264-an-earlier-day-two-more", state = HomeIncomeSamples.asksAboutYesterday),
     homePreview(name = "home-i264-at-the-largest-text", state = HomeIncomeSamples.asksTwo, scroll = HomeScroll.By(470.dp), largestText = true),
     homePreview(

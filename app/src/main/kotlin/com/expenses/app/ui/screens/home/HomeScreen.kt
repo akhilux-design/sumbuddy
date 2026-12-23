@@ -38,7 +38,6 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -692,39 +691,34 @@ private fun IncomeQuestionCard(question: IncomeQuestion, today: LocalDate, onEve
             stringResource(R.string.income_bar_counted_from, stringResource(R.string.income_amount_spoken, amount), question.payer),
             ask,
         )
-        Column(
-            modifier = Modifier
-                .clip(RoundedCornerShape(Radius.sm))
-                .clickable(onClickLabel = stringResource(R.string.home_income_open)) {
-                    onEvent(HomeEvent.ExpenseTapped(ActivityItemId.Expense(question.id)))
+        Box {
+            Column(modifier = Modifier.clearAndSetSemantics {}, verticalArrangement = Arrangement.spacedBy(Space.s12)) {
+                TagAndSource(tag = tag, tone = TagTone.Brand, source = incomeSourceText(question, today))
+                Column(verticalArrangement = Arrangement.spacedBy(Space.s4)) {
+                    AppText(
+                        text = stringResource(R.string.income_bar_counted_from, stringResource(R.string.income_amount_plus, amount), question.payer),
+                        style = AppTheme.type.headingL,
+                        modifier = Modifier.fillMaxWidth(),
+                        color = AppTheme.colors.textPrimary,
+                    )
+                    AppText(
+                        text = ask,
+                        style = AppTheme.type.bodyM,
+                        modifier = Modifier.fillMaxWidth(),
+                        color = AppTheme.colors.textSecondary,
+                    )
                 }
-                .semantics { contentDescription = said },
-            verticalArrangement = Arrangement.spacedBy(Space.s12),
-        ) {
-            Row(modifier = Modifier.fillMaxWidth().clearAndSetSemantics {}, verticalAlignment = Alignment.CenterVertically) {
-                Tag(label = tag, tone = TagTone.Brand)
-                AppText(
-                    text = incomeSourceText(question, today),
-                    style = AppTheme.type.caption,
-                    modifier = Modifier.weight(1f).padding(start = Space.s8),
-                    color = AppTheme.colors.textSecondary,
-                    textAlign = TextAlign.End,
-                )
             }
-            Column(modifier = Modifier.clearAndSetSemantics {}, verticalArrangement = Arrangement.spacedBy(Space.s4)) {
-                AppText(
-                    text = stringResource(R.string.income_bar_counted_from, stringResource(R.string.income_amount_plus, amount), question.payer),
-                    style = AppTheme.type.headingL,
-                    modifier = Modifier.fillMaxWidth(),
-                    color = AppTheme.colors.textPrimary,
-                )
-                AppText(
-                    text = ask,
-                    style = AppTheme.type.bodyM,
-                    modifier = Modifier.fillMaxWidth(),
-                    color = AppTheme.colors.textSecondary,
-                )
-            }
+            // Over the words, not around them: its rounded corners would cut the tails of the last line at a larger text size.
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .clip(RoundedCornerShape(Radius.sm))
+                    .clickable(onClickLabel = stringResource(R.string.home_income_open)) {
+                        onEvent(HomeEvent.ExpenseTapped(ActivityItemId.Expense(question.id)))
+                    }
+                    .semantics { contentDescription = said },
+            )
         }
         EqualActions(spacing = Space.s8) {
             AppButton(
@@ -825,17 +819,13 @@ private fun DetectedPaymentCard(payment: DetectedPayment, onEvent: (HomeEvent) -
             },
             verticalArrangement = Arrangement.spacedBy(Space.s12),
         ) {
-            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Tag(label = stringResource(R.string.home_detected_tag), tone = TagTone.Yellow)
-                // Pushed to the end; the start padding keeps it clear of the tag when a large font makes both wide.
-                AppText(
-                    text = detectedSourceText(payment),
-                    style = AppTheme.type.caption,
-                    modifier = Modifier.weight(1f).padding(start = Space.s8),
-                    color = AppTheme.colors.textSecondary,
-                    textAlign = TextAlign.End,
-                )
-            }
+            TagAndSource(
+                tag = stringResource(R.string.home_detected_tag),
+                tone = TagTone.Yellow,
+                source = detectedSourceText(payment),
+                // Alone it is wider than the card at the largest text sizes (F 157b).
+                tagLines = 2,
+            )
             Column(verticalArrangement = Arrangement.spacedBy(Space.s4)) {
                 val merchant = payment.merchant ?: stringResource(R.string.home_detected_no_merchant)
                 // A payee known only by its UPI ID is shown whole and breaks only after its "@" ("₹312 to" /
