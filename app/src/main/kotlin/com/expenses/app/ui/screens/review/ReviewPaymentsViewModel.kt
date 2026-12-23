@@ -181,8 +181,8 @@ class ReviewPaymentsViewModel(
     /**
      * The screen's state. The payments, the figures and the run each follow the open currency at their own moment: until
      * all three are in the same one, the last state, whole in the currency before, stays. Not once the screen was left,
-     * though: opened again in another currency it is loading, never the run of the currency before ([keptInItsCurrency];
-     * W14, CL-14).
+     * though: opened again in another currency it is loading, never the run of the currency before, nor "nothing waiting",
+     * which closes the screen ([keptInItsCurrency]; W14, CL-14).
      */
     val state: StateFlow<ReviewPaymentsUiState> = combine(waiting, figures, local, customCategories) { waiting, figures, local, custom ->
         if (waiting.currency != figures.currency || local.isOfAnotherCurrencyThan(waiting.currency.code)) {
@@ -191,7 +191,13 @@ class ReviewPaymentsViewModel(
             uiState(waiting, figures, local, custom)
         }
     }.filterNotNull()
-        .stateIn(viewModelScope, keptInItsCurrency(open, STOP_TIMEOUT_MILLIS) { state.value.readIn }, ReviewPaymentsUiState.Loading)
+        .stateIn(
+            viewModelScope,
+            keptInItsCurrency(open, STOP_TIMEOUT_MILLIS, closes = { state.value == ReviewPaymentsUiState.NothingWaiting }) {
+                state.value.readIn
+            },
+            ReviewPaymentsUiState.Loading,
+        )
 
     /** The payments on the stack now, oldest first, as last read, and the run they are of; see [onStack]. */
     @Volatile private var shown: Shown = Shown(run = 0, payments = emptyList())

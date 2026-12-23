@@ -216,7 +216,7 @@ private fun YouRoute(
         )
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
-    // 1.0.0 part G: the Currency sheet's own ViewModel; it reads the currencies only while the sheet is open.
+    // 1.0.0 part G: the Currency sheet's own ViewModel; it reads what the currencies hold only while the sheet is open.
     val currencySheetModel = currencySheetViewModel()
     CollectEffects(currencySheetModel.effect) { effect ->
         when (effect) {

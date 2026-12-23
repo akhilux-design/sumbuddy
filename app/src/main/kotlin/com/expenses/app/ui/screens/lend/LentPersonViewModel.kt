@@ -246,7 +246,9 @@ class LentPersonViewModel(
         }
     }.stateIn(
         viewModelScope,
-        keptInItsCurrency(openCurrency, STOP_TIMEOUT_MILLIS) { (state.value as? LentPersonUiState.Shown)?.currency },
+        keptInItsCurrency(openCurrency, STOP_TIMEOUT_MILLIS, closes = { state.value == LentPersonUiState.Gone }) {
+            (state.value as? LentPersonUiState.Shown)?.currency
+        },
         LentPersonUiState.Loading,
     )
 

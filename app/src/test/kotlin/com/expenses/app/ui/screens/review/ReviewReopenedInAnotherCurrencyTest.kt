@@ -121,11 +121,16 @@ class ReviewReopenedInAnotherCurrencyTest {
 
     private fun status(payee: String): ExpenseStatus = runBlocking { test.expenses.get(ids.getValue(payee))!!.status }
 
-    /** The app's navigation as `AppNavHost` shapes it, with Review payments' own route; opened there from Home. */
-    private fun openReviewPayments() {
+    /**
+     * The app's navigation as `AppNavHost` shapes it, with Review payments' own route; opened there from Home. Without
+     * [rupeesWait] only the dollar payments wait.
+     */
+    private fun openReviewPayments(rupeesWait: Boolean = true) {
         runBlocking {
-            waiting(18_000, Expense.INR, "Swiggy", nov(9))
-            waiting(30_000, Expense.INR, "Zomato", nov(10))
+            if (rupeesWait) {
+                waiting(18_000, Expense.INR, "Swiggy", nov(9))
+                waiting(30_000, Expense.INR, "Zomato", nov(10))
+            }
             waiting(1_299, "USD", "Netflix", nov(11))
             waiting(640, "USD", "Starbucks", nov(12))
         }
@@ -150,7 +155,7 @@ class ReviewReopenedInAnotherCurrencyTest {
             }
         }
         compose.runOnIdle { nav.navigate(ReviewPayments) }
-        shows("Swiggy")
+        shows(if (open.value == rupees) "Swiggy" else "Netflix")
     }
 
     private fun shows(text: String) = compose.waitUntil("$text shows", 10_000) {
@@ -163,15 +168,15 @@ class ReviewReopenedInAnotherCurrencyTest {
         waitUntil("$payee is added") { status(payee) == ExpenseStatus.ADDED }
     }
 
-    /** The Add expense tile over Review payments, Back to Home, then the You tab, for longer than its state is still read. */
+    /** The Add expense tile over Review payments, Back to Home, then the You tab. */
     private fun leaveForYou() {
         compose.runOnIdle { nav.openLink(AppLink.AddExpense) }
         compose.runOnIdle { nav.popBackStack() }
         compose.runOnIdle { nav.openTab(MainTab.You) }
         compose.waitForIdle()
-        away()
     }
 
+    /** Longer than the state of a screen that was left is still read. */
     private fun away() {
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(6))
         compose.waitForIdle()
@@ -194,8 +199,8 @@ class ReviewReopenedInAnotherCurrencyTest {
     }
 
     /** Only the frame of a screen being read: its title with the dollar Tag, no card and nothing to tap on one. */
-    private fun assertNothingOfTheRupeeRun() {
-        for (gone in listOf("Zomato", "2 of 2", "All sorted", "Add", "Ignore", "Undo", "Add all", "Done")) {
+    private fun assertOnlyTheLoadingFrame() {
+        for (gone in listOf("Zomato", "Netflix", "2 of 2", "All sorted", "Add", "Ignore", "Undo", "Add all", "Done")) {
             compose.onAllNodesWithText(gone).assertCountEquals(0)
         }
         compose.onNodeWithContentDescription("Review payments, US dollars").assertExists()
@@ -206,7 +211,6 @@ class ReviewReopenedInAnotherCurrencyTest {
         compose.onNodeWithText("1 of 2").assertExists()
         compose.onNodeWithText("Undo").assertDoesNotExist()
         assertOnReviewPayments()
-        assertEquals(ExpenseStatus.ADDED, status("Swiggy"))
         assertEquals(ExpenseStatus.DETECTED, status("Netflix"))
         assertEquals(ExpenseStatus.DETECTED, status("Starbucks"))
     }
@@ -218,15 +222,17 @@ class ReviewReopenedInAnotherCurrencyTest {
         shows("Zomato")
         compose.onNodeWithText("2 of 2").assertExists()
         leaveForYou()
+        away()
         open(dollars)
 
         reads.hold(HeldReads.WAITING, "USD")
         homeTab()
         assertOnReviewPayments()
-        assertNothingOfTheRupeeRun()
+        assertOnlyTheLoadingFrame()
 
         reads.release()
         assertTheDollarRunIsNew()
+        assertEquals(ExpenseStatus.ADDED, status("Swiggy"))
         assertEquals(ExpenseStatus.DETECTED, status("Zomato"))
     }
 
@@ -237,12 +243,38 @@ class ReviewReopenedInAnotherCurrencyTest {
         add("Zomato")
         shows("All sorted")
         leaveForYou()
+        away()
         open(dollars)
 
         reads.hold(HeldReads.SPENT, "USD")
         homeTab()
         assertOnReviewPayments()
-        assertNothingOfTheRupeeRun()
+        assertOnlyTheLoadingFrame()
+
+        reads.release()
+        assertTheDollarRunIsNew()
+        assertEquals(ExpenseStatus.ADDED, status("Swiggy"))
+        assertEquals(ExpenseStatus.ADDED, status("Zomato"))
+    }
+
+    /**
+     * Left in dollars, and rupees, in which nothing waits, opened while it is still read; dollars again later. "Nothing
+     * waiting" closes the screen, so it is not what the screen comes back with: before, it closed at once, over Home, though
+     * two dollar payments wait.
+     */
+    @Test fun nothingWaitingInRupeesDoesNotCloseItInDollars() {
+        open.value = dollars
+        openReviewPayments(rupeesWait = false)
+        leaveForYou()
+        open(rupees)
+        waitUntil("nothing waits in rupees") { made.single().state.value == ReviewPaymentsUiState.NothingWaiting }
+        away()
+        open(dollars)
+
+        reads.hold(HeldReads.WAITING, "USD")
+        homeTab()
+        assertOnReviewPayments()
+        assertOnlyTheLoadingFrame()
 
         reads.release()
         assertTheDollarRunIsNew()

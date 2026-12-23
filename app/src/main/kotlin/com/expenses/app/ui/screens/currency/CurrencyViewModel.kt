@@ -16,7 +16,6 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -209,7 +208,10 @@ class CurrencyViewModel(
         }
     }.distinctUntilChanged()
 
-    /** What the sheet shows; null until it is read. */
+    /**
+     * What the sheet shows; null until it is read, and again until the first read of another currency opened while it was
+     * closed (a link): it never opens with the tick on the currency before ([keptInItsCurrency]; W14, CL-14).
+     */
     val state: StateFlow<CurrencySheetUiState?> = combine(totals, lines, asking) { shown, extra, asking ->
         val lineCodes = extra.keys.filter { it !in shown.open.added }
         val items = CurrencyCatalog.sheetOrder(shown.open.added + lineCodes).map { code ->
@@ -222,7 +224,7 @@ class CurrencyViewModel(
             )
         }
         CurrencySheetUiState(month = shown.month, open = shown.open.code, items = items, deleting = asking)
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), null)
+    }.stateIn(viewModelScope, keptInItsCurrency(currencies.open, STOP_TIMEOUT_MILLIS) { state.value?.open }, null)
 
     /** Handles what the person did; [CurrencySheetEvent.AddCurrency] is the host's. */
     fun onEvent(event: CurrencySheetEvent) {

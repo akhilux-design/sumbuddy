@@ -8,7 +8,9 @@ import com.expenses.app.data.model.ExpenseSource
 import com.expenses.app.data.model.ExpenseStatus
 import com.expenses.app.data.model.OpenCurrency
 import com.expenses.app.data.model.PaidWith
+import com.expenses.app.data.repository.CurrencyRepository
 import com.expenses.app.data.repository.HeldReads
+import com.expenses.app.data.repository.RoomTransactionRunner
 import com.expenses.app.data.repository.TestClock
 import com.expenses.app.data.repository.TestDatabase
 import com.expenses.app.data.repository.nov
@@ -59,6 +61,7 @@ import java.time.YearMonth
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
@@ -71,6 +74,8 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -723,6 +728,75 @@ class WholeInOneCurrencyTest {
         )
     }
 
+    /**
+     * The Currency sheet on You, opened again after a dollar payment's link: never the tick on rupees, with Remove on the
+     * dollars that are open.
+     */
+    @Test fun theCurrencySheetComesBackInDollars() = runTest {
+        payments()
+        val settings = settings()
+        val currencies = CurrencyRepository(settings, test.db.currencyDao(), test.expenses, loans, RoomTransactionRunner(test.db))
+        fun CurrencySheetUiState?.isTickedOn(code: String): Boolean = this?.open == code &&
+            items == listOf(
+                CurrencySheetItem.Currency(Expense.INR, 90_000, selected = code == Expense.INR, removable = false, hasIncome = true),
+                CurrencySheetItem.Currency("USD", 299, selected = code == "USD", removable = code != "USD", hasIncome = true),
+            )
+        comesBackInDollars(
+            viewModels.keep { CurrencyViewModel(currencies, flowOf(november)) }.state, blank = null,
+            switch = { settings.setCurrentCurrency(it.code) },
+            inRupees = { it.isTickedOn(Expense.INR) }, inDollars = { it.isTickedOn("USD") },
+        )
+    }
+
+    /**
+     * Rahul owes nothing in dollars, opened soon after his page was left: it is gone, which closes it. Back in rupees it is
+     * read again first, so it is not closed by what was kept.
+     */
+    @Test fun aPersonGoneInDollarsIsReadAgainInRupees() = runTest {
+        payments()
+        val rahul = loans.observePeople().first().single { it.person.name == "Rahul" }.person.id
+        val state = viewModels.keep { LentPersonViewModel(rahul, loans, TestClock, open) }.state
+        fun LentPersonUiState.isInRupees() = this is LentPersonUiState.Shown && lent?.outMinor == 700_000L && currency == Expense.INR
+        leftFor(1_000, state, inRupees = { it.isInRupees() })
+        open.value = dollars
+        state.first { it == LentPersonUiState.Gone }
+        advanceTimeBy(6_000)
+        open.value = rupees
+        runCurrent()
+        val drawn = drawnBack(state) { it.isInRupees() }
+        assertEquals(LentPersonUiState.Loading, drawn.first())
+        assertTrue("drawn: $drawn", drawn.drop(1).all { it.isInRupees() })
+    }
+
+    /**
+     * The same with no switch: both rupee payments are added elsewhere soon after Review payments was left, then another
+     * one comes. "Nothing waiting" closes the screen, so it is not what it comes back with.
+     */
+    @Test fun nothingWaitingIsReadAgainInTheSameCurrency() = runTest {
+        payments()
+        val state = review().state
+        leftFor(1_000, state, inRupees = { it.card("Swiggy", Expense.INR) })
+        test.expenses.addWaiting(listOf(ids.getValue("Swiggy"), ids.getValue("Zomato")))
+        state.first { it == ReviewPaymentsUiState.NothingWaiting }
+        advanceTimeBy(6_000)
+        waiting(4_000, Expense.INR, "Metro", nov(13))
+        val drawn = drawnBack(state) { it.card("Metro", Expense.INR) }
+        assertEquals(ReviewPaymentsUiState.Loading, drawn.first())
+        assertTrue("drawn: $drawn", drawn.drop(1).all { it.card("Metro", Expense.INR) })
+    }
+
+    /** Dollars opened and rupees again while it was away: what it kept went with the dollars, so it starts as when opened new. */
+    @Test fun aSwitchThereAndBackStartsNew() = runTest {
+        payments()
+        val state = yourMonth().state
+        leftFor(6_000, state, inRupees = { it?.currency == Expense.INR && it.spentMinor == 90_000L })
+        open.value = dollars
+        runCurrent()
+        open.value = rupees
+        runCurrent()
+        assertEquals(listOf(null, 90_000L), drawnBack(state) { it != null }.map { it?.spentMinor })
+    }
+
     /** Left just before its reads stop, dollars opened, and the dollar rows not read when they do: the rupees go too. */
     @Test fun aSwitchStillReadWhenTheReadsStopComesBackInDollars() = runTest {
         payments()
@@ -731,6 +805,8 @@ class WholeInOneCurrencyTest {
         reads.hold(HeldReads.ADDED, "USD")
         open.value = dollars
         advanceTimeBy(2_000)
+        // The other dollar reads may be on the database's threads now: what was kept goes once they have ended.
+        withContext(Dispatchers.IO) { withTimeoutOrNull(5_000) { while (state.value != null) delay(1) } }
         reads.release()
         val drawn = drawnBack(state) { it?.currency == "USD" }
         assertEquals(listOf(null, "USD"), drawn.map { it?.currency })
@@ -747,7 +823,7 @@ class WholeInOneCurrencyTest {
         assertEquals(listOf("USD"), drawnBack(state) { it?.currency == "USD" }.map { it?.currency }.distinct())
     }
 
-    /** In the currency it was left in a screen is back at once, however long it was away: no loading frame. */
+    /** With no other currency opened meanwhile a screen is back at once, however long it was away: no loading frame. */
     @Test fun inTheSameCurrencyAScreenIsBackAtOnce() = runTest {
         payments()
         val month = yourMonth().state
