@@ -1,7 +1,9 @@
 package com.expenses.app.ui.screens.currency
 
 import android.graphics.Bitmap
+import android.graphics.Color as AndroidColor
 import android.graphics.Rect
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
@@ -15,6 +17,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.Density
 import com.expenses.app.ui.format.CurrencyInfo
 import com.expenses.app.ui.theme.AppTheme
+import kotlin.math.abs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -111,6 +114,7 @@ class CurrencyChipTest {
                 }
             }
         }
+        val signs = mutableMapOf<Triple<String, Float, Boolean>, Rect>()
         for (scale in scales) {
             fun chip(code: String, dark: Boolean) = compose.onNodeWithTag("$code $scale $dark").captureToImage().asAndroidBitmap()
             // Measured in Light, where no other part of a chip has the circle's colour (in Dark the outline has it).
@@ -123,14 +127,25 @@ class CurrencyChipTest {
                 // inside the circle, and (the dirham and the riyal) never under 12 high.
                 for (dark in themes) {
                     val sign = requireNotNull(chip(code, dark).boundsOf(ink.getValue(dark), within = bounds!!)) { "$code's sign at $scale, dark $dark" }
+                    signs[Triple(code, scale, dark)] = sign
                     val clear = sign.height() / 3 - Soft
                     val said = "$code's sign at $scale, dark $dark: $sign in $bounds"
                     assertTrue(said, sign.left - bounds.left >= clear && bounds.right - sign.right >= clear)
                     assertTrue(said, sign.top - bounds.top >= clear && bounds.bottom - sign.bottom >= clear)
-                    if (code != "OMR") assertTrue(said, sign.height() >= 12 * PxPerDp - Soft)
+                    // Pixels of the exact colour leave out the soft row at each end of the sign, which costs up to two more.
+                    if (code != "OMR") assertTrue(said, sign.height() >= 12 * PxPerDp - Soft - 2)
                 }
             }
             assertNull("CHF has no circle at $scale", chip("CHF", false).boundsOf(circle.getValue(false), atLeast = CirclePixels))
+        }
+        // The least height, for all three signs and to the pixel: on the chip the design's 12 is already the least (9 for
+        // the Omani rial, drawn at three quarters), so at Android's smallest text size a sign is as large as at 100%.
+        for (code in listOf("AED", "SAR", "OMR")) for (dark in themes) {
+            val design = signs.getValue(Triple(code, 1f, dark))
+            val smallest = signs.getValue(Triple(code, 0.85f, dark))
+            val said = "$code keeps its least size at the smallest text, dark $dark: $smallest against $design"
+            assertEquals(said, design.height(), smallest.height())
+            assertEquals(said, design.width(), smallest.width())
         }
     }
 
@@ -182,29 +197,56 @@ class CurrencyChipTest {
     }
 
     @Test fun aDrawnSignShowsOnTheTileAtEveryTextSizeWithItsClearSpace() {
-        val scales = listOf(0.85f, 1f, 2f, 3f)
+        // 0.5 is under Android's smallest text size (0.85), where the tile's sign is 11.9: there the least height shows.
+        val scales = listOf(0.5f, 0.85f, 1f, 2f, 3f)
+        var ink = 0
+        var ground = 0
         compose.setContent {
             AppTheme(dark = false, reducedMotion = true) {
-                Column {
+                ink = AppTheme.colors.textPrimary.toArgb()
+                ground = AppTheme.colors.bgSurfaceRaised.toArgb()
+                // On the tile's own colour, so nothing else shows behind its round corners: all that is not the ground is
+                // the sign, over the whole tile.
+                Column(modifier = Modifier.background(AppTheme.colors.bgSurfaceRaised)) {
                     for (scale in scales) CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, scale)) {
                         for (sign in DrawnCurrencySign.entries) CurrencyTile(sign.code, onRaised = false, modifier = Modifier.testTag("${sign.code} $scale"))
                     }
                 }
             }
         }
-        for (scale in scales) for (sign in DrawnCurrencySign.entries) {
+        val side = 40 * PxPerDp
+
+        /** The sign's box on the whole tile, each soft edge counted from its middle, so it is true to half a pixel. */
+        fun inked(sign: DrawnCurrencySign, scale: Float): Rect {
             val tile = compose.onNodeWithTag("${sign.code} $scale").captureToImage().asAndroidBitmap()
-            val ground = tile.getPixel(tile.width / 2, 4)
-            // The rows between the tile's round corners (radius md, 12), so every other colour is the sign.
-            val corner = tile.height * 12 / 40
+            assertEquals(side, tile.width)
+            assertEquals(side, tile.height)
+            return requireNotNull(tile.boundsOf { it.isNearer(ink, than = ground) }) { "${sign.code} at $scale is drawn" }
+        }
+        for (scale in scales) for (sign in DrawnCurrencySign.entries) {
+            val inked = inked(sign, scale)
             val said = "${sign.code} at $scale"
-            val inked = requireNotNull(tile.boundsOf(within = Rect(0, corner, tile.width, tile.height - corner)) { it != ground }) { "$said is drawn" }
-            // A third of its height clear at each side, as the UAE's guide asks, at every size; and never under 12 high.
-            val clear = inked.height() / 3 - Soft
-            assertTrue("$said keeps its clear space: $inked", inked.left >= clear && tile.width - inked.right >= clear)
-            assertTrue("$said keeps its clear space: $inked", inked.top >= clear && tile.height - inked.bottom >= clear)
+            // A third of its height clear on every side of it, as the UAE's guide asks, at every size (a pixel for
+            // rounding to whole pixels); and never under 12 high.
+            val clear = inked.height() / 3f - 1f
+            assertTrue("$said keeps its clear space at its sides: $inked", inked.left >= clear && side - inked.right >= clear)
+            assertTrue("$said keeps its clear space above and below: $inked", inked.top >= clear && side - inked.bottom >= clear)
             if (sign != DrawnCurrencySign.OmaniRial) assertTrue("$said is 12 high or more: $inked", inked.height() >= 12 * PxPerDp - Soft)
         }
+        // The least height, for all three signs: at half the smallest text size a sign is as large as at the smallest.
+        for (sign in DrawnCurrencySign.entries) {
+            val smallest = inked(sign, 0.85f)
+            val under = inked(sign, 0.5f)
+            val said = "${sign.code} keeps its least size under the smallest text: $under against $smallest"
+            assertEquals(said, smallest.height(), under.height())
+            assertEquals(said, smallest.width(), under.width())
+        }
+    }
+
+    /** True for a pixel nearer [ink] [than] the ground in red, green and blue: one the sign covers by half or more. */
+    private fun Int.isNearer(ink: Int, than: Int): Boolean {
+        fun nearer(of: (Int) -> Int) = abs(of(this) - of(ink)) < abs(of(this) - of(than))
+        return nearer { AndroidColor.red(it) } && nearer { AndroidColor.green(it) } && nearer { AndroidColor.blue(it) }
     }
 
     /**
