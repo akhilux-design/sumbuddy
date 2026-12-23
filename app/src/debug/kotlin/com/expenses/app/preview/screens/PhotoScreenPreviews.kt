@@ -64,6 +64,9 @@ import kotlin.math.roundToInt
  * (the kept file is gone or cannot be decoded), "photo-f163-getting-the-photo-reader-ready-no-percent" and
  * "photo-f171-could-not-set-up-offline" (both in words in their design notes only).
  *
+ * Keep this photo is on in every form with a photo (owner, 23 Dec, questions.md OW-6; F 163 to F 173, G 219); F 175,
+ * a split, has the row without a switch. Not drawn: "photo-f165-keep-this-photo-turned-off", the person's own Off.
+ *
  * S15 (part F4, kept photos): Expense detail with its photo (F 176; the design draws it scrolled 46, so scroll the
  * preview to compare), and, not drawn, the same section on a lent row ("photo-f176-lent-with-a-photo"), the Delete
  * question of a row with a photo ("photo-f176-delete-with-a-photo", 02-everyday/60's dialog), a photo whose file cannot be
@@ -85,6 +88,10 @@ val photoScreenPreviews: List<PreviewEntry> = listOf(
     },
     PreviewEntry(name = "photo-f164-reading-your-photo", fullScreen = true) { Form(WithPhoto, Thumb.Bill) },
     PreviewEntry(name = "photo-f165-filled-from-a-bill", fullScreen = true) { Form(FilledForm, Thumb.Bill) },
+    // OW-6, not drawn: the person turned Keep this photo off; it stays off for this form.
+    PreviewEntry(name = "photo-f165-keep-this-photo-turned-off", fullScreen = true) {
+        Form(FilledForm.copy(keepPhotoChoice = false), Thumb.Bill)
+    },
     PreviewEntry(name = "photo-f166-filled-scrolled", fullScreen = true) { Form(FilledForm, Thumb.Bill) },
     PreviewEntry(name = "photo-f167-filled-from-an-item", fullScreen = true) { Form(CoffeeForm, Thumb.Cup) },
     PreviewEntry(name = "photo-f168-filled-from-a-price-tag", fullScreen = true) { Form(PriceTagForm, Thumb.PriceTag) },
@@ -223,7 +230,10 @@ private val Today: LocalDate = LocalDate.of(2026, 11, 16)
 /** F 158, and under F 160 and F 161: the empty form, "₹0", on a phone with a camera. */
 private val EmptyForm: AddExpenseUiState = AddExpenseUiState.empty(Today).copy(canTakePhoto = true)
 
-/** A photo in, nothing filled yet: F 164 "Reading your photo…" (F 163, F 170, F 171 change the row). */
+/**
+ * A photo in, nothing filled yet: F 164 "Reading your photo…" (F 163, F 170, F 171 change the row). Keep this photo is
+ * on, as with every photo (OW-6).
+ */
 private val WithPhoto: AddExpenseUiState = EmptyForm.copy(photo = PhotoUi.Reading, photoName = "preview.jpg")
 
 /** F 165 (and under F 169): filled from the bill, ₹612.40 at Apollo Pharmacy, Medical, 15 Nov (Yesterday). */

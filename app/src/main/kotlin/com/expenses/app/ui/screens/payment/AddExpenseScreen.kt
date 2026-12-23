@@ -96,12 +96,13 @@ import kotlinx.coroutines.delay
  *
  * 1.0.0 part F (build/keep/v1.0.0/spec-F.md b4 to b9; design/spec/v1.0.0 F 158 to F 175): the photo row comes first
  * ([PhotoRow]) and opens the photo sheet ([PhotoSheet]); while a photo is in, Keep this photo ([KeepPhotoRow]) sits under
- * it. A field a photo filled says so in words: the Blue Tag "FROM PHOTO" under the amount (and the printed-price line,
- * F 168), the helper "From your photo" under What was it for?, the Tag at the end of the CATEGORY line and the Date
- * row's line "From your photo · tap to change"; screen readers hear "from your photo" with the field instead of the
- * Tags. A bill in another currency leaves the amount empty and names its currency under it (F 173). After a read
- * without an amount the amount is focused with the keyboard up and the form scrolls the least so What was it for? shows
- * above the keyboard (F 167, F 170, F 173). The outcome of a read is told to screen readers once.
+ * it, on unless the person turned it off (OW-6). A field a photo filled says so in words: the Blue Tag "FROM PHOTO"
+ * under the amount (and the printed-price line, F 168), the helper "From your photo" under What was it for?, the Tag at
+ * the end of the CATEGORY line and the Date row's line "From your photo · tap to change"; screen readers hear "from your
+ * photo" with the field instead of the Tags. A bill in another currency leaves the amount empty and names its currency
+ * under it (F 173). After a read without an amount the amount is focused with the keyboard up and the form scrolls the
+ * least so What was it for? shows above the keyboard (F 167, F 170, F 173). The outcome of a read is told to screen
+ * readers once.
  *
  * @param state what to show; see [AddExpenseUiState].
  * @param onEvent called with what the person did; see [AddExpenseEvent].

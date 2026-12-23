@@ -154,8 +154,9 @@ private fun photoRowWords(photo: PhotoUi): RowWords = when (photo) {
 
 /**
  * Keep this photo (spec-F.md b9; F 165, F 175): the Setting Row with the 3D lock, 12 under the photo row while a photo
- * is in the form. Its switch is off each time the form opens. With Split this on the row has no switch and says why:
- * "Not kept for a split. Turn off Split this to keep it." (a split never keeps the photo).
+ * is in the form. Its switch is on whenever a photo is in, unless the person turned it off in this form (owner, 23 Dec,
+ * questions.md OW-6). With Split this on the row has no switch and says why: "Not kept for a split. Turn off Split this
+ * to keep it." (a split never keeps the photo); Split this off gives the switch back as the person left it.
  *
  * @param keep whether the photo is kept with the expense.
  * @param splitThis true while Split this is on.

@@ -106,7 +106,8 @@ sealed interface ExpenseAddedEvent {
  * @param expenseId the expense just added.
  * @param expenses where the expense and the month total are read.
  * @param clock for the time zone of the month.
- * @param photoNotKept 1.0.0 part F4: Add expense could not keep the photo it was asked to keep (the route's flag).
+ * @param photoNotKept 1.0.0 part F4: Add expense could not keep the photo although Keep this photo was on, as it is by
+ * default (the route's flag).
  * @param phoneFull with [photoNotKept]: because the phone is full.
  */
 @OptIn(ExperimentalCoroutinesApi::class)

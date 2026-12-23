@@ -8,10 +8,16 @@ import com.expenses.app.data.model.OpenCurrency
 import com.expenses.app.data.model.PaidWith
 import com.expenses.app.groups.G1
 import com.expenses.app.groups.GroupsTestEnv
+import com.expenses.app.photo.FakePhotoFiles
+import com.expenses.app.photo.FakePhotoReader
 import com.expenses.app.ui.screens.family.ClearedViewModels
+import java.io.File
+import java.nio.file.Files
 import java.time.LocalDate
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
@@ -34,7 +40,9 @@ import org.robolectric.RobolectricTestRunner
  * 1.0.0 part G (S18; build/keep/v1.0.0/spec-G.md b5, b7, R2, R12, R14; design/spec/v1.0.0 G 216, G 217): the currency
  * chips of Add expense. They show with two or more added currencies, start on the open one, change this payment only,
  * keep what was typed (cutting decimals the currency does not have), and outside rupees leave only Cash and Card, no
- * Split this, no Paid by and no Family. The payment is stored in the chosen currency.
+ * Split this, no Paid by and no Family. The payment is stored in the chosen currency. A chip never changes what the
+ * person did with Keep this photo, and only a Keep turned on by hand holds Split this off when the rupee chip would give
+ * it back (OW-6, spec-J.md 9.1 K7).
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -42,6 +50,15 @@ class AddExpenseCurrencyTest {
     private val env = GroupsTestEnv()
     private val viewModels = ClearedViewModels()
     private val today = LocalDate.of(2026, 11, 16)
+    private val root: File = Files.createTempDirectory("add-expense-currency").toFile()
+    private val photos = PhotoTools(
+        reader = FakePhotoReader(),
+        files = FakePhotoFiles(root),
+        canTakePhoto = true,
+        cleanup = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined),
+        work = Dispatchers.Unconfined,
+        words = { "Word $it" },
+    )
 
     @Before fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
 
@@ -49,6 +66,7 @@ class AddExpenseCurrencyTest {
         viewModels.clear()
         Dispatchers.resetMain()
         env.close()
+        root.deleteRecursively()
     }
 
     private fun TestScope.addExpense(
@@ -63,6 +81,7 @@ class AddExpenseCurrencyTest {
                 groupId, env.expenses, env.groups, env.clock, savedState,
                 family = family,
                 openCurrency = open,
+                photoTools = photos,
                 currencies = flowOf(OpenCurrency.of(open, added)),
             )
         }
@@ -274,5 +293,146 @@ class AddExpenseCurrencyTest {
         val back = again.state.first { it.currency == Expense.INR }
         assertEquals(ExpenseScope.FAMILY, back.scope)
         assertEquals(PaidWith.UPI, back.paidWith)
+    }
+
+    // ---- Keep this photo and the chips (OW-6, spec-J.md 9.1 K7) ----
+
+    /** The form's state once the chip of [code] is chosen. */
+    private suspend fun AddExpenseViewModel.chip(code: String): AddExpenseUiState {
+        state.first { it.showsCurrencies }
+        onEvent(AddExpenseEvent.CurrencyChosen(code))
+        return state.first { it.currency == code }
+    }
+
+    /** Picks a photo and waits until it was read. */
+    private suspend fun AddExpenseViewModel.takePhoto(): AddExpenseUiState {
+        onEvent(AddExpenseEvent.PhotoPicked("content://media/picker/0/1"))
+        return state.first { it.news != null }
+    }
+
+    private suspend fun AddExpenseViewModel.turnKeep(on: Boolean): AddExpenseUiState {
+        onEvent(AddExpenseEvent.KeepPhotoChanged(on))
+        return state.first { it.keepPhotoChoice == on }
+    }
+
+    private suspend fun AddExpenseViewModel.turnSplit(on: Boolean): AddExpenseUiState {
+        onEvent(AddExpenseEvent.SplitThisChanged(on))
+        return state.first { it.splitThis == on }
+    }
+
+    /** The saved values [saved] holds, in a new handle, as after Android stopped the app. */
+    private fun stopped(saved: SavedStateHandle) = SavedStateHandle(saved.keys().associateWith { saved.get<Any?>(it) })
+
+    /** A photo taken in dollars is on by itself: the rupee chip still gives Split this back, and Keep goes off with it. */
+    @Test fun splitThisComesBackOverAPhotoTakenInDollars() = runTest {
+        val vm = addExpense()
+        vm.turnSplit(true)
+        assertFalse(vm.chip("USD").splitThis)
+        assertTrue(vm.takePhoto().keepPhoto)
+
+        val back = vm.chip(Expense.INR)
+        assertTrue(back.splitThis)
+        assertFalse(back.keepPhoto)
+        // The person never touched the switch: Split this off gives it back, on.
+        assertTrue(vm.turnSplit(false).keepPhoto)
+    }
+
+    /** A photo in a split is not kept; the dollar chip takes Split this away, so it is, until the rupee chip. */
+    @Test fun aPhotoInASplitIsKeptWhileThePaymentIsInDollars() = runTest {
+        val vm = addExpense()
+        vm.turnSplit(true)
+        assertFalse(vm.takePhoto().keepPhoto)
+        val usd = vm.chip("USD")
+        assertFalse(usd.splitThis)
+        assertTrue(usd.keepPhoto)
+
+        val back = vm.chip(Expense.INR)
+        assertTrue(back.splitThis)
+        assertFalse(back.keepPhoto)
+    }
+
+    @Test fun keepTurnedOffStaysOffWhateverTheChip() = runTest {
+        val vm = addExpense(added = setOf(Expense.INR, "USD", "JPY"))
+        vm.takePhoto()
+        assertFalse(vm.turnKeep(false).keepPhoto)
+        assertFalse(vm.chip("USD").keepPhoto)
+        assertFalse(vm.chip("JPY").keepPhoto)
+        assertFalse(vm.chip(Expense.INR).keepPhoto)
+
+        // Turned off in dollars, it does not hold Split this off either, and stays off after the split.
+        vm.turnSplit(true)
+        vm.chip("USD")
+        val back = vm.chip(Expense.INR)
+        assertTrue(back.splitThis)
+        assertFalse(vm.turnSplit(false).keepPhoto)
+    }
+
+    /** Only a Keep the person turned on by hand wins over the Split this the rupee chip would give back. */
+    @Test fun keepTurnedOnByHandHoldsSplitThisOff() = runTest {
+        val vm = addExpense()
+        vm.turnSplit(true)
+        vm.chip("USD")
+        vm.takePhoto()
+        vm.turnKeep(false)
+        vm.turnKeep(true)
+
+        val back = vm.chip(Expense.INR)
+        assertFalse(back.splitThis)
+        assertTrue(back.keepPhoto)
+    }
+
+    /** With its photo cleared there is no Keep to hold Split this off: it comes back, as it did before OW-6. */
+    @Test fun aClearedPhotoDoesNotHoldSplitThisOff() = runTest {
+        val vm = addExpense()
+        vm.turnSplit(true)
+        vm.chip("USD")
+        vm.takePhoto()
+        vm.turnKeep(false)
+        vm.turnKeep(true)
+        vm.onEvent(AddExpenseEvent.ClearPhoto)
+        vm.state.first { it.photoName == null }
+        assertTrue(vm.chip(Expense.INR).splitThis)
+    }
+
+    /** Split this turned on after Keep was turned on by hand is the newer choice: a round trip of the chips keeps it. */
+    @Test fun splitThisChosenAfterKeepComesBack() = runTest {
+        val vm = addExpense()
+        vm.takePhoto()
+        vm.turnKeep(false)
+        vm.turnKeep(true)
+        assertNull(vm.turnSplit(true).keepPhotoChoice)
+        vm.chip("USD")
+        assertTrue(vm.chip(Expense.INR).splitThis)
+    }
+
+    /** The person's choice, or that they made none, is kept with the chosen currency when Android stops the app. */
+    @Test fun theKeepChoiceIsKeptWithTheCurrencyWhenAndroidStopsTheApp() = runTest {
+        suspend fun afterStop(turned: List<Boolean>): AddExpenseUiState {
+            val saved = SavedStateHandle()
+            val vm = addExpense(savedState = saved)
+            vm.turnSplit(true)
+            vm.chip("USD")
+            vm.takePhoto()
+            turned.forEach { vm.turnKeep(it) }
+            val again = addExpense(savedState = stopped(saved))
+            val restored = again.state.first { it.showsCurrencies && it.photoName != null }
+            assertEquals("USD", restored.currency)
+            assertEquals(turned.lastOrNull(), restored.keepPhotoChoice)
+            assertEquals(turned.lastOrNull() != false, restored.keepPhoto)
+            return again.chip(Expense.INR)
+        }
+
+        // Not touched: on by itself, so Split this comes back.
+        assertTrue(afterStop(emptyList()).splitThis)
+        // Turned on by hand: it holds Split this off.
+        afterStop(listOf(false, true)).let {
+            assertFalse(it.splitThis)
+            assertTrue(it.keepPhoto)
+        }
+        // Turned off: Split this comes back, and nothing is kept.
+        afterStop(listOf(false)).let {
+            assertTrue(it.splitThis)
+            assertFalse(it.keepPhoto)
+        }
     }
 }

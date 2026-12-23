@@ -44,7 +44,9 @@
     <string name="photo_sheet_choose_body">%1$s sees only the one you pick</string>
     <string name="photo_sheet_clear">Clear what the photo filled</string>
     <string name="photo_sheet_clear_body">What you typed stays</string>
-    <string name="photo_sheet_privacy">Read on this phone and never uploaded. Not kept unless you turn on Keep this photo.</string>
+    <!-- Keep this photo is on by default (owner, 23 Dec 2026, questions.md OW-6): the photo is kept unless it is
+         turned off. A split's photo is never kept; the Keep row says so (photo_keep_split_body). -->
+    <string name="photo_sheet_privacy">Read on this phone and never uploaded. Kept with this expense unless you turn off Keep this photo.</string>
     <string name="photo_sheet_ml_kit">Google’s ML Kit does the reading. It sends Google usage details, like your phone model, never the photo.</string>
     <string name="photo_sheet_cancel">Cancel</string>
 

@@ -32,6 +32,7 @@ import java.time.YearMonth
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -80,16 +81,20 @@ import kotlinx.coroutines.withContext
  * the amount still holds it.
  * @param billCurrency the currency the photo's bill is in when it is not the form's (an ISO 4217 code, or
  * [ReceiptRules.UNKNOWN_CURRENCY]): the line under the amount names it (F 173).
- * @param keepPhoto Keep this photo, off each time the form opens; never on while "Split this" is on.
+ * @param keepPhotoChoice what the person did with Keep this photo in this form (owner, 23 Dec, questions.md OW-6;
+ * spec-J.md 9.1): null while they have not touched it, so it is on with any photo; false once they turned it off, which
+ * holds for this form through another photo, Clear, Split this, a currency chip and Android stopping the app; true once
+ * they turned it on by hand, the only Keep that holds Split this off when the rupee chip would give it back (K7). Never
+ * remembered for the next form. [keepPhoto] is what the switch shows.
  * @param canTakePhoto true when the phone has a camera: the photo sheet offers "Take a photo".
  * @param sheet the photo sheet open over the form, or null.
  * @param launch the camera or the photo picker the route must start, once, or null.
  * @param news what screen readers are told once after a read, until the screen told it ([AddExpenseEvent.NewsTold]).
  * @param focusAmount true once a read asks for the amount to be focused with the keyboard up (no amount was filled,
  * F 167, F 170, F 173), until the screen did it ([AddExpenseEvent.AmountFocused]).
- * @param photoNotKept true once the expense was added without its photo although Keep this photo was on (b9): the phone
- * is full, or the photo could not be kept for another reason (gone, cannot be decoded, its folder cannot be made).
- * Expense added says so (S15, spec-F.md F4; questions.md CL-4).
+ * @param photoNotKept true once the expense was added without its photo although Keep this photo was on (b9), as it is
+ * unless the person turned it off: the phone is full, or the photo could not be kept for another reason (gone, cannot
+ * be decoded, its folder cannot be made). Expense added says so (S15, spec-F.md F4; questions.md CL-4).
  * @param photoPhoneFull with [photoNotKept]: the reason was a full phone, which Expense added names.
  * @param currency 1.0.0 part G (S18, spec-G.md b5, G 216, G 217): this payment's currency, an ISO 4217 code. It starts on
  * the open currency (rupees from a group) and a chip changes it for this payment only, never the open currency.
@@ -129,7 +134,7 @@ data class AddExpenseUiState(
     val photoFilled: Set<PhotoField> = emptySet(),
     val printedPrice: Boolean = false,
     val billCurrency: String? = null,
-    val keepPhoto: Boolean = false,
+    val keepPhotoChoice: Boolean? = null,
     val canTakePhoto: Boolean = false,
     val sheet: PhotoSheetKind? = null,
     val launch: PhotoLaunch? = null,
@@ -155,6 +160,14 @@ data class AddExpenseUiState(
 
     /** The month the photo's date counts in when it is not this month ("counts in October", F 174), or null. */
     val otherMonth: YearMonth? get() = month.takeIf { PhotoField.DATE in photoFilled && it != YearMonth.from(today) }
+
+    /**
+     * Keep this photo, as its switch shows it (spec-F.md b9; owner, 23 Dec, OW-6; spec-J.md 9.1 K1 to K5): on whenever a
+     * photo is in the form, read or not, unless the person turned it off in this form ([keepPhotoChoice]); never on while
+     * "Split this" is on, as a split never keeps its photo. Worked out here only, so a photo, Split this and a currency
+     * chip all give the same answer.
+     */
+    val keepPhoto: Boolean get() = photoName != null && !splitThis && keepPhotoChoice != false
 
     /** True while the amount holds a printed price the photo filled: "Printed price (MRP)…" shows under it (F 168). */
     val showsPrintedPrice: Boolean get() = printedPrice && PhotoField.AMOUNT in photoFilled
@@ -346,8 +359,9 @@ internal fun amountTextIn(text: String, currency: String, from: String = currenc
  * **Fill in from a photo** (1.0.0 part F, spec-F.md b4 to b9, with [photoTools]): the photo row opens the photo sheet;
  * the camera app or the photo picker hands one photo to the photo cache; the reader reads it off the main thread and
  * [ReceiptRules] turns what it read into values, which fill only fields that are empty or still hold a photo's values,
- * each saying so in words ([PhotoField]). The photo never adds the expense by itself. With Keep this photo on, "Add to
- * <month>" keeps a smaller copy with the expense; a split never keeps it. The form's photo is deleted once the form is
+ * each saying so in words ([PhotoField]). The photo never adds the expense by itself. Keep this photo is on whenever a
+ * photo is in, unless the person turned it off in this form (OW-6): "Add to <month>" then keeps a smaller copy with the
+ * expense; a split never keeps it. The form's photo is deleted once the form is
  * gone ([onCleared]). Nothing read from the photo is logged or put in saved state: only the values filled are kept, as
  * typed values are.
  *
@@ -423,6 +437,9 @@ class AddExpenseViewModel(
     /** Getting the reader ready and reading the form's photo; cancelled by a new photo, Clear, Add and leaving. */
     private var reading: Job? = null
 
+    /** The expense being added, which goes on when the form is left meanwhile (OW-6). */
+    private var adding: Job? = null
+
     /** Cache files this form made and has not deleted yet: all are deleted once the form is gone. */
     private val owned = mutableSetOf<String>()
 
@@ -447,7 +464,8 @@ class AddExpenseViewModel(
             set(PHOTO_FILLED_KEY, ArrayList(it.photoFilled.map(PhotoField::name)))
             set(PRINTED_PRICE_KEY, it.printedPrice)
             set(PHOTO_CURRENCY_KEY, it.billCurrency)
-            set(KEEP_PHOTO_KEY, it.keepPhoto)
+            // What the person did with the switch, not what it shows: nothing while they have not touched it (OW-6).
+            set(KEEP_PHOTO_CHOICE_KEY, it.keepPhotoChoice)
             set(DATE_BY_HAND_KEY, dateByHand)
             // 1.0.0 part G (S18): the payment's currency, a code; never the amount a bill gave.
             set(CURRENCY_KEY, it.currency)
@@ -502,11 +520,17 @@ class AddExpenseViewModel(
             }
             AddExpenseEvent.DatePickerClosed -> form.update { it.copy(pickingDate = false) }
             // Without a split nobody else can have paid: Paid by goes back to You. A split never keeps its photo
-            // (spec-F.md b9): Keep this photo goes off, and stays off when Split this is turned off again.
+            // (spec-F.md b9): Keep this photo goes off while Split this is on, and comes back on when it is turned off,
+            // unless the person turned Keep off (spec-J.md 9.1 K5). A Keep turned on by hand before is forgotten: they
+            // chose Split this after it.
             // Split this is rupees only (spec-G.md R2): it cannot be turned on for a payment in another currency.
             is AddExpenseEvent.SplitThisChanged -> form.update {
                 if (event.on && !it.inRupees) return@update it
-                it.copy(splitThis = event.on, paidBy = if (event.on) it.paidBy else null, keepPhoto = it.keepPhoto && !event.on)
+                it.copy(
+                    splitThis = event.on,
+                    paidBy = if (event.on) it.paidBy else null,
+                    keepPhotoChoice = it.keepPhotoChoice.takeUnless { keep -> event.on && keep == true },
+                )
             }
             AddExpenseEvent.Add -> add()
             AddExpenseEvent.Next, AddExpenseEvent.Back -> Unit
@@ -518,8 +542,9 @@ class AddExpenseViewModel(
             is AddExpenseEvent.PhotoTaken -> photoTaken()
             is AddExpenseEvent.PhotoPicked -> photoPicked(event.uri)
             AddExpenseEvent.ClearPhoto -> clearPhoto()
+            // The person's choice for this form: their Off holds through another photo (OW-6, BS14-6).
             is AddExpenseEvent.KeepPhotoChanged -> form.update {
-                if (it.photoName != null && !it.splitThis) it.copy(keepPhoto = event.on) else it
+                if (it.photoName != null && !it.splitThis) it.copy(keepPhotoChoice = event.on) else it
             }
             AddExpenseEvent.SheetClosed -> form.update { it.copy(sheet = null) }
             AddExpenseEvent.AmountFocused -> form.update { it.copy(focusAmount = false) }
@@ -566,8 +591,9 @@ class AddExpenseViewModel(
                     fromBill -> f.photoFilled - PhotoField.AMOUNT
                     else -> f.photoFilled
                 },
-                // Keep this photo turned on meanwhile wins over Split this, which never keeps a photo.
-                splitThis = if (back != null) back.splitThis && !f.keepPhoto else f.splitThis && rupees,
+                // Split this comes back with the rest, and its photo is then not kept, as the Keep row says. Only a Keep
+                // this photo turned on by hand wins over it: it is on by itself with every photo (spec-J.md 9.1 K7).
+                splitThis = if (back != null) back.splitThis && !(f.keepPhoto && f.keepPhotoChoice == true) else f.splitThis && rupees,
                 paidBy = f.paidBy.takeIf { rupees },
                 // The rupee way of paying comes back only if the one a chip put in its place was not changed since.
                 paidWith = when {
@@ -662,39 +688,61 @@ class AddExpenseViewModel(
         // Nothing the photo reads may change the form once it is being added.
         reading?.cancel()
         form.update { it.copy(saving = true) }
+        // Not cancelled when the form is left: keeping the photo comes first and takes a moment, on every photo now that
+        // Keep is on by default (OW-6), and the expense the person added must not be lost with it.
+        adding = viewModelScope.launch { withContext(NonCancellable) { save(current, amount) } }
+    }
+
+    /** Adds the expense [current] says, [amount] in its currency, with its photo when Keep this photo is on. */
+    private suspend fun save(current: AddExpenseUiState, amount: Long) {
         val tools = photoTools
         val keep = current.photoName?.takeIf { current.keepPhoto && tools != null }
-        viewModelScope.launch {
-            // Keep this photo (spec-F.md b9): a smaller copy without EXIF in the kept photos' folder, named by the row.
-            val kept = if (tools != null && keep != null) tools.files.keep(keep) else null
-            val photoFile = (kept as? KeepResult.Kept)?.fileName
-            val occurredAt = current.date.atTime(LocalTime.now(clock)).atZone(clock.zone).toInstant()
-            val id = try {
-                expenses.addManual(
-                    amountMinor = amount,
-                    counterparty = current.whatFor,
-                    category = current.category,
-                    occurredAt = occurredAt,
-                    paidWith = current.paidWith,
-                    scope = current.scope,
-                    customCategoryId = state.value.customCategoryId,
-                    // 1.0.0 part G (S18, G 216 to G 218): the chip's currency; Just me outside rupees.
-                    currency = current.currency,
-                    photoFile = photoFile,
-                )
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                // The row was not written: its photo goes too (b9).
-                if (tools != null && photoFile != null) tools.cleanup.launch { tools.files.deleteKept(photoFile) }
-                throw e
-            }
-            // Kept on but not kept, for any reason: Expense added says so, naming a full phone (b9; CL-4).
-            val notKept = kept != null && kept !is KeepResult.Kept
-            form.update {
-                it.copy(saving = false, addedId = id, photoNotKept = notKept, photoPhoneFull = kept == KeepResult.NoSpace)
-            }
+        // Keep this photo (spec-F.md b9): a smaller copy without EXIF in the kept photos' folder, named by the row.
+        val kept = if (tools != null && keep != null) keepOrFailed(tools, keep) else null
+        val photoFile = (kept as? KeepResult.Kept)?.fileName
+        val occurredAt = current.date.atTime(LocalTime.now(clock)).atZone(clock.zone).toInstant()
+        val id = try {
+            expenses.addManual(
+                amountMinor = amount,
+                counterparty = current.whatFor,
+                category = current.category,
+                occurredAt = occurredAt,
+                paidWith = current.paidWith,
+                scope = current.scope,
+                customCategoryId = state.value.customCategoryId,
+                // 1.0.0 part G (S18, G 216 to G 218): the chip's currency; Just me outside rupees.
+                currency = current.currency,
+                photoFile = photoFile,
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // The row was not written: its photo goes too (b9).
+            if (tools != null && photoFile != null) tools.cleanup.launch { tools.files.deleteKept(photoFile) }
+            throw e
         }
+        // Keep was on (it is unless turned off, OW-6) but the photo was not kept, for any reason: Expense added says so,
+        // naming a full phone (b9; CL-4).
+        val notKept = kept != null && kept !is KeepResult.Kept
+        form.update {
+            it.copy(saving = false, addedId = id, photoNotKept = notKept, photoPhoneFull = kept == KeepResult.NoSpace)
+        }
+    }
+
+    /**
+     * Keeps the form's photo [name] with the expense being added. Anything that goes wrong while keeping it is
+     * [KeepResult.Failed]: Keep this photo is on by default (OW-6), so a photo that cannot be kept must never cost the
+     * person the expense. Expense added then says the photo was not kept.
+     */
+    private suspend fun keepOrFailed(tools: PhotoTools, name: String): KeepResult = try {
+        tools.files.keep(name)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        KeepResult.Failed
+    } catch (_: OutOfMemoryError) {
+        // The photo is decoded whole to make its copy.
+        KeepResult.Failed
     }
 
     // ---- 1.0.0 part F: fill in from a photo (spec-F.md b4 to b9) ----
@@ -870,7 +918,8 @@ class AddExpenseViewModel(
 
     /**
      * "Clear what the photo filled" (F 169): every field still carrying a photo's words goes back to empty (the category
-     * to Other unless a rule applies to the words the person typed); the photo and the Keep row go; what was typed stays.
+     * to Other unless a rule applies to the words the person typed); the photo and the Keep row go; what was typed stays,
+     * and so does the person's own choice on Keep this photo, for a new photo in this form (OW-6).
      */
     private fun clearPhoto() {
         val tools = photoTools ?: return
@@ -880,7 +929,6 @@ class AddExpenseViewModel(
             it.withoutPhotoValues(keepCategory = categoryChosenByHand, keepDate = dateByHand).copy(
                 photoName = null,
                 photo = if (tools.reader.readiness.value == PhotoReadiness.NeedsPlayServices) PhotoUi.NeedsPlayServices else PhotoUi.Idle,
-                keepPhoto = false,
                 sheet = null,
                 news = null,
             )
@@ -899,7 +947,7 @@ class AddExpenseViewModel(
         viewModelScope.launch {
             if (!tools.files.hasPhoto(name)) {
                 owned -= name
-                form.update { it.copy(photoName = null, photo = PhotoUi.Idle, keepPhoto = false) }
+                form.update { it.copy(photoName = null, photo = PhotoUi.Idle) }
             } else if (savedState.get<String>(PHOTO_OUTCOME_KEY) == null) {
                 read(name, previous = null)
             }
@@ -913,12 +961,19 @@ class AddExpenseViewModel(
         tools.cleanup.launch { tools.files.deleteFromCache(name) }
     }
 
-    /** The form is gone (Add, Back, Split's Done): its photo is deleted, read or not (spec-F.md b9, b6). */
+    /**
+     * The form is gone (Add, Back, Split's Done): its photo is deleted, read or not (spec-F.md b9, b6), once an expense
+     * still being added has made its own copy of it.
+     */
     override fun onCleared() {
         val tools = photoTools ?: return
         val names = owned + listOfNotNull(form.value.photoName, savedState.get<String>(PENDING_PHOTO_KEY))
         owned.clear()
-        if (names.isNotEmpty()) tools.cleanup.launch { names.forEach { tools.files.deleteFromCache(it) } }
+        if (names.isEmpty()) return
+        tools.cleanup.launch {
+            adding?.join()
+            names.forEach { tools.files.deleteFromCache(it) }
+        }
     }
 
     /**
@@ -956,7 +1011,8 @@ class AddExpenseViewModel(
                 .mapNotNullTo(mutableSetOf()) { name -> PhotoField.entries.firstOrNull { it.name == name } },
             printedPrice = savedState[PRINTED_PRICE_KEY] ?: false,
             billCurrency = savedState[PHOTO_CURRENCY_KEY],
-            keepPhoto = photoName != null && (savedState[KEEP_PHOTO_KEY] ?: false),
+            // Nothing kept means not touched, so on with the photo; the person's own Off, kept as false, stays off (OW-6).
+            keepPhotoChoice = savedState[KEEP_PHOTO_CHOICE_KEY],
             canTakePhoto = tools?.canTakePhoto ?: false,
             currency = savedState.get<String>(CURRENCY_KEY)?.takeIf { groupId == null } ?: empty.currency,
             rupeeChoices = rupeeChoicesOf(savedState).takeIf { groupId == null },
@@ -991,7 +1047,7 @@ class AddExpenseViewModel(
         const val PHOTO_OUTCOME_KEY = "photo_outcome"
         const val PRINTED_PRICE_KEY = "photo_printed_price"
         const val PHOTO_CURRENCY_KEY = "photo_bill_currency"
-        const val KEEP_PHOTO_KEY = "photo_keep"
+        const val KEEP_PHOTO_CHOICE_KEY = "photo_keep_choice"
         const val DATE_BY_HAND_KEY = "date_by_hand"
 
         // 1.0.0 part G (S18): the payment's currency.

@@ -154,8 +154,9 @@ internal fun AddExpenseUiState.withoutPhotoValues(keepCategory: Boolean = false,
  * - **what it was for** ([whatFor], the read words) when it is empty;
  * - **the category** unless a chip was tapped by hand ([categoryByHand]) or the photo found none (Other);
  * - **the date** unless it was picked by hand ([dateByHand]); never after today.
- * Paid by, Paid with, Split this, Count it in and Keep this photo are never filled. The row then says "Filled in from your
- * photo", or "No price found. Type the amount." when the photo gave no amount at all.
+ * Paid by, Paid with, Split this and Count it in are never filled, and what the photo says never changes Keep this
+ * photo (on with any photo unless the person turned it off, OW-6). The row then says "Filled in from your photo", or
+ * "No price found. Type the amount." when the photo gave no amount at all.
  */
 internal fun AddExpenseUiState.filledFrom(
     read: PhotoRead,

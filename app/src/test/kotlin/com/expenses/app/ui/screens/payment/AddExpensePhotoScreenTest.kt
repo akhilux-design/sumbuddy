@@ -8,6 +8,8 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHasNoClickAction
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
@@ -147,11 +149,36 @@ class AddExpensePhotoScreenTest {
         compose.onNode(hasText("Keep this photo", substring = true) and hasClickAction()).assertDoesNotExist()
     }
 
-    @Test fun theKeepRowIsASwitch() {
+    /** F 165, OW-6: with a photo in, the Keep row is a switch that is on; a tap turns it off. */
+    @Test fun theKeepRowIsASwitchThatIsOn() {
         show(filled)
-        compose.onNode(hasText("Keep this photo", substring = true) and hasClickAction()).performScrollTo().performClick()
+        keepSwitch().performScrollTo().assertIsOn().performClick()
+        assertEquals(listOf<AddExpenseEvent>(AddExpenseEvent.KeepPhotoChanged(false)), events)
+    }
+
+    /** OW-6: on in every state of the photo row, from the moment a photo is in (F 163, F 164, F 170, F 171). */
+    @Test fun theKeepRowIsOnWhileThePhotoIsReadAndWhenItCouldNotBe() {
+        var state by mutableStateOf(withPhoto.copy(photo = PhotoUi.GettingReady(42)))
+        compose.setContent {
+            AppTheme(dark = true, reducedMotion = true) { AddExpenseScreen(state = state, onEvent = {}, focusAmount = false) }
+        }
+        listOf(withPhoto, withPhoto.copy(photo = PhotoUi.CouldNotRead), withPhoto.copy(photo = PhotoUi.SetupFailed)).forEach {
+            keepSwitch().assertIsOn()
+            state = it
+            compose.waitForIdle()
+        }
+        keepSwitch().assertIsOn()
+    }
+
+    /** Not drawn since OW-6: the person turned it off; the row says the same words and its switch is off. */
+    @Test fun theKeepRowTurnedOffIsASwitchThatIsOff() {
+        show(filled.copy(keepPhotoChoice = false))
+        shows("Keep this photo", "Saved on this phone only, with this expense")
+        keepSwitch().performScrollTo().assertIsOff().performClick()
         assertEquals(listOf<AddExpenseEvent>(AddExpenseEvent.KeepPhotoChanged(true)), events)
     }
+
+    private fun keepSwitch() = compose.onNode(hasText("Keep this photo", substring = true) and hasClickAction())
 
     /** F 170, F 171, F 172. */
     @Test fun theOtherRowsSayWhatHappened() {

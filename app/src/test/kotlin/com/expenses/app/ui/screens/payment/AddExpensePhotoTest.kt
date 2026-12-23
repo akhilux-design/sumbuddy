@@ -10,6 +10,7 @@ import com.expenses.app.groups.GroupsTestEnv
 import com.expenses.app.photo.FakePhotoFiles
 import com.expenses.app.photo.FakePhotoReader
 import com.expenses.app.photo.KeepResult
+import com.expenses.app.photo.PhotoFiles
 import com.expenses.app.photo.PhotoReadResult
 import com.expenses.app.photo.PhotoReadiness
 import com.expenses.app.photo.PhotoSamples
@@ -26,6 +27,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -46,8 +48,9 @@ import org.robolectric.RobolectricTestRunner
 /**
  * Add expense filled in from a photo (1.0.0 part F, build/keep/v1.0.0/spec-F.md b4 to b9, F3): what a photo fills and
  * never fills, a second photo, the one handler of a read, Clear, the bill's month, Keep this photo and a split, the
- * camera's answer and Android stopping the app. Photos are made-up readings ([PhotoSamples]) and a few bytes, never a
- * real bill. Today is Monday 16 Nov 2026.
+ * camera's answer and Android stopping the app. Keep this photo is on whenever a photo is in, unless the person turned
+ * it off in this form (owner, 23 Dec, questions.md OW-6). Photos are made-up readings ([PhotoSamples]) and a few bytes,
+ * never a real bill. Today is Monday 16 Nov 2026.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -69,7 +72,7 @@ class AddExpensePhotoTest {
         root.deleteRecursively()
     }
 
-    private fun tools(): PhotoTools = PhotoTools(
+    private fun tools(files: PhotoFiles): PhotoTools = PhotoTools(
         reader = reader,
         files = files,
         canTakePhoto = true,
@@ -81,8 +84,11 @@ class AddExpensePhotoTest {
     private fun TestScope.form(
         saved: SavedStateHandle = SavedStateHandle(),
         expenses: ExpenseRepository = env.expenses,
+        photoFiles: PhotoFiles = files,
     ): AddExpenseViewModel {
-        val vm = viewModels.keep { AddExpenseViewModel(null, expenses, env.groups, env.clock, saved, photoTools = tools()) }
+        val vm = viewModels.keep {
+            AddExpenseViewModel(null, expenses, env.groups, env.clock, saved, photoTools = tools(photoFiles))
+        }
         backgroundScope.launch { vm.state.collect {} }
         testScheduler.runCurrent() // the screen is watching: state follows the form from here on
         return vm
@@ -101,6 +107,26 @@ class AddExpensePhotoTest {
         return state.first { (it.news?.id ?: 0) > before }
     }
 
+    /**
+     * Does [event] and gives the first state [done] holds for. A read that just ended may still be handing its state on
+     * from the thread it ran on, so what [event] gives is waited for, not read at once.
+     */
+    private suspend fun AddExpenseViewModel.after(
+        event: AddExpenseEvent,
+        done: (AddExpenseUiState) -> Boolean,
+    ): AddExpenseUiState {
+        onEvent(event)
+        return state.first(done)
+    }
+
+    /** The person's tap on Keep this photo's switch. */
+    private suspend fun AddExpenseViewModel.turnKeep(on: Boolean): AddExpenseUiState =
+        after(AddExpenseEvent.KeepPhotoChanged(on)) { it.keepPhotoChoice == on }
+
+    /** Split this turned on or off. */
+    private suspend fun AddExpenseViewModel.turnSplit(on: Boolean): AddExpenseUiState =
+        after(AddExpenseEvent.SplitThisChanged(on)) { it.splitThis == on }
+
     @Test fun aPhotoFillsOnlyEmptyFields() = runTest {
         val vm = form()
         vm.onEvent(AddExpenseEvent.AmountChanged("250"))
@@ -113,12 +139,13 @@ class AddExpensePhotoTest {
         assertEquals(Category.MEDICAL, state.category)
         assertEquals(LocalDate.of(2026, 11, 15), state.date)
         assertEquals(setOf(PhotoField.WHAT_FOR, PhotoField.CATEGORY, PhotoField.DATE), state.photoFilled)
-        // Never filled: Paid with, Split this, Count it in, Keep this photo.
+        // Never filled: Paid with, Split this, Count it in.
         val empty = AddExpenseUiState.empty(today)
         assertEquals(empty.paidWith, state.paidWith)
         assertEquals(empty.scope, state.scope)
         assertFalse(state.splitThis)
-        assertFalse(state.keepPhoto)
+        // Keep this photo is on with the photo (OW-6).
+        assertTrue(state.keepPhoto)
         assertNotNull(state.photoName)
         // The amount was filled, so the keyboard stays down.
         assertFalse(state.focusAmount)
@@ -154,8 +181,8 @@ class AddExpensePhotoTest {
         val first = vm.pick(PhotoSamples.bill)
         val firstPhoto = first.photoName!!
         // The person changes what it was for: it is theirs now.
-        vm.onEvent(AddExpenseEvent.WhatForChanged("Mum's medicines"))
-        assertFalse(PhotoField.WHAT_FOR in vm.state.value.photoFilled)
+        val typed = vm.after(AddExpenseEvent.WhatForChanged("Mum's medicines")) { it.whatFor == "Mum's medicines" }
+        assertFalse(PhotoField.WHAT_FOR in typed.photoFilled)
 
         val second = vm.pick(PhotoSamples.priceTag)
         // The first photo's amount and category give way to the second's; its date, which the second has none of,
@@ -195,10 +222,9 @@ class AddExpensePhotoTest {
         vm.onEvent(AddExpenseEvent.PaidWithChosen(com.expenses.app.data.model.PaidWith.UPI))
         val filled = vm.pick(PhotoSamples.bill)
         val photo = filled.photoName!!
-        vm.onEvent(AddExpenseEvent.KeepPhotoChanged(true))
+        assertTrue(filled.keepPhoto)
 
-        vm.onEvent(AddExpenseEvent.PhotoRowTapped)
-        assertEquals(PhotoSheetKind.AfterPhoto, vm.state.value.sheet)
+        assertEquals(PhotoSheetKind.AfterPhoto, vm.after(AddExpenseEvent.PhotoRowTapped) { it.sheet != null }.sheet)
         vm.onEvent(AddExpenseEvent.ClearPhoto)
         val state = vm.state.first { it.photoName == null }
 
@@ -227,28 +253,99 @@ class AddExpensePhotoTest {
         assertEquals(LocalDate.of(2026, 10, 30), row.occurredAt.atZone(env.clock.zone).toLocalDate())
     }
 
-    @Test fun aSplitNeverKeepsThePhoto() = runTest {
+    /** OW-6: no photo, nothing to keep; a photo in, Keep this photo is on, read or not, and before the read ends. */
+    @Test fun keepThisPhotoIsOnWheneverAPhotoIsIn() = runTest {
         val vm = form()
-        vm.pick(PhotoSamples.bill)
-        vm.onEvent(AddExpenseEvent.KeepPhotoChanged(true))
-        assertTrue(vm.state.value.keepPhoto)
+        assertFalse(vm.state.value.keepPhoto)
 
-        vm.onEvent(AddExpenseEvent.SplitThisChanged(true))
-        assertFalse(vm.state.value.keepPhoto)
-        vm.onEvent(AddExpenseEvent.KeepPhotoChanged(true))
-        assertFalse(vm.state.value.keepPhoto)
-        assertNotNull(vm.splitDraft())
-        assertTrue(files.keptNames.isEmpty())
+        // A photo that cannot be read is still the record the person took: kept unless they turn it off.
+        reader.result = PhotoReadResult.CouldNotRead
+        val unread = vm.afterRead { vm.onEvent(AddExpenseEvent.PhotoPicked("content://media/picker/0/1")) }
+        assertEquals(PhotoUi.CouldNotRead, unread.photo)
+        assertTrue(unread.keepPhoto)
 
-        // Split this off brings the switch back, off.
-        vm.onEvent(AddExpenseEvent.SplitThisChanged(false))
-        assertFalse(vm.state.value.keepPhoto)
+        // While the reader is still getting ready the photo is in, and the switch already on.
+        reader.state.value = PhotoReadiness.Downloading(null)
+        reader.readyOnPrepare = false
+        vm.onEvent(AddExpenseEvent.PhotoPicked("content://media/picker/0/2"))
+        val waiting = vm.state.first { it.photo is PhotoUi.GettingReady }
+        assertNotNull(waiting.photoName)
+        assertTrue(waiting.keepPhoto)
     }
 
-    @Test fun keepThisPhotoAddsThePhotoWithTheExpense() = runTest {
+    /** OW-6 (BS14-6): the person's Off holds for this form, also through another photo; On again holds too. */
+    @Test fun keepThisPhotoTurnedOffStaysOffThroughASecondPhoto() = runTest {
+        val vm = form()
+        assertTrue(vm.pick(PhotoSamples.bill).keepPhoto)
+        assertFalse(vm.turnKeep(false).keepPhoto)
+
+        val second = vm.pick(PhotoSamples.priceTag)
+        assertEquals("1,299", second.amountText)
+        assertFalse(second.keepPhoto)
+
+        assertTrue(vm.turnKeep(true).keepPhoto)
+        assertTrue(vm.pick(PhotoSamples.bill).keepPhoto)
+    }
+
+    /** OW-6: Clear takes the photo and its Keep row away; a new photo is kept again, unless the person had turned it off. */
+    @Test fun aPhotoAfterClearIsKeptUnlessThePersonTurnedItOff() = runTest {
         val vm = form()
         vm.pick(PhotoSamples.bill)
+        assertFalse(vm.after(AddExpenseEvent.ClearPhoto) { it.photoName == null }.keepPhoto)
+        assertTrue(vm.pick(PhotoSamples.priceTag).keepPhoto)
+
+        vm.turnKeep(false)
+        vm.after(AddExpenseEvent.ClearPhoto) { it.photoName == null }
+        assertFalse(vm.pick(PhotoSamples.bill).keepPhoto)
+    }
+
+    /** F12, F 175: a split never keeps its photo. OW-6: Split this off gives back the switch, on. */
+    @Test fun aSplitNeverKeepsThePhoto() = runTest {
+        val vm = form()
+        assertTrue(vm.pick(PhotoSamples.bill).keepPhoto)
+
+        assertFalse(vm.turnSplit(true).keepPhoto)
+        // The row has no switch then; an event for it changes nothing.
         vm.onEvent(AddExpenseEvent.KeepPhotoChanged(true))
+        vm.onEvent(AddExpenseEvent.KeepPhotoChanged(false))
+        assertNotNull(vm.splitDraft())
+        // A split goes on to Split it; Add keeps nothing.
+        vm.onEvent(AddExpenseEvent.Add)
+        assertTrue(files.keptNames.isEmpty())
+
+        // Split this off brings the switch back, on: the person never turned it off.
+        val back = vm.turnSplit(false)
+        assertTrue(back.keepPhoto)
+        assertNull(back.keepPhotoChoice)
+    }
+
+    /** OW-6: a photo taken while Split this is on is not kept; with Split this off it is, as any photo. */
+    @Test fun aPhotoTakenForASplitIsKeptOnceSplitThisIsOff() = runTest {
+        val vm = form()
+        vm.turnSplit(true)
+        assertFalse(vm.pick(PhotoSamples.bill).keepPhoto)
+        assertTrue(vm.turnSplit(false).keepPhoto)
+
+        vm.onEvent(AddExpenseEvent.Add)
+        val added = vm.state.first { it.addedId != null }
+        assertNotNull(env.expenses.get(added.addedId!!)!!.photoFile)
+    }
+
+    /** OW-6: Split this off gives back the person's choice: off when they had turned it off. */
+    @Test fun splitThisOffGivesBackKeepThisPhotoTurnedOff() = runTest {
+        val vm = form()
+        assertTrue(vm.pick(PhotoSamples.bill).keepPhoto)
+        vm.turnKeep(false)
+        vm.turnSplit(true)
+        assertFalse(vm.turnSplit(false).keepPhoto)
+        // Still theirs to turn on.
+        assertTrue(vm.turnKeep(true).keepPhoto)
+    }
+
+    /** OW-6: with nothing touched, "Add to November" keeps the photo with the expense. */
+    @Test fun aPhotoIsKeptWithTheExpenseByDefault() = runTest {
+        val vm = form()
+        vm.pick(PhotoSamples.bill)
         vm.onEvent(AddExpenseEvent.Add)
         val added = vm.state.first { it.addedId != null }
         val kept = env.expenses.get(added.addedId!!)!!.photoFile
@@ -257,11 +354,22 @@ class AddExpensePhotoTest {
         assertFalse(added.photoNotKept)
     }
 
+    /** K2: a photo that filled nothing is still the record the person took, so it is kept with what they typed. */
+    @Test fun aPhotoThatCouldNotBeReadIsKeptToo() = runTest {
+        reader.result = PhotoReadResult.CouldNotRead
+        val vm = form()
+        vm.afterRead { vm.onEvent(AddExpenseEvent.PhotoPicked("content://media/picker/0/1")) }
+        vm.onEvent(AddExpenseEvent.AmountChanged("80"))
+        vm.onEvent(AddExpenseEvent.Add)
+        val added = vm.state.first { it.addedId != null }
+        assertEquals(files.keptNames.single(), env.expenses.get(added.addedId!!)!!.photoFile)
+    }
+
+    /** b9, F34, with OW-6: the default keeps the photo, so a full phone is told without the person asking for anything. */
     @Test fun aFullPhoneAddsTheExpenseWithoutItsPhoto() = runTest {
         files.keepResult = KeepResult.NoSpace
         val vm = form()
         vm.pick(PhotoSamples.bill)
-        vm.onEvent(AddExpenseEvent.KeepPhotoChanged(true))
         vm.onEvent(AddExpenseEvent.Add)
         val added = vm.state.first { it.addedId != null }
         assertNull(env.expenses.get(added.addedId!!)!!.photoFile)
@@ -275,7 +383,6 @@ class AddExpensePhotoTest {
         files.keepResult = KeepResult.Failed
         val vm = form()
         vm.pick(PhotoSamples.bill)
-        vm.onEvent(AddExpenseEvent.KeepPhotoChanged(true))
         vm.onEvent(AddExpenseEvent.Add)
         val added = vm.state.first { it.addedId != null }
         assertNull(env.expenses.get(added.addedId!!)!!.photoFile)
@@ -283,11 +390,64 @@ class AddExpensePhotoTest {
         assertFalse(added.photoPhoneFull)
     }
 
+    /**
+     * OW-6: keeping is the default now, so nothing that goes wrong while keeping may cost the expense: an error thrown
+     * there is "could not be kept", the expense is added and Expense added says so.
+     */
+    @Test fun keepingThatThrowsStillAddsTheExpense() = runTest {
+        val throwing = object : PhotoFiles by files {
+            override suspend fun keep(name: String): KeepResult = throw IllegalStateException("made up")
+        }
+        val vm = form(photoFiles = throwing)
+        vm.pick(PhotoSamples.bill)
+        vm.onEvent(AddExpenseEvent.Add)
+        val added = vm.state.first { it.addedId != null }
+        val row = env.expenses.get(added.addedId!!)!!
+        assertEquals(61_240L, row.amountMinor)
+        assertNull(row.photoFile)
+        assertTrue(added.photoNotKept)
+        assertFalse(added.photoPhoneFull)
+        assertFalse(added.saving)
+    }
+
+    /**
+     * OW-6: every photo is copied before its expense is stored now, so Back right after "Add to November" must not lose
+     * the expense, nor delete the form's photo under the copy being made.
+     */
+    @Test fun leavingWhileThePhotoIsBeingKeptStillAddsTheExpense() = runTest {
+        val keeping = CompletableDeferred<Unit>()
+        val mayGoOn = CompletableDeferred<Unit>()
+        var photoWasThere = false
+        val slow = object : PhotoFiles by files {
+            override suspend fun keep(name: String): KeepResult {
+                keeping.complete(Unit)
+                mayGoOn.await()
+                photoWasThere = files.hasPhoto(name)
+                return files.keep(name)
+            }
+        }
+        val vm = form(photoFiles = slow)
+        val photo = vm.pick(PhotoSamples.bill).photoName!!
+        vm.onEvent(AddExpenseEvent.Add)
+        keeping.await()
+
+        viewModels.leave() // Back: the form is gone
+        assertTrue(files.deletedFromCache.isEmpty())
+        mayGoOn.complete(Unit)
+        viewModels.clear()
+        cleanup.coroutineContext.job.children.forEach { it.join() }
+
+        assertTrue(photoWasThere)
+        val row = env.expenses.observeLatest(limit = 5).first().single().expense
+        assertEquals(61_240L, row.amountMinor)
+        assertEquals(files.keptNames.single(), row.photoFile)
+        assertEquals(listOf(photo), files.deletedFromCache)
+    }
+
     @Test fun aKeptPhotoIsNotToldAsNotKept() = runTest {
         files.keepResult = KeepResult.Kept("0b6f9d3e-1a2b-4c5d-8e9f-0123456789ab.jpg")
         val vm = form()
         vm.pick(PhotoSamples.bill)
-        vm.onEvent(AddExpenseEvent.KeepPhotoChanged(true))
         vm.onEvent(AddExpenseEvent.Add)
         val added = vm.state.first { it.addedId != null }
         assertEquals("0b6f9d3e-1a2b-4c5d-8e9f-0123456789ab.jpg", env.expenses.get(added.addedId!!)!!.photoFile)
@@ -295,13 +455,18 @@ class AddExpensePhotoTest {
         assertFalse(added.photoPhoneFull)
     }
 
-    @Test fun withoutKeepTheExpenseHasNoPhoto() = runTest {
+    /** With Keep this photo turned off the expense has no photo, and nothing is said about one, even on a full phone. */
+    @Test fun turnedOffTheExpenseHasNoPhotoAndNothingIsSaid() = runTest {
+        files.keepResult = KeepResult.NoSpace
         val vm = form()
-        vm.pick(PhotoSamples.bill)
+        assertTrue(vm.pick(PhotoSamples.bill).keepPhoto)
+        vm.turnKeep(false)
         vm.onEvent(AddExpenseEvent.Add)
         val added = vm.state.first { it.addedId != null }
         assertNull(env.expenses.get(added.addedId!!)!!.photoFile)
         assertTrue(files.keptNames.isEmpty())
+        assertFalse(added.photoNotKept)
+        assertFalse(added.photoPhoneFull)
     }
 
     @Test fun anEmptyCameraFileIsACancel() = runTest {
@@ -373,7 +538,6 @@ class AddExpensePhotoTest {
         val saved = SavedStateHandle()
         val before = form(saved)
         val filled = before.pick(PhotoSamples.priceTag)
-        before.onEvent(AddExpenseEvent.KeepPhotoChanged(true))
         val restored = SavedStateHandle(saved.keys().associateWith { saved.get<Any?>(it) })
         val reads = reader.readFiles.size
 
@@ -387,6 +551,52 @@ class AddExpensePhotoTest {
         assertEquals(reads, reader.readFiles.size)
         // Nothing read from the photo is in saved state: only the values filled, as typed values are.
         assertFalse(saved.keys().any { saved.get<Any?>(it).toString().contains("Thank you") })
+    }
+
+    /**
+     * OW-6: what saved state holds for Keep this photo after Android stopped the app. Nothing kept means on; true is on;
+     * only false, the person's own Off, is off.
+     */
+    @Test fun aRestoredFormKeepsThePhotoUnlessItWasTurnedOff() = runTest {
+        val saved = SavedStateHandle()
+        form(saved).pick(PhotoSamples.bill)
+        val kept = saved.keys().associateWith { saved.get<Any?>(it) }
+        assertNotNull(kept["photo_file"])
+        // Not touched: nothing is saved as the person's choice, although the switch shows on.
+        assertNull(kept["photo_keep_choice"])
+
+        assertTrue(form(SavedStateHandle(kept - "photo_keep_choice")).state.value.keepPhoto)
+        assertTrue(form(SavedStateHandle(kept + ("photo_keep_choice" to true))).state.value.keepPhoto)
+        assertFalse(form(SavedStateHandle(kept + ("photo_keep_choice" to false))).state.value.keepPhoto)
+    }
+
+    /** OW-6: the person's Off comes back with the form, holds for its next photo, and is still theirs to turn on. */
+    @Test fun keepThisPhotoTurnedOffComesBackOffAfterProcessDeath() = runTest {
+        val saved = SavedStateHandle()
+        val before = form(saved)
+        assertTrue(before.pick(PhotoSamples.bill).keepPhoto)
+        before.turnKeep(false)
+        val restored = SavedStateHandle(saved.keys().associateWith { saved.get<Any?>(it) })
+
+        val after = form(restored)
+        assertNotNull(after.state.value.photoName)
+        assertFalse(after.state.value.keepPhoto)
+        assertFalse(after.pick(PhotoSamples.priceTag).keepPhoto)
+        assertTrue(after.turnKeep(true).keepPhoto)
+    }
+
+    /** OW-6: a form stopped with Split this on comes back without the switch; Split this off gives it back, on. */
+    @Test fun aRestoredSplitGivesTheSwitchBackOnWhenSplitThisGoesOff() = runTest {
+        val saved = SavedStateHandle()
+        val before = form(saved)
+        before.pick(PhotoSamples.bill)
+        before.turnSplit(true)
+        val restored = SavedStateHandle(saved.keys().associateWith { saved.get<Any?>(it) })
+
+        val after = form(restored)
+        assertTrue(after.state.value.splitThis)
+        assertFalse(after.state.value.keepPhoto)
+        assertTrue(after.turnSplit(false).keepPhoto)
     }
 
     @Test fun theFormsPhotoIsDeletedOnceTheFormIsGone() = runTest {
@@ -406,8 +616,7 @@ class AddExpensePhotoTest {
         // The screen focuses it once and says so; the outcome is told once too.
         vm.onEvent(AddExpenseEvent.AmountFocused)
         vm.onEvent(AddExpenseEvent.NewsTold)
-        val after = vm.state.first { !it.focusAmount }
-        assertNull(after.news)
+        vm.state.first { !it.focusAmount && it.news == null }
     }
 
     @Test fun aBillInAnotherCurrencyLeavesTheAmountAndNamesIt() = runTest {
@@ -430,8 +639,7 @@ class AddExpensePhotoTest {
         assertTrue(state.photoFilled.isEmpty())
         // The photo stays in the form, so it can be kept.
         assertNotNull(state.photoName)
-        vm.onEvent(AddExpenseEvent.PhotoRowTapped)
-        assertEquals(PhotoSheetKind.Choose, vm.state.value.sheet)
+        assertEquals(PhotoSheetKind.Choose, vm.after(AddExpenseEvent.PhotoRowTapped) { it.sheet != null }.sheet)
     }
 
     @Test fun theRowShowsTheReaderGettingReadyThenReads() = runTest {
@@ -485,8 +693,8 @@ class AddExpensePhotoTest {
     @Test fun tappingThePhotosChipKeepsItThroughASecondPhotoAndClear() = runTest {
         val vm = form()
         vm.pick(PhotoSamples.bill)
-        vm.onEvent(AddExpenseEvent.CategoryChosen(Category.MEDICAL))
-        assertEquals(setOf(PhotoField.AMOUNT, PhotoField.WHAT_FOR, PhotoField.DATE), vm.state.value.photoFilled)
+        val tapped = vm.after(AddExpenseEvent.CategoryChosen(Category.MEDICAL)) { PhotoField.CATEGORY !in it.photoFilled }
+        assertEquals(setOf(PhotoField.AMOUNT, PhotoField.WHAT_FOR, PhotoField.DATE), tapped.photoFilled)
 
         val again = vm.pick(PhotoSamples.bill)
         assertEquals(Category.MEDICAL, again.category)
@@ -507,10 +715,10 @@ class AddExpensePhotoTest {
     @Test fun aCancelledDatePickerLeavesThePhotosDateToTheNextPhoto() = runTest {
         val vm = form()
         vm.pick(billOn(LocalDate.of(2026, 10, 30)))
-        vm.onEvent(AddExpenseEvent.PickDate)
-        vm.onEvent(AddExpenseEvent.DatePickerClosed)
-        assertEquals(LocalDate.of(2026, 10, 30), vm.state.value.date)
-        assertTrue(PhotoField.DATE in vm.state.value.photoFilled)
+        vm.after(AddExpenseEvent.PickDate) { it.pickingDate }
+        val closed = vm.after(AddExpenseEvent.DatePickerClosed) { !it.pickingDate }
+        assertEquals(LocalDate.of(2026, 10, 30), closed.date)
+        assertTrue(PhotoField.DATE in closed.photoFilled)
 
         val same = vm.pick(billOn(LocalDate.of(2026, 10, 30)))
         assertEquals(LocalDate.of(2026, 10, 30), same.date)
@@ -553,10 +761,9 @@ class AddExpensePhotoTest {
         vm.pick(PhotoSamples.bill)
         vm.onEvent(AddExpenseEvent.AmountChanged("600"))
         vm.onEvent(AddExpenseEvent.CategoryChosen(Category.FOOD))
-        vm.onEvent(AddExpenseEvent.DatePicked(today))
-        assertEquals(setOf(PhotoField.WHAT_FOR), vm.state.value.photoFilled)
-        vm.onEvent(AddExpenseEvent.WhatForChanged("Apollo"))
-        assertTrue(vm.state.value.photoFilled.isEmpty())
+        val edited = vm.after(AddExpenseEvent.DatePicked(today)) { PhotoField.DATE !in it.photoFilled }
+        assertEquals(setOf(PhotoField.WHAT_FOR), edited.photoFilled)
+        assertTrue(vm.after(AddExpenseEvent.WhatForChanged("Apollo")) { it.whatFor == "Apollo" }.photoFilled.isEmpty())
     }
 }
 

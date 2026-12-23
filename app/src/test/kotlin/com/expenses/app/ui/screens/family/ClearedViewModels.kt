@@ -31,6 +31,9 @@ internal class ClearedViewModels {
     /** The [T] [make] gives, cleared by [clear]. */
     inline fun <reified T : ViewModel> keep(noinline make: () -> T): T = keep(T::class.java, make)
 
+    /** Clears every ViewModel made, as leaving its screen does, and waits for nothing: [clear] still has to follow. */
+    fun leave() = store.clear()
+
     /** Clears every ViewModel made and waits (up to 5 s) until their coroutines ended. Call it before `resetMain`. */
     fun clear() {
         store.clear()

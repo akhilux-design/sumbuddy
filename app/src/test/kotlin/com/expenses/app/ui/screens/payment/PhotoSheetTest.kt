@@ -1,5 +1,6 @@
 package com.expenses.app.ui.screens.payment
 
+import android.content.Context
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.hasClickAction
@@ -7,6 +8,8 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.test.core.app.ApplicationProvider
+import com.expenses.app.R
 import com.expenses.app.ui.theme.AppTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -73,7 +76,7 @@ class PhotoSheetTest {
             "Opens your camera app",
             "Choose from your photos",
             "SumBuddy sees only the one you pick",
-            "Read on this phone and never uploaded. Not kept unless you turn on Keep this photo.",
+            "Read on this phone and never uploaded. Kept with this expense unless you turn off Keep this photo.",
             "Google’s ML Kit does the reading. It sends Google usage details, like your phone model, never the photo.",
             "Cancel",
         )
@@ -83,6 +86,18 @@ class PhotoSheetTest {
         button("Choose from your photos").performClick()
         assertEquals(listOf(PhotoSheetChoice.TakePhoto, PhotoSheetChoice.ChoosePhoto), choices)
         assertEquals(0, dismisses)
+    }
+
+    /**
+     * OW-6 (owner, 23 Dec): Keep this photo is on by default, so the sheet no longer says a photo is kept only when
+     * asked. Word for word, as F 160, F 161 and F 169 draw it.
+     */
+    @Test fun thePrivacyLineSaysThePhotoIsKeptUnlessKeepIsTurnedOff() {
+        val words = ApplicationProvider.getApplicationContext<Context>().getString(R.string.photo_sheet_privacy)
+        assertEquals("Read on this phone and never uploaded. Kept with this expense unless you turn off Keep this photo.", words)
+        show(PhotoSheetKind.Choose)
+        shows(words)
+        hides("Read on this phone and never uploaded. Not kept unless you turn on Keep this photo.")
     }
 
     /** F 161. */
@@ -103,7 +118,7 @@ class PhotoSheetTest {
             "SumBuddy sees only the one you pick",
             "Clear what the photo filled",
             "What you typed stays",
-            "Read on this phone and never uploaded. Not kept unless you turn on Keep this photo.",
+            "Read on this phone and never uploaded. Kept with this expense unless you turn off Keep this photo.",
         )
         hides("Fill in from a photo", "Take a photo", "Choose from your photos")
 
