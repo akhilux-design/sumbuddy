@@ -104,13 +104,14 @@ the app's own design system: every UI change goes to that page and to these file
 
 **Store screenshots** are `fastlane/metadata/android/en-US/images/phoneScreenshots/1.png` to `8.png`: eight since
 2026-11-22, all shown in the README. In order, with the preview each comes from (the same as `SCREENS` in
-`scripts/site-assets.mjs`): Home with the month ring (`screen-home-month-ring-payment-detected`), Review payments
-(`review-payments`), Statistics on This month by category (`stats`), a card bill (`cardbill-view`), Your month
-(`screen-month`), a group page (`group-page-owes-you`), Family month with the ring (`screen-home-family-month-ring`),
-Import from Splitwise (`screen-splitwise-chosen`). Statistics took the place of card bills on Home in 0.3.3. Each is a
-1080 x 2400 light-theme capture of a preview with made-up sample data: `design/tools/capture.sh <preview> light` on the
-emulator, with the status bar from the demo mode commands in `design/tools/emulator.sh` (9:41, full battery, Wi-Fi, no
-notification icons). Keep the file names: Orion's listing will link to them on `main` (section 5).
+`scripts/site-assets.mjs`): Home (`screen-home-month-ring-payment-detected`), Review payments (`review-payments`),
+Statistics on This month by category (`stats`), a card bill (`cardbill-view`), Your month (`screen-month`), a group
+page (`group-page-owes-you`), Family month (`screen-home-family-month-ring`), Import from Splitwise
+(`screen-splitwise-chosen`). The two Home previews kept their names when the month ring went in 1.0.0. Statistics took
+the place of card bills on Home in 0.3.3. Each is a 1080 x 2400 light-theme capture of a preview with made-up sample
+data: `design/tools/capture.sh <preview> light` on the emulator, with the status bar from the demo mode commands in
+`design/tools/emulator.sh` (9:41, full battery, Wi-Fi, no notification icons). Keep the file names: Orion's listing
+will link to them on `main` (section 5).
 
 ## 3. Obtainium
 
@@ -244,6 +245,13 @@ NonFree, so the app as it is cannot go there. The plan is a `foss` product flavo
 - **No Firebase Cloud Messaging.** Remove `firebase-messaging`. The app already syncs when opened, over the live
   socket while open and every 12 hours, so it works without push, a little less promptly; UnifiedPush could come
   later.
+- **No ML Kit, so no Fill in from a photo.** Since 1.0.0 the app reads a photo with Google's ML Kit through Google
+  Play services: `play-services-mlkit-text-recognition`, `play-services-mlkit-image-labeling` and `play-services-base`
+  (`gradle/libs.versions.toml`). The flavour leaves all three out and turns Fill in from a photo off. Only
+  `photo/MlKitPhotoReader.kt` and `photo/TaskAwait.kt` use them, behind the interface `PhotoReader`, so the flavour
+  takes out those two files and the photo row of Add expense; the manifest's removal of `MlKitInitProvider` then has
+  nothing to remove. A free reader could take their place later. `androidx.exifinterface` is free software and may
+  stay.
 - **No in-app update.** F-Droid does not accept apps that download and install their own APKs. The flavour sets
   `app.updateReleasesUrl` empty (no check, no row, no banner) and removes `REQUEST_INSTALL_PACKAGES` from its manifest
   (`tools:node="remove"`).
