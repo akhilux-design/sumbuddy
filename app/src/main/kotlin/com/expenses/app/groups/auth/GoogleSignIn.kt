@@ -47,10 +47,19 @@ sealed interface GooglePicture {
     /** Google answered for an account: [url] is its profile picture (an https address), or null when it has none. */
     data class Found(val url: String?) : GooglePicture
 
-    /** No account on this phone signed in to the app before, or the person closed Google's sheet: not asked again. */
+    /**
+     * The person closed Google's sheet: that is their answer, so it is not asked again. Also what a build with no web
+     * client id gives, which has nobody to ask.
+     */
     data object None : GooglePicture
 
-    /** Credential Manager failed (offline, for one). Nothing about the error is kept; it is asked again another time. */
+    /**
+     * No answer this time: Credential Manager failed (offline, for one), or it said there is no credential. That is
+     * what a phone with no account that signed in to the app before gives, and also what a passing failure of Play
+     * services gives (an internal error, a timeout, "blocked for now": androidx.credentials 1.6.0 reports every failed
+     * begin-sign-in but a network error as "no credential"), so the two cannot be told apart. Nothing about the error is
+     * kept; it is asked again another time, a few times in all. Asking a phone with no such account shows nothing.
+     */
     data object Failed : GooglePicture
 }
 
@@ -74,7 +83,7 @@ interface GoogleIdTokens {
      * without one (1.0.0; owner, 23 Dec 2026, build/keep/v1.0.0/questions.md OW-8). Asks Google only for accounts
      * that signed in to the app before, never for every account on the phone: with one such account Google answers by
      * itself, with several it asks which. The ID token Google gives is read here for its picture and dropped: it goes
-     * nowhere, so it has no server nonce.
+     * nowhere, so it has no server nonce. Google's sheet has no time limit of its own: the caller sets one.
      */
     suspend fun picture(activity: Activity): GooglePicture = GooglePicture.None
 
@@ -131,8 +140,9 @@ class GoogleSignIn(private val webClientId: String, private val credentials: Cre
         if (!configured) return GooglePicture.None
         return when (val result = ask(activity, googleIdOption(nonce = null, authorisedOnly = true, autoSelect = true))) {
             is GoogleResult.Token -> GooglePicture.Found(result.pictureUrl)
-            GoogleResult.Cancelled, null -> GooglePicture.None
-            GoogleResult.Failed -> GooglePicture.Failed
+            GoogleResult.Cancelled -> GooglePicture.None
+            // "No credential" (null) is not an answer: a passing failure of Play services looks the same.
+            null, GoogleResult.Failed -> GooglePicture.Failed
         }
     }
 

@@ -1,5 +1,6 @@
 package com.expenses.app.ui.shell
 
+import android.app.Activity
 import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
@@ -11,6 +12,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
@@ -52,9 +54,9 @@ import kotlinx.coroutines.flow.first
  * not lost with the dialog's window. Provides [LocalTabMemory], the tab shown last, so a tab reached from another tab
  * slides its pill from there; it is cleared whenever a screen that is not a tab shows. Provides [LocalSelfPhoto], the
  * signed-in person's Google picture for their own avatars (v0.3.3, 07), or null, and asks Google for it once when
- * someone is signed in without one (1.0.0, OW-8). Provides [LocalOpenCurrency], the open
- * currency read with the same settings, so every screen's first frame has it (1.0.0, spec-G.md b1), and amounts in it
- * are read by name ([com.expenses.app.ui.format.spokenMoneyOrNull]).
+ * someone is signed in without one, from a tab only ([PictureAskOnATab]; 1.0.0, OW-8). Provides [LocalOpenCurrency],
+ * the open currency read with the same settings, so every screen's first frame has it (1.0.0, spec-G.md b1), and
+ * amounts in it are read by name ([com.expenses.app.ui.format.spokenMoneyOrNull]).
  *
  * The first screen fades in over 250 ms when the settings arrive (`docs/motion.md` 2.1, cold start); the window
  * behind it is already the canvas colour (`colors_window.xml` in `res/values` and `res/values-night`).
@@ -72,14 +74,8 @@ fun AppRoot(openLink: AppLink?, onOpenLinkHandled: () -> Unit) {
     val tabScope = rememberCoroutineScope()
     val tabMemory = remember { TabMemory(scope = tabScope) }
     val reduced = LocalReducedMotion.current
-    val activity = LocalActivity.current
-    // 1.0.0 (OW-8): someone signed in before the app kept Google pictures gets theirs, once the app's own screens show.
-    if (state.onboardingDone) {
-        LifecycleResumeEffect(viewModel, activity) {
-            activity?.let(viewModel::onScreensShown)
-            onPauseOrDispose { }
-        }
-    }
+    // 1.0.0 (OW-8): someone signed in before the app kept Google pictures gets theirs, a moment after a tab shows.
+    PictureAskOnATab(state.onboardingDone, tabMemory, onShown = viewModel::onScreensShown, onHidden = viewModel::onScreensHidden)
     // Shown at once when the settings are already there; otherwise the first screen fades in when they arrive.
     val firstScreen = remember { Animatable(if (start != null) 1f else 0f) }
     LaunchedEffect(start != null) {
@@ -121,6 +117,25 @@ fun AppRoot(openLink: AppLink?, onOpenLinkHandled: () -> Unit) {
                 }
             }
         }
+    }
+}
+
+/**
+ * Says when the wait before the picture ask may run (1.0.0, OW-8; [AppRootViewModel.onScreensShown]): [onShown], with
+ * the activity, while onboarding is done, one of the tabs is on top ([TabMemory.top]) and the activity is resumed;
+ * [onHidden] as soon as any of that ends. The activity is also where the Add expense tile and shortcut, the app's
+ * notifications and friends' links arrive, and the screen they open follows Home at once: Google's sheet must not come
+ * up over a form someone is typing in, nor over another app after this one was left.
+ */
+@Composable
+internal fun PictureAskOnATab(onboardingDone: Boolean, memory: TabMemory, onShown: (Activity) -> Unit, onHidden: () -> Unit) {
+    if (!onboardingDone || memory.top == null) return
+    val activity = LocalActivity.current ?: return
+    val shown by rememberUpdatedState(onShown)
+    val hidden by rememberUpdatedState(onHidden)
+    LifecycleResumeEffect(activity) {
+        shown(activity)
+        onPauseOrDispose { hidden() }
     }
 }
 

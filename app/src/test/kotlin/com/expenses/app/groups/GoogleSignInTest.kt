@@ -33,7 +33,7 @@ import org.robolectric.RobolectricTestRunner
  * Credential Manager as the test sets it: each request gets the next answer, a credential or an exception to throw.
  * Every request is kept.
  */
-private class FakeCredentials(vararg answers: Any) : CredentialCalls {
+internal class FakeCredentials(vararg answers: Any) : CredentialCalls {
     private val answers = ArrayDeque(answers.toList())
 
     /** Every request, in order. */
@@ -222,11 +222,13 @@ class GoogleSignInTest {
         assertEquals(GooglePicture.Found(null), google.picture(activity))
     }
 
-    @Test fun withNoAccountUsedBeforeThePictureIsNotAskedOfEveryAccount() = runTest {
+    @Test fun noCredentialForThePictureIsAFailedTryAndNeverTheSheetOfEveryAccount() = runTest {
         val credentials = FakeCredentials(NoCredentialException())
         val google = GoogleSignIn(CLIENT_ID, credentials)
 
-        assertEquals(GooglePicture.None, google.picture(activity))
+        // Not an answer: "no credential" is what no account used before looks like, and also what a passing failure of
+        // Play services looks like (an internal error, a timeout), so it is tried again another time.
+        assertEquals(GooglePicture.Failed, google.picture(activity))
         // One request: never the sheet of every Google account on the phone, which a sign-in falls back to.
         assertTrue(credentials.requests.single().googleId().filterByAuthorizedAccounts)
     }

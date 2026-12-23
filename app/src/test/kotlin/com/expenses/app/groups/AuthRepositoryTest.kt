@@ -1,6 +1,8 @@
 package com.expenses.app.groups
 
 import android.app.Activity
+import androidx.activity.ComponentActivity
+import androidx.credentials.exceptions.NoCredentialException
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
@@ -19,9 +21,11 @@ import com.expenses.app.groups.auth.AuthHooks
 import com.expenses.app.groups.auth.AuthRepository
 import com.expenses.app.groups.auth.AuthState
 import com.expenses.app.groups.auth.DEV_PICTURE_URL
+import com.expenses.app.groups.auth.DevSignIn
 import com.expenses.app.groups.auth.GoogleIdTokens
 import com.expenses.app.groups.auth.GooglePicture
 import com.expenses.app.groups.auth.GoogleResult
+import com.expenses.app.groups.auth.GoogleSignIn
 import com.expenses.app.groups.auth.SentPushToken
 import com.expenses.app.groups.auth.SignInResult
 import com.expenses.app.groups.auth.SignOutResult
@@ -30,23 +34,31 @@ import com.expenses.app.groups.auth.ValueCipher
 import com.expenses.app.groups.auth.devSignIn
 import com.expenses.app.groups.data.GroupExpenseDraft
 import com.expenses.splits.SplitMethod
+import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import java.io.File
 import java.nio.file.Files
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.util.Base64
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.OkHttpClient
@@ -98,8 +110,16 @@ private class FakeGoogle(
     /** How often it was asked for that picture. */
     var pictureAsks = 0
 
+    /** True for a Google that never answers the picture ask: its sheet was started where it cannot show. */
+    var pictureNeverAnswers = false
+
+    /** Done once the picture ask reached Google. */
+    val pictureAsked = CompletableDeferred<Unit>()
+
     override suspend fun picture(activity: Activity): GooglePicture {
         pictureAsks++
+        pictureAsked.complete(Unit)
+        if (pictureNeverAnswers) awaitCancellation()
         return picture
     }
 
@@ -113,6 +133,15 @@ private class FakeGoogle(
         cleared++
         calls += "clearState"
     }
+}
+
+/** The development sign-in of a release build: never available (`NoDevSignIn`, which only release builds hold). */
+private object ReleaseDevSignIn : DevSignIn {
+    override val available: Boolean = false
+
+    override val fakePictureUrl: String? = null
+
+    override suspend fun signIn(devUser: String, name: String, installationId: String): ApiResult<AuthResponse> = error("a release build has no dev sign-in")
 }
 
 private class FakeHooks : AuthHooks {
@@ -172,13 +201,25 @@ class AuthRepositoryTest {
     /** Runs [block] in real time, not the test's virtual time, giving up after 5 s. */
     private suspend fun inRealTime(block: suspend () -> Unit) = withContext(Dispatchers.Default) { withTimeout(5_000) { block() } }
 
-    /** Another [AuthRepository] on the same stored session: what a new process of the app starts with. */
-    private fun TestScope.newProcess(google: GoogleIdTokens = FakeGoogle(), client: OkHttpClient = OkHttpClient()): AuthRepository {
+    /**
+     * Another [AuthRepository] on the same stored session: what a new process of the app starts with.
+     *
+     * @param dev the build's development sign-in: the debug build's by default (these tests are built as debug);
+     * [releaseProcess] passes a release build's.
+     */
+    private fun TestScope.newProcess(
+        google: GoogleIdTokens = FakeGoogle(),
+        client: OkHttpClient = OkHttpClient(),
+        dev: DevSignIn? = null,
+    ): AuthRepository {
         lateinit var repo: AuthRepository
         val api = GroupsApi(env.server.url("/").toString(), client, { repo })
-        repo = AuthRepository(api, store, google, devSignIn(api), settings, hooks, clock, backgroundScope)
+        repo = AuthRepository(api, store, google, dev ?: devSignIn(api), settings, hooks, clock, backgroundScope)
         return repo
     }
+
+    /** [newProcess] of a release build, which has no dev sign-in: the build that asks Google for the picture (OW-8). */
+    private fun TestScope.releaseProcess(google: GoogleIdTokens): AuthRepository = newProcess(google, dev = ReleaseDevSignIn)
 
     private fun signedIn(user: String, access: String = "a1", accessLife: Long = 86_400_000, refresh: String = "r1", isNew: Boolean = true) =
         json(
@@ -743,13 +784,20 @@ class AuthRepositoryTest {
         assertFalse(store.current().pictureAsked)
     }
 
+    /** What Credential Manager gives for a Google account: an ID token, shaped like a JWT, with [claims] as its payload. */
+    private fun googleCredential(claims: String): GoogleIdTokenCredential {
+        val token = listOf("""{"alg":"RS256","typ":"JWT"}""", claims, "signature")
+            .joinToString(".") { Base64.getUrlEncoder().withoutPadding().encodeToString(it.toByteArray()) }
+        return GoogleIdTokenCredential.Builder().setId("alice@example.com").setIdToken(token).build()
+    }
+
     @Test fun someoneSignedInBeforePicturesWereKeptGetsTheirsWithoutSigningInAgain() = runTest {
         val picture = "https://lh3.googleusercontent.com/a/photo-1=s96-c"
         val activity = aliceSignedIn()
         asSignedInBefore()
         val before = env.fake.requests.size
         val google = FakeGoogle().apply { this.picture = GooglePicture.Found(picture) }
-        val auth = newProcess(google)
+        val auth = releaseProcess(google)
 
         auth.askForPicture(activity)
 
@@ -763,7 +811,7 @@ class AuthRepositoryTest {
         auth.askForPicture(activity)
         assertEquals(1, google.pictureAsks)
         val next = FakeGoogle()
-        newProcess(next).askForPicture(activity)
+        releaseProcess(next).askForPicture(activity)
         assertEquals(0, next.pictureAsks)
     }
 
@@ -772,25 +820,47 @@ class AuthRepositoryTest {
         assertTrue(store.current().pictureAsked)
         val google = FakeGoogle().apply { picture = GooglePicture.Found("https://lh3.googleusercontent.com/a/other") }
 
-        newProcess(google).askForPicture(activity)
+        releaseProcess(google).askForPicture(activity)
 
         assertEquals(0, google.pictureAsks)
         assertNull(store.current().pictureUrl)
     }
 
-    @Test fun noAccountOrAClosedSheetIsNotAskedAgain() = runTest {
+    @Test fun aClosedSheetIsNotAskedAgain() = runTest {
         val activity = aliceSignedIn()
         asSignedInBefore()
-        val google = FakeGoogle()
+        val google = FakeGoogle().apply { picture = GooglePicture.None }
 
-        newProcess(google).askForPicture(activity)
+        releaseProcess(google).askForPicture(activity)
 
         assertEquals(1, google.pictureAsks)
         assertNull(store.current().pictureUrl)
         assertTrue(store.current().pictureAsked)
         val next = FakeGoogle().apply { picture = GooglePicture.Found("https://lh3.googleusercontent.com/a/late") }
-        newProcess(next).askForPicture(activity)
+        releaseProcess(next).askForPicture(activity)
         assertEquals(0, next.pictureAsks)
+    }
+
+    @Test fun noCredentialFromGoogleIsAFailedTryAndTheNextStartAsksAgain() = runTest {
+        val picture = "https://lh3.googleusercontent.com/a/photo-3=s96-c"
+        val activity = aliceSignedIn()
+        asSignedInBefore()
+
+        // "No credential" is what no account looks like, and also a passing failure of Play services (an internal error,
+        // a timeout): through the real GoogleSignIn it must not end the asking.
+        val first = FakeCredentials(NoCredentialException())
+        releaseProcess(GoogleSignIn(WEB_CLIENT_ID, first)).askForPicture(activity)
+        assertEquals(1, first.requests.size)
+        assertFalse(store.current().pictureAsked)
+        assertEquals(1, store.current().pictureTries)
+        assertNull(store.current().pictureUrl)
+
+        val second = FakeCredentials(googleCredential("""{"sub":"1","name":"Alice","picture":"$picture"}"""))
+        releaseProcess(GoogleSignIn(WEB_CLIENT_ID, second)).askForPicture(activity)
+
+        assertEquals(1, second.requests.size)
+        assertEquals(picture, store.current().pictureUrl)
+        assertTrue(store.current().pictureAsked)
     }
 
     @Test fun aFailedAskIsTriedAtTheNextStartButOnlyThreeTimes() = runTest {
@@ -799,7 +869,7 @@ class AuthRepositoryTest {
 
         for (tries in 1..3) {
             val google = FakeGoogle().apply { picture = GooglePicture.Failed }
-            val auth = newProcess(google)
+            val auth = releaseProcess(google)
             auth.askForPicture(activity)
             auth.askForPicture(activity)
             assertEquals("once in start $tries", 1, google.pictureAsks)
@@ -808,7 +878,7 @@ class AuthRepositoryTest {
         }
 
         val fourth = FakeGoogle().apply { picture = GooglePicture.Found("https://lh3.googleusercontent.com/a/late") }
-        newProcess(fourth).askForPicture(activity)
+        releaseProcess(fourth).askForPicture(activity)
         assertEquals(0, fourth.pictureAsks)
         assertNull(store.current().pictureUrl)
     }
@@ -817,19 +887,20 @@ class AuthRepositoryTest {
         val picture = "https://lh3.googleusercontent.com/a/photo-2=s96-c"
         val activity = aliceSignedIn()
         asSignedInBefore()
-        newProcess(FakeGoogle().apply { this.picture = GooglePicture.Failed }).askForPicture(activity)
+        releaseProcess(FakeGoogle().apply { this.picture = GooglePicture.Failed }).askForPicture(activity)
 
-        newProcess(FakeGoogle().apply { this.picture = GooglePicture.Found(picture) }).askForPicture(activity)
+        releaseProcess(FakeGoogle().apply { this.picture = GooglePicture.Found(picture) }).askForPicture(activity)
 
         assertEquals(picture, store.current().pictureUrl)
         assertTrue(store.current().pictureAsked)
         assertEquals(0, store.current().pictureTries)
     }
 
-    @Test fun thePictureIsNotAskedWhileSignedOutWithOneKeptOrWithoutGoogle() = runTest {
+    @Test fun thePictureIsNotAskedWhileSignedOutWithOneKeptOrWithoutAWebClientId() = runTest {
         val activity = Robolectric.buildActivity(Activity::class.java).get()
+        auth()
         val signedOut = FakeGoogle().apply { picture = GooglePicture.Found("https://lh3.googleusercontent.com/a/p") }
-        auth(signedOut).askForPicture(activity)
+        releaseProcess(signedOut).askForPicture(activity)
         assertEquals(0, signedOut.pictureAsks)
 
         // Signed in with a picture kept (0.3.3 to 0.4.0): there is nothing to ask for.
@@ -839,15 +910,94 @@ class AuthRepositoryTest {
         newProcess(FakeGoogle(result = GoogleResult.Token("google-id-token", kept))).signInWithGoogle(activity, auto = false)
         asSignedInBefore()
         val withPicture = FakeGoogle().apply { picture = GooglePicture.Found("https://lh3.googleusercontent.com/a/other") }
-        newProcess(withPicture).askForPicture(activity)
+        releaseProcess(withPicture).askForPicture(activity)
         assertEquals(0, withPicture.pictureAsks)
         assertEquals(kept, store.current().pictureUrl)
 
-        // A build with no Google client (debug): never.
+        // A build with no web client id (app.googleWebClientId empty, which no build we give out is): never.
         authPrefs.edit { prefs -> prefs.remove(stringPreferencesKey("picture_url")) }
         val noGoogle = FakeGoogle(configured = false)
-        newProcess(noGoogle).askForPicture(activity)
+        releaseProcess(noGoogle).askForPicture(activity)
         assertEquals(0, noGoogle.pictureAsks)
+
+        // The server ended the session (the refresh token was refused): the user id stays and the tokens go, so
+        // nobody is signed in and Google is not asked.
+        store.forgetTokens()
+        assertEquals("alice", store.current().userId)
+        val ended = FakeGoogle().apply { picture = GooglePicture.Found("https://lh3.googleusercontent.com/a/p") }
+        releaseProcess(ended).askForPicture(activity)
+        assertEquals(0, ended.pictureAsks)
+    }
+
+    @Test fun aDebugBuildNeverAsksGoogleForThePicture() = runTest {
+        val activity = Robolectric.buildActivity(Activity::class.java).get()
+        val auth = auth()
+        // A Dev sign-in session an older debug build left: no Google account is behind it.
+        env.fake.on("POST", "/v1/auth/dev", signedIn("alice"))
+        auth.signInDev("alice", "Alice")
+        asSignedInBefore()
+        val google = FakeGoogle().apply { picture = GooglePicture.Found("https://lh3.googleusercontent.com/a/real") }
+
+        // The debug build's own dev sign-in, which is available: debug builds carry the web client id too.
+        newProcess(google).askForPicture(activity)
+
+        assertEquals(0, google.pictureAsks)
+        assertNull(store.current().pictureUrl)
+        assertFalse(store.current().pictureAsked)
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test fun anAskGoogleNeverAnswersEndsAfterTwoMinutesAndGivesSignInBack() = runTest {
+        val activity = aliceSignedIn()
+        asSignedInBefore()
+        env.fake.on("POST", "/v1/auth/signout", MockResponse().setResponseCode(204))
+        val google = FakeGoogle().apply { pictureNeverAnswers = true }
+        val auth = releaseProcess(google)
+
+        // Google's sheet was started where it cannot show (the app had just been left), so no answer ever comes.
+        val ask = launch { auth.askForPicture(activity) }
+        google.pictureAsked.await()
+        // Google's account chooser may be open this long while the person reads it: it is not cut off.
+        advanceTimeBy(119_000)
+        runCurrent()
+        assertTrue("still waiting just under two minutes", ask.isActive)
+
+        advanceTimeBy(2_000)
+        val ended = withContext(Dispatchers.Default) { withTimeoutOrNull(5_000) { ask.join() } }
+        assertNotNull("the ask ends when Google never answers", ended)
+        // One failed try: asked again at another start of the app.
+        assertEquals(1, store.current().pictureTries)
+        assertFalse(store.current().pictureAsked)
+        // The sign-in lock is given back: signing out and Continue with Google work in the same start of the app.
+        assertEquals(SignOutResult.DONE, auth.signOut(force = true))
+        val again = withContext(Dispatchers.Default) { withTimeoutOrNull(5_000) { auth.signInWithGoogle(activity, auto = false) } }
+        assertTrue("Continue with Google after the ask: $again", again is SignInResult.Success)
+    }
+
+    @Test fun thePictureIsNotAskedOverAScreenThatIsNoLongerShowing() = runTest {
+        val picture = "https://lh3.googleusercontent.com/a/photo-4=s96-c"
+        aliceSignedIn()
+        asSignedInBefore()
+        val screen = Robolectric.buildActivity(ComponentActivity::class.java).setup()
+        val google = FakeGoogle().apply { this.picture = GooglePicture.Found(picture) }
+        val auth = releaseProcess(google)
+
+        // The app was left while the ask waited its turn: Google's sheet would come up over another app, or never.
+        screen.pause()
+        auth.askForPicture(screen.get())
+        assertEquals(0, google.pictureAsks)
+        // A screen that is closing, or gone.
+        auth.askForPicture(Robolectric.buildActivity(Activity::class.java).setup().get().apply { finish() })
+        auth.askForPicture(Robolectric.buildActivity(Activity::class.java).setup().destroy().get())
+        assertEquals(0, google.pictureAsks)
+        assertEquals(0, store.current().pictureTries)
+        assertFalse(store.current().pictureAsked)
+
+        // None of them was a try: back on screen in the same start of the app, Google is asked.
+        screen.resume()
+        auth.askForPicture(screen.get())
+        assertEquals(1, google.pictureAsks)
+        assertEquals(picture, store.current().pictureUrl)
     }
 
     @Test fun anAnswerForSomeoneNoLongerSignedInIsDropped() = runTest {
@@ -859,10 +1009,21 @@ class AuthRepositoryTest {
         assertNull(store.current().pictureUrl)
         assertFalse(store.current().pictureAsked)
 
+        // An answer that comes after the server ended the session: the user id is still Alice's, the tokens are gone.
+        store.forgetTokens()
+        store.savePictureAsk("alice", done = true, pictureUrl = "https://lh3.googleusercontent.com/a/alice")
+        assertEquals("alice", store.current().userId)
+        assertNull(store.current().pictureUrl)
+        assertFalse(store.current().pictureAsked)
+
         // An answer that comes after the sign-out.
         store.clearSession()
         store.savePictureAsk("alice", done = true, pictureUrl = "https://lh3.googleusercontent.com/a/alice")
         assertNull(store.current().pictureUrl)
         assertFalse(store.current().pictureAsked)
+    }
+
+    private companion object {
+        const val WEB_CLIENT_ID = "1234-web.apps.googleusercontent.com"
     }
 }

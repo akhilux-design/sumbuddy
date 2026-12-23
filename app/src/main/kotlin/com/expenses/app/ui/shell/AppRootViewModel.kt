@@ -42,20 +42,38 @@ data class AppRootUiState(
 class AppRootViewModel(
     settings: SettingsRepository,
     val selfPhoto: StateFlow<ImageBitmap?> = MutableStateFlow(null),
-    private val askForPicture: suspend (Activity) -> Unit = {},
+    private val askForPicture: suspend (Activity) -> Unit,
 ) : ViewModel() {
+    /** The wait before the picture ask, then the ask itself; null while neither runs and none has run. */
     private var pictureAsk: Job? = null
 
+    /** True once the wait was over and Google was asked: it is not asked again by this ViewModel. */
+    private var pictureAsked = false
+
     /**
-     * The app's screens are showing over [activity]: a moment later, so Google's sheet does not cover the first screen
-     * as it arrives, asks Google for the person's picture if they are signed in without one. Once for this ViewModel.
+     * One of the app's tabs is showing over [activity] ([PictureAskOnATab]): a moment later, so Google's sheet does not
+     * cover the screen as it arrives, asks Google for the person's picture if they are signed in without one. Once for
+     * this ViewModel. [onScreensHidden] before the moment is up drops it; the next call starts the wait again.
      */
     fun onScreensShown(activity: Activity) {
         if (pictureAsk != null) return
         pictureAsk = viewModelScope.launch {
             delay(PICTURE_ASK_DELAY_MS)
+            pictureAsked = true
             askForPicture(activity)
         }
+    }
+
+    /**
+     * The tabs no longer show: the app was left, the screen locked, the activity is made anew, or a screen that is not
+     * a tab opened. A wait still running is dropped with its activity, so Google's sheet never comes up over another
+     * app or over a form someone is typing in. Once Google was asked this changes nothing: its own sheet covers the
+     * screens too, and must not end the ask.
+     */
+    fun onScreensHidden() {
+        if (pictureAsked) return
+        pictureAsk?.cancel()
+        pictureAsk = null
     }
 
     /** The current [AppRootUiState]. */

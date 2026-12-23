@@ -1,6 +1,8 @@
 package com.expenses.app.groups.auth
 
 import android.app.Activity
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
 import com.expenses.app.data.settings.SettingsRepository
 import com.expenses.app.groups.api.ApiError
 import com.expenses.app.groups.api.ApiResult
@@ -27,6 +29,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** Whether someone is signed in on this phone. */
 sealed interface AuthState {
@@ -189,24 +192,32 @@ class AuthRepository(
      * ([GoogleIdTokens.picture]); nothing is asked of the server and nothing is sent to it. The address is kept on
      * this phone only, as a sign-in's is, and the picture then follows from [pictureUrl].
      *
-     * Asked at most once each time the app starts, and never again once Google answered (a picture, no picture, no
-     * account, or the person closed the sheet) or after [MAX_PICTURE_TRIES] failed tries. Does nothing while signed
-     * out, while an address is kept, after a sign-in with this version (the sign-in is the ask) or in a build without
-     * Google sign-in.
+     * Asked at most once each time the app starts, and never again once Google answered (a picture, no picture, or
+     * the person closed the sheet) or after [MAX_PICTURE_TRIES] failed tries. A try fails when Google gives no answer:
+     * an error, "no credential" ([GooglePicture.Failed]: a phone with no such account, or a passing failure of Play
+     * services), or nothing within [PICTURE_ANSWER_WAIT_MS], after which the sign-in lock is given back. Does nothing
+     * while signed out, while an address is kept, after a sign-in with this version (the sign-in is the ask), in a
+     * build with no web client id, or in a debug build, whose Dev sign-in session has no Google account behind it.
+     * Does nothing either, and counts no try, when [activity] is no longer on screen by the time Google would be
+     * asked: its sheet would come up over another app, or never.
      *
      * The phone does not know which Google account its session belongs to (only the server does), so the picture is
      * that of the account Google gives: the only one that signed in to the app on this phone, or the one the person
      * picks on Google's sheet.
      */
     suspend fun askForPicture(activity: Activity) {
-        if (!google.configured || pictureAskedNow.get()) return
+        if (!google.configured || dev.available || pictureAskedNow.get()) return
         signInLock.withLock {
             val stored = store.current()
             val userId = stored.userId
             if (userId == null || !stored.signedIn || stored.pictureUrl != null) return
             if (stored.pictureAsked || stored.pictureTries >= MAX_PICTURE_TRIES) return
+            if (!activity.isOnScreen()) return
             if (!pictureAskedNow.compareAndSet(false, true)) return
-            when (val found = google.picture(activity)) {
+            // Credential Manager sets no limit, and a sheet started where it cannot show never answers: without one, a
+            // sign-in later in this start of the app would wait for the lock for ever.
+            val found = withTimeoutOrNull(PICTURE_ANSWER_WAIT_MS) { google.picture(activity) } ?: GooglePicture.Failed
+            when (found) {
                 is GooglePicture.Found -> store.savePictureAsk(userId, done = true, pictureUrl = found.url)
                 GooglePicture.None -> store.savePictureAsk(userId, done = true)
                 GooglePicture.Failed -> store.savePictureAsk(userId, done = false)
@@ -453,5 +464,21 @@ class AuthRepository(
 
         /** Asking Google for the picture after sign-in stops after this many failed tries, one each time the app starts. */
         const val MAX_PICTURE_TRIES = 3
+
+        /**
+         * How long Google has to answer the picture ask. Long, because with several accounts its chooser is open while
+         * the person reads it, and cutting that off would cost one of the tries.
+         */
+        const val PICTURE_ANSWER_WAIT_MS = 2 * 60_000L
     }
+}
+
+/**
+ * True while Google's sheet can show over this activity: it is not closing or gone and, when it tells its state (every
+ * activity of the app does), it is the one on screen now.
+ */
+private fun Activity.isOnScreen(): Boolean {
+    if (isFinishing || isDestroyed) return false
+    val lifecycle = (this as? LifecycleOwner)?.lifecycle ?: return true
+    return lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
 }
