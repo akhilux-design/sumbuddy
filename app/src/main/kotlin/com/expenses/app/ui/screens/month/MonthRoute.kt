@@ -18,9 +18,15 @@ import kotlinx.coroutines.flow.map
  * @param onBack leaves the screen.
  * @param onOpenExpense opens Expense detail for the expense with this id.
  * @param onOpenStatistics opens Statistics for the person on this month.
+ * @param onAddIncome 1.0.0 part I: opens Add expense on Income, on the day given as an epoch day, or today for null.
  */
 @Composable
-fun MonthRoute(onBack: () -> Unit, onOpenExpense: (Long) -> Unit, onOpenStatistics: (YearMonth) -> Unit) {
+fun MonthRoute(
+    onBack: () -> Unit,
+    onOpenExpense: (Long) -> Unit,
+    onOpenStatistics: (YearMonth) -> Unit,
+    onAddIncome: (Long?) -> Unit,
+) {
     val viewModel = appViewModel { app ->
         val handle = createSavedStateHandle()
         MonthViewModel(
@@ -47,6 +53,7 @@ fun MonthRoute(onBack: () -> Unit, onOpenExpense: (Long) -> Unit, onOpenStatisti
                         (event.id as? ActivityItemId.Expense)?.let { onOpenExpense(it.expenseId) }
                     }
                     MonthEvent.OpenStatistics -> onOpenStatistics(shown.month)
+                    MonthEvent.AddIncome -> onAddIncome(viewModel.dayToAddIncome(shown.month))
                     MonthEvent.PreviousMonth, MonthEvent.NextMonth -> viewModel.onEvent(event)
                 }
             },

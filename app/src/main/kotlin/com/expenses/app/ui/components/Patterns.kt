@@ -26,6 +26,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -90,6 +92,8 @@ fun SectionLabel(text: String, modifier: Modifier = Modifier) {
  * ([com.expenses.app.ui.format.currencyTag]). It shows as a Neutral [Tag] 8 after the title, centred on it (G 206,
  * build/keep/v1.0.0/plan-1.0.md 2.7); screen readers read one heading, "Activity, US dollars". Null draws the header
  * exactly as before.
+ * @param actionDescription 1.0.0 part I (build/keep/v1.0.0/spec-I.md b12): what screen readers say for the button in
+ * place of [actionLabel] ("Add expense or income" for Activity's "+ Add"); null reads the label.
  */
 @Composable
 fun TabHeader(
@@ -99,6 +103,7 @@ fun TabHeader(
     modifier: Modifier = Modifier,
     extraAction: (@Composable () -> Unit)? = null,
     currencyTag: String? = null,
+    actionDescription: String? = null,
 ) {
     val style = AppTheme.type.displayL
     Row(modifier = modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -132,10 +137,35 @@ fun TabHeader(
             Spacer(Modifier.width(Space.s8))
         }
         if (actionLabel != null) {
-            AppButton(label = actionLabel, onClick = onAction, style = ButtonStyle.Secondary, size = ButtonSize.Medium)
+            AppButton(
+                label = actionLabel,
+                onClick = onAction,
+                modifier = if (actionDescription != null) Modifier.buttonReadAs(actionDescription, onClick = onAction) else Modifier,
+                style = ButtonStyle.Secondary,
+                size = ButtonSize.Medium,
+            )
         }
     }
 }
+
+/**
+ * Screen readers read a tappable element as one button called [description], not by the texts and signs it draws ("Add
+ * expense or income" for "+ Add", "Income in November, ₹87,000" for the tile "INCOME IN NOV +₹87,000"). Put it before
+ * the element's own click, which still answers touch.
+ *
+ * @param description what is read.
+ * @param onClickLabel what a tap does, for the action's hint, or null for the usual "activate".
+ * @param onClick the element's action, run by a double tap.
+ */
+internal fun Modifier.buttonReadAs(description: String, onClickLabel: String? = null, onClick: () -> Unit): Modifier =
+    clearAndSetSemantics {
+        contentDescription = description
+        role = Role.Button
+        onClick(label = onClickLabel) {
+            onClick()
+            true
+        }
+    }
 
 /**
  * The two looks of a [SurfaceCard]. Both are flat, radius 16, filled with `color/bg/surface`, with no border.

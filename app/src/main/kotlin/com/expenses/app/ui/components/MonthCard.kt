@@ -70,7 +70,8 @@ private val MonthCardBottomPadding = Space.s20
  * a `color/text/tertiary` chevron: its shape changes, not only its colour, and screen readers hear it as disabled. The
  * four states of the design (Default, Newest month, First month, Only month) are the four pairs of [canGoPrevious] and
  * [canGoNext]. Both buttons keep a 48dp touch area around their 40dp circle; the chevrons mirror in right-to-left
- * languages.
+ * languages. 1.0.0 part I (design/spec/v1.0.0 I 279): Month view's card also has the month's income under the count
+ * ([income]); Month view (Family)'s has none.
  *
  * @param month the month's name, for example "November 2026".
  * @param hint the line under the name ("This month", "Last month"), or null for none: the row keeps its height.
@@ -85,6 +86,8 @@ private val MonthCardBottomPadding = Space.s20
  * @param modifier outer modifier. The card fills the width it is given.
  * @param previousDescription what a screen reader says for Previous, which has no text of its own.
  * @param nextDescription what a screen reader says for Next.
+ * @param income 1.0.0 part I: the [IncomeLine] across the card, 16 under [count], read with it as one item ("Spent,
+ * ₹18,240, 42 expenses, Income, ₹87,000"); null for a card without one.
  */
 @Composable
 fun MonthCard(
@@ -100,6 +103,7 @@ fun MonthCard(
     modifier: Modifier = Modifier,
     previousDescription: String = stringResource(R.string.month_previous),
     nextDescription: String = stringResource(R.string.month_next),
+    income: (@Composable () -> Unit)? = null,
 ) {
     Column(
         modifier = modifier
@@ -145,18 +149,24 @@ fun MonthCard(
         )
         Column(
             modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
-            verticalArrangement = Arrangement.spacedBy(Space.s4),
-            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(Space.s16),
         ) {
-            AppText(
-                text = label.uppercase(),
-                style = AppTheme.type.label,
-                modifier = Modifier.semantics { contentDescription = label },
-                color = AppTheme.colors.textSecondary,
-                textAlign = TextAlign.Center,
-            )
-            AppText(text = amount, style = AppTheme.type.amountL, color = AppTheme.colors.textPrimary, textAlign = TextAlign.Center)
-            AppText(text = count, style = AppTheme.type.bodyM, color = AppTheme.colors.textSecondary, textAlign = TextAlign.Center)
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(Space.s4),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                AppText(
+                    text = label.uppercase(),
+                    style = AppTheme.type.label,
+                    modifier = Modifier.semantics { contentDescription = label },
+                    color = AppTheme.colors.textSecondary,
+                    textAlign = TextAlign.Center,
+                )
+                AppText(text = amount, style = AppTheme.type.amountL, color = AppTheme.colors.textPrimary, textAlign = TextAlign.Center)
+                AppText(text = count, style = AppTheme.type.bodyM, color = AppTheme.colors.textSecondary, textAlign = TextAlign.Center)
+            }
+            if (income != null) income()
         }
     }
 }

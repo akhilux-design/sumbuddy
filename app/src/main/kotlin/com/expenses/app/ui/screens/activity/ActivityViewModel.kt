@@ -51,6 +51,11 @@ import kotlinx.coroutines.flow.stateIn
  * ([ActivitySearchQuery]: payee, note, category or amount) and says how many match and what they count for the person.
  * While it is open the list reads up to [SEARCH_LIMIT] payments instead of [LIST_LIMIT], so older ones are found too.
  *
+ * Income (1.0.0 part I, build/keep/v1.0.0/spec-I.md b12): money in that counts as income in the open currency is one of
+ * the added payments, so it is listed once, under All and Me, and alone under the Income chip, which reads up to
+ * [SEARCH_LIMIT] payments too (income of every month). It is never under Family or Splits and never spending. Search
+ * finds it by its category's name as well; it adds to a search's total only under Income.
+ *
  * @param expenses the expenses.
  * @param reviews the Needs review messages.
  * @param clock gives today and the time zone that decides days and the month.
@@ -66,7 +71,7 @@ import kotlinx.coroutines.flow.stateIn
  * @param openCurrency 1.0.0: the open currency (`SettingsRepository.openCurrency`; rupees until part G): the lists and
  * the month's figures are in it. 1.0.0 part G5 (spec-G.md b7, G 206): in another currency than rupees the open Needs
  * review messages are left out (they are rupees, R10) and a chip that is not shown there (Family, Splits) lists as All;
- * in rupees a payment added in a currency not added reads "Not counted" (G 222).
+ * in rupees a payment added in a currency not added reads "Not counted" (G 222). Income is counted in exactly it.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class ActivityViewModel(
@@ -97,15 +102,21 @@ class ActivityViewModel(
     private val month: Flow<MonthNumbers> = combine(now.months(clock), open) { month, currency -> month to currency }
         .distinctUntilChanged()
         .flatMapLatest { (month, currency) ->
-            combine(expenses.observeMonthTotal(month, currency), expenses.observeMonth(month, currency)) { spent, added ->
-                MonthNumbers(month, spent, added.sumOf { it.expense.splitShare(currency.code) }, currency.code)
+            combine(
+                expenses.observeMonthTotal(month, currency),
+                expenses.observeMonth(month, currency),
+                expenses.observeMonthIncome(month, currency),
+            ) { spent, added, income ->
+                MonthNumbers(month, spent, added.sumOf { it.expense.splitShare(currency.code) }, currency.code, income)
             }
         }
 
     private val header = combine(now, month) { instant, numbers -> instant to numbers }
 
-    /** How many payments the list reads: more while searching, so older ones are found too. */
-    private val limit = search.map { if (it != null) SEARCH_LIMIT else LIST_LIMIT }.distinctUntilChanged()
+    /** How many payments the list reads: more while searching or listing income, so older ones are found too. */
+    private val limit = combine(filter, search) { selected, typed ->
+        if (typed != null || selected == ActivityFilter.Income) SEARCH_LIMIT else LIST_LIMIT
+    }.distinctUntilChanged()
 
     private val lists = combine(limit, open) { limit, currency -> limit to currency }.flatMapLatest { (limit, currency) ->
         combine(
@@ -145,6 +156,7 @@ class ActivityViewModel(
             content = tab.content,
             search = typed?.let { ActivitySearch(query = it, found = tab.found.takeIf { _ -> it.isNotBlank() }) },
             currency = tab.numbers.currency,
+            incomePaise = tab.numbers.incomePaise,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), null)
 
@@ -164,7 +176,7 @@ class ActivityViewModel(
             is ActivityEvent.SearchChanged -> if (search.value != null) search.value = event.query
             ActivityEvent.SearchCleared -> if (search.value != null) search.value = ""
             ActivityEvent.SearchClosed -> search.value = null
-            ActivityEvent.AddClicked, ActivityEvent.AddByHandClicked, ActivityEvent.MonthClicked,
+            ActivityEvent.AddClicked, ActivityEvent.AddByHandClicked, ActivityEvent.AddIncomeClicked, ActivityEvent.MonthClicked,
             is ActivityEvent.ItemClicked,
             -> Unit
         }
@@ -188,6 +200,7 @@ class ActivityViewModel(
             // Lent payments are the person's own: under All and Me only (A 16).
             ActivityFilter.All, ActivityFilter.Me -> lists.added + lists.lent
             ActivityFilter.Family, ActivityFilter.Splits -> lists.added
+            ActivityFilter.Income -> lists.added.filter { it.expense.direction == Direction.CREDIT }
         }
         val expenseRows = listed
             .map { it to it.toActivityItem(lists.splitLabels, lists.lendLabels, openCurrency = lists.currency) }
@@ -200,22 +213,29 @@ class ActivityViewModel(
         val rows = expenseRows.map { (row, item) -> item to row.expense.occurredAt } +
             reviewRows.map { it.toActivityItem() to it.receivedAt }
         val content = ActivityContent.Days(selectedFilter = selected, days = groupByDay(rows, clock.zone, today))
+        val income = selected == ActivityFilter.Income
         val found = query?.let {
-            ActivityFound(count = rows.size, countedPaise = expenseRows.sumOf { (row, _) -> row.expense.countedShare(lists.currency) })
+            ActivityFound(
+                count = rows.size,
+                // Income only under its own chip; under any other it adds to the count, never to the total (b12).
+                countedPaise = expenseRows.sumOf { (row, _) -> if (income) row.expense.amountMinor else row.expense.countedShare(lists.currency) },
+                income = income,
+            )
         }
         return content to found
     }
 
     /**
-     * Whether [query] finds a row: by its payee, its note, the category the row names (money in names none) or its
-     * amounts (the whole payment, the person's share, a split's whole bill). Never by the SMS text.
+     * Whether [query] finds a row: by its payee, its note, the category the row names (money in names none, unless it is
+     * income: "salary") or its amounts (the whole payment, the person's share, a split's whole bill). Never by the SMS
+     * text.
      */
     private fun found(row: ExpenseWithAccount, item: ActivityItem, query: ActivitySearchQuery, lend: Map<Long, LendLabel>): Boolean {
         val expense = row.expense
-        val category = if (expense.direction == Direction.CREDIT) {
-            null
-        } else {
-            row.customCategory?.name ?: categoryNames.getValue(expense.category)
+        val category = when {
+            item.detail is ActivityItemDetail.Income -> categoryNames.getValue(expense.category)
+            expense.direction == Direction.CREDIT -> null
+            else -> row.customCategory?.name ?: categoryNames.getValue(expense.category)
         }
         val splitTotal = (item.detail as? ActivityItemDetail.Split)?.totalPaise
         // A lent payment is found by its friend's name and the loan's note too (A 21); money in that paid a loan back
@@ -245,9 +265,12 @@ class ActivityViewModel(
         ActivityFilter.All, ActivityFilter.Ignored -> true
         // Set aside (lent, paying back, moved) is the person's own whatever its scope (plan-1.0.md 1.4, R10).
         ActivityFilter.Me -> row.expense.scope == ExpenseScope.ME || item.detail is ActivityItemDetail.Lent ||
+            item.detail is ActivityItemDetail.Income ||
             row.expense.status in ExpenseRepository.SET_ASIDE
-        ActivityFilter.Family -> row.expense.scope == ExpenseScope.FAMILY
+        // Income is the person's own (spec-I.md b8), so never here.
+        ActivityFilter.Family -> row.expense.scope == ExpenseScope.FAMILY && item.detail !is ActivityItemDetail.Income
         ActivityFilter.Splits -> item.detail is ActivityItemDetail.Split
+        ActivityFilter.Income -> item.detail is ActivityItemDetail.Income
     }
 
     /** What a row of the month adds to "From splits": the counted share of a split debit in [open], else nothing. */
@@ -269,8 +292,17 @@ class ActivityViewModel(
     /** The tab worked out from the database, the filter and the search: all but the Search field's text. */
     private data class Shown(val numbers: MonthNumbers, val content: ActivityContent, val found: ActivityFound?)
 
-    /** The month, what it counts as spent and the part of that from split payments, in minor units of [currency]. */
-    private data class MonthNumbers(val month: YearMonth, val spentPaise: Long, val fromSplitsPaise: Long, val currency: String)
+    /**
+     * The month, what it counts as spent, the part of that from split payments and what it counts as income, in minor
+     * units of [currency].
+     */
+    private data class MonthNumbers(
+        val month: YearMonth,
+        val spentPaise: Long,
+        val fromSplitsPaise: Long,
+        val currency: String,
+        val incomePaise: Long,
+    )
 
     /** Everything the list is made from. */
     private data class Lists(
@@ -287,7 +319,7 @@ class ActivityViewModel(
         /** How many of the newest added payments the list reads. Older ones are in Month view. */
         const val LIST_LIMIT = 500
 
-        /** How many of the newest payments search reads: years of a busy account. */
+        /** How many of the newest payments search and the Income chip read: years of a busy account. */
         const val SEARCH_LIMIT = 10_000
 
         /** How long the reads stay active after the screen stops watching, so a rotation does not restart them. */

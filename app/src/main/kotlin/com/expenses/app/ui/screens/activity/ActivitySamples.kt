@@ -3,6 +3,7 @@ package com.expenses.app.ui.screens.activity
 import com.expenses.app.data.category.Category
 import com.expenses.app.data.model.PaidWith
 import com.expenses.app.ui.icons.AppIcon
+import com.expenses.app.ui.screens.income.IncomeSamples
 import java.time.LocalDate
 import java.time.YearMonth
 
@@ -191,6 +192,54 @@ object ActivitySamples {
 
     /** Search open with nothing typed yet (not drawn): the hint in the field and every payment under the chips. */
     val searchBlank: ActivityUiState = default.copy(search = ActivitySearch(query = ""))
+
+    // ---- 1.0.0 part I (S24; design/spec/v1.0.0 I 275 to I 278): money in that counts as income. ----
+
+    /** [income] of the income sample as a row of the list: "Mom", "Pocket money · UPI", "+₹2,000", "Income". */
+    fun incomeRow(income: IncomeSamples.MoneyIn): ActivityItem {
+        val category = income.category ?: Category.OTHER_INCOME
+        val account = income.account?.takeIf { income.paidWith == PaidWith.BANK_TRANSFER }
+        return ActivityItem(
+            id = ActivityItemId.Expense(income.id),
+            title = income.payer,
+            icon = category.icon,
+            amountPaise = income.amountMinor,
+            detail = ActivityItemDetail.Income(
+                category = category,
+                paidWith = account?.let { PaidWithLabel.Account(name = it.name.orEmpty(), last4 = it.last4) } ?: PaidWithLabel.Method(income.paidWith),
+            ),
+            currency = income.currency,
+        )
+    }
+
+    /** Bluepeak's salary under 1 NOV. */
+    private val salaryDay = ActivityDay(
+        date = ActivityDate.Earlier(IncomeSamples.bluepeak.day, showYear = false),
+        items = listOf(incomeRow(IncomeSamples.bluepeak)),
+    )
+
+    /** I 276 "Activity, Income on": "INCOME IN NOV" "+₹87,000", Mom's ₹2,000 today and Bluepeak's ₹85,000 on 1 Nov. */
+    val incomeOn: ActivityUiState = default.copy(
+        content = ActivityContent.Days(
+            selectedFilter = ActivityFilter.Income,
+            days = listOf(ActivityDay(date = ActivityDate.Today, items = listOf(incomeRow(IncomeSamples.momToday))), salaryDay),
+        ),
+        incomePaise = IncomeSamples.NOVEMBER_INCOME_AFTER_MOM_MINOR,
+    )
+
+    /** I 277's rupee variant (not drawn): Income on with nothing counted yet, "₹0", "No income yet" and "Add income". */
+    val incomeNothingYet: ActivityUiState = default.copy(
+        content = ActivityContent.Days(selectedFilter = ActivityFilter.Income, days = emptyList()),
+    )
+
+    /** I 278 "Activity, search "salary"" with Income on: "1 income payment matches · +₹85,000 in all" and Bluepeak's row. */
+    val incomeSearch: ActivityUiState = incomeOn.copy(
+        content = ActivityContent.Days(selectedFilter = ActivityFilter.Income, days = listOf(salaryDay)),
+        search = ActivitySearch(
+            query = "salary",
+            found = ActivityFound(count = 1, countedPaise = IncomeSamples.NOVEMBER_INCOME_MINOR, income = true),
+        ),
+    )
 
     /** Nothing added yet, as design/spec/screens/02-everyday/17-activity-empty.json draws it. */
     val empty: ActivityUiState = ActivityUiState(

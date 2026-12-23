@@ -50,7 +50,8 @@ private val ExpenseRowReviewStroke = 1.5.dp
  * @param subtitle second line under the title, for example "Food · HDFC card ••4521". Wraps when it is long.
  * @param amount the amount, already formatted, for example "₹450". Always shown whole on one line.
  * @param meta short note under the amount, for example "Just you" or a group name. One line in the design; a
- * note that would take more than half of the space beside the icon wraps onto a second line instead.
+ * note that would take more than half of the space beside the icon wraps onto a second line instead. 1.0.0 part I: empty
+ * for none; the amount then sits in the middle of the row (an income category on Month view, design/spec/v1.0.0 I 280).
  * @param modifier layout changes from the caller, applied to the whole row.
  * @param icon the 3D icon in the bubble at the start.
  * @param kind personal, shared or needs review; see [ExpenseRowKind].
@@ -88,14 +89,16 @@ fun ExpenseRow(
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(Space.s2), horizontalAlignment = Alignment.End) {
             AppText(text = amount, style = AppTheme.type.amountM, color = AppTheme.colors.textPrimary, maxLines = 1)
-            AppText(
-                text = meta,
-                style = AppTheme.type.caption,
-                modifier = Modifier.atMostHalfWidth(),
-                color = metaColor(kind),
-                textAlign = TextAlign.End,
-                maxLines = 2,
-            )
+            if (meta.isNotEmpty()) {
+                AppText(
+                    text = meta,
+                    style = AppTheme.type.caption,
+                    modifier = Modifier.atMostHalfWidth(),
+                    color = metaColor(kind),
+                    textAlign = TextAlign.End,
+                    maxLines = 2,
+                )
+            }
         }
     }
 }

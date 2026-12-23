@@ -24,6 +24,8 @@ import java.time.YearMonth
  * shows its Tag after the title (build/keep/v1.0.0/plan-1.0.md 2.7). 1.0.0 part G5 (spec-G.md b7; design/spec/v1.0.0
  * G 206 to G 208): in another currency the tab has one tile, "SPENT IN NOV" (splits are in rupees), the chips All, Me
  * and Ignored ([filters]), no Needs review rows (they are rupees), and the empty and search-empty words name it.
+ * @param incomePaise 1.0.0 part I (build/keep/v1.0.0/spec-I.md b12; design/spec/v1.0.0 I 276): what counted as income
+ * this month, in minor units of [currency]: "INCOME IN NOV", the one tile while the Income chip is on ([showsIncome]).
  */
 @Immutable
 data class ActivityUiState(
@@ -33,11 +35,18 @@ data class ActivityUiState(
     val content: ActivityContent,
     val search: ActivitySearch? = null,
     val currency: String = Expense.INR,
+    val incomePaise: Long = 0,
 ) {
     /** 1.0.0 part G5: whether "From splits" shows beside "Spent in Nov": only in rupees (G 206). */
     val showsFromSplits: Boolean get() = currency == Expense.INR
 
-    /** 1.0.0 part G5: the chips, in order: every filter in rupees, All, Me and Ignored in another currency (G 206). */
+    /** 1.0.0 part I (I 276, I 277): whether the tiles give way to "Income in Nov": while the Income chip is on. */
+    val showsIncome: Boolean get() = (content as? ActivityContent.Days)?.selectedFilter == ActivityFilter.Income
+
+    /**
+     * 1.0.0 part G5: the chips, in order: every filter in rupees; All, Me, Income and Ignored in another currency (G 206,
+     * I 277).
+     */
     val filters: List<ActivityFilter> get() = ActivityFilter.shownIn(currency)
 
     /**
@@ -68,10 +77,12 @@ data class ActivitySearch(
  * @param count how many rows match.
  * @param countedPaise what they add up to for the person, in paise: their share of the added rupee payments that
  * count as spending, as the month counts them. Money in, card bill payments, ignored payments and messages that
- * could not be read add nothing. Zero leaves the total out of the line.
+ * could not be read add nothing. Zero leaves the total out of the line. 1.0.0 part I: under the Income chip it is what
+ * the income rows found add up to; under every other chip income adds to [count], never to this.
+ * @param income 1.0.0 part I (I 278): found under the Income chip: "1 income payment matches · +₹85,000 in all".
  */
 @Immutable
-data class ActivityFound(val count: Int, val countedPaise: Long)
+data class ActivityFound(val count: Int, val countedPaise: Long, val income: Boolean = false)
 
 /** What is shown under the month numbers. */
 @Immutable
@@ -107,6 +118,12 @@ enum class ActivityFilter {
     /** Only payments split with other people: the rows shown as [ActivityItemDetail.Split]. */
     Splits,
 
+    /**
+     * 1.0.0 part I (I 275 to I 277): only money in that counts as income, of every month: the rows shown as
+     * [ActivityItemDetail.Income]. A deleted income is under [Ignored].
+     */
+    Income,
+
     /** Only payments the user chose to ignore. */
     Ignored,
     ;
@@ -115,10 +132,10 @@ enum class ActivityFilter {
     companion object {
         /**
          * The chips shown while [currency] is open (1.0.0 part G5, spec-G.md b7, G 206): Family and Splits are rupees
-         * only (spec-G.md decision 7), so another currency has All, Me and Ignored.
+         * only (spec-G.md decision 7), so another currency has All, Me, Income (1.0.0 part I, I 277) and Ignored.
          */
         fun shownIn(currency: String): List<ActivityFilter> =
-            if (currency == Expense.INR) entries else listOf(All, Me, Ignored)
+            if (currency == Expense.INR) entries else listOf(All, Me, Income, Ignored)
     }
 }
 
@@ -175,7 +192,7 @@ sealed interface ActivityItemId {
  *
  * @param id what the row stands for; it keeps the row in place while the list changes and is sent back on tap.
  * @param title the merchant or payee, for example "Swiggy", or what the SMS called it when it could not be read.
- * Null when the payment names nobody; the row then says "Payment" or "Money in".
+ * Null when the payment names nobody; the row then says "Payment", "Money in" or an income's category.
  * @param icon the 3D icon of the payment's category.
  * @param amountPaise the amount that counts for the user, in paise: their own share for a split. Null when the
  * amount could not be read.
@@ -262,6 +279,17 @@ sealed interface ActivityItemDetail {
     data class MoneyIn(val paidWith: PaidWithLabel) : ActivityItemDetail
 
     /**
+     * 1.0.0 part I (build/keep/v1.0.0/spec-I.md b12; design/spec/v1.0.0 I 251, I 275, I 276): money in that counts as
+     * income in the list's currency: "Salary · HDFC Bank ••4521", "+₹85,000" and "Income" under it, with its category's
+     * icon. Listed under All, Me and Income, never under Family or Splits, and never spending. Money in that the one rule
+     * does not count keeps the look it had: deleted, linked to a loan, or in a currency not added.
+     *
+     * @param category the income category it counts in.
+     * @param paidWith the account or way it came in.
+     */
+    data class Income(val category: Category, val paidWith: PaidWithLabel) : ActivityItemDetail
+
+    /**
      * A payment of a credit card bill (category Card bill): listed, but never counted as spending, since what the card
      * bought is already counted. The note reads "Not counted" (v0.3.3 17-home-card-bill-paid).
      *
@@ -346,6 +374,9 @@ sealed interface ActivityEvent {
 
     /** The "Add one by hand" button in the empty state. */
     data object AddByHandClicked : ActivityEvent
+
+    /** 1.0.0 part I (I 277): "Add income" under "No income yet": Add expense on Income. */
+    data object AddIncomeClicked : ActivityEvent
 
     /** One of the two month tiles: open Month view for this month. */
     data object MonthClicked : ActivityEvent

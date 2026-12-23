@@ -36,7 +36,7 @@ import org.robolectric.RobolectricTestRunner
 
 /**
  * Activity and the open currency (1.0.0 part G5, S17; build/keep/v1.0.0/spec-G.md b7): in another currency than rupees
- * the chips are All, Me and Ignored and the open Needs review messages are not listed (G 206: both are about rupee SMS
+ * the chips are All, Me, Income (part I, S24) and Ignored and the open Needs review messages are not listed (G 206: both are about rupee SMS
  * and Family and splits, rupees only); in rupees a payment in a currency that is not added stays in the list, not
  * counted (G 222). Today is Monday 16 Nov 2026 (TestClock).
  */
@@ -91,8 +91,8 @@ class ActivityOtherCurrencyTest {
 
     private fun ActivityUiState.rows(): List<ActivityItem> = (content as? ActivityContent.Days)?.days?.flatMap { it.items }.orEmpty()
 
-    /** G 206: dollars open: All, Me and Ignored; no Needs review row; a Splits chip chosen in rupees falls back to All. */
-    @Test fun inDollarsTheChipsAreAllMeIgnoredAndNeedsReviewIsNotListed() = activityTest {
+    /** G 206: dollars open: All, Me, Income and Ignored; no Needs review row; a Splits chip chosen in rupees falls back to All. */
+    @Test fun inDollarsTheChipsAreAllMeIncomeIgnoredAndNeedsReviewIsNotListed() = activityTest {
         added("USD", 1_549, "Netflix")
         reviews.add(ReviewItem(smsId = 1, sender = "VM-HDFCBK", body = "debited", receivedAt = nov(16, 8), hint = "amount"))
         val vm = viewModel()
@@ -103,7 +103,7 @@ class ActivityOtherCurrencyTest {
         open.value = OpenCurrency("USD", setOf(Expense.INR, "USD"))
         runCurrent()
         val dollars = vm.state.first { it?.currency == "USD" && it.rows().isNotEmpty() }!!
-        assertEquals(listOf(ActivityFilter.All, ActivityFilter.Me, ActivityFilter.Ignored), dollars.filters)
+        assertEquals(listOf(ActivityFilter.All, ActivityFilter.Me, ActivityFilter.Income, ActivityFilter.Ignored), dollars.filters)
         assertFalse(dollars.showsFromSplits)
         assertEquals(ActivityFilter.All, (dollars.content as ActivityContent.Days).selectedFilter)
         assertEquals(listOf("Netflix"), dollars.rows().map { it.title })

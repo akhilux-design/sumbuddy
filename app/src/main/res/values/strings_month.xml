@@ -15,6 +15,15 @@
     </plurals>
     <!-- A category's share of the month. %1$d is a whole percent. -->
     <string name="month_category_percent">%1$d%%</string>
+    <!-- Income (1.0.0 part I, spec-I.md b12; design I 279 to I 282). The heading of the section, shown in capitals. -->
+    <string name="month_income">Income</string>
+    <!-- Nothing counts as income in the month. %1$s is the month, for example October. -->
+    <string name="month_income_none">Nothing counted as income in %1$s.</string>
+    <string name="month_income_add">+ Add income</string>
+    <!-- What a screen reader says for that button. -->
+    <string name="month_income_add_spoken">Add income</string>
+    <!-- What a screen reader says for a category's row, never "plus sign": Salary, 1 payment, ₹85,000 -->
+    <string name="month_income_row_spoken">%1$s, %2$s, plus %3$s</string>
     <!-- Card bill payments, under the categories (v0.3.3 31-month-view-your-own-category-and-card-bill). -->
     <string name="month_not_counted">Not counted in spending</string>
     <plurals name="month_not_counted_count">

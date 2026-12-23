@@ -50,7 +50,8 @@ import kotlinx.coroutines.flow.stateIn
  * their screens, so the "Lent" line still sums lent payments only; 1.0.0 part E2 (S12, E 127): payments paying back money
  * borrowed have their own "Paid back" line, summed whole, after it.
  * @param openCurrency 1.0.0: the open currency (`SettingsRepository.openCurrency`; rupees until part G): the month's
- * lists and totals are in it.
+ * lists and totals are in it. 1.0.0 part I: so is its income (`ExpenseRepository.observeIncomeTotals`), one read for the
+ * month card's line and the INCOME section, so the two always agree.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class MonthViewModel(
@@ -112,13 +113,16 @@ class MonthViewModel(
                 today = LocalDate.now(clock),
             ) to Triple(lentLine, paidBackLine, movedLine)
         }
+        val listedDays = combine(days, expenses.observeIncomeTotals(month, currency)) { (byDay, lines), income ->
+            Triple(byDay, lines, income.map { MonthIncome(it.category, it.count, it.totalMinor) })
+        }
         return combine(
             expenses.observeMonthTotal(month, currency),
             expenses.observeCategoryTotals(month, currency),
             expenses.observeNotCountedTotals(month, currency),
-            days,
+            listedDays,
             firstMonth.filterNotNull(),
-        ) { spent, categories, notCounted, (byDay, lines), first ->
+        ) { spent, categories, notCounted, (byDay, lines, income), first ->
             val (lentLine, paidBackLine, movedLine) = lines
             val now = YearMonth.now(clock)
             MonthUiState(
@@ -134,9 +138,13 @@ class MonthViewModel(
                 canGoNext = month < now,
                 hint = MonthHint.of(month, now),
                 currency = currency.code,
+                income = income,
             )
         }
     }
+
+    /** 1.0.0 part I: the day "+ Add income" starts the form on while [month] shows: [incomeDayIn] as of this moment. */
+    fun dayToAddIncome(month: YearMonth): Long? = incomeDayIn(month, today = LocalDate.now(clock))
 
     /**
      * Handles Previous and Next. Previous does nothing at the first month with data (or while that is not read yet),
@@ -152,7 +160,7 @@ class MonthViewModel(
             MonthEvent.NextMonth -> if (current < YearMonth.now(clock)) {
                 savedState[KEY_MONTH] = current.plusMonths(1).toString()
             }
-            MonthEvent.Back, is MonthEvent.ItemClicked, MonthEvent.OpenStatistics -> Unit
+            MonthEvent.Back, is MonthEvent.ItemClicked, MonthEvent.OpenStatistics, MonthEvent.AddIncome -> Unit
         }
     }
 
@@ -170,3 +178,11 @@ class MonthViewModel(
         const val STOP_TIMEOUT_MILLIS = 5_000L
     }
 }
+
+/**
+ * 1.0.0 part I (build/keep/v1.0.0/spec-I.md b5, I 273): the day Add expense on Income starts on when it is opened from
+ * [month], as `AddExpense.day` takes it: the last day of a month before [today]'s, as an epoch day ("31 Oct" from October),
+ * or null, today, from the current one. The income then counts in the month the person was looking at.
+ */
+internal fun incomeDayIn(month: YearMonth, today: LocalDate): Long? =
+    if (month < YearMonth.from(today)) month.atEndOfMonth().toEpochDay() else null

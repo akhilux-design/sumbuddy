@@ -33,6 +33,7 @@ fun NavGraphBuilder.activityDestinations(navController: NavController) {
         ActivityRoute(
             contentPadding = padding,
             onAdd = { once { navController.navigate(AddExpense()) { launchSingleTop = true } } },
+            onAddIncome = { once { navController.navigate(AddExpense(income = true)) { launchSingleTop = true } } },
             onOpenMonth = { month -> once { navController.navigate(MonthView.of(month)) } },
             onOpenItem = { id ->
                 once {
@@ -51,6 +52,7 @@ fun NavGraphBuilder.activityDestinations(navController: NavController) {
             onBack = { navController.leave(entry) },
             onOpenExpense = { id -> once { navController.navigate(ExpenseDetail(id)) { launchSingleTop = true } } },
             onOpenStatistics = { month -> once { navController.navigate(Statistics.me(month)) { launchSingleTop = true } } },
+            onAddIncome = { day -> once { navController.navigate(AddExpense(income = true, day = day)) { launchSingleTop = true } } },
         )
     }
     composable<NeedsReview> { entry ->
@@ -63,6 +65,7 @@ fun NavGraphBuilder.activityDestinations(navController: NavController) {
  *
  * @param contentPadding the space to keep clear of the status bar and the bottom navigation.
  * @param onAdd opens Add expense.
+ * @param onAddIncome 1.0.0 part I: opens Add expense on Income, today.
  * @param onOpenMonth opens Month view for the month.
  * @param onOpenItem opens a tapped row: Expense detail, or Needs review for a message that could not be read.
  */
@@ -70,6 +73,7 @@ fun NavGraphBuilder.activityDestinations(navController: NavController) {
 private fun ActivityRoute(
     contentPadding: PaddingValues,
     onAdd: () -> Unit,
+    onAddIncome: () -> Unit,
     onOpenMonth: (YearMonth) -> Unit,
     onOpenItem: (ActivityItemId) -> Unit,
 ) {
@@ -97,6 +101,7 @@ private fun ActivityRoute(
             onEvent = { event ->
                 when (event) {
                     ActivityEvent.AddClicked, ActivityEvent.AddByHandClicked -> onAdd()
+                    ActivityEvent.AddIncomeClicked -> onAddIncome()
                     ActivityEvent.MonthClicked -> onOpenMonth(shown.month)
                     is ActivityEvent.ItemClicked -> onOpenItem(event.id)
                     is ActivityEvent.FilterSelected, ActivityEvent.SearchClicked, is ActivityEvent.SearchChanged,

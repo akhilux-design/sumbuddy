@@ -36,6 +36,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
@@ -54,9 +55,13 @@ import com.expenses.app.ui.components.RoundIconButton
 import com.expenses.app.ui.components.StatTile
 import com.expenses.app.ui.components.StatTilePair
 import com.expenses.app.ui.components.TabHeader
+import com.expenses.app.ui.components.buttonReadAs
 import com.expenses.app.ui.components.core.AppText
+import com.expenses.app.ui.components.incomeLineAmount
+import com.expenses.app.ui.components.touchOverhang
 import com.expenses.app.ui.format.currencyTag
 import com.expenses.app.ui.format.formatMoney
+import com.expenses.app.ui.format.spokenMoneyText
 import com.expenses.app.ui.icons.AppIcon
 import com.expenses.app.ui.theme.AppTheme
 import com.expenses.app.ui.theme.Radius
@@ -74,6 +79,10 @@ import java.time.format.DateTimeFormatter
  * two tiles for the Search field with the keyboard up (72); the chips stay and narrow the results, and a line under
  * them says how many match and what they count for the person. Nothing found shows "No payments match" with "Clear
  * search" (74). Back closes search and brings the tiles back.
+ *
+ * Income (1.0.0 part I, build/keep/v1.0.0/spec-I.md b12; design/spec/v1.0.0 I 275 to I 278): the Income chip lists the
+ * money in that counts as income, of every month, with one tile, "Income in Nov", in the tiles' place; with none yet, "No
+ * income yet" and "Add income".
  *
  * @param state what to show; see [ActivityUiState].
  * @param modifier outer modifier. The screen fills the space it is given.
@@ -157,6 +166,10 @@ fun ActivityScreen(
                         )
                     }
                 }
+            } else if (content.days.isEmpty() && content.selectedFilter == ActivityFilter.Income) {
+                item(key = "income-empty") {
+                    AnimatedItem { IncomeEmpty(currency = state.currency, onAdd = { onEvent(ActivityEvent.AddIncomeClicked) }) }
+                }
             } else if (content.days.isEmpty()) {
                 item(key = "filter-empty") {
                     AnimatedItem {
@@ -176,9 +189,9 @@ fun ActivityScreen(
 }
 
 /**
- * The part above the list, 12dp apart: the header (with the search button once there is a list), the month numbers or,
- * while searching, the Search field in their place, then, when there is a list, the filters, and while a search has
- * found something, the line that says how much.
+ * The part above the list, 12dp apart: the header (with the search button once there is a list), the month numbers (this
+ * month's income alone while the Income chip is on) or, while searching, the Search field in their place, then, when
+ * there is a list, the filters, and while a search has found something, the line that says how much.
  *
  * @param focusSearch true to put the cursor in the Search field when it shows.
  * @param onSearchFocused called once the cursor was put there.
@@ -201,6 +214,7 @@ private fun ActivityTop(
             currencyTag = currencyTag(state.currency),
             actionLabel = stringResource(R.string.activity_add),
             onAction = { onEvent(ActivityEvent.AddClicked) },
+            actionDescription = stringResource(R.string.activity_add_spoken),
             extraAction = if (content is ActivityContent.Days && search == null) {
                 {
                     RoundIconButton(
@@ -213,17 +227,21 @@ private fun ActivityTop(
                 null
             },
         )
-        // Keyed by open or closed, so the field leaving shows its own last text while it fades.
-        FadeThroughContent(targetState = search, contentKey = { it != null }) { shown ->
-            if (shown != null) {
-                ActivitySearchField(
-                    query = shown.query,
+        // Keyed by what shows (the field, the income tile, the month's tiles), so the field leaving shows its own last text
+        // while it fades.
+        FadeThroughContent(
+            targetState = search to state.showsIncome,
+            contentKey = { (open, income) -> if (open != null) "search" else income },
+        ) { (open, income) ->
+            when {
+                open != null -> ActivitySearchField(
+                    query = open.query,
                     focus = focusSearch,
                     onFocused = onSearchFocused,
                     onQueryChange = { onEvent(ActivityEvent.SearchChanged(it)) },
                 )
-            } else {
-                ActivityStats(state = state, onClick = { onEvent(ActivityEvent.MonthClicked) })
+                income -> IncomeStat(state = state, onClick = { onEvent(ActivityEvent.MonthClicked) })
+                else -> ActivityStats(state = state, onClick = { onEvent(ActivityEvent.MonthClicked) })
             }
         }
         if (content is ActivityContent.Days) {
@@ -236,12 +254,16 @@ private fun ActivityTop(
         }
         val found = search?.found
         if (found != null && found.count > 0) {
+            // "+₹85,000 in all" is read "plus ₹85,000 in all".
+            val spoken = if (found.income) found.text(state.currency, spoken = true) else null
             AppText(
                 text = found.text(state.currency),
                 style = AppTheme.type.bodyM,
                 color = AppTheme.colors.textSecondary,
                 // Said again as the person types, wherever the screen reader is.
-                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                modifier = Modifier
+                    .semantics { liveRegion = LiveRegionMode.Polite }
+                    .then(if (spoken != null) Modifier.semantics { contentDescription = spoken } else Modifier),
             )
         }
     }
@@ -290,16 +312,21 @@ private fun ActivitySearchField(
 
 /**
  * "3 expenses match · ₹750 in all" (72), or only "2 expenses match" when they count for nothing; the total in [currency],
- * the open one.
+ * the open one. 1.0.0 part I (I 278), under the Income chip: "1 income payment matches · +₹85,000 in all".
+ *
+ * @param spoken true for what screen readers say for the income line: "plus ₹85,000", never "plus sign".
  */
 @Composable
-private fun ActivityFound.text(currency: String): String {
-    val matches = pluralStringResource(R.plurals.activity_search_count, count, count)
-    return if (countedPaise > 0) {
-        stringResource(R.string.activity_search_count_total, matches, formatMoney(countedPaise, currency))
-    } else {
-        matches
+private fun ActivityFound.text(currency: String, spoken: Boolean = false): String {
+    val matches = pluralStringResource(if (income) R.plurals.activity_search_income_count else R.plurals.activity_search_count, count, count)
+    if (countedPaise <= 0) return matches
+    val amount = formatMoney(countedPaise, currency)
+    val total = when {
+        !income -> amount
+        spoken -> stringResource(R.string.income_amount_spoken, spokenMoneyText(amount))
+        else -> stringResource(R.string.income_amount_plus, amount)
     }
+    return stringResource(R.string.activity_search_count_total, matches, total)
 }
 
 /**
@@ -327,6 +354,54 @@ private fun SearchEmpty(filter: ActivityFilter, query: String, currency: String,
                 size = ButtonSize.Medium,
             )
         },
+    )
+}
+
+/**
+ * 1.0.0 part I (I 277): the Income chip is on and nothing counts as income in [currency] yet, in any month: "No income
+ * yet" ("No income in US dollars yet"), what will show here, and "Add income", which opens Add expense on Income.
+ */
+@Composable
+private fun IncomeEmpty(currency: String, onAdd: () -> Unit, modifier: Modifier = Modifier) {
+    EmptyState(
+        icon = AppIcon.Sprout,
+        title = if (currency == Expense.INR) {
+            stringResource(R.string.activity_income_empty_title)
+        } else {
+            stringResource(R.string.activity_income_empty_title_currency, currencyWords(currency))
+        },
+        body = stringResource(R.string.activity_income_empty_body),
+        modifier = modifier.padding(top = SectionExtraGap),
+        action = {
+            AppButton(
+                label = stringResource(R.string.activity_income_empty_action),
+                onClick = onAdd,
+                style = ButtonStyle.Secondary,
+                size = ButtonSize.Medium,
+            )
+        },
+    )
+}
+
+/**
+ * 1.0.0 part I (I 276, I 277): "Income in Nov" alone, across the width, in the month tiles' place while the Income chip is
+ * on: what counted as income this month ("+₹87,000", "₹0" for none). It opens Month view, as they do. Screen readers read
+ * "Income in November, ₹87,000", without the "plus": the figure follows its own label.
+ */
+@Composable
+private fun IncomeStat(state: ActivityUiState, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val locale = LocalConfiguration.current.locales[0]
+    val short = remember(locale) { DateTimeFormatter.ofPattern("MMM", locale) }
+    val full = remember(locale) { DateTimeFormatter.ofPattern("LLLL", locale) }
+    val spoken = stringResource(R.string.activity_stat_income_spoken, state.month.format(full), formatMoney(state.incomePaise, state.currency))
+    StatTile(
+        label = stringResource(R.string.activity_stat_income, state.month.format(short)),
+        value = incomeLineAmount(state.incomePaise, state.currency),
+        modifier = modifier
+            .fillMaxWidth()
+            .buttonReadAs(spokenMoneyText(spoken), onClickLabel = stringResource(R.string.activity_open_month), onClick = onClick)
+            .clip(RoundedCornerShape(Radius.lg))
+            .clickable(role = Role.Button, onClick = onClick),
     )
 }
 
@@ -362,8 +437,8 @@ private fun ActivityStats(state: ActivityUiState, onClick: () -> Unit, modifier:
 }
 
 /**
- * The filter chips, 4dp apart. The design clips the last chip at the edge of the content; here the row scrolls
- * sideways so every filter can be reached.
+ * The filter chips, 4dp apart. They do not all fit, so the row scrolls sideways; as the design draws it (I 275), it runs on
+ * to the edges of the screen, past the list's 16dp margins, where the chip that does not fit is cut.
  */
 @Composable
 private fun ActivityFilters(
@@ -375,9 +450,11 @@ private fun ActivityFilters(
 ) {
     Row(
         modifier = modifier
+            .touchOverhang(horizontal = Space.s16, vertical = Space.s0)
             .fillMaxWidth()
             .horizontalScroll(scrollState)
-            .selectableGroup(),
+            .selectableGroup()
+            .padding(horizontal = Space.s16),
         horizontalArrangement = Arrangement.spacedBy(Space.s4),
     ) {
         filters.forEach { filter ->
@@ -398,6 +475,7 @@ private fun ActivityFilter.label(): String = stringResource(
         ActivityFilter.Me -> R.string.activity_filter_me
         ActivityFilter.Family -> R.string.activity_filter_family
         ActivityFilter.Splits -> R.string.activity_filter_splits
+        ActivityFilter.Income -> R.string.activity_filter_income
         ActivityFilter.Ignored -> R.string.activity_filter_ignored
     },
 )

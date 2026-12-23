@@ -25,10 +25,12 @@ import com.expenses.app.notify.PaymentApps
 import com.expenses.app.ui.components.ExpenseRow
 import com.expenses.app.ui.components.ExpenseRowKind
 import com.expenses.app.ui.components.SectionLabel
+import com.expenses.app.ui.components.buttonReadAs
 import com.expenses.app.ui.format.CurrencyInfo
 import com.expenses.app.ui.format.ReadAmountsIn
 import com.expenses.app.ui.format.categoryIcon
 import com.expenses.app.ui.format.formatMoney
+import com.expenses.app.ui.format.spokenMoneyText
 import com.expenses.app.ui.icons.AppIcon
 import com.expenses.app.ui.motion.AnimatedItem
 import com.expenses.app.ui.screens.currency.currencyWords
@@ -64,7 +66,8 @@ internal val SectionExtraGap = Space.s12 - Space.s8
  * @param openCurrency 1.0.0 part G5: the currency of the list the row is in, or null when it does not matter. An added
  * payment in another currency (one not added, listed under rupees: spec-G.md D2) is
  * [ActivityItemDetail.InAnotherCurrency]: "Netflix" / "ICICI card ••4521" / "$15.49" / "Not counted"
- * (design/spec/v1.0.0 G 222).
+ * (design/spec/v1.0.0 G 222). 1.0.0 part I (spec-I.md b1, b12): money in that counts as income in [openCurrency] is
+ * [ActivityItemDetail.Income] ([countsAsIncome]); without it no row is income.
  */
 internal fun ExpenseWithAccount.toActivityItem(
     splitLabels: Map<String, SplitLabel> = emptyMap(),
@@ -116,6 +119,7 @@ internal fun ExpenseWithAccount.toActivityItem(
     val detail = when {
         paidBack != null -> ActivityItemDetail.PaidBack(paidBack.shortName, paidWith)
         borrowed != null -> ActivityItemDetail.Borrowed(borrowed.shortName, paidWith)
+        countsAsIncome(openCurrency) -> ActivityItemDetail.Income(expense.category, paidWith)
         expense.direction == Direction.CREDIT -> ActivityItemDetail.MoneyIn(paidWith)
         expense.status == ExpenseStatus.IGNORED -> ActivityItemDetail.Ignored(expense.category, paidWith)
         // 1.0.0 part G5 (G 222): listed under rupees in a currency not added, never counted.
@@ -138,6 +142,16 @@ internal fun ExpenseWithAccount.toActivityItem(
         currency = expense.currency,
     )
 }
+
+/**
+ * Whether this money in counts as income in [openCurrency], by the one rule every income figure is summed with
+ * (`ExpenseDao.observeIncome`, spec-I.md b1), so a list never shows income a total leaves out: added, in an income
+ * category, in exactly that currency, into no account or a tracked one. A loan's or a repayment's is not income either: ask
+ * after what lending says about the payment, which goes first.
+ */
+private fun ExpenseWithAccount.countsAsIncome(openCurrency: String?): Boolean =
+    expense.direction == Direction.CREDIT && expense.status == ExpenseStatus.ADDED && expense.category.isIncome &&
+        expense.currency == openCurrency && account?.tracked != false
 
 /**
  * How the expense was paid, as the row names it: the account or card for card payments and bank transfers when it
@@ -202,30 +216,58 @@ internal fun LazyListScope.activityDays(days: List<ActivityDay>, onItemClick: (A
 /**
  * One payment as an [ExpenseRow], with the second line and the note worked out from its detail. Money in that names
  * nobody is titled "Money in", so its second line names only the account or way it came in ("UPI"), not "Money in"
- * again.
+ * again. 1.0.0 part I: income that names nobody is titled with its category ("Salary") in the same way, and an income row
+ * is read as one sentence ("Bluepeak Software Pvt Ltd, salary, HDFC Bank ••4521, plus ₹85,000, income").
  */
 @Composable
 internal fun ActivityItemRow(item: ActivityItem, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val detail = item.detail
+    // What names nobody is titled with what it is, so its second line says only the account or way it came in.
+    val cameIn = when (detail) {
+        is ActivityItemDetail.MoneyIn -> detail.paidWith
+        is ActivityItemDetail.Income -> detail.paidWith
+        else -> null
+    }
     val text = detail.rowText(item.categoryName, item.currency)
     val amount = item.amountPaise?.let { formatMoney(it, item.currency) } ?: stringResource(R.string.activity_row_amount_unknown, CurrencyInfo.of(item.currency).mark.trimEnd())
     // A payment in another currency than the open one (a yen row among rupee rows) is read in its own (spec-G.md).
     ReadAmountsIn(item.currency) {
         ExpenseRow(
             title = item.title ?: stringResource(detail.untitled()),
-            subtitle = if (item.title == null && detail is ActivityItemDetail.MoneyIn) detail.paidWith.text() else text.subtitle,
-            amount = if (detail is ActivityItemDetail.MoneyIn || detail is ActivityItemDetail.PaidBack || detail is ActivityItemDetail.Borrowed) {
+            subtitle = if (item.title == null && cameIn != null) cameIn.text() else text.subtitle,
+            amount = if (cameIn != null || detail is ActivityItemDetail.PaidBack || detail is ActivityItemDetail.Borrowed) {
                 stringResource(R.string.activity_row_money_in_amount, amount)
             } else {
                 amount
             },
             meta = text.meta,
-            modifier = modifier,
+            modifier = if (detail is ActivityItemDetail.Income) modifier.readAsIncome(item, detail, amount, onClick) else modifier,
             icon = item.icon,
             kind = text.kind,
             onClick = onClick,
         )
     }
+}
+
+/**
+ * 1.0.0 part I (I 251, I 275, I 276): how screen readers read the row of an income: one sentence that says "plus", never
+ * "plus sign": "Bluepeak Software Pvt Ltd, salary, HDFC Bank ••4521, plus ₹85,000, income". The row stays a button.
+ *
+ * @param amount the row's amount without its plus sign.
+ */
+@Composable
+private fun Modifier.readAsIncome(item: ActivityItem, detail: ActivityItemDetail.Income, amount: String, onClick: () -> Unit): Modifier {
+    val category = stringResource(detail.category.label)
+    val from = detail.paidWith.text()
+    val spokenAmount = spokenMoneyText(amount)
+    val payer = item.title
+    val spoken = if (payer != null) {
+        val quiet = category.lowercase(LocalConfiguration.current.locales[0])
+        stringResource(R.string.income_row_spoken, payer, quiet, from, spokenAmount)
+    } else {
+        stringResource(R.string.activity_row_income_spoken_untitled, category, from, spokenAmount)
+    }
+    return buttonReadAs(spoken, onClick = onClick)
 }
 
 /** The second line, the note under the amount and the look of one payment row. */
@@ -271,6 +313,12 @@ private fun ActivityItemDetail.rowText(ownCategory: String?, currency: String): 
             paidWith.text(),
         ),
         meta = stringResource(R.string.activity_row_not_spending),
+        kind = ExpenseRowKind.Personal,
+    )
+
+    is ActivityItemDetail.Income -> ActivityRowText(
+        subtitle = stringResource(R.string.income_row_detail, stringResource(category.label), paidWith.text()),
+        meta = stringResource(R.string.income_row_meta),
         kind = ExpenseRowKind.Personal,
     )
 
@@ -333,14 +381,13 @@ private fun ActivityItemDetail.rowText(ownCategory: String?, currency: String): 
     )
 }
 
-/** The title of a row whose payment names nobody. */
+/** The title of a row whose payment names nobody: "Payment", "Money in", or an income's category ("Salary"). */
 @StringRes
-private fun ActivityItemDetail.untitled(): Int =
-    if (this is ActivityItemDetail.MoneyIn || this is ActivityItemDetail.PaidBack || this is ActivityItemDetail.Borrowed) {
-        R.string.activity_row_money_in
-    } else {
-        R.string.activity_row_untitled
-    }
+private fun ActivityItemDetail.untitled(): Int = when (this) {
+    is ActivityItemDetail.Income -> category.label
+    is ActivityItemDetail.MoneyIn, is ActivityItemDetail.PaidBack, is ActivityItemDetail.Borrowed -> R.string.activity_row_money_in
+    else -> R.string.activity_row_untitled
+}
 
 /** How a payment was made, as words: "UPI", "HDFC Bank ••4521" or (1.0.0 part A) "Google Pay". */
 @Composable

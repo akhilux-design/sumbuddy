@@ -16,6 +16,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import com.expenses.app.R
 import com.expenses.app.data.model.Expense
 import androidx.compose.animation.AnimatedContentTransitionScope
@@ -32,17 +34,25 @@ import com.expenses.app.ui.format.categoryName
 import com.expenses.app.ui.theme.Motion
 import com.expenses.app.ui.motion.AnimatedItem
 import com.expenses.app.ui.components.core.AppText
+import com.expenses.app.ui.components.AppButton
+import com.expenses.app.ui.components.ButtonSize
+import com.expenses.app.ui.components.ButtonStyle
 import com.expenses.app.ui.components.EmptyState
 import com.expenses.app.ui.components.ExpenseRow
 import com.expenses.app.ui.components.ExpenseRowKind
+import com.expenses.app.ui.components.IncomeLine
+import com.expenses.app.ui.components.IncomeLineLook
 import com.expenses.app.ui.components.MonthCard
 import com.expenses.app.ui.components.SectionLabel
 import com.expenses.app.ui.components.TopBar
+import com.expenses.app.ui.components.buttonReadAs
 import com.expenses.app.ui.format.currencyTag
 import com.expenses.app.ui.format.formatMoney
+import com.expenses.app.ui.format.spokenMoneyText
 import com.expenses.app.ui.icons.AppIcon
 import com.expenses.app.ui.screens.activity.SectionExtraGap
 import com.expenses.app.ui.screens.activity.activityDays
+import com.expenses.app.ui.screens.payment.monthName as monthOnly
 import com.expenses.app.ui.theme.AppTheme
 import com.expenses.app.ui.theme.Space
 
@@ -50,8 +60,9 @@ import com.expenses.app.ui.theme.Space
  * Month view (v0.3.3 00 to 04, 07): the top bar "Your month" with "Statistics" at its right (not for a month with nothing
  * in it), then the month card (round Previous and Next around the
  * month's name and its hint, what was spent and how many expenses), the spending per category with each one's share,
- * card bill payments apart as not counted (v0.3.3 31), then the month's payments by day. The card scrolls with the list;
- * the month before's total is not shown (Previous shows that month). The page under the top bar swipes sideways to the
+ * the month's income per category with "+ Add income" (1.0.0 part I, design/spec/v1.0.0 I 279 to I 282; also a line in the
+ * month card), card bill payments apart as not counted (v0.3.3 31), then the month's payments by day. The card scrolls
+ * with the list; the month before's total is not shown (Previous shows that month). The page under the top bar swipes sideways to the
  * month before or after, as Previous and Next do ([MonthSwipe], v0.3.3 83). Draws the whole screen, keeping clear of
  * the system bars, and scrolls.
  *
@@ -102,7 +113,7 @@ fun MonthScreen(
     }
 }
 
-/** One month's page under the top bar: the month card, By category, Not counted and the days. */
+/** One month's page under the top bar: the month card, By category, Income, Not counted and the days. */
 @Composable
 private fun MonthPage(shown: MonthUiState, onEvent: (MonthEvent) -> Unit) {
     LazyColumn(
@@ -122,6 +133,14 @@ private fun MonthPage(shown: MonthUiState, onEvent: (MonthEvent) -> Unit) {
                     canGoNext = shown.canGoNext,
                     onPrevious = { onEvent(MonthEvent.PreviousMonth) },
                     onNext = { onEvent(MonthEvent.NextMonth) },
+                    income = {
+                        IncomeLine(
+                            amountMinor = shown.incomeMinor,
+                            modifier = Modifier.fillMaxWidth(),
+                            currency = shown.currency,
+                            look = IncomeLineLook.Month,
+                        )
+                    },
                 )
             }
         }
@@ -153,11 +172,72 @@ private fun MonthPage(shown: MonthUiState, onEvent: (MonthEvent) -> Unit) {
                 }
             }
         }
+        incomeRows(shown, onAdd = { onEvent(MonthEvent.AddIncome) })
         if (shown.notCounted.isNotEmpty() || shown.lent != null || shown.paidBack != null || shown.moved != null) {
             notCountedRows(shown.notCounted, shown.lent, shown.currency, shown.paidBack, shown.moved)
         }
         activityDays(days = shown.days, onItemClick = { onEvent(MonthEvent.ItemClicked(it)) })
     }
+}
+
+/**
+ * 1.0.0 part I (I 280, I 281, I 282): INCOME, on every month: a row per income category, most first, or a line that says
+ * nothing counts, then "+ Add income"; 12 dp around each part, as around "By category".
+ */
+private fun LazyListScope.incomeRows(month: MonthUiState, onAdd: () -> Unit) {
+    item(key = "income") {
+        AnimatedItem {
+            SectionLabel(text = stringResource(R.string.month_income), modifier = Modifier.padding(vertical = SectionExtraGap))
+        }
+    }
+    if (month.income.isEmpty()) {
+        item(key = "income-none") {
+            AnimatedItem {
+                AppText(
+                    text = stringResource(R.string.month_income_none, monthOnly(month.month)),
+                    style = AppTheme.type.bodyM,
+                    color = AppTheme.colors.textSecondary,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        }
+    }
+    items(month.income, key = { "income-${it.category}" }) { row -> AnimatedItem { IncomeCategoryRow(row, month.currency) } }
+    item(key = "income-add") {
+        AnimatedItem {
+            AppButton(
+                label = stringResource(R.string.month_income_add),
+                onClick = onAdd,
+                modifier = Modifier
+                    .padding(top = SectionExtraGap)
+                    .fillMaxWidth()
+                    .buttonReadAs(stringResource(R.string.month_income_add_spoken), onClick = onAdd),
+                style = ButtonStyle.Secondary,
+                size = ButtonSize.Medium,
+            )
+        }
+    }
+}
+
+/**
+ * One income category: "Salary · 1 payment · +₹85,000", with no note under the amount and nothing to tap (as By category).
+ * Screen readers read "Salary, 1 payment, plus ₹85,000".
+ */
+@Composable
+private fun IncomeCategoryRow(row: MonthIncome, currency: String) {
+    val name = stringResource(row.category.label)
+    val count = pluralStringResource(R.plurals.month_not_counted_count, row.count, row.count)
+    val amount = formatMoney(row.totalMinor, currency)
+    val spoken = stringResource(R.string.month_income_row_spoken, name, count, spokenMoneyText(amount))
+    ExpenseRow(
+        title = name,
+        subtitle = count,
+        amount = stringResource(R.string.income_amount_plus, amount),
+        meta = "",
+        modifier = Modifier.clearAndSetSemantics { contentDescription = spoken },
+        icon = row.category.icon,
+        kind = ExpenseRowKind.Personal,
+    )
 }
 
 /**

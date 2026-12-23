@@ -3,15 +3,22 @@
     <!-- Activity tab. Wording from design/spec/screens/02-everyday/16-activity.json and 17-activity-empty.json. -->
     <string name="activity_title">Activity</string>
     <string name="activity_add">+ Add</string>
+    <!-- What a screen reader says for the "+ Add" button (1.0.0 part I, spec-I.md b12). -->
+    <string name="activity_add_spoken">Add expense or income</string>
 
     <!-- %1$s is the short month name, for example Nov. Shown in capitals. -->
     <string name="activity_stat_spent">Spent in %1$s</string>
     <string name="activity_stat_from_splits">From splits</string>
+    <!-- The one tile while the Income chip is on (1.0.0 part I, I 276). %1$s is the short month name, for example Nov. -->
+    <string name="activity_stat_income">Income in %1$s</string>
+    <!-- What a screen reader says for it, never "plus": November, ₹87,000 -->
+    <string name="activity_stat_income_spoken">Income in %1$s, %2$s</string>
 
     <string name="activity_filter_all">All</string>
     <string name="activity_filter_me">Me</string>
     <string name="activity_filter_family">Family</string>
     <string name="activity_filter_splits">Splits</string>
+    <string name="activity_filter_income">Income</string>
     <string name="activity_filter_ignored">Ignored</string>
 
     <string name="activity_day_today">Today</string>
@@ -33,6 +40,9 @@
     <string name="activity_row_money_in">Money in</string>
     <!-- Amount of money that came in. %1$s is the amount, for example ₹1,200. -->
     <string name="activity_row_money_in_amount">+%1$s</string>
+    <!-- What a screen reader says for income that names nobody, whose title is its category (1.0.0 part I; the row's other
+         words are in strings_income.xml): Salary, HDFC Bank ••4521, ₹85,000 -->
+    <string name="activity_row_income_spoken_untitled">%1$s, %2$s, plus %3$s, income</string>
     <string name="activity_row_not_spending">Not spending</string>
     <string name="activity_row_ignored">Ignored</string>
     <!-- Under the amount of a payment in the Card bill category: listed, never counted (v0.3.3 17-home-card-bill-paid). -->
@@ -54,6 +64,12 @@
     <string name="activity_filter_empty_title">Nothing here</string>
     <string name="activity_filter_empty_body">No payments match this filter yet.</string>
 
+    <!-- The Income chip with nothing counted as income yet (1.0.0 part I, I 277). %1$s is a currency, for example US dollars. -->
+    <string name="activity_income_empty_title">No income yet</string>
+    <string name="activity_income_empty_title_currency">No income in %1$s yet</string>
+    <string name="activity_income_empty_body">Salary, pocket money or any money you count as income shows here.</string>
+    <string name="activity_income_empty_action">Add income</string>
+
     <!-- Search in Activity (v0.3.3 suggestion 2, screens 72 to 75). -->
     <!-- The round search button beside + Add, for screen readers (73). -->
     <string name="activity_search_open">Search payments</string>
@@ -65,6 +81,11 @@
     <plurals name="activity_search_count">
         <item quantity="one">%1$d expense matches</item>
         <item quantity="other">%1$d expenses match</item>
+    </plurals>
+    <!-- The same under the Income chip (1.0.0 part I, I 278). -->
+    <plurals name="activity_search_income_count">
+        <item quantity="one">%1$d income payment matches</item>
+        <item quantity="other">%1$d income payments match</item>
     </plurals>
     <!-- The same with what they count for you (72). %1$s is the line above, %2$s the total, for example ₹750. -->
     <string name="activity_search_count_total">%1$s · %2$s in all</string>

@@ -31,6 +31,9 @@ import java.time.YearMonth
  * @param moved 1.0.0 part G5 (build/keep/v1.0.0/spec-G.md b9, design G 226): the month's payments marked as moved to
  * another currency, as one line "Moved to other currencies · 1 payment · ₹40,000 · Not counted" after [paidBack]; null
  * when there are none.
+ * @param income 1.0.0 part I (build/keep/v1.0.0/spec-I.md b12, design I 279 to I 282): what counts as income in [month]
+ * and [currency], per income category, largest first: the INCOME section, and added up the month card's Income line. Empty
+ * when nothing does: the line reads "₹0" and the section says so. Never spending.
  */
 @Immutable
 data class MonthUiState(
@@ -46,12 +49,16 @@ data class MonthUiState(
     val currency: String = Expense.INR,
     val paidBack: MonthLent? = null,
     val moved: MonthLent? = null,
+    val income: List<MonthIncome> = emptyList(),
 ) {
     /**
      * How many expenses make up [spentMinor] (the month card's "42 expenses"): those of [categories], so card bill
      * payments and money in are not counted.
      */
     val count: Int get() = categories.sumOf { it.count }
+
+    /** 1.0.0 part I: the month card's Income line, always what the INCOME section adds up to, in minor units of [currency]. */
+    val incomeMinor: Long get() = income.sumOf { it.totalMinor }
 }
 
 /**
@@ -83,6 +90,16 @@ data class MonthCategory(
 @Immutable
 data class MonthLent(val count: Int, val totalMinor: Long)
 
+/**
+ * 1.0.0 part I (design/spec/v1.0.0 I 280): one row of the INCOME section: "Salary · 1 payment · +₹85,000".
+ *
+ * @param category the income category.
+ * @param count how many payments count in it.
+ * @param totalMinor what they add up to, in the month's currency's minor units.
+ */
+@Immutable
+data class MonthIncome(val category: Category, val count: Int, val totalMinor: Long)
+
 /** Everything the person can tap on Month view. */
 sealed interface MonthEvent {
     /** The back button. */
@@ -103,4 +120,7 @@ sealed interface MonthEvent {
 
     /** "Statistics" in the top bar: open Statistics for the person on the month shown (v0.3.3 00). */
     data object OpenStatistics : MonthEvent
+
+    /** 1.0.0 part I: "+ Add income" under INCOME: Add expense on Income, on a day of the month shown ([incomeDayIn]). */
+    data object AddIncome : MonthEvent
 }

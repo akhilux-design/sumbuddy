@@ -33,6 +33,7 @@ import com.expenses.app.preview.screens.familyScreenPreviews
 import com.expenses.app.preview.screens.groupPageScreenPreviews
 import com.expenses.app.preview.screens.groupsScreenPreviews
 import com.expenses.app.preview.screens.homeScreenPreviews
+import com.expenses.app.preview.screens.incomeMonthActivityPreviews
 import com.expenses.app.preview.screens.incomeScreenPreviews
 import com.expenses.app.preview.screens.joinScreenPreviews
 import com.expenses.app.preview.screens.lendScreenPreviews
@@ -139,6 +140,8 @@ object PreviewRegistry {
             incomeLinePreviews,
             // 1.0.0 part I (S22): Add income, I 266 to I 274.
             addIncomePreviews,
+            // 1.0.0 part I (S24): Your month and Activity with income, I 275 to I 282, E 127, G 210, G 226.
+            incomeMonthActivityPreviews,
         ).flatten().sortedBy { it.name }
     }
 

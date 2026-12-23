@@ -10,6 +10,7 @@ import com.expenses.app.ui.screens.activity.ActivityItemDetail
 import com.expenses.app.ui.screens.activity.ActivityItemId
 import com.expenses.app.ui.screens.activity.PaidWithLabel
 import com.expenses.app.ui.screens.category.SamplePets
+import com.expenses.app.ui.screens.income.IncomeSamples
 import java.time.LocalDate
 import java.time.YearMonth
 
@@ -106,6 +107,19 @@ object MonthSamples {
         canGoNext = false,
         hint = MonthHint.ThisMonth,
     )
+
+    /** 1.0.0 part I (S24; I 279, I 280): November's income: Bluepeak's salary, ₹85,000, and Mom's ₹2,000 pocket money. */
+    val novemberIncome: List<MonthIncome> = listOf(
+        MonthIncome(Category.SALARY, count = 1, totalMinor = IncomeSamples.bluepeak.amountMinor),
+        MonthIncome(Category.POCKET_MONEY, count = 1, totalMinor = IncomeSamples.momToday.amountMinor),
+    )
+
+    /** 1.0.0 part I (E 127, G 226): November's income before Mom's: the salary alone. */
+    val novemberSalary: List<MonthIncome> = novemberIncome.take(1)
+
+    /** 1.0.0 part I (I 282, G 210): November's income in US dollars: Harbor Labs' $1,200.00. */
+    val dollarIncome: List<MonthIncome> =
+        listOf(MonthIncome(Category.OTHER_INCOME, count = 1, totalMinor = IncomeSamples.harborLabs.amountMinor))
 
     /** v0.3.3 04 "Month view (nothing added)": September 2026, empty between two months with data. */
     val empty: MonthUiState = MonthUiState(
