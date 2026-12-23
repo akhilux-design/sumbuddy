@@ -196,8 +196,9 @@ Spec: `docs/family.md` (rules, server, phone, screens, decisions). Design: `desi
 - **Where it shows.** Home's Me / Family toggle (the side is app-scoped and resets to Me in a new process): without a
   family, this phone's Family rows and a Set up Family card; with one, the family month (By person, Top categories,
   Latest) and the Balance Card opens Month view (Family). The You tab has a FAMILY row. Activity's Family filter is
-  unchanged (this phone's own rows). Family is in rupees: the toggle, the filter and Count it in show only while
-  rupees are open (1.0.0, "Other currencies" below). A family month shows no income.
+  unchanged (this phone's own rows). Family is in rupees: the toggle and the filter show only while rupees are open,
+  and Count it in only for a payment in rupees, whichever currency is open (1.0.0, "Other currencies" below). A family
+  month shows no income.
 - **Online only.** Set up, join, invite, cancel invite, remove and leave need the network (Offline or Problem banner);
   renaming and Family expenses are queued and work offline.
 - **Notifications.** Only "{name} joined {family}" (it opens Home on the Family side). Family expenses sync in the
@@ -356,8 +357,8 @@ and maps the design numbers A 00 to A 22, B 30 to B 46 and C 50 to C 80, and lan
 `design/spec/flow.md` show how they connect). Code: `lend/` (data) and `ui/screens/lend/`.
 
 Words: a **loan** is one amount lent to one person; a **repayment** is money that came back for one loan; a **lent
-payment** is a bank debit the person marked as lent. Since 1.0.0 a loan can also be money borrowed: the next section
-says what that adds, and this one describes the lent side.
+payment** is a bank debit the person marked as lent. Since 1.0.0 a loan can also be money borrowed: "Lent and
+borrowed" below says what that adds, and this section describes the lent side.
 
 - **Phone only.** Loans, people and repayments are three Room tables (`lend_people`, `lend_loans`,
   `lend_repayments`). They are not group expenses, not part of any balance, never sent to the server, and need no
@@ -405,7 +406,7 @@ says what that adds, and this one describes the lent side.
 
 ## Small payments after the bank SMS cut (decided 2026-12-21, 1.0.0)
 
-From January 2027 many banks stop sending an SMS for payments of ₹500 or less. The app cannot show what no bank
+From January 2027 some banks stop sending an SMS for payments of ₹500 or less. The app cannot show what no bank
 reports, so 1.0.0 adds other ways to small payments. How the app reads SMS does not change. Code: `notify/`,
 `ingest/`, `quickadd/` and `ui/screens/paynotif/`.
 
@@ -417,12 +418,14 @@ reports, so 1.0.0 adds other ways to small payments. How the app reads SMS does 
   PhonePe, Paytm, BHIM, Amazon and CRED, and the apps of ICICI, HDFC, SBI, Kotak and Axis. A notification of any other
   app is dropped before its text is looked at. Only what is posted after the feature, or that app, was turned on is
   read.
-- **A payment found this way waits like one from an SMS** and is never added silently. What is kept is the amount,
-  who, when, the app and a reference; the text is never stored, logged or sent. A notification that names no amount is
-  only counted, so the page can say how many could not be read.
+- **A payment found this way waits like one from an SMS** and is never added silently. What is kept is the payment:
+  the amount, whether it went out or came in, who (with their UPI ID when it is shown), when, how it was paid, the
+  reference, the card a bill payment was for, the account when the phone knows it already, and the app it came from.
+  The text is never stored, logged or sent. A notification that names no amount is only counted, so the page can say
+  how many could not be read.
 - **One payment, one row.** A notification and an SMS, or the notifications of two apps, with the same amount within
   15 minutes are one payment, and the bank's SMS always wins. Two from the same app are one only when they print the
-  same reference, so two teas of ₹20 stay two.
+  same reference or are the same alert posted again, so two teas of ₹20 stay two.
 - **An email only asks** (owner, 2026-12-22): anyone can send an email that names a bank. A payment read from one is
   never split, settled, matched to a Pay by UPI payment or counted as income by itself.
 - **Quick add.** "Add expense" is one touch away without opening the app first: touch and hold the app's icon, or a
@@ -444,10 +447,11 @@ The same section, tables and pages as "Lent to friends" above, now with a direct
 Words: a **borrowed loan** is one amount a friend lent the person; to **pay back** is to give some of it back. "Owe"
 is kept for groups, so loans say "still to come back" and "still to give back".
 
-- **Marking money in as borrowed changes no total.** It stays listed as money in, "Borrowed from Sneha", and is
-  neither spending nor income. "Borrowed from a friend" is on the money in's page; "Rahul lent me this" answers the
-  question about money that looks like a repayment; and Add a loan has Lent | Borrowed, where money that came into the
-  bank in the last 30 days can be picked.
+- **Money marked as borrowed is neither spending nor income.** It stays listed as money in, "Borrowed from Sneha", and
+  no spending total changes. Money that was counted as income leaves that month's income, and counts again when the
+  mark is taken back. "Borrowed from a friend" is on the money in's page; "Rahul lent me this" answers the question
+  about money that looks like a repayment; and Add a loan has Lent | Borrowed, where money that came into the bank in
+  the last 30 days can be picked.
 - **A payment that gives it back is not spending.** It gets the status `GAVE_BACK`, which like `LENT` counts nowhere.
   It is listed as "Paid Sneha back", and under "Paid back" in Month view's "Not counted in spending".
 - **"Lent or paid back"** takes the place of "Lent to a friend" while something borrowed is open in the payment's
@@ -504,15 +508,18 @@ For someone who earns, spends or lends in more than one currency. Code: `data/mo
 - **A card used abroad.** Its payment is listed under rupees with its own sign and is not counted, until its currency
   is added; it then moves there. Once another currency is added, a rupee payment that loaded a travel card can be
   marked "Moved to US dollars": status `MOVED`, not spending.
-- **In rupees only:** groups, splitting, settling up, the friends' link, Family, card bills, Pay by UPI, Needs review
-  and Import from Splitwise. In another currency the Groups tab says "Groups are in rupees for now" and offers rupees.
+- **In rupees only:** groups, splitting, settling up, the friends' link, Family, card bills, Pay by UPI and Import
+  from Splitwise. In another currency the Groups tab says "Groups are in rupees for now" and offers rupees. Messages in
+  Needs review are listed while rupees are open; one in another added currency is saved in that currency.
 - **A notification or link opens in the currency it belongs to.** When that is not the open one, the app switches and
   Home says so ("Showing rupees", with the reason) until the person looks elsewhere.
-- **Add expense** takes the open currency; with two or more added, chips change it for that one payment. Outside
-  rupees it has no Paid by, Split this or Count it in.
-- **Remove and Delete.** A currency that holds nothing is removed at once, with Undo. One that holds typed payments or
-  loans asks first: they are deleted with their photos, and it cannot be undone. Payments read on the phone are not
-  deleted; they go back under rupees, where they are not counted.
+- **Add expense** takes the open currency; with two or more added, chips change it for that one payment. A payment
+  that is not in rupees has no Paid by, Split this or Count it in, whichever currency is open.
+- **Remove and Delete.** The open currency cannot be removed; another one can be opened first. The app asks when the
+  currency holds a typed payment or income, a loan, or a payment read on the phone that the person added, lent or
+  marked as paying back. Deleting then takes what was typed, with its photos, and the loans, and cannot be undone. With
+  none of these the currency is removed at once, with Undo, even when payments in it wait or are ignored or money came
+  in. Payments read on the phone are never deleted; they go back under rupees, where they are not counted.
 - **How it looks.** Each currency's own sign and decimals (yen has none, the Kuwaiti dinar three), or its code when it
   has no sign. The new signs of the dirham, the Saudi and the Omani riyal are in no font yet, so they are drawn, on
   chips and lists only (2026-12-23, owner).
@@ -544,7 +551,7 @@ and `ui/screens/income/`.
 - **Counted once.** Typed income and the bank's message for the same amount within three days are not both counted by
   themselves. The app says what it found and leaves the choice.
 - **A link wins.** Money in that is borrowed, a friend's repayment or used to settle up is never income. Taking back a
-  loan's mark brings the income back; after a settle-up it stays plain money in.
+  loan's mark brings the income back; after a settle-up it stays plain money in until the person counts it.
 - **Taking it back.** "Not income" makes it plain money in, "Delete income" removes it from every list but Ignored,
   and "Count it again" there brings it back.
 - **After the update** salaries already read from the bank's SMS are counted once, as a new install's first reading

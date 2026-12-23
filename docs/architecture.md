@@ -932,9 +932,9 @@ form's part is `AddExpensePhotoRow.kt`, `PhotoSheet.kt` and `AddExpenseViewModel
   form (deleted with the form; what a stopped app left there goes at a later start) and `filesDir/expense-photos` for
   one kept with an expense, at most 1,600 pixels on its long side, JPEG quality 80, written anew without its location
   or camera data. File names are made here and nothing else is ever opened. "Take a photo" hands the camera app one
-  empty cache file through `PhotoFileProvider`, so the app has no camera permission; "Choose a photo" uses Android's
-  photo picker, so it asks for no permission either. Deleting an expense deletes its photo, and `KeptPhotoSweep`
-  clears once a day what was left behind.
+  empty cache file through `PhotoFileProvider`, so the app has no camera permission; "Choose from your photos" uses
+  Android's photo picker, so it asks for no permission either. Deleting an expense deletes its photo, and
+  `KeptPhotoSweep` clears once a day what was left behind.
 - **The reader.** `PhotoReader` is the interface, `MlKitPhotoReader` the only class that knows ML Kit. Nothing of ML
   Kit runs before `prepare()`, on the first tap of the photo row: its start-up provider is taken out of the manifest.
   `prepare()` asks Google Play services for the models, which it downloads once; `readiness` says where that is, or
@@ -954,8 +954,10 @@ form's part is `AddExpensePhotoRow.kt`, `PhotoSheet.kt` and `AddExpenseViewModel
 - SMS text is stored in exactly two places: `ReviewItem.body` while the item is open (cleared on resolve) and
   `Expense.originalMessage` for Expense detail. Nothing else stores text; `ReadSms` stores only ids and outcomes.
 - The text of a notification is never stored and never logged, not even in Needs review. Of a payment read from one
-  the row keeps what was read (amount, payee, UPI ID, reference, the account's last digits) and the app's name;
-  `read_notifications` keeps hashes.
+  the row keeps what was read (amount and currency, direction, payee, UPI ID, time, how it was paid, reference, the
+  last digits of the card whose bill it pays), the app's package and a link to the account when the phone knows it
+  already; the digits of an account it does not know are kept nowhere. `read_notifications` keeps the app's package,
+  the times, the outcome and hashes.
 - A photo, the text read from it and its labels never leave the phone and are never logged. What is kept is what the
   person adds from it, and the photo itself while "Keep this photo" is on. ML Kit runs on the phone; from the first
   tap of the photo row it sends Google its own usage details (`PRIVACY.md` says so), never a photo or its text.
