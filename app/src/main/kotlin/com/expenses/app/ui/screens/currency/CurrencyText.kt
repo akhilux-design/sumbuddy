@@ -23,13 +23,16 @@ internal fun addRowDetail(resources: Resources, code: String): String {
     return resources.getString(R.string.currency_add_row_detail, info.code, formatMoney(sample, info, alwaysShowMinor = true))
 }
 
-/** A row's subtitle on the Currency sheet (G 182): "₹18,240 in November", or "Nothing in November". */
-internal fun sheetRowTotal(resources: Resources, code: String, totalMinor: Long, month: YearMonth): String {
+/**
+ * A row's subtitle on the Currency sheet (G 182): what was spent, "₹18,240 in November"; "Nothing in November" for a month
+ * with nothing in it, and "Nothing spent in November" when it has income ([hasIncome]; W11 review, BW11-7).
+ */
+internal fun sheetRowTotal(resources: Resources, code: String, totalMinor: Long, month: YearMonth, hasIncome: Boolean = false): String {
     val name = month.month.getDisplayName(TextStyle.FULL, Locale.getDefault())
-    return if (totalMinor == 0L) {
-        resources.getString(R.string.currency_sheet_month_nothing, name)
-    } else {
-        resources.getString(R.string.currency_sheet_month_total, formatMoney(totalMinor, code), name)
+    return when {
+        totalMinor != 0L -> resources.getString(R.string.currency_sheet_month_total, formatMoney(totalMinor, code), name)
+        hasIncome -> resources.getString(R.string.currency_sheet_month_nothing_spent, name)
+        else -> resources.getString(R.string.currency_sheet_month_nothing, name)
     }
 }
 

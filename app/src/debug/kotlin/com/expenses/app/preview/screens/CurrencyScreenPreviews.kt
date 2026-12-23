@@ -22,7 +22,8 @@ import java.time.YearMonth
  * The currency screens (1.0.0 part G1, design/spec/v1.0.0 G 180 to G 193), one entry per state they draw, named after
  * the design's number: You with its CURRENCY section, "you-g180-you-rupees-only", "you-g181-you-us-dollars-open" and
  * "you-g193-you-at-the-largest-text" (S16); the Currency sheet over You, as You hosts it, G 182 to G 187; Add a currency,
- * G 188 to G 192. "currency-g187-after-delete" is the line after deleting, which the design does not draw.
+ * G 188 to G 192. "currency-g187-after-delete" is the line after deleting, and "currency-g183-income-only" both rows of
+ * G 183 in a month with income and nothing spent, which the design does not draw.
  */
 val currencyScreenPreviews: List<PreviewEntry> = listOf(
     PreviewEntry(name = "you-g180-you-rupees-only", fullScreen = true) { You(YouSamples.default) },
@@ -33,6 +34,7 @@ val currencyScreenPreviews: List<PreviewEntry> = listOf(
     },
     sheet("currency-g182-currency-sheet-rupees-only", CurrencySheetSamples.rupeesOnly),
     sheet("currency-g183-currency-sheet-two-rupees-open", CurrencySheetSamples.two),
+    sheet("currency-g183-income-only", CurrencySheetSamples.incomeOnly),
     sheet("currency-g184-currency-sheet-us-dollars-open", CurrencySheetSamples.dollarsOpen),
     sheet("currency-g185-currency-sheet-four", CurrencySheetSamples.four),
     sheet("currency-g186-currency-removed-undo", CurrencySheetSamples.removed),
@@ -85,6 +87,11 @@ private object CurrencySheetSamples {
 
     val rupeesOnly = CurrencySheetUiState(november, Expense.INR, listOf(rupees))
     val two = CurrencySheetUiState(november, Expense.INR, listOf(rupees, dollars))
+    val incomeOnly = CurrencySheetUiState(
+        november,
+        Expense.INR,
+        listOf(rupees.copy(monthTotalMinor = 0, hasIncome = true), dollars.copy(monthTotalMinor = 0, hasIncome = true)),
+    )
     val dollarsOpen = CurrencySheetUiState(
         november,
         "USD",

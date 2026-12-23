@@ -199,8 +199,8 @@ class AddExpensePhotoTest {
 
         val second = vm.pick(PhotoSamples.priceTag)
         // The first photo's amount and category give way to the second's; its date, which the second has none of,
-        // goes back to today; what was typed stays. The amount is grouped as F 168 writes it, "₹1,299" (BW6-5).
-        assertEquals("1,299", second.amountText)
+        // goes back to today; what was typed stays. The amount is plain digits, drawn "₹1,299" (F 168, BW11-10).
+        assertEquals("1299", second.amountText)
         assertTrue(second.printedPrice)
         assertTrue(second.showsPrintedPrice)
         assertEquals(Category.SHOPPING, second.category)
@@ -293,7 +293,7 @@ class AddExpensePhotoTest {
         assertFalse(vm.turnKeep(false).keepPhoto)
 
         val second = vm.pick(PhotoSamples.priceTag)
-        assertEquals("1,299", second.amountText)
+        assertEquals("1299", second.amountText)
         assertFalse(second.keepPhoto)
 
         assertTrue(vm.turnKeep(true).keepPhoto)

@@ -180,13 +180,16 @@ internal object Parties {
     /** The first letter of each word: not after a letter or apostrophe ("Domino's"), nor after a domain dot ("Amazon.in"). */
     private val WORD_START = Regex("(?<![\\p{L}\\p{M}'’])(?<!\\p{L}{2}\\.)\\p{L}")
 
-    /** No "VPA", no reference numbers, no trailing punctuation; ALL CAPS becomes Title Case. */
+    /** The company form LLP as Title Case leaves it; "Pvt Ltd" reads right as it is. */
+    private val LLP = Regex("\\bLlp\\b")
+
+    /** No "VPA", no reference numbers, no trailing punctuation; ALL CAPS becomes Title Case, but for "LLP". */
     fun clean(raw: String): String? {
         var name = raw.replace(LEADING_VPA, "").replace(REFERENCE_TOKEN, " ").replace(SPACES, " ").trim()
         name = name.replace(TRAILING, "").trim()
         if (name.length < 2 || !name.any { it.isLetter() } || HONORIFIC_ONLY.matches(name)) return null
         if (name.none { it.isLowerCase() }) {
-            name = WORD_START.replace(name.lowercase()) { it.value.uppercase() }
+            name = WORD_START.replace(name.lowercase()) { it.value.uppercase() }.replace(LLP, "LLP")
         }
         return name
     }

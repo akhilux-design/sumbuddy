@@ -7,7 +7,6 @@ import com.expenses.app.data.model.AccountType
 import com.expenses.app.data.model.Expense
 import com.expenses.app.data.model.ExpenseScope
 import com.expenses.app.ui.format.CurrencyInfo
-import com.expenses.app.ui.format.formatMoney
 import com.expenses.parser.MoneySigns
 import java.math.BigDecimal
 import java.time.Clock
@@ -143,24 +142,16 @@ private fun withoutMark(text: String, info: CurrencyInfo): String {
 /**
  * The amount in minor units of [currency] as plain text for an amount field: 120000 is "1200" and 120050 is "1200.50"
  * in rupees; 4500 is "4500" in yen; 1250 is "1.250" in Kuwaiti dinars. Decimals only when they are not zero.
+ *
+ * Never grouped: outside rupees "12,000" with its last digit deleted is "12,00", which [parseAmountMinor] reads as 12.00
+ * (W11 review, BW11-10). A field that shows an amount grouped, as the app writes money, draws it with
+ * [GroupedAmountTransformation].
  */
 fun amountFieldText(amountMinor: Long, currency: String = Expense.INR): String {
     val info = CurrencyInfo.of(currency)
     val major = amountMinor / info.minorPerMajor
     val minor = amountMinor % info.minorPerMajor
     return if (minor == 0L) major.toString() else "$major.${minor.toString().padStart(info.scale, '0')}"
-}
-
-/**
- * The amount in minor units of [currency] for an amount field the app fills, grouped as the app writes money without
- * its mark (the field draws the mark before it): "1,299" for ₹1,299, "1,23,456.50" with paise, "4,500" for JP¥4,500.
- * Text that would not read back as the same amount falls back to [amountFieldText]. Used by Add expense's photo (F 168)
- * and the lending forms (E 140, E 144).
- */
-fun groupedAmountFieldText(amountMinor: Long, currency: String = Expense.INR): String {
-    val info = CurrencyInfo.of(currency)
-    return formatMoney(amountMinor, info).removePrefix(info.mark).takeIf { parseAmountMinor(it, currency) == amountMinor }
-        ?: amountFieldText(amountMinor, currency)
 }
 
 /**

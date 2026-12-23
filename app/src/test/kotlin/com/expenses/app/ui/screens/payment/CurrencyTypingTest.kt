@@ -95,10 +95,26 @@ class CurrencyTypingTest {
         assertEquals(LoanForms.Result.Amount(1_299), LoanForms.read("12.99", "USD"))
         assertEquals(LoanForms.Result.Amount(4_500), LoanForms.read("4,500", "JPY"))
         assertTrue(LoanForms.read("4,500.5", "JPY") is LoanForms.Result.Wrong)
-        assertEquals("4,500", LoanForms.fieldText(450_000))
-        assertEquals("4,500", LoanForms.fieldText(4_500, "JPY"))
+        assertEquals("4500", LoanForms.fieldText(450_000))
+        assertEquals("4500", LoanForms.fieldText(4_500, "JPY"))
         assertEquals("12.99", LoanForms.fieldText(1_299, "USD"))
-        assertEquals("1,234.567", LoanForms.fieldText(1_234_567, "KWD"))
+        assertEquals("1234.567", LoanForms.fieldText(1_234_567, "KWD"))
+    }
+
+    /**
+     * W11 review (BW11-10): an amount the app puts in a field loses its last digits as the person sees it: "12,000" less
+     * its last 0 is 1,200, never 12.00, which "12,00" would be outside rupees.
+     */
+    @Test fun aFilledAmountLosesItsLastDigitsAsDrawn() {
+        fun less(minor: Long, code: String, digits: Int) = parseAmountMinor(amountFieldText(minor, code).dropLast(digits), code)
+        assertEquals(120_000L, less(1_200_000, "USD", 1))
+        assertEquals(12_000L, less(1_200_000, "USD", 2))
+        assertEquals(12_500L, less(125_000, "USD", 1))
+        assertEquals(850_000L, less(8_500_000, "EUR", 1))
+        assertEquals(125_000L, less(1_250_000, "KWD", 1))
+        assertEquals(450L, less(4_500, "JPY", 1))
+        assertEquals(120_000L, less(1_200_000, "INR", 1))
+        for (code in listOf("USD", "EUR", "KWD", "JPY", "INR")) assertTrue(',' !in LoanForms.fieldText(123_456_789, code))
     }
 
     @Test fun loansAreCappedByCurrency() {

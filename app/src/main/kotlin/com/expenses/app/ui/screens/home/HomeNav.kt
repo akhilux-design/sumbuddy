@@ -127,22 +127,26 @@ private fun HomeRoute(contentPadding: PaddingValues, navController: NavControlle
     LifecycleStartEffect(viewModel) {
         onStopOrDispose { if (activity?.isChangingConfigurations != true) viewModel.onHomeLeft() }
     }
-    // Back in front: payment notifications' access and apps are read again (part A).
-    LifecycleResumeEffect(viewModel) {
-        viewModel.onResumed()
-        onPauseOrDispose {}
-    }
     // 1.0.0 part I (I 262): the Count as income sheet opened from Home's question counted the money in: what it changed
     // comes back for the bar's Undo. The sheet hands it to the entry under it, which is this tab's (the NavHost gives it
     // as the owner of its content).
     val results = (LocalViewModelStoreOwner.current as? NavBackStackEntry)?.savedStateHandle
-    if (results != null) {
-        val counted by results.getStateFlow<String?>(INCOME_COUNTED_KEY, null).collectAsStateWithLifecycle()
-        LaunchedEffect(counted) {
-            val token = counted ?: return@LaunchedEffect
+    val takeCounted = {
+        results?.get<String>(INCOME_COUNTED_KEY)?.let { token ->
             results[INCOME_COUNTED_KEY] = null
             viewModel.onIncomeCounted(token)
         }
+    }
+    // Back in front: payment notifications' access and apps are read again (part A). What the sheet counted comes first:
+    // with Remove animations on, the sheet can be gone before the effect below ran (W11 review, BW11-1).
+    LifecycleResumeEffect(viewModel) {
+        takeCounted()
+        viewModel.onResumed()
+        onPauseOrDispose { viewModel.onPaused() }
+    }
+    if (results != null) {
+        val counted by results.getStateFlow<String?>(INCOME_COUNTED_KEY, null).collectAsStateWithLifecycle()
+        LaunchedEffect(counted) { takeCounted() }
     }
     val once = rememberNavigateOnce()
     val listState = rememberLazyListState()

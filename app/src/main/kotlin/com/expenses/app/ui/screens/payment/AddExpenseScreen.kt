@@ -209,8 +209,9 @@ fun AddExpenseScreen(
                 // G 219: "Use US dollars" under the bill's line.
                 lineAction = billCurrencyAction(state),
                 onLineAction = { onEvent(AddExpenseEvent.UseBillCurrency) },
-                // Add income's frames draw it grouped as it is typed (I 268, I 270, I 271).
-                grouped = state.income,
+                // Add income's frames draw it grouped as it is typed (I 268, I 270, I 271); an amount a photo filled is
+                // drawn grouped until it is changed (F 168).
+                grouped = state.income || PhotoField.AMOUNT in state.photoFilled,
             )
             AlreadyIncomeLine(state.alreadyIncome, today = state.today)
             // 1.0.0 part G (S18, G 216, G 217): the payment's currency, with two or more added.

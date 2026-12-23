@@ -596,11 +596,15 @@ class AddExpenseViewModel(
                 if (event.category.isIncome != form.value.income) return
                 if (event.category.isIncome) {
                     incomeCategoryByHand = true
+                    // Kept here too: a tap on the chip the guess chose already changes nothing in the form, so the form
+                    // is not saved again (W11 review, BW11-3).
+                    savedState[INCOME_BY_HAND_KEY] = true
                     incomeGuess?.cancel()
                     form.update { it.copy(incomeCategory = event.category) }
                     return
                 }
                 categoryChosenByHand = true
+                savedState[BY_HAND_KEY] = true
                 guess?.cancel()
                 val choice = CategoryChoice(event.category, event.customId)
                 // A tap is the person's choice, even on the chip the photo chose: the tag goes, so a second photo or
@@ -710,7 +714,7 @@ class AddExpenseViewModel(
                 currency = code,
                 billCurrency = billCurrency,
                 billAmountMinor = billMinor,
-                amountText = if (filled) groupedAmountFieldText(billAmount, code) else kept,
+                amountText = if (filled) amountFieldText(billAmount, code) else kept,
                 amountError = false,
                 decimalsCut = cut,
                 photoFilled = when {
@@ -1185,13 +1189,23 @@ class AddExpenseViewModel(
         form.update {
             it.withoutPhotoValues(keepCategory = categoryChosenByHand, keepDate = dateByHand).copy(
                 photoName = null,
-                photo = if (tools.reader.readiness.value == PhotoReadiness.NeedsPlayServices) PhotoUi.NeedsPlayServices else PhotoUi.Idle,
+                photo = noPhoto(tools),
                 sheet = null,
                 news = null,
             )
         }
         before.photoName?.let(::discard)
         if (PhotoField.CATEGORY in before.photoFilled && !categoryChosenByHand) guessFrom(form.value.whatFor)
+    }
+
+    /**
+     * The photo row with no photo in: "Fill in from a photo", or that it needs Google Play services on a phone without
+     * them (F 172), where the reader cannot say so before its first tap (W11 review, BW11-2).
+     */
+    private fun noPhoto(tools: PhotoTools?): PhotoUi {
+        val reader = tools?.reader ?: return PhotoUi.Idle
+        val needsPlayServices = reader.readiness.value == PhotoReadiness.NeedsPlayServices || !reader.playServicesAvailable()
+        return if (needsPlayServices) PhotoUi.NeedsPlayServices else PhotoUi.Idle
     }
 
     /**
@@ -1207,7 +1221,7 @@ class AddExpenseViewModel(
             if (form.value.photoName != name) return@launch
             if (!there) {
                 owned -= name
-                form.update { it.copy(photoName = null, photo = PhotoUi.Idle) }
+                form.update { it.copy(photoName = null, photo = noPhoto(tools)) }
             } else if (savedState.get<String>(PHOTO_OUTCOME_KEY) == null) {
                 read(name, previous = null)
             }
@@ -1254,8 +1268,6 @@ class AddExpenseViewModel(
         val startDate = day?.let(LocalDate::ofEpochDay)?.let { minOf(it, today) } ?: today
         val photoName = savedState.get<String>(PHOTO_FILE_KEY)
         val tools = photoTools
-        val noPlayServices = tools != null &&
-            (tools.reader.readiness.value == PhotoReadiness.NeedsPlayServices || !tools.reader.playServicesAvailable())
         return empty.copy(
             amountText = savedState[AMOUNT_KEY] ?: empty.amountText,
             whatFor = savedState[WHAT_FOR_KEY] ?: empty.whatFor,
@@ -1270,8 +1282,7 @@ class AddExpenseViewModel(
             paidBy = savedState[PAID_BY_KEY],
             photo = when {
                 tools != null && photoName != null -> photoOf(savedState[PHOTO_OUTCOME_KEY]) ?: PhotoUi.Reading
-                noPlayServices -> PhotoUi.NeedsPlayServices
-                else -> PhotoUi.Idle
+                else -> noPhoto(tools)
             },
             photoName = photoName.takeIf { tools != null },
             photoFilled = savedState.get<ArrayList<String>>(PHOTO_FILLED_KEY).orEmpty()

@@ -21,6 +21,7 @@ import com.expenses.app.ui.screens.family.ClearedViewModels
 import com.expenses.parser.Direction
 import java.io.File
 import java.nio.file.Files
+import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
 import kotlinx.coroutines.CompletableDeferred
@@ -155,6 +156,24 @@ class CurrencyViewModelTest {
         assertEquals(CurrencySheetItem.Currency("INR", 1_824_000, selected = true, removable = false), state.row("INR"))
         assertEquals(CurrencySheetItem.Currency("AED", 0, selected = false, removable = true), state.row("AED"))
         assertTrue(state.row("USD").removable)
+    }
+
+    /** W11 review (BW11-7): income is no spending, but its month does not have nothing in it. Each currency by itself. */
+    @Test fun aCurrencyWithOnlyIncomeThisMonthSaysSo() = runTest {
+        start("USD", "AED")
+        suspend fun income(currency: String, day: Instant) = test.expenses.addManual(
+            428_756, "Harbor Labs", Category.OTHER_INCOME, occurredAt = day, currency = currency, direction = Direction.CREDIT,
+        )
+        val vm = sheet()
+        assertFalse(vm.shown { it.codes().size == 3 }.row("USD").hasIncome)
+
+        income("AED", nov(1).minusSeconds(86_400)) // October
+        income("USD", nov(12))
+
+        val state = vm.shown { it.row("USD").hasIncome }
+        assertEquals(CurrencySheetItem.Currency("USD", 0, selected = false, removable = true, hasIncome = true), state.row("USD"))
+        assertFalse(state.row("AED").hasIncome)
+        assertFalse(state.row("INR").hasIncome)
     }
 
     @Test fun theOpenCurrencyIsTickedAndOffersNoRemove() = runTest {

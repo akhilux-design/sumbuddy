@@ -744,11 +744,11 @@ object LendSamples {
     val loanMarkRepaidAsked: LoanUiState.Shown = loanRahulPart.copy(asking = LoanQuestion.MarkRepaid)
 
     /** C 68 "Loan (add a repayment)": the sheet with what is still out, ₹3,000, and today. */
-    val loanAddRepayment: LoanUiState.Shown = loanRahulPart.copy(sheet = LoanSheet.AddRepayment(amountText = "3,000", date = today))
+    val loanAddRepayment: LoanUiState.Shown = loanRahulPart.copy(sheet = LoanSheet.AddRepayment(amountText = "3000", date = today))
 
     /** C 69 "Loan (add a repayment, not valid)": ₹3,500 is more than the ₹3,000 still out. */
     val loanAddRepaymentTooMuch: LoanUiState.Shown = loanRahulPart.copy(
-        sheet = LoanSheet.AddRepayment(amountText = "3,500", date = today, error = AmountError.MoreThanOut(300_000), refusedSubmits = 1),
+        sheet = LoanSheet.AddRepayment(amountText = "3500", date = today, error = AmountError.MoreThanOut(300_000), refusedSubmits = 1),
     )
 
     /** C 69's other words (not drawn): blank or 0, "Type an amount above ₹0.". */
@@ -787,7 +787,7 @@ object LendSamples {
 
     /** C 74 "Add a loan (filled)": ₹1,500 to Rahul on 14 Nov, "Concert tickets". */
     val addLoanFilled: AddLoanUiState.Form = AddLoanUiState.Form(
-        emptyLoanForm.copy(amountText = "1,500", picker = rahulChosen, date = nov14, note = "Concert tickets"),
+        emptyLoanForm.copy(amountText = "1500", picker = rahulChosen, date = nov14, note = "Concert tickets"),
     )
 
     /** C 75 "Add a loan (not valid)": no amount and nobody chosen. */
@@ -797,7 +797,7 @@ object LendSamples {
 
     /** C 76 "Edit loan (from a payment)": Rahul's Bike repair; the amount and day are the payment's. */
     val editLoanFromPayment: EditLoanUiState.Form = EditLoanUiState.Form(
-        form = emptyLoanForm.copy(amountText = "5,000", picker = rahulChosen, date = nov12, note = "Bike repair", side = SideSwitch.Hidden),
+        form = emptyLoanForm.copy(amountText = "5000", picker = rahulChosen, date = nov12, note = "Bike repair", side = SideSwitch.Hidden),
         fromPayment = FromPayment(amountMinor = 500_000, lentOn = nov12, source = bikeRepairPayment),
     )
 
@@ -1593,12 +1593,12 @@ object LendSamples {
     val loanSnehaMarkRepaidAsked: LoanUiState.Shown = loanSneha.copy(asking = LoanQuestion.MarkRepaid)
 
     /** E 140 "Loan (add a repayment)": "Sneha · ₹3,000 still to give back", ₹3,000, today, and the warning. */
-    val loanSnehaAddRepayment: LoanUiState.Shown = loanSneha.copy(sheet = LoanSheet.AddRepayment(amountText = "3,000", date = today))
+    val loanSnehaAddRepayment: LoanUiState.Shown = loanSneha.copy(sheet = LoanSheet.AddRepayment(amountText = "3000", date = today))
 
     /** E 140's error (variant): "That is more than the ₹3,000 still to give back." */
     val loanSnehaAddRepaymentTooMuch: LoanUiState.Shown = loanSneha.copy(
         sheet = LoanSheet.AddRepayment(
-            amountText = "3,500", date = today, error = AmountError.MoreThanOut(300_000, borrowed = true), refusedSubmits = 1,
+            amountText = "3500", date = today, error = AmountError.MoreThanOut(300_000, borrowed = true), refusedSubmits = 1,
         ),
     )
 
@@ -1667,7 +1667,7 @@ object LendSamples {
     /** E 144 "Edit loan (by hand, either side)": Vikram's loan; a repayment from a payment locks the side. */
     val editLoanVikramLocked: EditLoanUiState.Form = EditLoanUiState.Form(
         form = emptyLoanForm.copy(
-            amountText = "1,500",
+            amountText = "1500",
             picker = lenders.copy(rows = listOf(vikramLender.copy(chosen = true), snehaToGiveBack, rahulToGiveBack)),
             date = oct25,
             note = "Train tickets",
@@ -1695,7 +1695,7 @@ object LendSamples {
     /** E 145 "Edit loan (borrowed, from money in)": no toggle; the amount and date come from the money in. */
     val editLoanSnehaMoneyIn: EditLoanUiState.Form = EditLoanUiState.Form(
         form = emptyLoanForm.copy(
-            amountText = "3,000",
+            amountText = "3000",
             picker = lenders.copy(rows = listOf(snehaToGiveBack.copy(chosen = true), rahulToGiveBack, vikramLender)),
             date = nov2,
             note = "Rent share",
@@ -1713,7 +1713,7 @@ object LendSamples {
     /** E 149's Edit loan (not drawn): the amount and day read-only, no toggle, "It stays lent." */
     val editLoanRestLent: EditLoanUiState.Form = EditLoanUiState.Form(
         form = emptyLoanForm.copy(
-            amountText = "1,000",
+            amountText = "1000",
             picker = PersonPickerState(query = "", rows = listOf(snehaToGiveBack.copy(line = PickerLine.StillOut(100_000), chosen = true), rahulToPick)),
             date = today,
             side = SideSwitch.Hidden,

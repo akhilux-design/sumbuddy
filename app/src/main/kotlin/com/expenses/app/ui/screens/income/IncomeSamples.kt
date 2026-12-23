@@ -261,7 +261,7 @@ object IncomeSamples {
     /** I 293 "Income's page in edit (typed)": Mom's ₹2,000, the amount, "Where did it come from?", the five chips. */
     val detailEditTyped: ExpenseDetailUiState.Shown = detailTyped.copy(
         edit = ExpenseEdit(
-            amountText = "2,000",
+            amountText = "2000",
             amountError = false,
             payee = "Mom",
             note = "",

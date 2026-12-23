@@ -41,12 +41,15 @@ sealed interface CurrencySheetItem {
      * card says), in its minor units; 0 shows "Nothing in November".
      * @param selected it is the open currency: the tick, read as selected.
      * @param removable it offers Remove: not rupees and not the open currency (spec-G.md b6).
+     * @param hasIncome the month has income in it (1.0.0 part I): with nothing spent the row then says "Nothing spent in
+     * November", never that the month has nothing (W11 review, BW11-7).
      */
     data class Currency(
         override val code: String,
         val monthTotalMinor: Long,
         val selected: Boolean,
         val removable: Boolean,
+        val hasIncome: Boolean = false,
     ) : CurrencySheetItem
 
     /** A currency just removed: the in-place line "UAE dirham removed" with Undo (G 186), for a while. */
@@ -174,12 +177,17 @@ class CurrencyViewModel(
     /** What the host does once ([CurrencySheetEffect]). */
     val effect: Flow<CurrencySheetEffect> = effects.receiveAsFlow()
 
-    /** The open currency, the added ones and each one's total of [month]. */
+    /** The open currency, the added ones and what each one's [month] holds: what was spent, and whether income came in. */
     private val totals: Flow<Totals> = combine(currencies.open, month.distinctUntilChanged()) { open, shown -> open to shown }
         .flatMapLatest { (open, shown) ->
             val codes = open.added.toList()
-            combine(codes.map { code -> currencies.observeMonthTotal(shown, code, open.added) }) { sums ->
-                Totals(shown, open, codes.zip(sums.toList()).toMap())
+            val spent = combine(codes.map { code -> currencies.observeMonthTotal(shown, code, open.added) }) { it.toList() }
+            val income = combine(codes.map { code -> currencies.observeMonthIncome(shown, code, open.added) }) { it.toList() }
+            combine(spent, income) { sums, incomes ->
+                Totals(
+                    shown, open, codes.zip(sums).toMap(),
+                    withIncome = codes.zip(incomes).filter { (_, minor) -> minor > 0 }.mapTo(mutableSetOf()) { it.first },
+                )
             }
         }
 
@@ -210,6 +218,7 @@ class CurrencyViewModel(
                 monthTotalMinor = shown.sums[code] ?: 0L,
                 selected = code == shown.open.code,
                 removable = code != Expense.INR && code != shown.open.code,
+                hasIncome = code in shown.withIncome,
             )
         }
         CurrencySheetUiState(month = shown.month, open = shown.open.code, items = items, deleting = asking)
@@ -331,8 +340,8 @@ class CurrencyViewModel(
         lines.update { current -> if (current[line.code] == line) current - line.code else current }
     }
 
-    /** One month's totals of every added currency. */
-    private data class Totals(val month: YearMonth, val open: OpenCurrency, val sums: Map<String, Long>)
+    /** One month's totals of every added currency, and the currencies that have income in it. */
+    private data class Totals(val month: YearMonth, val open: OpenCurrency, val sums: Map<String, Long>, val withIncome: Set<String>)
 
     private companion object {
         const val STOP_TIMEOUT_MILLIS = 5_000L

@@ -1,5 +1,6 @@
 package com.expenses.app.ui.screens.payment
 
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -18,6 +19,7 @@ import com.expenses.app.data.model.ExpenseScope
 import com.expenses.app.data.model.PaidWith
 import com.expenses.app.data.repository.TestDatabase
 import com.expenses.app.data.repository.nov
+import com.expenses.app.ui.format.LocalOpenCurrency
 import com.expenses.app.ui.screens.family.ClearedViewModels
 import com.expenses.app.ui.theme.AppTheme
 import com.expenses.parser.Direction
@@ -135,13 +137,17 @@ class ExpenseAddedIncomeTest {
         income = true,
     )
 
-    private fun show(state: ExpenseAddedUiState, onEvent: (ExpenseAddedEvent) -> Unit = {}) {
-        compose.setContent { AppTheme(dark = false, reducedMotion = true) { ExpenseAddedScreen(state = state, onEvent = onEvent) } }
+    private fun show(state: ExpenseAddedUiState, open: String = "INR", onEvent: (ExpenseAddedEvent) -> Unit = {}) {
+        compose.setContent {
+            CompositionLocalProvider(LocalOpenCurrency provides open) {
+                AppTheme(dark = false, reducedMotion = true) { ExpenseAddedScreen(state = state, onEvent = onEvent) }
+            }
+        }
     }
 
     @Test fun thePageSpeaksOfIncome() {
         val events = mutableListOf<ExpenseAddedEvent>()
-        show(mom) { events += it }
+        show(mom, onEvent = { events += it })
         compose.onNodeWithText("Added to November").assertExists()
         compose.onNodeWithText("₹2,000 from Mom is in your income.").assertExists()
         listOf("+₹87,000", "+₹2,000", "Income", "Pocket money · UPI").forEach {
@@ -160,6 +166,31 @@ class ExpenseAddedIncomeTest {
         show(mom.copy(merchant = null))
         compose.onNodeWithText("₹2,000 is in your income.").assertExists()
         compose.onNode(hasText("from", substring = true)).assertDoesNotExist()
-        compose.onNode(hasContentDescription("Pocket money, pocket money, UPI, plus ₹2,000, income")).assertExists()
+        // BW11-5: the category is the title and is said once, as on Home and Activity.
+        listOf("Pocket money", "UPI").forEach { compose.onNodeWithText(it, useUnmergedTree = true).assertExists() }
+        compose.onNodeWithText("Pocket money · UPI", useUnmergedTree = true).assertDoesNotExist()
+        compose.onNode(hasContentDescription("Pocket money, UPI, plus ₹2,000, income")).assertExists()
+    }
+
+    /** BW11-4: the words say the currency only when it is not the open one (G 218's rule). */
+    @Test fun rupeesSavedWithDollarsOpenSaySo() {
+        show(mom, open = "USD")
+        compose.onNodeWithText("₹2,000 from Mom is in your income in rupees.").assertExists()
+    }
+
+    @Test fun rupeesFromNobodySavedWithDollarsOpenSaySo() {
+        show(mom.copy(merchant = null), open = "USD")
+        compose.onNodeWithText("₹2,000 is in your income in rupees.").assertExists()
+    }
+
+    @Test fun dollarsSavedWithRupeesOpenSaySo() {
+        show(mom.copy(merchant = "Harbor Labs", currency = "USD", amountMinor = 120_000))
+        compose.onNodeWithText("$1,200 from Harbor Labs is in your income in US dollars.").assertExists()
+    }
+
+    @Test fun dollarsSavedWithDollarsOpenDoNot() {
+        show(mom.copy(merchant = null, currency = "USD", amountMinor = 120_000), open = "USD")
+        compose.onNodeWithText("$1,200 is in your income.").assertExists()
+        compose.onNodeWithText("Pocket money", useUnmergedTree = true).assertExists()
     }
 }

@@ -123,7 +123,7 @@ private fun SheetItem(
             CurrencyRow(
                 code = item.code,
                 title = info.title,
-                subtitle = sheetRowTotal(resources, item.code, item.monthTotalMinor, state.month),
+                subtitle = sheetRowTotal(resources, item.code, item.monthTotalMinor, state.month, item.hasIncome),
                 look = CurrencyRowLook.Sheet,
                 interaction = Modifier.selectable(
                     selected = item.selected,

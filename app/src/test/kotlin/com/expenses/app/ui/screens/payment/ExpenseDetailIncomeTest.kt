@@ -303,10 +303,10 @@ class ExpenseDetailIncomeTest {
     }
 
     /**
-     * W10 review, BW10-13: an income's amount is grouped as I 293 draws it (the field puts its mark before it), and saving
-     * it as it is keeps it. A payment typed by hand keeps its plain digits.
+     * W11 review, BW11-10: Edit holds an amount in plain digits (the screen draws an income's as "₹2,000", I 293), and
+     * saving it as it is keeps it.
      */
-    @Test fun editShowsATypedIncomesAmountGrouped() = runTest {
+    @Test fun editHoldsATypedAmountInPlainDigits() = runTest {
         suspend fun edited(id: Long, currencies: Set<String> = setOf("INR", "USD")): Pair<ExpenseDetailViewModel, String?> {
             val vm = detail(id, currencies)
             vm.shown()
@@ -315,13 +315,31 @@ class ExpenseDetailIncomeTest {
         }
         val rupees = money(category = Category.POCKET_MONEY, source = ExpenseSource.MANUAL)
         val (vm, text) = edited(rupees)
-        assertEquals("2,000", text)
-        assertEquals("1,200", edited(money(120_000, category = Category.GIFT, source = ExpenseSource.MANUAL, currency = "USD")).second)
+        assertEquals("2000", text)
+        assertEquals("1200", edited(money(120_000, category = Category.GIFT, source = ExpenseSource.MANUAL, currency = "USD")).second)
         assertEquals("2000", edited(money(category = Category.FOOD, source = ExpenseSource.MANUAL, direction = Direction.DEBIT)).second)
 
         vm.onEvent(ExpenseDetailEvent.SaveEdit)
         vm.shown { it.edit == null }
         assertEquals(200_000L, expenses.get(rupees)!!.amountMinor)
+    }
+
+    /** BW11-10: $12,000 corrected to $1,200 by deleting its last 0 is saved as $1,200, not as $12.00; dinars alike. */
+    @Test fun deletingTheLastDigitOfAnIncomeSavesWhatIsDrawn() = runTest {
+        suspend fun lessOneDigit(minor: Long, currency: String): Long {
+            val id = money(minor, category = Category.SALARY, source = ExpenseSource.MANUAL, currency = currency)
+            val vm = detail(id, setOf("INR", "USD", "KWD"))
+            vm.shown { it.income != null }
+            vm.onEvent(ExpenseDetailEvent.Edit)
+            val text = vm.shown { it.edit != null }.edit!!.amountText!!
+            vm.onEvent(ExpenseDetailEvent.AmountChanged(text.dropLast(1)))
+            vm.onEvent(ExpenseDetailEvent.SaveEdit)
+            vm.shown { it.edit == null }
+            return expenses.get(id)!!.amountMinor
+        }
+        assertEquals(120_000L, lessOneDigit(1_200_000, "USD"))
+        assertEquals(125_000L, lessOneDigit(1_250_000, "KWD"))
+        assertEquals(120_000L, lessOneDigit(1_200_000, Expense.INR))
     }
 
     /**

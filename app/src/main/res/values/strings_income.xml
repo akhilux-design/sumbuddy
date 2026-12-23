@@ -133,6 +133,11 @@
     <!-- Added to November, for an income (I 274). ₹2,000, Mom -->
     <string name="income_added_body">%1$s from %2$s is in your income.</string>
     <string name="income_added_body_no_payer">%1$s is in your income.</string>
+    <!-- The same for an income saved in another currency than the open one, as payment_added_body_in (G 218). ₹2,000, Mom,
+         rupees -->
+    <string name="income_added_body_in">%1$s from %2$s is in your income in %3$s.</string>
+    <!-- ₹2,000, rupees -->
+    <string name="income_added_body_in_no_payer">%1$s is in your income in %2$s.</string>
     <!-- The tile's label. November -->
     <string name="income_added_tile">%1$s income so far</string>
     <!-- What a screen reader says for the tile, never "plus": November, ₹87,000 -->

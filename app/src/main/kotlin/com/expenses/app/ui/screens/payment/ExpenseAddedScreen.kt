@@ -48,7 +48,9 @@ import java.util.Locale
  *
  * 1.0.0 part I (S22; build/keep/v1.0.0/spec-I.md b5; I 274): after "Add income" the same page speaks of income: "₹2,000 from
  * Mom is in your income.", the tile "November income so far" with that month's income in the saved row's currency, and the
- * row's "+₹2,000" with "Income" under it. Screen readers hear "plus ₹2,000" on the row and no plus on the tile.
+ * row's "+₹2,000" with "Income" under it. Saved in another currency than the open one, the words say which ("... is in your
+ * income in rupees.", G 218's rule). An income that names nobody is titled with its category and says only how it came in
+ * under it, as on Home and Activity. Screen readers hear "plus ₹2,000" on the row and no plus on the tile.
  *
  * @param state what to show; see [ExpenseAddedUiState]. [ExpenseAddedUiState.Undone] keeps the last page drawn,
  * without acting on taps, as the caller leaves the screen.
@@ -114,9 +116,9 @@ private fun ExpenseAddedContent(
         )
         // A payee known only by its UPI ID is shown whole and breaks only after its "@", never in the middle; screen
         // readers read the plain sentence.
-        val body = if (state.income) incomeBody(amount, merchant) else addedBody(state, amount, merchant)
+        val body = if (state.income) incomeBody(state, amount, merchant) else addedBody(state, amount, merchant)
         val brokenMerchant = merchant?.let(::upiIdLineBreaks)
-        val shownBody = if (state.income) incomeBody(amount, brokenMerchant) else addedBody(state, amount, brokenMerchant)
+        val shownBody = if (state.income) incomeBody(state, amount, brokenMerchant) else addedBody(state, amount, brokenMerchant)
         AppText(
             text = shownBody,
             style = AppTheme.type.bodyL,
@@ -143,9 +145,10 @@ private fun ExpenseAddedContent(
         val source = sourceText(state.account, state.paidWith, state.app)
         ExpenseRow(
             title = merchant ?: category,
-            subtitle = stringResource(R.string.payment_row_subtitle, category, source),
+            // An income that names nobody has its category as its title: it is not said twice (W11 review, BW11-5).
+            subtitle = if (state.income && merchant == null) source else stringResource(R.string.payment_row_subtitle, category, source),
             amount = if (state.income) stringResource(R.string.income_amount_plus, amount) else amount,
-            modifier = if (state.income) Modifier.incomeRowSpoken(merchant ?: category, category, source, amount, open) else Modifier,
+            modifier = if (state.income) Modifier.incomeRowSpoken(merchant, category, source, amount, open) else Modifier,
             meta = stringResource(
                 when {
                     // An income is no spending category either, but it does count: in the month's income (I 274).
@@ -172,17 +175,23 @@ private fun ExpenseAddedContent(
 
 /**
  * What screen readers say for an income's row, still a button: "Mom, pocket money, UPI, plus ₹2,000, income" (spec-I.md
- * "Accessibility names": never "plus sign"). [open] is the row's own tap.
+ * "Accessibility names": never "plus sign"); without a payer, "Pocket money, UPI, plus ₹2,000, income". [open] is the row's
+ * own tap.
  */
 @Composable
-private fun Modifier.incomeRowSpoken(name: String, category: String, source: String, amount: String, open: () -> Unit): Modifier {
-    val spoken = stringResource(
-        R.string.income_row_spoken,
-        name,
-        category.replaceFirstChar { it.lowercase(Locale.getDefault()) },
-        source,
-        spokenMoneyText(amount),
-    )
+private fun Modifier.incomeRowSpoken(payer: String?, category: String, source: String, amount: String, open: () -> Unit): Modifier {
+    val spokenAmount = spokenMoneyText(amount)
+    val spoken = if (payer != null) {
+        stringResource(
+            R.string.income_row_spoken,
+            payer,
+            category.replaceFirstChar { it.lowercase(Locale.getDefault()) },
+            source,
+            spokenAmount,
+        )
+    } else {
+        stringResource(R.string.activity_row_income_spoken_untitled, category, source, spokenAmount)
+    }
     return clearAndSetSemantics {
         contentDescription = spoken
         role = Role.Button
@@ -193,10 +202,21 @@ private fun Modifier.incomeRowSpoken(name: String, category: String, source: Str
     }
 }
 
-/** 1.0.0 part I (I 274): "₹2,000 from Mom is in your income."; without a payer, "₹2,000 is in your income." */
+/**
+ * 1.0.0 part I (I 274): "₹2,000 from Mom is in your income."; without a payer, "₹2,000 is in your income." Saved in another
+ * currency than the open one, the words say which, as [addedBody] does (spec-I.md b5, G 218's rule; W11 review, BW11-4):
+ * "₹2,000 from Mom is in your income in rupees."
+ */
 @Composable
-private fun incomeBody(amount: String, payer: String?): String =
-    if (payer != null) stringResource(R.string.income_added_body, amount, payer) else stringResource(R.string.income_added_body_no_payer, amount)
+private fun incomeBody(state: ExpenseAddedUiState.Shown, amount: String, payer: String?): String {
+    val currency = if (state.currency != LocalOpenCurrency.current) currencyWords(state.currency) else null
+    return when {
+        payer != null && currency != null -> stringResource(R.string.income_added_body_in, amount, payer, currency)
+        payer != null -> stringResource(R.string.income_added_body, amount, payer)
+        currency != null -> stringResource(R.string.income_added_body_in_no_payer, amount, currency)
+        else -> stringResource(R.string.income_added_body_no_payer, amount)
+    }
+}
 
 /**
  * "₹450 at Swiggy is in your expenses."; only the amount when the payment names nobody.

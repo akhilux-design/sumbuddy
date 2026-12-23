@@ -25,7 +25,8 @@ import java.time.LocalDate
  *
  * Not drawn (build/keep/v1.0.0/not-drawn.md, "Build S22"): "income-i266-with-family-chosen" (the switch is there with
  * Family chosen), "income-i270-no-payer", "income-i271-rupees-chosen" (rupees chosen while dollars are open),
- * "income-i274-no-payer" and "income-i274-us-dollars" (an income saved in dollars while rupees are open).
+ * "income-i274-no-payer", "income-i274-us-dollars" (an income saved in dollars while rupees are open) and
+ * "income-i274-rupees-dollars-open" (in rupees while dollars are open).
  */
 val addIncomePreviews: List<PreviewEntry> = listOf(
     form("income-i266-add-expense-with-the-switch", Empty.copy(income = false)),
@@ -47,6 +48,9 @@ val addIncomePreviews: List<PreviewEntry> = listOf(
     },
     added("income-i274-no-payer", MomAdded.copy(merchant = null)),
     added("income-i274-us-dollars", DollarsAdded),
+    PreviewEntry(name = "income-i274-rupees-dollars-open", fullScreen = true) {
+        InUsd { ExpenseAddedScreen(state = MomAdded, onEvent = {}) }
+    },
 )
 
 private fun form(name: String, state: AddExpenseUiState) = PreviewEntry(name = name, fullScreen = true) { Form(state) }

@@ -97,7 +97,7 @@ class EditLoanViewModelTest {
         val sample = test.writeLentSample()
         val shown = open(sample.concert).form()
         assertNull(shown.fromPayment)
-        assertEquals("1,500", shown.form.amountText)
+        assertEquals("1500", shown.form.amountText)
         assertEquals(LocalDate.of(2026, 11, 14), shown.form.date)
         assertEquals("Concert tickets", shown.form.note)
     }

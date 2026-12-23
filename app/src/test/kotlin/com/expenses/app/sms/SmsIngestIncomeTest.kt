@@ -329,7 +329,7 @@ class SmsIngestIncomeTest {
         val first = pipeline.ingestNotification(bankPost("k1", LUMEN_APP, nov(16, 9, 0)))
         assertEquals(1, first.incomeAsks.size)
         val row = first.credits.single()
-        assertEquals("Lumen Design Studio Llp", row.counterparty)
+        assertEquals("Lumen Design Studio LLP", row.counterparty)
         assertNotNull(test.expenses.answerNotIncome(row.id))
 
         val result = pipeline.ingest(listOf(sms(1, NEFT_SENDER, neftSms(amount = "18,000.00", payer = "LUMEN DESIGN STUDIO"), nov(16, 9, 1))))
@@ -341,7 +341,8 @@ class SmsIngestIncomeTest {
     }
 
     @Test fun aPayerNeverCountedIsNotAskedAboutUnderAnotherSpellingOfTheSms() = runTest {
-        // Said of an earlier payment, so this one has no mark of its own: only the rule of its stored payer says it.
+        // Said of an earlier payment, so this one has no mark of its own: only the rule of its stored payer says it. The
+        // earlier one was read before "LLP" kept its capitals (W11 review, BW11-9): its rule still matches.
         test.expenses.moneyIn(100, nov(1), payer = "Lumen Design Studio Llp").let { assertNotNull(test.expenses.answerNotIncome(it)) }
         val first = pipeline.ingestNotification(bankPost("k1", LUMEN_APP, nov(16, 9, 0)))
         assertTrue(first.incomeAsks.isEmpty())

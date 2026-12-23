@@ -59,6 +59,9 @@ class ByHandScreensTest {
         show { LoanScreen(state = LendSamples.loanAddRepayment, onEvent = { events += it }) }
         compose.onAllNodesWithText("Add a repayment").assertCountEquals(1)
         compose.onNodeWithText("Rahul · ₹3,000 still to come back").assertExists()
+        // Plain digits in the field, drawn with the mark and grouped (E 140; W11 review, BW11-10).
+        assertEquals("3000", (LendSamples.loanAddRepayment.sheet as LoanSheet.AddRepayment).amountText)
+        compose.onNodeWithText("₹3,000").assertExists()
         compose.onNodeWithText("Today, 16 Nov", useUnmergedTree = true).assertExists()
         compose.onNodeWithText("Tap to change the date", useUnmergedTree = true).assertExists()
         compose.onNodeWithText("Today, 16 Nov", useUnmergedTree = true).performClick()
@@ -105,6 +108,13 @@ class ByHandScreensTest {
         compose.onNodeWithText("Cancel").performClick()
         compose.onNodeWithText("Share reminder").performClick()
         assertEquals(listOf(LentPersonEvent.CloseRemind, LentPersonEvent.ShareReminder(message)), events)
+    }
+
+    /** C 74 draws the amount grouped; the field holds "1500" (W11 review, BW11-10). */
+    @Test fun aLoansAmountIsDrawnGrouped() {
+        assertEquals("1500", LendSamples.addLoanFilled.form.amountText)
+        show { AddLoanScreen(state = LendSamples.addLoanFilled, onEvent = {}, focusAmount = false) }
+        compose.onNodeWithText("₹1,500").assertExists()
     }
 
     @Test fun addALoanHasEveryFieldAndAddsIt() {

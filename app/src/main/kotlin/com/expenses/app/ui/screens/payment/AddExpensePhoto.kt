@@ -170,8 +170,9 @@ internal fun AddExpenseUiState.filledFrom(
     val filled = mutableSetOf<PhotoField>()
     val amount = read.amountIn(currency)
     if (amount != null && form.amountIsEmpty) {
-        // Grouped as the design writes it, "₹1,299" (F 168; W6 review, BW6-5).
-        form = form.copy(amountText = groupedAmountFieldText(amount, currency), amountError = false)
+        // Plain digits, which the field draws grouped, "₹1,299" (F 168; W6 review, BW6-5): a comma in the value would be
+        // read as a decimal comma once the last digit is deleted (W11 review, BW11-10).
+        form = form.copy(amountText = amountFieldText(amount, currency), amountError = false)
         filled += PhotoField.AMOUNT
     }
     if (whatFor != null && form.whatFor.isBlank()) {

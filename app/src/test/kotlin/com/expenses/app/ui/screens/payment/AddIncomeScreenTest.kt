@@ -176,6 +176,16 @@ class AddIncomeScreenTest {
         compose.onNode(hasText("already in your income", substring = true)).assertDoesNotExist()
     }
 
+    /** BW11-11: read by the income's own currency's name while another currency is open (spec-G "Accessibility names"). */
+    @Test fun anIncomeCountedAlreadyIsReadInItsOwnCurrency() {
+        val already = AlreadyIncome(124_000, "AED", "Harbor Labs", LocalDate.of(2026, 11, 1))
+        show(income.copy(amountText = "1240", currency = "AED", currencies = listOf(Expense.INR, "AED"), alreadyIncome = already))
+        val spoken = "1,240 UAE dirhams from Harbor Labs on 1 Nov is already in your income."
+        compose.onNode(hasContentDescription(spoken), useUnmergedTree = true).assertExists()
+        compose.onNode(hasContentDescription(spoken))
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
+    }
+
     // ---- F 175: Split this with a photo in ----
 
     private val plain = "Pick who shares it on the next step"

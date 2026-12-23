@@ -1,6 +1,7 @@
 package com.expenses.app.ui.screens.home
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.lifecycle.SavedStateHandle
 import com.expenses.app.R
 import com.expenses.app.data.category.Category
 import com.expenses.app.data.income.IncomeFixtures.income
@@ -20,6 +21,9 @@ import com.expenses.app.groups.auth.AuthState
 import com.expenses.app.ui.screens.activity.ActivityItemDetail
 import com.expenses.app.ui.screens.activity.ActivityItemId
 import com.expenses.app.ui.screens.family.ClearedViewModels
+import com.expenses.app.ui.screens.income.CountAsIncomeEvent
+import com.expenses.app.ui.screens.income.CountAsIncomeUiState
+import com.expenses.app.ui.screens.income.CountAsIncomeViewModel
 import com.expenses.parser.Direction
 import java.io.File
 import java.nio.file.Files
@@ -29,6 +33,7 @@ import java.time.LocalDateTime
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -38,6 +43,8 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -86,18 +93,22 @@ class HomeIncomeTest {
         completeOnboarding()
     }
 
-    private fun TestScope.home(settings: SettingsRepository, clock: Clock = env.clock): HomeViewModel {
+    /** Home, in front unless [covered]: then Android made it again under an open Count as income sheet. */
+    private fun TestScope.home(settings: SettingsRepository, clock: Clock = env.clock, covered: Boolean = false): HomeViewModel {
         val vm = viewModels.keep {
             HomeViewModel(
                 env.expenses, settings, clock, env.groups, MutableStateFlow(AuthState.SignedIn(ME_USER, "Arjun")), MutableStateFlow(true),
                 env.family, homeView,
-                undoTimeout = { 6_000 },
+                undoTimeout = { BAR_MILLIS },
                 sleep = { millis ->
+                    // Only the bars' time: Home in front also counts how long its switched bar is seen.
+                    if (millis != BAR_MILLIS) awaitCancellation()
                     slept += millis
                     timeUp.receive()
                 },
             )
         }
+        if (!covered) vm.onResumed()
         backgroundScope.launch { vm.state.collect { shown -> shown?.let(seen::add) } }
         return vm
     }
@@ -428,12 +439,116 @@ class HomeIncomeTest {
         val vm = home(settings)
         vm.shown { it.question != null }
         vm.onEvent(HomeEvent.CountIncome(lumen))
+        vm.onPaused()
         vm.onResumed()
         assertEquals(lumen, vm.shown().question?.id)
 
         // Gone meanwhile: nothing keeps it.
         expenses.ignore(lumen)
         vm.shown { it.question == null }
+        settings.incomeAsks.first { it.isEmpty() }
+    }
+
+    // ---- the payer's other questions and Undo (W11 review, BW11-1) ----
+
+    /** The real Count as income sheet counts [id], with "Every time" on as a company's transfer starts; what it hands over. */
+    private suspend fun SettingsRepository.countedOnTheRealSheet(id: Long): String {
+        val sheet = viewModels.keep {
+            CountAsIncomeViewModel(
+                expenseId = id, expenses = expenses, clock = env.clock, savedState = SavedStateHandle(),
+                askedAt = { asked -> incomeAsks.first().firstOrNull { it.expenseId == asked }?.arrivedAt },
+                forgetAsk = ::removeIncomeAsk,
+            )
+        }
+        val start = sheet.state.first { it is CountAsIncomeUiState.Shown } as CountAsIncomeUiState.Shown
+        assertTrue("Every time is on", start.everyTime)
+        sheet.onEvent(CountAsIncomeEvent.Count)
+        return (sheet.state.first { it is CountAsIncomeUiState.Counted } as CountAsIncomeUiState.Counted).token
+    }
+
+    /** Waits a moment of real time, as the sheet leaves and Home reads again, and fails when [id] left the question list. */
+    private suspend fun SettingsRepository.keeps(id: Long, whenever: String) {
+        val left = withContext(Dispatchers.Default) {
+            withTimeoutOrNull(300) { incomeAsks.first { asks -> asks.none { it.expenseId == id } } }
+        }
+        assertNull("the payer's other question was dropped $whenever", left)
+    }
+
+    @Test fun undoAfterEveryTimeOnTheSheetKeepsThePayersOtherQuestion() = runTest {
+        val settings = settings()
+        val second = settings.asked(700_000, at = nov(15))
+        val lumen = settings.asked()
+        val vm = home(settings)
+        val before = vm.shown { it.question?.moreAfter == 1 }.question
+        vm.onEvent(HomeEvent.CountIncome(lumen))
+        vm.onPaused()
+        val token = settings.countedOnTheRealSheet(lumen)
+        settings.keeps(second, "while the sheet was leaving")
+
+        vm.onIncomeCounted(token)
+        vm.onResumed()
+        vm.shown { it.incomeBar != null }
+        settings.keeps(second, "while the bar with Undo showed")
+        vm.onEvent(HomeEvent.UndoIncome(lumen))
+
+        assertEquals(before, vm.shown { it.question != null }.question)
+        assertEquals(listOf(lumen, second), settings.asks())
+        assertNull(expenses.incomeRuleFor("Lumen Design Studio LLP"))
+    }
+
+    /** Without Undo the rule stands: once the bar's time is up, the payer's other question goes for good. */
+    @Test fun withoutUndoThePayersOtherQuestionGoesWithTheBar() = runTest {
+        val settings = settings()
+        settings.asked(700_000, at = nov(15))
+        val lumen = settings.asked()
+        val vm = home(settings)
+        vm.shown { it.question != null }
+        vm.onEvent(HomeEvent.CountIncome(lumen))
+        vm.onPaused()
+        vm.onIncomeCounted(settings.countedOnTheRealSheet(lumen))
+        vm.onResumed()
+        vm.shown { it.incomeBar != null }
+
+        timeUp.send(Unit)
+
+        vm.shown { it.incomeBar == null }
+        settings.incomeAsks.first { it.isEmpty() }
+    }
+
+    /** The app was stopped, or only left, with the sheet open: Home knows nothing of it until the count comes back. */
+    @Test fun aSheetOpenWhenTheAppWasStoppedKeepsThePayersOtherQuestionToo() = runTest {
+        val settings = settings()
+        val second = settings.asked(700_000, at = nov(15))
+        val lumen = settings.asked()
+        val vm = home(settings, covered = true)
+        vm.shown { it.question?.id == lumen }
+        val token = settings.countedOnTheRealSheet(lumen)
+        settings.keeps(second, "under the sheet")
+
+        vm.onIncomeCounted(token)
+        vm.onResumed()
+        settings.keeps(second, "before the bar had its payer")
+        vm.shown { it.incomeBar != null }
+        vm.onEvent(HomeEvent.UndoIncome(lumen))
+
+        assertEquals(1, vm.shown { it.question != null }.question?.moreAfter)
+        assertEquals(listOf(lumen, second), settings.asks())
+    }
+
+    /** Counted on the money in's page, whose own bar has Undo: Home, still read for a moment behind it, drops nothing. */
+    @Test fun countingOnItsPageDropsNothingBeforeHomeIsBack() = runTest {
+        val settings = settings()
+        val second = settings.asked(700_000, at = nov(15))
+        val lumen = settings.asked()
+        val vm = home(settings)
+        vm.shown { it.question?.moreAfter == 1 }
+        vm.onPaused()
+        settings.countedOnTheRealSheet(lumen)
+        settings.keeps(second, "behind the page")
+
+        // Not undone there: back on Home it goes, as the payer counts by itself now.
+        vm.onResumed()
+        settings.incomeAsks.first { it.isEmpty() }
     }
 
     /** Android stopped the app with the sheet open: a new Home still says what was counted, and still can undo it. */
@@ -441,9 +556,10 @@ class HomeIncomeTest {
         val settings = settings()
         val lumen = settings.asked()
         val token = settings.countedOnTheSheet(lumen)
-        val vm = home(settings)
+        val vm = home(settings, covered = true)
 
         vm.onIncomeCounted(token)
+        vm.onResumed()
 
         assertEquals(HomeIncomeBar.Counted(lumen, "Lumen Design Studio LLP", 1_200_000), vm.shown { it.incomeBar != null }.incomeBar)
         vm.onEvent(HomeEvent.UndoIncome(lumen))
@@ -504,5 +620,10 @@ class HomeIncomeTest {
 
         assertNull(vm.shown { it.ignored != null }.incomeBar)
         assertTrue(seen.none { it.ignored != null && it.incomeBar != null })
+    }
+
+    private companion object {
+        /** How long a bar stays. */
+        const val BAR_MILLIS = 6_000L
     }
 }

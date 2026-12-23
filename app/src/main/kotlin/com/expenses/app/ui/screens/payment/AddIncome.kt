@@ -32,6 +32,7 @@ import com.expenses.app.ui.components.SegmentedToggleSide
 import com.expenses.app.ui.components.core.AppText
 import com.expenses.app.ui.format.CurrencyInfo
 import com.expenses.app.ui.format.Grouping
+import com.expenses.app.ui.format.ReadAmountsIn
 import com.expenses.app.ui.format.formatMoney
 import com.expenses.app.ui.icons.AppIcon
 import com.expenses.app.ui.icons.LineIcon
@@ -144,23 +145,27 @@ internal fun AlreadyIncomeLine(already: AlreadyIncome?, today: LocalDate) {
         val amount = formatMoney(income.amountMinor, income.currency)
         val day = shortDate(income.day, today)
         val payer = income.payer?.takeIf(String::isNotBlank)
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
-            horizontalArrangement = Arrangement.spacedBy(Space.s8),
-        ) {
-            LineIcon(icon = AppIcon.Alert, size = Space.s20, tint = AppTheme.colors.textWarning)
-            AppText(
-                text = if (payer != null) {
-                    stringResource(R.string.income_add_already, amount, payer, day)
-                } else {
-                    stringResource(R.string.income_add_already_no_payer, amount, day)
-                },
-                style = AppTheme.type.bodyM,
-                color = AppTheme.colors.textWarning,
-                modifier = Modifier.weight(1f),
-            )
+        // Read by its currency's name, which can be another than the open one (W11 review, BW11-11). The income's own, not
+        // the chip's: the line still shows it while it closes.
+        ReadAmountsIn(income.currency) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+                horizontalArrangement = Arrangement.spacedBy(Space.s8),
+            ) {
+                LineIcon(icon = AppIcon.Alert, size = Space.s20, tint = AppTheme.colors.textWarning)
+                AppText(
+                    text = if (payer != null) {
+                        stringResource(R.string.income_add_already, amount, payer, day)
+                    } else {
+                        stringResource(R.string.income_add_already_no_payer, amount, day)
+                    },
+                    style = AppTheme.type.bodyM,
+                    color = AppTheme.colors.textWarning,
+                    modifier = Modifier.weight(1f),
+                )
+            }
         }
     }
 }
@@ -185,9 +190,10 @@ internal fun CameInAsPicker(selected: PaidWith, currency: String, onSelect: (Pai
 }
 
 /**
- * Draws an income's amount as Add income's frames do (I 268, I 270, I 271): the currency's mark before it and the digits
- * grouped as they are typed, "85000" as "₹85,000". Only the picture: the value stays the digits typed. An amount that
- * holds a comma already is drawn as it was typed.
+ * Draws an amount as Add income's frames do (I 268, I 270, I 271): the currency's mark before it and the digits grouped as
+ * they are typed, "85000" as "₹85,000". Only the picture: the value stays the digits typed, so deleting one never leaves a
+ * comma that reads as a decimal point. An amount that holds a comma already is drawn as it was typed. An income's Edit
+ * (I 293), an amount a photo filled (F 168) and the loan forms (C 73, E 140, E 144) are drawn with it too.
  *
  * @param currency whose mark and grouping are drawn.
  */

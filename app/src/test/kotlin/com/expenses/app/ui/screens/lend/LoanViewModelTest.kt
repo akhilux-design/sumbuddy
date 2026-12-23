@@ -5,6 +5,7 @@ import com.expenses.app.data.model.AccountType
 import com.expenses.app.data.model.PaidWith
 import com.expenses.app.data.repository.TestDatabase
 import com.expenses.app.lend.LoanStatus
+import com.expenses.app.lend.PersonChoice
 import com.expenses.app.ui.components.AvatarColor
 import com.expenses.app.ui.format.PayeeWording
 import com.expenses.app.ui.screens.family.ClearedViewModels
@@ -178,9 +179,21 @@ class LoanViewModelTest {
         vm.shown()
         vm.onEvent(LoanEvent.AddRepayment)
         val sheet = vm.shown { it.sheet != null }.sheet as LoanSheet.AddRepayment
-        assertEquals("3,000", sheet.amountText)
+        assertEquals("3000", sheet.amountText)
         assertEquals(LocalDate.of(2026, 11, 16), sheet.date)
         assertNull(sheet.error)
+    }
+
+    /** W11 review (BW11-10): $12,000 still out, less its last 0, is a repayment of $1,200, not of $12.00. */
+    @Test fun aDollarRepaymentLosesItsLastDigitAsDrawn() = runTest {
+        val loan = test.loans.addLoan(PersonChoice.Typed("Rahul"), 1_200_000, LocalDate.of(2026, 11, 1), null, currency = "USD")!!
+        val vm = open(loan)
+        vm.shown()
+        vm.onEvent(LoanEvent.AddRepayment)
+        val filled = (vm.shown { it.sheet != null }.sheet as LoanSheet.AddRepayment).amountText
+        vm.onEvent(LoanEvent.RepaymentAmountChanged(filled.dropLast(1)))
+        vm.onEvent(LoanEvent.SaveRepayment)
+        assertEquals(120_000L, vm.shown { it.repayments.isNotEmpty() }.repayments.single().amountMinor)
     }
 
     /** What [saved] holds, in a new handle: what a new process gets after Android stopped the app. */

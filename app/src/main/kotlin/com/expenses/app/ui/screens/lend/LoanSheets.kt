@@ -29,13 +29,12 @@ import com.expenses.app.ui.components.ButtonSize
 import com.expenses.app.ui.components.ButtonStyle
 import com.expenses.app.ui.components.SettingRow
 import com.expenses.app.ui.components.core.AppText
-import com.expenses.app.ui.format.CurrencyInfo
 import com.expenses.app.ui.format.formatMoney
 import com.expenses.app.ui.icons.AppIcon
 import com.expenses.app.ui.motion.OverlayScope
 import com.expenses.app.ui.motion.Reveal
 import com.expenses.app.ui.motion.shakeOn
-import com.expenses.app.ui.screens.payment.PrefixTransformation
+import com.expenses.app.ui.screens.payment.GroupedAmountTransformation
 import com.expenses.app.ui.theme.AppTheme
 import com.expenses.app.ui.theme.Radius
 import com.expenses.app.ui.theme.Space
@@ -63,7 +62,6 @@ internal fun AddRepaymentSheet(
     currency: String = Expense.INR,
     borrowed: Boolean = false,
 ) {
-    val mark = CurrencyInfo.of(currency).mark
     val errorText = sheet.error?.text(currency)
     // The last words stay while the line closes.
     var lastError by remember { mutableStateOf(errorText.orEmpty()) }
@@ -88,7 +86,7 @@ internal fun AddRepaymentSheet(
                     .shakeOn(sheet.refusedSubmits),
                 state = if (errorText != null) AppInputState.Error else AppInputState.Default,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
-                visualTransformation = if (sheet.amountText.isEmpty()) VisualTransformation.None else PrefixTransformation(mark),
+                visualTransformation = if (sheet.amountText.isEmpty()) VisualTransformation.None else GroupedAmountTransformation(currency),
                 errorDescription = errorText,
             )
             Reveal(visible = errorText != null) {

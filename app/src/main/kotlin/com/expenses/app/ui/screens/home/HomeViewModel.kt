@@ -144,8 +144,10 @@ import kotlinx.coroutines.sync.withLock
  * "Payment ignored" and behind its own bars, and in manual mode it shows only while payment notifications are on, as the
  * payment card. Each money in is checked again before it shows ([ExpenseRepository.incomeAskStands], and no older than 30
  * days) and whenever its row changes or Home comes back in front, and one that fails is dropped from the list for good; not
- * while a bar shows, whose Undo may make it stand again. "Income" opens the Count as income sheet, whose count comes back
- * here ([onIncomeCounted]) as "Counted as income" with Undo (I 262). "Not income" ([ExpenseRepository.answerNotIncome])
+ * while a bar shows, whose Undo may make it stand again, nor while Home is not in front: what is counted on the Count as
+ * income sheet or on the money in's page can be undone too (W11 review, BW11-1). "Income" opens the Count as income sheet,
+ * whose count comes back here ([onIncomeCounted]) as "Counted as income" with Undo (I 262). "Not income"
+ * ([ExpenseRepository.answerNotIncome])
  * shows "Kept as money in" with Undo (I 263). A bar goes as "Payment ignored" does; at most one bar is there, the last.
  * Undo puts everything back and the question returns, in one step with its bar. Counted or linked on its own page, the
  * question goes with no bar here. The bars do not come back after Android stopped the app; an unanswered question does.
@@ -290,20 +292,21 @@ class HomeViewModel(
     /**
      * 1.0.0 part I (spec-I.md b3): the money in Home may ask about, newest arrival first, each checked again: when the
      * list or one of the rows changes (Room tells of any change to a payment or its account, so also of an income typed
-     * beside it), when Home comes back in front, and when an income bar goes.
+     * beside it), when Home comes back in front, and when an income bar goes. One that fails leaves the list only while
+     * nothing can still be undone ([LocalState.mayDropQuestions]).
      */
     private val questions: Flow<List<AskedMoney>> = combine(
         settings.incomeAsks,
         open.map { it.added }.distinctUntilChanged(),
-        local.map { it.incomeBar != null }.distinctUntilChanged(),
+        local.map { it.mayDropQuestions }.distinctUntilChanged(),
         shownAgain,
-    ) { asks, added, barShows, _ -> Triple(asks, added, barShows) }
-        .flatMapLatest { (asks, added, barShows) ->
+    ) { asks, added, _, _ -> asks to added }
+        .flatMapLatest { (asks, added) ->
             if (asks.isEmpty()) {
                 flowOf(emptyList())
             } else {
                 combine(asks.map { expenses.observe(it.expenseId) }) { rows -> asks.zip(rows) }
-                    .mapLatest { asked -> stillAsked(asked, added, drop = !barShows) }
+                    .mapLatest { asked -> stillAsked(asked, added) }
             }
         }
 
@@ -451,7 +454,10 @@ class HomeViewModel(
     fun onHomeLeft() {
         undoTimer?.cancel()
         local.update {
-            it.copy(ignored = null, incomeBar = null, counting = null, whatsNew = it.whatsNew?.takeIf { bar -> bar.sheetOpen })
+            it.copy(
+                ignored = null, incomeBar = null, counting = null, inFront = false,
+                whatsNew = it.whatsNew?.takeIf { bar -> bar.sheetOpen },
+            )
         }
         // 1.0.0 part G5 (spec-G.md b5, G 199): the switched bar goes once Home was left after showing it. Not when Home
         // was in front only for the moment a link took to open its screen over it: the person comes back to it.
@@ -525,16 +531,16 @@ class HomeViewModel(
 
     /**
      * The questions among [asked] that still stand (spec-I.md b3), in its order: the row is there and
-     * [ExpenseRepository.incomeAskStands] says so. One that does not is taken off the question list for good when [drop].
+     * [ExpenseRepository.incomeAskStands] says so. One that does not is taken off the question list for good, if it may be
+     * now ([LocalState.mayDropQuestions]).
      */
     private suspend fun stillAsked(
         asked: List<Pair<IncomeAskEntry, ExpenseWithAccount?>>,
         added: Set<String>,
-        drop: Boolean,
     ): List<AskedMoney> = writes.withLock {
         asked.mapNotNull { (ask, row) ->
             val stands = row != null && expenses.incomeAskStands(ask.expenseId, added)
-            if (!stands && drop) settings.removeIncomeAsk(ask.expenseId)
+            if (!stands && local.value.mayDropQuestions) settings.removeIncomeAsk(ask.expenseId)
             row?.takeIf { stands }?.let { AskedMoney(it, ask.arrivedAt) }
         }
     }
@@ -568,18 +574,27 @@ class HomeViewModel(
 
     /**
      * The Count as income sheet opened from Home's question counted the money in (`INCOME_COUNTED_KEY`): "Counted as
-     * income" with Undo (I 262). [token] is what it changed ([IncomeBefore.encode]); anything else is ignored.
+     * income" with Undo (I 262). [token] is what it changed ([IncomeBefore.encode]); anything else is ignored. The caller
+     * gives it before it calls [onResumed], so no question is dropped before the bar with its Undo is there.
      */
     fun onIncomeCounted(token: String) {
         val before = IncomeBefore.decode(token) ?: return
         val asked = local.value.counting?.takeIf { it.id == before.expenseId }
         // Known at once from the question; read again when Android stopped the app while the sheet was open.
-        if (asked != null) showIncomeBar(HomeIncomeBar.Counted(asked.id, asked.payer, asked.amountMinor))
+        if (asked != null) {
+            showIncomeBar(HomeIncomeBar.Counted(asked.id, asked.payer, asked.amountMinor))
+        } else {
+            local.update { it.copy(barComing = true) }
+        }
         viewModelScope.launch {
             writes.withLock { answers[before.expenseId] = before }
             if (asked == null) {
-                val row = expenses.get(before.expenseId) ?: return@launch
-                showIncomeBar(HomeIncomeBar.Counted(row.id, row.payee, row.amountMinor, row.currency))
+                val row = expenses.get(before.expenseId)
+                if (row != null) {
+                    showIncomeBar(HomeIncomeBar.Counted(row.id, row.payee, row.amountMinor, row.currency))
+                } else {
+                    local.update { it.copy(barComing = false) }
+                }
             }
         }
     }
@@ -588,7 +603,7 @@ class HomeViewModel(
     private fun showIncomeBar(bar: HomeIncomeBar): Int {
         val serial = ++incomeBars
         undoTimer?.cancel()
-        local.update { it.copy(ignored = null, counting = null, incomeBar = IncomeBarShown(bar, serial)) }
+        local.update { it.copy(ignored = null, counting = null, incomeBar = IncomeBarShown(bar, serial), barComing = false) }
         undoTimer = undoTimeout()?.let { millis ->
             viewModelScope.launch {
                 sleep(millis)
@@ -639,18 +654,26 @@ class HomeViewModel(
      * Home is in front again (1.0.0 part A, S8): payment notifications' state is read again, as Android's access or the
      * apps on this phone may have changed while the person was away. 1.0.0 part I: Home's questions are checked again too
      * (something may have been counted, linked or deleted meanwhile), and a Count as income sheet opened over Home is
-     * closed. 1.0.0 part G5: after [SWITCHED_BAR_SEEN_MILLIS] in
+     * closed: what it counted is given to [onIncomeCounted] first. 1.0.0 part G5: after [SWITCHED_BAR_SEEN_MILLIS] in
      * front, the switched bar Home shows counts as seen, and goes when Home is left ([onHomeLeft]).
      */
     fun onResumed() {
         shownAgain.update { it + 1 }
-        local.update { it.copy(counting = null) }
+        local.update { it.copy(counting = null, inFront = true) }
         switchedTimer?.cancel()
         switchedSeen = false
         switchedTimer = viewModelScope.launch {
             sleep(SWITCHED_BAR_SEEN_MILLIS)
             switchedSeen = true
         }
+    }
+
+    /**
+     * Home is not in front any more: the Count as income sheet is over it, another screen opened, or the phone was left.
+     * Home's questions stay on their list until it is ([onResumed]).
+     */
+    fun onPaused() {
+        local.update { it.copy(inFront = false) }
     }
 
     /** Turns automatic tracking on from the tip when SMS access is already allowed. */
@@ -951,6 +974,9 @@ class HomeViewModel(
      * @param answered the money in "Not income" was said about here with its payer, never asked about again unless Undo
      * brings it back; a null payer for one that could not be answered any more.
      * @param counting the question whose "Income" opened the Count as income sheet, kept behind it; null for none.
+     * @param inFront Home is the screen in front, with nothing over it ([onResumed] to [onPaused]).
+     * @param barComing the sheet counted money in this Home did not ask about (Android stopped the app under the sheet):
+     * its bar shows once the payment is read.
      */
     private data class LocalState(
         val tipDismissed: Boolean = false,
@@ -963,7 +989,16 @@ class HomeViewModel(
         val incomeBar: IncomeBarShown? = null,
         val answered: Map<Long, String?> = emptyMap(),
         val counting: IncomeQuestion? = null,
-    )
+        val inFront: Boolean = false,
+        val barComing: Boolean = false,
+    ) {
+        /**
+         * A question that no longer stands may leave the list for good (spec-I.md b3). Not while an income bar shows, is on
+         * its way or can still come (the sheet is open, or the money in's page, with its own Undo): a payer rule just written
+         * makes that payer's other questions fail, and Undo must find them on the list (W11 review, BW11-1).
+         */
+        val mayDropQuestions: Boolean get() = inFront && incomeBar == null && !barComing && counting == null
+    }
 
     /**
      * An income bar.

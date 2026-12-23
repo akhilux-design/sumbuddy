@@ -234,6 +234,18 @@ class MoneyInKindTest {
         assertEquals("Swiggy", shop.counterparty)
     }
 
+    /** W11 review (BW11-9): a payer printed in capitals keeps the "LLP" of its name, as I 261 to I 264 and I 283 draw it. */
+    @Test
+    fun aCompanyPrintedInCapitalsKeepsItsLlp() {
+        val body = "Rs 12000.00 credited to A/c XX4521 by IMPS from LUMEN DESIGN STUDIO LLP on 16-11-26. IMPS Ref 632009051207"
+        assertEquals("Lumen Design Studio LLP", read("VM-HDFCBK-S", body).counterparty)
+        assertEquals("Lumen LLP Traders", Parties.clean("LUMEN LLP TRADERS"))
+        // Only that whole word, and only in a name printed all in capitals.
+        assertEquals("Bluepeak Software Pvt Ltd", Parties.clean("BLUEPEAK SOFTWARE PVT LTD"))
+        assertEquals("Llpa Stores", Parties.clean("LLPA STORES"))
+        assertEquals("Lumen Design Llp", Parties.clean("Lumen Design Llp"))
+    }
+
     @Test
     fun onlyTheAlertOfANotificationSaysWhatTheMoneyInIs() {
         val text = "Dear Customer,\n\nRs.62,000.00 has been credited to your account **4521 by NEFT. Info: SALARY NOV 2026.\n\n" +

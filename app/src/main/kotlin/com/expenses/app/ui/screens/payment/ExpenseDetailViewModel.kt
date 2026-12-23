@@ -789,12 +789,12 @@ class ExpenseDetailViewModel(
                 moved = null,
                 incomeBar = null,
                 edit = ExpenseEdit(
-                    // A split's amount is the group's: it is not changed here. An income's is grouped, as I 293 draws
-                    // it with its mark ("₹2,000").
-                    amountText = when {
-                        details.source != ExpenseSource.MANUAL || details.linked -> null
-                        details.hasIncomeCategory -> groupedAmountFieldText(details.amountMinor, details.currency)
-                        else -> amountFieldText(details.amountMinor, details.currency)
+                    // A split's amount is the group's: it is not changed here. Plain digits; the screen draws an
+                    // income's with its mark and grouped, "₹2,000" (I 293).
+                    amountText = if (details.source != ExpenseSource.MANUAL || details.linked) {
+                        null
+                    } else {
+                        amountFieldText(details.amountMinor, details.currency)
                     },
                     amountError = false,
                     payee = details.merchant.orEmpty(),

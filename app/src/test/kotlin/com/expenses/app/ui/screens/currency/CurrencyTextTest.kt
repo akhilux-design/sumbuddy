@@ -59,4 +59,10 @@ class CurrencyTextTest {
         assertEquals("€86 in November", sheetRowTotal(resources, "EUR", 8_600, november))
         assertEquals("Nothing in November", sheetRowTotal(resources, "AED", 0, november))
     }
+
+    /** W11 review (BW11-7): a month with income in it is never said to have nothing. */
+    @Test fun aSheetRowWithOnlyIncomeSaysNothingWasSpent() {
+        assertEquals("Nothing spent in November", sheetRowTotal(resources, "USD", 0, november, hasIncome = true))
+        assertEquals("$412.50 in November", sheetRowTotal(resources, "USD", 41_250, november, hasIncome = true))
+    }
 }

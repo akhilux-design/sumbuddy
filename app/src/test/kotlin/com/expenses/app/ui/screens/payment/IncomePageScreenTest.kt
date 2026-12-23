@@ -121,8 +121,9 @@ class IncomePageScreenTest {
         compose.onNodeWithText("Undo").assertIsDisplayed()
     }
 
-    /** I 293: the amount of an income in Edit has its mark before it, which is not part of what is typed (BW10-13). */
-    @Test fun editDrawsTheMarkBeforeATypedIncomesAmount() {
+    /** I 293: an income's amount in Edit is drawn with its mark and grouped; neither is part of what is typed (BW11-10). */
+    @Test fun editDrawsATypedIncomesAmountWithItsMarkAndGrouped() {
+        assertEquals("2000", IncomeSamples.detailEditTyped.edit?.amountText)
         show(IncomeSamples.detailEditTyped)
         compose.onNodeWithText("₹2,000").performTextReplacement("2,500")
         assertEquals(listOf<ExpenseDetailEvent>(ExpenseDetailEvent.AmountChanged("2,500")), events)

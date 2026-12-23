@@ -208,6 +208,8 @@ internal fun LoanAmountField(form: LoanForm, onEvent: (LoanFormEvent) -> Unit, f
         error = lastError,
         compactError = true,
         currency = form.currency,
+        // The frames draw it grouped, "₹1,500" (C 73, E 144).
+        grouped = true,
     )
 }
 

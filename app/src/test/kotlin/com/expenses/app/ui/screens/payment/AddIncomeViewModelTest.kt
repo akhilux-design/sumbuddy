@@ -438,7 +438,56 @@ class AddIncomeViewModelTest {
         assertTrue(taken in files.deletedFromCache)
     }
 
+    /** F 172: the row says it needs Google Play services from the start, and still does after the switch (BW11-2). */
+    @Test fun withoutPlayServicesThePhotoRowStillSaysSoAfterTheSwitch() = runTest {
+        val vm = form(photoReader = FakePhotoReader(playServices = false))
+        assertEquals(PhotoUi.NeedsPlayServices, vm.state.value.photo)
+        vm.does(AddExpenseEvent.SideChosen(income = true), AddExpenseEvent.SideChosen(income = false))
+        assertEquals(PhotoUi.NeedsPlayServices, vm.state.value.photo)
+        assertFalse(PhotoUi.canTap(vm.state.value.photo))
+
+        // With them the row offers a photo again.
+        val other = form()
+        other.does(AddExpenseEvent.SideChosen(income = true), AddExpenseEvent.SideChosen(income = false))
+        assertEquals(PhotoUi.Idle, other.state.value.photo)
+    }
+
     // ---- The guess ----
+
+    /**
+     * BW11-3: a tap on the category the guess chose already is the person's choice too. It changes nothing in the form,
+     * and must still hold after Android stopped the app straight after it, on either side.
+     */
+    @Test fun aTapOnTheGuessedCategoryHoldsAfterAndroidStoppedTheApp() = runTest {
+        val saved = SavedStateHandle()
+        val income = form(income = true, saved = saved)
+        income.does(AddExpenseEvent.AmountChanged("2000"), AddExpenseEvent.WhatForChanged("Mom"))
+        income.state.first { it.incomeCategory == Category.POCKET_MONEY }
+        income.onEvent(AddExpenseEvent.CategoryChosen(Category.POCKET_MONEY))
+        assertEquals(true, saved.get<Boolean>("income_category_by_hand"))
+        val incomeBack = form(income = true, saved = saved.copied())
+        incomeBack.onEvent(AddExpenseEvent.WhatForChanged("Mom gave me interest and salary"))
+        // The guess reads the database on another thread: a second form with no tap shows when it is done.
+        val untouchedIncome = form(income = true)
+        untouchedIncome.onEvent(AddExpenseEvent.WhatForChanged("Mom gave me interest and salary"))
+        untouchedIncome.state.first { it.incomeCategory == Category.SALARY }
+        advanceTimeBy(1_000)
+        assertEquals(Category.POCKET_MONEY, incomeBack.state.value.incomeCategory)
+
+        val saved2 = SavedStateHandle()
+        val expense = form(saved = saved2)
+        expense.does(AddExpenseEvent.AmountChanged("300"), AddExpenseEvent.WhatForChanged("Uber"))
+        expense.state.first { it.category == Category.TRAVEL }
+        expense.onEvent(AddExpenseEvent.CategoryChosen(Category.TRAVEL))
+        assertEquals(true, saved2.get<Boolean>("category_by_hand"))
+        val expenseBack = form(saved = saved2.copied())
+        expenseBack.onEvent(AddExpenseEvent.WhatForChanged("Swiggy"))
+        val untouched = form()
+        untouched.onEvent(AddExpenseEvent.WhatForChanged("Swiggy"))
+        untouched.state.first { it.category == Category.FOOD }
+        advanceTimeBy(1_000)
+        assertEquals(Category.TRAVEL, expenseBack.state.value.category)
+    }
 
     @Test fun theCategoryIsGuessedFromWhoItCameFromUntilAChipIsTapped() = runTest {
         val vm = form(income = true)

@@ -6,8 +6,8 @@ import com.expenses.app.R
 import com.expenses.app.data.model.Expense
 import com.expenses.app.ui.format.formatMoney
 import com.expenses.app.ui.screens.payment.AMOUNT_TEXT_MAX
+import com.expenses.app.ui.screens.payment.amountFieldText
 import com.expenses.app.ui.screens.payment.cleanAmountText
-import com.expenses.app.ui.screens.payment.groupedAmountFieldText
 import com.expenses.app.ui.screens.payment.parseAmountMinor
 import com.expenses.app.ui.screens.payment.shortDate
 import java.time.LocalDate
@@ -32,10 +32,11 @@ internal object LoanForms {
         ?: if (text.none { it in '1'..'9' }) Result.Wrong(AmountError.AboveZero) else Result.Wrong(AmountError.NotRight)
 
     /**
-     * An amount for the Amount field: "3,000" for ₹3,000 (the mark is drawn before it), "1,234.50" with paise; "4,500"
-     * for JP¥4,500. The grouping is the currency's own.
+     * An amount for the Amount field, in plain digits: "3000" for ₹3,000, which the field draws as "₹3,000"
+     * ([com.expenses.app.ui.screens.payment.GroupedAmountTransformation]), "1234.50" with paise. A comma in it would be
+     * read as a decimal comma once the last digit of a dollar amount is deleted (W11 review, BW11-10).
      */
-    fun fieldText(amountMinor: Long, currency: String = Expense.INR): String = groupedAmountFieldText(amountMinor, currency)
+    fun fieldText(amountMinor: Long, currency: String = Expense.INR): String = amountFieldText(amountMinor, currency)
 
     /** What [read] found. */
     sealed interface Result {

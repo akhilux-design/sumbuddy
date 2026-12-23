@@ -41,8 +41,10 @@
     <!-- A row's subtitle: this month's spending in that currency. "₹18,240 in November": %1$s the amount (formatMoney),
          %2$s the month's name. -->
     <string name="currency_sheet_month_total">%1$s in %2$s</string>
-    <!-- A row's subtitle when nothing was spent in it this month. %1$s the month's name. -->
+    <!-- A row's subtitle when nothing was spent in it this month and no income came in. %1$s the month's name. -->
     <string name="currency_sheet_month_nothing">Nothing in %1$s</string>
+    <!-- A row's subtitle when nothing was spent in it this month but income came in. %1$s the month's name. -->
+    <string name="currency_sheet_month_nothing_spent">Nothing spent in %1$s</string>
     <string name="currency_sheet_add">Add a currency</string>
     <!-- Under the rows (G 182, G 183). -->
     <string name="currency_sheet_caption">Each currency is kept apart. Nothing is converted.</string>

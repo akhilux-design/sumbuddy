@@ -261,7 +261,7 @@ private val CoffeeForm: AddExpenseUiState = WithPhoto.copy(
 /** F 168: a clothing tag, its printed price ₹1,299, "Zudio" and Shopping. */
 private val PriceTagForm: AddExpenseUiState = WithPhoto.copy(
     photo = PhotoUi.Filled(FilledNote.ALL),
-    amountText = "1,299",
+    amountText = "1299",
     whatFor = "Zudio",
     category = Category.SHOPPING,
     printedPrice = true,

@@ -1073,11 +1073,12 @@ private fun DetailEdit(
                 helper = stringResource(R.string.payment_error_amount),
                 state = if (edit.amountError) AppInputState.Error else AppInputState.Default,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
-                // I 293: an income's amount has its mark before it, "₹2,000", which is not part of what is typed.
+                // I 293: an income's amount has its mark before it and is grouped, "₹2,000"; neither is part of what is
+                // typed (W11 review, BW11-10).
                 visualTransformation = if (!incomeFields || edit.amountText.isEmpty()) {
                     VisualTransformation.None
                 } else {
-                    PrefixTransformation(CurrencyInfo.of(details.currency).mark)
+                    GroupedAmountTransformation(details.currency)
                 },
             )
         }

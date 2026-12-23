@@ -135,6 +135,10 @@ class CurrencyRepository(
     fun observeMonthTotal(month: YearMonth, code: String, added: Set<String>): Flow<Long> =
         expenses.observeMonthTotal(month, OpenCurrency(code, added + code + Expense.INR))
 
+    /** The person's income of [month] in currency [code] (1.0.0 part I), as its Income line says; [added] as above. */
+    fun observeMonthIncome(month: YearMonth, code: String, added: Set<String>): Flow<Long> =
+        expenses.observeMonthIncome(month, OpenCurrency(code, added + code + Expense.INR))
+
     /**
      * Opens currency [code] (b5: a tap on a row of the Currency sheet). Returns false, and changes nothing, when [code]
      * is not added.
