@@ -108,13 +108,16 @@ sealed interface PaymentMatchEvent {
 /**
  * Money received for the money-in payment [creditId]: "Was this Rahul paying you back?". The friend is found again
  * the way the settlement matcher found them ([CreditMatching]). "Yes, clear it" records one settlement per group they
- * owe in (matched from the SMS, so confirmed at once) and opens All square.
+ * owe in (matched from the SMS, so confirmed at once) and opens All square. 1.0.0 part I
+ * (build/keep/v1.0.0/spec-I.md b10): the money in then stops being income if it was counted, and leaves Home's question
+ * list ([forgetIncomeAsk], `SettingsRepository.removeIncomeAsk` in the app).
  */
 class PaymentMatchViewModel(
     private val creditId: Long,
     private val groups: GroupsRepository,
-    expenses: ExpenseRepository,
+    private val expenses: ExpenseRepository,
     private val clock: Clock,
+    private val forgetIncomeAsk: suspend (Long) -> Unit = {},
 ) : ViewModel() {
     private val cleared = MutableStateFlow<PaymentMatchUiState.Cleared?>(null)
 
@@ -195,7 +198,8 @@ class PaymentMatchViewModel(
         clearing.value = true
         viewModelScope.launch {
             try {
-                val settled = SettlementMatcher.settleCredit(groups, friend, credit, clock.zone)
+                // 1.0.0 part I (spec-I.md b10): money in that clears a balance is never income, and is not asked about.
+                val settled = SettlementMatcher.settleCredit(groups, friend, credit, clock.zone, expenses, forgetIncomeAsk)
                 val largest = settled.maxByOrNull { it.amountMinor }
                 if (largest != null) {
                     cleared.value = PaymentMatchUiState.Cleared(

@@ -73,6 +73,57 @@ class NewPaymentsFollowUpTest {
         assertEquals(listOf("reminders", "notify 6", "reminders"), events)
     }
 
+    // ---- 1.0.0 part I: Home's question (build/keep/v1.0.0/spec-I.md b3) ----
+
+    private val asked = ArrayList<Pair<Long, Instant>>()
+
+    private fun asking(vararg hooks: NewPaymentsHook) = NewPaymentsFollowUp(
+        hooks = hooks.toList(),
+        planCardBillReminders = {},
+        account = { null },
+        askAboutIncome = { id, arrivedAt ->
+            events += "ask $id"
+            asked += id to arrivedAt
+        },
+        notify = { _, _ -> },
+    )
+
+    @Test fun onlyMoneyInReadLiveIsPutBeforeTheQuestion() = runTest {
+        val lastRead = now.minus(Duration.ofHours(2))
+        val live = payment(1, direction = Direction.CREDIT, at = now.minusSeconds(60))
+        val fromHistory = payment(2, direction = Direction.CREDIT, at = lastRead.minusSeconds(1))
+        val both = IngestResult(credits = listOf(live, fromHistory), incomeAsks = listOf(live, fromHistory))
+
+        asking().run(both, now, liveFrom = lastRead)
+        assertEquals(listOf(1L to live.smsReceivedAt!!), asked)
+
+        // The first scan of all: no read has finished yet, so nothing is live.
+        asked.clear()
+        asking().run(both, now, liveFrom = Instant.MAX)
+        assertTrue(asked.isEmpty())
+    }
+
+    @Test fun moneyInOlderThanThirtyDaysIsNotPutBeforeTheQuestion() = runTest {
+        val old = payment(1, direction = Direction.CREDIT, at = now.minus(Duration.ofDays(30)).minusSeconds(1))
+        val recent = payment(2, direction = Direction.CREDIT, at = now.minus(Duration.ofDays(30)))
+
+        asking().run(IngestResult(credits = listOf(old, recent), incomeAsks = listOf(old, recent)), now)
+
+        assertEquals(listOf(2L), asked.map { it.first })
+    }
+
+    @Test fun theQuestionIsPutBeforeTheHooksSoASettleUpCanTakeItBack() = runTest {
+        val credit = payment(1, direction = Direction.CREDIT)
+        val settling = NewPaymentsHook { result ->
+            events += "hook"
+            result.credits.mapTo(mutableSetOf()) { it.id }
+        }
+
+        asking(settling).run(IngestResult(credits = listOf(credit), incomeAsks = listOf(credit)), now)
+
+        assertEquals(listOf("ask 1", "hook"), events)
+    }
+
     @Test fun nothingNewDoesNothing() = runTest {
         followUp().run(IngestResult(alreadyRead = 1), now)
         assertTrue(events.isEmpty())

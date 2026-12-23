@@ -11,6 +11,7 @@ import com.expenses.app.preview.components.balanceRowPreviews
 import com.expenses.app.preview.components.bannerPreviews
 import com.expenses.app.preview.components.bottomNavPreviews
 import com.expenses.app.preview.components.expenseRowPreviews
+import com.expenses.app.preview.components.incomeLinePreviews
 import com.expenses.app.preview.components.infoRowPreviews
 import com.expenses.app.preview.components.optionCardPreviews
 import com.expenses.app.preview.components.overlayPreviews
@@ -31,6 +32,7 @@ import com.expenses.app.preview.screens.familyScreenPreviews
 import com.expenses.app.preview.screens.groupPageScreenPreviews
 import com.expenses.app.preview.screens.groupsScreenPreviews
 import com.expenses.app.preview.screens.homeScreenPreviews
+import com.expenses.app.preview.screens.incomeScreenPreviews
 import com.expenses.app.preview.screens.joinScreenPreviews
 import com.expenses.app.preview.screens.lendScreenPreviews
 import com.expenses.app.preview.screens.lentAndBorrowedHomePreviews
@@ -131,6 +133,9 @@ object PreviewRegistry {
             lentAndBorrowedHomePreviews,
             // 1.0.0 part G6 (S18): the payment screens with currencies, G 212 to G 228.
             currencyPaymentPreviews,
+            // 1.0.0 part I (S21): money in's page, the income page, the Count as income sheet, I 283 to I 296; the Income line.
+            incomeScreenPreviews,
+            incomeLinePreviews,
         ).flatten().sortedBy { it.name }
     }
 

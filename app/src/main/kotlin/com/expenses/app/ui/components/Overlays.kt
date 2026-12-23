@@ -148,6 +148,8 @@ private val SheetFooterLineWidth = 1.dp
  * it also leaves with motion and ignores taps while it does (see [DialogCard]); null for a dialog that only arrives.
  * @param note 1.0.0 part E3 (build/keep/v1.0.0/spec-E.md E 139): a second paragraph under [body], drawn as it is and
  * 16dp below it ("Gave it back by UPI or from your bank? …"), or null for none.
+ * @param extra 1.0.0 part I (build/keep/v1.0.0/spec-I.md I 292): one more part between the words and the choices, the
+ * card's full inner width ("Don't count money from Bluepeak Software Pvt Ltd by itself" with its switch), or null.
  */
 @Composable
 fun ChoiceDialog(
@@ -160,6 +162,7 @@ fun ChoiceDialog(
     onDismiss: () -> Unit,
     overlay: OverlayScope? = null,
     note: String? = null,
+    extra: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     val confirm = overlay?.guard(onConfirm) ?: onConfirm
     val dismiss = overlay?.guard(onDismiss) ?: onDismiss
@@ -185,6 +188,7 @@ fun ChoiceDialog(
                 textAlign = TextAlign.Center,
             )
         }
+        extra?.invoke(this)
         Column(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(Space.s8 - ChoiceTouchOverhang * 2),

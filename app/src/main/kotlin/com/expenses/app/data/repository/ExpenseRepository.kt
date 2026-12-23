@@ -3,8 +3,10 @@ package com.expenses.app.data.repository
 import com.expenses.app.data.category.Category
 import com.expenses.app.data.category.CategoryChoice
 import com.expenses.app.data.category.CategoryGuesser
+import com.expenses.app.data.category.IncomeRules
 import com.expenses.app.data.db.CategoryRuleDao
 import com.expenses.app.data.db.ExpenseDao
+import com.expenses.app.data.income.IncomeBefore
 import com.expenses.app.data.model.CategoryRule
 import com.expenses.app.data.model.CategoryTotal
 import com.expenses.app.data.model.DayExpenses
@@ -17,6 +19,7 @@ import com.expenses.app.data.model.OpenCurrency
 import com.expenses.app.data.model.OwnPayment
 import com.expenses.app.data.model.PaidWith
 import com.expenses.app.data.model.payee
+import com.expenses.app.lend.IncomeRefusal
 import com.expenses.app.lend.LendMath
 import com.expenses.parser.Direction
 import com.expenses.parser.Duplicates
@@ -36,9 +39,20 @@ import kotlinx.coroutines.flow.map
  *
  * Month rule: a month's spending is the sum of [Expense.myShareMinor] over expenses that are ADDED, DEBIT and in
  * the open currency (rupees until part G), whose [Expense.occurredAt] falls in the month. DETECTED and IGNORED payments
- * never count. Credits (refunds, cashback, money received) are listed but never count, and never reduce the total.
- * Payments of a card bill (category Card bill) are listed but never count: what the card bought is already counted.
- * Both scopes count: a FAMILY expense also counts in the payer's own month.
+ * never count. Credits (refunds, cashback, money received) are listed but never count as spending, and never reduce
+ * the total. Payments of a card bill (category Card bill) are listed but never count: what the card bought is already
+ * counted. Both scopes count: a FAMILY expense also counts in the payer's own month.
+ *
+ * Income (1.0.0 part I, build/keep/v1.0.0/spec-I.md b1): a month's income in a currency is the sum of
+ * [Expense.amountMinor] over money in (CREDIT) that is ADDED, in one of the five income categories
+ * ([Category.isIncome]), in exactly that currency, listed (into no account or a tracked one), whose
+ * [Expense.occurredAt] falls in the month, and linked to neither a borrowed loan nor a repayment
+ * ([observeMonthIncome], [observeIncomeTotals]). Income is never spending: no spending total reads a credit, and an
+ * income category is only ever written on money in, Just me, by [countAsIncome], [addManual] with
+ * [Direction.CREDIT], the SMS reader after its guards, and an income's own Edit and Choose category. Every other
+ * write refuses one ([add], [setCategory], [setCategories], [update], [rememberCategory]), and [guessChoice] never
+ * gives one. The payer rules ("Every time from …", "Don't count … by itself") are rows of the category rules under
+ * [IncomeRules]' own keys, read only by [incomeRuleFor].
  *
  * Currencies (1.0.0, build/keep/v1.0.0/spec-G.md b1): every per-currency list and total takes an [OpenCurrency], which
  * only ViewModels pass (rupees until part G). A list given null reads every currency: what the background readers use
@@ -156,6 +170,32 @@ class ExpenseRepository(
         val (from, to) = bounds(month)
         return expenses.observeNotCountedTotals(from, to, currency.code)
     }
+
+    /**
+     * The income of [month] in the open [currency], in its minor units (the income rule above; spec-I.md b1): Home's
+     * card, Month view's card, Activity's tile and Expense added's tile. 0 for none; never the lists' filter, so a
+     * dollar income is never rupee income.
+     */
+    fun observeMonthIncome(month: YearMonth, currency: OpenCurrency = OpenCurrency.Rupees): Flow<Long> {
+        val (from, to) = bounds(month)
+        return expenses.observeIncome(from, to, currency.code)
+    }
+
+    /**
+     * The income of [month] in the open [currency] per income category, largest first, each with how many payments it
+     * has: Month view's INCOME section. Categories with no income are left out.
+     */
+    fun observeIncomeTotals(month: YearMonth, currency: OpenCurrency = OpenCurrency.Rupees): Flow<List<CategoryTotal>> {
+        val (from, to) = bounds(month)
+        return expenses.observeIncomeTotals(from, to, currency.code)
+    }
+
+    /**
+     * Whether expense [id] is income by the one rule, in its own [currency] (spec-I.md b1, "the same rule decides the
+     * look"): what a page asks before it shows the income look. A caller that lists one currency passes that one, so an
+     * income in another currency does not look like income there.
+     */
+    fun observeIsIncome(id: Long, currency: String): Flow<Boolean> = expenses.observeIsIncome(id, currency)
 
     /** The newest [limit] ADDED expenses listed in [currency] (null: every currency), debits and credits. */
     fun observeLatest(limit: Int, currency: OpenCurrency? = null): Flow<List<ExpenseWithAccount>> =
@@ -276,6 +316,7 @@ class ExpenseRepository(
      *
      * A payment in another currency than rupees is added Just me whatever [scope] says, and so is its rule (1.0.0, W9
      * review BW9-2; spec-G.md decision 7, R12): Family is rupees only, as [addManual] and the SMS reader already keep it.
+     * An income category (1.0.0 part I) is written only on money in, Just me, and is Other on a payment.
      *
      * @param customCategoryId the person's own category, with [category] its fallback Other; null for a built-in one.
      */
@@ -289,9 +330,10 @@ class ExpenseRepository(
     ) {
         val asked = CategoryChoice(category, customCategoryId)
         transactions.run {
-            val choice = live(asked)
             val row = expenses.get(id)
-            val counted = row?.let { scopeIn(it.currency, scope) } ?: scope
+            // 1.0.0 part I: an income category only on money in, Just me ("Count it again" on a deleted income).
+            val choice = live(asked).onlyOn(row?.direction)
+            val counted = if (choice.category.isIncome) ExpenseScope.ME else row?.let { scopeIn(it.currency, scope) } ?: scope
             expenses.add(id, choice.category, choice.customId, counted, note?.takeIf { it.isNotBlank() })
             if (alwaysThisCategory) {
                 row?.payee?.let { rememberCategory(it, asked, counted) }
@@ -362,11 +404,17 @@ class ExpenseRepository(
     /**
      * Changes the category of one expense: a built-in [category], or the person's own [customCategoryId] with the
      * fallback Other in [category].
+     *
+     * Income (1.0.0 part I, spec-I.md b4, c2): the choice is checked against the row. An income keeps to the income
+     * categories (Choose category on an income; "Not income" is the way out, [notIncome]), and nothing else takes one:
+     * not a payment, and not plain money in ("Count as income" is the one door, [countAsIncome]). A choice that fails
+     * changes nothing.
      */
     suspend fun setCategory(id: Long, category: Category, customCategoryId: Long? = null) {
         val asked = CategoryChoice(category, customCategoryId)
         transactions.run {
             val choice = live(asked)
+            if (!mayTake(expenses.get(id), choice)) return@run
             expenses.setCategory(id, choice.category, choice.customId)
             changed(listOf(id))
         }
@@ -382,7 +430,8 @@ class ExpenseRepository(
         transactions.run {
             changes.forEach { (id, asked) ->
                 val choice = live(asked)
-                expenses.setCategory(id, choice.category, choice.customId)
+                // 1.0.0 part I: as [setCategory], never an income category by this door and never off an income.
+                if (mayTake(expenses.get(id), choice)) expenses.setCategory(id, choice.category, choice.customId)
             }
             changed(changes.keys)
         }
@@ -402,10 +451,11 @@ class ExpenseRepository(
 
     /**
      * Replaces an expense with an edited copy (same id). One in another currency than rupees is kept Just me (1.0.0, W9
-     * review BW9-2): Family is rupees only.
+     * review BW9-2): Family is rupees only. An income category (1.0.0 part I) is kept only on money in, Just me and
+     * without a category of the person's own; on a payment it is written as Other.
      */
     suspend fun update(expense: Expense) = transactions.run {
-        expenses.update(live(expense.copy(scope = scopeIn(expense.currency, expense.scope))))
+        expenses.update(live(incomeChecked(expense).let { it.copy(scope = scopeIn(it.currency, it.scope)) }))
         changed(listOf(expense.id))
     }
 
@@ -456,7 +506,8 @@ class ExpenseRepository(
     }
 
     /**
-     * Stores an expense the person typed in: a debit, ADDED straight away, with source MANUAL. Returns its id.
+     * Stores what the person typed in, ADDED straight away, with source MANUAL, and returns its id: an expense (a debit,
+     * the default), or with [direction] [Direction.CREDIT] an income (1.0.0 part I, spec-I.md b5).
      *
      * @param amountMinor the amount in minor units of [currency], more than 0.
      * @param counterparty what it was for or who was paid, or null.
@@ -469,6 +520,9 @@ class ExpenseRepository(
      * @param customCategoryId the person's own category, with [category] its fallback Other; null for a built-in one.
      * @param currency 1.0.0 (part G): the currency chosen on Add expense, an ISO 4217 code; rupees when not given.
      * @param photoFile 1.0.0 (part F): the file name of the photo kept with it in `filesDir/expense-photos/`, or null.
+     * @param direction 1.0.0 (part I): [Direction.CREDIT] for an income typed by hand, which must have an income
+     * [category] and is stored Just me, with no category of the person's own and no photo, whatever was given. A debit
+     * must not have an income category. Either mistake throws [IllegalArgumentException] and stores nothing.
      */
     suspend fun addManual(
         amountMinor: Long,
@@ -481,15 +535,18 @@ class ExpenseRepository(
         customCategoryId: Long? = null,
         currency: String = Expense.INR,
         photoFile: String? = null,
+        direction: Direction = Direction.DEBIT,
     ): Long {
-        val asked = CategoryChoice(category, customCategoryId)
+        val income = direction == Direction.CREDIT
+        val asked = CategoryChoice(category, customCategoryId.takeUnless { income })
         require(amountMinor > 0) { "amountMinor must be more than 0" }
+        require(category.isIncome == income) { "an income category goes with money in, and only with it" }
         return transactions.run {
             val choice = live(asked)
             val id = expenses.insert(
                 Expense(
                     amountMinor = amountMinor,
-                    direction = Direction.DEBIT,
+                    direction = direction,
                     counterparty = counterparty?.trim()?.takeIf { it.isNotEmpty() },
                     category = choice.category,
                     customCategoryId = choice.customId,
@@ -498,14 +555,221 @@ class ExpenseRepository(
                     status = ExpenseStatus.ADDED,
                     paidWith = paidWith,
                     note = note?.takeIf { it.isNotBlank() },
-                    scope = if (currency == Expense.INR) scope else ExpenseScope.ME,
+                    scope = if (currency == Expense.INR && !income) scope else ExpenseScope.ME,
                     currency = currency,
-                    photoFile = photoFile,
+                    photoFile = photoFile.takeUnless { income },
                 ),
             )
             changed(listOf(id))
             id
         }
+    }
+
+    // ---- 1.0.0 part I: income (build/keep/v1.0.0/spec-I.md b3, b4, b10) ----
+
+    /**
+     * The payer rule for money in from [name] with the UPI ID [vpa] (spec-I.md c1): an income category ("Every time
+     * from …"), [Category.OTHER] ("never count or ask by itself"), or null for none. The name's rule first, then the
+     * UPI ID's. The only reader of the payer rules ([IncomeRules]).
+     */
+    suspend fun incomeRuleFor(name: String?, vpa: String? = null): Category? = IncomeRules.incomeRuleFor(rules, name, vpa)
+
+    /**
+     * The newest income typed by hand of exactly [amountMinor] in [currency] dated within 3 days of [at] (the days
+     * before and after, in the time zone of the clock), or null: money in read from the bank beside one is the bank's
+     * copy of money already typed, so it is not counted by itself and not asked about (spec-I.md b3 point 6).
+     */
+    suspend fun typedIncomeNear(amountMinor: Long, currency: String, at: Instant): Expense? {
+        val (from, to) = near(at.atZone(clock.zone).toLocalDate())
+        return expenses.typedIncomeNear(amountMinor, currency, from, to).firstOrNull()
+    }
+
+    /**
+     * The newest counted income (typed or read) of exactly [amountMinor] in [currency] within 3 days of [day], or
+     * null: Add income's "already in your income" line (spec-I.md b5). It never blocks.
+     */
+    suspend fun countedIncomeNear(amountMinor: Long, currency: String, day: LocalDate): Expense? {
+        val (from, to) = near(day)
+        return expenses.countedIncomeNear(amountMinor, currency, from, to).firstOrNull()
+    }
+
+    /**
+     * Why money in [id] cannot be counted as income now ([LendMath.whyNotIncome]), or null when "Count as income" is
+     * offered. [added] is the currencies the person added (rupees always count as added).
+     */
+    suspend fun incomeRefusal(id: Long, added: Set<String> = setOf(Expense.INR)): IncomeRefusal? =
+        transactions.run { incomeRefusalNow(id, added) }
+
+    private suspend fun incomeRefusalNow(id: Long, added: Set<String>): IncomeRefusal? {
+        val row = expenses.getWithAccount(id)
+        return LendMath.whyNotIncome(
+            credit = row?.expense,
+            accountType = row?.account?.type,
+            isRepayment = row != null && expenses.isRepaymentMoneyIn(id),
+            isBorrowed = row != null && expenses.isLoanMoneyIn(id),
+            added = added,
+        )
+    }
+
+    /**
+     * Whether Home's question about money in [id] still stands (spec-I.md b3): it can still be counted
+     * ([incomeRefusal] null), it is still listed (its account not switched off), its payer still has no payer rule
+     * either way, and no income of its amount was typed within 3 days of it. One that fails is dropped from the list.
+     */
+    suspend fun incomeAskStands(id: Long, added: Set<String> = setOf(Expense.INR)): Boolean = transactions.run {
+        val row = expenses.getWithAccount(id)
+        row != null && incomeRefusalNow(id, added) == null && row.account?.tracked != false &&
+            incomeRuleFor(row.expense.counterparty, row.expense.counterpartyVpa) == null &&
+            typedIncomeNear(row.expense.amountMinor, row.expense.currency, row.expense.occurredAt) == null
+    }
+
+    /**
+     * Whether money in [credit] may be what a friend's settle-up was matched from (spec-I.md b10): a settle-up to the
+     * person read from a message, of no more than its amount, dated within a day of it. The settle-up keeps no link to
+     * the money in, so the SMS reader asks this before it lets the bank's SMS count, or ask about, a row it already
+     * stored from another report; [countAsIncome] by a tap does not.
+     */
+    suspend fun mayHaveSettledUp(credit: Expense): Boolean {
+        val day = (credit.smsReceivedAt ?: credit.occurredAt).atZone(clock.zone).toLocalDate()
+        return expenses.hasSettleUpFromMessage(credit.amountMinor, day.minusDays(1), day.plusDays(1))
+    }
+
+    /**
+     * "Count as income" (spec-I.md b4), in one transaction with its check: money in [id] gets the income [category],
+     * Just me and no category of the person's own; with [everyTime] the payer rule is written under the payer name's
+     * key and the UPI ID's key, replacing a rule that was there (a "never by itself" too). Nothing is written, and null
+     * comes back, when it cannot be counted now ([incomeRefusal]: linked, deleted or gone meanwhile, a refund, a
+     * currency not [added], income already).
+     *
+     * @return what was there before, for Undo ([undoIncome]); null when nothing was written.
+     */
+    suspend fun countAsIncome(
+        id: Long,
+        category: Category,
+        everyTime: Boolean,
+        added: Set<String> = setOf(Expense.INR),
+    ): IncomeBefore? {
+        require(category.isIncome) { "not an income category" }
+        return transactions.run {
+            val row = expenses.get(id)
+            if (row == null || incomeRefusalNow(id, added) != null) return@run null
+            val keys = if (everyTime) IncomeRules.incomeKeys(row.counterparty, row.counterpartyVpa) else emptyList()
+            val before = IncomeBefore(id, row.category, row.customCategoryId, row.scope, rulesNow(keys))
+            expenses.setIncome(id, category)
+            keys.forEach { rules.upsert(CategoryRule(it, category)) }
+            changed(listOf(id))
+            before
+        }
+    }
+
+    /**
+     * "Not income" on an income's page (spec-I.md b4), in one transaction: money in [id] goes back to its plain guess
+     * (the payee's category rule or the guess, never an income category) and stays Just me; with [dontCountByItself]
+     * the payer rule becomes [Category.OTHER] under the payer name's key and the UPI ID's key, so later money from that
+     * payer is neither counted nor asked about by itself. Null, and nothing written, when [id] is not money in in an
+     * income category any more.
+     *
+     * @return what was there before, for Undo ([undoIncome]).
+     */
+    suspend fun notIncome(id: Long, dontCountByItself: Boolean): IncomeBefore? = transactions.run {
+        val row = expenses.get(id)
+        if (row == null || row.direction != Direction.CREDIT || !row.category.isIncome) return@run null
+        val keys = if (dontCountByItself) IncomeRules.incomeKeys(row.counterparty, row.counterpartyVpa) else emptyList()
+        val before = IncomeBefore(id, row.category, row.customCategoryId, row.scope, rulesNow(keys))
+        clearIncomeNow(row)
+        keys.forEach { rules.upsert(CategoryRule(it, Category.OTHER)) }
+        changed(listOf(id))
+        before
+    }
+
+    /**
+     * "Not income" on Home's question (spec-I.md b3): the payer of money in [id] gets the payer rule [Category.OTHER]
+     * under its name's key and its UPI ID's key, so it is not asked about and not counted by itself again. The money in
+     * itself is not touched (it was never counted). Null when [id] is gone or names no payer.
+     *
+     * @return the rules that were there before, for Undo ([undoIncome]).
+     */
+    suspend fun answerNotIncome(id: Long): IncomeBefore? = transactions.run {
+        val row = expenses.get(id) ?: return@run null
+        val keys = IncomeRules.incomeKeys(row.counterparty, row.counterpartyVpa)
+        if (keys.isEmpty()) return@run null
+        val before = IncomeBefore(id, category = null, customCategoryId = null, scope = null, rules = rulesNow(keys))
+        keys.forEach { rules.upsert(CategoryRule(it, Category.OTHER)) }
+        before
+    }
+
+    /**
+     * Undo of [countAsIncome], [notIncome] or [answerNotIncome], in one transaction: the money in gets back the category
+     * and scope it had ([IncomeBefore.category]; one of the person's own that is gone meanwhile is Other), and each
+     * payer rule the action wrote goes back to what it was: removed when there was none, the older rule when there was
+     * one. A rule the action did not write is never touched. A row that is gone or no longer money in is left alone.
+     */
+    suspend fun undoIncome(before: IncomeBefore) = transactions.run {
+        val category = before.category
+        val row = expenses.get(before.expenseId)
+        if (category != null && row != null && row.direction == Direction.CREDIT) {
+            val choice = live(CategoryChoice(category, before.customCategoryId))
+            val scope = if (choice.category.isIncome) ExpenseScope.ME else scopeIn(row.currency, before.scope ?: row.scope)
+            expenses.setCategoryAndScope(before.expenseId, choice.category, choice.customId, scope)
+            changed(listOf(before.expenseId))
+        }
+        before.rules.forEach { (key, was) ->
+            // Only payer rules are ever written or removed here, whatever the token says.
+            if (!key.startsWith(IncomeRules.PREFIX)) return@forEach
+            if (was == null) rules.delete(key) else rules.upsert(CategoryRule(key, was))
+        }
+    }
+
+    /** Undo of [countAsIncome] for money in [id], as spec-I.md (c) names it: [undoIncome]. */
+    suspend fun undoCountAsIncome(id: Long, before: IncomeBefore) {
+        if (before.expenseId == id) undoIncome(before)
+    }
+
+    /**
+     * Takes money in [id] out of income for good when something else claims it: a settle-up it settled (spec-I.md b10).
+     * It goes back to its plain guess, as after "Not income", and no rule changes. Nothing happens to a row that is not
+     * money in in an income category.
+     *
+     * @return true when it was income and is not any more.
+     */
+    suspend fun clearIncome(id: Long): Boolean = transactions.run {
+        val row = expenses.get(id)
+        if (row == null || row.direction != Direction.CREDIT || !row.category.isIncome) return@run false
+        clearIncomeNow(row)
+        changed(listOf(id))
+        true
+    }
+
+    /** Writes [row]'s plain guess on it (never an income category), Just me. Inside the caller's transaction. */
+    private suspend fun clearIncomeNow(row: Expense) {
+        val plain = guessChoice(row.counterparty, row.counterpartyVpa)
+        expenses.setCategoryAndScope(row.id, plain.category, plain.customId, ExpenseScope.ME)
+    }
+
+    /** The payer rules stored under [keys] now, by key: its category, or null for none. */
+    private suspend fun rulesNow(keys: List<String>): Map<String, Category?> = keys.associateWith { rules.get(it)?.category }
+
+    /** From the start of the third day before [day] to the end of the third day after it, in the clock's time zone. */
+    private fun near(day: LocalDate): Pair<Instant, Instant> = bounds(day.minusDays(INCOME_NEAR_DAYS), day.plusDays(INCOME_NEAR_DAYS))
+
+    /**
+     * Whether the stored [row] may take [choice] through [setCategory] (1.0.0 part I): an income keeps to the income
+     * categories, and nothing else takes one.
+     */
+    private fun mayTake(row: Expense?, choice: CategoryChoice): Boolean {
+        val isIncome = row != null && row.direction == Direction.CREDIT && row.category.isIncome
+        return choice.category.isIncome == isIncome
+    }
+
+    /** [this] choice as it may be written on a row of [direction]: an income category only on money in, else Other. */
+    private fun CategoryChoice.onlyOn(direction: Direction?): CategoryChoice =
+        if (category.isIncome && direction != Direction.CREDIT) CategoryChoice(Category.OTHER) else this
+
+    /** [expense] with an income category kept only on money in, Just me, without a category of the person's own. */
+    private fun incomeChecked(expense: Expense): Expense = when {
+        !expense.category.isIncome -> expense
+        expense.direction != Direction.CREDIT -> expense.copy(category = Category.OTHER)
+        else -> expense.copy(scope = ExpenseScope.ME, customCategoryId = null)
     }
 
     /**
@@ -678,6 +942,11 @@ class ExpenseRepository(
     /**
      * The category for a payment to [counterparty] (UPI address [vpa]): the person's "always this category" choice
      * for that merchant when there is one ([ruleFor]), one of their own included, otherwise [CategoryGuesser]'s guess.
+     *
+     * Never an income category, for a payment or for money in (1.0.0 part I, spec-I.md c3): it never reads a payer
+     * rule ([IncomeRules]' keys hold ":", which no merchant key does), [rememberCategory] keeps none under a plain key,
+     * and [ruleFor] does not follow one that names an income category. Only [incomeRuleFor] reads the payer rules, after
+     * the reader's guards.
      */
     suspend fun guessChoice(counterparty: String?, vpa: String? = null): CategoryChoice =
         ruleFor(counterparty, vpa)?.let { CategoryChoice(it.category, it.customCategoryId) }
@@ -694,11 +963,12 @@ class ExpenseRepository(
     /**
      * Like the other [rememberCategory], for a [choice] that may be one of the person's own categories. One deleted
      * meanwhile ends the payee's rule instead, as if it had been kept just before and ended with the category: the
-     * payee is guessed again.
+     * payee is guessed again. An income category is refused: nothing is kept (1.0.0 part I).
      */
     suspend fun rememberCategory(counterparty: String, choice: CategoryChoice, scope: ExpenseScope? = null) {
         val key = CategoryGuesser.merchantKey(counterparty)
-        if (key.isEmpty()) return
+        // 1.0.0 part I: an income category is never kept under a payee's plain key (the payer rules have their own).
+        if (key.isEmpty() || choice.category.isIncome) return
         transactions.run {
             if (live(choice) != choice) {
                 rules.delete(key)
@@ -729,6 +999,8 @@ class ExpenseRepository(
         listOf(counterparty, vpa).firstNotNullOfOrNull { payee ->
             payee?.let(CategoryGuesser::merchantKey)?.takeIf { it.isNotEmpty() }?.let { rules.get(it) }
                 ?.takeIf { rule -> rule.customCategoryId?.let { expenses.customCategoryExists(it) } != false }
+                // 1.0.0 part I: a plain key never gives an income category (none is ever kept under one).
+                ?.takeUnless { rule -> rule.category.isIncome }
         }
 
     /**
@@ -778,6 +1050,9 @@ class ExpenseRepository(
     companion object {
         /** SQLite allows 999 bound values per statement; ids are passed in chunks below that. */
         private const val MAX_IDS_PER_QUERY = 900
+
+        /** How many days before and after a day "within 3 days" reaches (spec-I.md b3 point 6, b5). */
+        private const val INCOME_NEAR_DAYS = 3L
 
         /** The statuses of payments set aside: listed, never counted (plan-1.0.md 1.4). */
         val SET_ASIDE: Set<ExpenseStatus> = setOf(ExpenseStatus.LENT, ExpenseStatus.GAVE_BACK, ExpenseStatus.MOVED)

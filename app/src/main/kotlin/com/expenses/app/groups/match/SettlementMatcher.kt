@@ -56,6 +56,11 @@ import kotlinx.coroutines.flow.first
  * what it pays back too ([loanMayMatch]), it settles nothing, posts nothing and leaves the credit to the lending hook,
  * whose question opens a screen that asks "a loan or the group" (design/spec/screens/03-getting-paid-back 84).
  *
+ * Income (1.0.0 part I, build/keep/v1.0.0/spec-I.md b10): money in that settles a balance is a friend paying the
+ * person back, never income. [settleCredit] puts a credit it settled with back to its plain guess when it has an income
+ * category, however it got it (the reader's rule, a payer rule, a tap, Home's question), and takes it off Home's
+ * question list. No link is kept, so the reset is for good: deleting the settle-up later does not count it again.
+ *
  * Only the settlement goes to the server; the SMS stays on the phone and nothing is logged.
  *
  * Owned by the settle-up area (docs/groups-build-plan.md).
@@ -66,6 +71,8 @@ import kotlinx.coroutines.flow.first
  * @param hasLoansWith 1.0.0 (build/keep/v1.0.0/spec-E.md R11): whether the friend with this person key has any loan with
  * the person, either way (`LendRepository.hasLoansWith` in the app); none by default. A clear match with such a friend
  * is asked, never settled by itself: money in from a friend who also lends may be a loan, and All square has no Undo.
+ * @param forgetIncomeAsk 1.0.0 part I: takes money in off Home's question list (`SettingsRepository.removeIncomeAsk`
+ * in the app); nothing by default.
  */
 class SettlementMatcher(
     private val context: Context,
@@ -76,6 +83,7 @@ class SettlementMatcher(
     private val clock: Clock,
     private val loanMayMatch: suspend (Expense) -> Boolean = { false },
     private val hasLoansWith: suspend (String) -> Boolean = { false },
+    private val forgetIncomeAsk: suspend (Long) -> Unit = {},
 ) : NewPaymentsHook {
     private val notifications by lazy { GroupNotifications(context) }
 
@@ -202,7 +210,7 @@ class SettlementMatcher(
                     notifications.postAskRepaid(credit.id, shortName(match.friend.name, everyone), credit.amountMinor)
                     return false
                 }
-                val settled = settleCredit(groups, match.friend, credit, clock.zone)
+                val settled = settleCredit(groups, match.friend, credit, clock.zone, expenses, forgetIncomeAsk)
                 if (settled.isEmpty()) return false
                 val largest = settled.maxBy { it.amountMinor }
                 notifications.postRepaid(
@@ -265,12 +273,26 @@ class SettlementMatcher(
          * settlement is dated and named after the SMS's day in [zone] (`GroupsRepository.recordSmsSettlement`), so the
          * payer's own match of the payment is the same settlement.
          *
+         * 1.0.0 part I (spec-I.md b10): once anything is settled, the money in is a friend paying back and never income.
+         * A credit in an income category goes back to its plain guess ([ExpenseRepository.clearIncome]) and leaves Home's
+         * question list ([forgetIncomeAsk]). Both callers pass both: the matcher at arrival and Money received's "Yes,
+         * clear it".
+         *
+         * @param expenses where the money in's income category is taken off.
+         * @param forgetIncomeAsk takes the money in off Home's question list.
          * @return the transfers settled.
          */
-        suspend fun settleCredit(groups: GroupsRepository, friend: OwingFriend, credit: Expense, zone: ZoneId): List<OwedTransfer> {
+        suspend fun settleCredit(
+            groups: GroupsRepository,
+            friend: OwingFriend,
+            credit: Expense,
+            zone: ZoneId,
+            expenses: ExpenseRepository,
+            forgetIncomeAsk: suspend (Long) -> Unit,
+        ): List<OwedTransfer> {
             val method = if (credit.paidWith == PaidWith.UPI) SettleMethod.UPI else SettleMethod.OTHER
             val day = smsDate(credit, zone)
-            return friend.transfers.filter { transfer ->
+            val settled = friend.transfers.filter { transfer ->
                 try {
                     groups.recordSmsSettlement(transfer.groupId, transfer.memberId, transfer.myMemberId, transfer.amountMinor, method, day)
                     true
@@ -280,6 +302,11 @@ class SettlementMatcher(
                     false
                 }
             }
+            if (settled.isNotEmpty()) {
+                expenses.clearIncome(credit.id)
+                forgetIncomeAsk(credit.id)
+            }
+            return settled
         }
     }
 }

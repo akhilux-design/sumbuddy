@@ -864,12 +864,16 @@ object LendSamples {
         month = november,
     )
 
-    /** E 100 "Expense detail (money in, can be borrowed)": "Borrowed from a friend" over "Delete expense". */
+    /**
+     * E 100 "Expense detail (money in, can be borrowed)": "Borrowed from a friend" over "Delete expense". 1.0.0 part I
+     * (S21): plain money in also shows the "Count as income" card after its rows (as E 101 and H 246, which copy this).
+     */
     val detailCanBeBorrowed: ExpenseDetailUiState.Shown = ExpenseDetailUiState.Shown(
         details = snehaMoneyIn,
         edit = null,
         confirmingDelete = false,
         borrowable = true,
+        countable = true,
     )
 
     /** E 101 "... can be borrowed or marked as repaid": Rahul's ₹1,000 while a loan to him is open. */
@@ -1643,7 +1647,8 @@ object LendSamples {
     private val moneyInToPick = listOf(
         MoneyInRow(50, "Ankit Jain", LocalDate.of(2026, 11, 15), 200_000, "INR", hdfcBankAccount, PaidWith.UPI),
         MoneyInRow(51, "Priya Nair", nov14, 80_000, "INR", hdfcBankAccount, PaidWith.UPI),
-        MoneyInRow(52, "Bluepeak Software Pvt Ltd", nov1, 8_500_000, "INR", hdfcBankAccount, PaidWith.BANK_TRANSFER),
+        // 1.0.0 part I (S21): a counted salary is never listed here, so the third row is a person's money in.
+        MoneyInRow(52, "Kiran Patel", LocalDate.of(2026, 11, 9), 150_000, "INR", hdfcBankAccount, PaidWith.UPI),
     )
 
     /** E 142 "Add a loan (Borrowed)": the toggle on Borrowed, "Came into your bank?", the lenders. */

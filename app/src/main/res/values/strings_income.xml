@@ -1,0 +1,140 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Income (1.0.0 part I, build/keep/v1.0.0/spec-I.md; design/spec/v1.0.0 I 250 to I 296). Money in that the person, their
+  payer rule or the bank's salary words count as income. Every name starts with income_. Home's question and bars are in
+  strings_home.xml, Activity's chip, tile and empty state in strings_activity.xml, Your month's section in
+  strings_month.xml.
+-->
+<resources>
+    <!-- The five income categories and the line under each on Choose category (I 296). -->
+    <string name="income_category_salary">Salary</string>
+    <string name="income_category_salary_examples">From your employer</string>
+    <string name="income_category_pocket_money">Pocket money</string>
+    <string name="income_category_pocket_money_examples">From family</string>
+    <string name="income_category_gift">Gift</string>
+    <string name="income_category_gift_examples">Money given to you</string>
+    <string name="income_category_interest">Interest</string>
+    <string name="income_category_interest_examples">From your bank or deposits</string>
+    <string name="income_category_other">Other income</string>
+    <string name="income_category_other_examples">Freelance work, rent, anything else</string>
+    <!-- Under the five rows of Choose category on an income (I 296). -->
+    <string name="income_category_plain_note">To make it plain money in, tap Not income on its page.</string>
+
+    <!-- The Income line of Home's card and Your month's card (I 250, I 279), and the word on an income's row. -->
+    <string name="income_line_label">Income</string>
+    <!-- What a screen reader says for the line inside its card, never "plus": ₹85,000 -->
+    <string name="income_line_spoken">Income, %1$s</string>
+    <!-- An income amount by itself: +₹85,000. Nothing counted reads the plain amount, ₹0. -->
+    <string name="income_amount_plus">+%1$s</string>
+    <!-- What a screen reader says for a signed amount by itself, never "plus sign": ₹85,000 -->
+    <string name="income_amount_spoken">plus %1$s</string>
+    <!-- The meta of an income's row in Activity, Home's LATEST and Expense added (I 251, I 274, I 275). -->
+    <string name="income_row_meta">Income</string>
+    <!-- "Pocket money · UPI" under an income row's payer: the category, then how it came or the account. -->
+    <string name="income_row_detail">%1$s · %2$s</string>
+    <!-- What a screen reader says for an income row: Mom, pocket money, UPI, ₹2,000 -->
+    <string name="income_row_spoken">%1$s, %2$s, %3$s, plus %4$s, income</string>
+
+    <!-- An income's page (Expense detail, I 288 to I 291). -->
+    <string name="income_page_title">Income</string>
+    <string name="income_tag">Income</string>
+    <!-- November -->
+    <string name="income_counted_title">Counted in %1$s\'s income</string>
+    <!-- Why it counts, worked out when the page opens; first match wins. -->
+    <string name="income_reason_typed">Added by hand. Never counted as spending.</string>
+    <string name="income_reason_salary">The bank\'s message says salary. Never counted as spending.</string>
+    <!-- Lumen Design Studio LLP -->
+    <string name="income_reason_rule">You chose every time from %1$s. Never counted as spending.</string>
+    <string name="income_reason_counted">Counted as income. Never counted as spending.</string>
+    <string name="income_not_income">Not income</string>
+    <string name="income_delete">Delete income</string>
+
+    <!-- The card on plain money in's page (I 283; A 15, E 100, E 101, H 246). November -->
+    <string name="income_count_title">Count as income</string>
+    <string name="income_count_body">Salary, pocket money or a gift? Count it in %1$s\'s income.</string>
+
+    <!-- The bar after "Count as income" (I 288). -->
+    <string name="income_bar_counted_title">Counted as income</string>
+    <!-- With Every time on. Lumen Design Studio LLP -->
+    <string name="income_bar_counted_every_time">Later money from %1$s counts by itself.</string>
+    <!-- Without Every time. +₹12,000, November -->
+    <string name="income_bar_counted_once">%1$s is in %2$s\'s income.</string>
+    <!-- Home's bar after the question's "Income" (I 262). +₹12,000, Lumen Design Studio LLP -->
+    <string name="income_bar_counted_from">%1$s from %2$s</string>
+    <string name="income_bar_undo">Undo</string>
+    <!-- What a screen reader says for a bar: its title, then its line. Counted as income, plus ₹12,000 is in November's income. -->
+    <string name="income_bar_spoken">%1$s. %2$s</string>
+    <!-- The bar after "Not income" (I 292). November -->
+    <string name="income_bar_not_counted_title">Not counted as income</string>
+    <string name="income_bar_not_counted_body">It no longer counts in %1$s\'s income.</string>
+
+    <!-- "Not income?" (I 292). ₹85,000, Bluepeak Software Pvt Ltd, November -->
+    <string name="income_not_income_title">Not income?</string>
+    <string name="income_not_income_body">%1$s from %2$s goes back to plain money in. It no longer counts in %3$s\'s income.</string>
+    <!-- Money in that names no payer. ₹85,000, November -->
+    <string name="income_not_income_body_no_payer">%1$s goes back to plain money in. It no longer counts in %2$s\'s income.</string>
+    <!-- The switch, off at the start. Bluepeak Software Pvt Ltd -->
+    <string name="income_not_income_stop">Don\'t count money from %1$s by itself</string>
+    <string name="income_not_income_confirm">Not income</string>
+    <string name="income_not_income_keep">Keep it</string>
+
+    <!-- "Delete this income?" (I 294). November -->
+    <string name="income_delete_title">Delete this income?</string>
+    <!-- Typed by hand, or read from a notification: there is no bank message. -->
+    <string name="income_delete_body">It will not count in %1$s\'s income any more.</string>
+    <!-- Read from a bank SMS. -->
+    <string name="income_delete_body_read">It will not count in %1$s\'s income any more. The bank message stays on your phone.</string>
+    <string name="income_delete_confirm">Delete</string>
+    <string name="income_delete_keep">Keep it</string>
+    <!-- A deleted income's page (I 294, after); its button is payment_detail_add_back, "Count it again". -->
+    <string name="income_deleted_title">Not counted</string>
+    <string name="income_deleted_body">Deleted. It is listed under Ignored in Activity.</string>
+
+    <!-- An income's Edit (I 293) and the Add income form (I 267). -->
+    <string name="income_from_label">Where did it come from?</string>
+    <string name="income_from_hint">Salary, Mom, freelance work</string>
+
+    <!-- The Count as income sheet (I 284 to I 287, I 295). -->
+    <string name="income_sheet_title">Count as income</string>
+    <!-- +₹12,000, Lumen Design Studio LLP, Today -->
+    <string name="income_sheet_subtitle">%1$s from %2$s · %3$s</string>
+    <!-- Money in that names no payer. +₹12,000, Today -->
+    <string name="income_sheet_subtitle_no_payer">%1$s · %2$s</string>
+    <string name="income_sheet_category">Category</string>
+    <!-- Lumen Design Studio LLP -->
+    <string name="income_sheet_every_time">Every time from %1$s</string>
+    <string name="income_sheet_every_time_body">Later money from them counts by itself.</string>
+    <!-- ₹85,000, 1 Nov -->
+    <string name="income_sheet_line_typed">You added %1$s of income by hand on %2$s. Count both?</string>
+    <string name="income_sheet_line_refund">This looks like a refund.</string>
+    <string name="income_sheet_line_own">This looks like money from your own account. Moving money is not income.</string>
+    <string name="income_sheet_line_email">Read from an email, so it counts only when you choose.</string>
+    <string name="income_sheet_line_always">Refunds, cashback and money a friend gives back are not income.</string>
+    <string name="income_sheet_error">Choose what kind of income it is.</string>
+    <string name="income_sheet_confirm">Count as income</string>
+    <string name="income_sheet_cancel">Cancel</string>
+
+    <!-- Add expense's switch and the Add income form (I 266 to I 273). -->
+    <string name="income_add_switch_expense">Expense</string>
+    <string name="income_add_switch_income">Income</string>
+    <!-- What a screen reader calls the switch. -->
+    <string name="income_add_switch_group">Expense or income</string>
+    <string name="income_add_title">Add income</string>
+    <string name="income_add_came_in_as">Came in as</string>
+    <string name="income_add_cash">Cash</string>
+    <string name="income_add_upi">UPI</string>
+    <string name="income_add_bank">Bank</string>
+    <string name="income_add_button">Add income</string>
+    <!-- Under the amount, never blocking (I 270). ₹85,000, Bluepeak Software Pvt Ltd, 1 Nov -->
+    <string name="income_add_already">%1$s from %2$s on %3$s is already in your income.</string>
+    <!-- The income already counted names no payer. ₹85,000, 1 Nov -->
+    <string name="income_add_already_no_payer">%1$s on %2$s is already in your income.</string>
+
+    <!-- Added to November, for an income (I 274). ₹2,000, Mom -->
+    <string name="income_added_body">%1$s from %2$s is in your income.</string>
+    <string name="income_added_body_no_payer">%1$s is in your income.</string>
+    <!-- The tile's label. November -->
+    <string name="income_added_tile">%1$s income so far</string>
+    <!-- What a screen reader says for the tile, never "plus": November, ₹87,000 -->
+    <string name="income_added_tile_spoken">%1$s income so far, %2$s</string>
+</resources>

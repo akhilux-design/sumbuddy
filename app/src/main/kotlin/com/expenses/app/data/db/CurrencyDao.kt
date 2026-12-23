@@ -19,12 +19,15 @@ import kotlinx.coroutines.flow.Flow
  * nor does money in: the app lists every credit read as ADDED by itself, so ADDED on a credit never means the person
  * did anything (1.0.0 W4 review, questions.md BW4-7). Money in marked as borrowed or as paying back a loan counts
  * through its loan.
+ * @param typedIncome of [typed], the money in (1.0.0 part I, build/keep/v1.0.0/spec-I.md G 187): an income typed by
+ * hand, the only money in a person can type. "Delete US dollars?" counts it apart from the payments.
  */
 data class CurrencyRowCounts(
     val currency: String,
     val typed: Int,
     val fromPhone: Int,
     val fromPhoneKept: Int,
+    val typedIncome: Int = 0,
 )
 
 /**
@@ -58,7 +61,8 @@ interface CurrencyDao {
             "SUM(CASE WHEN source = 'MANUAL' THEN 1 ELSE 0 END) AS typed, " +
             "SUM(CASE WHEN source = 'SMS' THEN 1 ELSE 0 END) AS fromPhone, " +
             "SUM(CASE WHEN source = 'SMS' AND ((status = 'ADDED' AND direction = 'DEBIT') OR status IN ('LENT', 'GAVE_BACK')) " +
-            "THEN 1 ELSE 0 END) AS fromPhoneKept " +
+            "THEN 1 ELSE 0 END) AS fromPhoneKept, " +
+            "SUM(CASE WHEN source = 'MANUAL' AND direction = 'CREDIT' THEN 1 ELSE 0 END) AS typedIncome " +
             "FROM expenses GROUP BY currency",
     )
     fun observeRowCounts(): Flow<List<CurrencyRowCounts>>

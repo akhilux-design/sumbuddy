@@ -5,6 +5,7 @@ import android.app.Application
 import android.app.Notification
 import android.app.NotificationManager
 import com.expenses.app.MainActivity
+import com.expenses.app.data.category.Category
 import com.expenses.app.data.model.ExpenseStatus
 import com.expenses.app.data.model.PaidWith
 import com.expenses.app.data.repository.TestClock
@@ -34,6 +35,7 @@ import com.expenses.app.ui.nav.AppLink
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
+import java.time.YearMonth
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -254,6 +256,65 @@ class SettlementMatcherTest {
         // Money in stays money in.
         assertEquals(ExpenseStatus.ADDED, env.expenses.get(credit)!!.status)
     }
+
+    // ---- 1.0.0 part I: a friend settling up is never income (build/keep/v1.0.0/spec-I.md b10) ----
+
+    @Test fun aCreditThatSettlesIsNotIncomeAndLeavesTheQuestionList() = runTest {
+        val forgotten = ArrayList<Long>()
+        val forgetting = SettlementMatcher(context, env.groups, env.expenses, extras, env.signedIn, clock, forgetIncomeAsk = { forgotten += it })
+        env.seedGroup()
+        env.groupExpense(G1, M_ME, 240_000, listOf(M_ME, M_RAHUL))
+        // Counted when it was read (a rule of the person's for Rahul), before the matcher sees it.
+        val credit = env.smsCredit(120_000, "Rahul")
+        assertNotNull(env.expenses.countAsIncome(credit, Category.OTHER_INCOME, everyTime = true))
+        assertEquals(120_000L, income())
+
+        assertEquals(setOf(credit), forgetting.onNewPayments(credits(credit)))
+
+        assertEquals(0L, income())
+        assertEquals(Category.OTHER, env.expenses.get(credit)!!.category)
+        assertEquals(ExpenseStatus.ADDED, env.expenses.get(credit)!!.status)
+        assertEquals(listOf(credit), forgotten)
+        // The person's rule stays; only this money in is a payback.
+        assertEquals(Category.OTHER_INCOME, env.expenses.incomeRuleFor("Rahul"))
+
+        // No link is kept: deleting the settle-up later does not count it again.
+        env.groups.deleteSettlement(settlements().single().id)
+        assertEquals(0L, income())
+        assertEquals(Category.OTHER, env.expenses.get(credit)!!.category)
+    }
+
+    @Test fun aCreditThatSettlesNothingKeepsItsIncome() = runTest {
+        val forgotten = ArrayList<Long>()
+        val forgetting = SettlementMatcher(context, env.groups, env.expenses, extras, env.signedIn, clock, forgetIncomeAsk = { forgotten += it })
+        env.seedGroup()
+        env.groupExpense(G1, M_ME, 240_000, listOf(M_ME, M_RAHUL))
+        val credit = env.smsCredit(90_000, "Rahul")
+        assertNotNull(env.expenses.countAsIncome(credit, Category.OTHER_INCOME, everyTime = false))
+
+        assertTrue(forgetting.onNewPayments(credits(credit)).isEmpty())
+
+        assertEquals(90_000L, income())
+        assertTrue(forgotten.isEmpty())
+    }
+
+    @Test fun aSettleUpReadFromAMessageIsKnownWhenTheBanksOwnSmsComes() = runTest {
+        // The settle-up keeps no link to the money in, so the reader asks this before the bank's SMS may count it again.
+        env.seedGroup()
+        env.groupExpense(G1, M_ME, 240_000, listOf(M_ME, M_RAHUL))
+        val credit = env.smsCredit(120_000, "Rahul")
+        assertFalse(env.expenses.mayHaveSettledUp(env.expenses.get(credit)!!))
+
+        matcher.onNewPayments(credits(credit))
+
+        val row = env.expenses.get(credit)!!
+        assertTrue(env.expenses.mayHaveSettledUp(row))
+        // Another day's money, or less than was settled, is not that payment.
+        assertFalse(env.expenses.mayHaveSettledUp(row.copy(smsReceivedAt = row.smsReceivedAt!!.plus(Duration.ofDays(2)))))
+        assertFalse(env.expenses.mayHaveSettledUp(row.copy(amountMinor = 119_999)))
+    }
+
+    private suspend fun income(): Long = env.expenses.observeMonthIncome(YearMonth.of(2026, 11)).first()
 
     @Test fun aCreditOfOneGroupsAmountSettlesThatGroupOnly() = runTest {
         env.seedGroup()

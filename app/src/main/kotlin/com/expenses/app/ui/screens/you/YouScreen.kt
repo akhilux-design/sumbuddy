@@ -201,9 +201,9 @@ fun YouScreen(
             InfoRow(
                 title = stringResource(R.string.you_categories_title),
                 subtitle = if (state.customCategoryCount == 0) {
-                    stringResource(R.string.you_categories_body_none, Category.entries.size)
+                    stringResource(R.string.you_categories_body_none, Category.spending.size)
                 } else {
-                    stringResource(R.string.you_categories_body, Category.entries.size, state.customCategoryCount)
+                    stringResource(R.string.you_categories_body, Category.spending.size, state.customCategoryCount)
                 },
                 icon = AppIcon.Folder,
                 onClick = { onEvent(YouEvent.OpenCategories) },

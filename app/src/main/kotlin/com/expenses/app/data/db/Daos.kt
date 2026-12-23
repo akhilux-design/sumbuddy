@@ -43,6 +43,25 @@ private const val LISTED_E = "(:every OR e.currency = :open OR (:open = 'INR' AN
 /** [LISTED_E] on `expenses` without an alias. */
 private const val LISTED = "(:every OR currency = :open OR (:open = 'INR' AND currency NOT IN (:added)))"
 
+/**
+ * The five income categories as SQL (1.0.0 part I, build/keep/v1.0.0/spec-I.md b1). A test checks that it names
+ * exactly [Category.income].
+ */
+internal const val INCOME_IN = "('SALARY', 'POCKET_MONEY', 'GIFT', 'INTEREST', 'OTHER_INCOME')"
+
+/**
+ * **What income is** (spec-I.md b1, the one rule) on `expenses e LEFT JOIN accounts a ON a.id = e.accountId`: money in
+ * that is ADDED, in one of the five income categories, in exactly `:currency` (never the lists' [LISTED_E], which lists
+ * a row of a currency not added under rupees: $500 must never count as ₹500), listed (into no account or a tracked
+ * one), and neither a borrowed loan's money in nor a repayment's. Every income figure and every "is this counted?"
+ * read uses this one text.
+ */
+private const val COUNTED_INCOME_E =
+    "e.direction = 'CREDIT' AND e.status = 'ADDED' AND e.category IN " + INCOME_IN + " AND e.currency = :currency " +
+        "AND (a.id IS NULL OR a.tracked = 1) " +
+        "AND e.id NOT IN (SELECT creditExpenseId FROM lend_repayments WHERE creditExpenseId IS NOT NULL) " +
+        "AND e.id NOT IN (SELECT expenseId FROM lend_loans WHERE expenseId IS NOT NULL)"
+
 /** Database access for [Account]. Use [com.expenses.app.data.repository.AccountRepository] instead. */
 @Dao
 interface AccountDao {
@@ -340,6 +359,98 @@ interface ExpenseDao {
     )
     fun observeNotCountedTotals(from: Instant, to: Instant, currency: String): Flow<List<CategoryTotal>>
 
+    /**
+     * The income in [currency] between [from] (included) and [to] (excluded), in minor units: the sum of the money in
+     * the one rule counts ([COUNTED_INCOME_E], spec-I.md b1). Its whole amount counts; money in has no share. 0 for none.
+     */
+    @Query(
+        "SELECT COALESCE(SUM(e.amountMinor), 0) FROM expenses e LEFT JOIN accounts a ON a.id = e.accountId " +
+            "WHERE " + COUNTED_INCOME_E + " AND e.occurredAt >= :from AND e.occurredAt < :to",
+    )
+    fun observeIncome(from: Instant, to: Instant, currency: String): Flow<Long>
+
+    /**
+     * Per income category, the count and the sum of the income [observeIncome] counts, largest first: Month view's
+     * INCOME section. An income is never in one of the person's own categories.
+     */
+    @Query(
+        "SELECT e.category AS category, COUNT(*) AS count, SUM(e.amountMinor) AS totalMinor, NULL AS custom_id, " +
+            "NULL AS custom_name, NULL AS custom_icon FROM expenses e LEFT JOIN accounts a ON a.id = e.accountId " +
+            "WHERE " + COUNTED_INCOME_E + " AND e.occurredAt >= :from AND e.occurredAt < :to " +
+            "GROUP BY e.category ORDER BY totalMinor DESC, e.category",
+    )
+    fun observeIncomeTotals(from: Instant, to: Instant, currency: String): Flow<List<CategoryTotal>>
+
+    /**
+     * The incomes typed by hand (MANUAL, ADDED, an income category) of exactly [amountMinor] in [currency] that happened
+     * from [from] (included) to [to] (excluded), newest first: money in read from the bank within 3 days of one is the
+     * bank's copy of money already typed, so it never counts by itself (spec-I.md b3 point 6, b6).
+     */
+    @Query(
+        "SELECT * FROM expenses WHERE source = 'MANUAL' AND direction = 'CREDIT' AND status = 'ADDED' " +
+            "AND category IN " + INCOME_IN + " AND amountMinor = :amountMinor AND currency = :currency " +
+            "AND occurredAt >= :from AND occurredAt < :to ORDER BY occurredAt DESC, id DESC",
+    )
+    suspend fun typedIncomeNear(amountMinor: Long, currency: String, from: Instant, to: Instant): List<Expense>
+
+    /**
+     * The counted incomes ([COUNTED_INCOME_E]: typed or read) of exactly [amountMinor] in [currency] that happened from
+     * [from] (included) to [to] (excluded), newest first: Add income's "already in your income" line (spec-I.md b5).
+     */
+    @Query(
+        "SELECT e.* FROM expenses e LEFT JOIN accounts a ON a.id = e.accountId " +
+            "WHERE " + COUNTED_INCOME_E + " AND e.amountMinor = :amountMinor " +
+            "AND e.occurredAt >= :from AND e.occurredAt < :to ORDER BY e.occurredAt DESC, e.id DESC",
+    )
+    suspend fun countedIncomeNear(amountMinor: Long, currency: String, from: Instant, to: Instant): List<Expense>
+
+    /**
+     * True when expense [id] is income by the one rule ([COUNTED_INCOME_E]) in [currency]: what an income's page and
+     * rows ask before they show the income look (spec-I.md b1, "the same rule decides the look").
+     */
+    @Query(
+        "SELECT EXISTS(SELECT 1 FROM expenses e LEFT JOIN accounts a ON a.id = e.accountId " +
+            "WHERE e.id = :id AND " + COUNTED_INCOME_E + ")",
+    )
+    fun observeIsIncome(id: Long, currency: String): Flow<Boolean>
+
+    /**
+     * Writes what counting money in as income writes (spec-I.md b4): the income [category], no category of the person's
+     * own, Just me. Only on money in ([Direction.CREDIT]); a payment is never changed. Returns the rows changed.
+     */
+    @Query(
+        "UPDATE expenses SET category = :category, customCategoryId = NULL, scope = 'ME' " +
+            "WHERE id = :id AND direction = 'CREDIT'",
+    )
+    suspend fun setIncome(id: Long, category: Category): Int
+
+    /** True when money in [id] is a friend paying a lent loan back: a repayment was made from it (0.4.0). */
+    @Query("SELECT EXISTS(SELECT 1 FROM lend_repayments WHERE creditExpenseId = :id)")
+    suspend fun isRepaymentMoneyIn(id: Long): Boolean
+
+    /** True when money in [id] is the money in of a borrowed loan (1.0.0 part E). */
+    @Query("SELECT EXISTS(SELECT 1 FROM lend_loans WHERE expenseId = :id)")
+    suspend fun isLoanMoneyIn(id: Long): Boolean
+
+    /**
+     * True when a settle-up of at most [amountMinor] paid to the person was matched from a message and is dated from
+     * [from] to [to] (both included). A settle-up keeps no link to the money in it was matched from (1.0.0 part I,
+     * spec-I.md b10), so this is how the reader knows that money it is about to rewrite may be a friend paying back.
+     */
+    @Query(
+        "SELECT EXISTS(SELECT 1 FROM grp_settlements s JOIN grp_groups g ON g.id = s.groupId " +
+            "WHERE s.matchedFromSms = 1 AND s.toMemberId = g.myMemberId AND s.amountMinor <= :amountMinor " +
+            "AND s.occurredOn >= :from AND s.occurredOn <= :to)",
+    )
+    suspend fun hasSettleUpFromMessage(amountMinor: Long, from: LocalDate, to: LocalDate): Boolean
+
+    /** Puts back the category and scope money in had before it was counted as income (Undo, spec-I.md b4). */
+    @Query(
+        "UPDATE expenses SET category = :category, customCategoryId = :customCategoryId, scope = :scope " +
+            "WHERE id = :id AND direction = 'CREDIT'",
+    )
+    suspend fun setCategoryAndScope(id: Long, category: Category, customCategoryId: Long?, scope: ExpenseScope): Int
+
     /** DETECTED expenses whose account is tracked (or unknown), newest first, listed in the open currency ([LISTED_E]). */
     @Transaction
     @Query(
@@ -401,16 +512,33 @@ interface ExpenseDao {
     /**
      * Money in read from SMS, with its SMS text, as it was stored (CREDIT and ADDED: listed, never counted) and not acted
      * on: no note, not split, not in Family or a group, not a repayment of a loan (0.4.0), not the money in of a borrowed
-     * loan (1.0.0, spec-E.md b14). Only these rows can be removed by [com.expenses.app.sms.ParserRulesCleanup].
+     * loan (1.0.0, spec-E.md b14), not in an income category (1.0.0 part I: income is never removed). Only these rows
+     * can be removed by [com.expenses.app.sms.ParserRulesCleanup].
      */
     @Query(
         "SELECT * FROM expenses WHERE source = 'SMS' AND originalMessage IS NOT NULL AND smsSender IS NOT NULL " +
             "AND groupExpenseId IS NULL AND scope = 'ME' AND note IS NULL AND myShareMinor = amountMinor " +
-            "AND direction = 'CREDIT' AND status = 'ADDED' " +
+            "AND direction = 'CREDIT' AND status = 'ADDED' AND category NOT IN " + INCOME_IN + " " +
             "AND id NOT IN (SELECT creditExpenseId FROM lend_repayments WHERE creditExpenseId IS NOT NULL) " +
             "AND id NOT IN (SELECT expenseId FROM lend_loans WHERE expenseId IS NOT NULL)",
     )
     suspend fun untouchedSmsMoneyIn(): List<Expense>
+
+    /**
+     * Money in read from SMS whose text was kept, ADDED, not in an income category yet and linked to neither a borrowed
+     * loan nor a repayment: what the update pass of [com.expenses.app.sms.ParserRulesCleanup] re-reads once for salary
+     * words (1.0.0 part I, spec-I.md b3, SI16). Unlike [untouchedSmsMoneyIn], a note or a scope the person set does not
+     * leave a row out: the pass checks itself that the category is still the plain guess.
+     */
+    @Transaction
+    @Query(
+        "SELECT * FROM expenses WHERE source = 'SMS' AND originalMessage IS NOT NULL AND smsSender IS NOT NULL " +
+            "AND groupExpenseId IS NULL AND direction = 'CREDIT' AND status = 'ADDED' " +
+            "AND category NOT IN " + INCOME_IN + " " +
+            "AND id NOT IN (SELECT creditExpenseId FROM lend_repayments WHERE creditExpenseId IS NOT NULL) " +
+            "AND id NOT IN (SELECT expenseId FROM lend_loans WHERE expenseId IS NOT NULL)",
+    )
+    suspend fun keptSmsMoneyIn(): List<ExpenseWithAccount>
 
     /** The personal row linked to a group expense, or null. */
     @Query("SELECT * FROM expenses WHERE groupExpenseId = :groupExpenseId")

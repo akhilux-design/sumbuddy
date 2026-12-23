@@ -71,11 +71,19 @@
         <item quantity="one">%1$s loan</item>
         <item quantity="other">%1$s loans</item>
     </plurals>
-    <!-- "6 payments and 1 loan in US dollars are deleted.": %1$s the payments, %2$s the loans, %3$s the name for
-         many. -->
+    <!-- 1.0.0 part I (G 187): income typed by hand in the currency, counted apart from the payments. -->
+    <plurals name="currency_delete_income">
+        <item quantity="one">%1$s income</item>
+        <item quantity="other">%1$s incomes</item>
+    </plurals>
+    <!-- Two kinds, "6 payments and 1 loan in US dollars are deleted.": %1$s and %2$s the kinds in the order payments,
+         income, loans; %3$s the name for many. -->
     <string name="currency_delete_both">%1$s and %2$s in %3$s are deleted.</string>
-    <!-- Only payments or only loans: "1 payment in US dollars is deleted." %1$s the payments or the loans
-         (currency_delete_payments, currency_delete_loans), %2$s the name for many; the quantity is their count. -->
+    <!-- All three, "6 payments, 1 income and 1 loan in US dollars are deleted.": %4$s the name for many. -->
+    <string name="currency_delete_three">%1$s, %2$s and %3$s in %4$s are deleted.</string>
+    <!-- One kind only: "1 payment in US dollars is deleted." %1$s the payments, the income or the loans
+         (currency_delete_payments, currency_delete_income, currency_delete_loans), %2$s the name for many; the
+         quantity is their count. -->
     <plurals name="currency_delete_one_kind">
         <item quantity="one">%1$s in %2$s is deleted.</item>
         <item quantity="other">%1$s in %2$s are deleted.</item>

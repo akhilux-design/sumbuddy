@@ -1,6 +1,8 @@
 package com.expenses.app.data.settings
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import com.expenses.app.data.income.IncomeAsk
+import com.expenses.app.data.income.IncomeAskEntry
 import com.expenses.app.data.model.OpenCurrency
 import java.io.File
 import java.nio.file.Files
@@ -177,5 +179,36 @@ class SettingsRepositoryTest {
         repo.setCurrencies(emptySet())
         assertEquals("INR", repo.settings.first().currentCurrency)
         assertEquals(setOf("INR"), repo.settings.first().currencies)
+    }
+
+    // ---- 1.0.0 part I: Home's question list (build/keep/v1.0.0/spec-I.md b3, c1) ----
+
+    @Test fun theQuestionListKeepsNewestFirstAndEachPaymentOnce() = runTest {
+        val repo = repository()
+        val day = Instant.parse("2026-11-16T06:30:00Z")
+        assertTrue(repo.incomeAsks.first().isEmpty())
+
+        repo.addIncomeAsk(7, day.minusSeconds(600))
+        repo.addIncomeAsk(9, day)
+        repo.addIncomeAsk(7, day.minusSeconds(300))
+        assertEquals(listOf(IncomeAskEntry(9, day), IncomeAskEntry(7, day.minusSeconds(300))), repo.incomeAsks.first())
+
+        // Answered, counted or linked: it leaves. One that is not there changes nothing.
+        repo.removeIncomeAsk(9)
+        repo.removeIncomeAsk(1_000)
+        assertEquals(listOf(7L), repo.incomeAsks.first().map { it.expenseId })
+    }
+
+    @Test fun aQuestionGoesThirtyDaysAfterTheMoneyArrived() = runTest {
+        val repo = repository()
+        val now = Instant.parse("2026-11-16T06:30:00Z")
+        repo.addIncomeAsk(1, now.minus(IncomeAsk.KEEP).minusMillis(1))
+        repo.addIncomeAsk(2, now.minus(IncomeAsk.KEEP))
+        repo.addIncomeAsk(3, now)
+
+        repo.pruneIncomeAsks(now)
+        assertEquals(listOf(3L, 2L), repo.incomeAsks.first().map { it.expenseId })
+        repo.pruneIncomeAsks(now.plusMillis(1))
+        assertEquals(listOf(3L), repo.incomeAsks.first().map { it.expenseId })
     }
 }

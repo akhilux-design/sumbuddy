@@ -8,6 +8,8 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
+import com.expenses.app.data.income.IncomeAsk
+import com.expenses.app.data.income.IncomeAskEntry
 import com.expenses.app.data.model.Expense
 import com.expenses.app.data.model.OpenCurrency
 import java.time.Instant
@@ -262,6 +264,49 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
     }
 
     /**
+     * Home's question list (1.0.0 part I, build/keep/v1.0.0/spec-I.md b3, c1): the money in the app may ask "Is this
+     * income?" about, newest arrival first. Only expense ids and arrival times are kept, on this phone. An entry leaves
+     * when its question is answered, when its money in is counted, linked, ignored or deleted ([removeIncomeAsk]), and
+     * 30 days after it arrived ([pruneIncomeAsks]). Entries that do not read are left out.
+     */
+    val incomeAsks: Flow<List<IncomeAskEntry>> = store.data
+        .map { prefs -> asksOf(prefs[INCOME_ASKS]) }
+        .distinctUntilChanged()
+
+    /**
+     * Puts money in [expenseId], which arrived at [arrivedAt], on Home's question list ([incomeAsks]). One already on
+     * the list keeps its place with the new time (Undo puts a question back with the time it arrived).
+     */
+    suspend fun addIncomeAsk(expenseId: Long, arrivedAt: Instant) {
+        store.edit { prefs ->
+            val others = asksOf(prefs[INCOME_ASKS]).filterNot { it.expenseId == expenseId }
+            prefs[INCOME_ASKS] = (others + IncomeAskEntry(expenseId, arrivedAt)).mapTo(mutableSetOf()) { it.encode() }
+        }
+    }
+
+    /** Takes money in [expenseId] off Home's question list; nothing happens when it is not on it. */
+    suspend fun removeIncomeAsk(expenseId: Long) {
+        store.edit { prefs ->
+            val stored = prefs[INCOME_ASKS] ?: return@edit
+            val kept = stored.filterTo(mutableSetOf()) { IncomeAskEntry.decode(it)?.expenseId != expenseId }
+            if (kept.size != stored.size) prefs[INCOME_ASKS] = kept
+        }
+    }
+
+    /**
+     * Drops the questions whose money in arrived more than 30 days before [now] ([IncomeAsk.KEEP]), and entries that do
+     * not read. Runs at app start; the money in stays plain money in, and its page still offers "Count as income".
+     */
+    suspend fun pruneIncomeAsks(now: Instant) {
+        val oldest = now.minus(IncomeAsk.KEEP)
+        store.edit { prefs ->
+            val stored = prefs[INCOME_ASKS] ?: return@edit
+            val kept = stored.filterTo(mutableSetOf()) { entry -> IncomeAskEntry.decode(entry)?.arrivedAt?.isBefore(oldest) == false }
+            if (kept.size != stored.size) prefs[INCOME_ASKS] = kept
+        }
+    }
+
+    /**
      * Notes What's new of [versionCode] as announced (v0.3.3 81, suggestion 5), in one edit, and says whether this call
      * did it: true the first time for a version newer than the last one announced, false after that. Home announces a
      * version only when this is true, so the bar shows at most once per version.
@@ -306,5 +351,12 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
         val PHOTO_SWEEP_DAY = longPreferencesKey("photo_sweep_day")
         val CURRENT_CURRENCY = stringPreferencesKey("current_currency")
         val CURRENCIES = stringSetPreferencesKey("currencies")
+
+        /** 1.0.0 part I (spec-I.md c1): Home's question list, `"<expenseId>:<arrivedAtEpochMs>"` each. */
+        val INCOME_ASKS = stringSetPreferencesKey("income_asks")
+
+        /** The entries of [INCOME_ASKS] that read, newest arrival first (then the larger id). */
+        fun asksOf(entries: Set<String>?): List<IncomeAskEntry> = entries.orEmpty().mapNotNull(IncomeAskEntry::decode)
+            .sortedWith(compareByDescending<IncomeAskEntry> { it.arrivedAt }.thenByDescending { it.expenseId })
     }
 }

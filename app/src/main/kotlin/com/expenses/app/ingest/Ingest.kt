@@ -75,6 +75,10 @@ interface IngestPipeline {
  *
  * @param detected new DETECTED debits, oldest first; each needs a "payment detected" notification.
  * @param credits new credits stored as ADDED (refunds, cashback, money received).
+ * @param incomeAsks 1.0.0 part I (build/keep/v1.0.0/spec-I.md b3): the new credits Home may ask "Is this income?" about,
+ * among [credits]: a company's bank transfer of ₹1,000 or more that did not count by itself
+ * ([com.expenses.app.data.income.IncomeAsk.asks]). Only the live readers put them on the question list
+ * ([NewPaymentsFollowUp]); a history scan ignores them.
  * @param newAccounts accounts seen for the first time.
  * @param cardBills card bills stored or updated.
  * @param reviewItems new Needs review items.
@@ -97,6 +101,7 @@ data class IngestResult(
     val skipped: Int = 0,
     val alreadyRead: Int = 0,
     val firstRead: List<SmsTimes> = emptyList(),
+    val incomeAsks: List<Expense> = emptyList(),
 )
 
 /**

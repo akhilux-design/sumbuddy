@@ -204,6 +204,7 @@ class CategoryFormViewModelTest {
 
         val state = vm.state.first { it != null }!!
         assertEquals(listOf(OwnCategoryRow(CustomCategory(id, "Pets", "heart"), 1)), state.own)
-        assertEquals(Category.entries, state.builtIn)
+        // 1.0.0 part I: the categories a payment can have; an income category is never listed here.
+        assertEquals(Category.spending, state.builtIn)
     }
 }

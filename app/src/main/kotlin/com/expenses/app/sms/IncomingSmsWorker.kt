@@ -99,7 +99,11 @@ class IncomingSmsWorker internal constructor(
             planCardBillReminders = { app.planCardBillReminders() },
             account = { app.account(it) },
             notify = { expense, account -> PaymentNotifications.show(applicationContext, expense, account) },
-        ).run(summary.result, now)
+            // 1.0.0 part I (spec-I.md b3): Home's question, for money in read live only.
+            askAboutIncome = { id, arrivedAt -> app.settings.addIncomeAsk(id, arrivedAt) },
+            // Money in that arrived before the last read this app finished was not read live: with no read finished yet
+            // (the first scan did not end) this read is a history scan, which never asks.
+        ).run(summary.result, now, liveFrom = settings.lastScanAt?.minus(OVERLAP) ?: Instant.MAX)
 
         // The SMS is in only when this run read it for the first time. A message read before (by an earlier run, or by
         // another reader meanwhile) says nothing about this SMS, however close.

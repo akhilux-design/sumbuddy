@@ -184,9 +184,14 @@ data class ExpenseDetail(val expenseId: Long)
  * group); null from Home and Activity.
  * @param family 1.0.0 (build/keep/v1.0.0/spec-F.md b1, F 155, F 156): opened from Home's Family side, so Count it in
  * starts on Family (ignored outside rupees); false everywhere else.
+ * @param income 1.0.0 part I (build/keep/v1.0.0/spec-I.md b5, I 267): the form's switch opens on Income ("+ Add income"
+ * on Month view and in Activity's empty Income filter); false everywhere else. A Boolean, never an enum
+ * (`RouteArgumentsTest`).
+ * @param day 1.0.0 part I: the day the form starts on, as an epoch day (the last day of a past month that Month view
+ * shows), or null for today.
  */
 @Serializable
-data class AddExpense(val groupId: String? = null, val family: Boolean = false)
+data class AddExpense(val groupId: String? = null, val family: Boolean = false, val income: Boolean = false, val day: Long? = null)
 
 /**
  * Review payments (design 02-everyday/34 to 38): the payments waiting for a decision as a stack of cards, swiped
@@ -762,6 +767,26 @@ data object AddCurrency
  */
 @Serializable
 data class ExpensePhoto(val expenseId: Long)
+
+// ---- 1.0.0 part I (S21): income (build/keep/v1.0.0/spec-I.md b4, I 284 to I 287, I 295) ----
+
+/**
+ * The Count as income sheet for money in (I 284): the five income categories, "Every time from <payer>" and "Count as
+ * income". A bottom sheet drawn over the screen that opened it (money in's page, Home's question), which stays under
+ * it. Counting hands the page what it changed under [INCOME_COUNTED_KEY], for the bar's Undo. Owned by the income
+ * screens.
+ *
+ * @param expenseId the money in to count.
+ */
+@Serializable
+data class CountAsIncome(val expenseId: Long)
+
+/**
+ * Saved-state key under which [CountAsIncome] hands the screen below what counting changed: an
+ * [IncomeBefore][com.expenses.app.data.income.IncomeBefore] encoded as text (`IncomeBefore.encode`), which the bar's
+ * Undo gives back to `ExpenseRepository.undoIncome`. The reader clears it once read.
+ */
+const val INCOME_COUNTED_KEY: String = "income_counted"
 
 /** The route of each main tab. */
 val MainTab.route: Any

@@ -1,10 +1,15 @@
 package com.expenses.app.sms
 
+import com.expenses.app.data.category.Category
 import com.expenses.app.data.category.CategoryChoice
 import com.expenses.app.data.category.CategoryGuesser
 import com.expenses.app.data.db.AccountDao
 import com.expenses.app.data.db.ExpenseDao
 import com.expenses.app.data.db.ReadSmsDao
+import com.expenses.app.data.income.IncomeAsk
+import com.expenses.app.data.income.MoneyInRead
+import com.expenses.app.data.income.MoneyInSource
+import com.expenses.app.data.model.AccountType
 import com.expenses.app.data.model.Expense
 import com.expenses.app.data.model.ExpenseScope
 import com.expenses.app.data.model.ExpenseSource
@@ -13,13 +18,17 @@ import com.expenses.app.data.model.ReadOutcome
 import com.expenses.app.data.repository.ExpenseRepository
 import com.expenses.app.data.repository.TransactionRunner
 import com.expenses.app.data.settings.SettingsRepository
+import com.expenses.parser.Confidence
 import com.expenses.parser.Direction
+import com.expenses.parser.MoneyInKind
 import com.expenses.parser.ParseResult
+import com.expenses.parser.ParsedPayment
 import com.expenses.parser.SkipReason
 import com.expenses.parser.SmsMessage
 import com.expenses.parser.SmsParser
 import java.time.Instant
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 
 /**
@@ -45,8 +54,20 @@ import kotlinx.coroutines.withContext
  * message stays marked read, now as SKIPPED, so it is never offered again; an account only removed rows referred to
  * goes with them unless the person renamed it or switched it off.
  *
- * Idempotent: the version is stored only after the removal committed, so a run stopped half way runs again on the next
- * start and finds the same rows. Message text is never logged.
+ * **The update pass for income** (1.0.0 part I, build/keep/v1.0.0/spec-I.md b3, SI16; [RULES_VERSION] 2). After the
+ * removal, once: every money in row read from an SMS before the update whose text was kept is read again in memory, and
+ * the ones the bank's message calls salary count as Salary, Just me, as a fresh install's history scan counts them. A
+ * row is counted only when all of these hold: it is listed money in (CREDIT and ADDED) that the current parser still
+ * reads as that payment; a bank sent it, named, read with confidence (never an HR team's message); it is in rupees or
+ * an added currency; not into a credit card or a wallet and not paid by card or wallet; the message is not a refund, a
+ * reversal, cashback or a loan paid out; no income of its amount was typed within 3 days; no payer rule says "never by
+ * itself"; it is linked to neither a borrowed loan nor a repayment; and its category is still the plain guess (point 5
+ * above: a category the person chose stays). A row read from a notification keeps no text and is not read. Nothing is
+ * asked (Home's question is for money in read live), and nothing of the text is stored or logged.
+ *
+ * Idempotent: the version is stored only after the removal and the pass committed, so a run stopped half way runs again
+ * on the next start and finds the same rows (a row counted already is income and is not read again). Message text is
+ * never logged.
  *
  * @param parser the current SMS parser.
  * @param transactions runs the removal as one transaction.
@@ -67,12 +88,66 @@ class ParserRulesCleanup(
     private val settings: SettingsRepository,
     private val parsing: CoroutineDispatcher,
 ) {
-    /** Runs the clean-up when this version's has not run yet. Returns how many money in rows it removed. */
+    /**
+     * Runs the clean-up and the update pass when this version's have not run yet. Returns how many money in rows it
+     * removed.
+     */
     suspend fun runIfNeeded(): Int {
         if (settings.cleanedParserRules() >= RULES_VERSION) return 0
         val removed = removeNotMoney()
+        countOldSalaries()
         settings.setCleanedParserRules(RULES_VERSION)
         return removed
+    }
+
+    /**
+     * The update pass (see the class): counts as Salary the stored money in whose kept SMS says salary. Returns how many
+     * rows it counted.
+     */
+    internal suspend fun countOldSalaries(): Int {
+        val rows = expenseDao.keptSmsMoneyIn()
+        if (rows.isEmpty()) return 0
+        val salaries = withContext(parsing) {
+            rows.mapNotNull { row -> readAgain(row.expense)?.takeIf { it.moneyIn == MoneyInKind.SALARY }?.let { row to it } }
+        }
+        if (salaries.isEmpty()) return 0
+        val added = settings.openCurrency.first().added
+        return transactions.run {
+            salaries.count { (row, parsed) ->
+                val stored = row.expense
+                // Still exactly as read (the person may have acted on it meanwhile), in the category the app guessed.
+                if (expenseDao.get(stored.id) != stored || !hasGuessedCategory(stored)) return@count false
+                val sms = SmsMessage(stored.smsSender!!, stored.originalMessage!!, stored.receivedAt().toEpochMilli())
+                val read = MoneyInRead(
+                    parsed = parsed,
+                    source = if (parsed.bank != null && parsed.confidence != Confidence.LOW && parser.isFromBank(sms)) {
+                        MoneyInSource.BANK_SMS
+                    } else {
+                        MoneyInSource.OTHER_SMS
+                    },
+                    accountType = row.account?.type ?: AccountType.from(parsed.instrumentType),
+                    currencyAdded = stored.currency in added,
+                    payerRule = expenses.incomeRuleFor(stored.counterparty, stored.counterpartyVpa),
+                    typedTwin = expenses.typedIncomeNear(stored.amountMinor, stored.currency, stored.occurredAt) != null,
+                )
+                // The salary words only (no payer rule is followed here), and every check of "Count as income" itself.
+                IncomeAsk.countsAs(read) == Category.SALARY && read.payerRule == null &&
+                    expenses.countAsIncome(stored.id, Category.SALARY, everyTime = false, added = added) != null
+            }
+        }
+    }
+
+    /**
+     * What the current parser reads [row]'s kept SMS as, or null when it no longer reads it as this money in: a payment,
+     * money in, of the stored amount and currency. Parses, so it runs on [parsing].
+     */
+    private fun readAgain(row: Expense): ParsedPayment? {
+        val sms = SmsMessage(row.smsSender ?: return null, row.originalMessage ?: return null, row.receivedAt().toEpochMilli())
+        val payment = (parser.parse(sms) as? ParseResult.Payment)?.payment ?: return null
+        return payment.takeIf {
+            it.direction == Direction.CREDIT && row.direction == Direction.CREDIT && row.status == ExpenseStatus.ADDED &&
+                it.amountMinor == row.amountMinor && it.currency == row.currency
+        }
     }
 
     private suspend fun removeNotMoney(): Int {
@@ -150,8 +225,10 @@ class ParserRulesCleanup(
         /**
          * Raise this when a parser change means stored rows should be read again. 1: reward points, coins, miles and
          * store balances (2026-11-18; not shipped yet, so its rules were changed in place on 2026-11-19 and 2026-11-20).
+         * 2 (1.0.0 part I, spec-I.md SI16): the update pass that counts old salary SMS as income; the stored version is
+         * its only "done" mark.
          */
-        const val RULES_VERSION: Int = 1
+        const val RULES_VERSION: Int = 2
 
         /** The skips that remove a stored money in row that no bank sent. */
         val REMOVING_REASONS: Set<SkipReason> = setOf(SkipReason.REWARD_POINTS)

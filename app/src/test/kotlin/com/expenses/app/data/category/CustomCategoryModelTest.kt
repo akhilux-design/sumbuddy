@@ -88,8 +88,9 @@ class CustomCategoryModelTest {
                 assertTrue(key, CustomCategoryIcons.isKnown(key))
                 assertEquals(icon, CustomCategory(name = "Mine", icon = key).appIcon)
             }
-        // No built-in category draws them, so groups, Family and the friends' page never need them.
-        val builtIn = Category.entries.map { it.icon }.toSet()
+        // No built-in category of a payment draws them, so groups, Family and the friends' page never need them. (The
+        // income category Gift of 1.0.0 draws the gift, and an income never reaches a group, Family or that page.)
+        val builtIn = Category.spending.map { it.icon }.toSet()
         listOf(AppIcon.Pet, AppIcon.Gift, AppIcon.Fuel, AppIcon.School).forEach { assertFalse("$it", it in builtIn) }
         // Each has a spoken name of its own.
         val labels = CustomCategoryIcons.all.map { it.label }

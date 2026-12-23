@@ -1,21 +1,32 @@
 package com.expenses.app.ui.screens.payment
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.animation.EnterExitState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import com.expenses.app.R
+import com.expenses.app.data.category.Category
 import com.expenses.app.data.category.CustomCategory
 import com.expenses.app.data.model.Expense
 import com.expenses.app.data.model.ExpenseScope
@@ -27,6 +38,7 @@ import com.expenses.app.notify.PaymentApp
 import com.expenses.app.ui.components.AppButton
 import com.expenses.app.ui.components.AppInput
 import com.expenses.app.ui.components.AppInputState
+import com.expenses.app.ui.components.AppSwitch
 import com.expenses.app.ui.components.Banner
 import com.expenses.app.ui.components.BottomSheet
 import com.expenses.app.ui.components.ButtonSize
@@ -45,6 +57,7 @@ import com.expenses.app.ui.format.categoryName
 import com.expenses.app.ui.format.formatMoney
 import com.expenses.app.ui.format.LocalOpenCurrency
 import com.expenses.app.ui.format.ReadAmountsIn
+import com.expenses.app.ui.format.spokenMoneyText
 import com.expenses.app.ui.icons.AppIcon
 import com.expenses.app.ui.motion.AnimatedOverlay
 import com.expenses.app.ui.screens.lend.NotBorrowedDialog
@@ -60,6 +73,7 @@ import com.expenses.app.ui.screens.currency.KeepApartDialog
 import com.expenses.app.ui.theme.Space
 import java.time.LocalDate
 import com.expenses.app.ui.theme.AppTheme
+import com.expenses.app.ui.theme.LocalAppHaptics
 import com.expenses.parser.Direction
 import com.expenses.splits.SplitMethod
 import java.time.LocalDateTime
@@ -105,6 +119,15 @@ import java.time.LocalDateTime
  * list card on each of its pages ([PhotoSection]), and its Delete question adds "Its photo is deleted from this phone."
  *
  * @param photo the kept photo ([ExpenseDetailUiState.Shown.photo]) decoded for its card, or null while it is decoded.
+ *
+ * 1.0.0 part I (build/keep/v1.0.0/spec-I.md b4; I 283, I 288 to I 294; S21): plain money in that can be counted shows the
+ * "Count as income" card after the rows. Money in that counts as income is the income page: the title "Income", the
+ * INCOME Tag, "+₹12,000", the "Counted in November's income" row in place of who it counts for, and "Not income" beside
+ * "Delete income" (a typed one: "Delete income" alone); "Not income?" asks first, with its switch (I 292). After
+ * "Count as income" or "Not income" a bar at the top says so, with Undo.
+ *
+ * @param scrollState the scroll position of the page of an added, waiting or ignored payment, for a caller that sets
+ * it (a preview drawn at the end of the page, as E 101 and H 246 are).
  */
 @Composable
 fun ExpenseDetailScreen(
@@ -114,6 +137,7 @@ fun ExpenseDetailScreen(
     canOpenLoan: Boolean = false,
     canOpenPerson: Boolean = false,
     photo: ImageBitmap? = null,
+    scrollState: ScrollState = rememberScrollState(),
 ) {
     val leaving = state == ExpenseDetailUiState.Removed
     val events: (ExpenseDetailEvent) -> Unit = if (leaving) ({ }) else onEvent
@@ -132,17 +156,26 @@ fun ExpenseDetailScreen(
                         ExpenseStatus.LENT -> LentView(shown, events, modifier, canOpenLoan, photo)
                         // 1.0.0 part E2 (S12, E 121): a payment paying back money borrowed has its own page too.
                         ExpenseStatus.GAVE_BACK -> GaveBackView(shown, events, modifier, canOpenLoan, canOpenPerson, photo)
-                        else -> DetailView(shown, events, modifier, canOpenLoan, canOpenPerson, photo)
+                        else -> DetailView(shown, events, modifier, canOpenLoan, canOpenPerson, photo, scrollState)
                     }
                 } else {
                     val current = transition.targetState == EnterExitState.Visible
-                    DetailEdit(shown.details, shown.split, edit, events, modifier, backEnabled = current, shown.customCategories)
+                    DetailEdit(
+                        shown.details, shown.split, edit, events, modifier,
+                        backEnabled = current,
+                        customCategories = shown.customCategories,
+                        income = shown.income != null,
+                    )
                 }
             }
         }
         // Outside the state's branches, so the question leaves with motion also when the expense is removed.
         AnimatedOverlay((state as? ExpenseDetailUiState.Shown)?.takeIf { it.confirmingDelete }) { shown ->
-            DeleteQuestion(shown.details, shown.split, onEvent, overlay = this, hasPhoto = shown.photo != null)
+            DeleteQuestion(shown.details, shown.split, onEvent, overlay = this, hasPhoto = shown.photo != null, income = shown.income != null)
+        }
+        // 1.0.0 part I (I 292): "Not income?" with its switch.
+        AnimatedOverlay((state as? ExpenseDetailUiState.Shown)?.takeIf { it.notIncome != null }) { shown ->
+            shown.notIncome?.let { NotIncomeQuestion(it, shown.details, onEvent, overlay = this) }
         }
         AnimatedOverlay((state as? ExpenseDetailUiState.Shown)?.takeIf { it.edit == null }?.samePayee) { offer ->
             SamePayeeQuestion(offer, onEvent, overlay = this)
@@ -348,18 +381,23 @@ private fun DetailView(
     canOpenLoan: Boolean = false,
     canOpenPerson: Boolean = false,
     photo: ImageBitmap? = null,
+    scrollState: ScrollState = rememberScrollState(),
 ) {
     val details = state.details
+    val income = state.income
     PaymentPage(
-        title = stringResource(R.string.payment_detail_title),
+        title = stringResource(if (income != null) R.string.income_page_title else R.string.payment_detail_title),
         onBack = { onEvent(ExpenseDetailEvent.Back) },
         modifier = modifier,
         actionLabel = stringResource(R.string.payment_detail_edit),
         onAction = { onEvent(ExpenseDetailEvent.Edit) },
         footer = { DetailActions(state, onEvent) },
+        scrollState = scrollState,
     ) {
         RevealValue(state.moved) { moved -> MovedBanner(moved, onUndo = { onEvent(ExpenseDetailEvent.UndoMove) }) }
-        DetailHeader(details, state.split)
+        // 1.0.0 part I (I 288, I 292): "Counted as income" or "Not counted as income", first in the body.
+        RevealValue(state.incomeBar) { bar -> IncomeBanner(bar, details, onUndo = { onEvent(ExpenseDetailEvent.UndoIncome) }) }
+        DetailHeader(details, state.split, income = income != null, countable = state.countable)
         // 1.0.0 part G (S18): why it is not counted, above the rows: moved (G 225), or in a currency not added (G 221;
         // money in too, in place of "Borrowed from a friend", W9 review BW9-7, not drawn).
         val movedTo = details.movedTo
@@ -403,10 +441,20 @@ private fun DetailView(
                 subtitle = stringResource(R.string.payment_detail_category),
                 icon = icon,
                 onClick = { onEvent(ExpenseDetailEvent.ChangeCategory) },
+                // I 288 draws the chevron on an income's Category row (it opens I 296).
+                opens = income != null,
             )
             val split = state.split
             val note = details.note?.takeIf(String::isNotBlank)
             when {
+                // 1.0.0 part I (I 288 to I 291): why it counts, in place of who it counts for; in any added currency.
+                income != null -> IncomeCountedRow(income, details)
+                // I 294, after: a deleted income (not drawn as a frame; the words are the spec's).
+                details.isDeletedIncome -> InfoRow(
+                    title = stringResource(R.string.income_deleted_title),
+                    subtitle = stringResource(R.string.income_deleted_body),
+                    icon = AppIcon.Calculator,
+                )
                 split != null -> SplitRow(split, onOpenRule = { onEvent(ExpenseDetailEvent.OpenSplitRule) })
                 details.paysCardBill -> InfoRow(
                     title = stringResource(R.string.payment_detail_card_bill),
@@ -437,6 +485,9 @@ private fun DetailView(
         }
         // 1.0.0 part G (S18, G 224, H 245): "Moved to US dollars" as its own card after the rows (PL6).
         if (state.moveTo.isNotEmpty()) MoveToCard(state.moveTo, onClick = { onEvent(ExpenseDetailEvent.MoveTo) })
+        // 1.0.0 part I (I 283; A 15, E 100, E 101, H 246): "Count as income" in the same place; the two never meet (G's
+        // is for payments).
+        if (state.countable) CountAsIncomeCard(details, onClick = { onEvent(ExpenseDetailEvent.CountAsIncome) })
         // 1.0.0 part F4 (S15, F 176): the photo kept with a typed expense.
         PhotoSection(state, photo, onEvent)
         SourceSection(details)
@@ -535,11 +586,20 @@ private fun CardBillRow(bill: PaysCardBill, onOpen: (Long) -> Unit) {
 /**
  * The tag, the amount and when and how it was paid, above the rows. A friend's expense mirrored here (not designed)
  * reads "From Flat 302" and "12 Nov · Rahul paid": it has no time of day and no account of the person's.
+ *
+ * @param countable 1.0.0 part I: money in the page offers to count as income, whose amount has a plus too (I 283).
  */
 @Composable
-internal fun DetailHeader(details: ExpenseDetails, split: ExpenseSplit?) {
+internal fun DetailHeader(
+    details: ExpenseDetails,
+    split: ExpenseSplit?,
+    income: Boolean = false,
+    countable: Boolean = false,
+) {
     val friendPaid = details.source == ExpenseSource.GROUP && split != null
     val (tag, tone) = when {
+        // 1.0.0 part I (I 288 to I 291; PL7): one Tag, INCOME wins over "From a notification" and "Added by hand".
+        income -> stringResource(R.string.income_tag) to TagTone.Blue
         // 1.0.0 part G (S18, G 225; PL7): one Tag, MOVED wins; the source still shows under ORIGINAL MESSAGE.
         details.status == ExpenseStatus.MOVED -> stringResource(R.string.payment_moved_tag) to TagTone.Blue
         details.status == ExpenseStatus.IGNORED -> stringResource(R.string.payment_tag_not_counted) to TagTone.Neutral
@@ -552,17 +612,19 @@ internal fun DetailHeader(details: ExpenseDetails, split: ExpenseSplit?) {
         else -> stringResource(R.string.payment_tag_by_hand) to TagTone.Purple
     }
     val payer = split?.paidByName
+    val plain = amountText(details.amountMinor, details.currency)
     AmountHeader(
         tag = tag,
         tagTone = tone,
-        amount = amountText(details.amountMinor, details.currency).let { amount ->
+        amount = when {
+            // 1.0.0 part I: income, and money in that can be counted as income, have a plus ("+₹12,000"; I 283, I 288).
+            income || countable -> stringResource(R.string.income_amount_plus, plain)
             // A 15: with the notification's Tag in place of "Money in", the plus says it.
-            if (details.app != null && details.direction == Direction.CREDIT) {
-                stringResource(R.string.paynotif_money_in_amount, amount)
-            } else {
-                amount
-            }
+            details.app != null && details.direction == Direction.CREDIT -> stringResource(R.string.paynotif_money_in_amount, plain)
+            else -> plain
         },
+        // "plus ₹12,000", never "plus sign" (spec-I.md, accessibility names).
+        amountSpoken = if (income || countable) stringResource(R.string.income_amount_spoken, spokenMoneyText(plain)) else null,
         caption = if (friendPaid && payer != null) {
             stringResource(
                 R.string.payment_when_with_source,
@@ -644,6 +706,8 @@ private fun ColumnScope.DetailActions(state: ExpenseDetailUiState.Shown, onEvent
             size = ButtonSize.Medium,
         )
         ExpenseStatus.ADDED -> when {
+            // 1.0.0 part I (I 288 to I 291): an income. Read: "Not income" beside "Delete income"; typed: "Delete income".
+            state.income != null -> IncomeActions(state.details, onEvent)
             // Money in marked as borrowed: "Not borrowed" beside "Delete expense" (1.0.0, spec-E.md E 109).
             state.borrowed != null -> GhostButtonPair(
                 first = stringResource(R.string.lend_detail_not_borrowed),
@@ -714,6 +778,177 @@ private fun ColumnScope.AddedActions(state: ExpenseDetailUiState.Shown, onEvent:
             style = ButtonStyle.Ghost,
             size = ButtonSize.Medium,
         )
+    }
+}
+
+/**
+ * 1.0.0 part I (I 288 to I 291): the buttons of an income. One that was read offers "Not income" (back to plain money
+ * in, after "Not income?") beside "Delete income"; one typed by hand has nothing to go back to, so "Delete income" alone.
+ */
+@Composable
+private fun ColumnScope.IncomeActions(details: ExpenseDetails, onEvent: (ExpenseDetailEvent) -> Unit) {
+    if (details.source == ExpenseSource.MANUAL) {
+        AppButton(
+            label = stringResource(R.string.income_delete),
+            onClick = { onEvent(ExpenseDetailEvent.Delete) },
+            modifier = Modifier.fillMaxWidth(),
+            style = ButtonStyle.Ghost,
+            size = ButtonSize.Medium,
+        )
+    } else {
+        GhostButtonPair(
+            first = stringResource(R.string.income_not_income),
+            onFirst = { onEvent(ExpenseDetailEvent.NotIncome) },
+            second = stringResource(R.string.income_delete),
+            onSecond = { onEvent(ExpenseDetailEvent.Delete) },
+        )
+    }
+}
+
+/**
+ * 1.0.0 part I (I 288 to I 291): "Counted in November's income" with why it counts ([IncomeReason]), each ending "Never
+ * counted as spending." The month is the money in's own.
+ */
+@Composable
+private fun IncomeCountedRow(income: IncomeInfo, details: ExpenseDetails) {
+    InfoRow(
+        title = stringResource(R.string.income_counted_title, monthName(details.month)),
+        subtitle = when (income.reason) {
+            IncomeReason.TYPED -> stringResource(R.string.income_reason_typed)
+            IncomeReason.SALARY_WORDS -> stringResource(R.string.income_reason_salary)
+            IncomeReason.PAYER_RULE -> details.merchant?.takeIf(String::isNotBlank)
+                ?.let { stringResource(R.string.income_reason_rule, it) }
+                ?: stringResource(R.string.income_reason_counted)
+            IncomeReason.COUNTED -> stringResource(R.string.income_reason_counted)
+        },
+        icon = AppIcon.Sprout,
+    )
+}
+
+/**
+ * 1.0.0 part I (I 283): the card after the rows of plain money in, one Info Row ending in a chevron: "Count as income" /
+ * "Salary, pocket money or a gift? Count it in November's income." It opens the Count as income sheet. Screen readers
+ * read the title and the line as one button.
+ */
+@Composable
+private fun CountAsIncomeCard(details: ExpenseDetails, onClick: () -> Unit) {
+    SurfaceCard {
+        InfoRow(
+            title = stringResource(R.string.income_count_title),
+            subtitle = stringResource(R.string.income_count_body, monthName(details.month)),
+            icon = AppIcon.Sprout,
+            onClick = onClick,
+            opens = true,
+        )
+    }
+}
+
+/**
+ * 1.0.0 part I (I 288, I 292): the bar after an income action, the Banner with the 3D sprout on
+ * `color/accent/yellow-soft` and a Secondary Medium "Undo", as "5 payments moved". "Counted as income" / "Later money
+ * from Lumen Design Studio LLP counts by itself." (with Every time) or "+₹12,000 is in November's income."; "Not counted
+ * as income" / "It no longer counts in November's income." Screen readers read it out once when it appears, the signed
+ * amount as "plus ₹12,000".
+ */
+@Composable
+private fun IncomeBanner(bar: IncomeBar, details: ExpenseDetails, onUndo: () -> Unit) {
+    val month = monthName(details.month)
+    val amount = amountText(details.amountMinor, details.currency)
+    val payer = details.merchant?.takeIf(String::isNotBlank)
+    val title = stringResource(if (bar.counted) R.string.income_bar_counted_title else R.string.income_bar_not_counted_title)
+    val signed = bar.counted && !(bar.everyTime && payer != null)
+    val subtitle = when {
+        !bar.counted -> stringResource(R.string.income_bar_not_counted_body, month)
+        bar.everyTime && payer != null -> stringResource(R.string.income_bar_counted_every_time, payer)
+        else -> stringResource(R.string.income_bar_counted_once, stringResource(R.string.income_amount_plus, amount), month)
+    }
+    val spokenAmount = stringResource(R.string.income_amount_spoken, spokenMoneyText(amount))
+    Banner(
+        title = title,
+        subtitle = subtitle,
+        icon = AppIcon.Sprout,
+        spoken = if (signed) {
+            stringResource(R.string.income_bar_spoken, title, stringResource(R.string.income_bar_counted_once, spokenAmount, month))
+        } else {
+            null
+        },
+    ) {
+        AppButton(
+            label = stringResource(R.string.income_bar_undo),
+            onClick = onUndo,
+            style = ButtonStyle.Secondary,
+            size = ButtonSize.Medium,
+        )
+    }
+}
+
+/**
+ * 1.0.0 part I (I 292): "Not income?" with the 3D sprout: "₹85,000 from Bluepeak Software Pvt Ltd goes back to plain
+ * money in. It no longer counts in November's income."; under it, for a read income with a payer, the switch "Don't
+ * count money from Bluepeak Software Pvt Ltd by itself", off at the start; then "Not income" and "Keep it".
+ */
+@Composable
+private fun NotIncomeQuestion(ask: NotIncomeAsk, details: ExpenseDetails, onEvent: (ExpenseDetailEvent) -> Unit, overlay: OverlayScope) {
+    val amount = amountText(details.amountMinor, details.currency)
+    val month = monthName(details.month)
+    val payer = details.merchant?.takeIf(String::isNotBlank)
+    ChoiceDialog(
+        icon = AppIcon.Sprout,
+        title = stringResource(R.string.income_not_income_title),
+        body = if (payer != null) {
+            stringResource(R.string.income_not_income_body, amount, payer, month)
+        } else {
+            stringResource(R.string.income_not_income_body_no_payer, amount, month)
+        },
+        confirmLabel = stringResource(R.string.income_not_income_confirm),
+        dismissLabel = stringResource(R.string.income_not_income_keep),
+        onConfirm = { onEvent(ExpenseDetailEvent.ConfirmNotIncome) },
+        onDismiss = { onEvent(ExpenseDetailEvent.DismissNotIncome) },
+        overlay = overlay,
+        extra = if (ask.canStop && payer != null) {
+            {
+                DialogSwitchRow(
+                    title = stringResource(R.string.income_not_income_stop, payer),
+                    checked = ask.stop,
+                    onCheckedChange = overlay.guard2 { onEvent(ExpenseDetailEvent.NotIncomeStop(it)) },
+                )
+            }
+        } else {
+            null
+        },
+    )
+}
+
+/** [action], except while the overlay is leaving ([OverlayScope.guard], for an action that takes a value). */
+private fun <T> OverlayScope.guard2(action: (T) -> Unit): (T) -> Unit = { value -> if (!isLeaving) action(value) }
+
+/**
+ * The switch row inside a confirm dialog (I 292, a Setting Row without icon, fill or second line): the [title] in Title
+ * with the switch at the end, 12 above and below, the card's full inner width. The whole row is one switch for a tap
+ * and for screen readers ("…, switch, off"); it plays the toggle haptic.
+ */
+@Composable
+private fun DialogSwitchRow(title: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    val haptics = LocalAppHaptics.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = Space.s48)
+            .toggleable(
+                value = checked,
+                role = Role.Switch,
+                onValueChange = { on ->
+                    haptics.toggle(on)
+                    onCheckedChange(on)
+                },
+            )
+            .padding(vertical = Space.s12),
+        horizontalArrangement = Arrangement.spacedBy(Space.s12),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        AppText(text = title, style = AppTheme.type.title, modifier = Modifier.weight(1f))
+        // The row says "switch, on/off"; the drawn switch must not say it twice.
+        Box(modifier = Modifier.clearAndSetSemantics {}) { AppSwitch(checked = checked, onCheckedChange = null) }
     }
 }
 
@@ -790,12 +1025,16 @@ private fun DetailEdit(
     modifier: Modifier,
     backEnabled: Boolean = true,
     customCategories: List<CustomCategory> = emptyList(),
+    income: Boolean = false,
 ) {
     // Back while editing leaves the edit, not the screen, so typed changes are never dropped silently with the page.
     // Not while this edit is leaving (fading out after Save or Cancel).
     BackHandler(enabled = backEnabled) { onEvent(ExpenseDetailEvent.CancelEdit) }
+    // 1.0.0 part I (I 293): money in with an income category edits as an income, counted or not (a deleted one too):
+    // "Where did it come from?" and the five income chips, no spending category and no Count it in.
+    val incomeFields = details.hasIncomeCategory
     PaymentPage(
-        title = stringResource(R.string.payment_detail_title),
+        title = stringResource(if (income) R.string.income_page_title else R.string.payment_detail_title),
         onBack = { onEvent(ExpenseDetailEvent.CancelEdit) },
         modifier = modifier,
         actionLabel = stringResource(R.string.payment_detail_cancel),
@@ -810,7 +1049,7 @@ private fun DetailEdit(
         },
     ) {
         if (edit.amountText == null) {
-            DetailHeader(details, split)
+            DetailHeader(details, split, income = income)
         } else {
             AppInput(
                 value = edit.amountText,
@@ -828,7 +1067,11 @@ private fun DetailEdit(
             value = edit.payee,
             onValueChange = { onEvent(ExpenseDetailEvent.PayeeChanged(it)) },
             label = stringResource(
-                if (details.direction == Direction.CREDIT) R.string.payment_detail_from else R.string.payment_input_paid_to,
+                when {
+                    incomeFields -> R.string.income_from_label
+                    details.direction == Direction.CREDIT -> R.string.payment_detail_from
+                    else -> R.string.payment_input_paid_to
+                },
             ),
             modifier = Modifier.fillMaxWidth(),
             keyboardOptions = KeyboardOptions(
@@ -836,12 +1079,21 @@ private fun DetailEdit(
                 imeAction = ImeAction.Next,
             ),
         )
-        CategoryPicker(
-            selected = edit.choice,
-            onSelect = { onEvent(ExpenseDetailEvent.CategoryChosen(it.category, it.customId)) },
-            onMore = { onEvent(ExpenseDetailEvent.ChangeCategory) },
-            customCategories = customCategories,
-        )
+        if (incomeFields) {
+            CategoryPicker(
+                selected = edit.choice,
+                onSelect = { onEvent(ExpenseDetailEvent.CategoryChosen(it.category, it.customId)) },
+                onMore = null,
+                choices = Category.income,
+            )
+        } else {
+            CategoryPicker(
+                selected = edit.choice,
+                onSelect = { onEvent(ExpenseDetailEvent.CategoryChosen(it.category, it.customId)) },
+                onMore = { onEvent(ExpenseDetailEvent.ChangeCategory) },
+                customCategories = customCategories,
+            )
+        }
         // A split counts the person's share in their own month; who it counts for is not chosen here. A card bill
         // payment counts for nobody: it is not spending, and never goes to the family month. Family is rupees only: a
         // payment in another currency, or moved to one, has no Count it in (W9 review, BW9-2).
@@ -875,8 +1127,24 @@ private fun DeleteQuestion(
     onEvent: (ExpenseDetailEvent) -> Unit,
     overlay: OverlayScope,
     hasPhoto: Boolean = false,
+    income: Boolean = false,
 ) {
     val month = monthName(details.month)
+    if (income) {
+        // 1.0.0 part I (I 294): "Delete this income?"; only a bank SMS has a bank message that stays on the phone.
+        val read = details.source == ExpenseSource.SMS && details.app == null
+        ChoiceDialog(
+            icon = AppIcon.Trash,
+            title = stringResource(R.string.income_delete_title),
+            body = stringResource(if (read) R.string.income_delete_body_read else R.string.income_delete_body, month),
+            confirmLabel = stringResource(R.string.income_delete_confirm),
+            dismissLabel = stringResource(R.string.income_delete_keep),
+            onConfirm = { onEvent(ExpenseDetailEvent.ConfirmDelete) },
+            onDismiss = { onEvent(ExpenseDetailEvent.DismissDelete) },
+            overlay = overlay,
+        )
+        return
+    }
     if (split != null) {
         ChoiceDialog(
             icon = AppIcon.Trash,

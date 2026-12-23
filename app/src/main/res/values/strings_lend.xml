@@ -482,7 +482,7 @@
 
     <!-- Borrowed (result) (E 108). Sneha -->
     <string name="lend_borrowed_title">Borrowed from %1$s</string>
-    <string name="lend_borrowed_body">Money in is never counted, so your spending does not change.</string>
+    <string name="lend_borrowed_body">Borrowed money is never counted as income or spending.</string>
     <string name="lend_borrowed_still_out">still to give back</string>
     <!-- What a screen reader says for the friend's row, never "minus": Sneha, ₹3,000 -->
     <string name="lend_borrowed_row_spoken">%1$s, %2$s still to give back</string>

@@ -2,6 +2,12 @@ package com.expenses.app.sms
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import com.expenses.app.data.category.Category
+import com.expenses.app.data.income.IncomeFixtures.HR_SENDER
+import com.expenses.app.data.income.IncomeFixtures.HR_SMS
+import com.expenses.app.data.income.IncomeFixtures.NEFT_SENDER
+import com.expenses.app.data.income.IncomeFixtures.SALARY_SENDER
+import com.expenses.app.data.income.IncomeFixtures.neftSms
+import com.expenses.app.data.income.IncomeFixtures.salarySms
 import com.expenses.app.data.model.AccountType
 import com.expenses.app.data.model.Expense
 import com.expenses.app.data.model.ExpenseScope
@@ -25,6 +31,7 @@ import java.io.File
 import java.nio.file.Files
 import java.time.Instant
 import java.time.LocalDate
+import java.time.YearMonth
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
@@ -138,7 +145,9 @@ class ParserRulesCleanupTest {
 
         assertEquals(0, cleanup(settings()).runIfNeeded())
 
-        for (row in kept) assertEquals(row, test.expenses.get(row.id))
+        // The first is paid by "ACME PAYROLL": 1.0.0's update pass counts it as Salary (spec-I.md SI16). None is removed.
+        assertEquals(kept[0].copy(category = Category.SALARY), test.expenses.get(kept[0].id))
+        for (row in kept.drop(1)) assertEquals(row, test.expenses.get(row.id))
     }
 
     @Test fun keepsALoyaltyRowWhoseAmountThePersonEdited() = runTest {
@@ -329,6 +338,90 @@ class ParserRulesCleanupTest {
         val later = storeAsRead(2, STORE, LOYALTY, nov(16, 13), Direction.CREDIT, 20_000)
         assertEquals(0, cleanup(settings).runIfNeeded())
         assertEquals(later, test.expenses.get(later.id))
+    }
+
+    // ---- 1.0.0 part I: income (build/keep/v1.0.0/spec-I.md b3, SI16) ----
+
+    @Test fun anIncomeIsNeverRemoved() = runTest {
+        // Money in the person counted as income is kept even when the message reads as points.
+        val income = storeAsRead(1, STORE, LOYALTY, nov(16, 12), Direction.CREDIT, 20_000)
+        assertEquals(listOf(income.id), test.db.expenseDao().untouchedSmsMoneyIn().map { it.id })
+        assertNotNull(test.expenses.countAsIncome(income.id, Category.OTHER_INCOME, everyTime = false))
+        // It is not even looked at.
+        assertTrue(test.db.expenseDao().untouchedSmsMoneyIn().isEmpty())
+
+        assertEquals(0, cleanup(settings()).runIfNeeded())
+
+        assertEquals(Category.OTHER_INCOME, test.expenses.get(income.id)!!.category)
+    }
+
+    @Test fun theUpdatePassCountsTheSalariesReadBeforeIt() = runTest {
+        val savings = test.accounts.findOrCreate("State Bank of India", AccountType.BANK_ACCOUNT, "7788").account
+        val august = storeAsParsed(1, SALARY_SENDER, salarySms(date = "01/08/2026"), Instant.parse("2026-08-01T04:32:00Z")) { it.copy(accountId = savings.id) }
+        val november = storeAsParsed(2, SALARY_SENDER, salarySms(), nov(1, 10, 2)) { it.copy(accountId = savings.id, note = "first one", scope = ExpenseScope.FAMILY) }
+        val company = storeAsParsed(3, NEFT_SENDER, neftSms(), nov(16, 9))
+        val settings = settings()
+
+        assertEquals(0, cleanup(settings).runIfNeeded())
+
+        // An earlier month's counts in its own month; a note or a scope the person set does not keep one out.
+        assertEquals(august.copy(category = Category.SALARY), test.expenses.get(august.id))
+        assertEquals(november.copy(category = Category.SALARY, scope = ExpenseScope.ME), test.expenses.get(november.id))
+        assertEquals(8_500_000L, test.expenses.observeMonthIncome(YearMonth.of(2026, 8)).first())
+        // A company's transfer only waits for the person: nothing is counted and nothing is asked about old money in.
+        assertEquals(company, test.expenses.get(company.id))
+        assertTrue(settings.incomeAsks.first().isEmpty())
+    }
+
+    @Test fun theUpdatePassLeavesEverythingElseAsItWas() = runTest {
+        val card = test.accounts.findOrCreate("HDFC Bank", AccountType.CREDIT_CARD, "4521").account
+        val loan = test.loans.addLoan(PersonChoice.Typed("Rahul"), 8_500_000, LocalDate.of(2026, 10, 12), null)!!
+        // Each says salary, on its own day so no two are one payment.
+        val kept = listOf(
+            // Into a credit card's account.
+            storeAsParsed(1, SALARY_SENDER, salarySms(), nov(1)) { it.copy(accountId = card.id) },
+            // An HR team's message: no bank, low confidence.
+            storeAsParsed(2, HR_SENDER, HR_SMS, nov(2)),
+            // Put in another category by the person.
+            storeAsParsed(3, SALARY_SENDER, salarySms(), nov(3)) { it.copy(category = Category.SHOPPING) },
+            // Deleted by the person.
+            storeAsParsed(4, SALARY_SENDER, salarySms(), nov(4)) { it.copy(status = ExpenseStatus.IGNORED) },
+            // Read from a notification: no text is kept.
+            storeAsParsed(5, SALARY_SENDER, salarySms(), nov(5)) { it.copy(originalMessage = null, smsId = null, notificationApp = "com.sbi.lotusintouch") },
+            // The amount was corrected, so the words are about another amount.
+            storeAsParsed(6, SALARY_SENDER, salarySms(), nov(6)) { it.copy(amountMinor = 100_000, myShareMinor = 100_000) },
+            // A friend paying a loan back, whatever the note of the transfer says.
+            storeAsParsed(7, SALARY_SENDER, salarySms(), nov(7)).also { assertNotNull(test.loans.repayFromCredit(it.id, loan)) },
+        )
+        // The bank's copy of an income typed by hand.
+        val typed = storeAsParsed(8, SALARY_SENDER, salarySms(amount = "91,000.00", date = "14/11/2026"), nov(14))
+        test.expenses.addManual(9_100_000, "Salary", Category.SALARY, nov(13), direction = Direction.CREDIT)
+        // A payer the person said never to count by itself.
+        val never = storeAsParsed(9, SALARY_SENDER, salarySms(amount = "92,000.00", payer = "QUIET CORP PVT LTD"), nov(15))
+        assertNotNull(test.expenses.answerNotIncome(never.id))
+
+        cleanup(settings()).runIfNeeded()
+
+        for (row in kept + typed + never) assertEquals(row, test.expenses.get(row.id))
+    }
+
+    @Test fun theUpdatePassRunsOnceAndAgainAfterAStoppedRun() = runTest {
+        val settings = settings()
+        // The version before 1.0.0 had run.
+        settings.setCleanedParserRules(1)
+        val row = storeAsParsed(1, SALARY_SENDER, salarySms(), nov(1, 10, 2))
+        // Stopped before the version was kept: the rows are counted, and the next start runs again and changes nothing.
+        assertEquals(1, cleanup(settings).countOldSalaries())
+        assertEquals(1, settings.cleanedParserRules())
+        assertEquals(0, cleanup(settings).countOldSalaries())
+        cleanup(settings).runIfNeeded()
+        assertEquals(Category.SALARY, test.expenses.get(row.id)!!.category)
+        assertEquals(2, settings.cleanedParserRules())
+
+        // Once it has run, the person's "Not income" is never undone by a later start.
+        assertNotNull(test.expenses.notIncome(row.id, dontCountByItself = false))
+        cleanup(settings).runIfNeeded()
+        assertEquals(Category.OTHER, test.expenses.get(row.id)!!.category)
     }
 
     // ---- helpers ----

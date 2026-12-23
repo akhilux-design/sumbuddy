@@ -109,6 +109,35 @@ object LendMath {
     }
 
     /**
+     * Why money in [credit] cannot be counted as income (1.0.0 part I, build/keep/v1.0.0/spec-I.md b4), or null when
+     * "Count as income" is offered: listed money in of the person's own (ADDED), above 0, not into a credit card or
+     * wallet and not paid by card or wallet (a refund, cashback, a card's payment received), in rupees or a currency
+     * the person [added], not a friend paying a lent loan back ([isRepayment]), not the money in of a borrowed loan
+     * ([isBorrowed]) and not in an income category already. A null [credit] is gone. [accountType] is the type of the
+     * account it came into, or null. Mirrors [whyNotBorrow].
+     */
+    fun whyNotIncome(
+        credit: Expense?,
+        accountType: AccountType?,
+        isRepayment: Boolean,
+        isBorrowed: Boolean,
+        added: Set<String> = RUPEES,
+    ): IncomeRefusal? = when {
+        credit == null -> IncomeRefusal.GONE
+        credit.direction != Direction.CREDIT || credit.source == ExpenseSource.GROUP || credit.amountMinor <= 0 ->
+            IncomeRefusal.NOT_MONEY_IN
+        credit.status == ExpenseStatus.IGNORED -> IncomeRefusal.DELETED
+        credit.status != ExpenseStatus.ADDED -> IncomeRefusal.NOT_MONEY_IN
+        accountType == AccountType.CREDIT_CARD || accountType == AccountType.WALLET ||
+            credit.paidWith == PaidWith.CARD || credit.paidWith == PaidWith.WALLET -> IncomeRefusal.REFUND
+        credit.currency !in added + Expense.INR -> IncomeRefusal.CURRENCY
+        isRepayment -> IncomeRefusal.REPAYMENT
+        isBorrowed -> IncomeRefusal.BORROWED
+        credit.category.isIncome -> IncomeRefusal.ALREADY
+        else -> null
+    }
+
+    /**
      * Why payment [debit] cannot be marked as paying back money borrowed (1.0.0, spec-E.md b6, R9), or null when it can:
      * a debit of the person's own, waiting, added or ignored, not split, not a Card bill payment, not lent, not moved,
      * not paying back already, in rupees or a currency the person [added], while a borrowed loan is open in its currency

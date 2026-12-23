@@ -164,7 +164,8 @@ class AppContainer(context: Context) {
     /** The person's own categories (v0.3.3 group 05); they never leave this phone. */
     val customCategories: CustomCategoryRepository by lazy {
         CustomCategoryRepository(database.customCategoryDao(), database.categoryRuleDao(), transactions) {
-            Category.entries.map { appContext.getString(it.label) }
+            // 1.0.0 part I: the spending names only, so an own "Gift" or "Interest" stays possible.
+            Category.spending.map { appContext.getString(it.label) }
         }
     }
 
@@ -201,6 +202,8 @@ class AppContainer(context: Context) {
             clock = clock,
             parsing = dispatchers.default,
             parserZone = ZONE,
+            // 1.0.0 part I (spec-I.md b3 point 3): money in counts by itself only in rupees or an added currency.
+            added = { settings.openCurrency.first().added },
         )
     }
 
@@ -405,6 +408,8 @@ class AppContainer(context: Context) {
             loanMayMatch = loans::mayMatch,
             // 1.0.0 part E data (S1, spec-E.md R11): a friend with a loan either way is asked, never cleared.
             hasLoansWith = loans::hasLoansWith,
+            // 1.0.0 part I (spec-I.md b10): money in that settles a balance leaves Home's question list.
+            forgetIncomeAsk = settings::removeIncomeAsk,
         )
     }
 
@@ -538,6 +543,8 @@ class AppContainer(context: Context) {
         SmsIngestPipeline(
             parser, transactions, expenses, accounts, cardBills, reviews, readSms, clock,
             parsing = dispatchers.default, parserZone = ZONE, readNotifications = readNotifications,
+            // 1.0.0 part I (spec-I.md b3 point 3).
+            added = { settings.openCurrency.first().added },
         )
     }
 
@@ -548,6 +555,8 @@ class AppContainer(context: Context) {
             planCardBillReminders = { cardBillReminders.syncQuietly() },
             account = { accounts.get(it) },
             notify = { expense, account -> PaymentNotifications.show(appContext, expense, account) },
+            // 1.0.0 part I (spec-I.md b3): Home's question; a notification is always read live.
+            askAboutIncome = { id, arrivedAt -> settings.addIncomeAsk(id, arrivedAt) },
         )
     }
 

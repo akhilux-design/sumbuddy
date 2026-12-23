@@ -54,13 +54,25 @@ class ExpensesApplication : Application() {
         }
         container.appScope.launch {
             // After an update whose parser skips more messages (store loyalty points), drop the stored rows it now
-            // skips that the person never acted on. Off the main thread; a failure leaves it for the next start.
+            // skips that the person never acted on; and once after the update to 1.0.0 (part I, spec-I.md SI16) count
+            // the salaries read before it as income. Off the main thread; a failure leaves it for the next start.
             try {
                 container.parserRulesCleanup.runIfNeeded()
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
                 // Nothing is logged: the rows hold SMS text.
+            }
+        }
+        container.appScope.launch {
+            // 1.0.0 part I (build/keep/v1.0.0/spec-I.md b3, c1): Home's question list keeps a question 30 days; older
+            // ones go at every start. Only ids and times are kept there. A failure leaves it for the next start.
+            try {
+                container.settings.pruneIncomeAsks(container.clock.instant())
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // Nothing is logged.
             }
         }
         container.appScope.launch {

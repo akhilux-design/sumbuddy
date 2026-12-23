@@ -26,6 +26,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
 import com.expenses.app.ExpensesApplication
 import com.expenses.app.data.category.CategoryChoice
+import com.expenses.app.data.income.MoneyInHints
 import com.expenses.app.di.appViewModel
 import com.expenses.app.lend.LendNotifications
 import com.expenses.app.photo.PhotoImage
@@ -37,10 +38,12 @@ import com.expenses.app.ui.nav.AddToExpenses
 import com.expenses.app.ui.nav.BorrowPayment
 import com.expenses.app.ui.nav.CardBillView
 import com.expenses.app.ui.nav.ChooseCategory
+import com.expenses.app.ui.nav.CountAsIncome
 import com.expenses.app.ui.nav.ExpenseAdded
 import com.expenses.app.ui.nav.ExpenseDetail
 import com.expenses.app.ui.nav.ExpensePhoto
 import com.expenses.app.ui.nav.Home
+import com.expenses.app.ui.nav.INCOME_COUNTED_KEY
 import com.expenses.app.ui.nav.LendPayment
 import com.expenses.app.ui.nav.LentPerson
 import com.expenses.app.ui.nav.LoanPage
@@ -267,6 +270,10 @@ private fun ExpenseDetailRoute(navController: NavController, entry: NavBackStack
             currencies = app.currencies.open.map { it.added },
             addCurrency = app.currencies::add,
             fromPhoneIn = { code -> app.currencies.observeUse().first()[code]?.fromPhone ?: 0 },
+            // 1.0.0 part I (S21): the bank's words, read again in memory from the kept SMS (never stored or logged),
+            // and Home's question list for the Undo of a count that took the money in off it.
+            hintOf = { expense -> withContext(app.dispatchers.default) { MoneyInHints.of(expense, app.parser) } },
+            askAgain = app.settings::addIncomeAsk,
         )
     }
     val activity = LocalActivity.current
@@ -302,6 +309,13 @@ private fun ExpenseDetailRoute(navController: NavController, entry: NavBackStack
         val text = replacedCategory ?: return@LaunchedEffect
         entry.savedStateHandle[CATEGORY_CHANGED_KEY] = null
         CategoryChoice.decode(text)?.let { viewModel.onEvent(ExpenseDetailEvent.CategoryChanged(it)) }
+    }
+    // 1.0.0 part I (I 288): the Count as income sheet counted this money in: what it changed comes back for the bar's Undo.
+    val counted by entry.savedStateHandle.getStateFlow<String?>(INCOME_COUNTED_KEY, null).collectAsStateWithLifecycle()
+    LaunchedEffect(counted) {
+        val token = counted ?: return@LaunchedEffect
+        entry.savedStateHandle[INCOME_COUNTED_KEY] = null
+        viewModel.onEvent(ExpenseDetailEvent.IncomeCounted(token))
     }
     // The loan page comes with the Lent section; until it is registered the loan's row only informs.
     val canOpenLoan = remember(navController) { navController.graph.findNode<LoanPage>() != null }
@@ -391,6 +405,15 @@ private fun ExpenseDetailRoute(navController: NavController, entry: NavBackStack
                     haptics.confirm()
                     viewModel.onEvent(event)
                 }
+                // 1.0.0 part I (I 283): the "Count as income" card opens the sheet over this page.
+                ExpenseDetailEvent.CountAsIncome -> once {
+                    navController.navigate(CountAsIncome(expenseId)) { launchSingleTop = true }
+                }
+                // 1.0.0 part I (I 292): "Not income", or an income bar's Undo: the person's action is done (`haptic/confirm`).
+                ExpenseDetailEvent.ConfirmNotIncome, ExpenseDetailEvent.UndoIncome -> {
+                    haptics.confirm()
+                    viewModel.onEvent(event)
+                }
                 // The others moved, or went back: the person's dialog action or undo is done (`haptic/confirm`).
                 ExpenseDetailEvent.MoveOthers, ExpenseDetailEvent.UndoMove -> {
                     haptics.confirm()
@@ -426,6 +449,9 @@ private fun AddExpenseRoute(navController: NavController, entry: NavBackStackEnt
             ),
             // 1.0.0 part G (S18, G 216): the added currencies, for the chip row.
             currencies = app.currencies.open,
+            // 1.0.0 part I (S21 passes them through; the Add income form is S22's).
+            income = route.income,
+            day = route.day,
         )
     }
     val state by viewModel.state.collectAsStateWithLifecycle()

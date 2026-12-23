@@ -86,6 +86,36 @@ enum class BorrowRefusal {
 }
 
 /**
+ * Why money in cannot be counted as income ([LendMath.whyNotIncome]; 1.0.0 part I, build/keep/v1.0.0/spec-I.md b4).
+ * None has a sentence: "Count as income" is simply not offered, and its sheet closes when one turns true meanwhile.
+ */
+enum class IncomeRefusal {
+    /** The row is not stored any more. */
+    GONE,
+
+    /** Not money in, a friend's expense mirrored here, or nothing. */
+    NOT_MONEY_IN,
+
+    /** "Delete expense" or "Delete income" made it IGNORED: count it again first. */
+    DELETED,
+
+    /** Money into a credit card or wallet, or one paid by card or wallet: a refund, cashback or a card's payment received. */
+    REFUND,
+
+    /** Not rupees or a currency the person added: "Add US dollars" comes first (part G). */
+    CURRENCY,
+
+    /** It is marked as a friend paying a lent loan back: the link wins (Not a repayment first). */
+    REPAYMENT,
+
+    /** It is the money in of a borrowed loan: the link wins (Not borrowed first). */
+    BORROWED,
+
+    /** It is in an income category already. */
+    ALREADY,
+}
+
+/**
  * Why a payment cannot be marked as paying back money borrowed ([LendMath.whyNotPayBack]; 1.0.0, spec-E.md b6). E 107
  * has a sentence for each but [NOT_A_PAYMENT], which is never offered.
  */

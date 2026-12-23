@@ -15,7 +15,8 @@ import org.junit.Test
 /** What is sent again to a server that does not know the categories of 0.3.3 (OlderServers.kt). */
 class OlderServersTest {
     @Test fun theFirstServersNamesAreTheSevenBefore033() {
-        assertEquals(Category.entries.map { it.name }.toSet() - setOf("MEDICAL", "CARD_BILL"), CATEGORIES_EVERY_SERVER_TAKES)
+        // The categories a payment can have; an income category is never sent to a server (1.0.0 part I).
+        assertEquals(Category.spending.map { it.name }.toSet() - setOf("MEDICAL", "CARD_BILL"), CATEGORIES_EVERY_SERVER_TAKES)
     }
 
     @Test fun onlyARefusedCategoryCounts() {

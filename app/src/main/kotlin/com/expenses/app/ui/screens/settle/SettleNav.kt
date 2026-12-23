@@ -100,7 +100,11 @@ private fun MarkAsPaidRoute(navController: NavController, entry: NavBackStackEnt
 @Composable
 private fun PaymentMatchRoute(navController: NavController, entry: NavBackStackEntry) {
     val viewModel = appViewModel { app ->
-        PaymentMatchViewModel(createSavedStateHandle().toRoute<PaymentMatch>().creditExpenseId, app.groups, app.expenses, app.clock)
+        PaymentMatchViewModel(
+            createSavedStateHandle().toRoute<PaymentMatch>().creditExpenseId, app.groups, app.expenses, app.clock,
+            // 1.0.0 part I (spec-I.md b10): the cleared money in leaves Home's question list.
+            forgetIncomeAsk = app.settings::removeIncomeAsk,
+        )
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current

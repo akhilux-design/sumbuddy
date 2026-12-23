@@ -1,6 +1,7 @@
 package com.expenses.app.ui.screens.settle
 
 import android.app.Application
+import com.expenses.app.data.category.Category
 import com.expenses.app.groups.G1
 import com.expenses.app.groups.G2
 import com.expenses.app.groups.GroupsTestEnv
@@ -17,6 +18,7 @@ import com.expenses.app.groups.match.untrackedAccount
 import com.expenses.app.notify.PaymentApps
 import com.expenses.app.ui.components.AvatarColor
 import java.time.Duration
+import java.time.YearMonth
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -97,6 +99,30 @@ class PaymentMatchViewModelTest {
         assertEquals(SettleMethod.UPI, settlement.method)
         assertTrue(settlement.matchedFromSms)
         assertNotNull(settlement.confirmedAt)
+    }
+
+    /** 1.0.0 part I (build/keep/v1.0.0/spec-I.md b10): "Yes, clear it" is the second way a credit settles a balance. */
+    @Test fun yesTakesTheMoneyInOutOfIncomeAndOffTheQuestionList() = runTest {
+        env.seedGroup()
+        env.groupExpense(G1, M_ME, 240_000, listOf(M_ME, M_RAHUL))
+        val credit = env.smsCredit(120_000, "IMPS 1234")
+        assertNotNull(env.expenses.countAsIncome(credit, Category.OTHER_INCOME, everyTime = false))
+        val forgotten = ArrayList<Long>()
+        val vm = PaymentMatchViewModel(credit, env.groups, env.expenses, env.clock, forgetIncomeAsk = { forgotten += it })
+        backgroundScope.launch { vm.state.collect {} }
+        vm.settled()
+        // Asked only: still income until the answer.
+        assertEquals(120_000L, env.expenses.observeMonthIncome(YearMonth.of(2026, 11)).first())
+        assertTrue(forgotten.isEmpty())
+
+        vm.onEvent(PaymentMatchEvent.Yes)
+        vm.state.first { it is PaymentMatchUiState.Cleared }
+
+        assertEquals(0L, env.expenses.observeMonthIncome(YearMonth.of(2026, 11)).first())
+        assertEquals(Category.OTHER, env.expenses.get(credit)!!.category)
+        assertEquals(listOf(credit), forgotten)
+        env.groups.deleteSettlement(env.groups.observeGroup(G1).first()!!.settlements.single().id)
+        assertEquals(0L, env.expenses.observeMonthIncome(YearMonth.of(2026, 11)).first())
     }
 
     @Test fun aFriendOwingInTwoGroupsIsAskedAboutBoth() = runTest {

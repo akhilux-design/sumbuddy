@@ -363,6 +363,10 @@ internal fun amountTextIn(text: String, currency: String, from: String = currenc
  * @param photoTools 1.0.0 part F: the reader and the photo files; null for a form without the photo row's actions.
  * @param currencies 1.0.0 part G (S18): the open currency and the added ones (`SettingsRepository.openCurrency`), for
  * the chip row (spec-G.md b5); by default only [openCurrency], so no chips.
+ * @param income 1.0.0 part I (spec-I.md b5): opened as the Add income form ([com.expenses.app.ui.nav.AddExpense.income]).
+ * Only carried here by S21's route; the form is S22's.
+ * @param day 1.0.0 part I: the epoch day the form starts on ([com.expenses.app.ui.nav.AddExpense.day]), or null for
+ * today. Only carried here by S21's route; S22 reads it.
  *
  * **One payment in another currency** (1.0.0 part G, S18; spec-G.md b5, G 216, G 217, G 219): with two or more added
  * currencies a chip row under the amount chooses this payment's currency; it starts on the open currency. Moving to a
@@ -383,6 +387,8 @@ class AddExpenseViewModel(
     private val openCurrency: String = Expense.INR,
     private val photoTools: PhotoTools? = null,
     currencies: Flow<OpenCurrency> = flowOf(OpenCurrency.of(openCurrency, setOf(openCurrency))),
+    val income: Boolean = false,
+    val day: Long? = null,
 ) : ViewModel() {
     /** True once the person picked a category; the guess from "What was it for?" then stops. */
     private var categoryChosenByHand = savedState[BY_HAND_KEY] ?: false

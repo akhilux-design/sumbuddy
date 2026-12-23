@@ -172,8 +172,11 @@ private object PayNotifWiringSamples {
         readAt = LocalDateTime.of(2026, 11, 16, 8, 40),
     )
 
-    /** A 15: 02-everyday/64, ₹200 in from Rahul Menon read from a Google Pay notification; Delete expense only. */
-    val detailA15 = ExpenseDetailUiState.Shown(details = rahulFromGooglePay, edit = null, confirmingDelete = false)
+    /**
+     * A 15: 02-everyday/64, ₹200 in from Rahul Menon read from a Google Pay notification; Delete expense only. 1.0.0
+     * part I (S21): the "Count as income" card after its rows, before WHERE IT CAME FROM.
+     */
+    val detailA15 = ExpenseDetailUiState.Shown(details = rahulFromGooglePay, edit = null, confirmingDelete = false, countable = true)
 
     /** H 246: A 15 with part E's footer while a loan to Rahul is open (E 101). */
     val detailH246 = LendSamples.detailCanBeBorrowedOrRepaid.copy(details = rahulFromGooglePay)

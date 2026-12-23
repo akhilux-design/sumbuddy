@@ -23,12 +23,15 @@ import kotlinx.coroutines.sync.withLock
  * @param fromPhoneKept of [fromPhone], the payments out added, and the ones marked lent or marked as paying back; never
  * money in, which the app lists as added by itself (W4 review, questions.md BW4-7).
  * @param loans its loans, lent or borrowed: deleted with the currency, as Delete loan does.
+ * @param typedIncome of [typed], the income typed by hand (1.0.0 part I, spec-I.md G 187): deleted with the other typed
+ * rows, and counted apart in "Delete US dollars?" ("6 payments, 1 income and 1 loan").
  */
 data class CurrencyUse(
     val typed: Int = 0,
     val fromPhone: Int = 0,
     val fromPhoneKept: Int = 0,
     val loans: Int = 0,
+    val typedIncome: Int = 0,
 ) {
     /**
      * Whether the currency "holds data" (b1): a typed payment, a payment read from the phone that the person added,
@@ -116,7 +119,9 @@ class CurrencyRepository(
     /** What every currency with a payment or a loan holds, by code; a code that is missing holds nothing. */
     fun observeUse(): Flow<Map<String, CurrencyUse>> =
         combine(dao.observeRowCounts(), dao.observeLoanCounts()) { rows, loanCounts ->
-            val byRows = rows.associate { it.currency to CurrencyUse(it.typed, it.fromPhone, it.fromPhoneKept) }
+            val byRows = rows.associate {
+                it.currency to CurrencyUse(it.typed, it.fromPhone, it.fromPhoneKept, typedIncome = it.typedIncome)
+            }
             val byLoans = loanCounts.associate { it.currency to it.loans }
             (byRows.keys + byLoans.keys).associateWith { code ->
                 (byRows[code] ?: CurrencyUse.None).copy(loans = byLoans[code] ?: 0)
@@ -223,9 +228,12 @@ class CurrencyRepository(
         DeleteOutcome.Deleted
     }
 
-    /** Whether this is what "Delete US dollars?" told the person ([told]): the same typed payments, loans and phone rows. */
+    /**
+     * Whether this is what "Delete US dollars?" told the person ([told]): the same typed payments and income, loans and
+     * phone rows.
+     */
     private fun CurrencyUse.sameAsTold(told: CurrencyUse): Boolean =
-        typed == told.typed && loans == told.loans && fromPhone == told.fromPhone
+        typed == told.typed && typedIncome == told.typedIncome && loans == told.loans && fromPhone == told.fromPhone
 
     /** What [code] holds now. */
     private suspend fun useOf(code: String): CurrencyUse = observeUse().first()[code] ?: CurrencyUse.None

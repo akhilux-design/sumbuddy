@@ -720,7 +720,7 @@ class ReviewPaymentsViewModel(
         return AddAllSummary(
             count = payments.size,
             totalMinor = counted.sumOf { it.expense.amountMinor },
-            byCategory = Category.entries.mapNotNull { category ->
+            byCategory = Category.spending.mapNotNull { category ->
                 byCategory[category]?.let { list ->
                     CategoryTotal(category, list.size, list.sumOf { it.expense.amountMinor })
                 }

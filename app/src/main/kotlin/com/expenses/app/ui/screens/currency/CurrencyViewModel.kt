@@ -61,11 +61,12 @@ sealed interface CurrencySheetItem {
  * again while the dialog shows (W8 review, BW8-4), so they are always what it holds now.
  *
  * @param code the currency.
- * @param typed payments typed in it: deleted.
+ * @param typed payments typed in it (money out): deleted.
  * @param loans its loans: deleted, as Delete loan does.
  * @param fromPhone payments read from the phone in it: kept, back under rupees, not counted.
+ * @param income income typed in it (1.0.0 part I, spec-I.md G 187): deleted, and counted apart from [typed].
  */
-data class CurrencyDeleteAsk(val code: String, val typed: Int, val loans: Int, val fromPhone: Int)
+data class CurrencyDeleteAsk(val code: String, val typed: Int, val loans: Int, val fromPhone: Int, val income: Int = 0)
 
 /**
  * What the Currency sheet shows (G 182 to G 187).
@@ -193,7 +194,9 @@ class CurrencyViewModel(
         } else {
             currencies.observeUse().map { all ->
                 val use = all[code] ?: CurrencyUse.None
-                CurrencyDeleteAsk(code, typed = use.typed, loans = use.loans, fromPhone = use.fromPhone)
+                CurrencyDeleteAsk(
+                    code, typed = use.typed - use.typedIncome, loans = use.loans, fromPhone = use.fromPhone, income = use.typedIncome,
+                )
             }
         }
     }.distinctUntilChanged()
@@ -285,7 +288,9 @@ class CurrencyViewModel(
         viewModelScope.launch {
             val line = CurrencySheetItem.Deleted(code)
             lines.update { it + (code to line) }
-            val told = CurrencyUse(typed = shown.typed, fromPhone = shown.fromPhone, loans = shown.loans)
+            val told = CurrencyUse(
+                typed = shown.typed + shown.income, fromPhone = shown.fromPhone, loans = shown.loans, typedIncome = shown.income,
+            )
             when (currencies.delete(code, told)) {
                 DeleteOutcome.Deleted -> startLineTimer(line)
                 DeleteOutcome.Removed -> {

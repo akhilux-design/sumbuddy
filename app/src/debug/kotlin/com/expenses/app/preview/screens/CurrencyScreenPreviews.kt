@@ -101,7 +101,7 @@ private object CurrencySheetSamples {
         ),
     )
     val removed = four.copy(items = four.items.map { if (it.code == "AED") CurrencySheetItem.Removed("AED") else it })
-    val deleting = two.copy(deleting = CurrencyDeleteAsk("USD", typed = 6, loans = 1, fromPhone = 3))
+    val deleting = two.copy(deleting = CurrencyDeleteAsk("USD", typed = 6, loans = 1, fromPhone = 3, income = 1))
     val deleted = two.copy(items = listOf(rupees, CurrencySheetItem.Deleted("USD")))
 }
 

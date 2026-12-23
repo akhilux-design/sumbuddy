@@ -1,6 +1,8 @@
 package com.expenses.app.lend
 
+import com.expenses.app.data.category.Category
 import com.expenses.app.data.model.Expense
+import com.expenses.app.data.model.ExpenseSource
 import com.expenses.app.data.model.ExpenseStatus
 import com.expenses.app.data.model.ExpenseWithAccount
 import com.expenses.app.data.model.OpenCurrency
@@ -146,6 +148,11 @@ class LendRepository(
     /**
      * Money in of the last [days] days in [currency] that could be borrowed by hand's "Came into your bank?" (spec-E.md
      * R1): it passes [LendMath.whyNotBorrow] and is linked to no loan, newest first.
+     *
+     * 1.0.0 part I (build/keep/v1.0.0/spec-I.md b10): an income typed by hand is never offered (it is the person's own
+     * record, with no bank message behind it), nor is money in counted as Salary or Interest (an employer or a bank is
+     * not a friend lending). Read money in counted as Pocket money, Gift or Other income stays listed: money from Mom
+     * that a rule counted may be money borrowed from her, and linking it takes it out of income.
      */
     suspend fun recentUnlinkedMoneyIn(days: Int = 30, currency: String = Expense.INR): List<ExpenseWithAccount> {
         val today = today()
@@ -154,6 +161,7 @@ class LendRepository(
         return expenses.observeAddedBetween(today.minusDays(days.toLong()), today).first()
             .filter { row ->
                 row.expense.currency == currency && row.expense.id !in linked &&
+                    row.expense.source != ExpenseSource.MANUAL && row.expense.category !in NEVER_BORROWED &&
                     LendMath.whyNotBorrow(row.expense, row.account?.type, isRepayment = false, isBorrowed = false, added = added) == null
             }
             .sortedWith(compareByDescending<ExpenseWithAccount> { it.expense.occurredAt }.thenByDescending { it.expense.id })
@@ -749,6 +757,9 @@ class LendRepository(
     private companion object {
         /** Oldest first: day, then id. */
         val LOAN_ORDER: Comparator<Loan> = compareBy({ it.lentOn }, { it.id })
+
+        /** Income that is never a friend's loan ([recentUnlinkedMoneyIn], spec-I.md b10): an employer's, a bank's. */
+        val NEVER_BORROWED: Set<Category> = setOf(Category.SALARY, Category.INTEREST)
     }
 }
 

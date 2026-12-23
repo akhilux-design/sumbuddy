@@ -31,12 +31,13 @@ import kotlinx.coroutines.flow.stateIn
  * What Categories (You > Categories, v0.3.3 27 and 28) shows.
  *
  * @param own the person's own categories, oldest first, each with how many expenses it has.
- * @param builtIn the categories that come with the app, in Choose category order; not editable.
+ * @param builtIn the spending categories that come with the app, in Choose category order; not editable. The income
+ * categories (1.0.0 part I) are not listed: they are no place to put spending.
  */
 @Immutable
 data class CategoriesUiState(
     val own: List<OwnCategoryRow>,
-    val builtIn: List<Category> = Category.entries,
+    val builtIn: List<Category> = Category.spending,
 )
 
 /**

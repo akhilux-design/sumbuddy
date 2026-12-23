@@ -12,6 +12,7 @@ import com.expenses.app.groups.data.Person
 import com.expenses.parser.Direction
 import java.time.Instant
 import java.time.LocalDate
+import java.time.YearMonth
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -761,5 +762,34 @@ class LendRepositoryTest {
         assertTrue(loans.recentUnlinkedMoneyIn(currency = "USD").isEmpty())
         assertTrue(old !in loans.recentUnlinkedMoneyIn().map { it.expense.id })
         assertTrue(refund !in loans.recentUnlinkedMoneyIn().map { it.expense.id })
+    }
+
+    // ---- 1.0.0 part I: income (build/keep/v1.0.0/spec-I.md b10) ----
+
+    @Test fun cameIntoYourBankLeavesOutTypedIncomeSalaryAndInterest() = runTest {
+        val fromMom = credit(20_000, at = nov(14), payee = "SUNITA SHARMA")
+        val salary = credit(8_500_000, at = nov(13), payee = "BLUEPEAK SOFTWARE", paidWith = PaidWith.BANK_TRANSFER)
+        val interest = credit(31_800, at = nov(12), payee = null, paidWith = PaidWith.BANK_TRANSFER)
+        assertNotNull(expenses.countAsIncome(fromMom, Category.POCKET_MONEY, everyTime = false))
+        assertNotNull(expenses.countAsIncome(salary, Category.SALARY, everyTime = false))
+        assertNotNull(expenses.countAsIncome(interest, Category.INTEREST, everyTime = false))
+        expenses.addManual(50_000, "Mom", Category.POCKET_MONEY, nov(15), direction = Direction.CREDIT)
+
+        // Read money counted as pocket money may be borrowed; an employer, a bank and the person's own record may not.
+        assertEquals(listOf(fromMom), loans.recentUnlinkedMoneyIn().map { it.expense.id })
+    }
+
+    @Test fun moneyInMarkedAsBorrowedLeavesIncomeAndCountsAgainWhenItIsNot() = runTest {
+        val month = YearMonth.of(2026, 11)
+        val fromMom = credit(300_000, at = nov(14), payee = "SUNITA SHARMA")
+        assertNotNull(expenses.countAsIncome(fromMom, Category.POCKET_MONEY, everyTime = false))
+        assertEquals(300_000L, expenses.observeMonthIncome(month).first())
+
+        val loan = loans.borrowPayment(fromMom, PersonChoice.Typed("Sunita Sharma"), null)!!
+        assertEquals(0L, expenses.observeMonthIncome(month).first())
+
+        assertTrue(loans.deleteLoan(loan))
+        assertEquals(300_000L, expenses.observeMonthIncome(month).first())
+        assertEquals(Category.POCKET_MONEY, expenses.get(fromMom)!!.category)
     }
 }

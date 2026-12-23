@@ -1,6 +1,7 @@
 package com.expenses.app.ui.screens.payment
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -23,6 +24,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -69,6 +71,7 @@ private const val QuickCategoryCount = 3
  * @param footer the buttons at the bottom, or null for no footer.
  * @param currencyTag 1.0.0: the open currency's code under the title while it is not rupees (Review payments,
  * build/keep/v1.0.0/plan-1.0.md 2.7), else null; see [TopBar].
+ * @param scrollState the body's scroll position, for a caller that sets it (a preview drawn at the end of the page).
  * @param body the content of the scrolling body, top to bottom.
  */
 @Composable
@@ -80,6 +83,7 @@ internal fun PaymentPage(
     onAction: (() -> Unit)? = null,
     footer: (@Composable ColumnScope.() -> Unit)? = null,
     currencyTag: String? = null,
+    scrollState: ScrollState = rememberScrollState(),
     body: @Composable ColumnScope.() -> Unit,
 ) {
     Column(
@@ -95,7 +99,7 @@ internal fun PaymentPage(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scrollState)
                 .padding(horizontal = Space.s16, vertical = Space.s8),
             verticalArrangement = Arrangement.spacedBy(Space.s12),
             content = body,
@@ -123,9 +127,18 @@ internal fun PaymentPage(
  * @param caption the line under it, "Today 9:12 · HDFC card ••4521".
  * @param line one more line under the caption in Body/M, or null for none: "Paid to Priya Nair" on Lent to a friend
  * (design/spec/screens/02-everyday 254).
+ * @param amountSpoken what screen readers say for [amount] when it differs from what is written (1.0.0 part I: an
+ * income's "+₹12,000" is said "plus ₹12,000", never "plus sign"); null reads it as written.
  */
 @Composable
-internal fun AmountHeader(tag: String, tagTone: TagTone, amount: String, caption: String, line: String? = null) {
+internal fun AmountHeader(
+    tag: String,
+    tagTone: TagTone,
+    amount: String,
+    caption: String,
+    line: String? = null,
+    amountSpoken: String? = null,
+) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -135,7 +148,12 @@ internal fun AmountHeader(tag: String, tagTone: TagTone, amount: String, caption
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Tag(label = tag, tone = tagTone)
-        AppText(text = amount, style = AppTheme.type.amountL, textAlign = TextAlign.Center)
+        AppText(
+            text = amount,
+            style = AppTheme.type.amountL,
+            modifier = if (amountSpoken == null) Modifier else Modifier.clearAndSetSemantics { contentDescription = amountSpoken },
+            textAlign = TextAlign.Center,
+        )
         AppText(
             text = caption,
             style = AppTheme.type.caption,
@@ -163,6 +181,9 @@ internal fun AmountHeader(tag: String, tagTone: TagTone, amount: String, caption
  * Screen readers do not read it: the chosen chip says it instead ([selectedState]).
  * @param selectedState what screen readers say for the chosen chip in place of "selected" ("Selected, from your photo"),
  * or null.
+ * @param choices the built-in categories offered, in order: the spending ones, or for an income (1.0.0 part I,
+ * build/keep/v1.0.0/spec-I.md b6, design/spec/v1.0.0 I 295) [Category.income], with no [customCategories] and no
+ * [onMore]. An income category is never a chip among the spending ones.
  */
 @Composable
 internal fun CategoryPicker(
@@ -172,6 +193,7 @@ internal fun CategoryPicker(
     customCategories: List<CustomCategory> = emptyList(),
     tag: String? = null,
     selectedState: String? = null,
+    choices: List<Category> = Category.spending,
 ) {
     val shownSelected = selected.takeIf { c -> c.customId == null || customCategories.any { it.id == c.customId } }
         ?: CategoryChoice(selected.category)
@@ -196,14 +218,14 @@ internal fun CategoryPicker(
             horizontalArrangement = Arrangement.spacedBy(Space.s8),
             verticalArrangement = Arrangement.spacedBy(Space.s12),
         ) {
-            val all = Category.entries.map { CategoryChoice(it) } + customCategories.map { CategoryChoice.custom(it.id) }
+            val all = choices.map { CategoryChoice(it) } + customCategories.map { CategoryChoice.custom(it.id) }
             all.forEach { choice ->
                 val chosen = choice == shownSelected
                 CategoryChip(choice, customCategories, selected = chosen, onSelect = onSelect, modifier = if (chosen) chosenState else Modifier)
             }
         }
     } else {
-        val quick = Category.entries.take(QuickCategoryCount).map { CategoryChoice(it) }
+        val quick = choices.take(QuickCategoryCount).map { CategoryChoice(it) }
         val shown = if (shownSelected in quick) quick else listOf(shownSelected) + quick.take(QuickCategoryCount - 1)
         // One line: the chosen chip and "More" always show, the other quick chips only while they fit (Card bill
         // chosen on a 360dp phone leaves Groceries out). Only a very large font size wraps them.

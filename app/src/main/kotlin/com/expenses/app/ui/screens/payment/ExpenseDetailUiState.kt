@@ -71,6 +71,15 @@ sealed interface ExpenseDetailUiState {
      * One reads "Moved to US dollars"; more read "Moved to another currency" and open "Moved to which currency?".
      * @param choosingMoveTo true while "Moved to which currency?" is open (G 227).
      * @param addingCurrency "Keep US dollars apart?" while it is asked for [notAddedCurrency] (b4, G 191, G 192), or null.
+     * @param income 1.0.0 part I (S21; build/keep/v1.0.0/spec-I.md b1, b4; I 288 to I 291): why this money in counts as
+     * income, while the one rule counts it (ADDED, an income category, its currency added, listed, not linked); null for
+     * everything else. With it the page is the income page: the title "Income", the INCOME Tag, the signed amount, the
+     * "Counted in November's income" row, and "Not income" and "Delete income" at the bottom.
+     * @param countable 1.0.0 part I (I 283; A 15, E 100, E 101, H 246): true when the "Count as income" card shows: plain
+     * money in that can be counted ([com.expenses.app.lend.LendMath.whyNotIncome] gives no reason).
+     * @param incomeBar 1.0.0 part I: the bar after "Count as income" (I 288) or "Not income" (I 292) with its Undo, or
+     * null.
+     * @param notIncome 1.0.0 part I (I 292): "Not income?" while it is asked, with its switch; null otherwise.
      */
     @Immutable
     data class Shown(
@@ -99,6 +108,10 @@ sealed interface ExpenseDetailUiState {
         val moveTo: List<String> = emptyList(),
         val choosingMoveTo: Boolean = false,
         val addingCurrency: KeepApartAsk? = null,
+        val income: IncomeInfo? = null,
+        val countable: Boolean = false,
+        val incomeBar: IncomeBar? = null,
+        val notIncome: NotIncomeAsk? = null,
     ) : ExpenseDetailUiState {
         /**
          * True when "Split this expense" shows: a counted rupee debit that is not part of a split and not a card bill
@@ -109,6 +122,52 @@ sealed interface ExpenseDetailUiState {
                 details.currency == Expense.INR && !details.linked && details.category.countsAsSpending
     }
 }
+
+/**
+ * Why money in counts as income, for the line under "Counted in November's income" (1.0.0 part I, spec-I.md b4 "Why it
+ * counted"). Nothing stores how a row came to count, so it is worked out when the page opens; the first that fits wins.
+ */
+enum class IncomeReason {
+    /** Typed in by hand: "Added by hand." */
+    TYPED,
+
+    /** Its kept SMS, read again in memory, says salary: "The bank's message says salary." */
+    SALARY_WORDS,
+
+    /** The person's payer rule names an income category for its payer: "You chose every time from Sunita Sharma." */
+    PAYER_RULE,
+
+    /** Anything else (counted once from the sheet, a salary read from a notification): "Counted as income." */
+    COUNTED,
+}
+
+/**
+ * An income, as its page says it (1.0.0 part I; I 288 to I 292).
+ *
+ * @param reason why it counts.
+ * @param canStop true when "Not income?" offers the switch "Don't count money from <payer> by itself": a read income
+ * with a payer name or a UPI ID, not from an email (spec-I.md b4).
+ */
+@Immutable
+data class IncomeInfo(val reason: IncomeReason, val canStop: Boolean)
+
+/**
+ * The bar at the top of money in's page after an income action, with Undo (1.0.0 part I; I 288, I 292).
+ *
+ * @param counted true after "Count as income" ("Counted as income"), false after "Not income" ("Not counted as income").
+ * @param everyTime with [counted]: "Every time" wrote the payer rule, so the bar says later money counts by itself.
+ */
+@Immutable
+data class IncomeBar(val counted: Boolean, val everyTime: Boolean = false)
+
+/**
+ * "Not income?" while it is asked (1.0.0 part I; I 292).
+ *
+ * @param canStop the switch "Don't count money from <payer> by itself" shows ([IncomeInfo.canStop]).
+ * @param stop the switch is on; off at the start.
+ */
+@Immutable
+data class NotIncomeAsk(val canStop: Boolean, val stop: Boolean = false)
 
 /**
  * The loan of a payment marked as lent, as Expense detail says it (design/spec/screens/02-everyday 263, 266): "Lent to
@@ -366,6 +425,16 @@ data class ExpenseDetails(
     val paysCardBill: Boolean
         get() = !category.countsAsSpending && direction == Direction.DEBIT && status != ExpenseStatus.IGNORED
 
+    /** 1.0.0 part I: money in with one of the five income categories, counted or not (a deleted or linked one too). */
+    val hasIncomeCategory: Boolean get() = direction == Direction.CREDIT && category.isIncome
+
+    /**
+     * 1.0.0 part I (I 294, after): an income the person deleted ("Delete income" made it IGNORED; it keeps its
+     * category): the page says "Not counted" / "Deleted. It is listed under Ignored in Activity." and offers "Count it
+     * again".
+     */
+    val isDeletedIncome: Boolean get() = hasIncomeCategory && status == ExpenseStatus.IGNORED
+
     /**
      * Whether Edit offers Count it in (Just me / Family) for spending in [editCategory]: not for a split (its share counts
      * in the person's own month), not for a card bill payment (it counts for nobody), and, 1.0.0 part G (W9 review,
@@ -572,4 +641,28 @@ sealed interface ExpenseDetailEvent {
 
     /** 1.0.0 part G (S18): "Cancel" in the question, or it was dismissed. */
     data object DismissAddCurrency : ExpenseDetailEvent
+
+    /** 1.0.0 part I (I 283): the "Count as income" card: open the Count as income sheet. Handled by the caller. */
+    data object CountAsIncome : ExpenseDetailEvent
+
+    /**
+     * 1.0.0 part I (I 288): the Count as income sheet counted this money in. [token] is what it changed
+     * (`IncomeBefore.encode`), for the bar's Undo. Sent by the caller.
+     */
+    data class IncomeCounted(val token: String) : ExpenseDetailEvent
+
+    /** 1.0.0 part I: Undo on "Counted as income" or "Not counted as income": everything is as it was before. */
+    data object UndoIncome : ExpenseDetailEvent
+
+    /** 1.0.0 part I (I 288): "Not income" on an income's page: ask first (I 292). */
+    data object NotIncome : ExpenseDetailEvent
+
+    /** 1.0.0 part I (I 292): the switch "Don't count money from <payer> by itself" was turned [on] or off. */
+    data class NotIncomeStop(val on: Boolean) : ExpenseDetailEvent
+
+    /** 1.0.0 part I (I 292): "Not income" in the question: it is plain money in again. */
+    data object ConfirmNotIncome : ExpenseDetailEvent
+
+    /** 1.0.0 part I (I 292): "Keep it" in the question, or the question was dismissed. */
+    data object DismissNotIncome : ExpenseDetailEvent
 }

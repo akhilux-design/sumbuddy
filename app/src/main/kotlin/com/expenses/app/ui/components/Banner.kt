@@ -12,6 +12,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import com.expenses.app.ui.icons.AppIcon
@@ -40,6 +42,8 @@ enum class BannerTone {
  * @param modifier layout changes from the caller.
  * @param tone the fill.
  * @param action the button at the end, or null for none.
+ * @param spoken what screen readers say for the title and the subtitle together, when it differs from what is written
+ * (1.0.0 part I: "+₹12,000" is said "plus ₹12,000"); null reads them as written.
  */
 @Composable
 fun Banner(
@@ -48,6 +52,7 @@ fun Banner(
     icon: AppIcon,
     modifier: Modifier = Modifier,
     tone: BannerTone = BannerTone.Notice,
+    spoken: String? = null,
     action: (@Composable () -> Unit)? = null,
 ) {
     Row(
@@ -59,7 +64,15 @@ fun Banner(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // One node that holds the title and the explanation, so the announcement has something to read.
-        Box(modifier = Modifier.weight(1f).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }) {
+        val words = if (spoken == null) {
+            Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }
+        } else {
+            Modifier.clearAndSetSemantics {
+                liveRegion = LiveRegionMode.Polite
+                contentDescription = spoken
+            }
+        }
+        Box(modifier = Modifier.weight(1f).then(words)) {
             InfoRow(title = title, subtitle = subtitle, icon = icon)
         }
         action?.invoke()

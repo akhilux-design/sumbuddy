@@ -13,6 +13,7 @@ import com.expenses.app.ui.screens.family.familyDestinations
 import com.expenses.app.ui.screens.grouppage.groupPageDestinations
 import com.expenses.app.ui.screens.groups.groupsDestinations
 import com.expenses.app.ui.screens.home.homeDestinations
+import com.expenses.app.ui.screens.income.incomeDestinations
 import com.expenses.app.ui.screens.join.joinDestinations
 import com.expenses.app.ui.screens.lend.lendDestinations
 import com.expenses.app.ui.screens.lend.payBackDestinations
@@ -109,5 +110,7 @@ private fun AppNavGraph(
         currencyDestinations(navController)
         // 1.0.0 part F prepared (W5 lane 2): the photo viewer, reachable only through its route until S15 (W7).
         expensePhotoDestinations(navController)
+        // 1.0.0 part I (S21): the Count as income sheet, a dialog destination over money in's page and Home.
+        incomeDestinations(navController)
     }
 }

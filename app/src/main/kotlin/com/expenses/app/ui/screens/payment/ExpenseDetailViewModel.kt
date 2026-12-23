@@ -7,6 +7,8 @@ import com.expenses.app.cardbill.CardBillDetail
 import com.expenses.app.data.category.Category
 import com.expenses.app.data.category.CategoryChoice
 import com.expenses.app.data.category.CustomCategory
+import com.expenses.app.data.category.IncomeRules
+import com.expenses.app.data.income.IncomeBefore
 import com.expenses.app.data.model.Expense
 import com.expenses.app.data.model.ExpenseScope
 import com.expenses.app.data.model.ExpenseSource
@@ -21,6 +23,7 @@ import com.expenses.app.groups.data.SplitRule
 import com.expenses.app.lend.BorrowRefusal
 import com.expenses.app.lend.CreditRepayment
 import com.expenses.app.lend.DebitRepayment
+import com.expenses.app.lend.IncomeRefusal
 import com.expenses.app.lend.LendMath
 import com.expenses.app.lend.LendRepository
 import com.expenses.app.lend.LoanDetail
@@ -33,8 +36,10 @@ import com.expenses.app.ui.screens.currency.KeepApartAsk
 import com.expenses.app.ui.state.keepForm
 import com.expenses.app.ui.time.UNDO_BAR_MILLIS
 import com.expenses.parser.Direction
+import com.expenses.parser.MoneyInKind
 import java.io.File
 import java.time.Clock
+import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -128,6 +133,22 @@ import kotlinx.coroutines.sync.withLock
  * @param addCurrency adds a currency and opens it (`CurrencyRepository.add`); false when it could not.
  * @param fromPhoneIn how many payments in a currency were read from the phone (`CurrencyRepository.observeUse`), for
  * "Keep US dollars apart?" (G 192).
+ *
+ * Income (1.0.0 part I, S21; build/keep/v1.0.0/spec-I.md b1, b4; I 283, I 288 to I 294): plain money in that can be
+ * counted ([ExpenseRepository.incomeRefusal] gives no reason) shows the "Count as income" card, which opens the Count
+ * as income sheet (the caller); the sheet's answer comes back as [ExpenseDetailEvent.IncomeCounted] and shows "Counted
+ * as income" with Undo. Money in the one rule counts ([ExpenseRepository.observeIsIncome], in its own currency while
+ * that is added) is shown as income: why it counts ([IncomeReason]), "Not income" (asks first; with its switch on, the
+ * payer is never counted or asked about by itself again), "Delete income" (today's Delete: it becomes IGNORED and keeps
+ * its category, so "Count it again" counts it again), and an Edit that offers the five income categories only. An
+ * income is never offered "Mark as repaid" or "Borrowed from a friend": counted comes first, "Not income" is the way
+ * back. Money in with an income category that the rule does not count (linked, deleted, its currency not added) keeps
+ * the page of its state. The bars go as "5 payments moved" does.
+ *
+ * @param hintOf what the bank's words say stored money in is, read again in memory from its kept SMS
+ * (`MoneyInHints.of`, off the main thread); never stored or logged.
+ * @param askAgain puts money in back on Home's question list with the time it arrived (`SettingsRepository.addIncomeAsk`):
+ * Undo of a count that took it off the list.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class ExpenseDetailViewModel(
@@ -145,6 +166,8 @@ class ExpenseDetailViewModel(
     currencies: Flow<Set<String>>? = null,
     private val addCurrency: suspend (String) -> Boolean = { false },
     private val fromPhoneIn: suspend (String) -> Int = { 0 },
+    private val hintOf: suspend (Expense) -> MoneyInKind? = { null },
+    private val askAgain: suspend (expenseId: Long, arrivedAt: Instant) -> Unit = { _, _ -> },
 ) : ViewModel() {
     /** What the screen adds to the stored expense. */
     private data class Local(
@@ -159,7 +182,18 @@ class ExpenseDetailViewModel(
         val confirmingNotGaveBack: Boolean = false,
         val choosingMoveTo: Boolean = false,
         val addingCurrency: KeepApartAsk? = null,
+        val incomeBar: IncomeBarShown? = null,
+        val notIncomeStop: Boolean? = null,
     )
+
+    /**
+     * 1.0.0 part I: "Counted as income" ([counted]) or "Not counted as income" as shown: what the action changed, for
+     * Undo. [serial] tells two bars apart.
+     */
+    private data class IncomeBarShown(val before: IncomeBefore, val counted: Boolean, val serial: Int)
+
+    /** 1.0.0 part I: what the income rules say about this row, read together. */
+    private data class IncomeFacts(val counts: Boolean, val reason: IncomeReason?, val refusal: IncomeRefusal?)
 
     /**
      * "Change the others too?" as asked: the payee, the category they would move to, the one this payment was moved
@@ -188,6 +222,9 @@ class ExpenseDetailViewModel(
 
     /** Counts the bars shown, so a timer only ends its own. */
     private var bars = 0
+
+    /** 1.0.0 part I: ends the income bar when its time is up; null while none is timed. */
+    private var incomeTimer: Job? = null
 
     init {
         savedState.keepForm(viewModelScope, local) { current ->
@@ -294,16 +331,48 @@ class ExpenseDetailViewModel(
     /** The person's own categories, the kept photo and the added currencies, read together. */
     private val customAndPhoto = combine(customCategories, photo, added, ::Triple)
 
+    /**
+     * 1.0.0 part I (spec-I.md b1, "the same rule decides the look"): whether the one rule counts this money in as income,
+     * in its own currency.
+     */
+    private val countsAsIncome: Flow<Boolean> = row.map { it?.expense?.currency }.distinctUntilChanged()
+        .flatMapLatest { currency -> currency?.let { expenses.observeIsIncome(expenseId, it) } ?: flowOf(false) }
+
+    /** 1.0.0 part I: why it counts, worked out again whenever the counted row changes; null while it does not count. */
+    private val incomeReason: Flow<IncomeReason?> = combine(row, countsAsIncome) { row, counts -> row?.expense?.takeIf { counts } }
+        .distinctUntilChanged()
+        .mapLatest { income -> income?.let { reasonOf(it) } }
+
+    /**
+     * 1.0.0 part I (spec-I.md b4): why this money in cannot be counted as income, read again whenever it, its account,
+     * its loan, its repayments or the added currencies change; [IncomeRefusal.NOT_MONEY_IN] for anything but money in.
+     */
+    private val incomeRefusal: Flow<IncomeRefusal?> = combine(row, loan, repaid, added) { row, loan, repaid, added ->
+        Pair(Triple(row?.expense, row?.account?.type, loan?.loan?.id), repaid != null) to added
+    }
+        .distinctUntilChanged()
+        .mapLatest { (read, added) ->
+            if (read.first.first?.direction == Direction.CREDIT) expenses.incomeRefusal(expenseId, added) else IncomeRefusal.NOT_MONEY_IN
+        }
+
+    /** 1.0.0 part I: the income reads, together. */
+    private val incomeFacts = combine(countsAsIncome, incomeReason, incomeRefusal, ::IncomeFacts)
+
     /** The screen's state. */
     val state: StateFlow<ExpenseDetailUiState> = combine(
         row,
         linked,
         local,
         extras,
-        customAndPhoto,
-    ) { row, linked, local, (bill, lending), (custom, photo, added) ->
+        combine(customAndPhoto, incomeFacts, ::Pair),
+    ) { row, linked, local, (bill, lending), (customs, facts) ->
+        val (custom, photo, added) = customs
         val loan = lending.loan
         val expense = row?.expense
+        // 1.0.0 part I (b1): the income look only for a row the one rule counts, read with the row as it is now.
+        val isIncome = expense != null && facts.counts && expense.direction == Direction.CREDIT &&
+            expense.status == ExpenseStatus.ADDED && expense.category.isIncome && expense.currency in added
+        val canStop = expense != null && canStopPayer(expense)
         // 1.0.0 (spec-E.md b11): a loan of money in is a borrowed one; only a lent loan is shown as lent.
         val borrowed = loan?.takeIf { it.loan.direction == LoanDirection.BORROWED && expense?.direction == Direction.CREDIT }
         // 1.0.0 part E2 (E 121): only a payment still marked as paying back shows what it paid.
@@ -361,9 +430,10 @@ class ExpenseDetailViewModel(
                 confirmingNotLent = local.confirmingNotLent && expense.status == ExpenseStatus.LENT,
                 paidBack = lending.repaid?.takeIf { expense.direction == Direction.CREDIT }?.let(::paidBackInfo),
                 // Money in marked as borrowed (1.0.0, spec-E.md b11) has a loan of its own and is never offered it.
-                canMarkRepaid = loans != null && lending.repayable && lending.repaid == null && lending.loan == null,
+                // 1.0.0 part I (I 290): an income is offered neither "Mark as repaid" nor "Borrowed from a friend".
+                canMarkRepaid = loans != null && lending.repayable && lending.repaid == null && lending.loan == null && !isIncome,
                 confirmingNotRepayment = local.confirmingNotRepayment && lending.repaid != null,
-                borrowable = loans != null && lending.borrowRefusal == null,
+                borrowable = loans != null && lending.borrowRefusal == null && !isIncome,
                 borrowed = borrowed?.let(::borrowedInfo),
                 confirmingNotBorrowed = local.confirmingNotBorrowed && borrowed != null,
                 // 1.0.0 part E2 (spec-E.md b6): the friend button reads "Lent or paid back".
@@ -376,6 +446,11 @@ class ExpenseDetailViewModel(
                 moveTo = moveTo,
                 choosingMoveTo = local.choosingMoveTo && moveTo.size > 1,
                 addingCurrency = local.addingCurrency?.takeIf { it.code == notAdded },
+                income = if (isIncome) IncomeInfo(facts.reason ?: IncomeReason.COUNTED, canStop) else null,
+                countable = facts.refusal == null && !isIncome,
+                // Each bar only on the page it belongs to: "Counted" on the income, "Not counted" on plain money in.
+                incomeBar = local.incomeBar?.takeIf { it.counted == isIncome }?.let { IncomeBar(it.counted, it.before.wroteRule) },
+                notIncome = local.notIncomeStop?.takeIf { isIncome }?.let { NotIncomeAsk(canStop, stop = it && canStop) },
             )
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), ExpenseDetailUiState.Loading)
@@ -530,11 +605,17 @@ class ExpenseDetailViewModel(
             ExpenseDetailEvent.AddCurrency -> askAddCurrency()
             ExpenseDetailEvent.ConfirmAddCurrency -> confirmAddCurrency()
             ExpenseDetailEvent.DismissAddCurrency -> local.update { it.copy(addingCurrency = null) }
+            is ExpenseDetailEvent.IncomeCounted -> incomeCounted(event.token)
+            ExpenseDetailEvent.UndoIncome -> undoIncome()
+            ExpenseDetailEvent.NotIncome -> askNotIncome()
+            is ExpenseDetailEvent.NotIncomeStop -> local.update { if (it.notIncomeStop == null) it else it.copy(notIncomeStop = event.on) }
+            ExpenseDetailEvent.ConfirmNotIncome -> notIncome()
+            ExpenseDetailEvent.DismissNotIncome -> local.update { it.copy(notIncomeStop = null) }
             ExpenseDetailEvent.ChangeCategory, ExpenseDetailEvent.Split, ExpenseDetailEvent.OpenSplitRule,
             ExpenseDetailEvent.Review, ExpenseDetailEvent.Back, is ExpenseDetailEvent.OpenCardBill,
             ExpenseDetailEvent.Lend, is ExpenseDetailEvent.OpenLoan, ExpenseDetailEvent.MarkRepaid,
             is ExpenseDetailEvent.OpenPerson, ExpenseDetailEvent.Borrow, ExpenseDetailEvent.PayBack,
-            ExpenseDetailEvent.OpenPhoto,
+            ExpenseDetailEvent.OpenPhoto, ExpenseDetailEvent.CountAsIncome,
             -> Unit
         }
     }
@@ -560,7 +641,85 @@ class ExpenseDetailViewModel(
      */
     fun onLeft() {
         undoTimer?.cancel()
-        local.update { it.copy(moved = null) }
+        incomeTimer?.cancel()
+        local.update { it.copy(moved = null, incomeBar = null) }
+    }
+
+    /**
+     * Why [income] counts (1.0.0 part I, spec-I.md b4 "Why it counted"), first match wins: typed by hand; its kept SMS,
+     * read again in memory, says salary; the person's payer rule names an income category for its payer; else counted.
+     */
+    private suspend fun reasonOf(income: Expense): IncomeReason = when {
+        income.source == ExpenseSource.MANUAL -> IncomeReason.TYPED
+        hintOf(income) == MoneyInKind.SALARY -> IncomeReason.SALARY_WORDS
+        expenses.incomeRuleFor(income.counterparty, income.counterpartyVpa)?.isIncome == true -> IncomeReason.PAYER_RULE
+        else -> IncomeReason.COUNTED
+    }
+
+    /**
+     * Whether "Not income?" offers "Don't count money from <payer> by itself" for [income] (spec-I.md b4): read, not
+     * typed; not from an email (an email never counts by itself); and with a payer name or a UPI ID a rule can be kept
+     * under.
+     */
+    private fun canStopPayer(income: Expense): Boolean = income.source != ExpenseSource.MANUAL &&
+        !PaymentApps.readFromEmail(income) && IncomeRules.incomeKeys(income.counterparty, income.counterpartyVpa).isNotEmpty()
+
+    /** The Count as income sheet counted this money in (I 288): "Counted as income" with Undo. */
+    private fun incomeCounted(token: String) {
+        val before = IncomeBefore.decode(token)?.takeIf { it.expenseId == expenseId } ?: return
+        showIncomeBar(before, counted = true)
+    }
+
+    /** Shows the income bar, in place of any other bar, and times it as "5 payments moved" is timed. */
+    private fun showIncomeBar(before: IncomeBefore, counted: Boolean) {
+        val bar = IncomeBarShown(before, counted, ++bars)
+        undoTimer?.cancel()
+        incomeTimer?.cancel()
+        local.update { it.copy(moved = null, incomeBar = bar) }
+        incomeTimer = undoTimeout()?.let { millis ->
+            viewModelScope.launch {
+                sleep(millis)
+                local.update { if (it.incomeBar?.serial == bar.serial) it.copy(incomeBar = null) else it }
+            }
+        }
+    }
+
+    /**
+     * Undo on an income bar: the bar goes, and the money in and the payer rules the action wrote are as they were
+     * ([ExpenseRepository.undoIncome]); a count that took the money in off Home's question list puts it back.
+     */
+    private fun undoIncome() {
+        val bar = local.value.incomeBar ?: return
+        incomeTimer?.cancel()
+        local.update { it.copy(incomeBar = null) }
+        viewModelScope.launch {
+            writes.withLock {
+                expenses.undoIncome(bar.before)
+                val askedAt = bar.before.askedAt
+                if (bar.counted && askedAt != null) askAgain(expenseId, askedAt)
+            }
+        }
+    }
+
+    /** "Not income" on an income's page: "Not income?" is asked, its switch off (I 292). */
+    private fun askNotIncome() {
+        if ((state.value as? ExpenseDetailUiState.Shown)?.income == null) return
+        local.update { it.copy(notIncomeStop = false) }
+    }
+
+    /**
+     * "Not income" in the question (I 292): the money in is plain money in again, and with the switch on its payer is
+     * never counted or asked about by itself again ([ExpenseRepository.notIncome]). "Not counted as income" then shows
+     * with Undo.
+     */
+    private fun notIncome() {
+        val ask = (state.value as? ExpenseDetailUiState.Shown)?.notIncome
+        local.update { it.copy(notIncomeStop = null) }
+        ask ?: return
+        viewModelScope.launch {
+            val before = writes.withLock { expenses.notIncome(expenseId, dontCountByItself = ask.canStop && ask.stop) }
+            before?.let { showIncomeBar(it, counted = false) }
+        }
     }
 
     /**
@@ -618,9 +777,11 @@ class ExpenseDetailViewModel(
     private fun startEdit() {
         val details = (state.value as? ExpenseDetailUiState.Shown)?.details ?: return
         undoTimer?.cancel()
+        incomeTimer?.cancel()
         local.update {
             it.copy(
                 moved = null,
+                incomeBar = null,
                 edit = ExpenseEdit(
                     // A split's amount is the group's: it is not changed here.
                     amountText = if (details.source == ExpenseSource.MANUAL && !details.linked) amountFieldText(details.amountMinor, details.currency) else null,
@@ -657,8 +818,12 @@ class ExpenseDetailViewModel(
                     val amount = typedAmount ?: expense.amountMinor
                     // A share equal to the whole amount means the expense is not split, so it follows the new amount.
                     val share = if (expense.myShareMinor == expense.amountMinor) amount else expense.myShareMinor
+                    // 1.0.0 part I (spec-I.md b4): an income keeps to the income categories, and nothing else takes one;
+                    // a choice that does not fit leaves the category as it is. The repository keeps an income Just me.
+                    val isIncome = expense.direction == Direction.CREDIT && expense.category.isIncome
+                    val choice = if (edit.category.isIncome == isIncome) edit.choice else expense.categoryChoice
                     expenses.update(
-                        expense.withChoice(edit.choice).copy(
+                        expense.withChoice(choice).copy(
                             amountMinor = amount,
                             myShareMinor = share,
                             counterparty = edit.payee.trim().ifEmpty { null },

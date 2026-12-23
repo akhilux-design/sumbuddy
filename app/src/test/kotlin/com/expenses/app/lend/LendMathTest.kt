@@ -342,6 +342,44 @@ class LendMathTest {
         assertEquals(PayBackSuggestion.None, debit(150_000, "paytmqr281005050101@paytm"))
     }
 
+    /** 1.0.0 part I (spec-I.md b4): each reason money in cannot be counted as income, first match wins. */
+    @Test fun whyMoneyInCannotBeCountedAsIncome() {
+        val moneyIn = Expense(
+            amountMinor = 1_200_000, direction = Direction.CREDIT, counterparty = "Lumen Design Studio LLP", category = Category.OTHER,
+            occurredAt = now, source = ExpenseSource.SMS, status = ExpenseStatus.ADDED, paidWith = PaidWith.BANK_TRANSFER,
+        )
+        fun why(
+            credit: Expense? = moneyIn,
+            accountType: AccountType? = AccountType.BANK_ACCOUNT,
+            isRepayment: Boolean = false,
+            isBorrowed: Boolean = false,
+            added: Set<String> = setOf("INR"),
+        ) = LendMath.whyNotIncome(credit, accountType, isRepayment, isBorrowed, added)
+
+        assertNull(why())
+        assertNull(why(accountType = null))
+        assertEquals(IncomeRefusal.GONE, why(credit = null))
+        assertEquals(IncomeRefusal.NOT_MONEY_IN, why(moneyIn.copy(direction = Direction.DEBIT)))
+        assertEquals(IncomeRefusal.NOT_MONEY_IN, why(moneyIn.copy(source = ExpenseSource.GROUP)))
+        assertEquals(IncomeRefusal.NOT_MONEY_IN, why(moneyIn.copy(amountMinor = 0)))
+        assertEquals(IncomeRefusal.NOT_MONEY_IN, why(moneyIn.copy(status = ExpenseStatus.DETECTED)))
+        assertEquals(IncomeRefusal.DELETED, why(moneyIn.copy(status = ExpenseStatus.IGNORED)))
+        // A refund, cashback or a card's payment received: into a card or a wallet, or paid by one.
+        assertEquals(IncomeRefusal.REFUND, why(accountType = AccountType.CREDIT_CARD))
+        assertEquals(IncomeRefusal.REFUND, why(accountType = AccountType.WALLET))
+        assertEquals(IncomeRefusal.REFUND, why(moneyIn.copy(paidWith = PaidWith.CARD), accountType = null))
+        assertEquals(IncomeRefusal.REFUND, why(moneyIn.copy(paidWith = PaidWith.WALLET), accountType = null))
+        // Rupees always count as added; another currency only once the person added it.
+        assertEquals(IncomeRefusal.CURRENCY, why(moneyIn.copy(currency = "USD")))
+        assertNull(why(moneyIn.copy(currency = "USD"), added = setOf("INR", "USD")))
+        assertNull(why(added = emptySet()))
+        assertEquals(IncomeRefusal.REPAYMENT, why(isRepayment = true))
+        assertEquals(IncomeRefusal.BORROWED, why(isBorrowed = true))
+        assertEquals(IncomeRefusal.ALREADY, why(moneyIn.copy(category = Category.SALARY)))
+        // A typed money in can be counted as any other.
+        assertNull(why(moneyIn.copy(source = ExpenseSource.MANUAL), accountType = null))
+    }
+
     @Test fun theOverallLineShowsOnlyWhileSomethingIsOutBothWays() {
         assertNull(LendMath.overall(350_000, 0))
         assertNull(LendMath.overall(0, 50_000))

@@ -35,18 +35,23 @@ internal fun sheetRowTotal(resources: Resources, code: String, totalMinor: Long,
 
 /**
  * The body of "Delete US dollars?" (spec-G.md b6, G 187), built from the counts, each part only when its count is
- * above zero: "6 payments and 1 loan in US dollars are deleted. 3 card payments from your bank messages go back under
- * rupees, where they are not counted. This cannot be undone."
+ * above zero: "6 payments, 1 income and 1 loan in US dollars are deleted. 3 card payments from your bank messages go
+ * back under rupees, where they are not counted. This cannot be undone." Income typed by hand is counted apart from the
+ * payments (1.0.0 part I, build/keep/v1.0.0/spec-I.md G 187).
  */
 internal fun deleteBody(resources: Resources, ask: CurrencyDeleteAsk): String {
     val plural = CurrencyInfo.of(ask.code).namePlural
-    val payments = resources.getQuantityString(R.plurals.currency_delete_payments, ask.typed, formatCount(ask.typed))
-    val loans = resources.getQuantityString(R.plurals.currency_delete_loans, ask.loans, formatCount(ask.loans))
-    val deleted = when {
-        ask.typed > 0 && ask.loans > 0 -> resources.getString(R.string.currency_delete_both, payments, loans, plural)
-        ask.typed > 0 -> resources.getQuantityString(R.plurals.currency_delete_one_kind, ask.typed, payments, plural)
-        ask.loans > 0 -> resources.getQuantityString(R.plurals.currency_delete_one_kind, ask.loans, loans, plural)
-        else -> null
+    val kinds = listOf(
+        ask.typed to R.plurals.currency_delete_payments,
+        ask.income to R.plurals.currency_delete_income,
+        ask.loans to R.plurals.currency_delete_loans,
+    ).filter { (count, _) -> count > 0 }
+    val words = kinds.map { (count, words) -> resources.getQuantityString(words, count, formatCount(count)) }
+    val deleted = when (words.size) {
+        0 -> null
+        1 -> resources.getQuantityString(R.plurals.currency_delete_one_kind, kinds.single().first, words.single(), plural)
+        2 -> resources.getString(R.string.currency_delete_both, words[0], words[1], plural)
+        else -> resources.getString(R.string.currency_delete_three, words[0], words[1], words[2], plural)
     }
     val kept = ask.fromPhone.takeIf { it > 0 }?.let {
         resources.getQuantityString(R.plurals.currency_delete_from_phone, it, formatCount(it))

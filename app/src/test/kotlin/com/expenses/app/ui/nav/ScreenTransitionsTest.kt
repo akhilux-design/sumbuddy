@@ -98,7 +98,9 @@ class ScreenTransitionsTest {
 
     /** A new route in Routes.kt must be added to the table above, so someone decides how it moves. */
     @Test fun theTableCoversEveryRoute() {
-        val notScreens = setOf("OnboardingGraph", "MainGraph", "AddedFriend") // two graphs and a result handed back
+        // Two graphs, a result handed back, and a sheet in its own window that moves by itself (1.0.0 part I: the screen
+        // under it does not move).
+        val notScreens = setOf("OnboardingGraph", "MainGraph", "AddedFriend", "CountAsIncome")
         val declared = Regex("""@Serializable\s+data (?:object|class) (\w+)""")
             .findAll(File("src/main/kotlin/com/expenses/app/ui/nav/Routes.kt").readText())
             .map { it.groupValues[1] }
