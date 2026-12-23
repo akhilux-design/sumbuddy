@@ -37,19 +37,15 @@ fun NavGraphBuilder.reviewDestinations(navController: NavController) {
  * in the run's lent payments and opens Lent to a friend; Done or Undo on Lent (result) comes back here, the payment
  * then counted as lent or a card again. Done on All sorted ends the run and goes back to Home; when
  * nothing waits from the start, the screen leaves.
+ *
+ * @param viewModel the ViewModel of [entry]; tests give one on their own database.
  */
 @Composable
-private fun ReviewPaymentsRoute(navController: NavController, entry: NavBackStackEntry) {
-    val open = LocalOpenCurrency.current
-    val viewModel = appViewModel { app ->
-        ReviewPaymentsViewModel(
-            app.expenses, app.clock, app.reviewSession, app.appScope, createSavedStateHandle(),
-            customCategories = app.customCategories.observeAll(),
-            loans = app.loans,
-            openCurrency = app.settings.openCurrency,
-            initialCurrency = open,
-        )
-    }
+internal fun ReviewPaymentsRoute(
+    navController: NavController,
+    entry: NavBackStackEntry,
+    viewModel: ReviewPaymentsViewModel = reviewPaymentsViewModel(),
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val currency by viewModel.currency.collectAsStateWithLifecycle()
     val once = rememberNavigateOnce()
@@ -102,4 +98,19 @@ private fun ReviewPaymentsRoute(navController: NavController, entry: NavBackStac
             }
         },
     )
+}
+
+/** Review payments' ViewModel on the app's own data. */
+@Composable
+private fun reviewPaymentsViewModel(): ReviewPaymentsViewModel {
+    val open = LocalOpenCurrency.current
+    return appViewModel { app ->
+        ReviewPaymentsViewModel(
+            app.expenses, app.clock, app.reviewSession, app.appScope, createSavedStateHandle(),
+            customCategories = app.customCategories.observeAll(),
+            loans = app.loans,
+            openCurrency = app.settings.openCurrency,
+            initialCurrency = open,
+        )
+    }
 }

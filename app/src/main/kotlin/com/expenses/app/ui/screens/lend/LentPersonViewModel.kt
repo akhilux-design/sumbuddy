@@ -18,12 +18,12 @@ import com.expenses.app.notify.PaymentApp
 import com.expenses.app.notify.PaymentApps
 import com.expenses.app.ui.format.PayeeWording
 import com.expenses.app.ui.format.payeeWording
+import com.expenses.app.ui.screens.currency.keptInItsCurrency
 import com.expenses.app.ui.screens.payment.PaymentAccount
 import java.time.Clock
 import java.time.LocalDate
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
@@ -244,7 +244,11 @@ class LentPersonViewModel(
                 currency = currency,
             )
         }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), LentPersonUiState.Loading)
+    }.stateIn(
+        viewModelScope,
+        keptInItsCurrency(openCurrency, STOP_TIMEOUT_MILLIS) { (state.value as? LentPersonUiState.Shown)?.currency },
+        LentPersonUiState.Loading,
+    )
 
     /** Handles what the person did. Back, a loan's row, Add and the sharing of the reminder are the caller's. */
     fun onEvent(event: LentPersonEvent) {

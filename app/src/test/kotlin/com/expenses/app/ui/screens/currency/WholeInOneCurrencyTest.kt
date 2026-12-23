@@ -31,6 +31,8 @@ import com.expenses.app.ui.screens.family.ClearedViewModels
 import com.expenses.app.ui.screens.home.HomeContent
 import com.expenses.app.ui.screens.home.HomeUiState
 import com.expenses.app.ui.screens.home.HomeViewModel
+import com.expenses.app.ui.screens.lend.LentPersonUiState
+import com.expenses.app.ui.screens.lend.LentPersonViewModel
 import com.expenses.app.ui.screens.lend.LentUiState
 import com.expenses.app.ui.screens.lend.LentViewModel
 import com.expenses.app.ui.screens.month.MonthViewModel
@@ -86,6 +88,9 @@ import org.robolectric.RobolectricTestRunner
  *
  * Rupees and US dollars are added. In rupees: BigBasket ₹900 added, Amma ₹50,000 salary, Swiggy ₹180 and Zomato ₹300 wait, Rahul
  * owes ₹7,000. In dollars: Apple $2.99 added, Upwork $80 salary, Netflix $12.99 and Starbucks $6.40 wait, Sam owes $50.
+ *
+ * The same holds for a screen left in rupees and back in dollars (W14, CL-14): its ViewModel lives on, and what it kept is
+ * whole, but whole in rupees. Review payments' route is tested over the app's navigation in ReviewReopenedInAnotherCurrencyTest.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -587,6 +592,179 @@ class WholeInOneCurrencyTest {
         assertEquals(Expense.INR, (vm.state.first { it is LentUiState.Shown } as LentUiState.Shown).currency)
         open.value = dollars
         assertEquals(LentUiState.Empty(currency = "USD"), vm.state.first { it is LentUiState.Empty })
+    }
+
+    // ---- Left in one currency, back in another ----
+
+    /**
+     * A screen left in rupees for longer than its state is still read (5 s), its ViewModel kept: it was put away with its
+     * tab when a notification, a link or the Add expense tile opened a screen over Home. Dollars are opened meanwhile.
+     * Its route draws the state as it is, so the first one it is given back is the first it draws: [blank], as when it is
+     * opened new, and then the dollars, never what was kept in rupees (W14, CL-14). [tag], the loading frame's, is in dollars
+     * from that first frame.
+     */
+    private suspend fun <T> TestScope.comesBackInDollars(
+        state: StateFlow<T>,
+        blank: T,
+        inRupees: (T) -> Boolean,
+        inDollars: (T) -> Boolean,
+        tag: StateFlow<String>? = null,
+        switch: suspend (OpenCurrency) -> Unit = { open.value = it },
+    ) {
+        val tagged = tag?.let { watch(it) }
+        leftFor(6_000, state, inRupees) { tagged?.cancel() }
+        switch(dollars)
+        runCurrent()
+        if (tag != null) assertEquals("USD", tag.value)
+        val drawn = drawnBack(state, inDollars)
+        assertEquals(blank, drawn.first())
+        assertTrue("drawn: $drawn", drawn.drop(1).all(inDollars))
+    }
+
+    /** Shows the screen until it is [inRupees], then leaves it for [millis]; [leaving] ends what else it watched. */
+    private suspend fun <T> TestScope.leftFor(millis: Long, state: StateFlow<T>, inRupees: (T) -> Boolean, leaving: () -> Unit = {}) {
+        val shown = watch(state)
+        state.first(inRupees)
+        runCurrent()
+        shown.cancel()
+        leaving()
+        advanceTimeBy(millis)
+    }
+
+    /** Every state the screen draws from when it is back until it is [whole]. */
+    private suspend fun <T> TestScope.drawnBack(state: StateFlow<T>, whole: (T) -> Boolean): List<T> {
+        val drawn = mutableListOf<T>()
+        val back = backgroundScope.launch { state.collect { drawn += it } }
+        runCurrent()
+        state.first(whole)
+        runCurrent()
+        back.cancel()
+        return drawn
+    }
+
+    @Test fun reviewPaymentsComesBackInDollars() = runTest {
+        payments()
+        val vm = review()
+        comesBackInDollars(
+            vm.state, blank = ReviewPaymentsUiState.Loading, tag = vm.currency,
+            inRupees = { it.card("Swiggy", Expense.INR) }, inDollars = { it.card("Netflix", "USD") },
+        )
+    }
+
+    private fun yourMonth() = viewModels.keep { MonthViewModel(SavedStateHandle(), november, expenses, TestClock, openCurrency = open) }
+
+    @Test fun yourMonthComesBackInDollars() = runTest {
+        payments()
+        comesBackInDollars(
+            yourMonth().state, blank = null,
+            inRupees = { it?.currency == Expense.INR && it.spentMinor == 90_000L }, inDollars = { it?.currency == "USD" && it.spentMinor == 299L },
+        )
+    }
+
+    @Test fun statisticsComesBackInDollars() = runTest {
+        payments()
+        comesBackInDollars(
+            statistics(StatsScope.Me, statistics()).state, blank = null,
+            inRupees = { it?.content?.totalMinor == 90_000L && it.currency == Expense.INR },
+            // Its first frame has no figures yet, as when it is opened new.
+            inDollars = { it?.currency == "USD" && it.content?.totalMinor in setOf(null, 299L) },
+        )
+    }
+
+    private fun category(scope: StatsScope, sources: StatsSources) = viewModels.keep {
+        StatsCategoryViewModel(
+            scope, november.atDay(1), november.atEndOfMonth(), Category.GROCERIES, null, flowOf(null), sources, TestClock,
+            flowOf(LocalDate.of(2026, 11, 16)), compute = Dispatchers.Main,
+        )
+    }
+
+    @Test fun aCategoryOfStatisticsComesBackInDollars() = runTest {
+        payments()
+        test.expenses.addManual(499, "Whole Foods", Category.GROCERIES, nov(7), currency = "USD")
+        comesBackInDollars(
+            category(StatsScope.Me, statistics()).state, blank = null,
+            inRupees = { it?.currency == Expense.INR && it.totalMinor == 90_000L }, inDollars = { it?.currency == "USD" && it.totalMinor == 499L },
+        )
+    }
+
+    @Test fun lentAndBorrowedComesBackInDollars() = runTest {
+        payments()
+        val vm = viewModels.keep { LentViewModel(loans, TestClock, openCurrency = open) }
+        comesBackInDollars(
+            vm.state, blank = LentUiState.Loading, tag = vm.currency,
+            inRupees = { it is LentUiState.Shown && it.stillOutMinor == 700_000L && it.currency == Expense.INR },
+            inDollars = { it is LentUiState.Shown && it.stillOutMinor == 5_000L && it.currency == "USD" },
+        )
+    }
+
+    /** Rahul owes in both currencies: his rupee loans, and what "Remind Rahul" would send, are not there in dollars. */
+    @Test fun onePersonsLoansComeBackInDollars() = runTest {
+        payments()
+        val rahul = loans.observePeople().first().single().person.id
+        loans.addLoan(PersonChoice.Existing(rahul), 2_000, LocalDate.of(2026, 11, 3), null, currency = "USD")
+        comesBackInDollars(
+            viewModels.keep { LentPersonViewModel(rahul, loans, TestClock, open) }.state, blank = LentPersonUiState.Loading,
+            inRupees = { it is LentPersonUiState.Shown && it.lent?.outMinor == 700_000L && it.currency == Expense.INR },
+            inDollars = { it is LentPersonUiState.Shown && it.lent?.outMinor == 2_000L && it.currency == "USD" },
+        )
+    }
+
+    /** You is a tab: a dollar payment's notification opens dollars while it is away. */
+    @Test fun youComesBackInDollars() = runTest {
+        payments()
+        val settings = settings()
+        val vm = viewModels.keep {
+            YouViewModel(settings, test.accounts, test.readSms, TestClock, flowOf(AuthState.SignedOut), lendSummary = loans::observeLendSummary)
+        }
+        comesBackInDollars(
+            vm.state, blank = null, switch = { settings.setCurrentCurrency(it.code) },
+            inRupees = { it?.currency == Expense.INR && it.lent == YouLent.StillOut(700_000, currency = Expense.INR) },
+            inDollars = { it?.currency == "USD" && it.lent == YouLent.StillOut(5_000, currency = "USD") },
+        )
+    }
+
+    /** Left just before its reads stop, dollars opened, and the dollar rows not read when they do: the rupees go too. */
+    @Test fun aSwitchStillReadWhenTheReadsStopComesBackInDollars() = runTest {
+        payments()
+        val state = yourMonth().state
+        leftFor(4_000, state, inRupees = { it?.currency == Expense.INR && it.spentMinor == 90_000L })
+        reads.hold(HeldReads.ADDED, "USD")
+        open.value = dollars
+        advanceTimeBy(2_000)
+        reads.release()
+        val drawn = drawnBack(state) { it?.currency == "USD" }
+        assertEquals(listOf(null, "USD"), drawn.map { it?.currency })
+    }
+
+    /** Dollars opened soon after it was left (a link's own switch), while it is still read: it is back in dollars at once. */
+    @Test fun aSwitchReadBeforeTheReadsStopIsKept() = runTest {
+        payments()
+        val state = yourMonth().state
+        leftFor(1_000, state, inRupees = { it?.currency == Expense.INR && it.spentMinor == 90_000L })
+        open.value = dollars
+        state.first { it?.currency == "USD" }
+        advanceTimeBy(6_000)
+        assertEquals(listOf("USD"), drawnBack(state) { it?.currency == "USD" }.map { it?.currency }.distinct())
+    }
+
+    /** In the currency it was left in a screen is back at once, however long it was away: no loading frame. */
+    @Test fun inTheSameCurrencyAScreenIsBackAtOnce() = runTest {
+        payments()
+        val month = yourMonth().state
+        leftFor(60_000, month, inRupees = { it?.currency == Expense.INR && it.spentMinor == 90_000L })
+        assertEquals(listOf(90_000L), drawnBack(month) { it != null }.map { it?.spentMinor })
+        val review = review().state
+        leftFor(60_000, review, inRupees = { it.card("Swiggy", Expense.INR) })
+        assertTrue(drawnBack(review) { it.card("Swiggy", Expense.INR) }.all { it.card("Swiggy", Expense.INR) })
+    }
+
+    /** A family's category is in rupees whatever is open: a switch leaves it as it is. */
+    @Test fun aFamilysCategoryIsBackAtOnceInAnyCurrency() = runTest {
+        val state = category(StatsScope.Family, statistics()).state
+        leftFor(6_000, state, inRupees = { it != null })
+        open.value = dollars
+        runCurrent()
+        assertEquals(listOf(Expense.INR), drawnBack(state) { it != null }.map { it?.currency })
     }
 
     /** Statistics writes no file here. */

@@ -16,13 +16,13 @@ import com.expenses.app.lend.LendSummary
 import com.expenses.app.quickadd.QuickAdd
 import com.expenses.app.quickadd.TileAnswer
 import com.expenses.app.ui.components.SelfAvatarColor
+import com.expenses.app.ui.screens.currency.keptInItsCurrency
 import com.expenses.app.ui.screens.paynotif.PayNotifStatus
 import com.expenses.app.update.UpdateOverview
 import java.time.Clock
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filter
@@ -153,7 +153,7 @@ class YouViewModel(
             openCurrency = appSettings.openCurrency.code,
             currencySheetOpen = currencyOpen,
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), null)
+    }.stateIn(viewModelScope, keptInItsCurrency(settings.openCurrency, STOP_TIMEOUT_MILLIS) { state.value?.currency }, null)
 
     /**
      * Handles the switches and the Theme sheet (the choice is kept in the settings; `MainActivity` applies it).

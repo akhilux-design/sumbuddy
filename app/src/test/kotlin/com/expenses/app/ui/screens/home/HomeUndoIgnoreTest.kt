@@ -1,12 +1,15 @@
 package com.expenses.app.ui.screens.home
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import com.expenses.app.data.model.Expense
 import com.expenses.app.data.model.ExpenseStatus
 import com.expenses.app.data.settings.SettingsRepository
 import com.expenses.app.groups.GroupsTestEnv
 import com.expenses.app.groups.ME_USER
 import com.expenses.app.groups.auth.AuthState
 import com.expenses.app.ui.format.PayeeWording
+import com.expenses.app.ui.nav.AppLink
+import com.expenses.app.ui.nav.LinkCurrency
 import com.expenses.app.ui.screens.family.ClearedViewModels
 import java.io.File
 import java.nio.file.Files
@@ -22,6 +25,8 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -59,14 +64,19 @@ class HomeUndoIgnoreTest {
         folder.deleteRecursively()
     }
 
-    private fun TestScope.viewModel(timeout: Long? = 6_000): HomeViewModel {
-        val settings = SettingsRepository(
-            PreferenceDataStoreFactory.create(scope = backgroundScope) { File(folder, "settings.preferences_pb") },
-        )
+    private fun TestScope.settings() = SettingsRepository(
+        PreferenceDataStoreFactory.create(scope = backgroundScope) { File(folder, "settings.preferences_pb") },
+    )
+
+    private fun TestScope.viewModel(
+        timeout: Long? = 6_000,
+        settings: SettingsRepository = settings(),
+        homeView: MutableStateFlow<HomeView> = MutableStateFlow(HomeView.Me),
+    ): HomeViewModel {
         val vm = viewModels.keep {
             HomeViewModel(
                 env.expenses, settings, env.clock, env.groups, MutableStateFlow(AuthState.SignedIn(ME_USER, "Arjun")),
-                MutableStateFlow(true), env.family,
+                MutableStateFlow(true), env.family, homeView,
                 undoTimeout = { timeout },
                 sleep = { millis ->
                     slept += millis
@@ -211,5 +221,46 @@ class HomeUndoIgnoreTest {
         val back = vm.shown { it.card?.id == swiggy && it.ignored == null }
         assertEquals(1, back.card?.othersWaiting)
         assertEquals(ExpenseStatus.DETECTED, status(blinkit))
+    }
+
+    /**
+     * W14, CL-15: dollars open, Netflix ignored on Home, then "Meera joined Home" tapped in the notification shade: Home is
+     * never left, the link opens rupees and the Family side. Back on Me the bar still offers Undo; Undo makes Netflix wait
+     * again, in dollars, so no card of it comes on the rupee Home: the bar goes, and the line says one waits in dollars.
+     * Before, it waited for that card, with an Undo that did nothing, until Home was left.
+     */
+    @Test fun afterALinkOpenedAnotherCurrencyUndoStillTakesTheBarAway() = runTest {
+        env.seedFamily()
+        val swiggy = env.smsPayment(45_000, "Swiggy")
+        val netflix = env.expenses.insert(env.expenses.get(env.smsPayment(1_299, "Netflix"))!!.copy(id = 0, currency = "USD", smsId = 9_001))
+        val settings = settings()
+        settings.setCurrencies(setOf("USD"))
+        settings.setCurrentCurrency("USD")
+        val homeView = MutableStateFlow(HomeView.Me)
+        val vm = viewModel(settings = settings, homeView = homeView)
+        vm.shown { it.card?.id == netflix }
+        vm.onEvent(HomeEvent.IgnoreDetectedPayment(netflix))
+        vm.shown { it.ignored?.paymentId == netflix }
+        waitForStatus(netflix, ExpenseStatus.IGNORED)
+
+        // The app's link: its currency first, then Home on the Family side.
+        val links = LinkCurrency(settings.openCurrency, { settings.setCurrentCurrency(it) }, { env.expenses.get(it)?.currency })
+        assertTrue(links.switchFor(AppLink.Family))
+        homeView.value = HomeView.Family
+        vm.shown { it.view == HomeView.Family && it.currency == Expense.INR }
+        vm.onEvent(HomeEvent.ViewChanged(HomeView.Me))
+        val bar = vm.shown { it.view == HomeView.Me && it.ignored != null && it.card?.id == swiggy }
+        assertEquals(netflix to "USD", bar.ignored?.paymentId to bar.ignored?.currency)
+        assertNull(bar.waitingElsewhere)
+
+        vm.onEvent(HomeEvent.UndoIgnore(netflix))
+        waitForStatus(netflix, ExpenseStatus.DETECTED)
+
+        // In real time: the test's own runs ahead while the database is read.
+        val after = withContext(Dispatchers.Default) {
+            withTimeoutOrNull(10_000) { vm.shown { it.ignored == null && it.waitingElsewhere != null } }
+        }
+        assertEquals("the bar goes", WaitingElsewhere(1, "USD"), after?.waitingElsewhere)
+        assertEquals(swiggy, after?.card?.id)
     }
 }

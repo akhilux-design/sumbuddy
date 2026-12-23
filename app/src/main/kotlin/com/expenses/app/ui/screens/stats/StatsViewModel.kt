@@ -12,6 +12,7 @@ import com.expenses.app.groups.data.FamilyRange
 import com.expenses.app.groups.data.GroupDetail
 import com.expenses.app.groups.data.SplitLabel
 import com.expenses.app.groups.data.StatsGroup
+import com.expenses.app.ui.screens.currency.keptInItsCurrency
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
@@ -206,7 +207,8 @@ class StatsViewModel(
 
     /**
      * What the screen shows; null until the scope and the days are read. While the figures of a currency just opened are
-     * read, the last state stays whole: never the figures of one currency under the Tag of another.
+     * read, the last state stays whole: never the figures of one currency under the Tag of another; it goes when the
+     * screen is away meanwhile ([keptInItsCurrency]).
      */
     val state: StateFlow<StatsUiState?> = combine(
         scope,
@@ -232,7 +234,7 @@ class StatsViewModel(
             exportMessage = message,
             currency = currency,
         )
-    }.filterNotNull().stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), null)
+    }.filterNotNull().stateIn(viewModelScope, keptInItsCurrency(sources.openCurrency, STOP_TIMEOUT_MILLIS) { state.value?.currency }, null)
 
     /** Handles the toggle, the chips, the sheets, Export as CSV and the rows that open Expense detail through a lookup. */
     fun onEvent(event: StatsEvent) {

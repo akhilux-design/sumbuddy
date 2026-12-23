@@ -16,6 +16,9 @@ import java.time.YearMonth
 
 /** What Review payments (design 02-everyday/34 to 38) shows. */
 sealed interface ReviewPaymentsUiState {
+    /** 1.0.0: the currency what is shown was read in (an ISO 4217 code), or null when nothing of one is shown. */
+    val readIn: String? get() = null
+
     /** The waiting payments are being read. */
     data object Loading : ReviewPaymentsUiState
 
@@ -43,7 +46,9 @@ sealed interface ReviewPaymentsUiState {
         val addAll: AddAllSummary?,
         val edit: ReviewEdit? = null,
         val currency: String = Expense.INR,
-    ) : ReviewPaymentsUiState
+    ) : ReviewPaymentsUiState {
+        override val readIn: String get() = currency
+    }
 
     /**
      * Nothing waits any more (design 38, "All sorted").
@@ -83,6 +88,8 @@ sealed interface ReviewPaymentsUiState {
         val notificationCount: Int = 0,
         val paidBackCount: Int = 0,
     ) : ReviewPaymentsUiState {
+        override val readIn: String get() = currency
+
         /** Every payment decided in this review. */
         val sortedCount: Int get() = addedCount + ignoredCount + lentCount + paidBackCount
 

@@ -23,6 +23,7 @@ import com.expenses.app.lend.LendMath
 import com.expenses.app.lend.PayBackFaces
 import com.expenses.app.lend.LendRepository
 import com.expenses.app.notify.PaymentApps
+import com.expenses.app.ui.screens.currency.keptInItsCurrency
 import com.expenses.app.ui.screens.payment.PaymentAccount
 import com.expenses.app.ui.screens.payment.PaymentTime
 import com.expenses.app.ui.screens.payment.countedScope
@@ -131,10 +132,11 @@ class ReviewPaymentsViewModel(
 
     /**
      * The open currency's code, for the Tag of the frames drawn before the stack is read (loading) and when nothing waits
-     * (plan-1.0.md 2.7, G 215); [initialCurrency] until the settings say, so the bar never grows once they do.
+     * (plan-1.0.md 2.7, G 215); [initialCurrency] until the settings say, so the bar never grows once they do. It is read
+     * for as long as this ViewModel lives, so it is the one open now when the screen comes back.
      */
     val currency: StateFlow<String> = open.map { it.code }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), initialCurrency)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, initialCurrency)
 
     private val local = MutableStateFlow(LocalState(edit = savedState.editDraft()))
     private val nextToken = AtomicLong()
@@ -178,7 +180,9 @@ class ReviewPaymentsViewModel(
 
     /**
      * The screen's state. The payments, the figures and the run each follow the open currency at their own moment: until
-     * all three are in the same one, the last state, whole in the currency before, stays.
+     * all three are in the same one, the last state, whole in the currency before, stays. Not once the screen was left,
+     * though: opened again in another currency it is loading, never the run of the currency before ([keptInItsCurrency];
+     * W14, CL-14).
      */
     val state: StateFlow<ReviewPaymentsUiState> = combine(waiting, figures, local, customCategories) { waiting, figures, local, custom ->
         if (waiting.currency != figures.currency || local.isOfAnotherCurrencyThan(waiting.currency.code)) {
@@ -187,7 +191,7 @@ class ReviewPaymentsViewModel(
             uiState(waiting, figures, local, custom)
         }
     }.filterNotNull()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), ReviewPaymentsUiState.Loading)
+        .stateIn(viewModelScope, keptInItsCurrency(open, STOP_TIMEOUT_MILLIS) { state.value.readIn }, ReviewPaymentsUiState.Loading)
 
     /** The payments on the stack now, oldest first, as last read, and the run they are of; see [onStack]. */
     @Volatile private var shown: Shown = Shown(run = 0, payments = emptyList())

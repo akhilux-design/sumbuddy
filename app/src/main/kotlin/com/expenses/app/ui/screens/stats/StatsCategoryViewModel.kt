@@ -13,6 +13,7 @@ import com.expenses.app.ui.screens.activity.ActivityDay
 import com.expenses.app.ui.screens.activity.activityDateOf
 import com.expenses.app.ui.screens.activity.groupByDay
 import com.expenses.app.ui.screens.activity.toActivityItem
+import com.expenses.app.ui.screens.currency.keptInItsCurrency
 import java.time.Clock
 import java.time.LocalDate
 import kotlinx.coroutines.CoroutineDispatcher
@@ -20,7 +21,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -236,7 +236,12 @@ class StatsCategoryViewModel(
             }
         }
         .flowOn(compute)
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), null)
+        // Family and groups are in rupees whatever is open: only Me's list follows the open currency.
+        .stateIn(
+            viewModelScope,
+            keptInItsCurrency(sources.openCurrency, STOP_TIMEOUT_MILLIS) { state.value?.takeIf { it.scope == StatsScope.Me }?.currency },
+            null,
+        )
 
     /** A row that opens Expense detail: the person's own payment, or their row of a group expense. */
     fun open(target: StatsTarget) {

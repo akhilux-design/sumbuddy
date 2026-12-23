@@ -12,6 +12,7 @@ import com.expenses.app.groups.data.SplitLabel
 import com.expenses.app.lend.LendLabel
 import com.expenses.app.ui.screens.activity.groupByDay
 import com.expenses.app.ui.screens.activity.toActivityItem
+import com.expenses.app.ui.screens.currency.keptInItsCurrency
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
@@ -77,9 +78,9 @@ class MonthViewModel(
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), null)
 
-    /** What the screen shows; null until the first read from the database. */
+    /** What the screen shows; null until the first read from the database, and again until the first read of another currency. */
     val state: StateFlow<MonthUiState?> = shownMonth.flatMapLatest(::observe)
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), null)
+        .stateIn(viewModelScope, keptInItsCurrency(open, STOP_TIMEOUT_MILLIS) { state.value?.currency }, null)
 
     /**
      * The months on either side of the one shown, read ahead for a swipe (v0.3.3 83): the month before while Previous

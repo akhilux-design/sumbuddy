@@ -660,6 +660,9 @@ stored data on show.
 - DataStore is main-safe.
 - Parsing many messages and reading the SMS provider: `withContext(dispatchers.default / io)`.
 - ViewModels collect repository flows and expose `stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), initial)`.
+  A screen that follows the open currency shares with `keptInItsCurrency(open, 5_000) { currency of its value }` instead:
+  its ViewModel can outlive a switch, and what it kept of the currency before goes back to `initial`. Home and Activity
+  guard in their routes (`HomeInOpenCurrency`).
 - Work that must outlive a screen (a scan after onboarding, the notification receiver) uses WorkManager or
   `AppContainer.appScope`, never `GlobalScope`.
 

@@ -375,7 +375,7 @@ class HomeViewModel(
         side,
         splits,
     ) { appSettings, (instant, read), shown, side, split ->
-        endUndoneBar(side.local.ignored, read.waiting)
+        endUndoneBar(side.local.ignored, read)
         endUndoneIncomeBar(side.local.incomeBar, shown.asked)
         uiState(appSettings, instant, read, shown, side, split)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), null)
@@ -520,8 +520,8 @@ class HomeViewModel(
      * Once Undo's write ended and the waiting list has the payment again, the bar is done: [uiState] already shows the
      * card instead, so this only forgets the bar before the payment can leave the list again.
      */
-    private fun endUndoneBar(bar: IgnoredBar?, waiting: List<ExpenseWithAccount>) {
-        if (bar == null || !bar.backOnList(waiting)) return
+    private fun endUndoneBar(bar: IgnoredBar?, read: InCurrency) {
+        if (bar == null || !bar.isUndone(read)) return
         local.update { if (it.ignored == bar) it.copy(ignored = null) else it }
     }
 
@@ -704,7 +704,7 @@ class HomeViewModel(
         val local = side.local
         // The payment just ignored is off the card from the tap, before the database says so, and stays off until
         // Undo's write ended and the waiting list has it again: then the card replaces the bar in one step.
-        val bar = local.ignored?.takeUnless { it.backOnList(read.waiting) }
+        val bar = local.ignored?.takeUnless { it.isUndone(read) }
         val hidden = if (bar != null && !bar.undoWritten) local.ignoring + bar.payment.paymentId else local.ignoring
         val detected = read.waiting.filterNot { it.expense.id in hidden }
         val latest = read.latest
@@ -938,7 +938,10 @@ class HomeViewModel(
         val borrowed: BorrowedOpen,
         val lend: LendSummary,
         val waitingElsewhere: WaitingElsewhere?,
-    )
+    ) {
+        /** Whether a payment in [currency] is listed in what this read ([OpenCurrency.lists]). */
+        fun lists(currency: String): Boolean = OpenCurrency(month.currency, month.addedCurrencies).lists(currency)
+    }
 
     /** The current month, its counted spending, its added expenses, newest first, and its income. */
     private data class MonthData(
@@ -1043,9 +1046,13 @@ class HomeViewModel(
      * @param undoWritten Undo's write ended with the payment waiting again.
      */
     private data class IgnoredBar(val payment: IgnoredPayment, val undoing: Boolean = false, val undoWritten: Boolean = false) {
-        /** Undo is done: the waiting list has the payment again, so the card shows instead of the bar. */
-        fun backOnList(waiting: List<ExpenseWithAccount>): Boolean =
-            undoWritten && waiting.any { it.expense.id == payment.paymentId }
+        /**
+         * Undo is done: the waiting list has the payment again, so the card shows instead of the bar. The payment of
+         * another currency than the one Home shows now (the Family link opened rupees under the bar) waits in its own: its
+         * card does not come here, so the bar just goes (W14, CL-15).
+         */
+        fun isUndone(read: InCurrency): Boolean =
+            undoWritten && (read.waiting.any { it.expense.id == payment.paymentId } || !read.lists(payment.currency))
     }
 
     private fun DetectedPayment.toIgnored() =

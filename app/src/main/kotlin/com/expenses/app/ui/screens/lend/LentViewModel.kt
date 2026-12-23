@@ -11,6 +11,7 @@ import com.expenses.app.lend.LoanDirection
 import com.expenses.app.lend.lendAvatarColors
 import com.expenses.app.ui.components.AvatarColor
 import com.expenses.app.ui.components.AvatarColors
+import com.expenses.app.ui.screens.currency.keptInItsCurrency
 import java.time.Clock
 import java.time.LocalDate
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -97,14 +98,15 @@ class LentViewModel(
                 side = direction,
             )
         }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), LentUiState.Loading)
+    }.stateIn(viewModelScope, keptInItsCurrency(openCurrency, STOP_TIMEOUT_MILLIS) { state.value.readIn }, LentUiState.Loading)
 
     /**
      * The open currency (an ISO 4217 code), for the Tag under the title while the loans are read; what was read has its own
-     * (build/keep/v1.0.0/plan-1.0.md 2.7); [initialCurrency] until the settings say, so the bar never grows once they do.
+     * (build/keep/v1.0.0/plan-1.0.md 2.7); [initialCurrency] until the settings say, so the bar never grows once they do. It
+     * is read for as long as this ViewModel lives, so it is the one open now when the screen comes back.
      */
     val currency: StateFlow<String> = openCurrency.map { it.code }.distinctUntilChanged()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), initialCurrency)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, initialCurrency)
 
     /** Handles the chips and the toggle; Back, the rows and Add are handled by the caller. */
     fun onEvent(event: LentEvent) {

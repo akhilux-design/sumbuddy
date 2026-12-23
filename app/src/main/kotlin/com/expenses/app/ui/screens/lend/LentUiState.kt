@@ -25,6 +25,9 @@ enum class LentFilter {
  */
 @Immutable
 sealed interface LentUiState {
+    /** 1.0.0: the currency what is shown was read in (an ISO 4217 code), or null while loading. */
+    val readIn: String? get() = null
+
     /** The loans are being read (C 59): a placeholder card, two tiles and three rows. */
     data object Loading : LentUiState
 
@@ -35,7 +38,9 @@ sealed interface LentUiState {
      * @param side the side shown.
      * @param currency the open currency nothing was found in (an ISO 4217 code).
      */
-    data class Empty(val side: LoanDirection = LoanDirection.LENT, val currency: String = Expense.INR) : LentUiState
+    data class Empty(val side: LoanDirection = LoanDirection.LENT, val currency: String = Expense.INR) : LentUiState {
+        override val readIn: String get() = currency
+    }
 
     /**
      * The totals, the chips and the people of [filter].
@@ -71,6 +76,8 @@ sealed interface LentUiState {
         val currency: String = Expense.INR,
         val side: LoanDirection = LoanDirection.LENT,
     ) : LentUiState {
+        override val readIn: String get() = currency
+
         /** True when the chosen chip lists nobody: Open says "Nothing still out", Repaid "Nobody has repaid yet". */
         val nobody: Boolean get() = open.isEmpty() && repaid.isEmpty()
     }
