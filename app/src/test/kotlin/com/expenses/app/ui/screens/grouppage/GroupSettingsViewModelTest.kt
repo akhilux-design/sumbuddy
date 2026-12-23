@@ -1,8 +1,5 @@
 package com.expenses.app.ui.screens.grouppage
 
-import androidx.lifecycle.ViewModel
-import androidx.lifecycle.ViewModelProvider
-import androidx.lifecycle.ViewModelStore
 import com.expenses.app.data.category.Category
 import com.expenses.app.groups.G1
 import com.expenses.app.groups.GroupsTestEnv
@@ -15,22 +12,19 @@ import com.expenses.app.groups.data.GroupKind
 import com.expenses.app.groups.data.LinkEntity
 import com.expenses.app.groups.data.MemberEntity
 import com.expenses.app.groups.error
+import com.expenses.app.ui.screens.you.MainThreadViewModels
 import com.expenses.splits.SplitMethod
 import java.time.Duration
 import java.time.LocalDate
-import java.util.concurrent.Executors
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.asCoroutineDispatcher
-import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.test.resetMain
-import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
 import okhttp3.mockwebserver.MockResponse
 import org.junit.After
@@ -48,46 +42,29 @@ import org.robolectric.RobolectricTestRunner
  * member is stored), the not-owner Delete row, Leave and Delete tappable only at 0 and asking first, "link sent" and
  * the friend's link sheet, the rename, and the online-only handling.
  */
-@OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 class GroupSettingsViewModelTest {
     private val env = GroupsTestEnv()
     private val dao = env.db.groupDao()
-    private val mainThread = Executors.newSingleThreadExecutor()
-    private val main = mainThread.asCoroutineDispatcher()
-    private val writes = CoroutineScope(SupervisorJob() + main)
+    private val main = MainThreadViewModels()
+    private val writes = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val online = MutableStateFlow(true)
 
-    @Before fun setUp() = Dispatchers.setMain(main)
+    @Before fun setUp() = main.start()
 
-    @After fun tearDown() {
-        runBlocking(main) { store.clear() }
-        writes.cancel()
-        env.close()
-        drainMain()
-        Dispatchers.resetMain()
-        main.close()
-    }
+    /**
+     * The database closes only once the screen's coroutines and its writes have ended: a query of theirs cut off by it
+     * threw into nobody's hands, and the next `runTest` in the JVM, another class's, failed with it.
+     */
+    @After fun tearDown() = main.finish(
+        close = {
+            runBlocking { writes.coroutineContext.job.cancelAndJoin() }
+            env.close()
+        },
+        idle = { true },
+    )
 
-    /** The ViewModels a test made: cleared after it, so nothing of theirs still runs when the main thread goes. */
-    private val store = ViewModelStore()
-    private var made = 0
-
-    private inline fun <reified T : ViewModel> kept(crossinline make: () -> T): T {
-        val factory = object : ViewModelProvider.Factory {
-            @Suppress("UNCHECKED_CAST")
-            override fun <V : ViewModel> create(modelClass: Class<V>): V = make() as V
-        }
-        return ViewModelProvider(store, factory)["vm${made++}", T::class.java]
-    }
-
-    /** Waits until the main thread has run everything handed to it. */
-    private fun drainMain() = repeat(DRAIN_ROUNDS) {
-        mainThread.submit {}.get()
-        Thread.sleep(DRAIN_PAUSE_MS)
-    }
-
-    private fun viewModel() = kept { GroupSettingsViewModel(G1, env.groups, online, env.scheduler, writes) }
+    private fun viewModel() = main.kept { GroupSettingsViewModel(G1, env.groups, online, env.scheduler, writes) }
 
     private fun test(block: suspend () -> Unit) = runBlocking { withTimeout(TIMEOUT_MS) { block() } }
 
@@ -421,7 +398,5 @@ class GroupSettingsViewModelTest {
 
         /** Long enough for an event that would change the state to have done so. */
         const val SETTLE_MS = 200L
-        const val DRAIN_ROUNDS = 3
-        const val DRAIN_PAUSE_MS = 20L
     }
 }

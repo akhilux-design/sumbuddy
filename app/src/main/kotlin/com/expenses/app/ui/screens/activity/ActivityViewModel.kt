@@ -75,13 +75,13 @@ import kotlinx.coroutines.flow.stateIn
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class ActivityViewModel(
-    expenses: ExpenseRepository,
-    reviews: ReviewRepository,
+    private val expenses: ExpenseRepository,
+    private val reviews: ReviewRepository,
     private val clock: Clock,
-    splitLabels: Flow<Map<String, SplitLabel>> = flowOf(emptyMap()),
+    private val splitLabels: Flow<Map<String, SplitLabel>> = flowOf(emptyMap()),
     categoryName: (Category) -> String = { it.name },
     compute: CoroutineDispatcher = Dispatchers.Default,
-    lendLabels: Flow<Map<Long, LendLabel>> = flowOf(emptyMap()),
+    private val lendLabels: Flow<Map<Long, LendLabel>> = flowOf(emptyMap()),
     openCurrency: Flow<OpenCurrency> = flowOf(OpenCurrency.Rupees),
 ) : ViewModel() {
     private val filter = MutableStateFlow(ActivityFilter.All)
@@ -98,27 +98,24 @@ class ActivityViewModel(
     /** "Now", every minute, so the month and the day labels stay right while the tab stays open. */
     private val now = minuteTicks(clock).shareIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), 1)
 
-    /** The current month with its spending and the part of it from splits, read again when the month changes. */
-    private val month: Flow<MonthNumbers> = combine(now.months(clock), open) { month, currency -> month to currency }
-        .distinctUntilChanged()
-        .flatMapLatest { (month, currency) ->
-            combine(
-                expenses.observeMonthTotal(month, currency),
-                expenses.observeMonth(month, currency),
-                expenses.observeMonthIncome(month, currency),
-            ) { spent, added, income ->
-                MonthNumbers(month, spent, added.sumOf { it.expense.splitShare(currency.code) }, currency.code, income)
-            }
+    /** The current month in [currency] with its spending and the part of it from splits, read again when the month changes. */
+    private fun monthIn(currency: OpenCurrency): Flow<MonthNumbers> = now.months(clock).flatMapLatest { month ->
+        combine(
+            expenses.observeMonthTotal(month, currency),
+            expenses.observeMonth(month, currency),
+            expenses.observeMonthIncome(month, currency),
+        ) { spent, added, income ->
+            MonthNumbers(month, spent, added.sumOf { it.expense.splitShare(currency.code) }, currency.code, income)
         }
-
-    private val header = combine(now, month) { instant, numbers -> instant to numbers }
+    }
 
     /** How many payments the list reads: more while searching or listing income, so older ones are found too. */
     private val limit = combine(filter, search) { selected, typed ->
         if (typed != null || selected == ActivityFilter.Income) SEARCH_LIMIT else LIST_LIMIT
     }.distinctUntilChanged()
 
-    private val lists = combine(limit, open) { limit, currency -> limit to currency }.flatMapLatest { (limit, currency) ->
+    /** The payments and messages listed in [currency]. */
+    private fun listsIn(currency: OpenCurrency): Flow<Lists> = limit.flatMapLatest { limit ->
         combine(
             // Each payment once, as it is now, while it moves between the two reads (questions.md CL-9).
             listedOnce(expenses.observeLatest(limit, currency), expenses.observeLatestSetAside(limit, currency)),
@@ -132,10 +129,16 @@ class ActivityViewModel(
         }
     }
 
+    /**
+     * The month and the lists, both in the open currency. Read apart, each followed it on its own: for a moment after a
+     * switch the rows of one currency were drawn under the other's month and tiles, which [openCurrencyNow] cannot tell.
+     */
+    private val inCurrency: Flow<Pair<MonthNumbers, Lists>> = open.flatMapLatest { currency -> combine(monthIn(currency), listsIn(currency), ::Pair) }
+
     private val choices = combine(filter, search) { selected, typed -> selected to typed }
 
     /** The tab without the Search field's text: worked out on [compute], as a search reads many payments at each key. */
-    private val shown: Flow<Shown> = combine(header, lists, choices) { (instant, numbers), read, (selected, typed) ->
+    private val shown: Flow<Shown> = combine(now, inCurrency, choices) { instant, (numbers, read), (selected, typed) ->
         val query = typed?.let { ActivitySearchQuery.parse(it, read.currency) }
         // A chip another currency does not show (Family, Splits) lists as All there, and again as itself in rupees.
         val shownFilter = selected.takeIf { it in ActivityFilter.shownIn(read.currency) } ?: ActivityFilter.All

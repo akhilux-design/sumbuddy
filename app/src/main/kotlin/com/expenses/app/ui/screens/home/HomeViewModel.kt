@@ -10,6 +10,7 @@ import com.expenses.app.data.income.IncomeBefore
 import com.expenses.app.data.model.Expense
 import com.expenses.app.data.model.ExpenseScope
 import com.expenses.app.data.model.ExpenseWithAccount
+import com.expenses.app.data.model.OpenCurrency
 import com.expenses.app.data.model.payee
 import com.expenses.app.data.repository.ExpenseRepository
 import com.expenses.app.data.repository.listedOnce
@@ -105,7 +106,7 @@ import kotlinx.coroutines.sync.withLock
  * null for none. Asked once, when the ViewModel is made.
  * @param lendLabels what lending says about each payment (`LendRepository.observePaymentLabels`): a lent payment in
  * LATEST reads "Lent to Priya · UPI" (design/spec/screens/02-everyday 246).
- * @param lendSummary both sides of lending in the open currency (`LendRepository.observeLendSummary`; before 1.0.0 the
+ * @param lendSummary both sides of lending in a currency, the open one (`LendRepository.observeLendSummary`; before 1.0.0 the
  * lent side alone): the LENT AND BORROWED card on the Me side while something is still to come back or still to give
  * back (design/spec/screens/02-everyday 248, 250; 1.0.0 part E3, spec-E.md b12, E 146, E 147), signed in or not, never
  * on the Family side. The two amounts are shown apart, never netted.
@@ -180,9 +181,9 @@ class HomeViewModel(
     private val sleep: suspend (Long) -> Unit = { delay(it) },
     whatsNew: suspend () -> WhatsNew? = { null },
     lendLabels: Flow<Map<Long, LendLabel>> = flowOf(emptyMap()),
-    lendSummary: Flow<LendSummary> = flowOf(LendSummary.Empty),
+    private val lendSummary: (currency: String) -> Flow<LendSummary> = { flowOf(LendSummary.Empty) },
     paymentNotifications: (checks: Flow<Unit>) -> Flow<PaymentNotificationsNote> = { flowOf(PaymentNotificationsNote.Off) },
-    borrowedOpen: (currency: String) -> Flow<BorrowedOpen> = { flowOf(BorrowedOpen()) },
+    private val borrowedOpen: (currency: String) -> Flow<BorrowedOpen> = { flowOf(BorrowedOpen()) },
     private val switchedByLink: SwitchedByLink = SwitchedByLink(),
 ) : ViewModel() {
     private val local = MutableStateFlow(LocalState())
@@ -228,22 +229,52 @@ class HomeViewModel(
     val openCurrencyNow: StateFlow<String?> = open.map { it.code }.distinctUntilChanged()
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
-    /** The current month with its spending and its income in the open currency, read again when the month or the currency changes. */
-    private val monthData: Flow<MonthData> = combine(now.months(clock), open) { month, currency -> month to currency }
+    /**
+     * What Home reads in the open currency, all of it in the same one, read again when the month or the currency changes.
+     * Read apart, each part followed the open currency on its own: for a moment after a switch the payment card, LATEST or
+     * LENT AND BORROWED of one currency was drawn under the other's total, which [openCurrencyNow] cannot tell. Nothing of
+     * a currency just opened shows before all of it is read.
+     */
+    private val inCurrency: Flow<InCurrency> = combine(now.months(clock), open) { month, currency -> month to currency }
         .distinctUntilChanged()
         .flatMapLatest { (month, currency) ->
             combine(
-                expenses.observeMonthTotal(month, currency),
-                expenses.observeMonth(month, currency),
-                expenses.observeMonthIncome(month, currency),
-            ) { spent, added, income -> MonthData(month, spent, added, income, currency.code, currency.added) }
+                monthIn(month, currency),
+                expenses.observeWaiting(currency),
+                latestIn(currency),
+                combine(borrowedOpen(currency.code), lendSummary(currency.code).distinctUntilChanged(), ::Pair),
+                waitingElsewhere(currency),
+            ) { data, waiting, latest, (borrowed, lend), elsewhere -> InCurrency(data, waiting, latest, borrowed, lend, elsewhere) }
+        }
+        .shareIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), 1)
+
+    /** [month] with its spending and its income in [currency]. */
+    private fun monthIn(month: YearMonth, currency: OpenCurrency): Flow<MonthData> = combine(
+        expenses.observeMonthTotal(month, currency),
+        expenses.observeMonth(month, currency),
+        expenses.observeMonthIncome(month, currency),
+    ) { spent, added, income -> MonthData(month, spent, added, income, currency.code, currency.added) }
+
+    /**
+     * Home's LATEST: the newest added expenses and the newest payments set aside (lent, paying back, moved;
+     * design/spec/screens/02-everyday 246) in [currency], newest first, then the limit. Each payment once, as it is now,
+     * while it moves between the two reads (questions.md CL-9).
+     */
+    private fun latestIn(currency: OpenCurrency): Flow<List<ExpenseWithAccount>> =
+        listedOnce(expenses.observeLatest(LATEST_LIMIT, currency), expenses.observeLatestSetAside(LATEST_LIMIT, currency)).map { listed ->
+            listed.all.sortedWith(compareByDescending<ExpenseWithAccount> { it.expense.occurredAt }.thenByDescending { it.expense.id })
+                .take(LATEST_LIMIT)
         }
 
-    private val timed = combine(now, monthData) { instant, data -> instant to data }
+    /**
+     * 1.0.0 part G5 (spec-G.md b11): the payments that wait in other currencies than [currency], for the line under the
+     * spent card. Read in every currency (as the "Payment detected" notifications read them) and counted by home currency.
+     */
+    private fun waitingElsewhere(currency: OpenCurrency): Flow<WaitingElsewhere?> = expenses.observeWaiting(null)
+        .map { all -> WaitingElsewhere.of(currency, all.map { it.expense.currency }) }
+        .distinctUntilChanged()
 
-    /** The payments that wait in the open currency, oldest first. */
-    private val waiting = open.flatMapLatest { expenses.observeWaiting(it) }
-        .shareIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), 1)
+    private val timed = combine(now, inCurrency) { instant, data -> instant to data }
 
     /** What each split payment is part of, by group expense id. */
     private val splitLabels = groups.observeSplitLabels()
@@ -255,39 +286,8 @@ class HomeViewModel(
     /** Home's "Bill marked as paid" messages, read again as the day turns. */
     private val notices: Flow<List<BillPaidNotice>> = paidNotices(now.map { it.atZone(clock.zone).toLocalDate() }.distinctUntilChanged())
 
-    /**
-     * Home's LATEST: the newest added expenses and the newest payments set aside (lent, paying back, moved;
-     * design/spec/screens/02-everyday 246) in the open currency, newest first, then the limit; with what lending says
-     * about each.
-     */
-    private val latest: Flow<Pair<List<ExpenseWithAccount>, Map<Long, LendLabel>>> = combine(
-        // Each payment once, as it is now, while it moves between the two reads (questions.md CL-9), both in one currency.
-        open.flatMapLatest { listedOnce(expenses.observeLatest(LATEST_LIMIT, it), expenses.observeLatestSetAside(LATEST_LIMIT, it)) },
-        lendLabels,
-    ) { listed, labels ->
-        listed.all.sortedWith(compareByDescending<ExpenseWithAccount> { it.expense.occurredAt }.thenByDescending { it.expense.id })
-            .take(LATEST_LIMIT) to labels
-    }
-
-    /**
-     * 1.0.0 part E2 (S12): the waiting payments with the borrowed loans open in the open currency, for the payment card's
-     * "Lent or paid back" and its hint (spec-E.md b6, b7).
-     */
-    private val waitingWithBorrowed = combine(waiting, open.flatMapLatest { borrowedOpen(it.code) }, ::Pair)
-
-    /**
-     * 1.0.0 part G5 (spec-G.md b11): the payments that wait in other currencies than the open one, for the line under the
-     * spent card. Read in every currency (as the "Payment detected" notifications read them) and counted by home currency.
-     */
-    private val waitingElsewhere: Flow<WaitingElsewhere?> = combine(open, expenses.observeWaiting(null)) { currency, all ->
-        WaitingElsewhere.of(currency, all.map { it.expense.currency })
-    }.distinctUntilChanged()
-
     /** The card bills and the bills just marked as paid, together. */
     private val cardsAndNotices = combine(bills, notices, ::Pair)
-
-    /** 1.0.0 part G5: what Home says about other currencies: the waiting line and the switched bar. */
-    private val currencyLines = combine(waitingElsewhere, switchedByLink.current, ::Pair)
 
     /**
      * 1.0.0 part I (spec-I.md b3): the money in Home may ask about, newest arrival first, each checked again: when the
@@ -310,25 +310,25 @@ class HomeViewModel(
             }
         }
 
-    /** What may take the payment card's place: the waiting payments, and Home's questions behind them. */
-    private val waitingAndAsked = combine(waitingWithBorrowed, questions, ::Pair)
-
-    private val lists = combine(waitingAndAsked, latest, splitLabels, cardsAndNotices, currencyLines) {
-            (waitingNow, asked), (latest, lend), labels, (cards, paid), (elsewhere, switched) ->
-        Lists(waitingNow.first, latest, labels, cards, paid, lend, waitingNow.second, elsewhere, switched, asked)
+    /** What Home reads whatever currency is open. */
+    private val lists = combine(questions, lendLabels, splitLabels, cardsAndNotices, switchedByLink.current) {
+            asked, lend, labels, (cards, paid), switched ->
+        Lists(labels, cards, paid, lend, switched, asked)
     }
 
     /**
-     * The name of the group the oldest waiting payment's merchant was split with last time ("Do this every time"), or
-     * null when there is no such rule or its group is gone. A direct split reads as the friend's name.
+     * The name of the group the oldest waiting payment's merchant was split with last time ("Do this every time"), or no
+     * name when there is no such rule or its group is gone. A direct split reads as the friend's name. It is read after the
+     * waiting payments, so it says for which currency's.
      */
-    private val lastSplitWith: Flow<String?> = waiting
-        .map { it.firstOrNull()?.expense?.counterparty }
+    private val lastSplit: Flow<LastSplit> = inCurrency
+        .map { it.month.currency to it.waiting.firstOrNull()?.expense?.counterparty }
         .distinctUntilChanged()
-        .flatMapLatest { counterparty -> groups.splitRuleFor(counterparty) }
-        .map { it?.groupId }
+        .flatMapLatest { (currency, counterparty) -> groups.splitRuleFor(counterparty).map { currency to it?.groupId } }
         .distinctUntilChanged()
-        .flatMapLatest { groupId -> groupId?.let { id -> groups.observeGroup(id).map { it?.name } } ?: flowOf(null) }
+        .flatMapLatest { (currency, groupId) ->
+            (groupId?.let { id -> groups.observeGroup(id).map { it?.name } } ?: flowOf(null)).map { LastSplit(currency, it) }
+        }
 
     /** What splitting adds to Home; nothing while signed out. */
     private val splits: Flow<SplitData> = authState
@@ -338,14 +338,14 @@ class HomeViewModel(
             if (!signedIn) {
                 flowOf(SplitData())
             } else {
-                combine(groups.observeTotals(), splitLabels, lastSplitWith, online) { totals, labels, lastGroup, isOnline ->
+                combine(groups.observeTotals(), splitLabels, lastSplit, online) { totals, labels, lastGroup, isOnline ->
                     // In a named group, or a direct split: groupCount counts only named groups, and a direct split shows
                     // through its balance or its expenses.
                     val splitsWithSomeone = totals.groupCount > 0 || totals.owedToMeMinor != 0L || totals.iOweMinor != 0L ||
                         labels.values.any { it.groupKind == GroupKind.DIRECT }
                     SplitData(
                         totals = if (splitsWithSomeone) SplitTotals(totals.owedToMeMinor, totals.iOweMinor) else null,
-                        lastSplitWith = lastGroup?.takeIf { it.isNotBlank() },
+                        lastSplit = lastGroup.takeUnless { it.with.isNullOrBlank() },
                         offline = !isOnline,
                     )
                 }
@@ -357,18 +357,14 @@ class HomeViewModel(
         combine(family.observeFamily(), family.observeMonth(month)) { info, familyMonth -> FamilyData(info, familyMonth) }
     }
 
-    /**
-     * The toggle side, what only this screen decides, the family, what is still out either way and the note's second
-     * row.
-     */
+    /** The toggle side, what only this screen decides, the family and the note's second row. */
     private val side = combine(
         homeView,
         local,
         familyData,
-        lendSummary.distinctUntilChanged(),
         paymentNotifications(shownAgain.map {}).distinctUntilChanged(),
-    ) { view, local, familyData, lend, notifications ->
-        Side(view, local, familyData, lend, notifications)
+    ) { view, local, familyData, notifications ->
+        Side(view, local, familyData, notifications)
     }
 
     /** What the tab shows; null until the first read from the database and the settings. */
@@ -378,10 +374,10 @@ class HomeViewModel(
         lists,
         side,
         splits,
-    ) { appSettings, (instant, thisMonth), shown, side, split ->
-        endUndoneBar(side.local.ignored, shown.detected)
+    ) { appSettings, (instant, read), shown, side, split ->
+        endUndoneBar(side.local.ignored, read.waiting)
         endUndoneIncomeBar(side.local.incomeBar, shown.asked)
-        uiState(appSettings, instant, thisMonth, shown, side, split)
+        uiState(appSettings, instant, read, shown, side, split)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), null)
 
     init {
@@ -684,11 +680,12 @@ class HomeViewModel(
     private fun uiState(
         appSettings: AppSettings,
         now: Instant,
-        thisMonth: MonthData,
+        read: InCurrency,
         lists: Lists,
         side: Side,
         split: SplitData,
     ): HomeUiState {
+        val thisMonth = read.month
         val user = HomeUser(
             firstName = appSettings.userName?.substringBefore(' ')?.takeIf { it.isNotBlank() },
             avatarColor = SelfAvatarColor,
@@ -707,10 +704,10 @@ class HomeViewModel(
         val local = side.local
         // The payment just ignored is off the card from the tap, before the database says so, and stays off until
         // Undo's write ended and the waiting list has it again: then the card replaces the bar in one step.
-        val bar = local.ignored?.takeUnless { it.backOnList(lists.detected) }
+        val bar = local.ignored?.takeUnless { it.backOnList(read.waiting) }
         val hidden = if (bar != null && !bar.undoWritten) local.ignoring + bar.payment.paymentId else local.ignoring
-        val detected = lists.detected.filterNot { it.expense.id in hidden }
-        val latest = lists.latest
+        val detected = read.waiting.filterNot { it.expense.id in hidden }
+        val latest = read.latest
         val family = view == HomeView.Family
         val familyMonth = thisMonth.added.filter { it.expense.scope == ExpenseScope.FAMILY }
         val shownLatest = if (family) familyMonth.take(LATEST_LIMIT) else latest
@@ -720,7 +717,9 @@ class HomeViewModel(
         val cardShown = !manual || appSettings.paymentNotificationsOn
         // The waiting list is oldest first, as on Review payments; the oldest waits longest, so it is shown.
         val card = detected.firstOrNull()?.takeIf { cardShown }
-            ?.toDetectedPayment(now, detected.size - 1, split.lastSplitWith, lists.borrowed, thisMonth.addedCurrencies)
+            ?.toDetectedPayment(
+                now, detected.size - 1, split.lastSplit?.takeIf { it.currency == thisMonth.currency }?.with, read.borrowed, thisMonth.addedCurrencies,
+            )
         // Manual mode has a payment card only while payment notifications are on (A 17); else nothing to ignore.
         val ignored = bar?.payment?.takeIf { cardShown }
         // 1.0.0 part I (spec-I.md b3): on the Me side in rupees, behind a payment card and any bar (payments first).
@@ -771,12 +770,12 @@ class HomeViewModel(
             whatsNew = local.whatsNew,
             // Loans are the person's own: on the Me side only, while something is still to come back (C 50) or, 1.0.0
             // part E3, still to give back (spec-E.md b12, E 146, E 147).
-            lent = if (family) null else LentEntry.of(side.lend, thisMonth.currency),
+            lent = if (family) null else LentEntry.of(read.lend, thisMonth.currency),
             note = note,
             // Family is rupees only (spec-G.md decision 7).
             currency = if (family) Expense.INR else thisMonth.currency,
             // 1.0.0 part G5 (b11): with the payment card's gate in manual mode.
-            waitingElsewhere = lists.waitingElsewhere?.takeIf { cardShown },
+            waitingElsewhere = read.waitingElsewhere?.takeIf { cardShown },
             switched = lists.switched?.takeIf { it.shown == (if (family) Expense.INR else thisMonth.currency) },
             // 1.0.0 part I (spec-I.md b8, b11): the person's own income, never on the Family side.
             incomeMinor = if (family) null else thisMonth.incomeMinor,
@@ -921,6 +920,26 @@ class HomeViewModel(
         }
     }
 
+    /**
+     * What Home reads in one currency ([MonthData.currency]).
+     *
+     * @param month the current month's figures.
+     * @param waiting the payments that wait in it, oldest first.
+     * @param latest LATEST.
+     * @param borrowed 1.0.0 part E2 (S12): the borrowed loans open in it, for the payment card's "Lent or paid back" and its
+     * hint (spec-E.md b6, b7).
+     * @param lend both sides of lending in it.
+     * @param waitingElsewhere what waits in the other currencies.
+     */
+    private data class InCurrency(
+        val month: MonthData,
+        val waiting: List<ExpenseWithAccount>,
+        val latest: List<ExpenseWithAccount>,
+        val borrowed: BorrowedOpen,
+        val lend: LendSummary,
+        val waitingElsewhere: WaitingElsewhere?,
+    )
+
     /** The current month, its counted spending, its added expenses, newest first, and its income. */
     private data class MonthData(
         val month: YearMonth,
@@ -932,18 +951,14 @@ class HomeViewModel(
     )
 
     /**
-     * The waiting payments (oldest first), the latest expenses, what each split payment is part of, the card bills, the
-     * bills Card bill payments just closed and the money in Home may ask about (newest arrival first).
+     * What each split payment is part of, the card bills, the bills Card bill payments just closed, what lending says about
+     * each payment, the switched bar and the money in Home may ask about (newest arrival first).
      */
     private data class Lists(
-        val detected: List<ExpenseWithAccount>,
-        val latest: List<ExpenseWithAccount>,
         val splitLabels: Map<String, SplitLabel>,
         val cardBills: List<CardBillSummary> = emptyList(),
         val paidNotices: List<BillPaidNotice> = emptyList(),
         val lendLabels: Map<Long, LendLabel> = emptyMap(),
-        val borrowed: BorrowedOpen = BorrowedOpen(),
-        val waitingElsewhere: WaitingElsewhere? = null,
         val switched: SwitchedBar? = null,
         val asked: List<AskedMoney> = emptyList(),
     )
@@ -955,10 +970,13 @@ class HomeViewModel(
      * What splitting adds to Home.
      *
      * @param totals the split tiles, or null to leave them out.
-     * @param lastSplitWith the group the waiting payment's merchant was split with last time, or null.
+     * @param lastSplit the group the waiting payment's merchant was split with last time, or null.
      * @param offline true while signed in with no connection: the offline banner shows.
      */
-    private data class SplitData(val totals: SplitTotals? = null, val lastSplitWith: String? = null, val offline: Boolean = false)
+    private data class SplitData(val totals: SplitTotals? = null, val lastSplit: LastSplit? = null, val offline: Boolean = false)
+
+    /** The group or friend ([with]) the oldest payment waiting in [currency] was split with last time, or null for none. */
+    private data class LastSplit(val currency: String, val with: String?)
 
     /**
      * What only this screen decides.
@@ -1036,15 +1054,11 @@ class HomeViewModel(
     /** The family on this phone ([info]) and its month this month; both null without a family. */
     private data class FamilyData(val info: FamilyInfo?, val month: FamilyMonth?)
 
-    /**
-     * The toggle side, what only this screen decides, the family, both sides of lending in the open currency and payment
-     * notifications.
-     */
+    /** The toggle side, what only this screen decides, the family and payment notifications. */
     private data class Side(
         val view: HomeView,
         val local: LocalState,
         val family: FamilyData,
-        val lend: LendSummary = LendSummary.Empty,
         val notifications: PaymentNotificationsNote = PaymentNotificationsNote.Off,
     )
 

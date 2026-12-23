@@ -69,7 +69,7 @@ import com.expenses.app.ui.theme.Space
  * @param state what to show; see [MonthUiState].
  * @param modifier outer modifier. The screen fills the space it is given.
  * @param beside the months on either side, read ahead for the swipe; without them a swipe brings in an empty page
- * until the month is read.
+ * until the month is read. One in another currency than [state], for a moment after a switch, is as one not read yet.
  * @param onEvent called with what the person tapped; see [MonthEvent].
  */
 @Composable
@@ -99,7 +99,10 @@ fun MonthScreen(
         // slides away the other way as it fades out (motion/spring/screen, fade-through). A swipe moves the page with the finger.
         MonthSwipe(
             shown = state,
-            beside = beside,
+            beside = MonthsBeside(
+                before = beside.before?.takeIf { it.currency == state.currency },
+                after = beside.after?.takeIf { it.currency == state.currency },
+            ),
             month = { it.month },
             canGoPrevious = state.canGoPrevious,
             canGoNext = state.canGoNext,

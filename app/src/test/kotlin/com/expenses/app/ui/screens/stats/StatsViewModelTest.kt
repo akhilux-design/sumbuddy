@@ -77,7 +77,7 @@ class StatsViewModelTest {
         openCurrency: Flow<OpenCurrency> = open,
     ) = StatsSources(
         personal = db.expenses::observeAddedBetween,
-        firstPersonalDay = db.expenses.observeFirstAddedDay(),
+        firstPersonalDay = db.expenses::observeFirstAddedDay,
         accounts = db.accounts.observeAll(),
         splitLabels = flowOf(emptyMap()),
         groups = groups,

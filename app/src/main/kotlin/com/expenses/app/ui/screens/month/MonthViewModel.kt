@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -69,9 +70,11 @@ class MonthViewModel(
 
     private val shownMonth = savedState.getStateFlow(KEY_MONTH, openedMonth.toString()).map(YearMonth::parse)
 
-    /** The first month Previous reaches (see [firstMonthOf]); null until read. */
-    private val firstMonth: StateFlow<YearMonth?> = combine(open.flatMapLatest { expenses.observeFirstAddedMonth(it) }, trackingStart) { first, start ->
-        firstMonthOf(YearMonth.now(clock), first, start?.let { YearMonth.from(it.atZone(clock.zone)) })
+    /** The first month Previous reaches (see [firstMonthOf]) with the currency it is of; null until read. */
+    private val firstMonth: StateFlow<FirstMonth?> = open.flatMapLatest { currency ->
+        combine(expenses.observeFirstAddedMonth(currency), trackingStart) { first, start ->
+            FirstMonth(currency, firstMonthOf(YearMonth.now(clock), first, start?.let { YearMonth.from(it.atZone(clock.zone)) }))
+        }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), null)
 
     /** What the screen shows; null until the first read from the database. */
@@ -80,13 +83,14 @@ class MonthViewModel(
 
     /**
      * The months on either side of the one shown, read ahead for a swipe (v0.3.3 83): the month before while Previous
-     * leads there, the month after while Next does.
+     * leads there, the month after while Next does. Both are in one currency; for a moment after a switch it can be the
+     * one before's, and then the screen draws neither.
      */
     val beside: StateFlow<MonthsBeside<MonthUiState>> = combine(shownMonth, firstMonth.filterNotNull(), ::Pair)
         .flatMapLatest { (month, first) ->
             combine(
-                if (month > first) observe(month.minusMonths(1)) else flowOf(null),
-                if (month < YearMonth.now(clock)) observe(month.plusMonths(1)) else flowOf(null),
+                if (month > first.month) observe(month.minusMonths(1), first.currency) else flowOf(null),
+                if (month < YearMonth.now(clock)) observe(month.plusMonths(1), first.currency) else flowOf(null),
             ) { before, after -> MonthsBeside(before, after) }
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), MonthsBeside())
@@ -121,7 +125,7 @@ class MonthViewModel(
             expenses.observeCategoryTotals(month, currency),
             expenses.observeNotCountedTotals(month, currency),
             listedDays,
-            firstMonth.filterNotNull(),
+            firstMonth.filterNotNull().filter { it.currency == currency },
         ) { spent, categories, notCounted, (byDay, lines, income), first ->
             val (lentLine, paidBackLine, movedLine) = lines
             val now = YearMonth.now(clock)
@@ -134,7 +138,7 @@ class MonthViewModel(
                 paidBack = paidBackLine,
                 moved = movedLine,
                 days = byDay,
-                canGoPrevious = month > first,
+                canGoPrevious = month > first.month,
                 canGoNext = month < now,
                 hint = MonthHint.of(month, now),
                 currency = currency.code,
@@ -154,7 +158,7 @@ class MonthViewModel(
         val current = YearMonth.parse(savedState.get<String>(KEY_MONTH) ?: return)
         when (event) {
             MonthEvent.PreviousMonth -> {
-                val first = firstMonth.value ?: return
+                val first = firstMonth.value?.month ?: return
                 if (current > first) savedState[KEY_MONTH] = current.minusMonths(1).toString()
             }
             MonthEvent.NextMonth -> if (current < YearMonth.now(clock)) {
@@ -171,6 +175,9 @@ class MonthViewModel(
         percent = if (spent > 0) (totalMinor * PERCENT / spent.toDouble()).roundToInt() else 0,
         custom = custom,
     )
+
+    /** The first month Previous reaches with [currency] open. */
+    private data class FirstMonth(val currency: OpenCurrency, val month: YearMonth)
 
     private companion object {
         const val KEY_MONTH = "month_view_month"

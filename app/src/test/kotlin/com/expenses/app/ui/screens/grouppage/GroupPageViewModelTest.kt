@@ -1,9 +1,6 @@
 package com.expenses.app.ui.screens.grouppage
 
 import androidx.lifecycle.SavedStateHandle
-import androidx.lifecycle.ViewModel
-import androidx.lifecycle.ViewModelProvider
-import androidx.lifecycle.ViewModelStore
 import com.expenses.app.data.category.Category
 import com.expenses.app.groups.G1
 import com.expenses.app.groups.GroupsTestEnv
@@ -23,22 +20,17 @@ import com.expenses.app.groups.error
 import com.expenses.app.groups.json
 import com.expenses.app.groups.sync.SyncScheduler
 import com.expenses.app.ui.components.AvatarColor
+import com.expenses.app.ui.screens.you.MainThreadViewModels
 import com.expenses.splits.SplitMethod
 import java.time.Duration
 import java.time.LocalDate
-import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.test.resetMain
-import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -57,47 +49,25 @@ import org.robolectric.RobolectricTestRunner
  * It runs on a real main thread rather than a test scheduler: the page waits for real time (a sync, 15 seconds), and
  * a test scheduler would skip that wait while the database answers on its own threads.
  */
-@OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 class GroupPageViewModelTest {
     private val env = GroupsTestEnv()
     private val dao = env.db.groupDao()
-    private val mainThread = Executors.newSingleThreadExecutor()
-    private val main = mainThread.asCoroutineDispatcher()
+    private val main = MainThreadViewModels()
     private val online = MutableStateFlow(true)
     private val sync = FakeSync()
     private val now = MutableStateFlow(env.clock.instant())
     private val vikram = "a0000000-0000-4000-8000-000000000003"
 
-    @Before fun setUp() = Dispatchers.setMain(main)
+    @Before fun setUp() = main.start()
 
-    @After fun tearDown() {
-        runBlocking(main) { store.clear() }
-        env.close()
-        drainMain()
-        Dispatchers.resetMain()
-        main.close()
-    }
+    /**
+     * The database closes only once the page's coroutines have ended: a query of theirs cut off by it threw into nobody's
+     * hands, and the next `runTest` in the JVM, another class's, failed with it.
+     */
+    @After fun tearDown() = main.finish(close = env::close, idle = { true })
 
-    /** The ViewModels a test made: cleared after it, so nothing of theirs still runs when the main thread goes. */
-    private val store = ViewModelStore()
-    private var made = 0
-
-    private inline fun <reified T : ViewModel> kept(crossinline make: () -> T): T {
-        val factory = object : ViewModelProvider.Factory {
-            @Suppress("UNCHECKED_CAST")
-            override fun <V : ViewModel> create(modelClass: Class<V>): V = make() as V
-        }
-        return ViewModelProvider(store, factory)["vm${made++}", T::class.java]
-    }
-
-    /** Waits until the main thread has run everything handed to it. */
-    private fun drainMain() = repeat(DRAIN_ROUNDS) {
-        mainThread.submit {}.get()
-        Thread.sleep(DRAIN_PAUSE_MS)
-    }
-
-    private fun viewModel(waitLimit: Duration = Duration.ofSeconds(30), saved: SavedStateHandle = SavedStateHandle()) = kept {
+    private fun viewModel(waitLimit: Duration = Duration.ofSeconds(30), saved: SavedStateHandle = SavedStateHandle()) = main.kept {
         GroupPageViewModel(
             groupId = G1,
             groups = env.groups,
@@ -328,7 +298,7 @@ class GroupPageViewModelTest {
         vm.shown { it.joins.isNotEmpty() }
         vm.onEvent(GroupPageEvent.UndoJoin(M_PRIYA))
         vm.shown { it.undone.isNotEmpty() }
-        drainMain()
+        main.drain()
 
         // Another app was in front and Android stopped this one: the page is made again from its saved state.
         val again = viewModel(saved = saved)
@@ -337,7 +307,7 @@ class GroupPageViewModelTest {
         // Leaving the page forgets it there too.
         again.onEvent(GroupPageEvent.Left)
         again.shown { it.undone.isEmpty() }
-        drainMain()
+        main.drain()
         assertTrue(viewModel(saved = saved).shown().undone.isEmpty())
     }
 
@@ -527,7 +497,7 @@ class GroupPageViewModelTest {
         vm.onEvent(GroupPageEvent.RetryChange(row.id))
 
         val shown = vm.shown { it.notSaved.isEmpty() && it.expenses.isNotEmpty() }
-        drainMain()
+        main.drain()
         assertEquals(listOf("Auto"), shown.expenses.map { it.description })
         assertEquals(listOf(OutboxOp.CREATE), env.outbox.entries().map { it.op })
         assertEquals(1, dao.activeExpensesOf(G1).size)
@@ -593,8 +563,6 @@ class GroupPageViewModelTest {
 
     private companion object {
         const val TIMEOUT_MS = 10_000L
-        const val DRAIN_ROUNDS = 3
-        const val DRAIN_PAUSE_MS = 20L
     }
 }
 

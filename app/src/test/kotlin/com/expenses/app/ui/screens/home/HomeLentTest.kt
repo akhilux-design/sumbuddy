@@ -67,7 +67,7 @@ class HomeLentTest {
                 env.expenses, settings, env.clock, env.groups, MutableStateFlow(AuthState.SignedIn(ME_USER, "Arjun")),
                 MutableStateFlow(true), env.family, homeView,
                 lendLabels = loans.observePaymentLabels(),
-                lendSummary = loans.observeLendSummary(),
+                lendSummary = loans::observeLendSummary,
             )
         }
         backgroundScope.launch { vm.state.collect {} }

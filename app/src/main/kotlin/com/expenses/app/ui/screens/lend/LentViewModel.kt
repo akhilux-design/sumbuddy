@@ -78,7 +78,7 @@ class LentViewModel(
         filter,
     ) { (currency, direction, people), avatars, chosen ->
         if (people.isEmpty()) {
-            LentUiState.Empty(direction)
+            LentUiState.Empty(direction, currency)
         } else {
             val shownFilter = LentFilter.entries.firstOrNull { it.name == chosen } ?: LentFilter.Open
             val rows = people.map { it.toRow(avatars[it.person.id] ?: AvatarColor.Green) }
@@ -100,7 +100,7 @@ class LentViewModel(
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), LentUiState.Loading)
 
     /**
-     * The open currency (an ISO 4217 code), for the Tag under the title on every state, the loading and empty ones too
+     * The open currency (an ISO 4217 code), for the Tag under the title while the loans are read; what was read has its own
      * (build/keep/v1.0.0/plan-1.0.md 2.7); [initialCurrency] until the settings say, so the bar never grows once they do.
      */
     val currency: StateFlow<String> = openCurrency.map { it.code }.distinctUntilChanged()

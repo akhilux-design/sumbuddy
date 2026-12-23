@@ -16,6 +16,7 @@ import com.expenses.app.ui.icons.AppIcon
 import com.expenses.app.ui.screens.activity.ActivityItemDetail
 import com.expenses.app.ui.screens.activity.ActivityItemRow
 import com.expenses.app.ui.screens.activity.toActivityItem
+import com.expenses.app.ui.screens.family.ClearedViewModels
 import com.expenses.app.ui.theme.AppTheme
 import com.expenses.parser.Direction
 import java.time.YearMonth
@@ -53,11 +54,14 @@ class MonthMovedTest {
     val compose = createComposeRule()
 
     private val db = TestDatabase()
+    private val viewModels = ClearedViewModels()
     private val november = YearMonth.of(2026, 11)
 
     @Before fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
 
+    /** The database closes only once the ViewModel's reads have ended: one cut off by it failed the next test. */
     @After fun tearDown() {
+        viewModels.clear()
         Dispatchers.resetMain()
         db.close()
     }
@@ -65,16 +69,17 @@ class MonthMovedTest {
     @Test fun movedPaymentsAreOneLineNotCountedAndListedInTheirDays() = runTest {
         db.expenses.addManual(100_000, "Swiggy", Category.FOOD, occurredAt = nov(12))
         val forex = db.expenses.addManual(4_000_000, "BookMyForex", Category.OTHER, occurredAt = nov(14, 11))
-        val vm = MonthViewModel(SavedStateHandle(), november, db.expenses, TestClock, trackingStart = flowOf(null))
+        val vm = viewModels.keep { MonthViewModel(SavedStateHandle(), november, db.expenses, TestClock, trackingStart = flowOf(null)) }
         backgroundScope.launch { vm.state.collect {} }
         val before = vm.state.first { it != null && it.spentMinor == 4_100_000L }!!
         assertNull(before.moved)
 
         assertEquals(ExpenseStatus.ADDED, db.expenses.markMoved(forex, "USD"))
 
-        // The month's added rows and its set-aside rows are read apart: wait until both have the move.
+        // The month's added rows, its set-aside rows, its total and its categories are read apart: wait until each has the
+        // move, whichever comes last.
         val after = vm.state.first { state ->
-            state?.moved != null && state.spentMinor == 100_000L &&
+            state?.moved != null && state.spentMinor == 100_000L && state.categories.none { it.category == Category.OTHER } &&
                 state.days.flatMap { day -> day.items }.count { row -> row.title == "BookMyForex" } == 1
         }!!
         assertEquals(MonthLent(count = 1, totalMinor = 4_000_000), after.moved)

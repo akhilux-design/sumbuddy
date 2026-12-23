@@ -67,7 +67,7 @@ class HomePayBackTest {
                 env.expenses, settings, env.clock, env.groups, MutableStateFlow(AuthState.SignedIn(ME_USER, "Arjun")),
                 MutableStateFlow(true), env.family,
                 lendLabels = loans.observePaymentLabels(),
-                lendSummary = loans.observeLendSummary(),
+                lendSummary = loans::observeLendSummary,
                 borrowedOpen = loans::observeBorrowedOpen,
             )
         }

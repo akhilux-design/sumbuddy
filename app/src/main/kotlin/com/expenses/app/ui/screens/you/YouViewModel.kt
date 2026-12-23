@@ -102,12 +102,12 @@ class YouViewModel(
             customCategories,
             update,
             combine(themeSheetOpen, quickAddSheet, currencySheetOpen, paymentNotifications(shownAgain.map {}), ::Sheets),
-            settings.openCurrency.flatMapLatest { open -> lendSummary(open.code).map { YouLent.of(it, open.code) } },
-        ) { familyInfo, own, updates, sheets, lent ->
-            YouExtras(familyInfo, own.size, updates, sheets, lent)
+            settings.openCurrency.flatMapLatest { open -> lendSummary(open.code).map { open.code to YouLent.of(it, open.code) } },
+        ) { familyInfo, own, updates, sheets, (currency, lent) ->
+            YouExtras(familyInfo, own.size, updates, sheets, lent, currency)
         },
     ) { appSettings, allAccounts, counts, session, extras ->
-        val (familyInfo, ownCategories, updates, sheets, lent) = extras
+        val (familyInfo, ownCategories, updates, sheets, lent, currency) = extras
         val (sheetOpen, quickAdd, currencyOpen, notifications) = sheets
         val signedIn = session as? AuthState.SignedIn
         YouUiState(
@@ -148,7 +148,8 @@ class YouViewModel(
                 )
             },
             paymentNotifications = notifications,
-            currency = appSettings.openCurrency.code,
+            // The one the loans were read in, not the settings' own: the two rows change together.
+            currency = currency,
             currencySheetOpen = currencyOpen,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), null)
@@ -219,13 +220,17 @@ class YouViewModel(
         viewModelScope.launch { settings.turnSmsTrackingOn(clock) }
     }
 
-    /** The parts of [state] read from the family, the own categories, the update, the sheets and the loans. */
+    /**
+     * The parts of [state] read from the family, the own categories, the update, the sheets and the loans, with the open
+     * currency the loans were read in.
+     */
     private data class YouExtras(
         val family: FamilyInfo?,
         val ownCategories: Int,
         val update: UpdateOverview?,
         val sheets: Sheets,
         val lent: YouLent,
+        val currency: String,
     )
 
     /** The sheets over You (the Theme sheet, the Quick add sheet, the Currency sheet) and payment notifications' state. */

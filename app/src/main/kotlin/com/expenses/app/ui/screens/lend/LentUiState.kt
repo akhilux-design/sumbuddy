@@ -33,8 +33,9 @@ sealed interface LentUiState {
      * no totals, chips or caption.
      *
      * @param side the side shown.
+     * @param currency the open currency nothing was found in (an ISO 4217 code).
      */
-    data class Empty(val side: LoanDirection = LoanDirection.LENT) : LentUiState
+    data class Empty(val side: LoanDirection = LoanDirection.LENT, val currency: String = Expense.INR) : LentUiState
 
     /**
      * The totals, the chips and the people of [filter].

@@ -49,7 +49,6 @@ import com.expenses.app.ui.screens.paynotif.observePayNotifStatus
 import com.expenses.app.ui.screens.paynotif.payNotifRoute
 import com.expenses.app.ui.theme.LocalAppHaptics
 import com.expenses.app.ui.time.undoBarMillis
-import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 
 /** Registers the Home tab. Owned by the home feature. */
@@ -101,7 +100,7 @@ private fun HomeRoute(contentPadding: PaddingValues, navController: NavControlle
             },
             lendLabels = app.loans.observePaymentLabels(),
             // 1.0.0 part E3 (S13b): both sides for the LENT AND BORROWED card (spec-E.md b12, E 146).
-            lendSummary = app.settings.openCurrency.flatMapLatest { app.loans.observeLendSummary(it.code) },
+            lendSummary = app.loans::observeLendSummary,
             // 1.0.0 part A (S8): the note's second row follows the feature, Android's access and the apps found.
             paymentNotifications = { checks ->
                 observePayNotifStatus(

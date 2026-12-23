@@ -33,7 +33,6 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
 import java.util.concurrent.atomic.AtomicLong
-import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -42,6 +41,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -89,7 +89,9 @@ import kotlinx.coroutines.launch
  * 1.0.0 part G (W9 review, BW9-1; spec-G.md b7): a run is of one currency, the one open when it was made, as the stack
  * is. When another currency is opened (on You, by a link) while the screen is kept, or the screen opens again in
  * another currency, the run ends: "N of M", Undo and All sorted count only this currency's payments, and Undo never
- * brings back a card of another currency. The payments decided stay as decided.
+ * brings back a card of another currency. The payments decided stay as decided. The run ends as the other currency's
+ * payments come, and the screen changes once all it shows is read in that currency: never a card, a Tag, a total or a
+ * run of two currencies together. A card tapped in between is not decided: it still waits in its own currency.
  *
  * "Edit details" opens the Edit payment sheet (v0.3.3 design 09) on a draft of the payee, category, scope, note and
  * "Do this every time". Save writes it in the same queue as the decisions, so an Add right after Save adds the edited
@@ -141,51 +143,53 @@ class ReviewPaymentsViewModel(
     @Volatile private var lastWaitingIds: Set<Long> = emptySet()
 
     /**
-     * The currency of the run this screen holds (W9 review, BW9-1); null until the run kept on disk is read back
-     * ([restore]), which decides it. Another currency opened afterwards ends the run ([followOpen]).
-     */
-    private val runCurrency = AtomicReference<String?>(null)
-
-    /**
      * Whether the run reached All sorted and the person has not decided, undone or split anything since; written with
      * the run. A payment that comes in while All sorted shows is a card on the screen, but does not open the run again.
      */
     @Volatile private var lastSorted = false
 
     /**
-     * The waiting payments. Each new list ends the stay of the payments Undo brought back that it lists, and settles
-     * the run's splits before the screen sees it, so a payment just split never shows as a card in between.
+     * The payments that wait in the open currency, with it. The first list of another currency ends the run of the one
+     * before ([followOpen]). Each new list ends the stay of the payments Undo brought back that it lists, and settles the
+     * run's splits before the screen sees it, so a payment just split never shows as a card in between.
      */
-    private val waiting = open.onEach { followOpen(it.code) }.flatMapLatest { expenses.observeWaiting(it) }.onEach { list ->
-        val ids = list.mapTo(HashSet()) { it.expense.id }
-        lastWaitingIds = ids
-        local.update { it.pruneListed(ids).closeEditUnless(ids).lentWaitingAgain(ids) }
-        settleSplits(ids)
-        settleLent(ids)
+    private val waiting: Flow<Waiting> = open.flatMapLatest { currency -> expenses.observeWaiting(currency).map { Waiting(currency, it) } }
+        .onEach { (currency, list) ->
+            followOpen(currency.code)
+            val ids = list.mapTo(HashSet()) { it.expense.id }
+            lastWaitingIds = ids
+            local.update { it.pruneListed(ids).closeEditUnless(ids).lentWaitingAgain(ids) }
+            settleSplits(ids)
+            settleLent(ids)
+        }
+
+    /**
+     * What is counted beside the stack in the open currency, with it: the month's total for All sorted and, 1.0.0 part E2
+     * (S12), the borrowed loans for each card's paying-back face. A payment listed under rupees in a currency not added
+     * cannot pay back (spec-E.md b13), so the open currency's loans are enough.
+     */
+    private val figures: Flow<Figures> = open.flatMapLatest { currency ->
+        combine(
+            expenses.observeMonthTotal(month, currency),
+            loans?.observeBorrowedOpen(currency.code) ?: flowOf(BorrowedOpen()),
+        ) { monthTotal, borrowed -> Figures(currency, monthTotal, borrowed) }
     }
 
     /**
-     * 1.0.0 part E2 (S12): the borrowed loans open in the open currency, for each card's paying-back face. A payment
-     * listed under rupees in a currency not added cannot pay back (spec-E.md b13), so the open currency's loans are
-     * enough.
+     * The screen's state. The payments, the figures and the run each follow the open currency at their own moment: until
+     * all three are in the same one, the last state, whole in the currency before, stays.
      */
-    private val borrowed: Flow<BorrowedOpen> = loans?.let { lending -> open.flatMapLatest { lending.observeBorrowedOpen(it.code) } }
-        ?: flowOf(BorrowedOpen())
-
-    /** The screen's state. */
-    val state: StateFlow<ReviewPaymentsUiState> = combine(
-        waiting,
-        open.flatMapLatest { currency -> expenses.observeMonthTotal(month, currency).map { it to currency } },
-        local,
-        customCategories,
-        borrowed,
-    ) { waiting, (monthTotal, currency), local, custom, borrowed ->
-        uiState(waiting, monthTotal, local, custom, currency.code, borrowed, currency.added)
-    }
+    val state: StateFlow<ReviewPaymentsUiState> = combine(waiting, figures, local, customCategories) { waiting, figures, local, custom ->
+        if (waiting.currency != figures.currency || local.isOfAnotherCurrencyThan(waiting.currency.code)) {
+            null
+        } else {
+            uiState(waiting, figures, local, custom)
+        }
+    }.filterNotNull()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), ReviewPaymentsUiState.Loading)
 
-    /** The payments on the stack now, oldest first, as last read; Add all takes these. */
-    @Volatile private var shown: List<ExpenseWithAccount> = emptyList()
+    /** The payments on the stack now, oldest first, as last read, and the run they are of; see [onStack]. */
+    @Volatile private var shown: Shown = Shown(run = 0, payments = emptyList())
 
     init {
         writeScope.launch { session.exclusive { restore() } }
@@ -205,14 +209,15 @@ class ReviewPaymentsViewModel(
             // "Lent" is never a swipe or an Add or Ignore: it becomes a decision once the payment is lent (or, 1.0.0,
             // marked as paying back).
             is ReviewPaymentsEvent.Decide -> if (event.decision != ReviewDecision.Lent && event.decision != ReviewDecision.PaidBack) {
-                decide(event.decision, shown.filter { it.expense.id == event.paymentId })
+                decide(event.decision, onStack().filter { it.expense.id == event.paymentId })
             }
             ReviewPaymentsEvent.Undo -> undo()
-            ReviewPaymentsEvent.OpenAddAll -> local.update { it.copy(sheetOpen = true) }
+            ReviewPaymentsEvent.OpenAddAll -> local.update { if (it.run == shown.run) it.copy(sheetOpen = true) else it }
             ReviewPaymentsEvent.CancelAddAll -> local.update { it.copy(sheetOpen = false) }
-            ReviewPaymentsEvent.ConfirmAddAll -> {
+            // Only what the open sheet summed up: one closed by another currency's payments adds none of those.
+            ReviewPaymentsEvent.ConfirmAddAll -> if (local.value.sheetOpen) {
                 local.update { it.copy(sheetOpen = false) }
-                decide(ReviewDecision.Add, shown)
+                decide(ReviewDecision.Add, onStack())
             }
             is ReviewPaymentsEvent.Split -> split(event.paymentId)
             is ReviewPaymentsEvent.Lend -> lend(event.paymentId)
@@ -237,9 +242,19 @@ class ReviewPaymentsViewModel(
         }
     }
 
+    /**
+     * The payments on the stack drawn now; Add all takes these. None once their run ended (another currency's payments
+     * came and are not drawn yet): a card tapped in that moment is not a decision of the new run, which would count it and
+     * whose Undo would bring it back under the other currency. It still waits in its own.
+     */
+    private fun onStack(): List<ExpenseWithAccount> = shown.takeIf { it.run == local.value.run }?.payments.orEmpty()
+
+    /** Whether [paymentId] is one of [onStack]. */
+    private fun isOnStack(paymentId: Long): Boolean = onStack().any { it.expense.id == paymentId }
+
     /** "Edit details": a draft of the payment's details as they are now. "Do this every time" starts off. */
     private fun openEdit(paymentId: Long) {
-        val row = shown.firstOrNull { it.expense.id == paymentId } ?: return
+        val row = onStack().firstOrNull { it.expense.id == paymentId } ?: return
         val state = local.value
         if (!state.restored || state.ended || state.edit != null) return
         val draft = EditDraft(
@@ -417,7 +432,7 @@ class ReviewPaymentsViewModel(
     /** "Lent": the payment becomes one of the run's lent payments, a decision once it is lent. */
     private fun lend(paymentId: Long) {
         val state = local.value
-        if (!state.restored || state.ended || paymentId in state.lentIds) return
+        if (!state.restored || state.ended || paymentId in state.lentIds || !isOnStack(paymentId)) return
         reopen()
         local.update { it.copy(lentIds = it.lentIds + paymentId) }
         write(counted = false) { save() }
@@ -462,7 +477,7 @@ class ReviewPaymentsViewModel(
     /** "Split it instead": the payment becomes one of the run's splits, counted as added once it is split. */
     private fun split(paymentId: Long) {
         val state = local.value
-        if (!state.restored || state.ended || paymentId in state.splitIds) return
+        if (!state.restored || state.ended || paymentId in state.splitIds || !isOnStack(paymentId)) return
         reopen()
         local.update { it.copy(splitIds = it.splitIds + paymentId) }
         write(counted = false) { save() }
@@ -494,21 +509,20 @@ class ReviewPaymentsViewModel(
         when {
             !state.restored -> Unit
             state.ended -> session.clear()
-            else -> session.update { state.toSession(sorted = lastSorted, currency = runCurrency.get()) }
+            else -> session.update { state.toSession(sorted = lastSorted) }
         }
     }
 
     /**
-     * The open currency is [code] now (W9 review, BW9-1): a run of another currency ends here, as Done would end it
-     * but with nothing to sum up. Its decisions stay in the database as made; the screen starts a run of [code] with
-     * nothing decided, no Undo and no card of the other currency coming back. Before the run is read back nothing is
-     * done: [restore] reads the open currency itself.
+     * The payments listed are in [code] now (W9 review, BW9-1): a run of another currency ends here, as Done would end it but with
+     * nothing to sum up. Its decisions stay in the database as made; the screen starts a run of [code] with nothing
+     * decided, no Undo and no card of the other currency coming back. Before the run is read back nothing is done:
+     * [restore] reads the open currency itself.
      */
     private fun followOpen(code: String) {
-        val run = runCurrency.get() ?: return
-        if (run == code || !runCurrency.compareAndSet(run, code)) return
+        if (!local.value.isOfAnotherCurrencyThan(code)) return
         lastSorted = false
-        local.update { it.newRun() }
+        local.update { if (it.isOfAnotherCurrencyThan(code)) it.newRun(code) else it }
         writeScope.launch { session.exclusive { save() } }
     }
 
@@ -527,8 +541,7 @@ class ReviewPaymentsViewModel(
             (run.sorted && expenses.observeWaiting(opened).first().any { it.expense.id !in ofRun })
         ) {
             session.clear()
-            runCurrency.set(opened.code)
-            local.update { it.copy(restored = true) }
+            local.update { it.copy(restored = true, currency = opened.code) }
             followOpen(open.first().code)
             return
         }
@@ -561,6 +574,7 @@ class ReviewPaymentsViewModel(
             val ids = (splitIds - gone) + (it.splitIds - splitIds.toSet())
             it.copy(
                 restored = true,
+                currency = opened.code,
                 decisions = decisions + it.decisions,
                 splitIds = ids,
                 splitDone = split.filterKeys { id -> id in ids },
@@ -568,7 +582,6 @@ class ReviewPaymentsViewModel(
                 lentIds = (run.lentIds + it.lentIds).distinct(),
             )
         }
-        runCurrency.set(opened.code)
         save()
         // Lent while the screen was away (or before Android stopped the app): a decision now.
         settleLent(lastWaitingIds)
@@ -622,23 +635,19 @@ class ReviewPaymentsViewModel(
         return split to gone
     }
 
-    private fun uiState(
-        waiting: List<ExpenseWithAccount>,
-        monthTotal: Long,
-        local: LocalState,
-        custom: List<CustomCategory>,
-        currency: String = Expense.INR,
-        borrowed: BorrowedOpen = BorrowedOpen(),
-        addedCurrencies: Set<String> = setOf(Expense.INR),
-    ): ReviewPaymentsUiState {
+    private fun uiState(listed: Waiting, figures: Figures, local: LocalState, custom: List<CustomCategory>): ReviewPaymentsUiState {
         if (!local.restored) return ReviewPaymentsUiState.Loading
+        val (opened, waiting) = listed
+        val (_, monthTotal, borrowed) = figures
+        val currency = opened.code
+        val addedCurrencies = opened.added
         val hidden = local.hiddenIds
         val waitingIds = waiting.mapTo(HashSet()) { it.expense.id }
         val back = local.comingBack.values.filter { it.expense.id !in waitingIds }
         val visible = (waiting + back)
             .filter { it.expense.id !in hidden }
             .sortedWith(compareBy({ it.expense.occurredAt }, { it.expense.id }))
-        shown = visible
+        shown = Shown(local.run, visible)
         val added = local.decisions.filter { it.decision == ReviewDecision.Add }.flatMap { it.items } + local.splitDone.values
         val lentCount = local.decisions.filter { it.decision == ReviewDecision.Lent }.sumOf { it.items.size }
         val paidBackCount = local.decisions.filter { it.decision == ReviewDecision.PaidBack }.sumOf { it.items.size }
@@ -789,6 +798,15 @@ class ReviewPaymentsViewModel(
     /** 1.0.0 (S12): a decision that sets the payment aside (lent, or paying back money borrowed): Undo makes it wait again. */
     private fun ReviewDecision.setsAside(): Boolean = this == ReviewDecision.Lent || this == ReviewDecision.PaidBack
 
+    /** The [payments] that wait with [currency] open, oldest first. */
+    private data class Waiting(val currency: OpenCurrency, val payments: List<ExpenseWithAccount>)
+
+    /** What the month counts as spent in [currency], and the borrowed loans open in it. */
+    private data class Figures(val currency: OpenCurrency, val monthTotal: Long, val borrowed: BorrowedOpen)
+
+    /** The payments a state drew, and the run ([LocalState.run]) it drew. */
+    private class Shown(val run: Int, val payments: List<ExpenseWithAccount>)
+
     /** One payment decided in this run, as it was on the stack: enough to undo it and to sum up what was added. */
     private data class DecidedPayment(val payment: ExpenseWithAccount) {
         val id: Long get() = payment.expense.id
@@ -856,6 +874,8 @@ class ReviewPaymentsViewModel(
      * @param edit the open Edit payment sheet, or null.
      * @param lentIds the payments of the run whose "Lent" was tapped and that are not lent yet, in that order.
      * @param run counts the runs this screen held (W9 review, BW9-1): one more each time another currency ends one.
+     * @param currency the currency of the run (W9 review, BW9-1); null until the run kept on disk is read back
+     * ([restore]), which decides it. Another currency's payments end the run afterwards ([followOpen]).
      */
     private data class LocalState(
         val restored: Boolean = false,
@@ -871,13 +891,18 @@ class ReviewPaymentsViewModel(
         val edit: EditDraft? = null,
         val lentIds: List<Long> = emptyList(),
         val run: Int = 0,
+        val currency: String? = null,
     ) {
         /**
-         * A new run (W9 review, BW9-1): nothing decided, split, lent or coming back, no sheet open; whether the run was read
-         * back, Done and the writes still running stay. [run] tells it from the one before, so a write of that one that
-         * ends later does not give this one what it found.
+         * A new run in currency [code] (W9 review, BW9-1): nothing decided, split, lent or coming back, no sheet open;
+         * whether the run was read back, Done and the writes still running stay. [run] tells it from the one before, so a
+         * write of that one that ends later does not give this one what it found.
          */
-        fun newRun(): LocalState = LocalState(restored = restored, ended = ended, pendingWrites = pendingWrites, run = run + 1)
+        fun newRun(code: String): LocalState =
+            LocalState(restored = restored, ended = ended, pendingWrites = pendingWrites, run = run + 1, currency = code)
+
+        /** Whether the run was read back and is of another currency than [code]. */
+        fun isOfAnotherCurrencyThan(code: String): Boolean = currency != null && currency != code
 
         val hiddenIds: Set<Long>
             get() = decisions.flatMapTo(HashSet()) { d -> d.items.map { it.id } }.apply { addAll(splitDone.keys) }
@@ -923,9 +948,9 @@ class ReviewPaymentsViewModel(
 
         /**
          * The run as [ReviewSessionStore] keeps it: ids only, whether All sorted was showing ([sorted]) and the currency it
-         * is in ([currency]).
+         * is in.
          */
-        fun toSession(sorted: Boolean, currency: String?): ReviewSession = ReviewSession(
+        fun toSession(sorted: Boolean): ReviewSession = ReviewSession(
             decisions = decisions.map { d ->
                 ReviewSessionDecision(
                     added = d.decision == ReviewDecision.Add,

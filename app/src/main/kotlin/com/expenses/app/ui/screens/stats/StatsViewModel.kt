@@ -29,6 +29,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
@@ -44,8 +45,8 @@ import kotlinx.coroutines.withTimeoutOrNull
 /**
  * Where Statistics reads from: the repositories' flows, given one by one so tests can hand in their own.
  *
- * @param personal every ADDED expense from one day to another (`ExpenseRepository.observeAddedBetween`).
- * @param firstPersonalDay the day of the first ADDED expense (`ExpenseRepository.observeFirstAddedDay`).
+ * @param personal every ADDED expense from one day to another listed in a currency (`ExpenseRepository.observeAddedBetween`).
+ * @param firstPersonalDay the day of the first ADDED expense listed in a currency (`ExpenseRepository.observeFirstAddedDay`).
  * @param accounts every account.
  * @param splitLabels what each split payment is part of (`GroupsRepository.observeSplitLabels`).
  * @param groups every group and friend (`GroupsRepository.observeStatsGroups`).
@@ -57,11 +58,12 @@ import kotlinx.coroutines.withTimeoutOrNull
  * @param findGroupExpenseRow the person's own row of a group expense, for a Biggest row of a group
  * (`ExpenseRepository.findByGroupExpense`).
  * @param openCurrency 1.0.0: the open currency (`SettingsRepository.openCurrency`; rupees until part G): Me counts
- * debits in it only, and [personal] and [firstPersonalDay] list it.
+ * debits in it only, and reads [personal] and [firstPersonalDay] for it. They take the currency rather than follow it by
+ * themselves, so the rows and the currency they are counted in are always the same one.
  */
 class StatsSources(
-    val personal: (LocalDate, LocalDate) -> Flow<List<ExpenseWithAccount>>,
-    val firstPersonalDay: Flow<LocalDate?>,
+    val personal: (LocalDate, LocalDate, OpenCurrency) -> Flow<List<ExpenseWithAccount>>,
+    val firstPersonalDay: (OpenCurrency) -> Flow<LocalDate?>,
     val accounts: Flow<List<Account>>,
     val splitLabels: Flow<Map<String, SplitLabel>>,
     val groups: Flow<List<StatsGroup>>,
@@ -174,43 +176,47 @@ class StatsViewModel(
     private val view: Flow<StatsView> = savedState.getStateFlow(KEY_VIEW, StatsView.CATEGORY.name)
         .map { name -> StatsView.entries.firstOrNull { it.name == name } ?: StatsView.CATEGORY }
 
-    /**
-     * Me, Family when there is one, then each group and friend; null until read. 1.0.0 part G5 (spec-G.md b7, G 211): Me
-     * alone while another currency than rupees is open (Family and groups are rupees), so the scope is Me there.
-     */
-    private val choices: Flow<List<ScopeChoice>?> = combine(
-        sources.family,
-        sources.groups,
-        sources.openCurrency.map { it.isRupees }.distinctUntilChanged(),
-    ) { family, groups, rupees ->
+    /** Me, Family when there is one, then each group and friend, as rupees offer them; null until read. */
+    private val choices: Flow<List<ScopeChoice>?> = combine(sources.family, sources.groups) { family, groups ->
         buildList {
             add(ScopeChoice(StatsScope.Me))
-            if (rupees && family != null) add(ScopeChoice(StatsScope.Family))
-            if (rupees) groups.forEach { add(ScopeChoice(StatsScope.Group(it.id), it.name, it.avatar, it.direct)) }
+            if (family != null) add(ScopeChoice(StatsScope.Family))
+            groups.forEach { add(ScopeChoice(StatsScope.Group(it.id), it.name, it.avatar, it.direct)) }
         }
     }.distinctUntilChanged().map<List<ScopeChoice>, List<ScopeChoice>?> { it }.onStart { emit(null) }
 
-    /** The scope shown: the saved one while it is still a choice (or the choices are not read yet), else Me. */
-    private val scope: Flow<Pair<StatsScope, List<ScopeChoice>?>> = combine(savedScope, choices) { saved, all ->
-        val shown = if (all == null || all.any { it.scope == saved }) saved else StatsScope.Me
-        shown to all
+    /**
+     * The scope shown: the saved one while it is still a choice (or the choices are not read yet), else Me. 1.0.0 part G5
+     * (spec-G.md b7, G 211): Me alone while another currency than rupees is open (Family and groups are rupees).
+     */
+    private val scope: Flow<ScopeIn> = combine(savedScope, choices, sources.openCurrency) { saved, all, currency ->
+        when {
+            !currency.isRupees -> ScopeIn(currency, StatsScope.Me, listOf(ScopeChoice(StatsScope.Me)))
+            all == null || all.any { it.scope == saved } -> ScopeIn(currency, saved, all)
+            else -> ScopeIn(currency, StatsScope.Me, all)
+        }
     }.distinctUntilChanged()
 
     // While the figures of new days or another scope are read, the last ones stay on screen (one database read).
-    private val content: Flow<Pair<StatsContent?, LocalDate?>> = combine(scope.map { it.first }.distinctUntilChanged(), range, days) { s, r, d ->
-        Triple(s, r, d)
-    }.flatMapLatest { (s, r, d) ->
-        combine(contentOf(s, r, d), earliestOf(s).onStart { emit(null) }) { c, e -> c to e }
+    private val content: Flow<ContentIn> = combine(scope.map { it.currency to it.scope }.distinctUntilChanged(), range, days) { (currency, s), r, d ->
+        Reading(currency, s, r, d)
+    }.flatMapLatest { (currency, s, r, d) ->
+        combine(contentOf(s, r, d, currency), earliestOf(s, currency).onStart { emit(null) }) { c, e -> ContentIn(currency.code, c, e) }
     }.flowOn(compute)
 
-    /** What the screen shows; null until the scope and the days are read. */
+    /**
+     * What the screen shows; null until the scope and the days are read. While the figures of a currency just opened are
+     * read, the last state stays whole: never the figures of one currency under the Tag of another.
+     */
     val state: StateFlow<StatsUiState?> = combine(
         scope,
         range,
         view,
-        combine(sheet, exportMessage, sources.openCurrency) { open, message, currency -> Triple(open, message, currency.code) },
+        combine(sheet, exportMessage, ::Pair),
         content,
-    ) { (shown, all), r, v, (open, message, currency), (c, earliest) ->
+    ) { (opened, shown, all), r, v, (open, message), (readIn, c, earliest) ->
+        val currency = opened.code
+        if (readIn != currency) return@combine null
         val group = (shown as? StatsScope.Group)?.let { g -> all?.firstOrNull { it.scope == g } }
         StatsUiState(
             scope = shown,
@@ -226,7 +232,7 @@ class StatsViewModel(
             exportMessage = message,
             currency = currency,
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), null)
+    }.filterNotNull().stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), null)
 
     /** Handles the toggle, the chips, the sheets, Export as CSV and the rows that open Expense detail through a lookup. */
     fun onEvent(event: StatsEvent) {
@@ -372,17 +378,15 @@ class StatsViewModel(
         }
     }
 
-    /** The figures of [scope] over [range]; null while a family or group is not on this phone. */
-    private fun contentOf(scope: StatsScope, range: StatsRange, today: LocalDate): Flow<StatsContent?> = when (scope) {
+    /** The figures of [scope] over [range], Me's in [currency]; null while a family or group is not on this phone. */
+    private fun contentOf(scope: StatsScope, range: StatsRange, today: LocalDate, currency: OpenCurrency): Flow<StatsContent?> = when (scope) {
         StatsScope.Me -> combine(
-            sources.personal(range.from, range.to),
+            sources.personal(range.from, range.to, currency),
             sources.accounts,
             sources.splitLabels,
             sources.groups,
-            combine(sources.family, sources.trackingStart, sources.openCurrency) { family, start, open ->
-                Triple(family != null, start, open.code)
-            },
-        ) { rows, accounts, labels, groups, (hasFamily, start, currency) ->
+            combine(sources.family, sources.trackingStart) { family, start -> (family != null) to start },
+        ) { rows, accounts, labels, groups, (hasFamily, start) ->
             StatsBuilder.personal(
                 rows = rows,
                 accounts = accounts,
@@ -393,21 +397,30 @@ class StatsViewModel(
                 today = today,
                 trackingStart = start?.atZone(clock.zone)?.toLocalDate(),
                 zone = clock.zone,
-                currency = currency,
+                currency = currency.code,
             )
         }
         StatsScope.Family -> sources.familyRange(range.from, range.to).map { data -> data?.let { StatsBuilder.family(it, range, today) } }
         is StatsScope.Group -> sources.group(scope.groupId).map { detail -> detail?.let { StatsBuilder.group(it, range, today) } }
     }
 
-    /** The first day Choose dates offers for [scope]: its first expense, or the tracking start if earlier. */
-    private fun earliestOf(scope: StatsScope): Flow<LocalDate?> = when (scope) {
-        StatsScope.Me -> combine(sources.firstPersonalDay, sources.trackingStart) { first, start ->
+    /** The first day Choose dates offers for [scope] (Me's in [currency]): its first expense, or the tracking start if earlier. */
+    private fun earliestOf(scope: StatsScope, currency: OpenCurrency): Flow<LocalDate?> = when (scope) {
+        StatsScope.Me -> combine(sources.firstPersonalDay(currency), sources.trackingStart) { first, start ->
             listOfNotNull(first, start?.atZone(clock.zone)?.toLocalDate()).minOrNull()
         }
         StatsScope.Family -> sources.firstFamilyDay
         is StatsScope.Group -> sources.group(scope.groupId).map { detail -> detail?.expenses?.minOfOrNull { it.expense.occurredOn } }
     }.distinctUntilChanged()
+
+    /** The open currency, the scope shown in it, and what the scope sheet offers (null until read). */
+    private data class ScopeIn(val currency: OpenCurrency, val scope: StatsScope, val choices: List<ScopeChoice>?)
+
+    /** What [content] reads: whose expenses, in which currency, over which days, as of [today]. */
+    private data class Reading(val currency: OpenCurrency, val scope: StatsScope, val range: StatsRange, val today: LocalDate)
+
+    /** The figures read with [currency] open, and the first day Choose dates offers. */
+    private data class ContentIn(val currency: String, val content: StatsContent?, val earliest: LocalDate?)
 
     private companion object {
         const val KEY_SCOPE = "stats_scope"

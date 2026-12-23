@@ -27,10 +27,8 @@ import com.expenses.app.ui.nav.rememberNavigateOnce
 import com.expenses.app.ui.screens.onboarding.CollectEffects
 import com.expenses.app.ui.time.minuteTicks
 import java.time.LocalDate
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 
@@ -41,10 +39,9 @@ fun NavGraphBuilder.statsDestinations(navController: NavController) {
 }
 
 /** Where Statistics reads from in the running app: Me's rows and figures in the open currency (1.0.0). */
-@OptIn(ExperimentalCoroutinesApi::class)
 internal fun AppContainer.statsSources(): StatsSources = StatsSources(
-    personal = { from, to -> settings.openCurrency.flatMapLatest { expenses.observeAddedBetween(from, to, it) } },
-    firstPersonalDay = settings.openCurrency.flatMapLatest { expenses.observeFirstAddedDay(it) },
+    personal = expenses::observeAddedBetween,
+    firstPersonalDay = expenses::observeFirstAddedDay,
     accounts = accounts.observeAll(),
     splitLabels = groups.observeSplitLabels(),
     groups = groups.observeStatsGroups(),

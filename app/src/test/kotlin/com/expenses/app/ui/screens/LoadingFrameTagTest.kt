@@ -1,5 +1,8 @@
 package com.expenses.app.ui.screens
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -37,6 +40,20 @@ class LoadingFrameTagTest {
             AppTheme(dark = false) { LentScreen(state = LentUiState.Loading, onEvent = {}, currency = "USD") }
         }
         compose.onNodeWithContentDescription("Lent and borrowed, US dollars").assertExists()
+    }
+
+    /** Dollars were just opened and the rupee side is still the one read: the Tag comes with the dollar loans, not before. */
+    @Test fun whatWasReadOfLentShowsTheTagOfItsOwnCurrency() {
+        var state: LentUiState by mutableStateOf(LentUiState.Empty())
+        compose.setContent {
+            AppTheme(dark = false) { LentScreen(state = state, onEvent = {}, currency = "USD") }
+        }
+        compose.onNodeWithText("Lent and borrowed").assertExists()
+        compose.onNodeWithContentDescription("Lent and borrowed, US dollars").assertDoesNotExist()
+        compose.onNodeWithText("Nothing lent in US dollars yet").assertDoesNotExist()
+        state = LentUiState.Empty(currency = "USD")
+        compose.onNodeWithContentDescription("Lent and borrowed, US dollars").assertExists()
+        compose.onNodeWithText("Nothing lent in US dollars yet").assertExists()
     }
 
     @Test fun withRupeesTheLoadingFramesHaveNoTag() {

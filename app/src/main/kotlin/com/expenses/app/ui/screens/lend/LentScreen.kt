@@ -62,8 +62,9 @@ private const val NameLines = 2
  * @param state what to show.
  * @param onEvent what the person did.
  * @param modifier layout changes from the caller.
- * @param currency 1.0.0: the open currency (an ISO 4217 code); another than rupees shows its Tag under the title
- * (build/keep/v1.0.0/plan-1.0.md 2.7).
+ * @param currency 1.0.0: the open currency (an ISO 4217 code) for the loading frame; another than rupees shows its Tag
+ * under the title (build/keep/v1.0.0/plan-1.0.md 2.7). What was read shows the Tag of the currency it was read in, so the
+ * Tag and the amounts change together.
  * @param side 1.0.0 part E3: the side the toggle shows; it moves at once, before that side's people are read.
  */
 @Composable
@@ -80,7 +81,7 @@ fun LentScreen(
         modifier = modifier,
         actionLabel = stringResource(R.string.lend_lent_add),
         onAction = { onEvent(LentEvent.AddLoan) },
-        currencyTag = currencyTag(currency),
+        currencyTag = currencyTag(state.currency ?: currency),
     ) {
         LendSideToggle(side = side, onSide = { onEvent(LentEvent.Side(it)) })
         FadeThroughContent(
@@ -91,7 +92,7 @@ fun LentScreen(
             Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Space.s12)) {
                 when (shown) {
                     LentUiState.Loading -> LentLoading(side)
-                    is LentUiState.Empty -> LentEmpty(shown.side, currency, onEvent)
+                    is LentUiState.Empty -> LentEmpty(shown.side, shown.currency, onEvent)
                     is LentUiState.Shown -> LentContent(shown, onEvent)
                 }
             }
@@ -105,6 +106,14 @@ private val LentUiState.side: LoanDirection?
         LentUiState.Loading -> null
         is LentUiState.Empty -> side
         is LentUiState.Shown -> side
+    }
+
+/** The currency a state was read in; null while loading. */
+private val LentUiState.currency: String?
+    get() = when (this) {
+        LentUiState.Loading -> null
+        is LentUiState.Empty -> currency
+        is LentUiState.Shown -> currency
     }
 
 /**

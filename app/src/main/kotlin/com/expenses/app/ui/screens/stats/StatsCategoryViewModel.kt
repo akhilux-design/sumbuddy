@@ -168,20 +168,23 @@ class StatsCategoryViewModel(
             fun shown(name: String?, total: Long, count: Int, days: StatsCategoryDays, currency: String = Expense.INR) =
                 StatsCategoryUiState(category, own, scope, name, from, last, total, count, days, currency)
             when (scope) {
-                StatsScope.Me -> combine(sources.personal(from, to), sources.splitLabels, sources.openCurrency) { rows, labels, open ->
-                    val mine = rows.filter {
-                        StatsBuilder.counts(it.expense, open.code) && it.expense.category == category &&
-                            it.expense.customCategoryId == customId
+                // Read for the open currency and counted in it, never the rows of one currency in the other.
+                StatsScope.Me -> sources.openCurrency.distinctUntilChanged().flatMapLatest { open ->
+                    combine(sources.personal(from, to, open), sources.splitLabels) { rows, labels ->
+                        val mine = rows.filter {
+                            StatsBuilder.counts(it.expense, open.code) && it.expense.category == category &&
+                                it.expense.customCategoryId == customId
+                        }
+                        shown(
+                            name = null,
+                            total = mine.sumOf { it.expense.myShareMinor },
+                            count = mine.size,
+                            days = StatsCategoryDays.Personal(
+                                groupByDay(mine.map { it.toActivityItem(labels) to it.expense.occurredAt }, clock.zone, day),
+                            ),
+                            currency = open.code,
+                        )
                     }
-                    shown(
-                        name = null,
-                        total = mine.sumOf { it.expense.myShareMinor },
-                        count = mine.size,
-                        days = StatsCategoryDays.Personal(
-                            groupByDay(mine.map { it.toActivityItem(labels) to it.expense.occurredAt }, clock.zone, day),
-                        ),
-                        currency = open.code,
-                    )
                 }
                 StatsScope.Family -> sources.familyRange(from, to).map { data ->
                     val rows = data?.expenses.orEmpty().map { it.row }.filter { it.category == category && it.category.countsAsSpending }

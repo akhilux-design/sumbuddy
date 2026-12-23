@@ -142,6 +142,19 @@ class MonthSwipeTest {
         assertEquals(0, shownCount("October 2026"))
     }
 
+    /** Another currency was just opened and the month before is still the old one's (1.0.0 part G): it comes in empty. */
+    @Test fun aMonthOfAnotherCurrencyNeverComesInBesideThisOne() {
+        beside = MonthsBeside(before = MonthSamples.earlier.copy(currency = "USD"))
+        show()
+        hold(by = 112.dp)
+        assertEquals(1, spentLefts().size)
+        assertEquals(0, shownCount("October 2026"))
+        // Read in the same one, it is there under the finger.
+        beside = MonthsBeside(before = MonthSamples.earlier)
+        compose.waitForIdle()
+        assertEquals(1, shownCount("October 2026"))
+    }
+
     @Test fun aSwipeToTheRightShowsTheMonthBeforeAsPreviousDoes() {
         show()
         compose.onRoot().performTouchInput { swipeRight() }
