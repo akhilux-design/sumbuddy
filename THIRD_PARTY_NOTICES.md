@@ -92,15 +92,20 @@ guidelines, which ask for it there. It is not covered by the GPL and may be used
 
 ## Proprietary libraries in the app
 
-The Android app links these libraries, which are distributed under the Android Software Development Kit License, not
-an open-source licence. The additional permission in [README.md](README.md#licence) names the Google Play services
-client libraries, Firebase Cloud Messaging, the Google Identity Services library (googleid) and the Credential Manager
-Play services module. The two Firebase libraries at the end of this list come in with Firebase Cloud Messaging.
+The Android app links these libraries, which are distributed under the Android Software Development Kit License or,
+for Google ML Kit, the ML Kit Terms of Service, not an open-source licence. The additional permission in
+[README.md](README.md#licence) names the Google Play services client libraries, Firebase Cloud Messaging, the Google
+Identity Services library (googleid), the Credential Manager Play services module and the Google ML Kit libraries. The
+two Firebase libraries at the end of this list come in with Firebase Cloud Messaging.
 
 - Google Play services client libraries (`play-services-auth`, `-auth-base`, `-auth-api-phone`,
   `-auth-blockstore`, `-fido`, `-identity-credentials`, `-base`, `-basement`, `-tasks`, `-cloud-messaging`,
   `-stats`), pulled in by the Credential Manager Play services module and Firebase Cloud Messaging;
 - Google Identity Services for Android (`com.google.android.libraries.identity.googleid:googleid`);
+- Google ML Kit (`play-services-mlkit-text-recognition`, `play-services-mlkit-image-labeling` and the
+  `com.google.mlkit` libraries they bring in), under the ML Kit Terms of Service, which reads a photo when you use
+  Fill in from a photo; it also brings in `com.google.android.odml:image`, under the Android Software Development Kit
+  License;
 - two Firebase libraries, `com.google.firebase:firebase-iid-interop` and
   `com.google.firebase:firebase-measurement-connector`, pulled in by Firebase Cloud Messaging.
 

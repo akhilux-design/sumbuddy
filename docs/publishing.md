@@ -128,9 +128,10 @@ and only with 35 stars by then.
 
 **"Add to Obtainium" badge.** It needs no listing. `BADGING.md` in the same repository gives two link forms: a plain
 `obtainium://app/<config JSON>` link, or a redirect page on `apps.obtainium.imranr.dev` that opens it. The redirect
-page loads that site's analytics and ad script, which sits badly next to SumBuddy's "no ads and no analytics". GitHub's
-Markdown keeps only web, mail and a few GitHub link schemes, so an `obtainium://` link is unlikely to be clickable in
-the README (not tested). The maintainer decides whether to add a badge; the README's "Add App" steps work without one.
+page loads that site's analytics and ad script, which sits badly next to SumBuddy, which has no ads and collects no
+analytics of its own. GitHub's Markdown keeps only web, mail and a few GitHub link schemes, so an `obtainium://` link
+is unlikely to be clickable in the README (not tested). The maintainer decides whether to add a badge; the README's
+"Add App" steps work without one.
 
 ## 4. Permissions
 
@@ -139,12 +140,12 @@ reviewers ask for this.
 
 | Permission | Added by | Why |
 |---|---|---|
-| `READ_SMS` | the app | Reads the bank and UPI SMS already on the phone to find payments, on the phone only. Optional: say no and add payments by hand. |
+| `READ_SMS` | the app | Reads the bank and UPI SMS already on the phone to find payments, on the phone only. Optional: say no and add expenses by hand. |
 | `RECEIVE_SMS` | the app | Reads a new bank SMS when it arrives, to show "Payment detected". Optional, as above. |
-| `POST_NOTIFICATIONS` | the app | Notifications for a payment found, for changes in your groups and for a new version (asked for on Android 13 and later). |
-| `INTERNET` | the app | For sign-in, splitting, Family and Import from Splitwise (the SumBuddy server, Google sign-in and push), and a daily check for a new version on GitHub that sends nothing about you (turn it off in You > App version). |
+| `POST_NOTIFICATIONS` | the app | Notifications for a payment found, or split or settled by itself, for a card bill due soon, for money that came in and looks like a friend paying you back, for changes in your groups and for a new version (asked for on Android 13 and later). |
+| `INTERNET` | the app | For sign-in, splitting, Family and Import from Splitwise (the SumBuddy server, Google sign-in and push), a daily check for a new version on GitHub that sends nothing about you (turn it off in You > App version), and, from the first time you tap Fill in from a photo, the usage details Google's ML Kit sends to Google (never the photo). |
 | `REQUEST_INSTALL_PACKAGES` | the app | Installs a SumBuddy update you chose to download, after it matches `SHA256SUMS`; Android asks you first, and asks once to allow it in "Install unknown apps". |
-| `ACCESS_NETWORK_STATE` | the app (also WorkManager, Firebase Messaging) | Syncs groups only when there is a network, and shows when you are offline. |
+| `ACCESS_NETWORK_STATE` | the app (also WorkManager, Firebase Messaging) | Syncs groups only when there is a network, shows when you are offline, and tells whether the photo reader can be downloaded. |
 | `WAKE_LOCK` | WorkManager, Firebase Messaging | Keeps the phone awake for the moment background work runs: reading a new SMS, a group sync, a push message. |
 | `RECEIVE_BOOT_COMPLETED` | WorkManager | Puts waiting background work (an SMS still to read, the 12-hour group sync) back in the queue after a restart. |
 | `FOREGROUND_SERVICE` | WorkManager | On Android 11 and older, urgent background work (reading SMS, an update you chose to download) runs as a short foreground service with a quiet notification that shows no message content. |
@@ -153,6 +154,14 @@ reviewers ask for this.
 
 The Credential Manager library would also add `USE_BIOMETRIC` and `USE_FINGERPRINT` (for passkeys). SumBuddy signs
 in with Google only, so `app/src/main/AndroidManifest.xml` removes both.
+
+Fill in from a photo needs no permission: your camera app takes the photo, and Android's photo picker hands over only
+the one you choose.
+
+Two services Android binds to, which are not permissions the app holds: the notification listener
+(`BIND_NOTIFICATION_LISTENER_SERVICE`, only after you give notification access) and the Quick Settings tile
+(`BIND_QUICK_SETTINGS_TILE`). The manifest's `<queries>` names the apps Payment notifications can read, so the app can
+tell which are installed.
 
 ## 5. Orion Store
 

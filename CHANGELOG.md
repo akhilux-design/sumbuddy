@@ -1,5 +1,79 @@
 # Changelog
 
+## 1.0.0: income, borrowed money, other currencies and photos
+
+**Income**
+
+- Add salary, pocket money, a gift, interest or other income. Home shows it beside what you spent, and Your month
+  lists it in its own part, with "Add income".
+- Money that came in can be counted as income from its own page, once or every time from that person or company. Money
+  your bank's message calls salary counts by itself, also when the message came before this update. "Not income" takes
+  it back.
+- Home asks "Is this income?" when a company sends you ₹1,000 or more by bank transfer. Refunds, cashback, money a
+  friend gives back and borrowed money are never counted by themselves.
+- Activity has an Income filter. Statistics, the CSV export, Family and groups still show spending only.
+- Home's spent card shows spending and income in place of the ring. Statistics opens from Your month.
+
+**Add in the bar**
+
+- The bar has five items: Home, Groups, Add, Activity and You. The plus in the middle opens Add from every tab, for an
+  expense or income, and takes the place of "Add" beside Home's Latest.
+- Leave it half way and what you typed is still there, until you add it, the day ends or the app is closed.
+
+**Fill in from a photo**
+
+- Take a photo of a bill or price tag, or choose one, and the amount, what it was for, the category and the date are
+  filled in for you to check.
+- The photo is read on the phone with Google's ML Kit, which sends Google usage details, never the photo. Reading
+  needs Google Play services, and internet once to set up.
+- The photo is kept with the expense, on this phone only, unless you turn off "Keep this photo". With "Split this" on,
+  the photo is not kept.
+
+**Money you borrowed**
+
+- Mark money that came in as "Borrowed from a friend", or add it by hand. It is never counted as income or spending.
+- When you pay it back, choose "Lent or paid back" on that payment: it is not counted as spending. When a payment
+  matches what you still have to give back, the app points it out and you decide.
+- The Lent list is now "Lent and borrowed": what is still to come back on one side, what is still to give back on the
+  other, and how you and each friend stand overall.
+- Like loans you gave, this stays on the phone and the friend is never told.
+
+**Other currencies**
+
+- Add a currency in You > Currency. Each one has its own month, Statistics and loans, kept apart from your rupees.
+  Nothing is converted.
+- With two or more currencies, Add expense lets you choose one. The CSV export has a Currency column.
+- Groups, splitting, Family, card bills and the friends' link stay in rupees.
+
+**Quick add**
+
+- Add an expense from a Quick Settings tile, or touch and hold the app icon.
+
+**Payment notifications (experimental)**
+
+- Off unless you turn it on in You. SumBuddy can look for payments in notifications from Gmail and Outlook (bank alert
+  emails), payment apps and bank apps. It may catch only some.
+- Everything is read on the phone, and a notification's text is never stored. A payment read from an email always asks
+  you first.
+
+**Small payments**
+
+- From January 2027 some banks stop sending an SMS for payments of ₹500 or less. A note on Home says so and shows what
+  can help.
+
+**When Android blocks access**
+
+- Android can lock SMS and notification access for an app installed from a downloaded file. SumBuddy now shows the
+  steps to unlock it.
+
+**Also**
+
+- If you signed in before 0.3.3, your Google picture can now show without signing in again. Google may ask which
+  account.
+- Card payments abroad show the sign of their own currency.
+- The first screen shows SumBuddy's own icon.
+- A payment you mark as lent or paid back is no longer listed twice for a moment.
+
 ## 0.4.0: money lent to friends
 
 **Lent to a friend**

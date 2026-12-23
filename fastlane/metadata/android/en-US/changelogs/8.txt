@@ -1,0 +1,9 @@
+SumBuddy 1.0.
+* Income: add salary or pocket money; Home shows it beside spending
+* Money you borrowed: paying it back is not spending
+* Other currencies, kept apart from your rupees
+* A plus in the bar adds income or an expense; a photo can fill in an expense
+* Quick add from Quick Settings or the app icon
+* Payment notifications from bank emails and apps (experimental, off by default)
+* Clear steps when Android blocks SMS or notification access
+* A note about banks' SMS for small payments

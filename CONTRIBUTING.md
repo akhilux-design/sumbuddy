@@ -50,7 +50,6 @@ Debug builds have the app id `com.akhilux.xpense.debug`, so they install next to
 ## Licence of contributions
 
 SumBuddy is licensed under the GNU General Public License, version 3 or (at your option) any later version
-(`GPL-3.0-or-later`), with an additional permission under section 7 for the Google Play services, Firebase and Google
-Identity libraries ([README.md](README.md#licence)). By submitting a
-contribution, you agree that it is licensed under the same terms, including that additional permission, and that you
-have the right to license it so.
+(`GPL-3.0-or-later`), with an additional permission under section 7 for the Google Play services, Firebase, Google
+Identity and Google ML Kit libraries ([README.md](README.md#licence)). By submitting a contribution, you agree that it
+is licensed under the same terms, including that additional permission, and that you have the right to license it so.
