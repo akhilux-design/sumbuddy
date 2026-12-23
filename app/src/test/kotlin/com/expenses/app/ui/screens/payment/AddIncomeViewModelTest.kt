@@ -40,8 +40,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -71,10 +71,17 @@ class AddIncomeViewModelTest {
     private val reader = FakePhotoReader()
     private val today = LocalDate.of(2026, 11, 16)
 
-    @Before fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
+    /**
+     * Main is one thread, as on a phone: the test's own. With an unconfined Main, what a database thread answers goes on
+     * on that thread, beside the test: a guess could be written over the category tapped after it, and the state read
+     * after an event could be the one before it.
+     */
+    private val main = StandardTestDispatcher()
+
+    @Before fun setUp() = Dispatchers.setMain(main)
 
     @After fun tearDown() {
-        viewModels.clear()
+        viewModels.clear(main.scheduler)
         Dispatchers.resetMain()
         env.close()
         root.deleteRecursively()
@@ -116,7 +123,11 @@ class AddIncomeViewModelTest {
         return vm
     }
 
-    private fun AddExpenseViewModel.does(vararg events: AddExpenseEvent) = events.forEach(::onEvent)
+    /** Does [events] in turn, and lets Main do what each one started before the next. */
+    private fun AddExpenseViewModel.does(vararg events: AddExpenseEvent) = events.forEach {
+        onEvent(it)
+        main.scheduler.runCurrent()
+    }
 
     private suspend fun AddExpenseViewModel.added(): Expense {
         onEvent(AddExpenseEvent.Add)
@@ -197,7 +208,7 @@ class AddIncomeViewModelTest {
         // UPI is rupees only: the chip is not there and a tap on it does nothing.
         assertEquals(PaidWith.CASH, vm.state.value.cameInAs)
         assertEquals(listOf(PaidWith.CASH, PaidWith.BANK_TRANSFER), cameInAsWays("USD"))
-        vm.onEvent(AddExpenseEvent.CameInAsChosen(PaidWith.BANK_TRANSFER))
+        vm.does(AddExpenseEvent.CameInAsChosen(PaidWith.BANK_TRANSFER))
         val row = vm.added()
         assertEquals("USD", row.currency)
         assertEquals(120_000L, row.amountMinor)
@@ -214,12 +225,12 @@ class AddIncomeViewModelTest {
             assertNull(rupees.state.value.addedId)
         }
         assertEquals(5, rupees.state.value.refusedSubmits)
-        rupees.onEvent(AddExpenseEvent.AmountChanged("1,00,00,000"))
+        rupees.does(AddExpenseEvent.AmountChanged("1,00,00,000"))
         assertFalse(rupees.state.value.amountError)
         assertEquals(1_000_000_000L, rupees.added().amountMinor)
 
         val yen = form(income = true, open = "JPY", added = setOf(Expense.INR, "JPY"))
-        yen.onEvent(AddExpenseEvent.AmountChanged("4500.75"))
+        yen.does(AddExpenseEvent.AmountChanged("4500.75"))
         assertEquals("4500", yen.state.value.amountText)
         assertEquals(4_500L, yen.added().amountMinor)
     }
@@ -282,9 +293,9 @@ class AddIncomeViewModelTest {
         assertEquals("Vet", income.whatFor)
         assertEquals(day, income.date)
 
-        vm.onEvent(AddExpenseEvent.SideChosen(income = false))
+        vm.does(AddExpenseEvent.SideChosen(income = false))
         assertEquals(expense, vm.state.value.copy(incomeCategory = expense.incomeCategory, cameInAs = expense.cameInAs))
-        vm.onEvent(AddExpenseEvent.SideChosen(income = true))
+        vm.does(AddExpenseEvent.SideChosen(income = true))
         assertEquals(income, vm.state.value)
 
         // Only the side shown is saved: nothing of the expense side goes with the income.
@@ -315,7 +326,7 @@ class AddIncomeViewModelTest {
     /** A chip of the side the switch just left can still be under a finger as it closes. */
     @Test fun aChipOfTheOtherSideIsIgnored() = runTest {
         val vm = form(income = true)
-        vm.onEvent(AddExpenseEvent.CategoryChosen(Category.FOOD))
+        vm.does(AddExpenseEvent.CategoryChosen(Category.FOOD))
         assertEquals(Category.OTHER_INCOME, vm.state.value.incomeCategory)
         vm.does(AddExpenseEvent.SideChosen(income = false), AddExpenseEvent.CategoryChosen(Category.SALARY))
         assertEquals(Category.OTHER, vm.state.value.category)
@@ -325,12 +336,12 @@ class AddIncomeViewModelTest {
         val vm = form(income = true, added = setOf(Expense.INR, "USD"))
         vm.does(AddExpenseEvent.CameInAsChosen(PaidWith.UPI), AddExpenseEvent.CurrencyChosen("USD"))
         assertEquals(PaidWith.CASH, vm.state.value.cameInAs)
-        vm.onEvent(AddExpenseEvent.CurrencyChosen(Expense.INR))
+        vm.does(AddExpenseEvent.CurrencyChosen(Expense.INR))
         assertEquals(PaidWith.UPI, vm.state.value.cameInAs)
         // Bank is there in every currency.
         vm.does(AddExpenseEvent.CameInAsChosen(PaidWith.BANK_TRANSFER), AddExpenseEvent.CurrencyChosen("USD"))
         assertEquals(PaidWith.BANK_TRANSFER, vm.state.value.cameInAs)
-        vm.onEvent(AddExpenseEvent.CurrencyChosen(Expense.INR))
+        vm.does(AddExpenseEvent.CurrencyChosen(Expense.INR))
         assertEquals(PaidWith.BANK_TRANSFER, vm.state.value.cameInAs)
     }
 
@@ -338,9 +349,9 @@ class AddIncomeViewModelTest {
 
     @Test fun movingToIncomeDropsThePhotoAndWhatItFilled() = runTest {
         val vm = form()
-        vm.onEvent(AddExpenseEvent.PaidWithChosen(PaidWith.CARD))
+        vm.does(AddExpenseEvent.PaidWithChosen(PaidWith.CARD))
         val photo = vm.pickBill().photoName!!
-        vm.onEvent(AddExpenseEvent.SideChosen(income = true))
+        vm.does(AddExpenseEvent.SideChosen(income = true))
 
         val state = vm.state.first { it.income && it.photoName == null }
         assertEquals("", state.amountText)
@@ -352,7 +363,7 @@ class AddIncomeViewModelTest {
         assertEquals(listOf(photo), files.deletedFromCache)
 
         // Moving back does not bring it back; what the person chose there is still there.
-        vm.onEvent(AddExpenseEvent.SideChosen(income = false))
+        vm.does(AddExpenseEvent.SideChosen(income = false))
         val back = vm.state.first { !it.income }
         assertNull(back.photoName)
         assertFalse(back.keepPhoto)
@@ -386,10 +397,10 @@ class AddIncomeViewModelTest {
             }
         }
         val vm = form(photoReader = slowReader)
-        vm.onEvent(AddExpenseEvent.PhotoPicked(PICKED))
+        vm.does(AddExpenseEvent.PhotoPicked(PICKED))
         vm.state.first { it.photoName != null }
         assertTrue(asked)
-        vm.onEvent(AddExpenseEvent.SideChosen(income = true))
+        vm.does(AddExpenseEvent.SideChosen(income = true))
         reads.complete(Unit)
         advanceTimeBy(1_000)
         assertEquals("", vm.state.value.amountText)
@@ -421,7 +432,7 @@ class AddIncomeViewModelTest {
 
     @Test fun noPhotoComesInOnTheIncomeSide() = runTest {
         val vm = form(income = true)
-        vm.onEvent(AddExpenseEvent.PhotoPicked(PICKED))
+        vm.does(AddExpenseEvent.PhotoPicked(PICKED))
         advanceTimeBy(1_000)
         assertNull(vm.state.value.photoName)
         assertEquals(PhotoUi.Idle, vm.state.value.photo)
@@ -429,7 +440,7 @@ class AddIncomeViewModelTest {
         // The camera's answer to a form that is on Income meanwhile.
         val saved = SavedStateHandle()
         val camera = form(saved = saved)
-        camera.onEvent(AddExpenseEvent.TakePhoto)
+        camera.does(AddExpenseEvent.TakePhoto)
         val taken = saved.get<String>("photo_pending")!!
         files.cacheFile(taken)!!.writeBytes(byteArrayOf(1, 2, 3))
         camera.does(AddExpenseEvent.SideChosen(income = true), AddExpenseEvent.PhotoTaken(true))
@@ -491,16 +502,16 @@ class AddIncomeViewModelTest {
 
     @Test fun theCategoryIsGuessedFromWhoItCameFromUntilAChipIsTapped() = runTest {
         val vm = form(income = true)
-        vm.onEvent(AddExpenseEvent.WhatForChanged("November salary"))
+        vm.does(AddExpenseEvent.WhatForChanged("November salary"))
         vm.state.first { it.incomeCategory == Category.SALARY }
-        vm.onEvent(AddExpenseEvent.WhatForChanged("Harbor Labs"))
+        vm.does(AddExpenseEvent.WhatForChanged("Harbor Labs"))
         vm.state.first { it.incomeCategory == Category.OTHER_INCOME }
-        vm.onEvent(AddExpenseEvent.CategoryChosen(Category.INTEREST))
-        vm.onEvent(AddExpenseEvent.WhatForChanged("Mom"))
+        vm.does(AddExpenseEvent.CategoryChosen(Category.INTEREST))
+        vm.does(AddExpenseEvent.WhatForChanged("Mom"))
         // Only the income's own guess stopped: the expense side still guesses from the same text.
         vm.does(AddExpenseEvent.SideChosen(income = false), AddExpenseEvent.WhatForChanged("Swiggy"))
         vm.state.first { it.category == Category.FOOD }
-        vm.onEvent(AddExpenseEvent.SideChosen(income = true))
+        vm.does(AddExpenseEvent.SideChosen(income = true))
         advanceTimeBy(1_000)
         assertEquals(Category.INTEREST, vm.state.value.incomeCategory)
     }
@@ -518,10 +529,10 @@ class AddIncomeViewModelTest {
         env.db.categoryRuleDao().upsert(CategoryRule("income:mom", Category.GIFT))
         env.db.categoryRuleDao().upsert(CategoryRule("income:dad", Category.OTHER))
         val vm = form(income = true)
-        vm.onEvent(AddExpenseEvent.WhatForChanged("MOM"))
+        vm.does(AddExpenseEvent.WhatForChanged("MOM"))
         vm.state.first { it.incomeCategory == Category.GIFT }
         // "Never count Dad's money by itself" names no category: his words do.
-        vm.onEvent(AddExpenseEvent.WhatForChanged("Dad"))
+        vm.does(AddExpenseEvent.WhatForChanged("Dad"))
         vm.state.first { it.incomeCategory == Category.POCKET_MONEY }
     }
 
@@ -535,16 +546,16 @@ class AddIncomeViewModelTest {
         assertEquals(AlreadyIncome(8_500_000, Expense.INR, "Bluepeak Software Pvt Ltd", LocalDate.of(2026, 11, 1)), told)
 
         // It is about this amount near this day only, and goes at once when either is another.
-        vm.onEvent(AddExpenseEvent.AmountChanged("850000"))
+        vm.does(AddExpenseEvent.AmountChanged("850000"))
         assertNull(vm.state.value.alreadyIncome)
-        vm.onEvent(AddExpenseEvent.AmountChanged("85,000"))
+        vm.does(AddExpenseEvent.AmountChanged("85,000"))
         vm.state.first { it.alreadyIncome != null }
-        vm.onEvent(AddExpenseEvent.DatePicked(LocalDate.of(2026, 11, 5)))
+        vm.does(AddExpenseEvent.DatePicked(LocalDate.of(2026, 11, 5)))
         assertNull(vm.state.value.alreadyIncome)
         advanceTimeBy(1_000)
         assertNull(vm.state.value.alreadyIncome)
 
-        vm.onEvent(AddExpenseEvent.DatePicked(LocalDate.of(2026, 11, 2)))
+        vm.does(AddExpenseEvent.DatePicked(LocalDate.of(2026, 11, 2)))
         vm.state.first { it.alreadyIncome != null }
         vm.added()
         assertEquals(17_000_000L, env.expenses.income())
@@ -555,14 +566,14 @@ class AddIncomeViewModelTest {
         env.expenses.moneyIn(200_000, at = nov(16, 9), category = Category.GIFT, currency = "USD")
         env.expenses.spent(200_000, at = nov(16, 9))
         val vm = form(income = true)
-        vm.onEvent(AddExpenseEvent.AmountChanged("2000"))
+        vm.does(AddExpenseEvent.AmountChanged("2000"))
         advanceTimeBy(1_000)
         assertNull(vm.state.value.alreadyIncome)
 
         env.expenses.moneyIn(300_000, at = nov(16, 9), payer = "Mom", category = Category.GIFT)
-        vm.onEvent(AddExpenseEvent.AmountChanged("3000"))
+        vm.does(AddExpenseEvent.AmountChanged("3000"))
         vm.state.first { it.alreadyIncome != null }
-        vm.onEvent(AddExpenseEvent.SideChosen(income = false))
+        vm.does(AddExpenseEvent.SideChosen(income = false))
         assertNull(vm.state.value.alreadyIncome)
         advanceTimeBy(1_000)
         assertNull(vm.state.value.alreadyIncome)
@@ -571,7 +582,7 @@ class AddIncomeViewModelTest {
     /** Added within the moment it rests: the row just stored is never told as one that was there already. */
     @Test fun anIncomeNeverFindsItself() = runTest {
         val vm = form(income = true)
-        vm.onEvent(AddExpenseEvent.AmountChanged("2000"))
+        vm.does(AddExpenseEvent.AmountChanged("2000"))
         vm.added()
         advanceTimeBy(1_000)
         assertNull(vm.state.value.alreadyIncome)
@@ -583,7 +594,7 @@ class AddIncomeViewModelTest {
         val october = LocalDate.of(2026, 10, 31)
         val vm = form(income = true, day = october)
         assertEquals(october, vm.state.value.date)
-        vm.onEvent(AddExpenseEvent.AmountChanged("2000"))
+        vm.does(AddExpenseEvent.AmountChanged("2000"))
         assertEquals(october, vm.added().day())
         assertEquals(0L, env.expenses.income())
         assertEquals(200_000L, env.expenses.income(month = YearMonth.of(2026, 10)))
@@ -601,9 +612,9 @@ class AddIncomeViewModelTest {
     @Test fun aDroppedPhotosDateGoesBackToTheDayTheFormStartedOn() = runTest {
         val october = LocalDate.of(2026, 10, 31)
         val vm = form(income = true, day = october)
-        vm.onEvent(AddExpenseEvent.SideChosen(income = false))
+        vm.does(AddExpenseEvent.SideChosen(income = false))
         assertEquals(LocalDate.of(2026, 11, 15), vm.pickBill().date)
-        vm.onEvent(AddExpenseEvent.SideChosen(income = true))
+        vm.does(AddExpenseEvent.SideChosen(income = true))
         assertEquals(october, vm.state.first { it.income && it.photoName == null }.date)
     }
 

@@ -22,8 +22,8 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -53,10 +53,17 @@ class PayBackViewModelTest {
     private val viewModels = ClearedViewModels()
     private var nextSms = 900L
 
-    @Before fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
+    /**
+     * Main is one thread, as on a phone: the test's own. With an unconfined Main the page after a tap could still be
+     * worked out on a database thread when the next tap came, so "Mark as repaid" did not see the answer just picked and
+     * the test waited for Marked until its limit.
+     */
+    private val main = StandardTestDispatcher()
+
+    @Before fun setUp() = Dispatchers.setMain(main)
 
     @After fun tearDown() {
-        viewModels.clear()
+        viewModels.clear(main.scheduler)
         Dispatchers.resetMain()
         test.close()
     }
@@ -89,6 +96,12 @@ class PayBackViewModelTest {
         val vm = viewModels.keep { PayBackViewModel(debitId, expenses, loans, test.clock, saved) }
         backgroundScope.launch { vm.state.collect {} }
         return vm
+    }
+
+    /** Does [event], and lets Main show what it changed before the next. */
+    private fun PayBackViewModel.does(event: PayBackEvent) {
+        onEvent(event)
+        main.scheduler.runCurrent()
     }
 
     private suspend fun PayBackViewModel.shown(): PayBackUiState.Shown =
@@ -186,9 +199,9 @@ class PayBackViewModelTest {
         val vm = open(id)
         vm.shown()
 
-        vm.onEvent(PayBackEvent.SidePicked(PayBackSide.LENT))
+        vm.does(PayBackEvent.SidePicked(PayBackSide.LENT))
         assertEquals(PayBackSide.LENT, vm.step<PayBackStep.Choose>().chosen)
-        vm.onEvent(PayBackEvent.Continue)
+        vm.does(PayBackEvent.Continue)
 
         assertEquals(PayBackUiState.OpenLend(personId("Sneha Rao")), vm.state.first { it is PayBackUiState.OpenLend })
         assertEquals(ExpenseStatus.DETECTED, expenses.get(id)!!.status)
@@ -202,7 +215,7 @@ class PayBackViewModelTest {
         val vm = open(id)
         vm.shown()
 
-        vm.onEvent(PayBackEvent.Continue)
+        vm.does(PayBackEvent.Continue)
 
         assertEquals(PayBackUiState.Marked, vm.state.first { it == PayBackUiState.Marked })
         assertEquals(ExpenseStatus.GAVE_BACK, expenses.get(id)!!.status)
@@ -217,7 +230,7 @@ class PayBackViewModelTest {
         val vm = open(debit(300_000))
         vm.shown()
 
-        vm.onEvent(PayBackEvent.AnotherLoan)
+        vm.does(PayBackEvent.AnotherLoan)
 
         val who = vm.step<PayBackStep.Who>()
         assertEquals(listOf(sneha, older, asha, rahul), who.loans.map { it.loanId })
@@ -227,7 +240,7 @@ class PayBackViewModelTest {
         assertEquals(PayBackOutcome.InFull, who.outcome)
         assertTrue(vm.shown().canStepBack)
 
-        vm.onEvent(PayBackEvent.StepBack)
+        vm.does(PayBackEvent.StepBack)
         assertEquals(PayBackSide.PAYING_BACK, vm.step<PayBackStep.Choose>().chosen)
     }
 
@@ -238,21 +251,21 @@ class PayBackViewModelTest {
         val vm = open(id)
         vm.shown()
 
-        vm.onEvent(PayBackEvent.SidePicked(PayBackSide.PAYING_BACK))
-        vm.onEvent(PayBackEvent.Continue)
+        vm.does(PayBackEvent.SidePicked(PayBackSide.PAYING_BACK))
+        vm.does(PayBackEvent.Continue)
         assertNull(vm.step<PayBackStep.Who>().chosenLoanId)
 
-        vm.onEvent(PayBackEvent.MarkAsRepaid)
+        vm.does(PayBackEvent.MarkAsRepaid)
         val refused = vm.state.first { (it as? PayBackUiState.Shown)?.refusedSubmits == 1 } as PayBackUiState.Shown
         assertEquals(WhoError.CHOOSE, (refused.step as PayBackStep.Who).error)
         assertEquals(ExpenseStatus.DETECTED, expenses.get(id)!!.status)
 
-        vm.onEvent(PayBackEvent.LoanPicked(rahul))
+        vm.does(PayBackEvent.LoanPicked(rahul))
         val picked = vm.step<PayBackStep.Who>()
         assertNull(picked.error)
         assertEquals(PayBackOutcome.StillOut(55_000), picked.outcome)
 
-        vm.onEvent(PayBackEvent.MarkAsRepaid)
+        vm.does(PayBackEvent.MarkAsRepaid)
         assertEquals(PayBackUiState.Marked, vm.state.first { it == PayBackUiState.Marked })
         assertEquals(listOf(rahul to 45_000L), dao.repaymentsOfCredit(id).map { it.loanId to it.amountMinor })
     }
@@ -263,7 +276,7 @@ class PayBackViewModelTest {
         val vm = open(id)
         vm.shown()
 
-        vm.onEvent(PayBackEvent.Continue)
+        vm.does(PayBackEvent.Continue)
 
         val extra = vm.step<PayBackStep.Extra>()
         assertEquals(
@@ -279,13 +292,13 @@ class PayBackViewModelTest {
         // Nothing is written until the rest is answered.
         assertEquals(ExpenseStatus.DETECTED, expenses.get(id)!!.status)
 
-        vm.onEvent(PayBackEvent.MarkAsRepaid)
+        vm.does(PayBackEvent.MarkAsRepaid)
         val refused = vm.state.first { (it as? PayBackUiState.Shown)?.refusedSubmits == 1 } as PayBackUiState.Shown
         assertTrue((refused.step as PayBackStep.Extra).showError)
 
-        vm.onEvent(PayBackEvent.ExtraPicked(ExtraAnswer.LEND_IT))
+        vm.does(PayBackEvent.ExtraPicked(ExtraAnswer.LEND_IT))
         assertEquals(false, vm.step<PayBackStep.Extra>().showError)
-        vm.onEvent(PayBackEvent.MarkAsRepaid)
+        vm.does(PayBackEvent.MarkAsRepaid)
 
         assertEquals(PayBackUiState.Marked, vm.state.first { it == PayBackUiState.Marked })
         assertEquals(listOf(sneha to 300_000L), dao.repaymentsOfCredit(id).map { it.loanId to it.amountMinor })
@@ -301,19 +314,19 @@ class PayBackViewModelTest {
         val vm = open(id)
         vm.shown()
 
-        vm.onEvent(PayBackEvent.AnotherLoan)
-        vm.onEvent(PayBackEvent.LoanPicked(rahul))
-        vm.onEvent(PayBackEvent.MarkAsRepaid)
+        vm.does(PayBackEvent.AnotherLoan)
+        vm.does(PayBackEvent.LoanPicked(rahul))
+        vm.does(PayBackEvent.MarkAsRepaid)
         assertEquals(300_000L, vm.step<PayBackStep.Extra>().leftoverMinor)
 
         // Opened from Who did you pay back?, Back returns there; from there, to the choice.
-        vm.onEvent(PayBackEvent.StepBack)
+        vm.does(PayBackEvent.StepBack)
         assertEquals(rahul, vm.step<PayBackStep.Who>().chosenLoanId)
 
-        vm.onEvent(PayBackEvent.MarkAsRepaid)
+        vm.does(PayBackEvent.MarkAsRepaid)
         vm.step<PayBackStep.Extra>()
-        vm.onEvent(PayBackEvent.ExtraPicked(ExtraAnswer.LEAVE_OUT))
-        vm.onEvent(PayBackEvent.MarkAsRepaid)
+        vm.does(PayBackEvent.ExtraPicked(ExtraAnswer.LEAVE_OUT))
+        vm.does(PayBackEvent.MarkAsRepaid)
 
         assertEquals(PayBackUiState.Marked, vm.state.first { it == PayBackUiState.Marked })
         assertEquals(ExpenseStatus.GAVE_BACK, expenses.get(id)!!.status)
@@ -327,14 +340,14 @@ class PayBackViewModelTest {
         val vm = viewModels.keep { PayBackViewModel(id, expenses, loans, test.clock, SavedStateHandle()) }
         val watching: Job = backgroundScope.launch { vm.state.collect {} }
         vm.shown()
-        vm.onEvent(PayBackEvent.AnotherLoan)
+        vm.does(PayBackEvent.AnotherLoan)
         assertEquals(sneha, vm.step<PayBackStep.Who>().chosenLoanId)
 
         // The page stops reading (nobody watches it), and Sneha's loan is given back by hand meanwhile.
         watching.cancel()
         advanceTimeBy(STOP_TIMEOUT_MILLIS + 1)
         loans.markRepaid(sneha)
-        vm.onEvent(PayBackEvent.MarkAsRepaid)
+        vm.does(PayBackEvent.MarkAsRepaid)
 
         backgroundScope.launch { vm.state.collect {} }
         val shown = vm.state.first { ((it as? PayBackUiState.Shown)?.step as? PayBackStep.Who)?.error == WhoError.CHANGED } as PayBackUiState.Shown
@@ -386,8 +399,8 @@ class PayBackViewModelTest {
         assertEquals(1, choose.lenders)
         assertEquals("Sneha", choose.onlyLender)
 
-        vm.onEvent(PayBackEvent.SidePicked(PayBackSide.PAYING_BACK))
-        vm.onEvent(PayBackEvent.Continue)
+        vm.does(PayBackEvent.SidePicked(PayBackSide.PAYING_BACK))
+        vm.does(PayBackEvent.Continue)
         assertEquals(listOf(rupees), vm.step<PayBackStep.Who>().loans.map { it.loanId })
     }
 
@@ -398,17 +411,17 @@ class PayBackViewModelTest {
         val saved = SavedStateHandle()
         val first = open(id, saved)
         first.shown()
-        first.onEvent(PayBackEvent.AnotherLoan)
-        first.onEvent(PayBackEvent.LoanPicked(rahul))
-        first.onEvent(PayBackEvent.MarkAsRepaid)
+        first.does(PayBackEvent.AnotherLoan)
+        first.does(PayBackEvent.LoanPicked(rahul))
+        first.does(PayBackEvent.MarkAsRepaid)
         first.step<PayBackStep.Extra>()
-        first.onEvent(PayBackEvent.ExtraPicked(ExtraAnswer.LEAVE_OUT))
+        first.does(PayBackEvent.ExtraPicked(ExtraAnswer.LEAVE_OUT))
         first.step<PayBackStep.Extra>()
 
         val again = open(id, saved)
 
         assertEquals(ExtraAnswer.LEAVE_OUT, again.step<PayBackStep.Extra>().chosen)
-        again.onEvent(PayBackEvent.StepBack)
+        again.does(PayBackEvent.StepBack)
         assertEquals(rahul, again.step<PayBackStep.Who>().chosenLoanId)
     }
 

@@ -167,8 +167,9 @@ class AddExpensePhotoTest {
 
     @Test fun aTypedFieldIsNeverChangedByAPhoto() = runTest {
         val vm = form()
-        vm.onEvent(AddExpenseEvent.WhatForChanged("Medicines for mum"))
+        // The chip first, so no guess starts: with this unconfined Main its answer could be written over the chip.
         vm.onEvent(AddExpenseEvent.CategoryChosen(Category.FOOD))
+        vm.onEvent(AddExpenseEvent.WhatForChanged("Medicines for mum"))
         vm.onEvent(AddExpenseEvent.PickDate)
         vm.onEvent(AddExpenseEvent.DatePicked(LocalDate.of(2026, 11, 10)))
         val state = vm.pick(PhotoSamples.bill)

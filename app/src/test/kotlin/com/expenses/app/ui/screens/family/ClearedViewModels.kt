@@ -5,9 +5,12 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.viewModelScope
 import java.util.concurrent.CopyOnWriteArrayList
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.TestCoroutineScheduler
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.yield
 
 /**
  * ViewModels a test makes, cleared from `@After` before Main is reset. A ViewModel that reads the database as soon as it
@@ -15,6 +18,7 @@ import kotlinx.coroutines.withTimeoutOrNull
  * when the test ends; its answer resuming into Main while `resetMain` swaps it fails a later test with "Dispatchers.Main
  * is used concurrently with setting it". [clear] cancels them and waits until their coroutines ended.
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 internal class ClearedViewModels {
     private val store = ViewModelStore()
     private val made = CopyOnWriteArrayList<ViewModel>()
@@ -38,6 +42,23 @@ internal class ClearedViewModels {
     fun clear() {
         store.clear()
         runBlocking { withTimeoutOrNull(WAIT_MS) { made.forEach { it.viewModelScope.coroutineContext.job.join() } } }
+    }
+
+    /**
+     * As [clear], for a Main that is the test's own thread (a `StandardTestDispatcher` on [scheduler]): their last steps
+     * run there, so it is run until their coroutines ended.
+     */
+    fun clear(scheduler: TestCoroutineScheduler) {
+        store.clear()
+        val jobs = made.map { it.viewModelScope.coroutineContext.job }
+        runBlocking {
+            withTimeoutOrNull(WAIT_MS) {
+                while (jobs.any { !it.isCompleted }) {
+                    scheduler.runCurrent()
+                    yield()
+                }
+            }
+        }
     }
 
     /**

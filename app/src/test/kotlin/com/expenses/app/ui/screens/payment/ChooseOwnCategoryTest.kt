@@ -17,8 +17,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -40,7 +40,12 @@ class ChooseOwnCategoryTest {
         BuiltInNames
     }
 
-    @Before fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
+    /**
+     * Main is one thread, as on a phone: the test's own. With an unconfined Main, what a database thread answers goes on
+     * on that thread, beside the test, so the guess for "Vet" could be written over the category chosen just after it,
+     * and the test waited for that choice until its limit.
+     */
+    @Before fun setUp() = Dispatchers.setMain(StandardTestDispatcher())
 
     @After fun tearDown() {
         Dispatchers.resetMain()
@@ -152,6 +157,7 @@ class ChooseOwnCategoryTest {
 
         vm.onEvent(AddExpenseEvent.AmountChanged("540"))
         vm.onEvent(AddExpenseEvent.WhatForChanged("Vet"))
+        testScheduler.runCurrent() // the guess for "Vet" is being looked up when the category is chosen
         vm.onEvent(AddExpenseEvent.CategoryChosen(Category.OTHER, pets.id))
         assertEquals(CategoryChoice.custom(pets.id), vm.state.first { it.customCategoryId != null }.choice)
         assertEquals("custom:${pets.id}", saved.get<String>("category"))
