@@ -17,15 +17,18 @@ would be free for anyone, and every old link would then open their page (`docs/s
 
 An Android-first app for people in India that:
 
-1. **Tracks monthly expenses automatically** by reading bank and UPI SMS on the phone. This is the main feature.
+1. **Tracks monthly expenses automatically** by reading bank and UPI SMS on the phone. This is the main feature. Since
+   1.0.0 it can also look for payments in the notifications of a few apps, once the person turns that on, fill in an
+   expense from a photo, count income beside spending and keep other currencies apart from rupees.
 2. **Splits shared payments** with friends and groups. This is the second feature.
 
-Nothing from the SMS inbox leaves the phone. Only expense entries the user chooses to share go to the server.
+Nothing from the SMS inbox, from the notifications it reads or from a photo leaves the phone. Only expense entries the
+user chooses to share go to the server.
 
 ## Decisions that the design does not show
 
-- A detected payment asks the user to **Add**, **Split**, **Ignore** or mark it as **Lent to a friend** (0.4.0). It is
-  never added silently.
+- A detected payment asks the user to **Add**, **Split**, **Ignore** or mark it as **Lent to a friend** (0.4.0; or,
+  while something borrowed is open in its currency, **Lent or paid back**, 1.0.0). It is never added silently.
 - When more than one payment is waiting, Home's payment card shows **Review all N**. With exactly one waiting, Home
   is unchanged. Notifications are unchanged.
 - **Ignore on Home** (0.3.3) puts "Payment ignored" with the payment ("₹450 at Swiggy") and **Undo** in the card's
@@ -53,13 +56,15 @@ Nothing from the SMS inbox leaves the phone. Only expense entries the user choos
   payment gets the category shown and can be changed later in Activity.
 - When none are left, **All sorted** shows how many were added (with the total) and ignored, with Done back to Home.
   Undo there reverses the last action; after Add all it puts every one of them back to waiting.
-- **Search in Activity** (0.3.3) starts from the round search button beside + Add. The Search field takes the place
-  of the two tiles; the chips stay and narrow the results. A payment is found by its payee, its note, its category
-  or its amount, never by its SMS text. A number finds the whole payment, the person's share or a split's whole bill
-  in whole rupees ("₹", "Rs", commas and paise ignored); with several words, every word must be found. The line under
-  the chips counts the matches and adds what they count for the person, as the month counts it (money in, card bill
-  payments and ignored ones add nothing; with nothing counted the total is left out). Back closes search. Search
-  reads the newest 10,000 payments.
+- **Search in Activity** (0.3.3) starts from the round search button beside + Add. The Search field takes the place of
+  the tiles; the chips stay and narrow the results. A payment is found by its payee, its note, its category or its
+  amount, and one that is part of a loan also by the friend's name; never by its SMS text. A number finds the whole
+  payment, the person's share or a split's whole bill in whole rupees, or whole units of the open currency (its sign,
+  commas and decimals ignored); with several words, every word must be found. The line under the chips counts the
+  matches and adds what they count for the person, as the month counts it (money in, card bill payments, money lent,
+  paid back or moved and ignored payments add nothing; with nothing counted the total is left out). An income is found
+  too, also by its kind ("salary"): it adds to the count, and to the total only under the Income chip. Back closes
+  search. Search reads the newest 10,000 payments.
 - **Change the others too** (0.3.3). After the person changes the category of a payment on Expense detail (on Choose
   category, or with Save changes), older payments of their own to the same payee that are in another category are
   offered the new one: "5 older payments to Apollo Pharmacy are still in Other." with "Move all 5 to Medical" or
@@ -73,8 +78,9 @@ Nothing from the SMS inbox leaves the phone. Only expense entries the user choos
 - The user chooses how far back to read SMS during onboarding: start fresh, this month, last 3 months, or from a date.
 - UPI Lite top-ups and loading the user's own wallet are not spending; each payment made from UPI Lite or the wallet is.
 - Credit card payment-due reminders are used only for the card's due date and amount, never as spending.
-- Only the bank's SMS counts for a payment. Biller and merchant receipts are skipped, and when two messages report
-  exactly the same amount close together, the bank's one is kept.
+- The bank's SMS always wins. Biller and merchant receipts are skipped, and when two messages report exactly the same
+  amount close together, the bank's one is kept. A payment notification (1.0.0, only when turned on) counts for a
+  payment no bank SMS reported; when the bank's SMS comes after it, the SMS takes the payment over.
 - Reward and loyalty points, coins, miles and store vouchers are not money, even when the SMS prints them in rupees
   ("Rs.200 loyalty points have been credited") (2026-11-18, owner). A real payment lost is worse than points shown as
   money in, which is never counted as spending, so the rule is closed (2026-11-20, lead, after five wider rules each
@@ -93,9 +99,9 @@ Nothing from the SMS inbox leaves the phone. Only expense entries the user choos
   credited") still goes to Needs review. Everything else reads as before. Accepted limits: store credits, store wallets
   and points "worth" rupees whose amount is not labelled that way ("Rs 150 credited to your Croma loyalty wallet",
   "400 PAYBACK points worth Rs 100 credited"), and a bank's points message that prints a rupee amount, still show as
-  money in. Money in rows already stored are removed once after the update only when no bank sent the SMS, the parser
-  now skips it as points, and the user had not touched the row (amount, direction, payee, category, note, split,
-  group); debits and Needs review items are never removed.
+  money in. Money in rows already stored are removed, once after an update that changes these rules, only when no bank
+  sent the SMS, the parser now skips it as points, and the user had not touched the row (amount, direction, payee,
+  category, note, split, group); debits and Needs review items are never removed.
 - Friends do not need the app. They get a web link.
 - Splitwise import is a file upload of one group's export, reached from New group and from You. There is no account linking.
 - Text and number entry use the system keyboard. The app draws no keypad.
@@ -128,6 +134,9 @@ Nothing from the SMS inbox leaves the phone. Only expense entries the user choos
 - After the first sign-in, "Your name (after sign-in)" asks for the name (filled from the Google account) and an
   optional phone number, labelled as not checked and only used to help friends find the person. Saving it also
   sets the name used on Home. The phone number is never sent before sign-in.
+- **The picture on You** comes with a Google sign-in (0.3.3). Someone who signed in before the app kept it was left
+  with an initial, so the phone asks Google for it by itself (2026-12-23, 1.0.0): at most once each time the app
+  starts, never again after an answer or three failed tries, and nothing of it goes to the server.
 - Options and sources: `docs/backend-options.md`.
 - Accounts (set up 2026-11-17, all free): Cloudflare (D1 `xpense`, Worker `xpense-api` on
   `akhilu-design.workers.dev`, Pages `sumbuddy.pages.dev`, and the old link host `xpense-pay.pages.dev`), Google Cloud project `xpense-515014` (sign-in clients,
@@ -187,7 +196,8 @@ Spec: `docs/family.md` (rules, server, phone, screens, decisions). Design: `desi
 - **Where it shows.** Home's Me / Family toggle (the side is app-scoped and resets to Me in a new process): without a
   family, this phone's Family rows and a Set up Family card; with one, the family month (By person, Top categories,
   Latest) and the Balance Card opens Month view (Family). The You tab has a FAMILY row. Activity's Family filter is
-  unchanged (this phone's own rows).
+  unchanged (this phone's own rows). Family is in rupees: the toggle, the filter and Count it in show only while
+  rupees are open (1.0.0, "Other currencies" below). A family month shows no income.
 - **Online only.** Set up, join, invite, cancel invite, remove and leave need the network (Offline or Problem banner);
   renaming and Family expenses are queued and work offline.
 - **Notifications.** Only "{name} joined {family}" (it opens Home on the Family side). Family expenses sync in the
@@ -218,8 +228,8 @@ Spec: `docs/card-bills.md`. Design: `03-getting-paid-back/04` and `20` to `26`, 
   then says "Bill marked as paid" with Undo for three days (D29, D30). And the Card bill view has "Mark as paid",
   asked first, with "Not paid yet" on the paid bill (D28). There is no "Which bill did this pay?" picker.
 - **Manual mode** shows no card bills on Home and sends no reminders (D16).
-- **Where it shows:** a CARD BILLS card on Home (Me side), one row per card's latest bill, until it is paid. The
-  design draws no in-app entry; Home is the only one (D17).
+- **Where it shows:** a CARD BILLS card on Home (Me side, while rupees are open), one row per card's latest bill,
+  until it is paid. The design draws no in-app entry; Home is the only one (D17).
 - Card bills, the reminder and its text stay on the phone; the server gets nothing new.
 
 ## Categories (decided 2026-11-27, 0.3.3)
@@ -292,29 +302,28 @@ Share Row, Bar Chart), lane 02C of `design/spec/flow.md`.
   and Family month it sits at the right of the top bar: the line chart icon and the word "Statistics", both green
   (`color/text/brand`), one button with one touch area (117 x 48) that screen readers call "Statistics" (the icon says
   nothing). A month with nothing in it has none (`04`, `05`).
-- **Counting.** Me is the month rule (the person's share of added rupee debits, Family in full, group shares
-  included), so This month says what Home and Month view say. Family counts full amounts for whoever paid. A group
-  counts full amounts with each member's stored share and "Paid ₹X"; money paid back (settlements) is never counted.
-  Card bill payments are not spending anywhere. The person's own categories are their own rows for Me and Other for
-  Family and groups. In Me, People is By group (Just you, Family, each group) and By account ("No account" for cash,
-  by hand and what friends paid).
+- **Counting.** Me is the month rule (the person's share of added debits in the open currency, Family in full, group
+  shares included), so This month says what Home and Month view say. Money lent, paid back or moved, and income, are
+  never in it. Family counts full amounts for whoever paid. A group counts full amounts with each member's stored
+  share and "Paid ₹X"; money paid back (settlements) is never counted. Card bill payments are not spending anywhere.
+  The person's own categories are their own rows for Me and Other for Family and groups. In Me, People is By group
+  (Just you, Family, each group) and By account ("No account" for cash, by hand and what friends paid).
+- **Outside rupees** (1.0.0) Statistics is Me only: no Scope Picker, and Category | Time without People. Groups and
+  Family are in rupees, so their statistics show only while rupees are open.
 - **Figures.** Bars by day up to 31 days, by Monday-to-Sunday week up to about 4 months, by month beyond; This month and
   This year cover the whole month or year (days still to come are empty bars), Last 3 months ends today. "A day"
   divides by the days from the later of the range's start and the tracking start (Me only) to the earlier of its end and
   today. Percentages use largest remainder, so they add up to 100. Every bar has its amount in words for screen
   readers, and the chosen one is labelled.
-- **Export as CSV** (suggestion 8, `87` to `90`). "Export as CSV" ends every view (not when the dates hold nothing) and
-  opens a sheet with the dates, whose and the row count; Share hands the file to Android's share sheet, Save to
+- **Export as CSV** (suggestion 8, `87` to `90`). "Export as CSV" ends every view (not when the dates hold nothing)
+  and opens a sheet with the dates, whose and the row count; Share hands the file to Android's share sheet, Save to
   Downloads saves it with no permission (Android 8 and 9: Android's "Save to" screen). One row per counted expense,
-  oldest first: Date, Payee, Category, Amount, Your share, Account, Whose, Note; the person's own categories by their
-  own name for Me only. Never the SMS text or sender. The file is made on the phone and leaves it only when the person
-  shares it.
-- **Month ring on Home** (suggestion 9, `91` to `93`). With something spent, a 64 ring at the top right of Home's
-  spent card shows the month by category, counted as Statistics counts This month (Me, or Family on the Family side
-  with a family), in one colour with gaps and no numbers: at most five slices, the four largest and then the rest. It
-  is one button, "Statistics for your month" or "Statistics for the family month", that opens Statistics on This
-  month; the card around it still opens Month view. No ring with nothing spent, nor on the Family side without a
-  family.
+  oldest first: Date, Payee, Category, Amount, Your share, Account, Whose, Note, Currency (the last one since 1.0.0; a
+  file holds one currency, which its name says when it is not rupees); the person's own categories by their own name
+  for Me only. Never the SMS text or sender, and no photo. The file is made on the phone and leaves it only when the
+  person shares it.
+- **No ring on Home.** The small month ring of 0.3.3 and 0.4.0 on Home's spent card (suggestion 9) is gone since
+  1.0.0: the card's room goes to the Income line. The card opens Month view, which has the Statistics button.
 
 ## App update (decided 2026-11-27, 0.3.3)
 
@@ -347,19 +356,21 @@ and maps the design numbers A 00 to A 22, B 30 to B 46 and C 50 to C 80, and lan
 `design/spec/flow.md` show how they connect). Code: `lend/` (data) and `ui/screens/lend/`.
 
 Words: a **loan** is one amount lent to one person; a **repayment** is money that came back for one loan; a **lent
-payment** is a bank debit the person marked as lent.
+payment** is a bank debit the person marked as lent. Since 1.0.0 a loan can also be money borrowed: the next section
+says what that adds, and this one describes the lent side.
 
-- **Phone only.** Loans, people and repayments are three Room tables (version 10: `lend_people`, `lend_loans`,
+- **Phone only.** Loans, people and repayments are three Room tables (`lend_people`, `lend_loans`,
   `lend_repayments`). They are not group expenses, not part of any balance, never sent to the server, and need no
   sign-in. Sign-out keeps them; "Delete account and data" and an uninstall delete them; there is no backup, so a new
-  phone starts without them (the Lent screen says so in its last line).
+  phone starts without them (the Lent and borrowed screen says so in its last line).
 - **A lent payment gets the status `LENT`** (no new category, no flag). Every total of spending asks for `ADDED`, so a
   lent payment counts nowhere: not in the month's total, Statistics, the CSV, Family or a split. It stays listed, with
   words, in Home's Latest, Activity (All and Me) and Month view's days ("Lent to Rahul", "Not spending"), and Month
   view's "Not counted in spending" has a Lent line. A lent card payment stays on that card's bill.
-- **What can be lent:** a rupee debit of the person's own (from SMS or typed), waiting, added or ignored, that is not
-  split and not a Card bill payment. The whole payment is lent; its amount and day are the loan's. A lent payment
-  cannot be split.
+- **What can be lent:** a debit of the person's own (read on the phone or typed) in rupees or a currency the person
+  added, waiting, added or ignored, that is not split, not a Card bill payment, not paying a loan back and not moved
+  to another currency. The whole payment is lent; its amount, currency and day are the loan's. A lent payment cannot
+  be split.
 - **Where:** "Lent to a friend" on Home's payment card, Review payments (Ignore, Lent, Add), Add to expenses and
   Expense detail of an added or ignored payment. The "Payment detected" notification is unchanged (three actions at
   most); its tap opens Add to expenses. One modal from every place: who (pick or type; the person the payee names is
@@ -369,34 +380,195 @@ payment** is a bank debit the person marked as lent.
   added or ignored) and delete the loan with its repayments; money in that paid it is plain money in again. The
   payment's category, scope, note and rules are kept untouched while it is lent.
 - **Money in is never marked as repaid by itself.** When a new credit looks like a friend paying back (their name or
-  UPI ID in the SMS, or exactly what is out on a loan or everything they owe, for money by UPI, bank transfer or an
-  unknown way, never a card or wallet refund), a notification
-  on the channel "Money you lent" asks; the person says yes, picks another loan or person, or says no. A credit that
+  UPI ID in the message, or exactly what is out on a loan or everything they owe, for money by UPI, bank transfer or
+  an unknown way, never a card or wallet refund), a notification on the channel "Money you lent" asks; the person says
+  yes, picks another loan or person, or says no. Money is matched only with loans in its own currency. A credit that
   could also settle a group balance asks "a loan" or "the group" (the group matcher steps aside). Money in older than
   a day, or missed, is marked from its Expense detail while a loan is open.
 - **Placing a repayment:** money in goes to the chosen loan, then to the same friend's other open loans, oldest
-  first; what is left stays plain money in. By hand, a repayment is for one loan, at most what is still out, on a day
-  not after today. "Not a repayment" on the money in, Remove on a repayment and Undo take it back.
+  first; what is left stays plain money in. Money in used for a repayment is never income, not even the part that is
+  left (1.0.0). By hand, a repayment is for one loan, at most what is still out, on a day not after today. "Not a
+  repayment" on the money in, Remove on a repayment and Undo take it back.
 - **Status of a loan:** Not repaid (nothing back), Part repaid, Repaid (back in full), always in words as well as
   colour. A person is open while they still owe.
-- **The Lent section** is entered from Home's Me side (a LENT card, only while something is still to come back) and
-  from You > More (always). It shows Still to come back, Lent in all and Got back, chips Open, Repaid and All, then a
-  page per person and per loan. A loan's page has Mark as repaid, Add a repayment and Remind; Edit loan holds Delete.
+- **The section** is entered from Home's Me side (a LENT AND BORROWED card, only while something is still to come back
+  or to give back) and from You > More, "Lent and borrowed" (always). Its Lent side shows Still to come back, Lent in
+  all and Got back, chips Open, Repaid and All, then a page per person and per loan. A loan's page has Mark as repaid,
+  Add a repayment and Remind; Edit loan holds Delete.
 - **Remind** writes a message on the phone and opens Android's share sheet: no link, no server, nothing stored. The
   friend is never told anything by the app, and there are no automatic reminders.
 - **Editing a loan:** from a payment only the friend and note change; by hand also the amount (never below what is
   back) and the day. Moving a loan moves its repayments; a person with no loan left is forgotten.
-- **Not in 0.4.0:** money the person borrowed, due dates and automatic reminders, loans on another phone or a backup,
-  interest, lending part of a payment, and the other suggestions in the last lane of 0.4.0 in `design/spec/flow.md` (05D).
+- **Not in it:** due dates and automatic reminders, loans on another phone or a backup, interest, lending part of a
+  payment, and the other suggestions in the last lane of 0.4.0 in `design/spec/flow.md` (05D). Money the person
+  borrowed came with 1.0.0.
+
+## Small payments after the bank SMS cut (decided 2026-12-21, 1.0.0)
+
+From January 2027 many banks stop sending an SMS for payments of ₹500 or less. The app cannot show what no bank
+reports, so 1.0.0 adds other ways to small payments. How the app reads SMS does not change. Code: `notify/`,
+`ingest/`, `quickadd/` and `ui/screens/paynotif/`.
+
+- **Payment notifications are a try, off until turned on.** Called "Experimental" everywhere: in the owner's test on a
+  phone (2026-12-21) few apps posted a notification after a payment. It is offered on You, under Tracking, and in
+  Home's note, with a page that says what is read before Android's own Notification access page opens. It works in
+  manual mode too.
+- **A fixed list of 13 apps**, each with its own switch, all on at first: Gmail and Outlook (bank emails), Google Pay,
+  PhonePe, Paytm, BHIM, Amazon and CRED, and the apps of ICICI, HDFC, SBI, Kotak and Axis. A notification of any other
+  app is dropped before its text is looked at. Only what is posted after the feature, or that app, was turned on is
+  read.
+- **A payment found this way waits like one from an SMS** and is never added silently. What is kept is the amount,
+  who, when, the app and a reference; the text is never stored, logged or sent. A notification that names no amount is
+  only counted, so the page can say how many could not be read.
+- **One payment, one row.** A notification and an SMS, or the notifications of two apps, with the same amount within
+  15 minutes are one payment, and the bank's SMS always wins. Two from the same app are one only when they print the
+  same reference, so two teas of ₹20 stay two.
+- **An email only asks** (owner, 2026-12-22): anyone can send an email that names a bank. A payment read from one is
+  never split, settled, matched to a Pay by UPI payment or counted as income by itself.
+- **Quick add.** "Add expense" is one touch away without opening the app first: touch and hold the app's icon, or a
+  Quick Settings tile. You > More has a "Quick add" sheet that adds the tile: Android asks on 13 and later, and before
+  that the sheet shows the steps.
+- **When Android blocks access.** For an app installed from a downloaded file Android can lock SMS access (15 and
+  later) and notification access (13 and later) until "Allow restricted settings" is tapped in App info. The app
+  cannot ask whether it is locked, so the steps ("One more step for SMS") show only after Android refused.
+- **Home's note.** After onboarding everyone sees "Fewer SMS for small payments" on Home until "Got it": a slim banner
+  that opens a sheet with the tile and payment notifications. It says "from January" and, from 1 January 2027 in
+  India, "since January"; it shows only while rupees are open. What's new lists what 1.0.0 brought, once.
+- **Not in it:** reading bank statements, and reading email through Gmail's own interface.
+
+## Lent and borrowed (decided 2026-12-21, 1.0.0)
+
+The same section, tables and pages as "Lent to friends" above, now with a direction. Code: `lend/` (data) and
+`ui/screens/lend/`.
+
+Words: a **borrowed loan** is one amount a friend lent the person; to **pay back** is to give some of it back. "Owe"
+is kept for groups, so loans say "still to come back" and "still to give back".
+
+- **Marking money in as borrowed changes no total.** It stays listed as money in, "Borrowed from Sneha", and is
+  neither spending nor income. "Borrowed from a friend" is on the money in's page; "Rahul lent me this" answers the
+  question about money that looks like a repayment; and Add a loan has Lent | Borrowed, where money that came into the
+  bank in the last 30 days can be picked.
+- **A payment that gives it back is not spending.** It gets the status `GAVE_BACK`, which like `LENT` counts nowhere.
+  It is listed as "Paid Sneha back", and under "Paid back" in Month view's "Not counted in spending".
+- **"Lent or paid back"** takes the place of "Lent to a friend" while something borrowed is open in the payment's
+  currency: on Home's payment card, Add to expenses and Expense detail. Review payments keeps the short word "Lent"
+  and opens the same choice; the notification's three actions do not change. The app may say "You borrowed ₹3,000 from
+  Sneha on 2 Nov.", but it never marks a payment by itself.
+- **Paying back more than was owed** asks what the rest was: lent to that friend, or not a loan (a gift or interest,
+  counted nowhere).
+- **Every mark can be taken back exactly:** "Not borrowed", "Not a repayment", Delete loan and Undo put each payment
+  back to the status it had, and drop the loan made from what was paid over.
+- **On Home** the card has one row for each direction, on the Me side. On the section's page Lent | Borrowed choose
+  the side; how the two add up shows only on a person's page. There is no Remind on a borrowed loan. Home's Groups
+  tiles carry the label GROUPS, so the two kinds of owing are not mixed up.
+- **A loan belongs to a currency** and is paid back only in it.
+- **Friends only.** A bank's loan is not one, and its EMIs stay spending. No due dates, and no paying back by UPI from
+  the app.
+- **Known limit.** When a friend has any loan with the person, money that also fits a group balance is asked about,
+  never settled by itself. A first loan from a group friend with no loan history can still clear a group balance, and
+  All square has no Undo.
+
+## Photo entry (decided 2026-12-21, 1.0.0)
+
+"Fill in from a photo" on Add expense reads a bill, a price tag or the thing itself. Code: `photo/`.
+
+- **Read on the phone.** Google's ML Kit does the reading, through Google Play services; the reader is downloaded the
+  first time it is used, so the app stays small and that first time needs internet. The photo is never uploaded. ML
+  Kit sends Google usage details, such as the phone's model, and the sheet says so. A phone without Google Play
+  services says so on the row, and everything can still be typed.
+- **It fills the form and never saves by itself.** The amount, what it was for, the category and the date (only one in
+  the last 31 days), each marked as from the photo until it is changed. Only empty fields, or ones an earlier photo
+  filled, are written; what the person typed stays. Paid by, Paid with, Split this and Count it in are never filled. A
+  price printed on a pack is filled with a line that says to change it when less was paid.
+- **No new permission.** "Take a photo" opens the phone's camera app and "Choose from your photos" Android's photo
+  picker, which gives the app only the photo picked.
+- **Kept photos.** Keep this photo is on when a photo is in the form (2026-12-23, owner; the first version was off).
+  The copy is made smaller, without place or camera details, lives in the app's own folder, and goes with the expense
+  or with "Remove photo". It is never sent to a group, Family or the server and is not in the CSV. A split never keeps
+  its photo.
+- **Another currency on the bill.** When the bill names a currency other than the form's, the amount is left empty and
+  a line says which one it looks like; an added currency can be chosen right there.
+
+## Other currencies (decided 2026-12-21, 1.0.0)
+
+For someone who earns, spends or lends in more than one currency. Code: `data/model/OpenCurrency.kt`,
+`data/repository/CurrencyRepository.kt` and `ui/screens/currency/`.
+
+- **Each currency is kept apart and nothing is converted.** There is no rate, no total across currencies and no
+  service asked. One currency is open at a time, and Home, Activity, Month view, Statistics and Lent and borrowed show
+  that one.
+- **Rupees are always there**, first, and cannot be removed. Every current currency can be added in You > Currency,
+  and switching is done there too. Home never offers a switch; it says in words when payments wait in another
+  currency. The app opens in the currency used last. Outside rupees a Tag beside the title names the currency of what
+  is shown.
+- **A card used abroad.** Its payment is listed under rupees with its own sign and is not counted, until its currency
+  is added; it then moves there. Once another currency is added, a rupee payment that loaded a travel card can be
+  marked "Moved to US dollars": status `MOVED`, not spending.
+- **In rupees only:** groups, splitting, settling up, the friends' link, Family, card bills, Pay by UPI, Needs review
+  and Import from Splitwise. In another currency the Groups tab says "Groups are in rupees for now" and offers rupees.
+- **A notification or link opens in the currency it belongs to.** When that is not the open one, the app switches and
+  Home says so ("Showing rupees", with the reason) until the person looks elsewhere.
+- **Add expense** takes the open currency; with two or more added, chips change it for that one payment. Outside
+  rupees it has no Paid by, Split this or Count it in.
+- **Remove and Delete.** A currency that holds nothing is removed at once, with Undo. One that holds typed payments or
+  loans asks first: they are deleted with their photos, and it cannot be undone. Payments read on the phone are not
+  deleted; they go back under rupees, where they are not counted.
+- **How it looks.** Each currency's own sign and decimals (yen has none, the Kuwaiti dinar three), or its code when it
+  has no sign. The new signs of the dirham, the Saudi and the Omani riyal are in no font yet, so they are drawn, on
+  chips and lists only (2026-12-23, owner).
+- **A month is India's**, for every currency and also for someone who lives abroad: it ends at midnight in India.
+
+## Income (decided 2026-12-22, 1.0.0)
+
+Income is a category of money in, never a new kind of payment. Code: `data/income/`, `data/category/IncomeRules.kt`
+and `ui/screens/income/`.
+
+- **What counts.** Money in counts as income only when the person typed it, the bank's message calls it salary, the
+  payer was chosen with "Every time from …", or the person tapped "Count as income". Everything else stays plain money
+  in, which adds to nothing. A refund, cashback, a reversal, a bank's loan and money into a card or wallet are never
+  income by themselves.
+- **Five kinds:** Salary, Pocket money, Gift, Interest and Other income. They are fixed, and the person's own
+  categories are for spending only.
+- **Home asks "Is this income?"** about a bank transfer (NEFT, IMPS or RTGS) of ₹1,000 or more from a payer that reads
+  like a company, from the moment it arrives until it is answered or 30 days old. The answers are Income and Not
+  income, each with Undo, and "Not income" is remembered for that payer. Payments waiting come first, and Home does
+  not ask on the Family side, outside rupees or about money read from an email.
+- **Add income** is the other side of Add expense (Expense | Income), except when adding from a group. It asks where
+  the money came from, the kind, the date and how it came in.
+- **Where it shows:** an Income line on Home's spent card and on Your month's card; an INCOME section in Your month,
+  with "+ Add income"; and an Income chip in Activity, which then shows the month's income in one tile. A row that
+  counts has a plus and the word Income, so it is never told by colour alone. Statistics, the CSV and every spending
+  total stay as they are, and nothing subtracts one from the other.
+- **Only the person's own, per currency.** Never on the Family side, in a group or on the server. It counts in the
+  month it arrived in India.
+- **Counted once.** Typed income and the bank's message for the same amount within three days are not both counted by
+  themselves. The app says what it found and leaves the choice.
+- **A link wins.** Money in that is borrowed, a friend's repayment or used to settle up is never income. Taking back a
+  loan's mark brings the income back; after a settle-up it stays plain money in.
+- **Taking it back.** "Not income" makes it plain money in, "Delete income" removes it from every list but Ignored,
+  and "Count it again" there brings it back.
+- **After the update** salaries already read from the bank's SMS are counted once, as a new install's first reading
+  counts them.
+
+## Add in the bar (decided 2026-12-23, 1.0.0)
+
+The bottom bar has five items: Home, Groups, Add, Activity, You. Add is a round plus in the middle. A tap opens Add
+expense in its own tab, with Expense | Income first, so one place adds both. Saving goes back to the tab the person
+came from. Leaving the tab keeps what was typed until it is added, the day ends or the app is closed. Home has no
+floating Add button. A group's Add expense, Your month's Add income and editing stay their own pages. With larger text
+or a narrow phone the bar shows icons alone; screen readers still say each tab's name.
+Keep this photo is on by default when a photo is in Add expense; the person's Off holds for that form, and a split
+never keeps its photo. A photo in a form left unfinished is deleted at the latest when the app is next opened on a
+later day.
 
 ## Distribution and privacy (2026-11-20)
 
 - SumBuddy is not on Google Play. It is open source (GPL-3.0-or-later) and ships as a signed APK on GitHub Releases
   (`akhilux-design/sumbuddy`), which Obtainium and Orion Store read. Checked again on 2026-11-22: Orion Store takes a
-  submission from its app; F-Droid's main repository needs a build without Google sign-in and Firebase and, since
-  2026-10-16, about 3 months of development (about 2027-02-20 at the earliest); IzzyOnDroid is not a target (its AI
-  policy, and it refuses a certificate named "Android Debug"); the release certificate's name is an open decision.
-  Steps: `docs/publishing.md`, `docs/releasing.md`.
+  submission from its app; F-Droid's main repository needs a build without Google sign-in and Firebase (since 1.0.0
+  also without ML Kit, so without Fill in from a photo) and, since 2026-10-16, about 3 months of development (about
+  2027-02-20 at the earliest); IzzyOnDroid is not a target (its AI policy, and it refuses a certificate named "Android
+  Debug"); the release certificate's name is an open decision. Steps: `docs/publishing.md`, `docs/releasing.md`.
 - The privacy policy is `PRIVACY.md` at the repository root. It is also the policy URL Google's sign-in branding
   needs (`docs/server-setup.md` 7.2).
 
@@ -411,8 +583,11 @@ payment** is a bank debit the person marked as lent.
 ## Open questions
 
 - What happens to personal expenses when the user moves to a new phone.
-- Loans on a new phone: money lent to friends is kept on the phone only and has no backup (0.4.0).
-- How refunds are treated.
+- Loans on a new phone: money lent to or borrowed from friends is kept on the phone only and has no backup. So are the
+  photos kept with expenses.
+- How refunds are treated: a refund is money in. It is never income by itself (1.0.0), and it does not lower the
+  spending it pays back.
+- Groups, Family and card bills in another currency: they are in rupees for now (1.0.0).
 - Plus features and price.
 
 ## Design source
