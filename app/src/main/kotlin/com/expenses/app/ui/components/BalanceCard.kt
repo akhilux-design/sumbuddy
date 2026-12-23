@@ -9,16 +9,17 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
+import com.expenses.app.R
+import com.expenses.app.data.model.Expense
 import com.expenses.app.ui.components.core.AppText
 import com.expenses.app.ui.components.core.RaisedSurface
 import com.expenses.app.ui.components.core.designLineHeight
@@ -45,6 +46,15 @@ enum class BalanceCardTone {
 }
 
 /**
+ * The month's income on Home's spent card (1.0.0 part I, build/keep/v1.0.0/spec-I.md b11; design/spec/v1.0.0 I 250).
+ *
+ * @param amountMinor the income in [currency]'s minor units; 0 reads "₹0".
+ * @param currency the open currency's code.
+ */
+@Immutable
+data class BalanceCardIncome(val amountMinor: Long, val currency: String = Expense.INR)
+
+/**
  * The large summary card at the top of Home, Groups and a group's page: a small upper-case label,
  * one big amount and a line of detail under it, on a raised coloured face.
  *
@@ -57,12 +67,14 @@ enum class BalanceCardTone {
  * @param modifier outer modifier. The 5dp band under the card is part of the card's height.
  * @param tone which of the three colours to use.
  * @param onClick called when the card is tapped, or null when the card does nothing on tap.
- * @param fadeKey what the card shows, for example Home's Me or Family view. When it changes, the label, amount and
- * caption fade through (`design/spec/motion.md`, "Fade-through") while the face stays; null (the default) swaps them
+ * @param fadeKey what the card shows, for example Home's Me or Family view. When it changes, the label, amount, caption
+ * and income fade through (`design/spec/motion.md`, "Fade-through") while the face stays; null (the default) swaps them
  * in place.
- * @param ring the month ring at the face's top right (v0.3.3 91, 93; suggestion 9), or null for none (92). It is its own
- * button, [onRingClick]; the label and the amount keep clear of it, and it fades through with them.
- * @param onRingClick called when the ring is tapped.
+ * @param income the month's income, drawn as an [IncomeLine] under the caption (1.0.0 part I, I 250: the card is then
+ * 195 high), so the caption describes the big amount only; null (the default) for none. It is part of the card: it is
+ * not a button of its own and goes down with the face.
+ * @param opens where a tap leads, said by screen readers after everything the card shows ("Opens your month"; I 250,
+ * I 256), or null (the default) to say nothing more. Not drawn.
  */
 @Composable
 fun BalanceCard(
@@ -73,11 +85,10 @@ fun BalanceCard(
     tone: BalanceCardTone = BalanceCardTone.Positive,
     onClick: (() -> Unit)? = null,
     fadeKey: Any? = null,
-    ring: MonthRingData? = null,
-    onRingClick: () -> Unit = {},
+    income: BalanceCardIncome? = null,
+    opens: String? = null,
 ) {
     val colors = tone.colors(AppTheme.colors)
-    val ringClick by rememberUpdatedState(onRingClick)
     // A tappable card is already read as one item. A card that is not tappable is grouped here,
     // so a screen reader says label, amount and caption together.
     val grouping = if (onClick == null) Modifier.semantics(mergeDescendants = true) {} else Modifier
@@ -90,13 +101,11 @@ fun BalanceCard(
         role = Role.Button,
         contentAlignment = Alignment.TopStart,
     ) {
-        val text = BalanceCardText(fadeKey, label, amount, caption, ring)
+        val text = BalanceCardText(fadeKey, label, amount, caption, income, opens)
         if (fadeKey == null) {
-            BalanceCardContent(text, colors.content, onRingClick = { ringClick() })
+            BalanceCardContent(text, colors.content)
         } else {
-            FadeThroughContent(targetState = text, contentKey = { it.key }) { shown ->
-                BalanceCardContent(shown, colors.content, onRingClick = { ringClick() })
-            }
+            FadeThroughContent(targetState = text, contentKey = { it.key }) { shown -> BalanceCardContent(shown, colors.content) }
         }
     }
 }
@@ -108,46 +117,40 @@ private data class BalanceCardText(
     val label: String,
     val amount: String,
     val caption: String,
-    val ring: MonthRingData?,
+    val income: BalanceCardIncome?,
+    val opens: String?,
 )
 
-/** How far the month ring sits below the face's top edge (v0.3.3 91, 93: 18, where the text has 20). */
-private val RingTop = 18.dp
-
-/**
- * The room the label and the amount leave at their end for the month ring: the ring and `space/8`. The caption runs
- * under the ring at full width, as drawn.
- */
-private val RingRoom = MonthRingSize + Space.s8
-
-/** The label, amount and caption on the card's face, and the month ring at the top right when there is one. */
+/** The label, amount and caption on the card's face, and the Income line under them when there is one. */
 @Composable
-private fun BalanceCardContent(text: BalanceCardText, color: Color, onRingClick: () -> Unit) {
-    val clearOfRing = if (text.ring != null) Modifier.padding(end = RingRoom) else Modifier
-    Box(modifier = Modifier.fillMaxWidth()) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(Space.s20),
-            verticalArrangement = Arrangement.spacedBy(Space.s4),
-        ) {
-            AppText(
-                text = text.label.uppercase(),
-                style = AppTheme.type.label,
-                color = color,
-                // Screen readers get the label as it was written, not the capitals.
-                modifier = clearOfRing
-                    .semantics { contentDescription = text.label },
-            )
-            BalanceAmount(amount = text.amount, color = color, modifier = clearOfRing)
-            AppText(text = text.caption, style = AppTheme.type.bodyMStrong, color = color)
-        }
-        text.ring?.let { ring ->
-            MonthRing(
-                amounts = ring.amounts,
-                description = ring.description,
-                color = color,
-                onClick = onRingClick,
-                modifier = Modifier.align(Alignment.TopEnd).padding(top = RingTop, end = Space.s20),
-            )
+private fun BalanceCardContent(text: BalanceCardText, color: Color) {
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(Space.s20),
+        verticalArrangement = Arrangement.spacedBy(Space.s4),
+    ) {
+        AppText(
+            text = text.label.uppercase(),
+            style = AppTheme.type.label,
+            color = color,
+            // Screen readers get the label as it was written, not the capitals.
+            modifier = Modifier.semantics { contentDescription = text.label },
+        )
+        BalanceAmount(amount = text.amount, color = color)
+        // Where the card leads is said with the last thing it shows, so the card is read in one go.
+        val captionSpoken = text.opens.takeIf { text.income == null }?.let { stringResource(R.string.home_spent_spoken, text.caption, it) }
+        AppText(
+            text = text.caption,
+            style = AppTheme.type.bodyMStrong,
+            color = color,
+            modifier = if (captionSpoken == null) Modifier else Modifier.semantics { contentDescription = captionSpoken },
+        )
+        text.income?.let { income ->
+            val line = incomeLineSpoken(income.amountMinor, income.currency)
+            val spoken = text.opens?.let { stringResource(R.string.home_spent_spoken, line, it) } ?: line
+            // 8 more than the 4 between the texts (I 250).
+            Box(modifier = Modifier.padding(top = Space.s8).clearAndSetSemantics { contentDescription = spoken }) {
+                IncomeLine(amountMinor = income.amountMinor, currency = income.currency)
+            }
         }
     }
 }
@@ -158,14 +161,13 @@ private fun BalanceCardContent(text: BalanceCardText, color: Color, onRingClick:
  * `AppText`, an amount in another currency than rupees is read by its currency's name ("50 US dollars").
  */
 @Composable
-private fun BalanceAmount(amount: String, color: Color, modifier: Modifier = Modifier) {
+private fun BalanceAmount(amount: String, color: Color) {
     val type = AppTheme.type
     val spoken = spokenMoneyOrNull(amount)
     BasicText(
         text = amount,
         // The box is the 56dp Amount/XL line, as in the design, at every step of the size.
-        modifier = modifier
-            .then(if (spoken == null) Modifier else Modifier.semantics { contentDescription = spoken })
+        modifier = (if (spoken == null) Modifier else Modifier.semantics { contentDescription = spoken })
             .designLineHeight(type.amountXL),
         style = type.amountXL.copy(color = color),
         maxLines = 1,

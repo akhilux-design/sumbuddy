@@ -5,11 +5,14 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import com.expenses.app.BuildConfig
@@ -21,10 +24,12 @@ import com.expenses.app.ui.components.MainTab
 import com.expenses.app.ui.nav.AddExpense
 import com.expenses.app.ui.nav.AddToExpenses
 import com.expenses.app.ui.nav.CardBillView
+import com.expenses.app.ui.nav.CountAsIncome
 import com.expenses.app.ui.nav.ExpenseDetail
 import com.expenses.app.ui.nav.FamilyMonthView
 import com.expenses.app.ui.nav.FamilySettings
 import com.expenses.app.ui.nav.Home
+import com.expenses.app.ui.nav.INCOME_COUNTED_KEY
 import com.expenses.app.ui.nav.LendPayment
 import com.expenses.app.ui.nav.Lent
 import com.expenses.app.ui.nav.MonthView
@@ -33,7 +38,6 @@ import com.expenses.app.ui.nav.PayBack
 import com.expenses.app.ui.nav.ReviewPayments
 import com.expenses.app.ui.nav.SetUpFamily
 import com.expenses.app.ui.nav.SplitPayment
-import com.expenses.app.ui.nav.Statistics
 import com.expenses.app.ui.nav.TurnOnSmsTracking
 import com.expenses.app.ui.nav.mainTab
 import com.expenses.app.ui.nav.openTab
@@ -61,16 +65,17 @@ fun NavGraphBuilder.homeDestinations(navController: NavController) {
  * payment waits. "Owed to you" and "You owe" open the Groups tab. "Turn on" on the tip opens the Privacy promise,
  * which asks for SMS access right after it; when access is already allowed, tracking turns on at once. On the Family
  * side, "Set up Family" opens Set up Family, "Send link again" and "Invite partner" open Family settings, which shares
- * the link at once, and the spent card opens Month view (Family) when there is a family. The month ring on the spent
- * card opens Statistics on this month, for Me, or for Family on the Family side with a family (v0.3.3 91, 93). Each navigation runs once,
+ * the link at once, and the spent card opens Month view (Family) when there is a family. Each navigation runs once,
  * however fast the person taps. "Payment ignored" offers Undo for about 6 seconds (longer with Android's "Time to take
  * action", no limit with TalkBack on) and goes when Home leaves the screen; Undo plays `haptic/confirm`. After an
  * update, "Updated to <version>" shows once with the notes this build ships ([ShippedWhatsNew]). The LENT AND BORROWED
  * card's rows open Lent and borrowed, the first on its Lent side and the second on its Borrowed side
  * (design/spec/screens/02-everyday 248; 1.0.0 part E3, E 146). The note about the banks' SMS for small payments opens as a sheet; its
- * first row asks Android to add the Quick add tile (design/spec/v1.0.0 B 32) on Android 13 and later. The floating "+ Add
- * expense" and "Add one by hand" open Add expense (its screen rises as every form does), with Family chosen on the Family
- * side (build/keep/v1.0.0/spec-F.md b1). The note's "Try payment notifications" opens Payment notifications (part A:
+ * first row asks Android to add the Quick add tile (design/spec/v1.0.0 B 32) on Android 13 and later. "Add one
+ * by hand" opens Add expense (its screen rises as every form does), with Family chosen on the Family side
+ * (build/keep/v1.0.0/spec-F.md b1). "Income" on "Is this income?" opens the Count as income sheet over Home, whose count
+ * comes back for "Counted as income" and its Undo (1.0.0 part I, spec-I.md b3); the question's Tag and title open the
+ * money in's page. The note's "Try payment notifications" opens Payment notifications (part A:
  * the settings with Android's access, else the intro).
  *
  * @param contentPadding the space to keep clear of the status bar and the bottom navigation.
@@ -127,6 +132,18 @@ private fun HomeRoute(contentPadding: PaddingValues, navController: NavControlle
         viewModel.onResumed()
         onPauseOrDispose {}
     }
+    // 1.0.0 part I (I 262): the Count as income sheet opened from Home's question counted the money in: what it changed
+    // comes back for the bar's Undo. The sheet hands it to the entry under it, which is this tab's (the NavHost gives it
+    // as the owner of its content).
+    val results = (LocalViewModelStoreOwner.current as? NavBackStackEntry)?.savedStateHandle
+    if (results != null) {
+        val counted by results.getStateFlow<String?>(INCOME_COUNTED_KEY, null).collectAsStateWithLifecycle()
+        LaunchedEffect(counted) {
+            val token = counted ?: return@LaunchedEffect
+            results[INCOME_COUNTED_KEY] = null
+            viewModel.onIncomeCounted(token)
+        }
+    }
     val once = rememberNavigateOnce()
     val listState = rememberLazyListState()
     HomeInOpenCurrency(state = state, openCurrency = openCurrency, listState = listState) { shown ->
@@ -147,15 +164,6 @@ private fun HomeRoute(contentPadding: PaddingValues, navController: NavControlle
                         } else {
                             navController.navigate(MonthView.of(shown.month))
                         }
-                    }
-                    HomeEvent.StatisticsClicked -> once {
-                        // The month ring: Statistics on this month, for the family on the Family side with a family.
-                        val statistics = if (shown.content is HomeContent.FamilyMonth) {
-                            Statistics.family(shown.month)
-                        } else {
-                            Statistics.me(shown.month)
-                        }
-                        navController.navigate(statistics) { launchSingleTop = true }
                     }
                     HomeEvent.SetUpFamily -> once { navController.navigate(SetUpFamily) { launchSingleTop = true } }
                     HomeEvent.SendFamilyLink -> once { navController.navigate(FamilySettings(sendLink = true)) { launchSingleTop = true } }
@@ -192,9 +200,16 @@ private fun HomeRoute(contentPadding: PaddingValues, navController: NavControlle
                     } else {
                         once { navController.navigate(TurnOnSmsTracking) { launchSingleTop = true } }
                     }
-                    // The bill is open again, or the payment waits again: the person's undo is done (`haptic/confirm`).
+                    // 1.0.0 part I (I 261): the sheet rises over Home, which keeps the question under it.
+                    is HomeEvent.CountIncome -> once {
+                        viewModel.onEvent(event)
+                        navController.navigate(CountAsIncome(event.expenseId)) { launchSingleTop = true }
+                    }
+                    // The bill is open again, the payment waits again, or the answer is taken back: the person's undo is
+                    // done (`haptic/confirm`).
                     is HomeEvent.UndoBillPaid,
                     is HomeEvent.UndoIgnore,
+                    is HomeEvent.UndoIncome,
                     -> {
                         haptics.confirm()
                         viewModel.onEvent(event)
@@ -218,6 +233,7 @@ private fun HomeRoute(contentPadding: PaddingValues, navController: NavControlle
                     }
                     is HomeEvent.ViewChanged,
                     is HomeEvent.IgnoreDetectedPayment,
+                    is HomeEvent.NotIncome,
                     HomeEvent.DismissTrackingTip,
                     HomeEvent.SeeWhatsNew,
                     HomeEvent.CloseWhatsNew,

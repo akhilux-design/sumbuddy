@@ -38,7 +38,6 @@ object SmsCutNoteSamples {
     /** D 74 "Home, manual mode, with the note": the banner; the Auto-tracking tip waits until Got it. */
     val manual: HomeUiState = HomeSamples.manualMode.copy(
         content = (HomeSamples.manualMode.content as HomeContent.Manual).copy(showTrackingTip = false),
-        ringAmounts = listOf(HomeSamples.manualMode.spentMinor),
         note = note.copy(manual = true),
     )
 
@@ -80,7 +79,7 @@ object SmsCutNoteSamples {
      * Not drawn: the family month (06-family/02, plan-1.0.md 2.1 "Family month") with the banner under the greeting,
      * above the family spent card.
      */
-    val familyMonth: HomeUiState = HomeSamples.familyMonthRing.copy(note = note)
+    val familyMonth: HomeUiState = HomeSamples.familyMonth.copy(note = note)
 
     /** Not drawn (B 37 over Home): Android 12 and older, after the first row, the steps to add the tile by hand. */
     val tileSteps: HomeUiState = home.copy(note = note.copy(sheet = NoteSheet.TileSteps))

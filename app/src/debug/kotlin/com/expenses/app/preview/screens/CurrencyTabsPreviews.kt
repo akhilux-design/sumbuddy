@@ -39,6 +39,7 @@ import com.expenses.app.ui.screens.home.HomeUiState
 import com.expenses.app.ui.screens.home.LentEntry
 import com.expenses.app.ui.screens.home.SeenAt
 import com.expenses.app.ui.screens.home.WaitingElsewhere
+import com.expenses.app.ui.screens.income.IncomeSamples
 import com.expenses.app.ui.screens.lend.LendSamples
 import com.expenses.app.ui.screens.lend.LentFilter
 import com.expenses.app.ui.screens.lend.LentRow
@@ -98,19 +99,21 @@ private val usdLatest: List<ActivityItem> = listOf(
     usdRow(3, "Uber", AppIcon.Car, 1_820, Category.TRAVEL, PaidWith.CARD),
 )
 
-/** G 196: US dollars open, $412.50 in November with the month's ring, nothing waiting; no toggle, no GROUPS. */
-private val G196: HomeUiState = HomeSamples.monthRing.copy(
+/** G 196 and I 257: US dollars open, $412.50 and $1,200.00 of income in November, nothing waiting; no toggle, no GROUPS. */
+private val G196: HomeUiState = HomeSamples.nothingWaiting.copy(
     spentMinor = 41_250,
+    incomeMinor = IncomeSamples.DOLLAR_INCOME_MINOR,
     currency = USD,
     content = HomeContent.Tracking(detected = null, splitTotals = null, latest = usdLatest),
 )
 
 /** G 194: US dollars just added, nothing in them yet: $0, "nothing yet in US dollars" and the card of a new currency. */
-private val G194: HomeUiState = G196.copy(spentMinor = 0, ringAmounts = emptyList(), content = HomeContent.StartFresh)
+private val G194: HomeUiState = G196.copy(spentMinor = 0, incomeMinor = 0, content = HomeContent.StartFresh)
 
 /** G 195: three card payments moved to dollars when they were added (G 192): $46.39, and $12.99 at Netflix waits; no Split. */
 private val G195: HomeUiState = G196.copy(
     spentMinor = 4_639,
+    incomeMinor = 0,
     content = HomeContent.Tracking(
         detected = DetectedPayment(
             id = 7,
@@ -146,9 +149,10 @@ private val G200: HomeUiState = G196.copy(lent = LentEntry(stillOutMinor = 5_000
 /** G 201: G 196 in manual mode: "added by hand in US dollars"; no tip (it offers rupee SMS). */
 private val G201: HomeUiState = G196.copy(content = HomeContent.Manual(showTrackingTip = false, latest = usdLatest))
 
-/** G 202: Indonesian rupiahs open: the code as the mark, IDR 12,450,000. */
+/** G 202: Indonesian rupiahs open: the code as the mark, IDR 12,450,000; no income in them yet. */
 private val G202: HomeUiState = G196.copy(
     spentMinor = minorOf(12_450_000, IDR),
+    incomeMinor = 0,
     currency = IDR,
     content = HomeContent.Tracking(
         detected = null,
@@ -281,6 +285,9 @@ val currencyTabsPreviews: List<PreviewEntry> = listOf(
     home("home-g201-home-us-dollars-manual-mode", G201),
     home("home-g202-home-indonesian-rupiah", G202, open = IDR),
     home("home-g203-home-us-dollars-largest-text", G196, largestText = true),
+    // 1.0.0 part I, S23: G 196 and G 202 with income (spec-I.md b8, b11); I 258's IDR 3,500,000 stays on one line.
+    home("home-i257-home-in-us-dollars", G196),
+    home("home-i258-home-long-amounts", G202.copy(incomeMinor = minorOf(3_500_000, IDR)), open = IDR),
     PreviewEntry(name = "activity-g206-activity-us-dollars", fullScreen = true) { InUsd { Activity(UsdActivity) } },
     PreviewEntry(name = "activity-g207-activity-us-dollars-empty", fullScreen = true) { InUsd { Activity(G207) } },
     PreviewEntry(name = "activity-g208-activity-search-nothing-found", fullScreen = true) { InUsd { Activity(G208) } },

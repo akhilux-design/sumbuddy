@@ -237,7 +237,7 @@ object LendSamples {
     )
 
     /** A 00 "Home (payment waiting)": "₹2,500 to Priya Nair" with "Lent to a friend" under Add, Split and Ignore. */
-    val homeWaiting: HomeUiState = HomeSamples.detectedWithRing.let { home ->
+    val homeWaiting: HomeUiState = HomeSamples.default.let { home ->
         val content = home.content as HomeContent.Tracking
         home.copy(
             content = content.copy(
@@ -273,7 +273,6 @@ object LendSamples {
         )
         home.copy(
             cardBills = emptyList(),
-            ringAmounts = HomeSamples.monthRing.ringAmounts,
             content = content.copy(latest = listOf(lentRow) + content.latest + uber),
         )
     }
@@ -564,7 +563,6 @@ object LendSamples {
     val homeLentCard: HomeUiState = HomeSamples.cardBills.let { home ->
         val content = home.content as HomeContent.Tracking
         home.copy(
-            ringAmounts = HomeSamples.monthRing.ringAmounts,
             content = content.copy(latest = content.latest.take(1)),
             lent = LentEntry(stillOutMinor = 700_000, people = 2, onlyName = null),
         )
@@ -829,12 +827,10 @@ object LendSamples {
 
     /**
      * C 79 "What's new in 0.4.0": the first open after the update to 0.4.0, with See tapped, so the sheet of 0.4.0's
-     * three notes is open over Home ("Updated to 0.4.0" above the spent card, with its month ring), as 02-everyday/162
-     * is for 0.3.3.
+     * three notes is open over Home ("Updated to 0.4.0" above the spent card), as 02-everyday/162 is for 0.3.3.
      */
     val homeWhatsNew040: HomeUiState = HomeSamples.whatsNewSheet.copy(
         whatsNew = WhatsNewBar(WhatsNew040, sheetOpen = true),
-        ringAmounts = HomeSamples.monthRing.ringAmounts,
     )
 
     // ---- 1.0.0 part E1 (S11): money in marked as borrowed (spec-E.md E 100 to E 111). Sneha (Orange) sent ₹3,000 on
@@ -1750,11 +1746,11 @@ object LendSamples {
     )
 
     /**
-     * E 146 "Home (lent and borrowed, GROUPS)": ₹18,240 with its ring, GROUPS over OWED TO YOU ₹3,450 / YOU OWE ₹800, the
+     * E 146 "Home (lent and borrowed, GROUPS)": ₹18,240, GROUPS over OWED TO YOU ₹3,450 / YOU OWE ₹800, the
      * card with both rows, then LATEST with Rahul's ₹1,000 borrowed today first ("Borrowed from Rahul · UPI", "Not
      * spending") and Uber. Nothing waits.
      */
-    val homeE146: HomeUiState = HomeSamples.detectedWithRing.let { home ->
+    val homeE146: HomeUiState = HomeSamples.default.let { home ->
         val content = home.content as HomeContent.Tracking
         home.copy(
             content = content.copy(detected = null, latest = listOf(rahulBorrowedRow) + content.latest),

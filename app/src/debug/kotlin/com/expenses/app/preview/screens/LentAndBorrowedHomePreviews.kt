@@ -95,7 +95,7 @@ private const val H235_GROUPS_INDEX = 4
 internal const val LARGEST_FONT_SCALE = 2f
 
 /** The "1.0 together" frames' sample (plan-1.0.md 2.8): Monday 16 Nov 2026, ₹18,240 in November. */
-private object TogetherSamples {
+internal object TogetherSamples {
     private val gmail = PaymentApps.of(PaymentApps.GMAIL)!!
     private val googlePay = PaymentApps.of("com.google.android.apps.nbu.paisa.user")!!
 
@@ -201,7 +201,7 @@ private fun home(name: String, state: HomeUiState, scroll: ListScroll? = null, l
             val list = rememberLazyListState()
             if (scroll != null) {
                 LaunchedEffect(list) {
-                    // Once the list is laid out, with the floating Add measured and its end room in place.
+                    // Once the list is laid out.
                     withFrameNanos { }
                     withFrameNanos { }
                     when (scroll) {

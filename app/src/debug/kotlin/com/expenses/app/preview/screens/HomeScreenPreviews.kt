@@ -10,6 +10,7 @@ import androidx.compose.ui.unit.dp
 import com.expenses.app.preview.PreviewEntry
 import com.expenses.app.ui.components.MainTab
 import com.expenses.app.ui.screens.home.HomeContent
+import com.expenses.app.ui.screens.home.HomeIncomeSamples
 import com.expenses.app.ui.screens.home.HomeScreen
 import com.expenses.app.ui.screens.home.HomeSamples
 import com.expenses.app.ui.screens.home.HomeUiState
@@ -20,8 +21,9 @@ import com.expenses.app.ui.shell.MainScaffold
  * "screen-home" (00-home), "screen-home-start-fresh" (01), "screen-home-manual" (02) and
  * "screen-home-offline" (03) and "screen-home-several-waiting" (33), and "groups-home-home-no-splits" (00 for
  * someone who splits with nobody: no split tiles and no "Last time you split" line). Each shows the screen inside the
- * main scaffold with Home active. 1.0.0's floating "+ Add expense" (design/spec/v1.0.0 F 150 to F 157) is "home-f150-..."
- * to "home-f157-...", named after the design's numbers.
+ * main scaffold with Home active. 1.0.0's Homes are named after the design's numbers (design/spec/v1.0.0): "home-f150-..."
+ * to "home-f157-..." of part F, and "home-i250-..." to "home-i265-..." of part I, the month's income on the spent card and
+ * "Is this income?" (I 257 and I 258 are in `CurrencyTabsPreviews.kt`; I 260 is I 250 with the card held down).
  */
 val homeScreenPreviews: List<PreviewEntry> = listOf(
     homePreview(name = "screen-home", state = HomeSamples.default),
@@ -48,37 +50,54 @@ val homeScreenPreviews: List<PreviewEntry> = listOf(
     homePreview(name = "screen-home-whats-new", state = HomeSamples.whatsNew),
     // v0.3.3 82: the sheet "What's new in 0.3.3" over it, the bottom navigation included.
     homePreview(name = "screen-home-whats-new-sheet", state = HomeSamples.whatsNewSheet),
-    // v0.3.3 91: the month ring on the spent card.
-    homePreview(name = "screen-home-month-ring", state = HomeSamples.monthRing),
-    // v0.3.3 36 with the initial (38): "screen-home" with the month ring, as 0.3.3 shows it. Store screenshot 1.png.
-    homePreview(name = "screen-home-month-ring-payment-detected", state = HomeSamples.detectedWithRing),
-    // v0.3.3 92: nothing spent yet, so no ring (the start fresh state).
-    homePreview(name = "screen-home-month-ring-nothing-yet", state = HomeSamples.startFresh),
-    // v0.3.3 93: the family's month ring on the Family side.
-    homePreview(name = "screen-home-family-month-ring", state = HomeSamples.familyMonthRing),
-    // Not drawn: the same in September, the longest label, still on one line beside the ring.
-    homePreview(name = "screen-home-family-month-ring-long-label", state = HomeSamples.familyMonthRingLongLabel),
-    // 1.0.0 step S7 (build/keep/v1.0.0/spec-F.md F1): the floating "+ Add expense", design/spec/v1.0.0 F 150 to F 157.
+    // The website's Home and Family month (`scripts/site-assets.mjs`), under the names they had with the month ring of 0.3.3,
+    // which 1.0.0 part I replaced with the Income line. Store screenshot 1.png is the first.
+    homePreview(name = "screen-home-month-ring-payment-detected", state = HomeSamples.default),
+    homePreview(name = "screen-home-family-month-ring", state = HomeSamples.familyMonth),
+    // 1.0.0 step S7 (build/keep/v1.0.0/spec-F.md F1), without its floating button since part J: design/spec/v1.0.0 F 150 to
+    // F 157.
     // F 157 is F 150 captured with Android's font size at its largest (`adb shell settings put system font_scale 2.0`).
     homePreview(name = "home-f150-home-payment-waiting", state = HomeSamples.f150PaymentWaiting),
     homePreview(name = "home-f151-home-manual-mode", state = HomeSamples.f151ManualMode),
-    // F 152's scroll: the greeting is 160 above where it rests.
-    homePreview(name = "home-f152-home-scrolled-two-adds", state = HomeSamples.f152ThreeLatest, scroll = HomeScroll.By(160.dp)),
+    // F 152's scroll: the greeting is 210 above where it rests.
+    homePreview(name = "home-f152-home-scrolled-two-adds", state = HomeSamples.f152ThreeLatest, scroll = HomeScroll.By(210.dp)),
     homePreview(name = "home-f153-home-end-of-the-list", state = HomeSamples.f152ThreeLatest, scroll = HomeScroll.ToEnd),
     homePreview(name = "home-f154-home-start-fresh", state = HomeSamples.startFresh),
-    homePreview(name = "home-f155-family-month", state = HomeSamples.familyMonthRing),
+    homePreview(name = "home-f155-family-month", state = HomeSamples.familyMonth),
     homePreview(name = "home-f156-home-family-side-without-a-family", state = HomeSamples.familyNoFamily),
-    homePreview(name = "home-f157-home-at-the-largest-text", state = HomeSamples.f150PaymentWaiting),
-    // Not drawn: the end room of the longest Me side (CARD BILLS, LENT, five rows), of manual mode and of the family month.
+    homePreview(name = "home-f157-home-at-the-largest-text", state = HomeSamples.f150PaymentWaiting, largestText = true),
+    // Not drawn: the end of the list (8 above the bar, spec-J.md R43) of the longest Me side (CARD BILLS, LENT, five rows), of manual mode and of the family month.
     homePreview(name = "home-f153-longest-home-end-of-the-list", state = HomeSamples.f153LongestHome, scroll = HomeScroll.ToEnd),
     homePreview(name = "home-f153-manual-mode-end-of-the-list", state = HomeSamples.f151ManualMode, scroll = HomeScroll.ToEnd),
-    homePreview(name = "home-f153-family-month-end-of-the-list", state = HomeSamples.familyMonthRing, scroll = HomeScroll.ToEnd),
+    homePreview(name = "home-f153-family-month-end-of-the-list", state = HomeSamples.familyMonth, scroll = HomeScroll.ToEnd),
     // Not drawn (W3 deep review, questions.md BW3-11): the Family side with no family and nothing marked Family yet, no
     // bare LATEST heading at the end of the list.
     homePreview(
         name = "home-family-side-nothing-marked-yet",
         state = HomeSamples.familyNoFamily.copy(content = (HomeSamples.familyNoFamily.content as HomeContent.Tracking).copy(latest = emptyList())),
         scroll = HomeScroll.ToEnd,
+    ),
+    // 1.0.0 step S23, part I (build/keep/v1.0.0/spec-I.md b3, b11): design/spec/v1.0.0 I 250 to I 265. I 251's income row in
+    // LATEST is drawn by the Activity rows (S24).
+    homePreview(name = "home-i250-home-with-income", state = TogetherSamples.homeH230),
+    homePreview(name = "home-i252-home-no-income-yet", state = TogetherSamples.homeH230.copy(incomeMinor = 0)),
+    homePreview(name = "home-i253-home-manual-mode", state = HomeSamples.manualMode),
+    homePreview(name = "home-i254-home-start-fresh", state = HomeSamples.startFresh),
+    homePreview(name = "home-i255-home-family-side-without-a-family", state = HomeSamples.familyNoFamily),
+    homePreview(name = "home-i256-family-month", state = HomeSamples.familyMonth),
+    homePreview(name = "home-i259-home-at-the-largest-text", state = TogetherSamples.homeH235, largestText = true),
+    homePreview(name = "home-i261-home-asks-is-this-income", state = HomeIncomeSamples.asks),
+    homePreview(name = "home-i262-home-counted-from-the-question", state = HomeIncomeSamples.counted),
+    homePreview(name = "home-i263-home-not-income-from-the-question", state = HomeIncomeSamples.kept),
+    homePreview(name = "home-i264-home-two-waiting-to-be-asked", state = HomeIncomeSamples.asksTwo),
+    homePreview(name = "home-i265-home-manual-mode-asks", state = HomeIncomeSamples.manualAsks),
+    // Not drawn: money in of an earlier day ("••4521 · 15 Nov") with "2 more after this"; the question at Android's largest
+    // font size; and I 258's long amounts in rupees, "₹1,23,45,678" over "+₹2,00,00,000".
+    homePreview(name = "home-i264-an-earlier-day-two-more", state = HomeIncomeSamples.asksAboutYesterday),
+    homePreview(name = "home-i264-at-the-largest-text", state = HomeIncomeSamples.asksTwo, scroll = HomeScroll.By(470.dp), largestText = true),
+    homePreview(
+        name = "home-i258-long-amounts-in-rupees",
+        state = HomeSamples.nothingWaiting.copy(spentMinor = 1_234_567_800, incomeMinor = 2_000_000_000),
     ),
 )
 
@@ -91,24 +110,29 @@ private sealed interface HomeScroll {
     data object ToEnd : HomeScroll
 }
 
-/** A full-screen preview of [state] inside the main scaffold with the Home tab active, scrolled as [scroll] says. */
-private fun homePreview(name: String, state: HomeUiState, scroll: HomeScroll? = null): PreviewEntry =
+/**
+ * A full-screen preview of [state] inside the main scaffold with the Home tab active, scrolled as [scroll] says; at
+ * Android's largest font size when [largestText].
+ */
+private fun homePreview(name: String, state: HomeUiState, scroll: HomeScroll? = null, largestText: Boolean = false): PreviewEntry =
     PreviewEntry(name = name, fullScreen = true) {
-        val list = rememberLazyListState()
-        val density = LocalDensity.current
-        if (scroll != null) {
-            LaunchedEffect(list) {
-                // Once the list is laid out, with the floating Add measured and its end room in place.
-                withFrameNanos { }
-                withFrameNanos { }
-                when (scroll) {
-                    is HomeScroll.By -> list.scrollBy(with(density) { scroll.distance.toPx() })
-                    // The last item at the top when it could be; the list stops at its end, the end room included.
-                    HomeScroll.ToEnd -> list.scrollToItem((list.layoutInfo.totalItemsCount - 1).coerceAtLeast(0))
+        FontScale(if (largestText) LARGEST_FONT_SCALE else null) {
+            val list = rememberLazyListState()
+            val density = LocalDensity.current
+            if (scroll != null) {
+                LaunchedEffect(list) {
+                    // Once the list is laid out.
+                    withFrameNanos { }
+                    withFrameNanos { }
+                    when (scroll) {
+                        is HomeScroll.By -> list.scrollBy(with(density) { scroll.distance.toPx() })
+                        // The last item at the top when it could be; the list stops at its end.
+                        HomeScroll.ToEnd -> list.scrollToItem((list.layoutInfo.totalItemsCount - 1).coerceAtLeast(0))
+                    }
                 }
             }
-        }
-        MainScaffold(active = MainTab.Home, onSelect = {}) { padding ->
-            HomeScreen(state = state, contentPadding = padding, listState = list)
+            MainScaffold(active = MainTab.Home, onSelect = {}) { padding ->
+                HomeScreen(state = state, contentPadding = padding, listState = list)
+            }
         }
     }

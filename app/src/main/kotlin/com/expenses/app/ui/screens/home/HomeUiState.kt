@@ -20,6 +20,7 @@ import com.expenses.app.ui.screens.activity.ActivityItemId
 import com.expenses.app.ui.screens.currency.SwitchedBar
 import com.expenses.app.ui.screens.paynotif.PayNotifStatus
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.YearMonth
 
 /**
@@ -47,10 +48,6 @@ import java.time.YearMonth
  * or in manual mode, which have no payment card.
  * @param whatsNew "Updated to 0.3.3" with See above the spent card, and the sheet it opens (v0.3.3 81, 82): once, on the
  * first open after an update; null for none.
- * @param ringAmounts the month ring on the spent card (v0.3.3 91, 93; suggestion 9): what each category of the month
- * adds up to, in paise, largest first, as Statistics counts it for This month (the person's share on the Me side, full
- * amounts on the Family side with a family). Empty for no ring: nothing spent yet (92), and the Family side without a
- * family, which has no Family statistics to open.
  * @param lent the LENT AND BORROWED card between CARD BILLS and LATEST (design/spec/screens/02-everyday 248, 250; 1.0.0
  * part E3: design/spec/v1.0.0 E 146, E 147): what friends still owe and what is still to give back, on the Me side only,
  * while either is above 0; null for none.
@@ -63,6 +60,14 @@ import java.time.YearMonth
  * about payments that wait in other currencies than this one, words only; null for none. Never on the family month.
  * @param switched 1.0.0 part G5 (spec-G.md b5; G 199): the switched bar in the top slot after a link opened this
  * currency, words only; null for none.
+ * @param incomeMinor 1.0.0 part I (build/keep/v1.0.0/spec-I.md b11; design/spec/v1.0.0 I 250): the month's income in
+ * [currency], for the Income line on the spent card; 0 reads "₹0". Null for no line: the Family side, with a family or
+ * without one, as income is the person's own. It never changes [spentMinor].
+ * @param question 1.0.0 part I (spec-I.md b3; I 261, I 264, I 265): "Is this income?" about money in, in the payment
+ * card's place; null for none. Never with a payment card or a bar in that place (payments first), never on the Family
+ * side and never outside rupees.
+ * @param incomeBar 1.0.0 part I (I 262, I 263): what the person just answered, with Undo, in the question's place; null
+ * for none.
  */
 @Immutable
 data class HomeUiState(
@@ -79,12 +84,14 @@ data class HomeUiState(
     val billPaidNotices: List<BillPaidNotice> = emptyList(),
     val ignored: IgnoredPayment? = null,
     val whatsNew: WhatsNewBar? = null,
-    val ringAmounts: List<Long> = emptyList(),
     val lent: LentEntry? = null,
     val note: SmsCutNote? = null,
     val currency: String = Expense.INR,
     val waitingElsewhere: WaitingElsewhere? = null,
     val switched: SwitchedBar? = null,
+    val incomeMinor: Long? = null,
+    val question: IncomeQuestion? = null,
+    val incomeBar: HomeIncomeBar? = null,
 ) {
     /**
      * 1.0.0 part G5 (owner G1, option C; spec-G.md b7; G 194 to G 203): whether the greeting has the Me / Family toggle.
@@ -94,10 +101,9 @@ data class HomeUiState(
     val showsSideToggle: Boolean get() = currency == Expense.INR
 
     /**
-     * 1.0.0 (build/keep/v1.0.0/spec-F.md b1, the owner's Q5): whether the floating "+ Add expense" opens Add expense
-     * with Count it in: Family chosen. True on the Family side, with a family or without one (Start fresh is on the Me
-     * side only); the button is then read "Add expense, counts in Family". Family is rupees only (spec-G.md R5): outside
-     * rupees Add expense ignores it.
+     * 1.0.0 (build/keep/v1.0.0/spec-F.md b1, the owner's Q5): whether adding by hand from Home ([HomeEvent.AddExpense])
+     * opens Add expense with Count it in: Family chosen. True on the Family side, with a family or without one. Family is
+     * rupees only (spec-G.md R5): outside rupees Add expense ignores it.
      */
     val addsToFamily: Boolean get() = view == HomeView.Family
 
@@ -468,6 +474,59 @@ data class DetectedPayment(
     val payBack: PayBackFace? = null,
 )
 
+/**
+ * Home's question about money in (1.0.0 part I, spec-I.md b3; design/spec/v1.0.0 I 261, I 264, I 265): "+₹12,000 from
+ * Lumen Design Studio LLP" / "Is this income? It came by bank transfer from a company." with Income and Not income. Only
+ * a rupee bank transfer of ₹1,000 or more from a company-looking payer is ever asked about, once
+ * (`data/income/IncomeAsk`).
+ *
+ * @param id the expense id of the money in.
+ * @param payer who sent it.
+ * @param amountMinor how much, in paise.
+ * @param accountLast4 the last four digits of the account it came into, or null when nothing names one.
+ * @param arrivedAt when its message came, in the phone's time zone: today shows the time ("9:05"), an earlier day its date.
+ * @param app the bank's app whose notification it was read from, named in place of the account (I 265), or null for an
+ * SMS's.
+ * @param moreAfter how many more questions wait after this one: "1 more after this" (I 264).
+ */
+@Immutable
+data class IncomeQuestion(
+    val id: Long,
+    val payer: String,
+    val amountMinor: Long,
+    val accountLast4: String?,
+    val arrivedAt: LocalDateTime,
+    val app: PaymentApp? = null,
+    val moreAfter: Int = 0,
+)
+
+/** What the person just answered to Home's question, with Undo, in its place (1.0.0 part I, spec-I.md b3). */
+@Immutable
+sealed interface HomeIncomeBar {
+    /** The expense id of the money in. */
+    val expenseId: Long
+
+    /**
+     * "Counted as income" / "+₹12,000 from Lumen Design Studio LLP" (I 262), after "Income" and the Count as income sheet.
+     *
+     * @param payer who sent it, or null when nothing names them.
+     * @param amountMinor how much, in minor units of [currency].
+     */
+    data class Counted(
+        override val expenseId: Long,
+        val payer: String?,
+        val amountMinor: Long,
+        val currency: String = Expense.INR,
+    ) : HomeIncomeBar
+
+    /**
+     * "Kept as money in" / "You won't be asked about Lumen Design Studio LLP again." (I 263), after "Not income".
+     *
+     * @param payer who is not asked about again.
+     */
+    data class Kept(override val expenseId: Long, val payer: String) : HomeIncomeBar
+}
+
 /** The payment card's payment, in the tracking body or (1.0.0 part A) in manual mode; null in every other body. */
 val HomeContent.detectedPayment: DetectedPayment?
     get() = when (this) {
@@ -512,12 +571,6 @@ sealed interface HomeEvent {
     /** The spent card was tapped: open Month view, or Month view (Family) on the Family side with a family. */
     data object SpentClicked : HomeEvent
 
-    /**
-     * The month ring on the spent card was tapped: open Statistics on this month, for Me, or for Family on the Family
-     * side with a family (v0.3.3 91, 93).
-     */
-    data object StatisticsClicked : HomeEvent
-
     /** "Add" on the detected payment [paymentId]: count it as the person's own expense. */
     data class AddDetectedPayment(val paymentId: Long) : HomeEvent
 
@@ -546,12 +599,27 @@ sealed interface HomeEvent {
     data object ReviewAll : HomeEvent
 
     /**
-     * The floating "+ Add expense" or Start fresh's "Add one by hand": add an expense by hand, with Family chosen when
+     * 1.0.0 part I (I 261): "Income" on the question about money in [expenseId]: open the Count as income sheet over Home.
+     * Cancel there keeps the question.
+     */
+    data class CountIncome(val expenseId: Long) : HomeEvent
+
+    /**
+     * 1.0.0 part I (I 261): "Not income" on the question about money in [expenseId]: its payer is not asked about and not
+     * counted by itself again. "Kept as money in" with Undo takes the card's place (I 263).
+     */
+    data class NotIncome(val expenseId: Long) : HomeEvent
+
+    /** 1.0.0 part I: "Undo" on [HomeUiState.incomeBar]: the answer about money in [expenseId] is taken back and Home asks again. */
+    data class UndoIncome(val expenseId: Long) : HomeEvent
+
+    /**
+     * "Add one by hand" on Start fresh and on a new currency's card: add an expense by hand, with Family chosen when
      * [HomeUiState.addsToFamily].
      */
     data object AddExpense : HomeEvent
 
-    /** The expense row [id] was tapped: open its details. */
+    /** The expense row [id] was tapped, or the Tag and title of the question about it (1.0.0 part I): open its details. */
     data class ExpenseTapped(val id: ActivityItemId) : HomeEvent
 
     /** "Turn on" on the tip: start automatic tracking, which asks for SMS access. */

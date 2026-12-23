@@ -4,6 +4,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.expenses.app.cardbill.BillPaidNotice
 import com.expenses.app.cardbill.CardBillSummary
+import com.expenses.app.data.income.IncomeAsk
+import com.expenses.app.data.income.IncomeAskEntry
+import com.expenses.app.data.income.IncomeBefore
 import com.expenses.app.data.model.Expense
 import com.expenses.app.data.model.ExpenseScope
 import com.expenses.app.data.model.ExpenseWithAccount
@@ -33,7 +36,6 @@ import com.expenses.app.ui.format.payeeWording
 import com.expenses.app.ui.screens.activity.toActivityItem
 import com.expenses.app.ui.screens.currency.SwitchedBar
 import com.expenses.app.ui.screens.currency.SwitchedByLink
-import com.expenses.app.ui.screens.stats.StatsBuilder
 import com.expenses.app.ui.screens.you.turnSmsTrackingOn
 import com.expenses.app.ui.time.UNDO_BAR_MILLIS
 import com.expenses.app.ui.time.minuteTicks
@@ -53,9 +55,11 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -80,7 +84,8 @@ import kotlinx.coroutines.sync.withLock
  * added yet, the fresh start empty state is shown.
  *
  * @param expenses the expenses.
- * @param settings the person's settings: name and tracking mode.
+ * @param settings the person's settings: name and tracking mode, the open currency, and Home's question list (1.0.0 part
+ * I, `income_asks`).
  * @param clock gives today, the month and the time zone.
  * @param groups the group data: totals, remembered splits and what each split payment is part of.
  * @param authState who is signed in (`AuthRepository.state`).
@@ -130,9 +135,20 @@ import kotlinx.coroutines.sync.withLock
  * and comes back at Undo's tap without waiting for the database, so Home never shows the bar and the card together,
  * nor neither of them, in between.
  *
- * The spent card carries the month ring (v0.3.3 91, 93; flow lane 08, "Suggestion 9"): the month's categories as
- * Statistics counts This month, on the Me side and on the Family side with a family; none with nothing spent (92) and
- * none on the Family side without a family.
+ * **Income** (1.0.0 part I; build/keep/v1.0.0/spec-I.md b3, b11; design/spec/v1.0.0 I 250 to I 265). On the Me side the
+ * spent card says the month's income in the open currency under what was spent ("+₹85,000", "₹0" for none); the two are
+ * apart and one never changes the other. The Family side has none: income is the person's own.
+ *
+ * **Home's question** "Is this income?" (I 261) takes the payment card's place on the Me side, in rupees, about the newest
+ * money in on the question list (`SettingsRepository.incomeAsks`). Payments first: it waits behind a payment card, behind
+ * "Payment ignored" and behind its own bars, and in manual mode it shows only while payment notifications are on, as the
+ * payment card. Each money in is checked again before it shows ([ExpenseRepository.incomeAskStands], and no older than 30
+ * days) and whenever its row changes or Home comes back in front, and one that fails is dropped from the list for good; not
+ * while a bar shows, whose Undo may make it stand again. "Income" opens the Count as income sheet, whose count comes back
+ * here ([onIncomeCounted]) as "Counted as income" with Undo (I 262). "Not income" ([ExpenseRepository.answerNotIncome])
+ * shows "Kept as money in" with Undo (I 263). A bar goes as "Payment ignored" does; at most one bar is there, the last.
+ * Undo puts everything back and the question returns, in one step with its bar. Counted or linked on its own page, the
+ * question goes with no bar here. The bars do not come back after Android stopped the app; an unanswered question does.
  *
  * On the first open after an update, "Updated to 0.3.3" with See shows above the spent card (v0.3.3 81; flow lane 09,
  * "Suggestion 5"), on either side of the toggle. See opens the sheet of notes over Home (82), with the bar under it;
@@ -172,11 +188,23 @@ class HomeViewModel(
     /** Counts the times Home was shown again ([onResumed]), when payment notifications' state is read again. */
     private val shownAgain = MutableStateFlow(0)
 
-    /** Ignore and Undo write one after the other, so a quick Undo always follows the Ignore it takes back. */
+    /**
+     * Ignore, "Not income" and each Undo write one after the other, so a quick Undo always follows what it takes back. A
+     * question is checked and dropped in the same turn, so never one that Undo has just put back.
+     */
     private val writes = Mutex()
 
-    /** Ends "Payment ignored" when its time is up; null while no bar is timed. */
+    /** Ends "Payment ignored", or an income bar, when its time is up; null while no bar is timed. */
     private var undoTimer: Job? = null
+
+    /**
+     * What the answer behind an income bar changed, for its Undo: by money in, until Undo took it. Read and written only
+     * inside [writes].
+     */
+    private val answers = mutableMapOf<Long, IncomeBefore>()
+
+    /** Counts the income bars, so a bar's time never ends the one after it. */
+    private var incomeBars = 0
 
     /** Counts the moment Home stays in front before its switched bar is seen ([onResumed]); null while none runs. */
     private var switchedTimer: Job? = null
@@ -198,13 +226,15 @@ class HomeViewModel(
     val openCurrencyNow: StateFlow<String?> = open.map { it.code }.distinctUntilChanged()
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
-    /** The current month with its spending in the open currency, read again when the month or the currency changes. */
+    /** The current month with its spending and its income in the open currency, read again when the month or the currency changes. */
     private val monthData: Flow<MonthData> = combine(now.months(clock), open) { month, currency -> month to currency }
         .distinctUntilChanged()
         .flatMapLatest { (month, currency) ->
-            combine(expenses.observeMonthTotal(month, currency), expenses.observeMonth(month, currency)) { spent, added ->
-                MonthData(month, spent, added, currency.code, currency.added)
-            }
+            combine(
+                expenses.observeMonthTotal(month, currency),
+                expenses.observeMonth(month, currency),
+                expenses.observeMonthIncome(month, currency),
+            ) { spent, added, income -> MonthData(month, spent, added, income, currency.code, currency.added) }
         }
 
     private val timed = combine(now, monthData) { instant, data -> instant to data }
@@ -257,9 +287,32 @@ class HomeViewModel(
     /** 1.0.0 part G5: what Home says about other currencies: the waiting line and the switched bar. */
     private val currencyLines = combine(waitingElsewhere, switchedByLink.current, ::Pair)
 
-    private val lists = combine(waitingWithBorrowed, latest, splitLabels, cardsAndNotices, currencyLines) {
-            (detected, borrowed), (latest, lend), labels, (cards, paid), (elsewhere, switched) ->
-        Lists(detected, latest, labels, cards, paid, lend, borrowed, elsewhere, switched)
+    /**
+     * 1.0.0 part I (spec-I.md b3): the money in Home may ask about, newest arrival first, each checked again: when the
+     * list or one of the rows changes (Room tells of any change to a payment or its account, so also of an income typed
+     * beside it), when Home comes back in front, and when an income bar goes.
+     */
+    private val questions: Flow<List<AskedMoney>> = combine(
+        settings.incomeAsks,
+        open.map { it.added }.distinctUntilChanged(),
+        local.map { it.incomeBar != null }.distinctUntilChanged(),
+        shownAgain,
+    ) { asks, added, barShows, _ -> Triple(asks, added, barShows) }
+        .flatMapLatest { (asks, added, barShows) ->
+            if (asks.isEmpty()) {
+                flowOf(emptyList())
+            } else {
+                combine(asks.map { expenses.observe(it.expenseId) }) { rows -> asks.zip(rows) }
+                    .mapLatest { asked -> stillAsked(asked, added, drop = !barShows) }
+            }
+        }
+
+    /** What may take the payment card's place: the waiting payments, and Home's questions behind them. */
+    private val waitingAndAsked = combine(waitingWithBorrowed, questions, ::Pair)
+
+    private val lists = combine(waitingAndAsked, latest, splitLabels, cardsAndNotices, currencyLines) {
+            (waitingNow, asked), (latest, lend), labels, (cards, paid), (elsewhere, switched) ->
+        Lists(waitingNow.first, latest, labels, cards, paid, lend, waitingNow.second, elsewhere, switched, asked)
     }
 
     /**
@@ -324,6 +377,7 @@ class HomeViewModel(
         splits,
     ) { appSettings, (instant, thisMonth), shown, side, split ->
         endUndoneBar(side.local.ignored, shown.detected)
+        endUndoneIncomeBar(side.local.incomeBar, shown.asked)
         uiState(appSettings, instant, thisMonth, shown, side, split)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), null)
 
@@ -336,7 +390,8 @@ class HomeViewModel(
 
     /**
      * Handles the events that change data or what the tab shows: the Me or Family toggle, Ignore and its Undo, "Not
-     * now" on the tip, Undo on "Bill marked as paid", and What's new's See and close. Navigation (Add, Split, rows, the
+     * now" on the tip, Undo on "Bill marked as paid", What's new's See and close, and the answers to "Is this income?" with
+     * their Undo. "Income" only notes what the sheet was opened for; the caller opens it. Navigation (Add, Split, rows, the
      * spent card, the split tiles) is handled by the caller.
      */
     fun onEvent(event: HomeEvent) {
@@ -344,6 +399,9 @@ class HomeViewModel(
             is HomeEvent.ViewChanged -> homeView.value = event.view
             is HomeEvent.IgnoreDetectedPayment -> ignore(event.paymentId)
             is HomeEvent.UndoIgnore -> undoIgnore(event.paymentId)
+            is HomeEvent.CountIncome -> local.update { it.copy(counting = state.value?.question?.takeIf { asked -> asked.id == event.expenseId }) }
+            is HomeEvent.NotIncome -> notIncome(event.expenseId)
+            is HomeEvent.UndoIncome -> undoIncome(event.expenseId)
             HomeEvent.DismissTrackingTip -> local.update { it.copy(tipDismissed = true) }
             is HomeEvent.UndoBillPaid -> viewModelScope.launch { expenses.undoBillMatch(event.paymentIds) }
             HomeEvent.SeeWhatsNew -> local.update { it.copy(whatsNew = it.whatsNew?.copy(sheetOpen = true)) }
@@ -386,12 +444,15 @@ class HomeViewModel(
 
     /**
      * Home left the screen (another tab or screen opened, or the phone was locked): "Payment ignored" goes, also when
-     * it has no time limit. The payment stays ignored. "Updated to 0.3.3" goes too, unless its sheet is open (the scrim
-     * keeps the tabs out of reach, so only the phone itself left): then both stay until the sheet is closed.
+     * it has no time limit. The payment stays ignored. An income bar goes too, and its answer stays. "Updated to 0.3.3"
+     * goes too, unless its sheet is open (the scrim keeps the tabs out of reach, so only the phone itself left): then
+     * both stay until the sheet is closed.
      */
     fun onHomeLeft() {
         undoTimer?.cancel()
-        local.update { it.copy(ignored = null, whatsNew = it.whatsNew?.takeIf { bar -> bar.sheetOpen }) }
+        local.update {
+            it.copy(ignored = null, incomeBar = null, counting = null, whatsNew = it.whatsNew?.takeIf { bar -> bar.sheetOpen })
+        }
         // 1.0.0 part G5 (spec-G.md b5, G 199): the switched bar goes once Home was left after showing it. Not when Home
         // was in front only for the moment a link took to open its screen over it: the person comes back to it.
         switchedTimer?.cancel()
@@ -401,7 +462,7 @@ class HomeViewModel(
 
     /**
      * Ignore on the payment card: the bar names the payment at once and the card leaves, then the payment is ignored. A
-     * bar already shown for another payment is replaced, and that payment stays ignored.
+     * bar already shown for another payment is replaced, and that payment stays ignored; so is an income bar.
      */
     private fun ignore(paymentId: Long) {
         val payment = state.value?.content?.detectedPayment?.takeIf { it.id == paymentId }
@@ -410,6 +471,7 @@ class HomeViewModel(
                 // Without the card's details there is nothing to name; the payment is still ignored.
                 ignored = payment?.let { shown -> IgnoredBar(shown.toIgnored()) },
                 ignoring = it.ignoring + paymentId,
+                incomeBar = null,
             )
         }
         undoTimer?.cancel()
@@ -462,12 +524,127 @@ class HomeViewModel(
     }
 
     /**
+     * The questions among [asked] that still stand (spec-I.md b3), in its order: the row is there and
+     * [ExpenseRepository.incomeAskStands] says so. One that does not is taken off the question list for good when [drop].
+     */
+    private suspend fun stillAsked(
+        asked: List<Pair<IncomeAskEntry, ExpenseWithAccount?>>,
+        added: Set<String>,
+        drop: Boolean,
+    ): List<AskedMoney> = writes.withLock {
+        asked.mapNotNull { (ask, row) ->
+            val stands = row != null && expenses.incomeAskStands(ask.expenseId, added)
+            if (!stands && drop) settings.removeIncomeAsk(ask.expenseId)
+            row?.takeIf { stands }?.let { AskedMoney(it, ask.arrivedAt) }
+        }
+    }
+
+    /**
+     * "Not income" on Home's question (I 263): the bar takes the card's place at once, then the payer's rule is written and
+     * the question leaves the list. A question that does not stand any more (its money in was counted, linked or deleted
+     * meanwhile) changes nothing, and the bar goes.
+     */
+    private fun notIncome(expenseId: Long) {
+        val question = state.value?.question?.takeIf { it.id == expenseId } ?: return
+        val bar = showIncomeBar(HomeIncomeBar.Kept(expenseId, question.payer))
+        local.update { it.copy(answered = it.answered + (expenseId to question.payer)) }
+        viewModelScope.launch {
+            val written = writes.withLock {
+                val askedAt = settings.incomeAsks.first().firstOrNull { it.expenseId == expenseId }?.arrivedAt
+                val stands = expenses.incomeAskStands(expenseId, open.first().added)
+                val before = if (stands) expenses.answerNotIncome(expenseId) else null
+                settings.removeIncomeAsk(expenseId)
+                if (before != null) answers[expenseId] = before.copy(askedAt = askedAt)
+                before != null
+            }
+            if (!written) {
+                local.update { state ->
+                    // Nothing was said about the payer, so what else they sent may still be asked about.
+                    state.copy(answered = state.answered + (expenseId to null), incomeBar = state.incomeBar?.takeIf { it.serial != bar })
+                }
+            }
+        }
+    }
+
+    /**
+     * The Count as income sheet opened from Home's question counted the money in (`INCOME_COUNTED_KEY`): "Counted as
+     * income" with Undo (I 262). [token] is what it changed ([IncomeBefore.encode]); anything else is ignored.
+     */
+    fun onIncomeCounted(token: String) {
+        val before = IncomeBefore.decode(token) ?: return
+        val asked = local.value.counting?.takeIf { it.id == before.expenseId }
+        // Known at once from the question; read again when Android stopped the app while the sheet was open.
+        if (asked != null) showIncomeBar(HomeIncomeBar.Counted(asked.id, asked.payer, asked.amountMinor))
+        viewModelScope.launch {
+            writes.withLock { answers[before.expenseId] = before }
+            if (asked == null) {
+                val row = expenses.get(before.expenseId) ?: return@launch
+                showIncomeBar(HomeIncomeBar.Counted(row.id, row.payee, row.amountMinor, row.currency))
+            }
+        }
+    }
+
+    /** Shows [bar] in the question's place, instead of any bar there, timed as "Payment ignored" is; returns its serial. */
+    private fun showIncomeBar(bar: HomeIncomeBar): Int {
+        val serial = ++incomeBars
+        undoTimer?.cancel()
+        local.update { it.copy(ignored = null, counting = null, incomeBar = IncomeBarShown(bar, serial)) }
+        undoTimer = undoTimeout()?.let { millis ->
+            viewModelScope.launch {
+                sleep(millis)
+                local.update { state ->
+                    val shown = state.incomeBar
+                    if (shown != null && shown.serial == serial && !shown.undoing) state.copy(incomeBar = null) else state
+                }
+            }
+        }
+        return serial
+    }
+
+    /**
+     * Undo on an income bar: what the answer changed is as it was ([ExpenseRepository.undoIncome]) and the question goes
+     * back on the list with the time it arrived. The bar stays (Undo does nothing more) until the question is back, so the
+     * two swap in one step; with nothing to ask again it just goes.
+     */
+    private fun undoIncome(expenseId: Long) {
+        val bar = local.value.incomeBar
+        if (bar == null || bar.bar.expenseId != expenseId || bar.undoing) return
+        undoTimer?.cancel()
+        local.update { state -> state.copy(incomeBar = state.incomeBar?.takeIf { it.serial == bar.serial }?.copy(undoing = true)) }
+        viewModelScope.launch {
+            val asksAgain = writes.withLock {
+                val before = answers.remove(expenseId) ?: return@withLock false
+                expenses.undoIncome(before)
+                val askedAt = before.askedAt ?: return@withLock false
+                settings.addIncomeAsk(expenseId, askedAt)
+                expenses.incomeAskStands(expenseId, open.first().added)
+            }
+            local.update { state ->
+                val shown = state.incomeBar
+                state.copy(
+                    answered = state.answered - expenseId,
+                    incomeBar = if (shown?.serial == bar.serial) shown.copy(undoWritten = true).takeIf { asksAgain } else shown,
+                )
+            }
+        }
+    }
+
+    /** Once Undo's write ended and the question is back, the income bar is done, as [endUndoneBar]. */
+    private fun endUndoneIncomeBar(bar: IncomeBarShown?, asked: List<AskedMoney>) {
+        if (bar == null || !bar.backOnList(asked)) return
+        local.update { if (it.incomeBar == bar) it.copy(incomeBar = null) else it }
+    }
+
+    /**
      * Home is in front again (1.0.0 part A, S8): payment notifications' state is read again, as Android's access or the
-     * apps on this phone may have changed while the person was away. 1.0.0 part G5: after [SWITCHED_BAR_SEEN_MILLIS] in
+     * apps on this phone may have changed while the person was away. 1.0.0 part I: Home's questions are checked again too
+     * (something may have been counted, linked or deleted meanwhile), and a Count as income sheet opened over Home is
+     * closed. 1.0.0 part G5: after [SWITCHED_BAR_SEEN_MILLIS] in
      * front, the switched bar Home shows counts as seen, and goes when Home is left ([onHomeLeft]).
      */
     fun onResumed() {
         shownAgain.update { it + 1 }
+        local.update { it.copy(counting = null) }
         switchedTimer?.cancel()
         switchedSeen = false
         switchedTimer = viewModelScope.launch {
@@ -521,14 +698,26 @@ class HomeViewModel(
         // The waiting list is oldest first, as on Review payments; the oldest waits longest, so it is shown.
         val card = detected.firstOrNull()?.takeIf { cardShown }
             ?.toDetectedPayment(now, detected.size - 1, split.lastSplitWith, lists.borrowed, thisMonth.addedCurrencies)
+        // Manual mode has a payment card only while payment notifications are on (A 17); else nothing to ignore.
+        val ignored = bar?.payment?.takeIf { cardShown }
+        // 1.0.0 part I (spec-I.md b3): on the Me side in rupees, behind a payment card and any bar (payments first).
+        val asksHere = rupees && !family && cardShown
+        val incomeBar = local.incomeBar?.takeIf { asksHere && !it.backOnList(lists.asked) }?.bar
+        val question = if (asksHere && card == null && ignored == null && incomeBar == null) {
+            // While the sheet opened from the question is up, the question stays as it was behind it.
+            local.counting ?: questionOf(lists.asked, local.answered, now)
+        } else {
+            null
+        }
         val content = when {
             // 1.0.0 part G5 (G 194): another currency with nothing listed and no payment card, in either mode.
             !rupees && card == null && latest.isEmpty() -> HomeContent.StartFresh
             // 02 draws no split tiles, also for someone who splits (its Latest has a Flat 302 share).
             manual -> HomeContent.Manual(
                 // Two yellow cards never show together: the tip waits until the note's "Got it" (spec b9, D 74). It is
-                // about bank SMS in rupees: none in another currency (spec-G.md b7, G 201).
-                showTrackingTip = rupees && !local.tipDismissed && note == null,
+                // about bank SMS in rupees: none in another currency (spec-G.md b7, G 201). It waits behind Home's question
+                // too (1.0.0 part I, I 265).
+                showTrackingTip = rupees && !local.tipDismissed && note == null && question == null,
                 latest = latestItems,
                 detected = card,
             )
@@ -555,11 +744,8 @@ class HomeViewModel(
             // rupees only (spec-G.md decision 7).
             cardBills = if (family || !rupees) emptyList() else lists.cardBills,
             billPaidNotices = if (family || !rupees) emptyList() else lists.paidNotices,
-            // Manual mode has a payment card only while payment notifications are on (A 17); else nothing to ignore.
-            ignored = bar?.payment?.takeUnless { content is HomeContent.Manual && !appSettings.paymentNotificationsOn },
+            ignored = ignored,
             whatsNew = local.whatsNew,
-            // Without a family the Family side has no Family statistics to open, so no ring.
-            ringAmounts = if (family) emptyList() else ringAmountsOf(thisMonth.added, thisMonth.currency),
             // Loans are the person's own: on the Me side only, while something is still to come back (C 50) or, 1.0.0
             // part E3, still to give back (spec-E.md b12, E 146, E 147).
             lent = if (family) null else LentEntry.of(side.lend, thisMonth.currency),
@@ -569,6 +755,35 @@ class HomeViewModel(
             // 1.0.0 part G5 (b11): with the payment card's gate in manual mode.
             waitingElsewhere = lists.waitingElsewhere?.takeIf { cardShown },
             switched = lists.switched?.takeIf { it.shown == (if (family) Expense.INR else thisMonth.currency) },
+            // 1.0.0 part I (spec-I.md b8, b11): the person's own income, never on the Family side.
+            incomeMinor = if (family) null else thisMonth.incomeMinor,
+            question = question,
+            incomeBar = incomeBar,
+        )
+    }
+
+    /**
+     * Home's question about the newest of [asked] that [answered] says nothing about, neither the money in nor its payer
+     * (what else they sent leaves the list once it is checked again), with how many wait after it, or null for none. One
+     * that arrived more than 30 days before [now] is not asked any more ([IncomeAsk.KEEP]; the list drops it at the next
+     * start of the app), nor one whose payer lost its name.
+     */
+    private fun questionOf(asked: List<AskedMoney>, answered: Map<Long, String?>, now: Instant): IncomeQuestion? {
+        val oldest = now.minus(IncomeAsk.KEEP)
+        val waiting = asked.filter { (row, arrivedAt) ->
+            val payer = row.expense.payee
+            row.expense.id !in answered && payer != null && payer !in answered.values && !arrivedAt.isBefore(oldest)
+        }
+        val newest = waiting.firstOrNull()?.row ?: return null
+        val money = newest.expense
+        return IncomeQuestion(
+            id = money.id,
+            payer = money.payee.orEmpty(),
+            amountMinor = money.amountMinor,
+            accountLast4 = newest.account?.last4,
+            arrivedAt = (money.smsReceivedAt ?: money.occurredAt).atZone(clock.zone).toLocalDateTime(),
+            app = PaymentApps.of(money.notificationApp),
+            moreAfter = waiting.size - 1,
         )
     }
 
@@ -630,24 +845,8 @@ class HomeViewModel(
             } else {
                 FamilyCaption.Alone(count)
             },
-            // As Statistics on Family counts it: full amounts, card bill payments left out.
-            ringAmounts = familyMonth?.categories.orEmpty()
-                .filter { it.category.countsAsSpending }
-                .map { it.totalMinor }
-                .filter { it > 0 }
-                .sortedDescending(),
         )
     }
-
-    /**
-     * The month ring's amounts on the Me side from the month's ADDED expenses [added]: Statistics' This month for Me
-     * (`StatsBuilder`), the person's share of each counted debit in the open [currency], one amount a category or own
-     * category.
-     */
-    private fun ringAmountsOf(added: List<ExpenseWithAccount>, currency: String): List<Long> = StatsBuilder.categoriesOf(
-        added.filter { StatsBuilder.counts(it.expense, currency) }
-            .map { Triple(it.expense.category, it.customCategory, it.expense.myShareMinor) },
-    ).map { it.totalMinor }.filter { it > 0 }
 
     /**
      * What a Family expense adds to the family's month: the whole amount of an Indian rupee debit; nothing for a card
@@ -699,18 +898,19 @@ class HomeViewModel(
         }
     }
 
-    /** The current month, its counted spending and its added expenses, newest first. */
+    /** The current month, its counted spending, its added expenses, newest first, and its income. */
     private data class MonthData(
         val month: YearMonth,
         val spentMinor: Long,
         val added: List<ExpenseWithAccount>,
+        val incomeMinor: Long,
         val currency: String = Expense.INR,
         val addedCurrencies: Set<String> = setOf(Expense.INR),
     )
 
     /**
-     * The waiting payments (oldest first), the latest expenses, what each split payment is part of, the card bills and
-     * the bills Card bill payments just closed.
+     * The waiting payments (oldest first), the latest expenses, what each split payment is part of, the card bills, the
+     * bills Card bill payments just closed and the money in Home may ask about (newest arrival first).
      */
     private data class Lists(
         val detected: List<ExpenseWithAccount>,
@@ -722,7 +922,11 @@ class HomeViewModel(
         val borrowed: BorrowedOpen = BorrowedOpen(),
         val waitingElsewhere: WaitingElsewhere? = null,
         val switched: SwitchedBar? = null,
+        val asked: List<AskedMoney> = emptyList(),
     )
+
+    /** Money in Home may ask about, with the time its question list keeps for it. */
+    private data class AskedMoney(val row: ExpenseWithAccount, val arrivedAt: Instant)
 
     /**
      * What splitting adds to Home.
@@ -743,6 +947,10 @@ class HomeViewModel(
      * @param noteSheet what the note's banner opened over Home, or null for nothing.
      * @param noteGotIt "Got it" was tapped on the note: it is gone before the settings say so.
      * @param askingForTile Android's add-tile dialog, asked from the note, has not answered yet.
+     * @param incomeBar what was just answered to Home's question, with Undo, or null for none.
+     * @param answered the money in "Not income" was said about here with its payer, never asked about again unless Undo
+     * brings it back; a null payer for one that could not be answered any more.
+     * @param counting the question whose "Income" opened the Count as income sheet, kept behind it; null for none.
      */
     private data class LocalState(
         val tipDismissed: Boolean = false,
@@ -752,7 +960,28 @@ class HomeViewModel(
         val noteSheet: NoteSheet? = null,
         val noteGotIt: Boolean = false,
         val askingForTile: Boolean = false,
+        val incomeBar: IncomeBarShown? = null,
+        val answered: Map<Long, String?> = emptyMap(),
+        val counting: IncomeQuestion? = null,
     )
+
+    /**
+     * An income bar.
+     *
+     * @param bar what it says.
+     * @param serial which one it is, counted up.
+     * @param undoing Undo was tapped: the bar stays, doing nothing more, until the question is back.
+     * @param undoWritten Undo's write ended with the question on the list again.
+     */
+    private data class IncomeBarShown(
+        val bar: HomeIncomeBar,
+        val serial: Int,
+        val undoing: Boolean = false,
+        val undoWritten: Boolean = false,
+    ) {
+        /** Undo is done: the question is back, so it shows instead of the bar. */
+        fun backOnList(asked: List<AskedMoney>): Boolean = undoWritten && asked.any { it.row.expense.id == bar.expenseId }
+    }
 
     /**
      * "Payment ignored" for [payment].

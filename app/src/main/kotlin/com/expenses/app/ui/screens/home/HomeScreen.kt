@@ -37,11 +37,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.isTraversalGroup
-import androidx.compose.ui.semantics.onClick
-import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
@@ -56,14 +52,13 @@ import com.expenses.app.notify.PaymentApp
 import com.expenses.app.ui.components.AppButton
 import com.expenses.app.ui.components.Avatar
 import com.expenses.app.ui.components.BalanceCard
+import com.expenses.app.ui.components.BalanceCardIncome
 import com.expenses.app.ui.components.Banner
-import com.expenses.app.ui.components.BottomNavDockTop
 import com.expenses.app.ui.components.ButtonSize
 import com.expenses.app.ui.components.ButtonStyle
 import com.expenses.app.ui.components.EmptyState
 import com.expenses.app.ui.components.InfoRow
 import com.expenses.app.ui.components.LocalSelfPhoto
-import com.expenses.app.ui.components.MonthRingData
 import com.expenses.app.ui.components.OnRaisedSurface
 import com.expenses.app.ui.components.PlaceholderCard
 import com.expenses.app.ui.components.SectionLabel
@@ -85,6 +80,7 @@ import com.expenses.app.ui.icons.AppIcon
 import com.expenses.app.ui.motion.AnimatedItem
 import com.expenses.app.ui.motion.AnimatedOverlay
 import com.expenses.app.ui.screens.activity.ActivityItem
+import com.expenses.app.ui.screens.activity.ActivityItemId
 import com.expenses.app.ui.screens.activity.ActivityItemRow
 import com.expenses.app.ui.screens.cardbill.dayMonth
 import com.expenses.app.ui.screens.currency.SwitchedBar
@@ -101,21 +97,13 @@ import com.expenses.app.ui.theme.Space
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 
 /** Width of the yellow outline of the payment and tip cards. Figma counts it as layout, inside the 16 padding. */
 private val HighlightBorderWidth = 2.dp
 
-/** The line between the payment's actions and "Review all" (Figma 1). */
+/** The line between the card's actions and what waits after it (Figma 1). */
 private val DividerHeight = 1.dp
-
-/**
- * From the floating "+ Add expense" down to the bottom navigation's dock, and from the end of the list up to the button
- * (build/keep/v1.0.0/spec-F.md b1; design/spec/v1.0.0 F 150, F 153).
- */
-private val FloatingAddGap = Space.s12
-
-/** The two parts of Home's layout, measured in this order: the floating "+ Add expense", then the list under it. */
-private enum class HomeSlot { FloatingAdd, List }
 
 /**
  * The Home tab: greeting with the Me or Family toggle, the month's spending, and below it either the payment
@@ -125,8 +113,7 @@ private enum class HomeSlot { FloatingAdd, List }
  * family, 02-everyday/51; the invite's state with one, 06-family/03 and 04), and with a family the family month's By
  * person, Top categories and Latest replace the rest (06-family/02 to 07). After an update, "Updated to 0.3.3" with See
  * sits right above the spent card (v0.3.3 81), and its sheet covers the whole scaffold, the bottom navigation included
- * (82); Back closes the sheet. With something spent, the month ring at the spent card's top right shows the month by
- * category and opens Statistics (91, 93; none with nothing spent, 92). After onboarding, until its "Got it", the note
+ * (82); Back closes the sheet. After onboarding, until its "Got it", the note
  * about the banks' SMS for small payments is a banner in the same place, under "Updated to 1.0.0" (design/spec/v1.0.0
  * D 70, D 71); it opens the note as a sheet over the whole scaffold (D 78), and Back closes that sheet.
  *
@@ -137,16 +124,14 @@ private enum class HomeSlot { FloatingAdd, List }
  * (G 197, G 198; on the Family side after the Family card), and after a link opened this currency the switched bar
  * says so in the top slot, under the offline and bill-paid bars (G 199). Both are words only, read as text.
  *
- * **The floating "+ Add expense"** (1.0.0, build/keep/v1.0.0/spec-F.md b1; design/spec/v1.0.0 F 150 to F 157) is on
- * every Home, Me and Family, whatever follows the spent card: a Primary Large button 16 from the right edge and 12
- * above the bottom navigation's dock, over the list. It never hides or moves while the list scrolls; it moves with the
- * page when tabs change and presses as every Primary button (the 3D press and `haptic/press`). It opens Add expense,
- * with Family chosen on the Family side ([HomeUiState.addsToFamily]). The list ends with room for it (its measured
- * height, so it holds at any font size; measured before the list, so the room is there from the list's first frame,
- * also when Home comes back at the end of its list): scrolled to the end, the last item stops 12 above it, so nothing
- * stays covered. Screen readers read it first on the page, as "Add expense" ("Add expense, counts in Family" on the
- * Family side). The sheets over Home cover it with their scrim. LATEST has no "+ Add" and manual mode no "Add expense"
- * at the end; Start fresh keeps "Add one by hand".
+ * **Income** (1.0.0 part I; build/keep/v1.0.0/spec-I.md b3, b11; design/spec/v1.0.0 I 250 to I 265): on the Me side the
+ * spent card has the month's Income line under its caption, in any currency; the Family side has none. In rupees Home may
+ * ask "Is this income?" about money in, in the payment card's place while no payment waits (I 261), and says there what
+ * the person answered, with Undo (I 262, I 263).
+ *
+ * The list has nothing to add an expense with but "Add one by hand" on Start fresh and in a new currency: LATEST has no
+ * "+ Add" and manual mode no "Add expense" at the end. Scrolled to its end, the last row stops 8 above the bottom
+ * navigation, as on the other tabs (build/keep/v1.0.0/spec-J.md R42, R43).
  *
  * The screen draws only what lies between the status bar and the bottom navigation; the body scrolls and runs
  * under the bottom navigation.
@@ -174,49 +159,18 @@ fun HomeScreen(
     } else {
         Space.s12
     }
-    val start = contentPadding.calculateStartPadding(layoutDirection) + Space.s16
-    val end = contentPadding.calculateEndPadding(layoutDirection) + Space.s16
-    // The floating Add's bottom edge: 12 above the dock, which starts BottomNavDockTop below the navigation's top.
-    val addBottom = (contentPadding.calculateBottomPadding() - BottomNavDockTop).coerceAtLeast(0.dp) + FloatingAddGap
-    // The floating Add is measured before the list, in the same pass, so the list's first measure already ends with the
-    // room for it (it grows with the font size, F 157). Coming back to Home with a kept scroll position near the end,
-    // the list then keeps it as it was instead of first fitting it to a list without that room.
-    // One traversal group, so screen readers can be told to read the floating Add before the list.
-    SubcomposeLayout(modifier = modifier.fillMaxSize().semantics { isTraversalGroup = true }) { constraints ->
-        val loose = constraints.copy(minWidth = 0, minHeight = 0)
-        val add = subcompose(HomeSlot.FloatingAdd) {
-            FloatingAddExpense(
-                family = state.addsToFamily,
-                onClick = { onEvent(HomeEvent.AddExpense) },
-                // The start padding keeps it within the page at the largest text: at most 328 wide on a 360 phone.
-                modifier = Modifier.padding(start = start, end = end, bottom = addBottom),
-            )
-        }.map { it.measure(loose) }
-        // From the page's bottom to the floating Add's top: its height and the space under it down to the page's bottom.
-        val addHeight = add.maxOfOrNull { it.height } ?: 0
-        val list = subcompose(HomeSlot.List) {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                state = listState,
-                contentPadding = PaddingValues(
-                    start = start,
-                    top = contentPadding.calculateTopPadding() + bodyTop,
-                    end = end,
-                    // The end room (F 153): scrolled to the end, the last item stops 12 above the floating Add.
-                    bottom = addHeight.toDp() + FloatingAddGap,
-                ),
-                verticalArrangement = Arrangement.spacedBy(Space.s12),
-            ) {
-                homeItems(state, onEvent)
-            }
-        }.map { it.measure(constraints) }
-        val width = list.maxOfOrNull { it.width } ?: constraints.minWidth
-        val height = list.maxOfOrNull { it.height } ?: constraints.minHeight
-        layout(width, height) {
-            // The list first, so the floating Add is drawn over it and takes the touches where it is.
-            list.forEach { it.placeRelative(0, 0) }
-            add.forEach { it.placeRelative(width - it.width, height - it.height) }
-        }
+    LazyColumn(
+        modifier = modifier.fillMaxSize(),
+        state = listState,
+        contentPadding = PaddingValues(
+            start = contentPadding.calculateStartPadding(layoutDirection) + Space.s16,
+            top = contentPadding.calculateTopPadding() + bodyTop,
+            end = contentPadding.calculateEndPadding(layoutDirection) + Space.s16,
+            bottom = contentPadding.calculateBottomPadding() + Space.s8,
+        ),
+        verticalArrangement = Arrangement.spacedBy(Space.s12),
+    ) {
+        homeItems(state, onEvent)
     }
     val whatsNewSheet = state.whatsNew?.takeIf { it.sheetOpen }?.whatsNew
     val noteSheet = state.note?.takeIf { it.sheet == NoteSheet.Note }
@@ -285,18 +239,17 @@ private fun LazyListScope.homeItems(state: HomeUiState, onEvent: (HomeEvent) -> 
             AnimatedItem {
                 val month = monthName(state.month)
                 val caption = state.familyCaption
-                // The month ring opens Statistics (v0.3.3 91, 93); none with nothing spent (92).
-                val ringDescription = stringResource(
-                    if (state.content is HomeContent.FamilyMonth) R.string.home_ring_family else R.string.home_ring_me,
-                )
                 BalanceCard(
                     label = if (caption != null) familySpentLabel(caption, month) else stringResource(R.string.home_spent_label, month),
                     amount = formatMoney(state.spentMinor, state.currency),
                     caption = if (caption != null) familyCaptionText(caption) else spentCaption(state),
                     onClick = { onEvent(HomeEvent.SpentClicked) },
                     fadeKey = state.view,
-                    ring = state.ringAmounts.takeIf { it.isNotEmpty() }?.let { MonthRingData(it, ringDescription) },
-                    onRingClick = { onEvent(HomeEvent.StatisticsClicked) },
+                    // 1.0.0 part I (I 250): the person's own income, none on the Family side.
+                    income = state.incomeMinor?.let { BalanceCardIncome(amountMinor = it, currency = state.currency) },
+                    opens = stringResource(
+                        if (state.content is HomeContent.FamilyMonth) R.string.home_spent_opens_family else R.string.home_spent_opens,
+                    ),
                 )
             }
         }
@@ -313,6 +266,19 @@ private fun LazyListScope.homeItems(state: HomeUiState, onEvent: (HomeEvent) -> 
         // so a bar that names the next one ignored comes in as new and is read out again.
         item(key = "ignored-${ignored.paymentId}") {
             AnimatedItem { IgnoredBanner(ignored, onUndo = { onEvent(HomeEvent.UndoIgnore(ignored.paymentId)) }) }
+        }
+    }
+    state.incomeBar?.let { bar ->
+        // 1.0.0 part I (I 262, I 263): in the question's place, keyed by the money in, as "Payment ignored" is.
+        item(key = "income-bar-${bar.expenseId}") {
+            AnimatedItem { IncomeAnsweredBanner(bar, onUndo = { onEvent(HomeEvent.UndoIncome(bar.expenseId)) }) }
+        }
+    }
+    state.question?.let { question ->
+        // 1.0.0 part I (I 261): in the payment card's place while no payment waits. Keyed by the money in, so the next
+        // question fades in where the answered one was.
+        item(key = "is-this-income-${question.id}") {
+            AnimatedItem { IncomeQuestionCard(question, today = state.today, onEvent = onEvent) }
         }
     }
     when (val content = state.content) {
@@ -386,8 +352,8 @@ private fun LazyListScope.trackingItems(
         item(key = "card-bills") { AnimatedItem { CardBillsCard(bills = cardBills, onOpen = { onEvent(HomeEvent.OpenCardBill(it)) }) } }
     }
     lentItems(lent, onEvent)
-    // The LATEST label alone: the floating "+ Add expense" took the place of its "+ Add" (spec-F.md b1, F 150). With
-    // nothing under it, no label, as in manual mode (the Family side with no family yet, a waiting payment only).
+    // The LATEST label alone, with no "+ Add" (spec-F.md b1). With nothing under it, no label, as in manual mode (the
+    // Family side with no family yet, a waiting payment only).
     if (content.latest.isNotEmpty()) {
         item(key = "latest-header") { AnimatedItem { SectionLabel(text = stringResource(R.string.home_latest_title)) } }
         expenseItems(content.latest, onEvent)
@@ -396,8 +362,8 @@ private fun LazyListScope.trackingItems(
 
 /**
  * The manual-mode body: the payment waiting while payment notifications are on (1.0.0 part A, A 17), the tracking tip,
- * LENT AND BORROWED (H 233), the Latest label and the latest expenses. The floating "+ Add expense" replaced the button at the end of the
- * list (spec-F.md b1, F 151).
+ * LENT AND BORROWED (H 233), the Latest label and the latest expenses. No "Add expense" at the end of the list (spec-F.md
+ * b1).
  */
 private fun LazyListScope.manualItems(content: HomeContent.Manual, lent: LentEntry?, onEvent: (HomeEvent) -> Unit) {
     content.detected?.let { payment ->
@@ -656,7 +622,161 @@ private fun IgnoredBanner(payment: IgnoredPayment, onUndo: () -> Unit) {
 }
 
 /**
- * The raised card with a yellow outline and a yellow band under it, used for the detected payment and the tip.
+ * What the person answered to "Is this income?", in the question's place with a Secondary Medium "Undo", in the look of
+ * "Payment ignored" (1.0.0 part I, spec-I.md b3): the 3D sprout "Counted as income" / "+₹12,000 from Lumen Design Studio
+ * LLP" (I 262), or the 3D plus "Kept as money in" / "You won't be asked about Lumen Design Studio LLP again." (I 263).
+ * Screen readers read it out when it appears, "plus ₹12,000" for "+₹12,000".
+ */
+@Composable
+private fun IncomeAnsweredBanner(bar: HomeIncomeBar, onUndo: () -> Unit) {
+    val title: String
+    val subtitle: String
+    val spoken: String
+    when (bar) {
+        is HomeIncomeBar.Counted -> {
+            val amount = formatMoney(bar.amountMinor, bar.currency)
+            title = stringResource(R.string.income_bar_counted_title)
+            subtitle = incomeFrom(stringResource(R.string.income_amount_plus, amount), bar.payer)
+            spoken = spokenMoneyText(
+                stringResource(R.string.home_income_counted_spoken, title, incomeFrom(stringResource(R.string.income_amount_spoken, amount), bar.payer)),
+            )
+        }
+        is HomeIncomeBar.Kept -> {
+            title = stringResource(R.string.home_income_kept_title)
+            subtitle = stringResource(R.string.home_income_kept_body, bar.payer)
+            spoken = stringResource(R.string.income_bar_spoken, title, subtitle)
+        }
+    }
+    Banner(
+        title = title,
+        subtitle = subtitle,
+        icon = if (bar is HomeIncomeBar.Counted) AppIcon.Sprout else AppIcon.Plus,
+        spoken = spoken,
+    ) {
+        AppButton(
+            label = stringResource(R.string.income_bar_undo),
+            onClick = onUndo,
+            style = ButtonStyle.Secondary,
+            size = ButtonSize.Medium,
+        )
+    }
+}
+
+/** "+₹12,000 from Lumen Design Studio LLP" with [amount] as given, or [amount] alone for a payer nothing names. */
+@Composable
+private fun incomeFrom(amount: String, payer: String?): String =
+    if (payer == null) amount else stringResource(R.string.income_bar_counted_from, amount, payer)
+
+/**
+ * Home's question about money in (1.0.0 part I, spec-I.md b3; design/spec/v1.0.0 I 261, I 264, I 265), in the payment
+ * card's frame: the Tag "Money in" with where it was read and when ("••4521 · 9:05"; "HDFC Bank · 9:05" for a bank app's
+ * notification; an earlier day's date), "+₹12,000 from Lumen Design Studio LLP", "Is this income? It came by bank transfer
+ * from a company.", then Income and Not income. With more waiting, "1 more after this" under a line: text, not a button.
+ *
+ * The Tag, the title and the question are one target that opens the money in's page, and one stop for screen readers:
+ * "Money in, plus ₹12,000 from Lumen Design Studio LLP. Is this income? It came by bank transfer from a company."
+ *
+ * @param question what is asked.
+ * @param today today's date: the money in of today shows its time.
+ * @param onEvent receives the answer.
+ */
+@Composable
+private fun IncomeQuestionCard(question: IncomeQuestion, today: LocalDate, onEvent: (HomeEvent) -> Unit) {
+    HighlightCard {
+        val tag = stringResource(R.string.home_income_tag)
+        val ask = stringResource(R.string.home_income_question)
+        val amount = formatMoney(question.amountMinor, Expense.INR)
+        val said = stringResource(
+            R.string.home_income_card_spoken,
+            tag,
+            stringResource(R.string.income_bar_counted_from, stringResource(R.string.income_amount_spoken, amount), question.payer),
+            ask,
+        )
+        Column(
+            modifier = Modifier
+                .clip(RoundedCornerShape(Radius.sm))
+                .clickable(onClickLabel = stringResource(R.string.home_income_open)) {
+                    onEvent(HomeEvent.ExpenseTapped(ActivityItemId.Expense(question.id)))
+                }
+                .semantics { contentDescription = said },
+            verticalArrangement = Arrangement.spacedBy(Space.s12),
+        ) {
+            Row(modifier = Modifier.fillMaxWidth().clearAndSetSemantics {}, verticalAlignment = Alignment.CenterVertically) {
+                Tag(label = tag, tone = TagTone.Brand)
+                AppText(
+                    text = incomeSourceText(question, today),
+                    style = AppTheme.type.caption,
+                    modifier = Modifier.weight(1f).padding(start = Space.s8),
+                    color = AppTheme.colors.textSecondary,
+                    textAlign = TextAlign.End,
+                )
+            }
+            Column(modifier = Modifier.clearAndSetSemantics {}, verticalArrangement = Arrangement.spacedBy(Space.s4)) {
+                AppText(
+                    text = stringResource(R.string.income_bar_counted_from, stringResource(R.string.income_amount_plus, amount), question.payer),
+                    style = AppTheme.type.headingL,
+                    modifier = Modifier.fillMaxWidth(),
+                    color = AppTheme.colors.textPrimary,
+                )
+                AppText(
+                    text = ask,
+                    style = AppTheme.type.bodyM,
+                    modifier = Modifier.fillMaxWidth(),
+                    color = AppTheme.colors.textSecondary,
+                )
+            }
+        }
+        EqualActions(spacing = Space.s8) {
+            AppButton(
+                label = stringResource(R.string.home_income_yes),
+                onClick = { onEvent(HomeEvent.CountIncome(question.id)) },
+                style = ButtonStyle.Primary,
+                size = ButtonSize.Medium,
+            )
+            AppButton(
+                label = stringResource(R.string.home_income_no),
+                onClick = { onEvent(HomeEvent.NotIncome(question.id)) },
+                style = ButtonStyle.Secondary,
+                size = ButtonSize.Medium,
+            )
+        }
+        if (question.moreAfter > 0) {
+            CardDivider()
+            AppText(
+                text = pluralStringResource(R.plurals.home_income_more, question.moreAfter, question.moreAfter),
+                style = AppTheme.type.bodyM,
+                modifier = Modifier.fillMaxWidth(),
+                color = AppTheme.colors.textSecondary,
+            )
+        }
+    }
+}
+
+/** The top right of the question's card: "••4521 · 9:05", "HDFC Bank · 9:05", "••4521 · 15 Nov", or the time alone. */
+@Composable
+internal fun incomeSourceText(question: IncomeQuestion, today: LocalDate): String {
+    val locale = LocalConfiguration.current.locales[0]
+    val day = question.arrivedAt.toLocalDate()
+    val at = if (day == today) {
+        val time = remember(locale) { DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale) }
+        question.arrivedAt.toLocalTime().format(time)
+    } else {
+        SeenAt.OnDate(day).label()
+    }
+    return question.app?.let { stringResource(R.string.paynotif_home_source, stringResource(it.name), at) }
+        ?: question.accountLast4?.let { stringResource(R.string.home_detected_source, it, at) }
+        ?: at
+}
+
+/** The line in a [HighlightCard] between the actions and what waits after this one. */
+@Composable
+private fun CardDivider() {
+    Box(modifier = Modifier.fillMaxWidth().height(DividerHeight).background(AppTheme.colors.borderSubtle))
+}
+
+/**
+ * The raised card with a yellow outline and a yellow band under it, used for the detected payment, Home's question about
+ * money in and the tip.
  * Radius 24, `color/bg/surface-raised`, 16 padding inside the 2dp outline, 12 between the parts.
  *
  * @param content the parts of the card, top to bottom.
@@ -790,12 +910,7 @@ private fun DetectedPaymentCard(payment: DetectedPayment, onEvent: (HomeEvent) -
         }
         if (payment.othersWaiting > 0) {
             // Several wait: a line under the actions, then "Review all N" opens them as a stack (design 33).
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(DividerHeight)
-                    .background(AppTheme.colors.borderSubtle),
-            )
+            CardDivider()
             val waiting = payment.othersWaiting + 1
             AppButton(
                 label = pluralStringResource(R.plurals.home_detected_review_all, waiting, waiting),
@@ -963,36 +1078,6 @@ private fun SplitTotalTiles(totals: SplitTotals, onClick: () -> Unit) {
                 tone = if (totals.youOweMinor > 0) StatTileTone.Negative else StatTileTone.Neutral,
             )
         },
-    )
-}
-
-/**
- * The floating "+ Add expense" (spec-F.md b1; design/spec/v1.0.0 F 150 to F 157): Button Primary Large hugging its
- * label, which grows with the font size and wraps only when it cannot fit. Screen readers read it first on Home
- * ("Add expense, button"; on the Family side "Add expense, counts in Family, button"), not as the "+" its face shows.
- *
- * @param family true on the Family side: Add expense opens with Family chosen, and the name says so.
- * @param onClick opens Add expense.
- * @param modifier where it sits, over the list.
- */
-@Composable
-private fun FloatingAddExpense(family: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val name = stringResource(if (family) R.string.home_add_expense_family else R.string.home_add_expense)
-    AppButton(
-        label = stringResource(R.string.home_add_expense_label),
-        onClick = onClick,
-        modifier = modifier.clearAndSetSemantics {
-            contentDescription = name
-            role = Role.Button
-            onClick {
-                onClick()
-                true
-            }
-            // Before the greeting and the list, which are 0 in Home's traversal group.
-            traversalIndex = -1f
-        },
-        style = ButtonStyle.Primary,
-        size = ButtonSize.Large,
     )
 }
 

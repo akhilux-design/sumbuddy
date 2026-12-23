@@ -21,9 +21,6 @@
     <string name="home_spent_caption_other">your spending in %1$s</string>
     <string name="home_spent_caption_other_manual">added by hand in %1$s</string>
     <string name="home_spent_caption_other_empty">nothing yet in %1$s</string>
-    <!-- The month ring on the spent card (v0.3.3 91, 93), one button with no text: what screen readers say for it. -->
-    <string name="home_ring_me">Statistics for your month</string>
-    <string name="home_ring_family">Statistics for the family month</string>
 
     <!-- Offline banner. -->
     <string name="home_offline_title">You\'re offline</string>
@@ -63,6 +60,35 @@
     <!-- Puts the payment back on Home, still waiting. -->
     <string name="home_ignored_undo">Undo</string>
 
+    <!-- 1.0.0 part I, S23 (build/keep/v1.0.0/spec-I.md b3, b11; design/spec/v1.0.0 I 250 to I 265). -->
+    <!-- Where a tap on the spent card leads, said by screen readers after everything it shows (I 250, I 256). -->
+    <string name="home_spent_opens">Opens your month</string>
+    <string name="home_spent_opens_family">Opens the family month</string>
+    <!-- The last thing the card shows with it: "Income, ₹85,000. Opens your month". %1$s is income_line_spoken, or the
+         caption with no Income line; %2$s one of the two above. -->
+    <string name="home_spent_spoken">%1$s. %2$s</string>
+    <!-- Home's question about money in (I 261), in the payment card's place. The Tag shows in capitals. The card's title,
+         "+₹12,000 from Lumen Design Studio LLP", is income_bar_counted_from. -->
+    <string name="home_income_tag">Money in</string>
+    <string name="home_income_question">Is this income? It came by bank transfer from a company.</string>
+    <string name="home_income_yes">Income</string>
+    <string name="home_income_no">Not income</string>
+    <!-- Under the card's line when more questions wait (I 264). Text, not a button. -->
+    <plurals name="home_income_more">
+        <item quantity="one">%d more after this</item>
+        <item quantity="other">%d more after this</item>
+    </plurals>
+    <!-- Not drawn: what a tap on the card's Tag and title does, for screen readers: it opens the money in's page. -->
+    <string name="home_income_open">See this money in</string>
+    <!-- What screen readers say for the card: "Money in, plus ₹12,000 from Lumen Design Studio LLP. Is this income? …".
+         %1$s the Tag, %2$s the title with "plus", %3$s the question. -->
+    <string name="home_income_card_spoken">%1$s, %2$s. %3$s</string>
+    <!-- What screen readers say for "Counted as income" (I 262): "Counted as income, plus ₹12,000 from …". -->
+    <string name="home_income_counted_spoken">%1$s, %2$s</string>
+    <!-- After "Not income" (I 263). %1$s is who sent the money. -->
+    <string name="home_income_kept_title">Kept as money in</string>
+    <string name="home_income_kept_body">You won\'t be asked about %1$s again.</string>
+
     <!-- Split totals. -->
     <string name="home_owed_to_you">Owed to you</string>
     <string name="home_you_owe">You owe</string>
@@ -74,12 +100,6 @@
 
     <!-- Latest expenses. -->
     <string name="home_latest_title">Latest</string>
-
-    <!-- 1.0.0 (build/keep/v1.0.0/spec-F.md b1, F 150 to F 157): the floating button on every Home. The label is what it
-         shows; screen readers read the name instead, and on the Family side the name says where it counts. -->
-    <string name="home_add_expense_label">+ Add expense</string>
-    <string name="home_add_expense">Add expense</string>
-    <string name="home_add_expense_family">Add expense, counts in Family</string>
 
     <!-- Start fresh empty state. -->
     <string name="home_start_fresh_title">Fresh start</string>

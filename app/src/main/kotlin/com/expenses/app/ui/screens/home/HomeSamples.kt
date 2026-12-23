@@ -14,10 +14,15 @@ import com.expenses.app.ui.screens.activity.ActivityItemDetail
 import com.expenses.app.ui.screens.activity.ActivityItemId
 import com.expenses.app.ui.screens.activity.PaidWithLabel
 import com.expenses.app.ui.screens.family.FamilySamples
+import com.expenses.app.ui.screens.income.IncomeSamples
 import java.time.LocalDate
 import java.time.YearMonth
 
-/** Sample Home states with the people, merchants, amounts and dates drawn in the design, for previews. */
+/**
+ * Sample Home states with the people, merchants, amounts and dates drawn in the design, for previews. Since 1.0.0 part I
+ * every Me side has November's income on its spent card ("+₹85,000"; build/keep/v1.0.0/spec-I.md b11), and no Family side
+ * has any.
+ */
 object HomeSamples {
     private val arjun = HomeUser(firstName = "Arjun", avatarColor = SelfAvatarColor)
 
@@ -43,23 +48,31 @@ object HomeSamples {
         latest = listOf(uber),
     )
 
-    /** Design "Home": a payment waiting for a decision, split totals and the latest expense. */
+    /**
+     * Design "Home": a payment waiting for a decision, split totals and the latest expense. The store's first screenshot
+     * and the website's Home.
+     */
     val default: HomeUiState = HomeUiState(
         user = arjun,
         today = LocalDate.of(2026, 11, 16),
         view = HomeView.Me,
         month = YearMonth.of(2026, 11),
-        spentMinor = 1_824_000,
+        spentMinor = IncomeSamples.NOVEMBER_SPENT_MINOR,
         offline = false,
         content = tracking,
+        incomeMinor = IncomeSamples.NOVEMBER_INCOME_MINOR,
     )
 
-    /** Design "Home (start fresh)": nothing spent yet and an empty state. */
-    val startFresh: HomeUiState = default.copy(spentMinor = 0, content = HomeContent.StartFresh)
+    /** Design "Home (start fresh)": nothing spent yet, no income yet (I 254: "₹0") and an empty state. */
+    val startFresh: HomeUiState = default.copy(spentMinor = 0, incomeMinor = 0, content = HomeContent.StartFresh)
 
-    /** Design "Home (manual mode)": one expense added by hand and the tip that offers automatic tracking. */
+    /**
+     * Design "Home (manual mode)": one expense added by hand, Mom's ₹2,000 of pocket money (I 253) and the tip that offers
+     * automatic tracking.
+     */
     val manualMode: HomeUiState = default.copy(
         spentMinor = 20_000,
+        incomeMinor = IncomeSamples.MANUAL_INCOME_MINOR,
         content = HomeContent.Manual(
             showTrackingTip = true,
             latest = listOf(
@@ -250,21 +263,8 @@ object HomeSamples {
     /** v0.3.3 82 "Home (what's new, sheet)": See was tapped, so "What's new in 0.3.3" is open over 81. */
     val whatsNewSheet: HomeUiState = whatsNew.copy(whatsNew = WhatsNewBar(WhatsNew033, sheetOpen = true))
 
-    /**
-     * v0.3.3 91 "Home (month ring)": 81 without the bar, with the month ring on the spent card: five categories of
-     * ₹18,240 at 44, 23, 17, 10 and 6 percent.
-     */
-    val monthRing: HomeUiState = whatsNew.copy(
-        whatsNew = null,
-        ringAmounts = listOf(802_600, 419_500, 310_100, 182_400, 109_400),
-    )
-
-    /**
-     * Home as 0.3.3 shows it with something spent (v0.3.3 36 with the initial, as 38 says): [default]'s Swiggy payment
-     * card, split tiles and Uber, with [monthRing]'s ring of the same ₹18,240. The store's first screenshot and the
-     * website's Home.
-     */
-    val detectedWithRing: HomeUiState = default.copy(ringAmounts = monthRing.ringAmounts)
+    /** Nothing waits, no split tiles, no bar: 81 without "Updated to 0.3.3". */
+    val nothingWaiting: HomeUiState = whatsNew.copy(whatsNew = null)
 
     /** Design "Home (several waiting)": 14 payments wait, so the card offers "Review all 14". */
     val severalWaiting: HomeUiState = default.copy(
@@ -301,6 +301,7 @@ object HomeSamples {
     val familyNoFamily: HomeUiState = default.copy(
         view = HomeView.Family,
         spentMinor = 684_000,
+        incomeMinor = null,
         content = tracking.copy(
             latest = listOf(
                 ActivityItem(
@@ -316,10 +317,11 @@ object HomeSamples {
         familyCaption = FamilyCaption.Local,
     )
 
-    /** 06-family/02 "Home (family month)": Arjun and Meera, 64 expenses, ₹42,300. */
+    /** 06-family/02 "Home (family month)": Arjun and Meera, 64 expenses, ₹42,300; no income (I 256). */
     val familyMonth: HomeUiState = default.copy(
         view = HomeView.Family,
         spentMinor = 4_230_000,
+        incomeMinor = null,
         content = HomeContent.FamilyMonth(
             load = LoadState.READY,
             people = FamilySamples.people,
@@ -328,20 +330,6 @@ object HomeSamples {
         ),
         familyCaption = FamilyCaption.Together("Arjun", "Meera", 64),
     )
-
-    /**
-     * v0.3.3 93 "Home (Family month, month ring)": 06-family/02 with the family's month ring: Rent ₹24,000, Groceries
-     * ₹9,840 and three more, at 57, 23, 11, 6 and 3 percent of ₹42,300.
-     */
-    val familyMonthRing: HomeUiState = familyMonth.copy(
-        ringAmounts = listOf(2_400_000, 984_000, 465_300, 253_800, 126_900),
-    )
-
-    /**
-     * Not drawn: 93 in September, the longest label ("FAMILY SPENT IN SEPTEMBER"), which still fits on one line beside
-     * the ring.
-     */
-    val familyMonthRingLongLabel: HomeUiState = familyMonthRing.copy(today = LocalDate.of(2026, 9, 16), month = YearMonth.of(2026, 9))
 
     /** 06-family/03 "waiting for partner": just Arjun, 12 expenses, ₹6,840, and the Invite sent card. */
     val familyWaiting: HomeUiState = familyMonth.copy(
@@ -381,13 +369,14 @@ object HomeSamples {
     /** 06-family/07 "offline": 02 with the offline banner, which says the family month syncs when back online. */
     val familyOffline: HomeUiState = familyMonth.copy(offline = true)
 
-    // ---- 1.0.0 part F, step S7 (build/keep/v1.0.0/spec-F.md b1): the floating "+ Add expense", v1.0.0 F 150 to F 157 ----
+    // ---- 1.0.0 part F, step S7 (build/keep/v1.0.0/spec-F.md b1), without its floating button since part J (spec-J.md
+    // R42, R43): v1.0.0 F 150 to F 157 ----
 
     /**
-     * F 150 "Home (payment waiting)" (and F 157 at the largest text): ₹2,500 to Priya Nair waits, with the month ring;
-     * the LATEST label alone over Uber, and the floating "+ Add expense" over it.
+     * F 150 "Home (payment waiting)" (and F 157 at the largest text): ₹2,500 to Priya Nair waits; the LATEST label alone
+     * over Uber.
      */
-    val f150PaymentWaiting: HomeUiState = detectedWithRing.copy(
+    val f150PaymentWaiting: HomeUiState = default.copy(
         content = tracking.copy(
             detected = DetectedPayment(
                 id = 40,
@@ -402,19 +391,19 @@ object HomeSamples {
         ),
     )
 
-    /** F 151 "Home (manual mode)": 02 with its month ring (Food, all of it), no Add expense at the end of the list. */
-    val f151ManualMode: HomeUiState = manualMode.copy(ringAmounts = listOf(20_000))
+    /** F 151 "Home (manual mode)" and I 253: 02, no Add expense at the end of the list. */
+    val f151ManualMode: HomeUiState = manualMode
 
     /**
-     * F 152 "Home (scrolled, two Adds)" and F 153 "Home (end of the list)": ₹450 at Swiggy waits (Flat 302 last time), the
-     * month ring, and three rows under LATEST: Uber, Swiggy and Blinkit.
+     * F 152 "Home (scrolled, two Adds)" and F 153 "Home (end of the list)": ₹450 at Swiggy waits (Flat 302 last time), and
+     * three rows under LATEST: Uber, Swiggy and Blinkit.
      */
-    val f152ThreeLatest: HomeUiState = detectedWithRing.copy(
+    val f152ThreeLatest: HomeUiState = default.copy(
         content = tracking.copy(latest = listOf(uber) + (cardBills.content as HomeContent.Tracking).latest),
     )
 
     /**
-     * Not drawn: F 153's end room on the longest Home of the Me side: CARD BILLS with two cards, LENT, and the five rows
+     * Not drawn: F 153's end on the longest Home of the Me side: CARD BILLS with two cards, LENT, and the five rows
      * LATEST holds at most.
      */
     val f153LongestHome: HomeUiState = f152ThreeLatest.copy(

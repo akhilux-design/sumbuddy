@@ -229,42 +229,39 @@ class SmsCutNoteViewTest {
 
     /**
      * D 70, D 74, D 81 and the family month: wherever the banner shows, Me or Family, SMS or manual mode, it sits
-     * between the greeting and the spent card, and the floating "+ Add expense" (F 150) is there too, with the Family
-     * side's name on the Family side.
+     * between the greeting and the spent card.
      */
-    @Test fun theBannerIsOnEveryHomeWithTheFloatingAdd() {
+    @Test fun theBannerIsOnEveryHome() {
         show(SmsCutNoteSamples.home)
-        val homes = listOf(
-            SmsCutNoteSamples.home to "Add expense",
-            SmsCutNoteSamples.manual to "Add expense",
-            SmsCutNoteSamples.family to "Add expense, counts in Family",
-            SmsCutNoteSamples.familyManual to "Add expense, counts in Family",
-            SmsCutNoteSamples.familyMonth to "Add expense, counts in Family",
+        val homes = mapOf(
+            "home" to SmsCutNoteSamples.home,
+            "manual" to SmsCutNoteSamples.manual,
+            "family" to SmsCutNoteSamples.family,
+            "familyManual" to SmsCutNoteSamples.familyManual,
+            "familyMonth" to SmsCutNoteSamples.familyMonth,
         )
-        for ((home, add) in homes) {
+        for ((name, home) in homes) {
             state = home
             compose.waitForIdle()
             val banner = compose.onNodeWithContentDescription(bannerDescription).assertIsDisplayed().getUnclippedBoundsInRoot()
             val greeting = compose.onNodeWithText("Hey Arjun").getUnclippedBoundsInRoot()
             // "Spent in November", or the family month's "Family spent in November".
             val spent = compose.onNodeWithText("spent in November", substring = true, ignoreCase = true).getUnclippedBoundsInRoot()
-            assertTrue("$add: banner under the greeting", banner.top > greeting.bottom)
-            assertTrue("$add: banner above the spent card", banner.bottom < spent.top)
-            compose.onNodeWithContentDescription(add).assertIsDisplayed()
+            assertTrue("$name: banner under the greeting", banner.top > greeting.bottom)
+            assertTrue("$name: banner above the spent card", banner.bottom < spent.top)
         }
     }
 
     /**
-     * D 81: the banner opens the note on the Family side too, and the floating Add opens Add expense (with Family
-     * chosen: HomeUiState.addsToFamily).
+     * D 81: the banner opens the note on the Family side too. "Add one by hand" there opens Add expense with Family
+     * chosen (HomeUiState.addsToFamily).
      */
     @Test fun onTheFamilySideTheBannerOpensTheNote() {
         show(SmsCutNoteSamples.family)
 
         compose.onNodeWithContentDescription(bannerDescription).performClick()
-        compose.onNodeWithContentDescription("Add expense, counts in Family").performClick()
 
-        assertEquals(listOf(HomeEvent.OpenNote, HomeEvent.AddExpense), events)
+        assertEquals(listOf<HomeEvent>(HomeEvent.OpenNote), events)
         assertTrue(SmsCutNoteSamples.family.addsToFamily)
     }
 }

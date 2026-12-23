@@ -115,8 +115,8 @@ private object PayNotifWiringSamples {
 
     private val tracking = HomeSamples.default.content as HomeContent.Tracking
 
-    /** A 11: the main design's Home (with the month's ring) and the payment from a Gmail notification. */
-    val homeA11: HomeUiState = HomeSamples.detectedWithRing.copy(content = tracking.copy(detected = swiggyFromGmail))
+    /** A 11: the main design's Home and the payment from a Gmail notification. */
+    val homeA11: HomeUiState = HomeSamples.default.copy(content = tracking.copy(detected = swiggyFromGmail))
 
     /** A 17: manual mode (02-everyday/02) with A 11's card between the spent card and the tip. */
     val homeA17: HomeUiState = HomeSamples.manualMode.copy(
