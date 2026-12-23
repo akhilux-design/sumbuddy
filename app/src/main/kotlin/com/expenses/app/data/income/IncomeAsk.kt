@@ -42,6 +42,12 @@ enum class MoneyInSource {
  * [Category.OTHER] for "never by itself", or null for none.
  * @param typedTwin true when an income of the same amount and currency was typed by hand within 3 days of it: this is
  * the bank's copy of money already typed.
+ * @param salaryTwin true when it counts by its salary words only (no payer rule names an income category) and a Salary
+ * of the same amount and currency is counted within 3 days of it: another report of a salary already counted, that came
+ * too late or without a reference to be read as one payment (W10 review, BW10-11).
+ * @param ownAccount true when its payer looks like the person's own account ([OwnAccount.looksLike]).
+ * @param settledUp true when a friend's settle-up of this money is recorded already
+ * (`ExpenseRepository.settledAlready`, W10 review, BW10-10); read only when [payerRule] names an income category.
  */
 class MoneyInRead(
     val parsed: ParsedPayment,
@@ -50,6 +56,9 @@ class MoneyInRead(
     val currencyAdded: Boolean,
     val payerRule: Category?,
     val typedTwin: Boolean,
+    val salaryTwin: Boolean,
+    val ownAccount: Boolean,
+    val settledUp: Boolean,
 )
 
 /**
@@ -72,7 +81,8 @@ object IncomeAsk {
      * Points 1 to 6 of spec-I.md b3, shared by counting and asking: money in, not from an email; from a bank's SMS or a
      * payment app's or bank app's notification; in rupees or an added currency; not into a credit card or a wallet and
      * not paid by card or wallet; not hinted as a refund, a reversal, cashback or a loan; and not the bank's copy of an
-     * income typed by hand.
+     * income typed by hand, nor another report of a salary already counted ([MoneyInRead.salaryTwin]: asking about it
+     * would invite counting it twice).
      */
     fun mayCountByItself(read: MoneyInRead): Boolean {
         val paidWith = PaidWith.from(read.parsed.channel)
@@ -82,19 +92,21 @@ object IncomeAsk {
             read.accountType != AccountType.CREDIT_CARD && read.accountType != AccountType.WALLET &&
             paidWith != PaidWith.CARD && paidWith != PaidWith.WALLET &&
             read.parsed.moneyIn !in NEVER &&
-            !read.typedTwin
+            !read.typedTwin && !read.salaryTwin
     }
 
     /**
      * The income category money in gets by itself when it is stored, or null for plain money in (b3, the first list):
      * [mayCountByItself] holds, and either the payer rule names an income category, or the message says salary and no
      * payer rule says "never by itself" ([Category.OTHER]); salary words give [Category.SALARY]. A payer rule wins over
-     * the words.
+     * the words. Two more never count by themselves (W10 review): by a payer rule, money whose settle-up is recorded
+     * already (a friend paying back, BW10-10); by salary words, money from the person's own account (a salary moved on,
+     * BW10-9). A rule the person made for their own account still counts: the sheet warned them.
      */
     fun countsAs(read: MoneyInRead): Category? = when {
         !mayCountByItself(read) -> null
-        read.payerRule?.isIncome == true -> read.payerRule
-        read.payerRule == null && read.parsed.moneyIn == MoneyInKind.SALARY -> Category.SALARY
+        read.payerRule?.isIncome == true -> read.payerRule.takeUnless { read.settledUp }
+        read.payerRule == null && read.parsed.moneyIn == MoneyInKind.SALARY && !read.ownAccount -> Category.SALARY
         else -> null
     }
 

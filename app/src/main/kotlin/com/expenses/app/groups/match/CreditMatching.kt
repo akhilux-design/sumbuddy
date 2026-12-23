@@ -1,10 +1,15 @@
 package com.expenses.app.groups.match
 
+import androidx.room.ColumnInfo
+import androidx.room.Embedded
+import com.expenses.app.data.model.Expense
 import com.expenses.app.groups.data.GroupDetail
 import com.expenses.app.groups.data.GroupKind
 import com.expenses.app.groups.data.GroupsRepository
 import com.expenses.app.groups.data.LoadState
+import com.expenses.app.groups.data.MemberEntity
 import com.expenses.app.groups.data.personKeyOf
+import java.time.LocalDate
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -51,6 +56,20 @@ data class OwingFriend(val key: String, val name: String, val transfers: List<Ow
     /** The group with the largest transfer: the one an "All square" link names. */
     val largest: OwedTransfer get() = transfers.first()
 }
+
+/**
+ * A settle-up paid to the person that is recorded on this phone, by either of the two (1.0.0 part I, W10 review,
+ * BW10-10).
+ *
+ * @param member who paid it, as they are in its group.
+ * @param amountMinor its amount in paise.
+ * @param day the day it is dated.
+ */
+data class SettledUp(
+    @Embedded val member: MemberEntity,
+    @ColumnInfo(name = "settledMinor") val amountMinor: Long,
+    @ColumnInfo(name = "settledOn") val day: LocalDate,
+)
 
 /** What a money-received SMS is to the person's balances (docs/server.md 9.5; design 03-getting-paid-back/02, 03). */
 sealed interface CreditMatch {
@@ -132,13 +151,44 @@ object CreditMatching {
      * words of the name it prints (or of the part of its UPI ID before the `@`), ignoring case. Only the first name
      * counts, so "Suresh Kumar" paying does not clear what "Rahul Kumar" owes.
      */
-    fun nameMatches(friend: OwingFriend, counterparty: String?, counterpartyVpa: String?): Boolean {
+    fun nameMatches(friend: OwingFriend, counterparty: String?, counterpartyVpa: String?): Boolean =
+        nameMatches(friend.transfers.map { it.name }, friend.transfers.map { it.upiId }, counterparty, counterpartyVpa)
+
+    /** [nameMatches] for a friend known by [names] and [upiIds], one of each per group. */
+    private fun nameMatches(names: List<String>, upiIds: List<String?>, counterparty: String?, counterpartyVpa: String?): Boolean {
         val vpa = counterpartyVpa?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }
-        if (vpa != null && friend.transfers.any { it.upiId?.trim()?.lowercase() == vpa }) return true
+        if (vpa != null && upiIds.any { it?.trim()?.lowercase() == vpa }) return true
         val smsWords = words(counterparty) + words(vpa?.substringBefore('@'))
         if (smsWords.isEmpty()) return false
-        val names = friend.transfers.map { it.name }.distinct()
-        return names.any { name -> words(name).firstOrNull()?.let { it in smsWords } == true }
+        return names.distinct().any { name -> words(name).firstOrNull()?.let { it in smsWords } == true }
+    }
+
+    /**
+     * Whether money in of [amountMinor] from [counterparty] or [counterpartyVpa] is a friend paying back what is
+     * recorded as paid already (W10 review, BW10-10): the friend's phone matched its own SMS, or one of the two marked
+     * it paid, before the bank's SMS was read here, so nobody owes that amount any more and [match] finds nothing.
+     *
+     * One friend whose name or UPI ID it is ([nameMatches]) must have settled exactly [amountMinor]: in one settle-up, or
+     * in all those of one day together (one payment that cleared several groups). Each of [earlier], other money in of
+     * that amount from the same friend, already explains one of them, so a second transfer of the same amount is new
+     * money.
+     *
+     * @param settled the settle-ups to the person dated within a day of the money in.
+     * @param earlier the other money in of exactly [amountMinor] within those days that is not income.
+     */
+    fun isSettledAlready(
+        amountMinor: Long,
+        counterparty: String?,
+        counterpartyVpa: String?,
+        settled: List<SettledUp>,
+        earlier: List<Expense>,
+    ): Boolean = settled.groupBy { personKeyOf(it.member) }.values.any { ofFriend ->
+        val names = ofFriend.map { it.member.name }
+        val upiIds = ofFriend.map { it.member.upiId }
+        if (!nameMatches(names, upiIds, counterparty, counterpartyVpa)) return@any false
+        val paid = ofFriend.count { it.amountMinor == amountMinor } +
+            ofFriend.groupBy { it.day }.values.count { day -> day.size > 1 && day.sumOf { it.amountMinor } == amountMinor }
+        paid > earlier.count { nameMatches(names, upiIds, it.counterparty, it.counterpartyVpa) }
     }
 
     private fun words(text: String?): Set<String> =

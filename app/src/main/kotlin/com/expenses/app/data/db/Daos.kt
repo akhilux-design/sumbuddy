@@ -27,6 +27,7 @@ import com.expenses.app.data.model.ReadOutcome
 import com.expenses.app.data.model.ReadSms
 import com.expenses.app.data.model.ReviewItem
 import com.expenses.app.data.model.SmsKey
+import com.expenses.app.groups.match.SettledUp
 import com.expenses.parser.Direction
 import java.time.Instant
 import java.time.LocalDate
@@ -444,6 +445,31 @@ interface ExpenseDao {
     )
     suspend fun hasSettleUpFromMessage(amountMinor: Long, from: LocalDate, to: LocalDate): Boolean
 
+    /**
+     * Every settle-up paid to the person that is not deleted and dated from [from] to [to] (both included), with who
+     * paid it, matched from a message or marked by hand by either of the two (W10 review, BW10-10).
+     */
+    @Query(
+        "SELECT m.*, s.amountMinor AS settledMinor, s.occurredOn AS settledOn FROM grp_settlements s " +
+            "JOIN grp_groups g ON g.id = s.groupId JOIN grp_members m ON m.id = s.fromMemberId " +
+            "WHERE s.deleted = 0 AND s.toMemberId = g.myMemberId AND s.occurredOn >= :from AND s.occurredOn <= :to",
+    )
+    suspend fun settleUpsToMe(from: LocalDate, to: LocalDate): List<SettledUp>
+
+    /**
+     * Money in read by the phone of exactly [amountMinor] in rupees that happened from [from] (included) to [to]
+     * (excluded), in no income category and linked to neither a borrowed loan nor a repayment, whatever its status: what
+     * a recorded settle-up may already have been paid with (W10 review, BW10-10).
+     */
+    @Query(
+        "SELECT * FROM expenses WHERE source = 'SMS' AND direction = 'CREDIT' AND currency = 'INR' " +
+            "AND amountMinor = :amountMinor AND category NOT IN " + INCOME_IN + " " +
+            "AND occurredAt >= :from AND occurredAt < :to " +
+            "AND id NOT IN (SELECT creditExpenseId FROM lend_repayments WHERE creditExpenseId IS NOT NULL) " +
+            "AND id NOT IN (SELECT expenseId FROM lend_loans WHERE expenseId IS NOT NULL)",
+    )
+    suspend fun plainMoneyInNear(amountMinor: Long, from: Instant, to: Instant): List<Expense>
+
     /** Puts back the category and scope money in had before it was counted as income (Undo, spec-I.md b4). */
     @Query(
         "UPDATE expenses SET category = :category, customCategoryId = :customCategoryId, scope = :scope " +
@@ -728,6 +754,10 @@ interface CategoryRuleDao {
     /** The rule for this merchant key, or null. */
     @Query("SELECT * FROM category_rules WHERE merchantKey = :merchantKey")
     suspend fun get(merchantKey: String): CategoryRule?
+
+    /** The keys that start with [prefix], which must hold no "%" or "_" (the marks of `IncomeRules`, 1.0.0 part I). */
+    @Query("SELECT merchantKey FROM category_rules WHERE merchantKey LIKE :prefix || '%'")
+    suspend fun keysStartingWith(prefix: String): List<String>
 
     /** Ends the rule for this merchant key, if there is one. */
     @Query("DELETE FROM category_rules WHERE merchantKey = :merchantKey")

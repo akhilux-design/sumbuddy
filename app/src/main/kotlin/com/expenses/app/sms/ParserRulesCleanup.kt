@@ -9,6 +9,7 @@ import com.expenses.app.data.db.ReadSmsDao
 import com.expenses.app.data.income.IncomeAsk
 import com.expenses.app.data.income.MoneyInRead
 import com.expenses.app.data.income.MoneyInSource
+import com.expenses.app.data.income.OwnAccount
 import com.expenses.app.data.model.AccountType
 import com.expenses.app.data.model.Expense
 import com.expenses.app.data.model.ExpenseScope
@@ -112,6 +113,7 @@ class ParserRulesCleanup(
         }
         if (salaries.isEmpty()) return 0
         val added = settings.openCurrency.first().added
+        val firstName = OwnAccount.firstNameOf(settings.settings.first().userName)
         return transactions.run {
             salaries.count { (row, parsed) ->
                 val stored = row.expense
@@ -127,8 +129,13 @@ class ParserRulesCleanup(
                     },
                     accountType = row.account?.type ?: AccountType.from(parsed.instrumentType),
                     currencyAdded = stored.currency in added,
-                    payerRule = expenses.incomeRuleFor(stored.counterparty, stored.counterpartyVpa),
+                    payerRule = expenses.incomeRuleOf(stored, readPayer = parsed.counterparty),
                     typedTwin = expenses.typedIncomeNear(stored.amountMinor, stored.currency, stored.occurredAt) != null,
+                    // Two reports of one salary, each stored: the first counts, and the other is its twin (BW10-11).
+                    salaryTwin = expenses.hasSalaryNear(stored.amountMinor, stored.currency, stored.occurredAt),
+                    ownAccount = OwnAccount.looksLike(parsed.counterparty, parsed.vpa, firstName),
+                    // Read for a payer rule only, and none is followed here.
+                    settledUp = false,
                 )
                 // The salary words only (no payer rule is followed here), and every check of "Count as income" itself.
                 IncomeAsk.countsAs(read) == Category.SALARY && read.payerRule == null &&

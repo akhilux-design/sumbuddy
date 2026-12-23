@@ -57,7 +57,18 @@ class IncomeLineTest {
 
     @Test fun anotherCurrencyHasItsOwnMark() {
         show(120_000, currency = "USD")
-        line().assertContentDescriptionEquals("Income, \$1,200")
+        line().assertContentDescriptionEquals("Income, 1,200 US dollars")
+    }
+
+    /** Said by its name with its cents, and nothing counted too (W10 review, BW10-4). */
+    @Test fun centsAreSaid() {
+        show(120_050, currency = "USD")
+        line().assertContentDescriptionEquals("Income, 1,200 US dollars 50 cents")
+    }
+
+    @Test fun nothingCountedInDollarsIsSaid() {
+        show(0, currency = "USD")
+        line().assertContentDescriptionEquals("Income, 0 US dollars")
     }
 
     @Test fun whatDoesNotFitStacksInsteadOfBeingCut() {

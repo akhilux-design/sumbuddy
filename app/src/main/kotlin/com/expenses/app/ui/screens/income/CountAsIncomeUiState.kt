@@ -76,7 +76,7 @@ sealed interface IncomeSheetLine {
 
     /**
      * "This looks like money from your own account. Moving money is not income.": the payer's name holds the person's
-     * first name.
+     * first name and is not a company's (`OwnAccount.looksLike`, the rule the SMS reader follows too).
      */
     data object OwnAccount : IncomeSheetLine
 
@@ -106,17 +106,4 @@ object CountAsIncomeRules {
      * interest and other income do not, and nothing chosen is off.
      */
     fun everyTimeFor(category: Category?): Boolean = category == Category.SALARY || category == Category.POCKET_MONEY
-
-    /**
-     * Whether [payer] looks like the person's own account: the name holds their first name ([firstName], from their
-     * profile) as a whole word, whatever the case ("ARJUN SHARMA" for Arjun; never "Arjunan Stores"). False without a
-     * payer or a first name of at least two letters.
-     */
-    fun looksLikeOwnAccount(payer: String?, firstName: String?): Boolean {
-        val first = firstName?.trim()?.lowercase()?.takeIf { it.length >= 2 } ?: return false
-        val words = payer?.lowercase()?.split(NOT_A_LETTER)?.filter { it.isNotEmpty() } ?: return false
-        return first in words
-    }
-
-    private val NOT_A_LETTER = Regex("[^\\p{L}]+")
 }

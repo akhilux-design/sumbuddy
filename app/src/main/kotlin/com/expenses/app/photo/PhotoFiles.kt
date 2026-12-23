@@ -10,7 +10,10 @@ import java.io.IOException
 import java.io.InputStream
 import java.time.Clock
 import java.util.UUID
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 
 /**
@@ -53,7 +56,8 @@ interface PhotoFiles {
 
     /**
      * Copies the photo the picker handed over ([uri], readable only until the app restarts) into a new file in the
-     * photo cache, and returns its name; null when nothing could be read (a cancel, a photo gone). At most 50 MB.
+     * photo cache, and returns its name; null when nothing could be read (a cancel, a photo gone). At most 50 MB. A
+     * caller that is cancelled meanwhile (the form was left) leaves no file behind.
      */
     suspend fun copyIntoCache(uri: String): String?
 
@@ -129,21 +133,28 @@ class DevicePhotoFiles(
 
     override fun cacheFile(name: String): File? = name.takeIf(::isOurs)?.let { File(cacheDir, it) }
 
-    override suspend fun copyIntoCache(uri: String): String? = withContext(io) {
+    override suspend fun copyIntoCache(uri: String): String? {
+        // Named out here: a cancelled copy answers nobody, so only this function can still delete what it wrote (W10
+        // review, BW10-6). withContext ends only once the copy has, so the file is whole and closed by then.
         val file = File(cacheDir, newName())
-        try {
-            cacheDir.mkdirs()
-            val copied = (open(uri) ?: return@withContext null).use { input ->
-                FileOutputStream(file).use { output -> copyAtMost(input, output, MAX_PICKED_BYTES) }
-            }
-            if (copied) file.name else null.also { file.delete() }
-        } catch (_: IOException) {
-            file.delete()
-            null
-        } catch (_: SecurityException) {
-            file.delete()
-            null
+        return try {
+            withContext(io) { if (copyTo(file, uri) { ensureActive() }) file.name else null.also { file.delete() } }
+        } catch (e: CancellationException) {
+            withContext(NonCancellable + io) { file.delete() }
+            throw e
         }
+    }
+
+    /** Copies the photo at [uri] to [file]; false when there is nothing to copy. [checkActive] throws once cancelled. */
+    private fun copyTo(file: File, uri: String, checkActive: () -> Unit): Boolean = try {
+        cacheDir.mkdirs()
+        open(uri)?.use { input ->
+            FileOutputStream(file).use { output -> copyAtMost(input, output, MAX_PICKED_BYTES, checkActive) }
+        } ?: false
+    } catch (_: IOException) {
+        false
+    } catch (_: SecurityException) {
+        false
     }
 
     override suspend fun hasPhoto(name: String): Boolean = withContext(io) { cacheFile(name)?.let { it.isFile && it.length() > 0 } == true }
@@ -202,11 +213,12 @@ class DevicePhotoFiles(
 
     private fun newName(): String = UUID.randomUUID().toString() + EXTENSION
 
-    /** Copies at most [limit] bytes; false when there was nothing, or more than [limit]. */
-    private fun copyAtMost(input: InputStream, output: FileOutputStream, limit: Long): Boolean {
+    /** Copies at most [limit] bytes; false when there was nothing, or more than [limit]. [checkActive] runs before each part. */
+    private fun copyAtMost(input: InputStream, output: FileOutputStream, limit: Long, checkActive: () -> Unit): Boolean {
         val buffer = ByteArray(BUFFER_BYTES)
         var total = 0L
         while (true) {
+            checkActive()
             val read = input.read(buffer)
             if (read < 0) break
             total += read

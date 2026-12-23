@@ -360,5 +360,9 @@ object IncomeSamples {
         current = CategoryChoice(Category.SALARY),
         choices = Category.income,
         income = true,
+        canBeNotIncome = true,
     )
+
+    /** The same for an income typed by hand (not drawn): its page has no "Not income", so no line under the list. */
+    val chooseCategoryTyped = chooseCategory.copy(current = CategoryChoice(Category.POCKET_MONEY), canBeNotIncome = false)
 }

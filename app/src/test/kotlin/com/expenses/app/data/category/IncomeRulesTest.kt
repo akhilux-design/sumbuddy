@@ -141,6 +141,42 @@ class IncomeRulesTest {
         assertNull(rules.get(IncomeRules.incomeKeys("sunita@okaxis", null).single()))
     }
 
+    // ---- W10 review, BW10-1 and BW10-7: marks about one money in, beside the payer rules ----
+
+    @Test fun theMarksAreNeverPayerRules() = runTest {
+        val rule = IncomeRules.incomeKeys("Row 12: read", null).single()
+        assertTrue(IncomeRules.isPayerRule(rule))
+        assertFalse(IncomeRules.isPayerRule(IncomeRules.takenOutKey(12)))
+        assertFalse(IncomeRules.isPayerRule(IncomeRules.readPayerKey(12, "Sunita Sharma")!!))
+        assertNull(IncomeRules.readPayerKey(12, " - "))
+        // The marks of 1 and of 12 are apart.
+        assertFalse(IncomeRules.readPayerKey(12, "Sunita")!!.startsWith(IncomeRules.readPayerPrefix(1)))
+    }
+
+    @Test fun everyRuleFollowsThePayerAsReadAfterFromWasChangedTwice() = runTest {
+        val id = expenses.moneyIn(200_000, payer = "Sunita Sharma", vpa = "sunita@okaxis", app = "com.phonepe.app")
+        expenses.updateEdited(expenses.get(id)!!.copy(counterparty = "Mum", note = "rent"))
+        expenses.updateEdited(expenses.get(id)!!.copy(counterparty = "Mother"))
+        assertEquals("Mother", expenses.get(id)!!.counterparty)
+
+        val before = expenses.countAsIncome(id, Category.POCKET_MONEY, everyTime = true)!!
+        for (name in listOf("SUNITA SHARMA", "Mother", "sunita@okaxis")) assertEquals(name, Category.POCKET_MONEY, expenses.incomeRuleFor(name))
+        // Only the name it was read with and the one it shows, not the one in between.
+        assertNull(expenses.incomeRuleFor("Mum"))
+        expenses.undoIncome(IncomeBefore.decode(before.encode())!!)
+        for (name in listOf("SUNITA SHARMA", "Mother", "sunita@okaxis")) assertNull(name, expenses.incomeRuleFor(name))
+    }
+
+    @Test fun aQuestionDoesNotStandForAPayerAnsweredUnderTheNameTheBankSends() = runTest {
+        val first = expenses.moneyIn(1_200_000, payer = "Orbit Logistics")
+        val second = expenses.moneyIn(1_300_000, nov(12), payer = "Orbit Logistics")
+        assertTrue(expenses.incomeAskStands(second))
+        expenses.updateEdited(expenses.get(second)!!.copy(counterparty = "Freelance"))
+        assertTrue(expenses.incomeAskStands(second))
+        assertNotNull(expenses.answerNotIncome(first))
+        assertFalse(expenses.incomeAskStands(second))
+    }
+
     @Test fun undoNeverTouchesARuleTheTapDidNotWrite() = runTest {
         val first = expenses.moneyIn(200_000, payer = "Sunita Sharma")
         assertNotNull(expenses.countAsIncome(first, Category.POCKET_MONEY, everyTime = true))

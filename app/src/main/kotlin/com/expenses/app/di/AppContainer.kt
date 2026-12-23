@@ -10,6 +10,7 @@ import com.expenses.app.cardbill.CardBillReader
 import com.expenses.app.cardbill.CardBillReminders
 import com.expenses.app.data.category.Category
 import com.expenses.app.data.db.AppDatabase
+import com.expenses.app.data.income.OwnAccount
 import com.expenses.app.data.repository.AccountRepository
 import com.expenses.app.data.repository.CardBillRepository
 import com.expenses.app.data.repository.CurrencyRepository
@@ -204,6 +205,8 @@ class AppContainer(context: Context) {
             parserZone = ZONE,
             // 1.0.0 part I (spec-I.md b3 point 3): money in counts by itself only in rupees or an added currency.
             added = { settings.openCurrency.first().added },
+            // W10 review (BW10-9): money from the person's own account is no salary.
+            firstName = { OwnAccount.firstNameOf(settings.settings.first().userName) },
         )
     }
 
@@ -545,6 +548,8 @@ class AppContainer(context: Context) {
             parsing = dispatchers.default, parserZone = ZONE, readNotifications = readNotifications,
             // 1.0.0 part I (spec-I.md b3 point 3).
             added = { settings.openCurrency.first().added },
+            // W10 review (BW10-9): money from the person's own account is no salary.
+            firstName = { OwnAccount.firstNameOf(settings.settings.first().userName) },
         )
     }
 

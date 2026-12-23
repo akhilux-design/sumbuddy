@@ -24,6 +24,7 @@ import com.expenses.app.lend.IncomeRefusal
 import com.expenses.app.lend.PersonChoice
 import com.expenses.parser.AppKind
 import com.expenses.parser.AppNotification
+import com.expenses.parser.Banks
 import com.expenses.parser.SmsMessage
 import com.expenses.parser.SmsParser
 import java.time.Instant
@@ -48,6 +49,7 @@ import org.robolectric.RobolectricTestRunner
 class SmsIngestIncomeTest {
     private val test = TestDatabase()
     private var added = setOf(Expense.INR)
+    private var firstName: String? = null
     private val pipeline = SmsIngestPipeline(
         parser = SmsParser(),
         transactions = RoomTransactionRunner(test.db),
@@ -60,6 +62,7 @@ class SmsIngestIncomeTest {
         parsing = Dispatchers.Unconfined,
         readNotifications = test.readNotifications,
         added = { added },
+        firstName = { firstName },
     )
 
     @After fun close() = test.close()
@@ -245,6 +248,230 @@ class SmsIngestIncomeTest {
         assertEquals(100L, test.expenses.income())
     }
 
+    // ---- W10 review, BW10-1: what the person took out before the bank's SMS stays out ----
+
+    @Test fun aBankAppsSalaryTakenOutIsNotCountedAgainByTheBanksSms() = runTest {
+        val app = bankApp("k1", SALARY_APP, nov(2, 10, 0))
+        assertEquals(Category.SALARY, app.category)
+        val before = test.expenses.notIncome(app.id, dontCountByItself = false)
+        assertNotNull(before)
+        // The page's bar says nothing about a rule: none was written.
+        assertTrue(!before!!.wroteRule)
+
+        val result = pipeline.ingest(listOf(sms(1, "VM-HDFCBK", SALARY_HDFC, nov(2, 10, 1))))
+
+        val row = test.expenses.get(app.id)!!
+        assertNull(row.notificationApp)
+        assertEquals(Category.OTHER, row.category)
+        assertTrue(result.incomeAsks.isEmpty())
+        assertEquals(0L, test.expenses.income())
+        // Nothing takes the row over any more, so the mark is gone; December's salary counts.
+        assertTrue(!test.expenses.wasTakenOut(app.id))
+        read("VM-HDFCBK", SALARY_HDFC.replace("02-11-26", "02-12-26"), Instant.parse("2026-12-02T04:30:00Z"), id = 2)
+        assertEquals(8_500_000L, test.expenses.income(month = YearMonth.of(2026, 12)))
+    }
+
+    @Test fun anEmailCountedByATapAndTakenOutIsNotCountedAgainByTheBanksSms() = runTest {
+        val email = pipeline.ingestNotification(post(GMAIL, "m1", "HDFC Bank InstaAlerts", SALARY_EMAIL, nov(2, 10, 0), AppKind.EMAIL)).credits.single()
+        assertNotNull(test.expenses.countAsIncome(email.id, Category.SALARY, everyTime = false))
+        assertNotNull(test.expenses.notIncome(email.id, dontCountByItself = false))
+
+        pipeline.ingest(listOf(sms(1, "VM-HDFCBK", SALARY_HDFC, nov(2, 10, 1))))
+
+        assertEquals(Category.OTHER, test.expenses.get(email.id)!!.category)
+        assertEquals(0L, test.expenses.income())
+    }
+
+    @Test fun undoOfNotIncomeBeforeTheBanksSmsKeepsItCounted() = runTest {
+        val app = bankApp("k1", SALARY_APP, nov(2, 10, 0))
+        test.expenses.undoIncome(test.expenses.notIncome(app.id, dontCountByItself = false)!!)
+        assertTrue(!test.expenses.wasTakenOut(app.id))
+
+        pipeline.ingest(listOf(sms(1, "VM-HDFCBK", SALARY_HDFC, nov(2, 10, 1))))
+
+        assertEquals(Category.SALARY, test.expenses.get(app.id)!!.category)
+        assertEquals(8_500_000L, test.expenses.income())
+    }
+
+    @Test fun moneyInCountedAgainAfterNotIncomeIsNoLongerTakenOut() = runTest {
+        val app = bankApp("k1", SALARY_APP, nov(2, 10, 0))
+        assertNotNull(test.expenses.notIncome(app.id, dontCountByItself = false))
+        val counted = test.expenses.countAsIncome(app.id, Category.GIFT, everyTime = false)!!
+        assertTrue(!test.expenses.wasTakenOut(app.id))
+        // Undo of that count puts it back where it was: taken out, so the bank's SMS leaves it.
+        test.expenses.undoIncome(counted)
+        assertTrue(test.expenses.wasTakenOut(app.id))
+
+        pipeline.ingest(listOf(sms(1, "VM-HDFCBK", SALARY_HDFC, nov(2, 10, 1))))
+
+        assertEquals(Category.OTHER, test.expenses.get(app.id)!!.category)
+    }
+
+    // ---- W10 review, BW10-2: "never by itself" holds whatever name the bank's SMS prints ----
+
+    @Test fun aPayerNeverCountedStaysOutWhenTheBanksSmsNamesNobody() = runTest {
+        test.expenses.moneyIn(100, nov(1), payer = "Bluepeak Software").let { assertNotNull(test.expenses.answerNotIncome(it)) }
+        val app = bankApp("k1", SALARY_APP, nov(9, 10, 0))
+        assertEquals("Bluepeak Software", app.counterparty)
+        assertEquals(Category.OTHER, app.category)
+
+        val result = pipeline.ingest(listOf(sms(1, "VM-HDFCBK", SALARY_NO_PAYER, nov(9, 10, 1))))
+
+        val row = test.expenses.get(app.id)!!
+        assertNull(row.notificationApp)
+        assertEquals("Bluepeak Software", row.counterparty)
+        assertEquals(Category.OTHER, row.category)
+        assertTrue(result.incomeAsks.isEmpty())
+        assertEquals(0L, test.expenses.income())
+    }
+
+    @Test fun aQuestionAnsweredNotIncomeIsNotAskedAgainUnderAnotherSpelling() = runTest {
+        val first = pipeline.ingestNotification(bankPost("k1", LUMEN_APP, nov(16, 9, 0)))
+        assertEquals(1, first.incomeAsks.size)
+        val row = first.credits.single()
+        assertEquals("Lumen Design Studio Llp", row.counterparty)
+        assertNotNull(test.expenses.answerNotIncome(row.id))
+
+        val result = pipeline.ingest(listOf(sms(1, NEFT_SENDER, neftSms(amount = "18,000.00", payer = "LUMEN DESIGN STUDIO"), nov(16, 9, 1))))
+
+        assertNull(test.expenses.get(row.id)!!.notificationApp)
+        assertEquals("Lumen Design Studio", test.expenses.get(row.id)!!.counterparty)
+        assertTrue(result.incomeAsks.isEmpty())
+        assertEquals(0L, test.expenses.income())
+    }
+
+    @Test fun aPayerNeverCountedIsNotAskedAboutUnderAnotherSpellingOfTheSms() = runTest {
+        // Said of an earlier payment, so this one has no mark of its own: only the rule of its stored payer says it.
+        test.expenses.moneyIn(100, nov(1), payer = "Lumen Design Studio Llp").let { assertNotNull(test.expenses.answerNotIncome(it)) }
+        val first = pipeline.ingestNotification(bankPost("k1", LUMEN_APP, nov(16, 9, 0)))
+        assertTrue(first.incomeAsks.isEmpty())
+
+        val result = pipeline.ingest(listOf(sms(1, NEFT_SENDER, neftSms(amount = "18,000.00", payer = "LUMEN DESIGN STUDIO"), nov(16, 9, 1))))
+
+        assertNull(test.expenses.get(first.credits.single().id)!!.notificationApp)
+        assertTrue(result.incomeAsks.isEmpty())
+    }
+
+    // ---- W10 review, BW10-7: a payer rule holds under the name the bank sends ----
+
+    @Test fun everyTimeAfterTheNameWasChangedCountsTheBanksNextMessage() = runTest {
+        val first = read(NEFT_SENDER, neftSms(), nov(9))
+        test.expenses.updateEdited(first.copy(counterparty = "Freelance work"))
+        assertNotNull(test.expenses.countAsIncome(first.id, Category.OTHER_INCOME, everyTime = true))
+
+        val next = read(NEFT_SENDER, neftSms(amount = "9,000.00").replace("26305123456", "26305123457"), nov(16, 9), id = 2)
+
+        assertEquals("Orbit Logistics", next.counterparty)
+        assertEquals(Category.OTHER_INCOME, next.category)
+        assertEquals(2_100_000L, test.expenses.income())
+    }
+
+    @Test fun neverByItselfAfterTheNameWasChangedStopsTheBanksNextMessage() = runTest {
+        val first = bankApp("k1", SALARY_APP, nov(2, 10, 0))
+        assertEquals(Category.SALARY, first.category)
+        // A notification keeps no text: the name it was read with is kept when Edit changes it.
+        test.expenses.updateEdited(first.copy(counterparty = "Office"))
+        assertNotNull(test.expenses.notIncome(first.id, dontCountByItself = true))
+
+        val next = bankApp("k2", SALARY_APP.replace("02-11-26", "12-11-26").replace("85,000", "86,000"), nov(12, 10, 0))
+
+        assertEquals("Bluepeak Software", next.counterparty)
+        assertEquals(Category.OTHER, next.category)
+        assertEquals(0L, test.expenses.income())
+    }
+
+    // ---- W10 review, BW10-9: money from the person's own account is no salary ----
+
+    @Test fun aSalaryMovedOnFromThePersonsOwnAccountIsCountedOnce() = runTest {
+        firstName = "Arjun"
+        read("VM-HDFCBK", SALARY_HDFC, nov(2, 10, 0))
+        val moved = read(SALARY_SENDER, salarySms(amount = "80,000.00", date = "02/11/2026", payer = "ARJUN SHARMA"), nov(2, 12, 0), id = 2)
+
+        assertEquals("Arjun Sharma", moved.counterparty)
+        assertEquals(Category.OTHER, moved.category)
+        assertEquals(8_500_000L, test.expenses.income())
+    }
+
+    @Test fun withoutANameOrFromACompanyThatHoldsItTheSalaryStillCounts() = runTest {
+        // No name set: nothing to know the person's own account by.
+        assertEquals(Category.SALARY, read(SALARY_SENDER, salarySms(payer = "ARJUN SHARMA"), nov(1, 10, 2)).category)
+        firstName = "Arjun"
+        val company = salarySms(amount = "72,000.00", date = "09/11/2026", payer = "ARJUN INFOTECH PVT LTD").replace("987654", "987655")
+        assertEquals(Category.SALARY, read(SALARY_SENDER, company, nov(9), id = 2).category)
+        assertEquals(15_700_000L, test.expenses.income())
+    }
+
+    @Test fun everyTimeFromThePersonsOwnAccountStillCounts() = runTest {
+        firstName = "Arjun"
+        val first = read(SALARY_SENDER, salarySms(payer = "ARJUN SHARMA"), nov(1, 10, 2))
+        assertEquals(Category.OTHER, first.category)
+        // The sheet warned them, and they said every time.
+        assertNotNull(test.expenses.countAsIncome(first.id, Category.OTHER_INCOME, everyTime = true))
+
+        val next = read(SALARY_SENDER, salarySms(date = "12/11/2026", payer = "ARJUN SHARMA").replace("987654", "987655"), nov(12), id = 2)
+
+        assertEquals(Category.OTHER_INCOME, next.category)
+    }
+
+    // ---- W10 review, BW10-11: one salary, two reports the reader cannot join ----
+
+    @Test fun aSalaryTheBankAppSaidFirstIsNotCountedAgainByALateSms() = runTest {
+        assertEquals(Category.SALARY, bankApp("k1", SALARY_APP, nov(2, 10, 0)).category)
+
+        // Twenty minutes later: past the time two reports are joined in.
+        val result = pipeline.ingest(listOf(sms(1, "VM-HDFCBK", SALARY_HDFC, nov(2, 10, 20))))
+
+        assertEquals(Category.OTHER, result.credits.single().category)
+        assertTrue(result.incomeAsks.isEmpty())
+        assertEquals(8_500_000L, test.expenses.income())
+    }
+
+    @Test fun aSalarySmsDeliveredTwiceWithoutAReferenceCountsOnce() = runTest {
+        read("VM-HDFCBK", SALARY_HDFC, nov(2, 10, 0))
+        val again = pipeline.ingest(listOf(sms(2, "VM-HDFCBK", SALARY_HDFC, nov(2, 10, 1))))
+
+        assertTrue(again.incomeAsks.isEmpty())
+        assertEquals(8_500_000L, test.expenses.income())
+        // The same salary next month is another one.
+        read("VM-HDFCBK", SALARY_HDFC.replace("02-11-26", "02-12-26"), Instant.parse("2026-12-02T04:30:00Z"), id = 3)
+        assertEquals(8_500_000L, test.expenses.income(month = YearMonth.of(2026, 12)))
+    }
+
+    @Test fun aSalaryOfTheAmountOfAnotherKindOfIncomeStillCounts() = runTest {
+        val gift = read(NEFT_SENDER, neftSms(amount = "85,000.00", date = "01-Nov-26"), nov(1))
+        assertNotNull(test.expenses.countAsIncome(gift.id, Category.GIFT, everyTime = false))
+
+        assertEquals(Category.SALARY, read("VM-HDFCBK", SALARY_HDFC, nov(2, 10, 0), id = 2).category)
+        assertEquals(17_000_000L, test.expenses.income())
+    }
+
+    @Test fun twoEqualTransfersFromAPayerWithARuleBothCount() = runTest {
+        test.expenses.moneyIn(100, nov(1), payer = "Sunita Sharma").let { test.expenses.countAsIncome(it, Category.POCKET_MONEY, everyTime = true) }
+
+        val first = read("VM-HDFCBK", UPI_FROM_SUNITA, nov(9, 8, 41))
+        val second = read("VM-HDFCBK", UPI_FROM_SUNITA.replace("632012340001", "632012340002"), nov(9, 8, 51), id = 2)
+
+        assertEquals(listOf(Category.POCKET_MONEY, Category.POCKET_MONEY), listOf(first.category, second.category))
+        assertEquals(400_100L, test.expenses.income())
+    }
+
+    // ---- W10 review, BW10-15: a salary notification's payer is the employer ----
+
+    @Test fun neverByItselfOnABankAppsSalaryStopsNextMonthsNotification() = runTest {
+        val november = bankApp("k1", SALARY_APP_INFO, nov(2, 10, 0))
+        assertEquals("Bluepeak Software", november.counterparty)
+        assertEquals(Category.SALARY, november.category)
+        assertNotNull(test.expenses.notIncome(november.id, dontCountByItself = true))
+
+        val december = bankApp(
+            "k2", SALARY_APP_INFO.replace("02-11-26", "02-12-26").replace("NOV", "DEC"), Instant.parse("2026-12-02T04:30:00Z"),
+        )
+
+        assertEquals("Bluepeak Software", december.counterparty)
+        assertEquals(Category.OTHER, december.category)
+        assertEquals(0L, test.expenses.income(month = YearMonth.of(2026, 12)))
+    }
+
     // ---- currency ----
 
     @Test fun aRuleCountsAnotherCurrencyOnlyOnceItIsAdded() = runTest {
@@ -300,12 +527,28 @@ class SmsIngestIncomeTest {
             notification = AppNotification(kind = kind, bankHint = null, title = title, text = text, postedAtMillis = at.toEpochMilli()),
         )
 
+    /** A bank app's notification, as the listener gives it. */
+    private fun bankPost(key: String, text: String, at: Instant) = NotificationPost(
+        packageName = BANK_APP, notificationKey = key, whenMillis = at.toEpochMilli(),
+        notification = AppNotification(
+            kind = AppKind.BANK_APP, bankHint = Banks.HDFC, title = "HDFC Bank", text = text, postedAtMillis = at.toEpochMilli(),
+        ),
+    )
+
+    private suspend fun bankApp(key: String, text: String, at: Instant): Expense =
+        pipeline.ingestNotification(bankPost(key, text, at)).credits.single()
+
     private fun sms(id: Long, sender: String, body: String, at: Instant) =
         InboxSms(providerId = id, message = SmsMessage(sender = sender, body = body, receivedAtMillis = at.toEpochMilli()))
 
     private companion object {
         const val GPAY = "com.google.android.apps.nbu.paisa.user"
         const val GMAIL = "com.google.android.gm"
+        const val BANK_APP = "com.snapwork.hdfc"
+        const val SALARY_APP = "Rs 85,000.00 credited to A/c XX4521 on 02-11-26 by NEFT from BLUEPEAK SOFTWARE for SALARY."
+        const val SALARY_APP_INFO = "Rs 85,000.00 credited to A/c XX4521 on 02-11-26 by NEFT from BLUEPEAK SOFTWARE. Info: SALARY NOV 2026"
+        const val SALARY_NO_PAYER = "Update! INR 85,000.00 deposited in HDFC Bank A/c XX4521 on 09-NOV-26 for SALARY NOV 2026.Avl bal INR 1,46,118.00."
+        const val LUMEN_APP = "Rs 18,000.00 credited to A/c XX521 on 16-11-26 by NEFT from LUMEN DESIGN STUDIO LLP."
         const val CARD_SALARY = "Rs.85,000.00 has been credited to your HDFC Bank Credit Card ending 4521 on 02/11/2026 towards salary from BLUEPEAK SOFTWARE."
         const val SALARY_ADVANCE = "Rs 20,000.00 credited to HDFC Bank A/c XX4521 on 03-11-26. Your salary advance has been disbursed."
         const val SALARY_HDFC = "Rs 85,000.00 credited to HDFC Bank A/c XX4521 on 02-11-26 by NEFT from BLUEPEAK SOFTWARE. Info: SALARY NOV 2026. -HDFC Bank"

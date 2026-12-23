@@ -17,6 +17,7 @@ import com.expenses.app.R
 import com.expenses.app.data.category.Category
 import com.expenses.app.data.category.CategoryChoice
 import com.expenses.app.data.category.CustomCategory
+import com.expenses.app.data.model.Expense
 import com.expenses.app.data.model.ExpenseSource
 import com.expenses.app.data.repository.ExpenseRepository
 import com.expenses.app.ui.components.SectionLabel
@@ -29,11 +30,14 @@ import com.expenses.app.ui.theme.AppTheme
 import com.expenses.app.ui.theme.LocalAppHaptics
 import com.expenses.app.ui.theme.Space
 import com.expenses.parser.Direction
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -55,8 +59,11 @@ import kotlinx.coroutines.launch
  * for a draft or the same category again. Expense detail then asks "Change the others too?" (v0.3.3 76).
  * @param income 1.0.0 part I (build/keep/v1.0.0/spec-I.md b6, design/spec/v1.0.0 I 296): the expense is money in with
  * an income category. The list is the five income categories; the person's own categories and "New category" are not
- * offered (an income is never one of the person's own, and never spending), and a line says how to make it plain money
- * in. A spending category is never offered here, and an income category is never offered anywhere else.
+ * offered (an income is never one of the person's own, and never spending). A spending category is never offered here,
+ * and an income category is never offered anywhere else.
+ * @param canBeNotIncome true when its page has "Not income" (money in that was read and that the one rule counts): only
+ * then a line under the list says so (W10 review, BW10-8). False for one typed by hand, paid back, borrowed, deleted or
+ * in a currency not added, whose pages have no such button.
  */
 data class ChooseCategoryUiState(
     val current: CategoryChoice? = null,
@@ -67,6 +74,7 @@ data class ChooseCategoryUiState(
     val split: Boolean = false,
     val replaced: CategoryChoice? = null,
     val income: Boolean = false,
+    val canBeNotIncome: Boolean = false,
 )
 
 /** Everything the person can do on Choose category. */
@@ -90,13 +98,17 @@ sealed interface ChooseCategoryEvent {
  * @param draft the category picked so far in an unsaved edit, or null.
  * @param expenses where the expense is read.
  * @param customCategories the person's own categories (`CustomCategoryRepository.observeAll`).
+ * @param added the currencies the person added, rupees among them (`CurrencyRepository.open`): an income in another one
+ * is not counted.
  * @param store stores a choice that is not a draft ([CategoryWriter.store]: a split's goes through its group expense).
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 class ChooseCategoryViewModel(
     private val expenseId: Long,
     private val draft: CategoryChoice?,
     private val expenses: ExpenseRepository,
     customCategories: Flow<List<CustomCategory>> = flowOf(emptyList()),
+    added: Flow<Set<String>> = flowOf(setOf(Expense.INR)),
     private val store: suspend (expenseId: Long, choice: CategoryChoice) -> Unit = { id, choice ->
         expenses.setCategory(id, choice.category, choice.customId)
     },
@@ -106,9 +118,18 @@ class ChooseCategoryViewModel(
 
     private val chosen = MutableStateFlow<Pick?>(null)
 
+    private val row = expenses.observe(expenseId)
+
+    /** Whether Expense detail shows "Not income" for it: read, and counted by the one rule in a currency that is added. */
+    private val canBeNotIncome: Flow<Boolean> = combine(row, added) { row, added ->
+        row?.expense?.takeIf { it.source != ExpenseSource.MANUAL && it.currency in added }?.currency
+    }
+        .distinctUntilChanged()
+        .flatMapLatest { currency -> currency?.let { expenses.observeIsIncome(expenseId, it) } ?: flowOf(false) }
+
     /** The screen's state. */
     val state: StateFlow<ChooseCategoryUiState> =
-        combine(expenses.observe(expenseId), customCategories, chosen) { row, custom, chosen ->
+        combine(row, customCategories, chosen, canBeNotIncome) { row, custom, chosen, canBeNotIncome ->
             val split = row != null && (row.expense.groupExpenseId != null || row.expense.source == ExpenseSource.GROUP)
             val current = draft ?: row?.expense?.categoryChoice
             // 1.0.0 part I: money in with an income category picks among the income categories only.
@@ -128,6 +149,7 @@ class ChooseCategoryViewModel(
                 split = split,
                 replaced = chosen?.replaced,
                 income = income,
+                canBeNotIncome = income && canBeNotIncome,
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), ChooseCategoryUiState())
 
@@ -159,8 +181,8 @@ class ChooseCategoryViewModel(
  * is left out, and a line under YOUR OWN says that the others in the split see Other for these. The current one has a
  * tick at the end, so it does not show by colour alone. A row shows the flat pressed overlay while pressed, and choosing
  * another category plays `haptic/selection`. On an income (1.0.0 part I, design/spec/v1.0.0 I 296) the rows are the five
- * income categories, YOUR OWN and "New category" are not shown, and a line under the list says how to make it plain
- * money in.
+ * income categories, YOUR OWN and "New category" are not shown, and while its page has "Not income" a line under the
+ * list says how to make it plain money in.
  *
  * @param state what to show; see [ChooseCategoryUiState].
  * @param onEvent called with what the person did; see [ChooseCategoryEvent].
@@ -195,16 +217,16 @@ fun ChooseCategoryScreen(
                     )
                 }
             }
-            if (state.income) {
-                // I 296: no own categories on an income; "Not income" on its page is the way back to plain money in.
+            // I 296: no own categories on an income; "Not income" on its page is the way back to plain money in.
+            if (!state.income) {
+                OwnCategories(state, onEvent)
+            } else if (state.canBeNotIncome) {
                 AppText(
                     text = stringResource(R.string.income_category_plain_note),
                     style = AppTheme.type.bodyM,
                     modifier = Modifier.fillMaxWidth(),
                     color = AppTheme.colors.textSecondary,
                 )
-            } else {
-                OwnCategories(state, onEvent)
             }
             // Scrolled to the end, the last row stays 28 above the gesture bar, as v0.3.3 21 draws it (8 + 12 + 8).
             Spacer(modifier = Modifier.height(Space.s8))

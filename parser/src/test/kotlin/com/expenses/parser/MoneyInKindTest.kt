@@ -193,6 +193,45 @@ class MoneyInKindTest {
         )
         assertEquals(MoneyInKind.SALARY, payment.moneyIn)
         assertEquals(Channel.NEFT, payment.channel)
+        assertEquals("Acme Technologies", payment.counterparty)
+    }
+
+    /** W10 review (BW10-15): the employer is the payer, never "Salary Nov 2026", which is another payer every month. */
+    @Test
+    fun aSalaryNotificationNamesTheEmployerNeverTheMonth() {
+        fun payer(kind: AppKind, text: String) = notification(kind, "HDFC Bank InstaAlerts", text, Banks.HDFC).also {
+            assertEquals(MoneyInKind.SALARY, it.moneyIn)
+        }.counterparty
+
+        // SBI's words read from its app, and HDFC's from an email.
+        assertEquals(
+            "Bluepeak Software Pvt Ltd",
+            payer(
+                AppKind.BANK_APP,
+                "INR 62,450.00 credited to your A/c No XX7788 on 31/10/2026 through NEFT with UTR HDFCN26304987654 by " +
+                    "BLUEPEAK SOFTWARE PVT LTD, INFO: SALARY OCT 2026-SBI",
+            ),
+        )
+        assertEquals(
+            "Bluepeak Software",
+            payer(AppKind.EMAIL, "Rs.85,000.00 has been credited to your account **4521 by NEFT from BLUEPEAK SOFTWARE. Info: SALARY NOV 2026."),
+        )
+        // No employer printed: no payer, rather than the month.
+        assertNull(payer(AppKind.BANK_APP, "₹85,000.00 credited to your a/c XX4521 by NEFT. Info: SALARY NOV 2026"))
+        // The employer after the salary words, in one Info.
+        assertEquals("Nimbus Labs", payer(AppKind.BANK_APP, "₹85,000.00 credited to your a/c XX4521 by NEFT. Info: SALARY NOV 2026 FROM NIMBUS LABS"))
+    }
+
+    /** An Info that is not about salary still names who the money is from, and who a payment is to. */
+    @Test
+    fun anInfoLineStillNamesAPayerOrAShop() {
+        val moneyIn = notification(
+            AppKind.EMAIL, "Alert from ICICI Bank", "Rs.12,000.00 has been credited to your account XX521 by NEFT. Info: ORBIT LOGISTICS.", null,
+        )
+        assertEquals("Orbit Logistics", moneyIn.counterparty)
+        val shop = notification(AppKind.BANK_APP, "ICICI Bank", "INR 180.00 spent on your card XX2217 at 9:12. Info: SWIGGY.", Banks.ICICI)
+        assertEquals(Direction.DEBIT, shop.direction)
+        assertEquals("Swiggy", shop.counterparty)
     }
 
     @Test

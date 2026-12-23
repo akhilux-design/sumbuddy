@@ -8,12 +8,17 @@ import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
+import java.io.InputStream
 import java.nio.file.Files
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
+import java.util.concurrent.CountDownLatch
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -96,6 +101,41 @@ class PhotoFilesTest {
         picked["content://media/picker/empty"] = ByteArray(0)
         assertNull(files.copyIntoCache("content://media/picker/empty"))
         assertEquals("the cancelled copies left nothing", 1, File(root, "cache/photos").listFiles()!!.size)
+    }
+
+    /**
+     * W10 review, BW10-6: the form is left while the photo is still being read (a cloud photo). The stream cannot be
+     * interrupted, so the copy ends only after it; what it wrote goes then, not a day later.
+     */
+    @Test fun aCopyWhoseCallerLeftLeavesNoFile() = runBlocking {
+        val reading = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val slow = object : InputStream() {
+            private var parts = 0
+            override fun read(): Int = throw UnsupportedOperationException()
+            override fun read(b: ByteArray, off: Int, len: Int): Int = when (parts++) {
+                0 -> 3.also { b.fill(7, off, off + 3) }
+                1 -> {
+                    reading.countDown()
+                    release.await()
+                    3.also { b.fill(8, off, off + 3) }
+                }
+                else -> -1
+            }
+        }
+        val cloud = DevicePhotoFiles(
+            cacheRoot = File(root, "cache"), filesRoot = File(root, "files"), io = Dispatchers.IO,
+            clock = Clock.fixed(now, ZoneOffset.UTC), open = { slow }, uriOf = { it.name },
+        )
+        val copy = launch(Dispatchers.Default) { cloud.copyIntoCache("content://media/picker/cloud") }
+        withContext(Dispatchers.IO) { reading.await() }
+        assertEquals("part of it is there while it is copied", 1, cloud.cacheDir.listFiles()!!.size)
+
+        copy.cancel()
+        release.countDown()
+        copy.join()
+
+        assertEquals(emptyList<String>(), cloud.cacheDir.listFiles()!!.map { it.name })
     }
 
     @Test fun keepingReEncodesSmallerAndDropsEveryExifTag() = runTest {

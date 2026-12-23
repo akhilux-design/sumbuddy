@@ -26,6 +26,7 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.dialog
 import androidx.navigation.toRoute
 import com.expenses.app.data.income.MoneyInHints
+import com.expenses.app.data.income.OwnAccount
 import com.expenses.app.di.appViewModel
 import com.expenses.app.ui.motion.AnimatedOverlay
 import com.expenses.app.ui.nav.CountAsIncome
@@ -72,7 +73,8 @@ private fun CountAsIncomeRoute(navController: NavController, entry: NavBackStack
             added = { app.settings.openCurrency.first().added },
             // The kept SMS is read again in memory, off the main thread; nothing of it is stored or logged.
             hintOf = { expense -> withContext(app.dispatchers.default) { MoneyInHints.of(expense, app.parser) } },
-            firstName = { app.settings.settings.first().userName?.trim()?.substringBefore(' ')?.takeIf { it.isNotBlank() } },
+            payerOf = { expense -> withContext(app.dispatchers.default) { MoneyInHints.payer(expense, app.parser) } },
+            firstName = { OwnAccount.firstNameOf(app.settings.settings.first().userName) },
             askedAt = { expenseId -> app.settings.incomeAsks.first().firstOrNull { it.expenseId == expenseId }?.arrivedAt },
             forgetAsk = app.settings::removeIncomeAsk,
         )

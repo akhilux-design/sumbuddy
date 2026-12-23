@@ -147,6 +147,9 @@ import kotlinx.coroutines.sync.withLock
  *
  * @param hintOf what the bank's words say stored money in is, read again in memory from its kept SMS
  * (`MoneyInHints.of`, off the main thread); never stored or logged.
+ * @param payerOf the payer that SMS names, read again the same way (`MoneyInHints.payer`): the payer rules are looked up
+ * and kept under that name too, so they hold for the payer's later money when the person changed "From" (W10 review,
+ * BW10-7).
  * @param askAgain puts money in back on Home's question list with the time it arrived (`SettingsRepository.addIncomeAsk`):
  * Undo of a count that took it off the list.
  */
@@ -167,6 +170,7 @@ class ExpenseDetailViewModel(
     private val addCurrency: suspend (String) -> Boolean = { false },
     private val fromPhoneIn: suspend (String) -> Int = { 0 },
     private val hintOf: suspend (Expense) -> MoneyInKind? = { null },
+    private val payerOf: suspend (Expense) -> String? = { null },
     private val askAgain: suspend (expenseId: Long, arrivedAt: Instant) -> Unit = { _, _ -> },
 ) : ViewModel() {
     /** What the screen adds to the stored expense. */
@@ -652,7 +656,7 @@ class ExpenseDetailViewModel(
     private suspend fun reasonOf(income: Expense): IncomeReason = when {
         income.source == ExpenseSource.MANUAL -> IncomeReason.TYPED
         hintOf(income) == MoneyInKind.SALARY -> IncomeReason.SALARY_WORDS
-        expenses.incomeRuleFor(income.counterparty, income.counterpartyVpa)?.isIncome == true -> IncomeReason.PAYER_RULE
+        expenses.incomeRuleOf(income, readPayer = payerOf(income))?.isIncome == true -> IncomeReason.PAYER_RULE
         else -> IncomeReason.COUNTED
     }
 
@@ -717,7 +721,9 @@ class ExpenseDetailViewModel(
         local.update { it.copy(notIncomeStop = null) }
         ask ?: return
         viewModelScope.launch {
-            val before = writes.withLock { expenses.notIncome(expenseId, dontCountByItself = ask.canStop && ask.stop) }
+            val stop = ask.canStop && ask.stop
+            val readPayer = if (stop) expenses.get(expenseId)?.let { payerOf(it) } else null
+            val before = writes.withLock { expenses.notIncome(expenseId, dontCountByItself = stop, readPayer = readPayer) }
             before?.let { showIncomeBar(it, counted = false) }
         }
     }
@@ -783,8 +789,13 @@ class ExpenseDetailViewModel(
                 moved = null,
                 incomeBar = null,
                 edit = ExpenseEdit(
-                    // A split's amount is the group's: it is not changed here.
-                    amountText = if (details.source == ExpenseSource.MANUAL && !details.linked) amountFieldText(details.amountMinor, details.currency) else null,
+                    // A split's amount is the group's: it is not changed here. An income's is grouped, as I 293 draws
+                    // it with its mark ("₹2,000").
+                    amountText = when {
+                        details.source != ExpenseSource.MANUAL || details.linked -> null
+                        details.hasIncomeCategory -> groupedAmountFieldText(details.amountMinor, details.currency)
+                        else -> amountFieldText(details.amountMinor, details.currency)
+                    },
                     amountError = false,
                     payee = details.merchant.orEmpty(),
                     note = details.note.orEmpty(),
@@ -822,7 +833,7 @@ class ExpenseDetailViewModel(
                     // a choice that does not fit leaves the category as it is. The repository keeps an income Just me.
                     val isIncome = expense.direction == Direction.CREDIT && expense.category.isIncome
                     val choice = if (edit.category.isIncome == isIncome) edit.choice else expense.categoryChoice
-                    expenses.update(
+                    expenses.updateEdited(
                         expense.withChoice(choice).copy(
                             amountMinor = amount,
                             myShareMinor = share,

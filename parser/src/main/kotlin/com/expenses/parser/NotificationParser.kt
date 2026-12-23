@@ -183,14 +183,28 @@ class NotificationParser(private val zone: ZoneId = ZoneId.of("Asia/Kolkata")) {
 
     /**
      * The payee: who "paid you", the name after a UPI address ("to VPA rahul@okaxis RAHUL MENON on"), ICICI's "Info:
-     * SWIGGY", then the SMS rules. A month name ("on Nov 16") is not one.
+     * SWIGGY" ([infoName]), then the SMS rules. A month name ("on Nov 16") is not one.
      */
     private fun counterparty(text: String, direction: Direction): String? {
         val name = (if (direction == Direction.CREDIT) PAYER.find(text)?.groupValues?.get(1)?.let(Parties::clean) else null)
             ?: VPA_NAME.find(text)?.groupValues?.get(1)?.let(Parties::clean)
-            ?: INFO.find(text)?.groupValues?.get(1)?.let(Parties::clean)
+            ?: infoName(text, direction)
             ?: Parties.counterparty(text, direction)
         return name?.replace(NAME_TAIL, "")?.takeUnless { it.isEmpty() || MONTH.matches(it) }
+    }
+
+    /**
+     * The name an "Info:" line gives. For a payment it is the payee ("Info: SWIGGY"). For money in it is often what the
+     * money is for ("by NEFT from ACME TECHNOLOGIES. Info: SALARY NOV 2026", W10 review, BW10-15), so a payer printed
+     * before it wins, unless that is a bank's name ("Alert from ICICI Bank"), and an Info that says salary is never a
+     * name: a payer named after the month would be another payer every month.
+     */
+    private fun infoName(text: String, direction: Direction): String? {
+        val info = INFO.find(text) ?: return null
+        val words = info.groupValues[1]
+        if (direction != Direction.CREDIT) return Parties.clean(words)
+        return Parties.counterparty(text.substring(0, info.range.first), direction)?.takeUnless { Banks.fromText(it) != null }
+            ?: words.takeUnless(Classifier::saysSalary)?.let(Parties::clean)
     }
 
     /** The SMS rule of the app (`SmsIngestPipeline.occurredAt`), with the post time in place of the SMS time. */

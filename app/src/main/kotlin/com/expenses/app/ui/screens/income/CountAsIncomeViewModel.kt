@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.expenses.app.data.category.Category
 import com.expenses.app.data.category.IncomeRules
+import com.expenses.app.data.income.OwnAccount
 import com.expenses.app.data.model.Expense
 import com.expenses.app.data.model.PaidWith
 import com.expenses.app.data.model.payee
@@ -50,6 +51,8 @@ import kotlinx.coroutines.launch
  * @param added the currencies the person added, rupees among them (`SettingsRepository.openCurrency`).
  * @param hintOf what the bank's words say the money in is, read again in memory (`MoneyInHints.of`, off the main
  * thread); never stored or logged.
+ * @param payerOf the payer its kept SMS names, read again the same way (`MoneyInHints.payer`): "Every time" is kept under
+ * that name too, so it holds for the payer's later money when the person changed "From" (W10 review, BW10-7).
  * @param firstName the person's first name from their profile, or null: a payer whose name holds it looks like their
  * own account.
  * @param askedAt when the money in arrived, while it is on Home's question list (`SettingsRepository.incomeAsks`); null
@@ -63,6 +66,7 @@ class CountAsIncomeViewModel(
     private val savedState: SavedStateHandle,
     private val added: suspend () -> Set<String> = { setOf(Expense.INR) },
     private val hintOf: suspend (Expense) -> MoneyInKind? = { null },
+    private val payerOf: suspend (Expense) -> String? = { null },
     private val firstName: suspend () -> String? = { null },
     private val askedAt: suspend (expenseId: Long) -> Instant? = { null },
     private val forgetAsk: suspend (expenseId: Long) -> Unit = {},
@@ -102,7 +106,7 @@ class CountAsIncomeViewModel(
         val lines = buildList {
             typed?.let { add(IncomeSheetLine.TypedAlready(it.amountMinor, it.currency, it.occurredAt.atZone(zone).toLocalDate())) }
             if (hint in REFUND_WORDS) add(IncomeSheetLine.Refund)
-            if (CountAsIncomeRules.looksLikeOwnAccount(income.counterparty, firstName())) add(IncomeSheetLine.OwnAccount)
+            if (OwnAccount.looksLike(income.counterparty, income.counterpartyVpa, firstName())) add(IncomeSheetLine.OwnAccount)
             if (email) add(IncomeSheetLine.Email)
         }
         return CountAsIncomeUiState.Shown(
@@ -166,7 +170,9 @@ class CountAsIncomeViewModel(
         update { it.copy(counting = true) }
         viewModelScope.launch {
             val asked = askedAt(expenseId)
-            val before = expenses.countAsIncome(expenseId, category, everyTime = current.showsEveryTime && current.everyTime, added = added())
+            val everyTime = current.showsEveryTime && current.everyTime
+            val readPayer = if (everyTime) expenses.get(expenseId)?.let { payerOf(it) } else null
+            val before = expenses.countAsIncome(expenseId, category, everyTime, added = added(), readPayer = readPayer)
             shown.value = if (before == null) {
                 CountAsIncomeUiState.Closed
             } else {

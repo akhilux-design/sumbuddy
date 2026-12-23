@@ -19,7 +19,9 @@ import java.time.Instant
  * @param category the category it had; null when the action did not touch the money in (Home's "Not income").
  * @param customCategoryId the person's own category it had, or null.
  * @param scope who it counted for; null with a null [category].
- * @param rules the payer rules the action wrote, by key: the category each held before, or null for none.
+ * @param rules the payer rules the action wrote, by key: the category each held before, or null for none. The mark
+ * that the money in was taken out of income ([IncomeRules.takenOutKey]) is among them when the action wrote or removed
+ * it, so Undo puts that back too.
  * @param askedAt when the money in arrived, if Home was asking about it when it was counted (it then left the question
  * list): Undo puts it back on the list with this time (spec-I.md b3). Null when it was not on the list. The
  * repository never reads it; the screen that undoes does.
@@ -33,7 +35,7 @@ data class IncomeBefore(
     val askedAt: Instant? = null,
 ) {
     /** True when the action wrote at least one payer rule ("Every time from …", "Don't count … by itself"). */
-    val wroteRule: Boolean get() = rules.isNotEmpty()
+    val wroteRule: Boolean get() = rules.keys.any(IncomeRules::isPayerRule)
 
     /** This as one line of text; [decode] reads it back. */
     fun encode(): String {
@@ -49,7 +51,7 @@ data class IncomeBefore(
     }
 
     companion object {
-        /** Between fields. A payer rule's key holds only letters, digits, spaces and the prefix's ":", so never this. */
+        /** Between fields. A key of [IncomeRules] holds only letters, digits, spaces and ":", so never this. */
         private const val FIELD = '|'
 
         /** Between a rule's key and the category it held. */
@@ -58,7 +60,7 @@ data class IncomeBefore(
         /** How many fields come before the rules. */
         private const val HEAD = 5
 
-        /** [text] as [encode] wrote it, or null for null, other text, or a rule key that is not a payer rule's. */
+        /** [text] as [encode] wrote it, or null for null, other text, or a key that is not one of [IncomeRules]. */
         fun decode(text: String?): IncomeBefore? {
             val fields = text?.split(FIELD) ?: return null
             if (fields.size < HEAD) return null

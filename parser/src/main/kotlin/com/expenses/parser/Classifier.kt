@@ -370,6 +370,9 @@ internal object Classifier {
     fun moneyIn(text: String, direction: Direction): MoneyInKind? {
         if (direction != Direction.CREDIT) return null
         NOT_INCOME_KINDS.firstOrNull { (_, words) -> words.containsMatchIn(text) }?.let { return it.first }
-        return if (SALARY.containsMatchIn(text)) MoneyInKind.SALARY else null
+        return if (saysSalary(text)) MoneyInKind.SALARY else null
     }
+
+    /** Whether [text] holds a salary word ([SALARY]: never the name of a salary account). */
+    fun saysSalary(text: String): Boolean = SALARY.containsMatchIn(text)
 }

@@ -176,6 +176,7 @@ private fun ChooseCategoryRoute(navController: NavController, entry: NavBackStac
             draft = CategoryChoice.decode(route.draft),
             expenses = app.expenses,
             customCategories = app.customCategories.observeAll(),
+            added = app.currencies.open.map { it.added },
             store = writer::store,
         )
     }
@@ -273,6 +274,7 @@ private fun ExpenseDetailRoute(navController: NavController, entry: NavBackStack
             // 1.0.0 part I (S21): the bank's words, read again in memory from the kept SMS (never stored or logged),
             // and Home's question list for the Undo of a count that took the money in off it.
             hintOf = { expense -> withContext(app.dispatchers.default) { MoneyInHints.of(expense, app.parser) } },
+            payerOf = { expense -> withContext(app.dispatchers.default) { MoneyInHints.payer(expense, app.parser) } },
             askAgain = app.settings::addIncomeAsk,
         )
     }

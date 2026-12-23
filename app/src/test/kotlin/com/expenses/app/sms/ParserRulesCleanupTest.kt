@@ -373,6 +373,32 @@ class ParserRulesCleanupTest {
         assertTrue(settings.incomeAsks.first().isEmpty())
     }
 
+    /** W10 review, BW10-11: two stored reports of one salary count once; the same salary a month later counts too. */
+    @Test fun theUpdatePassCountsASalaryStoredTwiceOnce() = runTest {
+        storeAsParsed(1, SALARY_SENDER, salarySms(), nov(1, 10, 2))
+        val again = storeAsParsed(2, SALARY_SENDER, salarySms(), nov(1, 10, 40))
+        storeAsParsed(3, SALARY_SENDER, salarySms(date = "01/10/2026"), Instant.parse("2026-10-01T04:32:00Z"))
+
+        assertEquals(2, cleanup(settings()).countOldSalaries())
+
+        assertEquals(8_500_000L, test.expenses.observeMonthIncome(YearMonth.of(2026, 11)).first())
+        assertEquals(8_500_000L, test.expenses.observeMonthIncome(YearMonth.of(2026, 10)).first())
+        assertEquals(again, test.expenses.get(again.id))
+    }
+
+    /** W10 review, BW10-9: a salary moved on from the person's own account is not counted; without a name it is. */
+    @Test fun theUpdatePassLeavesMoneyFromThePersonsOwnAccount() = runTest {
+        val settings = settings()
+        settings.setUserName("Arjun Sharma")
+        val moved = storeAsParsed(1, SALARY_SENDER, salarySms(payer = "ARJUN SHARMA"), nov(1, 10, 2))
+        val company = storeAsParsed(2, SALARY_SENDER, salarySms(amount = "72,000.00", date = "09/11/2026", payer = "ARJUN INFOTECH PVT LTD"), nov(9))
+
+        assertEquals(1, cleanup(settings).countOldSalaries())
+
+        assertEquals(moved, test.expenses.get(moved.id))
+        assertEquals(Category.SALARY, test.expenses.get(company.id)!!.category)
+    }
+
     @Test fun theUpdatePassLeavesEverythingElseAsItWas() = runTest {
         val card = test.accounts.findOrCreate("HDFC Bank", AccountType.CREDIT_CARD, "4521").account
         val loan = test.loans.addLoan(PersonChoice.Typed("Rahul"), 8_500_000, LocalDate.of(2026, 10, 12), null)!!

@@ -30,9 +30,13 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.YearMonth
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.async
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -47,6 +51,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * What Add expense (design 02-everyday/15-add-expense) shows: an expense typed in by hand, the person's own, or, with
@@ -434,6 +439,16 @@ class AddExpenseViewModel(
 
     private var guess: Job? = null
 
+    /**
+     * The picked photo being copied into the cache, until the form takes it in (W10 review, BW10-5): its file's name, or
+     * null when there is nothing to take. It runs outside the form's scope, so Back right after Add does not take the
+     * photo from the expense; [onCleared] ends it otherwise.
+     */
+    private var copying: Deferred<String?>? = null
+
+    /** What the photo row showed before [copying] began: shown again when there is nothing to take. */
+    private var photoBeforeCopy: PhotoUi = PhotoUi.Idle
+
     /** Getting the reader ready and reading the form's photo; cancelled by a new photo, Clear, Add and leaving. */
     private var reading: Job? = null
 
@@ -491,6 +506,8 @@ class AddExpenseViewModel(
             }
             is AddExpenseEvent.WhatForChanged -> whatForChanged(event.text)
             is AddExpenseEvent.CategoryChosen -> {
+                // Too late for the expense being added, which has the category its chip showed at Add.
+                if (form.value.saving || form.value.addedId != null) return
                 categoryChosenByHand = true
                 guess?.cancel()
                 val choice = CategoryChoice(event.category, event.customId)
@@ -693,12 +710,22 @@ class AddExpenseViewModel(
         adding = viewModelScope.launch { withContext(NonCancellable) { save(current, amount) } }
     }
 
-    /** Adds the expense [current] says, [amount] in its currency, with its photo when Keep this photo is on. */
+    /**
+     * Adds the expense [current] says (the form as it was at the tap; nothing done to it since counts), [amount] in its
+     * currency, with its photo when Keep this photo is on.
+     */
     private suspend fun save(current: AddExpenseUiState, amount: Long) {
         val tools = photoTools
-        val keep = current.photoName?.takeIf { current.keepPhoto && tools != null }
+        val copy = copying
         // Keep this photo (spec-F.md b9): a smaller copy without EXIF in the kept photos' folder, named by the row.
-        val kept = if (tools != null && keep != null) keepOrFailed(tools, keep) else null
+        val kept = when {
+            tools == null -> null
+            copy == null -> current.photoName?.takeIf { current.keepPhoto }?.let { keepOrFailed(tools, it) }
+            // A picked photo is still on its way in (BW10-5). Not wanted: it goes. Else it is the expense's photo, never
+            // the one before it, and one that does not come in time is told like any other that was not kept.
+            current.keepPhotoChoice == false -> null.also { copy.cancel() }
+            else -> copiedInTime(copy)?.let { keepOrFailed(tools, it) } ?: KeepResult.Failed
+        }
         val photoFile = (kept as? KeepResult.Kept)?.fileName
         val occurredAt = current.date.atTime(LocalTime.now(clock)).atZone(clock.zone).toInstant()
         val id = try {
@@ -709,7 +736,8 @@ class AddExpenseViewModel(
                 occurredAt = occurredAt,
                 paidWith = current.paidWith,
                 scope = current.scope,
-                customCategoryId = state.value.customCategoryId,
+                // With [current]'s category, never the one a chip tapped since gives (W10 review, BW10-14).
+                customCategoryId = current.customCategoryId,
                 // 1.0.0 part G (S18, G 216 to G 218): the chip's currency; Just me outside rupees.
                 currency = current.currency,
                 photoFile = photoFile,
@@ -796,19 +824,77 @@ class AddExpenseViewModel(
         val name = savedState.remove<String>(PENDING_PHOTO_KEY) ?: return
         owned += name
         viewModelScope.launch {
-            if (tools.files.hasPhoto(name)) takeIn(name) else discard(name)
+            if (!tools.files.hasPhoto(name)) return@launch discard(name)
+            copying?.cancel()
+            copying = null
+            arrived(name)
         }
     }
 
-    /** The photo picker came back: the photo is copied at once, as its address lasts only until the app restarts. */
+    /**
+     * The photo picker came back: the photo is copied at once, as its address lasts only until the app restarts. One that
+     * is not on the phone (a cloud photo) can take a while, so the row says "Reading" from the pick on, and Add waits for
+     * it ([copiedInTime]). A second pick takes the place of one still being copied.
+     */
     private fun photoPicked(uri: String?) {
         val tools = photoTools ?: return
-        if (uri == null) return
+        val current = form.value
+        if (uri == null || current.saving || current.addedId != null) return
+        if (copying == null) photoBeforeCopy = current.photo
+        copying?.cancel()
+        form.update { it.copy(photo = PhotoUi.Reading, news = null) }
+        val copy = tools.cleanup.async { copyOrNull(tools, uri) }
+        copying = copy
         viewModelScope.launch {
-            val name = tools.files.copyIntoCache(uri) ?: return@launch
-            owned += name
-            takeIn(name)
+            val name = copy.nameOrNull()
+            // Another photo took its place, or the photo was cleared: one that was copied all the same goes.
+            if (copying !== copy) {
+                name?.let(::discard)
+                return@launch
+            }
+            copying = null
+            arrived(name)
         }
+    }
+
+    /** A photo is in the cache as [name] for the form to take in, or there was nothing to copy (null). */
+    private fun arrived(name: String?) {
+        if (name == null) {
+            form.update { if (it.photo == PhotoUi.Reading && reading?.isActive != true) it.copy(photo = photoBeforeCopy) else it }
+            return
+        }
+        owned += name
+        val now = form.value
+        // While the expense is being added nothing is read and nothing is filled: [save] takes the photo as it is.
+        if (now.saving || now.addedId != null) form.update { it.copy(photoName = name) } else takeIn(name)
+    }
+
+    /** [PhotoFiles.copyIntoCache], with null for anything that goes wrong in the app that hands the photo over. */
+    private suspend fun copyOrNull(tools: PhotoTools, uri: String): String? = try {
+        tools.files.copyIntoCache(uri)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        null
+    }
+
+    /** The name [this] copy gives, or null when it was cancelled. */
+    private suspend fun Deferred<String?>.nameOrNull(): String? = try {
+        await()
+    } catch (_: CancellationException) {
+        // This coroutine's own end is not the copy's.
+        currentCoroutineContext().ensureActive()
+        null
+    }
+
+    /**
+     * The photo of the expense being added, once [copy] has it: at most [COPY_WAIT_MILLIS], as a photo that does not come
+     * must never cost the person the expense. Null when it did not come; the copy then ends.
+     */
+    private suspend fun copiedInTime(copy: Deferred<String?>): String? {
+        val name = withTimeoutOrNull(COPY_WAIT_MILLIS) { copy.nameOrNull() }
+        if (name == null) copy.cancel() else owned += name
+        return name
     }
 
     /** [name] is the form's photo now: the one before is deleted once this one is read (b4). */
@@ -924,6 +1010,8 @@ class AddExpenseViewModel(
     private fun clearPhoto() {
         val tools = photoTools ?: return
         reading?.cancel()
+        copying?.cancel()
+        copying = null
         val before = form.value
         form.update {
             it.withoutPhotoValues(keepCategory = categoryChosenByHand, keepDate = dateByHand).copy(
@@ -969,10 +1057,15 @@ class AddExpenseViewModel(
         val tools = photoTools ?: return
         val names = owned + listOfNotNull(form.value.photoName, savedState.get<String>(PENDING_PHOTO_KEY))
         owned.clear()
-        if (names.isEmpty()) return
+        val copy = copying
+        if (names.isEmpty() && copy == null) return
+        // Nothing waits for it unless the expense is still being added (its job is cancelled by now, but goes on); a copy
+        // that ends early deletes its own file.
+        if (adding?.isCompleted != false) copy?.cancel()
         tools.cleanup.launch {
             adding?.join()
-            names.forEach { tools.files.deleteFromCache(it) }
+            copy?.cancel()
+            (names + listOfNotNull(copy?.nameOrNull())).forEach { tools.files.deleteFromCache(it) }
         }
     }
 
@@ -1029,6 +1122,9 @@ class AddExpenseViewModel(
 
     private companion object {
         const val STOP_TIMEOUT_MILLIS = 5_000L
+
+        /** How long Add waits for a picked photo that is still being copied (W10 review, BW10-5). */
+        const val COPY_WAIT_MILLIS = 10_000L
         const val AMOUNT_KEY = "amount"
         const val WHAT_FOR_KEY = "what_for"
         const val CATEGORY_KEY = "category"

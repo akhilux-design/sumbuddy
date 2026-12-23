@@ -94,7 +94,7 @@ class CountAsIncomeViewModelTest {
     ) = viewModels.keep {
         CountAsIncomeViewModel(
             expenseId = id, expenses = expenses, clock = test.clock, savedState = saved, added = { added },
-            hintOf = { MoneyInHints.of(it, parser) }, firstName = { name }, askedAt = { askedAt }, forgetAsk = { forgotten += it },
+            hintOf = { MoneyInHints.of(it, parser) }, payerOf = { MoneyInHints.payer(it, parser) }, firstName = { name }, askedAt = { askedAt }, forgetAsk = { forgotten += it },
         )
     }
 
@@ -220,9 +220,27 @@ class CountAsIncomeViewModelTest {
         assertEquals(listOf(IncomeSheetLine.OwnAccount), sheet(money(payer = "ARJUN SHARMA", amount = 1)).shown().lines)
         assertTrue(sheet(money(payer = "Arjunan Stores", amount = 2)).shown().lines.isEmpty())
         assertTrue(sheet(money(payer = "ARJUN SHARMA", amount = 3), name = null).shown().lines.isEmpty())
+        // A company that holds the name is not the person (W10 review, BW10-9).
+        assertTrue(sheet(money(payer = "ARJUN INFOTECH PVT LTD", amount = 4)).shown().lines.isEmpty())
     }
 
     // ---- counting ----
+
+    /** W10 review, BW10-7: a rename before 1.0.0 kept no trace, so the payer comes from the kept SMS, read again. */
+    @Test fun everyTimeIsKeptUnderTheNameTheKeptSmsGives() = runTest {
+        val id = money(8_500_000, "Office", paidWith = PaidWith.BANK_TRANSFER, sender = SALARY_SENDER, message = salarySms())
+        val vm = sheet(id)
+        assertTrue(vm.shown().everyTime)
+
+        vm.onEvent(CountAsIncomeEvent.Count)
+        val before = vm.countedBefore()
+
+        assertEquals(Category.SALARY, expenses.incomeRuleFor("BLUEPEAK SOFTWARE PVT LTD"))
+        assertEquals(Category.SALARY, expenses.incomeRuleFor("Office"))
+        expenses.undoIncome(before)
+        assertNull(expenses.incomeRuleFor("Bluepeak Software Pvt Ltd"))
+        assertNull(expenses.incomeRuleFor("Office"))
+    }
 
     @Test fun withNothingChosenItSaysSoAndWritesNothing() = runTest {
         val id = money()

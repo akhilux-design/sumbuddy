@@ -6,6 +6,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -16,6 +17,7 @@ import com.expenses.app.R
 import com.expenses.app.data.model.Expense
 import com.expenses.app.ui.components.core.AppText
 import com.expenses.app.ui.format.formatMoney
+import com.expenses.app.ui.format.spokenMoneyIn
 import com.expenses.app.ui.theme.AppTheme
 import com.expenses.app.ui.theme.Radius
 import com.expenses.app.ui.theme.Space
@@ -114,7 +116,12 @@ fun incomeLineAmount(amountMinor: Long, currency: String = Expense.INR): String 
     return if (amountMinor > 0) stringResource(R.string.income_amount_plus, amount) else amount
 }
 
-/** What a screen reader says for an [IncomeLine] inside its card: "Income, ₹85,000" (never "plus"). */
+/**
+ * What a screen reader says for an [IncomeLine] inside its card: "Income, ₹85,000" (never "plus"), and another currency
+ * by its name, "Income, 1,200 US dollars" (spec-G.md b2, as every other amount is read; W10 review, BW10-4).
+ */
 @Composable
-fun incomeLineSpoken(amountMinor: Long, currency: String = Expense.INR): String =
-    stringResource(R.string.income_line_spoken, formatMoney(amountMinor, currency))
+fun incomeLineSpoken(amountMinor: Long, currency: String = Expense.INR): String {
+    val text = stringResource(R.string.income_line_spoken, formatMoney(amountMinor, currency))
+    return spokenMoneyIn(LocalResources.current, text, currency) ?: text
+}

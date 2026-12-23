@@ -2,9 +2,15 @@ package com.expenses.app.ui.screens.payment
 
 import androidx.lifecycle.SavedStateHandle
 import com.expenses.app.data.category.Category
+import com.expenses.app.data.category.CategoryChoice
 import com.expenses.app.data.category.CategoryGuesser
+import com.expenses.app.data.category.CustomCategory
 import com.expenses.app.data.db.CategoryRuleDao
 import com.expenses.app.data.model.CategoryRule
+import com.expenses.app.data.model.Expense
+import com.expenses.app.data.repository.BuiltInNames
+import com.expenses.app.data.repository.CustomCategoryRepository
+import com.expenses.app.data.repository.CustomCategorySave
 import com.expenses.app.data.repository.ExpenseRepository
 import com.expenses.app.groups.GroupsTestEnv
 import com.expenses.app.photo.FakePhotoFiles
@@ -21,12 +27,15 @@ import java.io.File
 import java.nio.file.Files
 import java.time.LocalDate
 import java.time.YearMonth
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -59,6 +68,9 @@ class AddExpensePhotoTest {
     private val viewModels = ClearedViewModels()
     private val root: File = Files.createTempDirectory("add-expense-photo").toFile()
     private val files = FakePhotoFiles(root)
+    private val categories = CustomCategoryRepository(env.db.customCategoryDao(), env.db.categoryRuleDao(), env.transactions) {
+        BuiltInNames
+    }
     private val reader = FakePhotoReader()
     private val cleanup = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
     private val today = LocalDate.of(2026, 11, 16)
@@ -85,9 +97,10 @@ class AddExpensePhotoTest {
         saved: SavedStateHandle = SavedStateHandle(),
         expenses: ExpenseRepository = env.expenses,
         photoFiles: PhotoFiles = files,
+        customCategories: Flow<List<CustomCategory>> = flowOf(emptyList()),
     ): AddExpenseViewModel {
         val vm = viewModels.keep {
-            AddExpenseViewModel(null, expenses, env.groups, env.clock, saved, photoTools = tools(photoFiles))
+            AddExpenseViewModel(null, expenses, env.groups, env.clock, saved, customCategories, photoTools = tools(photoFiles))
         }
         backgroundScope.launch { vm.state.collect {} }
         testScheduler.runCurrent() // the screen is watching: state follows the form from here on
@@ -444,6 +457,202 @@ class AddExpensePhotoTest {
         assertEquals(listOf(photo), files.deletedFromCache)
     }
 
+    /** A picker whose photo is copied only once [release]d (a cloud photo), then as [real] copies it. */
+    private class SlowCopies(private val real: PhotoFiles) : PhotoFiles by real {
+        private val gates = mutableMapOf<String, CompletableDeferred<Unit>>()
+
+        /** The addresses whose copy was given up. */
+        val givenUp = mutableListOf<String>()
+
+        private fun gate(uri: String) = gates.getOrPut(uri) { CompletableDeferred() }
+
+        fun release(uri: String) = gate(uri).complete(Unit)
+
+        override suspend fun copyIntoCache(uri: String): String? {
+            try {
+                gate(uri).await()
+            } catch (e: CancellationException) {
+                givenUp += uri
+                throw e
+            }
+            return real.copyIntoCache(uri)
+        }
+    }
+
+    private suspend fun photoOf(added: AddExpenseUiState): String? = env.expenses.get(added.addedId!!)!!.photoFile
+
+    /** W10 review, BW10-5: Add while the picked photo is still being copied waits for it, and nothing is read from it. */
+    @Test fun addWhileThePhotoIsBeingCopiedKeepsIt() = runTest {
+        val slow = SlowCopies(files)
+        val vm = form(photoFiles = slow)
+        reader.result = PhotoReadResult.Read(PhotoSamples.bill)
+        vm.onEvent(AddExpenseEvent.AmountChanged("250"))
+        // The row says so at once, before there is a photo in the form.
+        val copying = vm.after(AddExpenseEvent.PhotoPicked(PICKED)) { it.photo == PhotoUi.Reading }
+        assertNull(copying.photoName)
+
+        vm.onEvent(AddExpenseEvent.Add)
+        assertTrue(vm.state.first { it.saving }.addedId == null)
+        slow.release(PICKED)
+        val added = vm.state.first { it.addedId != null }
+
+        assertEquals(files.keptNames.single(), photoOf(added))
+        assertFalse(added.photoNotKept)
+        // What was added is what the form said at the tap: the photo filled nothing.
+        assertEquals("", added.whatFor)
+        assertNull(env.expenses.get(added.addedId!!)!!.counterparty)
+        assertNull(added.news)
+    }
+
+    @Test fun aCopyThatNeverEndsAddsTheExpenseAndSaysThePhotoWasNotKept() = runTest {
+        val slow = SlowCopies(files)
+        val vm = form(photoFiles = slow)
+        vm.onEvent(AddExpenseEvent.AmountChanged("250"))
+        vm.after(AddExpenseEvent.PhotoPicked(PICKED)) { it.photo == PhotoUi.Reading }
+        vm.onEvent(AddExpenseEvent.Add)
+
+        val added = vm.state.first { it.addedId != null } // the time limit passes on the test's clock
+
+        assertNull(photoOf(added))
+        assertTrue(added.photoNotKept)
+        assertEquals(25_000L, env.expenses.get(added.addedId!!)!!.amountMinor)
+        assertEquals(listOf(PICKED), slow.givenUp)
+        assertTrue(files.keptNames.isEmpty())
+    }
+
+    @Test fun aSecondPhotoStillBeingCopiedIsKeptAndNeverTheFirst() = runTest {
+        val kept = mutableListOf<String>()
+        val slow = SlowCopies(object : PhotoFiles by files {
+            override suspend fun keep(name: String): KeepResult = files.keep(name).also { kept += name }
+        })
+        val vm = form(photoFiles = slow)
+        slow.release("content://media/picker/0/1")
+        val first = vm.pick(PhotoSamples.bill).photoName!!
+
+        vm.after(AddExpenseEvent.PhotoPicked(PICKED)) { it.photo == PhotoUi.Reading }
+        vm.onEvent(AddExpenseEvent.Add)
+        slow.release(PICKED)
+        val added = vm.state.first { it.addedId != null }
+
+        assertEquals(1, kept.size)
+        assertTrue(kept.single() != first)
+        assertEquals(files.keptNames.single(), photoOf(added))
+        // And when the second does not come, the first is not kept in its place.
+        val other = form(photoFiles = slow)
+        other.pick(PhotoSamples.bill)
+        other.after(AddExpenseEvent.PhotoPicked("content://media/picker/0/9")) { it.photo == PhotoUi.Reading }
+        other.onEvent(AddExpenseEvent.Add)
+        val without = other.state.first { it.addedId != null }
+        assertNull(photoOf(without))
+        assertTrue(without.photoNotKept)
+        assertEquals(1, kept.size)
+    }
+
+    @Test fun aPhotoTakenWhileAPickedOneIsBeingCopiedIsTheOneKept() = runTest {
+        val slow = SlowCopies(files)
+        val saved = SavedStateHandle()
+        val vm = form(saved, photoFiles = slow)
+        vm.after(AddExpenseEvent.PhotoPicked(PICKED)) { it.photo == PhotoUi.Reading }
+        vm.onEvent(AddExpenseEvent.TakePhoto)
+        vm.onEvent(AddExpenseEvent.PhotoLaunched)
+        val taken = saved.get<String>("photo_pending")!!
+        files.cacheFile(taken)!!.writeBytes(byteArrayOf(1, 2, 3))
+
+        val state = vm.afterRead { vm.onEvent(AddExpenseEvent.PhotoTaken(true)) }
+
+        assertEquals(taken, state.photoName)
+        assertEquals(listOf(PICKED), slow.givenUp)
+    }
+
+    @Test fun keepTurnedOffDoesNotWaitForThePhotoBeingCopied() = runTest {
+        val slow = SlowCopies(files)
+        slow.release("content://media/picker/0/1")
+        val vm = form(photoFiles = slow)
+        vm.pick(PhotoSamples.bill)
+        vm.turnKeep(false)
+        vm.after(AddExpenseEvent.PhotoPicked(PICKED)) { it.photo == PhotoUi.Reading }
+        val was = testScheduler.currentTime
+        vm.onEvent(AddExpenseEvent.Add)
+        val added = vm.state.first { it.addedId != null }
+        assertEquals(was, testScheduler.currentTime)
+        assertNull(photoOf(added))
+        assertFalse(added.photoNotKept)
+        assertEquals(listOf(PICKED), slow.givenUp)
+    }
+
+    @Test fun aPickThatGivesNoPhotoLeavesTheRowAsItWas() = runTest {
+        val slow = SlowCopies(files)
+        slow.release("content://media/picker/0/1")
+        val vm = form(photoFiles = slow)
+        val filled = vm.pick(PhotoSamples.bill)
+        files.pickedBytes = null
+        vm.after(AddExpenseEvent.PhotoPicked(PICKED)) { it.photo == PhotoUi.Reading }
+        slow.release(PICKED)
+        val after = vm.state.first { it.photo != PhotoUi.Reading }
+        assertEquals(filled.photo, after.photo)
+        assertEquals(filled.photoName, after.photoName)
+        assertEquals("612.40", after.amountText)
+    }
+
+    /** Back while the photo is being copied gives it up; Back right after Add does not (the expense has it). */
+    @Test fun leavingGivesTheCopyUpUnlessTheExpenseIsBeingAdded() = runTest {
+        val slow = SlowCopies(files)
+        form(photoFiles = slow).after(AddExpenseEvent.PhotoPicked("content://media/picker/0/7")) { it.photo == PhotoUi.Reading }
+        viewModels.leave()
+        cleanup.coroutineContext.job.children.forEach { it.join() }
+        assertEquals(listOf("content://media/picker/0/7"), slow.givenUp)
+
+        val vm = form(photoFiles = slow)
+        vm.onEvent(AddExpenseEvent.AmountChanged("250"))
+        vm.after(AddExpenseEvent.PhotoPicked(PICKED)) { it.photo == PhotoUi.Reading }
+        vm.onEvent(AddExpenseEvent.Add)
+        viewModels.leave()
+        slow.release(PICKED)
+        cleanup.coroutineContext.job.children.forEach { it.join() }
+
+        val row = env.expenses.observeLatest(limit = 5).first().single().expense
+        assertEquals(files.keptNames.single(), row.photoFile)
+        // Nothing is left in the cache once the form is gone.
+        assertTrue(File(root, "photos").listFiles().orEmpty().isEmpty())
+    }
+
+    // ---- W10 review, BW10-14: a chip tapped while the photo is being kept ----
+
+    /** [PhotoFiles.keep] that waits, so something can be tapped while the expense is being added. */
+    private class HeldKeep(private val real: PhotoFiles) : PhotoFiles by real {
+        val keeping = CompletableDeferred<Unit>()
+        val mayGoOn = CompletableDeferred<Unit>()
+
+        override suspend fun keep(name: String): KeepResult {
+            keeping.complete(Unit)
+            mayGoOn.await()
+            return real.keep(name)
+        }
+    }
+
+    @Test fun aChipTappedWhileThePhotoIsKeptDoesNotChangeTheExpenseBeingAdded() = runTest {
+        val own = (categories.save(null, "Garden", "heart") as CustomCategorySave.Saved).id
+        suspend fun addedWith(first: AddExpenseEvent.CategoryChosen, then: AddExpenseEvent.CategoryChosen): Expense {
+            val held = HeldKeep(files)
+            val vm = form(photoFiles = held, customCategories = categories.observeAll())
+            vm.state.first { it.customCategories.isNotEmpty() }
+            vm.pick(PhotoSamples.bill)
+            vm.after(first) { it.category == first.category && it.customCategoryId == first.customId }
+            vm.onEvent(AddExpenseEvent.Add)
+            held.keeping.await()
+            vm.onEvent(then)
+            held.mayGoOn.complete(Unit)
+            return env.expenses.get(vm.state.first { it.addedId != null }.addedId!!)!!
+        }
+
+        // A built-in one at Add, then one of the person's own.
+        val builtIn = addedWith(AddExpenseEvent.CategoryChosen(Category.FOOD), then = AddExpenseEvent.CategoryChosen(Category.OTHER, own))
+        assertEquals(CategoryChoice(Category.FOOD), builtIn.categoryChoice)
+        // One of their own at Add, then a built-in one.
+        val theirs = addedWith(AddExpenseEvent.CategoryChosen(Category.OTHER, own), then = AddExpenseEvent.CategoryChosen(Category.FOOD))
+        assertEquals(CategoryChoice.custom(own), theirs.categoryChoice)
+    }
+
     @Test fun aKeptPhotoIsNotToldAsNotKept() = runTest {
         files.keepResult = KeepResult.Kept("0b6f9d3e-1a2b-4c5d-8e9f-0123456789ab.jpg")
         val vm = form()
@@ -766,6 +975,9 @@ class AddExpensePhotoTest {
         assertTrue(vm.after(AddExpenseEvent.WhatForChanged("Apollo")) { it.whatFor == "Apollo" }.photoFilled.isEmpty())
     }
 }
+
+/** The address of the photo picked while a test holds its copy. */
+private const val PICKED = "content://media/picker/0/2"
 
 /**
  * The person's category rules with one more, [held], whose lookup waits until [release] and then answers at once (no

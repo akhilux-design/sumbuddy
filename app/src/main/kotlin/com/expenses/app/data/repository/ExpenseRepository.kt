@@ -19,8 +19,10 @@ import com.expenses.app.data.model.OpenCurrency
 import com.expenses.app.data.model.OwnPayment
 import com.expenses.app.data.model.PaidWith
 import com.expenses.app.data.model.payee
+import com.expenses.app.groups.match.CreditMatching
 import com.expenses.app.lend.IncomeRefusal
 import com.expenses.app.lend.LendMath
+import com.expenses.parser.Banks
 import com.expenses.parser.Direction
 import com.expenses.parser.Duplicates
 import java.time.Clock
@@ -52,7 +54,7 @@ import kotlinx.coroutines.flow.map
  * [Direction.CREDIT], the SMS reader after its guards, and an income's own Edit and Choose category. Every other
  * write refuses one ([add], [setCategory], [setCategories], [update], [rememberCategory]), and [guessChoice] never
  * gives one. The payer rules ("Every time from …", "Don't count … by itself") are rows of the category rules under
- * [IncomeRules]' own keys, read only by [incomeRuleFor].
+ * [IncomeRules]' own keys, read only by [incomeRuleFor] and [incomeRuleOf].
  *
  * Currencies (1.0.0, build/keep/v1.0.0/spec-G.md b1): every per-currency list and total takes an [OpenCurrency], which
  * only ViewModels pass (rupees until part G). A list given null reads every currency: what the background readers use
@@ -460,6 +462,23 @@ class ExpenseRepository(
     }
 
     /**
+     * [update] with what the person saved in Edit. When they change "From" on money in read by the phone, the payer as it
+     * was read is kept beside it, once and in the lower-case form the payer rules have ([IncomeRules.readPayerKey]; W10
+     * review, BW10-7): the bank and the payment apps go on sending that name, so a payer rule made on the page needs it,
+     * and the text of a notification, or of a message whose payment was deleted, is not there to read again.
+     */
+    suspend fun updateEdited(expense: Expense) = transactions.run {
+        val before = expenses.get(expense.id)
+        if (before != null && before.direction == Direction.CREDIT && before.source == ExpenseSource.SMS) {
+            val read = IncomeRules.readPayerKey(before.id, before.counterparty)
+            if (read != null && read != IncomeRules.readPayerKey(before.id, expense.counterparty) && keptPayers(before.id).isEmpty()) {
+                rules.upsert(CategoryRule(read, Category.OTHER))
+            }
+        }
+        update(expense)
+    }
+
+    /**
      * Deletes an expense. A Family payment shared in the family month leaves it (docs/family.md 7.3). A loan made from
      * it stays without its payment, and so does a repayment made from it (spec b11). A photo kept with it is deleted
      * from the phone after the row is (1.0.0, spec-F.md b10: Undo on Expense added, a currency deleted).
@@ -575,6 +594,30 @@ class ExpenseRepository(
     suspend fun incomeRuleFor(name: String?, vpa: String? = null): Category? = IncomeRules.incomeRuleFor(rules, name, vpa)
 
     /**
+     * The payer rule that holds for the stored money in [row]: [incomeRuleFor] with every name its payer is known by
+     * ([payerKeys]), so a row whose "From" the person changed still finds the rule of the payer it was read from.
+     *
+     * @param readPayer the payer its kept SMS names, read again (`MoneyInHints.payer`), or null.
+     */
+    suspend fun incomeRuleOf(row: Expense, readPayer: String? = null): Category? =
+        payerKeys(row, readPayer).firstNotNullOfOrNull { rules.get(it) }?.category
+
+    /**
+     * The keys the payer rules of money in [row] are kept under (W10 review, BW10-7): the payer as the bank sends it (from
+     * its kept SMS, [readPayer], and as it was when the person changed it, [updateEdited]), then as the page shows it,
+     * then the UPI ID. The name read comes first: it is the one later money comes under.
+     */
+    private suspend fun payerKeys(row: Expense, readPayer: String?): List<String> =
+        (IncomeRules.incomeKeys(readPayer, null) + keptPayers(row.id) + IncomeRules.incomeKeys(row.counterparty, row.counterpartyVpa))
+            .distinct()
+
+    /** The payer rule's key of the payer money in [id] was read from, when the person changed it since; else none. */
+    private suspend fun keptPayers(id: Long): List<String> {
+        val prefix = IncomeRules.readPayerPrefix(id)
+        return rules.keysStartingWith(prefix).map { IncomeRules.PREFIX + it.removePrefix(prefix) }
+    }
+
+    /**
      * The newest income typed by hand of exactly [amountMinor] in [currency] dated within 3 days of [at] (the days
      * before and after, in the time zone of the clock), or null: money in read from the bank beside one is the bank's
      * copy of money already typed, so it is not counted by itself and not asked about (spec-I.md b3 point 6).
@@ -592,6 +635,44 @@ class ExpenseRepository(
         val (from, to) = near(day)
         return expenses.countedIncomeNear(amountMinor, currency, from, to).firstOrNull()
     }
+
+    /**
+     * Whether a Salary (typed or read) of exactly [amountMinor] in [currency] is counted within 3 days of [at]: money in
+     * that counts by its salary words only is then another report of it, and stays plain money in (W10 review, BW10-11).
+     */
+    suspend fun hasSalaryNear(amountMinor: Long, currency: String, at: Instant): Boolean {
+        val (from, to) = near(at.atZone(clock.zone).toLocalDate())
+        return expenses.countedIncomeNear(amountMinor, currency, from, to).any { it.category == Category.SALARY }
+    }
+
+    /**
+     * Whether rupee money in of [amountMinor] from [payer] (UPI ID [vpa]), which happened at [at], is a friend's
+     * settle-up that is recorded already ([CreditMatching.isSettledAlready], with the settle-ups and the other money in
+     * within a day of it; W10 review, BW10-10).
+     *
+     * @param except the stored row that is this very money in, when it is being read again; null for a new one.
+     */
+    suspend fun settledAlready(amountMinor: Long, payer: String?, vpa: String?, at: Instant, except: Long? = null): Boolean {
+        val day = at.atZone(clock.zone).toLocalDate()
+        val settled = expenses.settleUpsToMe(day.minusDays(1), day.plusDays(1))
+        if (settled.isEmpty()) return false
+        val (from, to) = bounds(day.minusDays(1), day.plusDays(1))
+        val earlier = expenses.plainMoneyInNear(amountMinor, from, to).filter { it.id != except }
+        return CreditMatching.isSettledAlready(amountMinor, payer, vpa, settled, earlier)
+    }
+
+    /**
+     * Whether money in [id] was taken out of income ("Not income", a settle-up) before the bank's SMS of it was read
+     * ([IncomeRules.takenOutKey]): that SMS then neither counts it nor puts it before Home's question.
+     */
+    suspend fun wasTakenOut(id: Long): Boolean = rules.get(IncomeRules.takenOutKey(id)) != null
+
+    /** Forgets [wasTakenOut] for money in [id]: the bank's SMS has it now, and no other report takes it over. */
+    suspend fun forgetTakenOut(id: Long) = rules.delete(IncomeRules.takenOutKey(id))
+
+    /** The key of [wasTakenOut] for [row], in a list; none for a row a bank's own SMS gave, which nothing takes over. */
+    private fun takenOutKeys(row: Expense): List<String> =
+        if (row.source == ExpenseSource.SMS && !isBankSms(row)) listOf(IncomeRules.takenOutKey(row.id)) else emptyList()
 
     /**
      * Why money in [id] cannot be counted as income now ([LendMath.whyNotIncome]), or null when "Count as income" is
@@ -619,7 +700,7 @@ class ExpenseRepository(
     suspend fun incomeAskStands(id: Long, added: Set<String> = setOf(Expense.INR)): Boolean = transactions.run {
         val row = expenses.getWithAccount(id)
         row != null && incomeRefusalNow(id, added) == null && row.account?.tracked != false &&
-            incomeRuleFor(row.expense.counterparty, row.expense.counterpartyVpa) == null &&
+            incomeRuleOf(row.expense) == null &&
             typedIncomeNear(row.expense.amountMinor, row.expense.currency, row.expense.occurredAt) == null
     }
 
@@ -636,11 +717,12 @@ class ExpenseRepository(
 
     /**
      * "Count as income" (spec-I.md b4), in one transaction with its check: money in [id] gets the income [category],
-     * Just me and no category of the person's own; with [everyTime] the payer rule is written under the payer name's
-     * key and the UPI ID's key, replacing a rule that was there (a "never by itself" too). Nothing is written, and null
-     * comes back, when it cannot be counted now ([incomeRefusal]: linked, deleted or gone meanwhile, a refund, a
-     * currency not [added], income already).
+     * Just me and no category of the person's own; with [everyTime] the payer rule is written under every name the payer
+     * is known by and the UPI ID ([payerKeys]), replacing a rule that was there (a "never by itself" too). Nothing is
+     * written, and null comes back, when it cannot be counted now ([incomeRefusal]: linked, deleted or gone meanwhile, a
+     * refund, a currency not [added], income already).
      *
+     * @param readPayer the payer its kept SMS names, read again (`MoneyInHints.payer`), or null.
      * @return what was there before, for Undo ([undoIncome]); null when nothing was written.
      */
     suspend fun countAsIncome(
@@ -648,13 +730,17 @@ class ExpenseRepository(
         category: Category,
         everyTime: Boolean,
         added: Set<String> = setOf(Expense.INR),
+        readPayer: String? = null,
     ): IncomeBefore? {
         require(category.isIncome) { "not an income category" }
         return transactions.run {
             val row = expenses.get(id)
             if (row == null || incomeRefusalNow(id, added) != null) return@run null
-            val keys = if (everyTime) IncomeRules.incomeKeys(row.counterparty, row.counterpartyVpa) else emptyList()
-            val before = IncomeBefore(id, row.category, row.customCategoryId, row.scope, rulesNow(keys))
+            val keys = if (everyTime) payerKeys(row, readPayer) else emptyList()
+            // Counted again: it is not taken out of income any more, unless Undo takes this back.
+            val mark = takenOutKeys(row).filter { rules.get(it) != null }
+            val before = IncomeBefore(id, row.category, row.customCategoryId, row.scope, rulesNow(keys + mark))
+            mark.forEach { rules.delete(it) }
             expenses.setIncome(id, category)
             keys.forEach { rules.upsert(CategoryRule(it, category)) }
             changed(listOf(id))
@@ -665,16 +751,18 @@ class ExpenseRepository(
     /**
      * "Not income" on an income's page (spec-I.md b4), in one transaction: money in [id] goes back to its plain guess
      * (the payee's category rule or the guess, never an income category) and stays Just me; with [dontCountByItself]
-     * the payer rule becomes [Category.OTHER] under the payer name's key and the UPI ID's key, so later money from that
-     * payer is neither counted nor asked about by itself. Null, and nothing written, when [id] is not money in in an
-     * income category any more.
+     * the payer rule becomes [Category.OTHER] under every name the payer is known by and the UPI ID ([payerKeys]), so
+     * later money from that payer is neither counted nor asked about by itself. A row the bank's own SMS did not give is
+     * marked as taken out, so that SMS never counts it again ([wasTakenOut]). Null, and nothing written, when [id] is not
+     * money in in an income category any more.
      *
+     * @param readPayer the payer its kept SMS names, read again (`MoneyInHints.payer`), or null.
      * @return what was there before, for Undo ([undoIncome]).
      */
-    suspend fun notIncome(id: Long, dontCountByItself: Boolean): IncomeBefore? = transactions.run {
+    suspend fun notIncome(id: Long, dontCountByItself: Boolean, readPayer: String? = null): IncomeBefore? = transactions.run {
         val row = expenses.get(id)
         if (row == null || row.direction != Direction.CREDIT || !row.category.isIncome) return@run null
-        val keys = if (dontCountByItself) IncomeRules.incomeKeys(row.counterparty, row.counterpartyVpa) else emptyList()
+        val keys = takenOutKeys(row) + if (dontCountByItself) payerKeys(row, readPayer) else emptyList()
         val before = IncomeBefore(id, row.category, row.customCategoryId, row.scope, rulesNow(keys))
         clearIncomeNow(row)
         keys.forEach { rules.upsert(CategoryRule(it, Category.OTHER)) }
@@ -684,15 +772,15 @@ class ExpenseRepository(
 
     /**
      * "Not income" on Home's question (spec-I.md b3): the payer of money in [id] gets the payer rule [Category.OTHER]
-     * under its name's key and its UPI ID's key, so it is not asked about and not counted by itself again. The money in
-     * itself is not touched (it was never counted). Null when [id] is gone or names no payer.
+     * under every name it is known by and its UPI ID ([payerKeys]), so it is not asked about and not counted by itself
+     * again. The money in itself is not touched (it was never counted), only marked as [notIncome] marks it: the bank's
+     * SMS of it may print another name for the payer. Null when [id] is gone or names no payer.
      *
      * @return the rules that were there before, for Undo ([undoIncome]).
      */
     suspend fun answerNotIncome(id: Long): IncomeBefore? = transactions.run {
         val row = expenses.get(id) ?: return@run null
-        val keys = IncomeRules.incomeKeys(row.counterparty, row.counterpartyVpa)
-        if (keys.isEmpty()) return@run null
+        val keys = payerKeys(row, readPayer = null).ifEmpty { return@run null } + takenOutKeys(row)
         val before = IncomeBefore(id, category = null, customCategoryId = null, scope = null, rules = rulesNow(keys))
         keys.forEach { rules.upsert(CategoryRule(it, Category.OTHER)) }
         before
@@ -714,7 +802,7 @@ class ExpenseRepository(
             changed(listOf(before.expenseId))
         }
         before.rules.forEach { (key, was) ->
-            // Only payer rules are ever written or removed here, whatever the token says.
+            // Only the income rules' own keys are ever written or removed here, whatever the token says.
             if (!key.startsWith(IncomeRules.PREFIX)) return@forEach
             if (was == null) rules.delete(key) else rules.upsert(CategoryRule(key, was))
         }
@@ -727,8 +815,8 @@ class ExpenseRepository(
 
     /**
      * Takes money in [id] out of income for good when something else claims it: a settle-up it settled (spec-I.md b10).
-     * It goes back to its plain guess, as after "Not income", and no rule changes. Nothing happens to a row that is not
-     * money in in an income category.
+     * It goes back to its plain guess and is marked as taken out, as after "Not income" ([notIncome]), and no payer rule
+     * changes. Nothing happens to a row that is not money in in an income category.
      *
      * @return true when it was income and is not any more.
      */
@@ -736,6 +824,7 @@ class ExpenseRepository(
         val row = expenses.get(id)
         if (row == null || row.direction != Direction.CREDIT || !row.category.isIncome) return@run false
         clearIncomeNow(row)
+        takenOutKeys(row).forEach { rules.upsert(CategoryRule(it, Category.OTHER)) }
         changed(listOf(id))
         true
     }
@@ -746,7 +835,7 @@ class ExpenseRepository(
         expenses.setCategoryAndScope(row.id, plain.category, plain.customId, ExpenseScope.ME)
     }
 
-    /** The payer rules stored under [keys] now, by key: its category, or null for none. */
+    /** The payer rules (and marks) stored under [keys] now, by key: its category, or null for none. */
     private suspend fun rulesNow(keys: List<String>): Map<String, Category?> = keys.associateWith { rules.get(it)?.category }
 
     /** From the start of the third day before [day] to the end of the third day after it, in the clock's time zone. */
@@ -1056,6 +1145,15 @@ class ExpenseRepository(
 
         /** The statuses of payments set aside: listed, never counted (plan-1.0.md 1.4). */
         val SET_ASIDE: Set<ExpenseStatus> = setOf(ExpenseStatus.LENT, ExpenseStatus.GAVE_BACK, ExpenseStatus.MOVED)
+
+        /**
+         * True when [row] was read from a bank's own SMS. Never for a payment notification's row, whatever its `smsSender`
+         * holds (the app's package; spec.md b4). The bank's SMS takes over any other report of the same payment.
+         */
+        fun isBankSms(row: Expense): Boolean {
+            val sender = row.smsSender ?: return false
+            return row.notificationApp == null && Banks.fromSender(sender) != null
+        }
 
         /**
          * Whether [expense] can be marked "Moved to …" (1.0.0, spec-G.md b9): a rupee debit of the person's own (read or

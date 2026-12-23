@@ -5,6 +5,7 @@ import com.expenses.app.data.category.CategoryChoice
 import com.expenses.app.data.income.IncomeAsk
 import com.expenses.app.data.income.MoneyInRead
 import com.expenses.app.data.income.MoneyInSource
+import com.expenses.app.data.income.OwnAccount
 import com.expenses.app.data.model.Account
 import com.expenses.app.data.model.AccountType
 import com.expenses.app.data.model.CardBill
@@ -34,13 +35,13 @@ import com.expenses.app.ingest.SmsTimes
 import com.expenses.app.notify.PaymentApps
 import com.expenses.app.notify.PostKeys
 import com.expenses.parser.AppKind
-import com.expenses.parser.Banks
 import com.expenses.parser.Channel
 import com.expenses.parser.Confidence
 import com.expenses.parser.Direction
 import com.expenses.parser.Duplicates
 import com.expenses.parser.InstrumentType
 import com.expenses.parser.Keep
+import com.expenses.parser.MoneyInKind
 import com.expenses.parser.NotificationParser
 import com.expenses.parser.ParseResult
 import com.expenses.parser.ParsedCardBill
@@ -88,8 +89,10 @@ import kotlinx.coroutines.withContext
  * only when every guard of [IncomeAsk.countsAs] holds: read from a bank's own SMS or a payment app's or bank app's
  * notification (never an email), in rupees or an added currency, not into a card or wallet, not hinted as a refund, a
  * reversal, cashback or a loan, not the bank's copy of an income typed by hand, and then by the person's payer rule or
- * the message's salary words. The parser's hint is read here and never stored. Money in that Home may ask about is
- * given back in [IngestResult.incomeAsks]; only the live readers put it on the question list.
+ * the message's salary words. W10 review: salary words count nothing from the person's own account ([firstName]), nor
+ * a second time within 3 days; a payer rule counts nothing a friend's recorded settle-up already is. The parser's hint
+ * is read here and never stored. Money in that Home may ask about is given back in [IngestResult.incomeAsks]; only the
+ * live readers put it on the question list.
  *
  * @param notificationParser reads payment notifications ([ingestNotification]).
  * @param readNotifications which payment notifications were read; needed only by [ingestNotification].
@@ -104,6 +107,8 @@ import kotlinx.coroutines.withContext
  * @param parsing the dispatcher that parsing runs on, never the main thread.
  * @param parserZone the time zone [parser] reads printed dates in, used to turn a due date back into a date.
  * @param added the currencies the person added, read at each insert of money in; rupees alone when not given.
+ * @param firstName the person's first name from their profile, or null, read at each insert of money in: a payer whose
+ * name holds it looks like their own account ([OwnAccount]).
  */
 class SmsIngestPipeline(
     private val parser: SmsParser,
@@ -119,6 +124,7 @@ class SmsIngestPipeline(
     private val notificationParser: NotificationParser = NotificationParser(parserZone),
     private val readNotifications: ReadNotificationRepository? = null,
     private val added: suspend () -> Set<String> = { setOf(Expense.INR) },
+    private val firstName: suspend () -> String? = { null },
 ) : IngestPipeline, NotificationIngest {
 
     /**
@@ -313,7 +319,10 @@ class SmsIngestPipeline(
             // never counts by itself), or put it before Home's question. An income category it has stays.
             val moneyIn = moneyInRead(
                 payment, sourceOf(message, payment), account?.type ?: AccountType.from(payment.instrumentType), rewritten.occurredAt,
+                stored = rewritten,
             ).takeIf { stillPlainMoneyIn(replaced) }
+            // This row is the bank's now: no later report takes it over, so what the person took out stays out.
+            expenses.forgetTakenOut(replaced.id)
             val income = moneyIn?.let(IncomeAsk::countsAs)
             val counted = if (income == null) rewritten else rewritten.withChoice(CategoryChoice(income)).copy(scope = ExpenseScope.ME)
             expenses.update(counted)
@@ -370,41 +379,59 @@ class SmsIngestPipeline(
 
     /**
      * What the income rules ask about money in just read (1.0.0 part I, spec-I.md b3), or null for a payment: where it
-     * was read from, the type of its account, whether its currency is added, the person's payer rule for its payer and
-     * whether an income of its amount was typed by hand within 3 days of [happenedAt].
+     * was read from, the type of its account, whether its currency is added, the person's payer rule for its payer,
+     * whether an income of its amount was typed by hand, or a salary of it counted, within 3 days of [happenedAt], whether
+     * its payer looks like the person's own account, and whether a friend's settle-up of it is recorded already.
+     *
+     * @param stored the stored row [payment] rewrites, as it will be stored, or null for new money in. Its payer may be
+     * one the bank's SMS does not print (it names nobody, or the person changed it), and the rule for that payer holds.
      */
     private suspend fun moneyInRead(
         payment: ParsedPayment,
         source: MoneyInSource,
         accountType: AccountType?,
         happenedAt: Instant,
+        stored: Expense? = null,
     ): MoneyInRead? {
         if (payment.direction != Direction.CREDIT) return null
+        val payer = if (stored == null) payment.counterparty else stored.counterparty
+        val vpa = if (stored == null) payment.vpa else stored.counterpartyVpa
+        val rule = if (stored == null) expenses.incomeRuleFor(payer, vpa) else expenses.incomeRuleOf(stored)
+        val byRule = rule?.isIncome == true
         return MoneyInRead(
             parsed = payment,
             source = source,
             accountType = accountType,
             currencyAdded = payment.currency == Expense.INR || payment.currency in added(),
-            payerRule = expenses.incomeRuleFor(payment.counterparty, payment.vpa),
+            payerRule = rule,
             typedTwin = expenses.typedIncomeNear(payment.amountMinor, payment.currency, happenedAt) != null,
+            salaryTwin = !byRule && payment.moneyIn == MoneyInKind.SALARY &&
+                expenses.hasSalaryNear(payment.amountMinor, payment.currency, happenedAt),
+            ownAccount = OwnAccount.looksLike(payer, vpa, firstName()),
+            settledUp = byRule && payment.currency == Expense.INR &&
+                expenses.settledAlready(payment.amountMinor, payer, vpa, happenedAt, except = stored?.id),
         )
     }
 
     /**
      * Whether the stored row [stored], about to be rewritten by the bank's SMS, is money in the income rule may still
      * decide: listed (ADDED), not income already, linked to neither a borrowed loan nor a repayment, and in the category
-     * the app guessed for it (not one the person chose). Nor is it when it was income and is not any more, or may be a
-     * friend paying back:
-     * - Its first report could follow the payer rule itself ([couldFollowARule]), so the row was counted when it was
-     *   stored and "Not income" or a settle-up took it out.
+     * the app guessed for it (not one the person chose). Nor is it when it was income and is not any more, when the person
+     * said never to count its payer, or when it may be a friend paying back:
+     * - "Not income" or a settle-up took it out of income ([ExpenseRepository.wasTakenOut]; W10 review, BW10-1).
+     * - Its payer, as it is stored, has the rule "never by itself", whatever name the SMS prints (BW10-2).
+     * - Its first report could follow the payer rule itself ([couldFollowARule]) and did not count.
      * - A settle-up was matched from a message like it ([ExpenseRepository.mayHaveSettledUp]).
      */
-    private suspend fun stillPlainMoneyIn(stored: Expense): Boolean =
-        stored.direction == Direction.CREDIT && stored.status == ExpenseStatus.ADDED && !stored.category.isIncome &&
-            stored.categoryChoice == expenses.guessChoice(stored.counterparty, stored.counterpartyVpa) &&
+    private suspend fun stillPlainMoneyIn(stored: Expense): Boolean {
+        if (stored.direction != Direction.CREDIT || stored.status != ExpenseStatus.ADDED || stored.category.isIncome) return false
+        val rule = expenses.incomeRuleOf(stored)
+        return stored.categoryChoice == expenses.guessChoice(stored.counterparty, stored.counterpartyVpa) &&
             expenses.incomeRefusal(stored.id, added() + stored.currency) == null &&
-            !(couldFollowARule(stored) && expenses.incomeRuleFor(stored.counterparty, stored.counterpartyVpa)?.isIncome == true) &&
+            !expenses.wasTakenOut(stored.id) &&
+            rule != Category.OTHER && !(couldFollowARule(stored) && rule?.isIncome == true) &&
             !expenses.mayHaveSettledUp(stored)
+    }
 
     /** Whether the report [stored] was read from counts by a payer rule: a payment app's or a bank app's, not an email or another SMS. */
     private fun couldFollowARule(stored: Expense): Boolean =
@@ -494,13 +521,13 @@ class SmsIngestPipeline(
 
     /**
      * A stored payment as the report it was read from: a payment notification's app ([Expense.notificationApp]), else a
-     * bank SMS or another SMS by its sender ([isBank]), at the time it arrived, with what [Duplicates.compare] reads.
+     * bank SMS or another SMS by its sender ([ExpenseRepository.isBankSms]), at the time it arrived, with what [Duplicates.compare] reads.
      */
     private fun readPaymentOf(stored: Expense): ReadPayment {
         val app = stored.notificationApp
         val reporter = when {
             app != null -> Reporter.App(app)
-            isBank(stored) -> Reporter.BankSms
+            ExpenseRepository.isBankSms(stored) -> Reporter.BankSms
             else -> Reporter.OtherSms
         }
         val payment = ParsedPayment(
@@ -623,15 +650,6 @@ class SmsIngestPipeline(
         val printedLocal = printed.atZone(parserZone)
         val dateOnly = printedLocal.toLocalTime() == LocalTime.MIDNIGHT
         return if (dateOnly && printedLocal.toLocalDate() == received.atZone(parserZone).toLocalDate()) received else printed
-    }
-
-    /**
-     * True when [row] was read from a bank's SMS. Never for a payment notification's row, whatever its `smsSender`
-     * holds (the app's package; spec.md b4).
-     */
-    private fun isBank(row: Expense): Boolean {
-        val sender = row.smsSender ?: return false
-        return row.notificationApp == null && Banks.fromSender(sender) != null
     }
 
     /** One message and what the parser made of it. */

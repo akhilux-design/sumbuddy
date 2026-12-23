@@ -73,6 +73,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -137,6 +138,10 @@ private val SheetFooterLineWidth = 1.dp
  * (Body/M Strong on `color/bg/surface`): [confirmLabel] first, then [dismissLabel]. Back, a tap on the scrim and
  * [dismissLabel] all keep things as they are.
  *
+ * **When it does not fit** (the largest text on a short phone; 1.0.0 W10 review, BW10-3): everything above the choices
+ * scrolls, and the two choices stay where they are, whole, with the hairline of a sheet's pinned footer (D 80) over them
+ * to show there is more. When it fits, nothing changes.
+ *
  * @param icon the 3D icon at the top (Trash for a delete, Logout for sign out).
  * @param title the question.
  * @param body what happens, or null for none.
@@ -166,31 +171,39 @@ fun ChoiceDialog(
 ) {
     val confirm = overlay?.guard(onConfirm) ?: onConfirm
     val dismiss = overlay?.guard(onDismiss) ?: onDismiss
+    val scroll = rememberScrollState()
     DialogCard(title = title, onDismiss = dismiss, overlay = overlay) {
-        ArtIcon(icon = icon, size = DialogIconSize)
-        AppText(
-            text = title,
-            style = AppTheme.type.title,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = DialogTextInset)
-                .semantics { heading() },
-            textAlign = TextAlign.Center,
-        )
-        listOfNotNull(body, note).forEach { paragraph ->
+        // Takes what is left above the choices, and no more than it needs.
+        Column(
+            modifier = Modifier.fillMaxWidth().weight(1f, fill = false).verticalScroll(scroll),
+            verticalArrangement = Arrangement.spacedBy(Space.s16),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            ArtIcon(icon = icon, size = DialogIconSize)
             AppText(
-                text = paragraph,
-                style = AppTheme.type.bodyM,
+                text = title,
+                style = AppTheme.type.title,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = DialogTextInset),
-                color = AppTheme.colors.textSecondary,
+                    .padding(horizontal = DialogTextInset)
+                    .semantics { heading() },
                 textAlign = TextAlign.Center,
             )
+            listOfNotNull(body, note).forEach { paragraph ->
+                AppText(
+                    text = paragraph,
+                    style = AppTheme.type.bodyM,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = DialogTextInset),
+                    color = AppTheme.colors.textSecondary,
+                    textAlign = TextAlign.Center,
+                )
+            }
+            extra?.invoke(this)
         }
-        extra?.invoke(this)
         Column(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().lineWhileCut(scroll, below = Space.s16),
             verticalArrangement = Arrangement.spacedBy(Space.s8 - ChoiceTouchOverhang * 2),
         ) {
             DialogChoice(label = confirmLabel, onClick = confirm)
@@ -200,9 +213,23 @@ fun ChoiceDialog(
 }
 
 /**
+ * For parts pinned under a part that scrolls ([scroll]): while that part is cut, a hairline (`color/border/subtle`)
+ * across their top with [below] under it, to show there is more (D 80); nothing while everything fits.
+ */
+@Composable
+private fun Modifier.lineWhileCut(scroll: ScrollState, below: Dp): Modifier {
+    // maxValue is Int.MAX_VALUE until the scrolling part is measured: not cut until known.
+    if (scroll.maxValue !in 1 until Int.MAX_VALUE) return this
+    val line = AppTheme.colors.borderSubtle
+    return drawBehind { drawRect(line, size = Size(size.width, SheetFooterLineWidth.toPx())) }
+        .padding(top = SheetFooterLineWidth + below)
+}
+
+/**
  * The card the design's dialogs sit on (the confirm dialog of 02-everyday/47, the rename dialog of
  * 01-onboarding/15): over a scrim of `color/bg/canvas` at 72%, a card on `color/bg/surface-raised` (radius 32, padding
- * 24, 16 between parts), 16 from the sides and 4 above the navigation bar, or above the keyboard while that is up.
+ * 24, 16 between parts), 16 from the sides and 4 above the navigation bar, or above the keyboard while that is up; never
+ * higher than 4 under the status bar, however large the text.
  * Back and a tap on the scrim call [onDismiss].
  *
  * **Motion** (`design/spec/motion.md`, "Dialog"). The scrim fades in over 150 ms while the card rises 24 dp and grows
@@ -259,8 +286,8 @@ fun DialogCard(
                 // Above the navigation bar, and above the keyboard when a field of the card is being typed in. Outside
                 // the animated layer, so the card grows from its own bottom centre.
                 modifier = Modifier
-                    .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime))
-                    .padding(start = Space.s16, end = Space.s16, bottom = Space.s4),
+                    .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime).union(WindowInsets.statusBars))
+                    .padding(horizontal = Space.s16, vertical = Space.s4),
                 enter = if (reduced) EnterTransition.None else cardEnter(rise),
                 exit = if (reduced) ExitTransition.None else CardExit,
             ) {
@@ -440,24 +467,9 @@ fun BottomSheet(
                     }
                     // D 80: while the part above is cut, a hairline across the footer's top, and 24 under it, shows
                     // there is more. When everything fits (D 76, D 78) the footer sits 16 under it, with no line.
-                    // maxValue is Int.MAX_VALUE until the scrolling part is measured: not cut until known.
-                    val cut = scroll.maxValue in 1 until Int.MAX_VALUE
-                    val line = AppTheme.colors.borderSubtle
                     OnRaisedSurface {
                         Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .then(
-                                    if (cut) {
-                                        Modifier
-                                            .drawBehind {
-                                                drawRect(line, size = Size(size.width, SheetFooterLineWidth.toPx()))
-                                            }
-                                            .padding(top = SheetFooterLineWidth + Space.s24)
-                                    } else {
-                                        Modifier
-                                    },
-                                ),
+                            modifier = Modifier.fillMaxWidth().lineWhileCut(scroll, below = Space.s24),
                             verticalArrangement = Arrangement.spacedBy(Space.s16),
                         ) {
                             footer()

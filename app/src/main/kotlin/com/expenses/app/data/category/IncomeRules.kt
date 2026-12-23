@@ -17,8 +17,16 @@ import com.expenses.app.data.db.CategoryRuleDao
  * read as a payer rule or the other way round. No screen lists the rules; nothing but the payer's name or UPI ID in
  * that lower-case form is kept.
  *
- * Only [incomeRuleFor] reads them: the ingest after its guards, Home's question, Add income's guess and the Count as
- * income sheet. `ExpenseRepository.guessChoice` never does, so no other caller can give an income category.
+ * Two more kinds of row are kept here about one money in, under keys with a second ":", which no payer rule has (W10
+ * review; Room stays at 11). Both hold [Category.OTHER], which means nothing:
+ * - [takenOutKey]: the person (or a settle-up) took it out of income before the bank's SMS of it was read, so that SMS
+ *   never counts it again and Home never asks about it (BW10-1).
+ * - [readPayerKey]: the payer as it was read, once the person changed "From" on its page, so a payer rule made there
+ *   still holds for the payer's later money (BW10-7).
+ *
+ * Only [incomeRuleFor] and `ExpenseRepository.incomeRuleOf` read the payer rules: the ingest after its guards, Home's
+ * question, Add income's guess and the Count as income sheet. `ExpenseRepository.guessChoice` never does, so no other
+ * caller can give an income category.
  */
 object IncomeRules {
     /** What every payer rule's key starts with. */
@@ -34,6 +42,19 @@ object IncomeRules {
             .filter { it.isNotEmpty() }
             .distinct()
             .map { PREFIX + it }
+
+    /** True for the key of a payer rule, false for a mark about one money in ([takenOutKey], [readPayerKey]). */
+    fun isPayerRule(key: String): Boolean = key.startsWith(PREFIX) && ':' !in key.removePrefix(PREFIX)
+
+    /** The key that says money in [expenseId] was taken out of income (see the object). */
+    fun takenOutKey(expenseId: Long): String = "${PREFIX}row:$expenseId"
+
+    /** What every [readPayerKey] of money in [expenseId] starts with; the rest is the payer's key. */
+    fun readPayerPrefix(expenseId: Long): String = "${PREFIX}read:$expenseId:"
+
+    /** The key that keeps [payer], as it was read, for money in [expenseId]; null when it names nobody. */
+    fun readPayerKey(expenseId: Long, payer: String?): String? =
+        payer?.let(CategoryGuesser::merchantKey)?.takeIf { it.isNotEmpty() }?.let { readPayerPrefix(expenseId) + it }
 
     /**
      * The payer rule for money in from [name] with the UPI ID [vpa], or null when the person made none: an income

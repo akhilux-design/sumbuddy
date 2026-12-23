@@ -38,8 +38,8 @@ private val rahulFromGooglePay = IncomeSamples.sunita
  * Not drawn (build/keep/v1.0.0/not-drawn.md, "Build S21"): "income-i285-nothing-chosen" (the sheet's error line),
  * "income-i284-own-account", "income-i284-no-payer", "income-i284-us-dollars", "income-i288-counted-once" (without
  * Every time), "income-i292-not-counted" (the bar after "Not income"), "income-i292-switch-on", "income-i292-no-switch",
- * "income-i293-edit-read", "income-i294-delete-read", "income-i294-deleted" (the page of a deleted income) and
- * "income-i291-us-dollars".
+ * "income-i293-edit-read", "income-i294-delete-read", "income-i294-deleted" (the page of a deleted income),
+ * "income-i291-us-dollars" and "income-i296-choose-category-on-a-typed-income" (no line about "Not income").
  */
 val incomeScreenPreviews: List<PreviewEntry> = listOf(
     detail("income-i283-money-in-s-page-with-count-as-income", IncomeSamples.detailCountable),
@@ -90,6 +90,9 @@ val incomeScreenPreviews: List<PreviewEntry> = listOf(
     detail("income-i294-delete-read", IncomeSamples.detailDeleteAskedRead),
     detail("income-i294-deleted", IncomeSamples.detailDeleted),
     detail("income-i291-us-dollars", IncomeSamples.detailDollars),
+    PreviewEntry(name = "income-i296-choose-category-on-a-typed-income", fullScreen = true) {
+        ChooseCategoryScreen(state = IncomeSamples.chooseCategoryTyped, onEvent = {})
+    },
 )
 
 /** A full-screen preview of Expense detail in [state], with the loan page in the app; [atEnd] draws the end of the page. */

@@ -97,7 +97,7 @@ class ExpenseDetailIncomeTest {
         val vm = viewModels.keep {
             ExpenseDetailViewModel(
                 id, expenses, env.groups, env.clock, SavedStateHandle(), loans = loans, currencies = flowOf(currencies), sleep = sleep,
-                hintOf = { MoneyInHints.of(it, parser) }, askAgain = { expenseId, at -> askedAgain.send(expenseId to at) },
+                hintOf = { MoneyInHints.of(it, parser) }, payerOf = { MoneyInHints.payer(it, parser) }, askAgain = { expenseId, at -> askedAgain.send(expenseId to at) },
             )
         }
         backgroundScope.launch { vm.state.collect {} }
@@ -300,6 +300,96 @@ class ExpenseDetailIncomeTest {
         row = expenses.observe(id).first { it!!.expense.note == "for books" }!!.expense
         assertEquals(Category.GIFT, row.category)
         assertEquals(200_000L, expenses.income())
+    }
+
+    /**
+     * W10 review, BW10-13: an income's amount is grouped as I 293 draws it (the field puts its mark before it), and saving
+     * it as it is keeps it. A payment typed by hand keeps its plain digits.
+     */
+    @Test fun editShowsATypedIncomesAmountGrouped() = runTest {
+        suspend fun edited(id: Long, currencies: Set<String> = setOf("INR", "USD")): Pair<ExpenseDetailViewModel, String?> {
+            val vm = detail(id, currencies)
+            vm.shown()
+            vm.onEvent(ExpenseDetailEvent.Edit)
+            return vm to vm.shown { it.edit != null }.edit!!.amountText
+        }
+        val rupees = money(category = Category.POCKET_MONEY, source = ExpenseSource.MANUAL)
+        val (vm, text) = edited(rupees)
+        assertEquals("2,000", text)
+        assertEquals("1,200", edited(money(120_000, category = Category.GIFT, source = ExpenseSource.MANUAL, currency = "USD")).second)
+        assertEquals("2000", edited(money(category = Category.FOOD, source = ExpenseSource.MANUAL, direction = Direction.DEBIT)).second)
+
+        vm.onEvent(ExpenseDetailEvent.SaveEdit)
+        vm.shown { it.edit == null }
+        assertEquals(200_000L, expenses.get(rupees)!!.amountMinor)
+    }
+
+    /**
+     * W10 review, BW10-7: "From" changed on the page is the page's name only; "Don't count money from …" is kept under the
+     * name the bank sends too, and Undo gives every one of them back.
+     */
+    @Test fun theSwitchHoldsForThePayerTheBankNamesAfterFromWasChanged() = runTest {
+        val first = money(8_500_000, "Bluepeak Software Pvt Ltd", Category.SALARY, sender = SALARY_SENDER, message = salarySms())
+        assertNotNull(expenses.notIncome(first, dontCountByItself = false))
+        assertNotNull(expenses.countAsIncome(first, Category.SALARY, everyTime = true))
+        val vm = detail(first)
+        vm.shown { it.income != null }
+        vm.onEvent(ExpenseDetailEvent.Edit)
+        vm.shown { it.edit != null }
+        vm.onEvent(ExpenseDetailEvent.PayeeChanged("Office"))
+        vm.onEvent(ExpenseDetailEvent.SaveEdit)
+        vm.shown { it.edit == null && it.details.merchant == "Office" }
+
+        vm.onEvent(ExpenseDetailEvent.NotIncome)
+        vm.shown { it.notIncome != null }
+        vm.onEvent(ExpenseDetailEvent.NotIncomeStop(true))
+        vm.shown { it.notIncome?.stop == true }
+        vm.onEvent(ExpenseDetailEvent.ConfirmNotIncome)
+        vm.shown { it.incomeBar != null }
+        assertEquals(Category.OTHER, expenses.incomeRuleFor("BLUEPEAK SOFTWARE PVT LTD"))
+        assertEquals(Category.OTHER, expenses.incomeRuleFor("Office"))
+
+        vm.onEvent(ExpenseDetailEvent.UndoIncome)
+        vm.shown { it.income != null }
+        assertEquals(Category.SALARY, expenses.incomeRuleFor("Bluepeak Software Pvt Ltd"))
+        assertNull(expenses.incomeRuleFor("Office"))
+    }
+
+    /** The reason of an income whose "From" was changed is still the rule of the payer it was read from (BW10-7). */
+    @Test fun anIncomeStillCountsByItsPayersRuleAfterFromWasChanged() = runTest {
+        val id = money()
+        assertNotNull(expenses.countAsIncome(id, Category.POCKET_MONEY, everyTime = true))
+        expenses.updateEdited(expenses.get(id)!!.copy(counterparty = "Mum"))
+        assertEquals(IncomeReason.PAYER_RULE, detail(id).shown { it.income != null }.income!!.reason)
+    }
+
+    /**
+     * W10 review, BW10-8: the line "tap Not income on its page" shows only while its page has that button. Every one of
+     * them lists the five all the same.
+     */
+    @Test fun chooseCategorySaysNotIncomeOnlyWhenThePageHasIt() = runTest {
+        suspend fun chooser(id: Long, added: Set<String> = setOf("INR")): ChooseCategoryUiState {
+            val vm = viewModels.keep { ChooseCategoryViewModel(id, null, expenses, flowOf(emptyList()), added = flowOf(added)) }
+            backgroundScope.launch { vm.state.collect {} }
+            val hasButton = detail(id, added).shown().let { it.income != null && it.details.source != ExpenseSource.MANUAL }
+            return vm.state.first { it.current != null && it.canBeNotIncome == hasButton }.also {
+                assertTrue(it.income)
+                assertEquals(Category.income, it.choices)
+            }
+        }
+        assertTrue(chooser(money(category = Category.SALARY)).canBeNotIncome)
+        assertFalse(chooser(money(category = Category.POCKET_MONEY, source = ExpenseSource.MANUAL)).canBeNotIncome)
+        assertFalse(chooser(money(category = Category.GIFT, status = ExpenseStatus.IGNORED)).canBeNotIncome)
+        assertFalse(chooser(money(category = Category.GIFT, currency = "USD")).canBeNotIncome)
+        assertTrue(chooser(money(category = Category.GIFT, currency = "USD"), added = setOf("INR", "USD")).canBeNotIncome)
+
+        val borrowed = money(300_000, category = Category.GIFT)
+        assertNotNull(loans.borrowPayment(borrowed, PersonChoice.Typed("Sunita"), null))
+        assertFalse(chooser(borrowed).canBeNotIncome)
+        val loan = loans.addLoan(PersonChoice.Typed("Sunita Sharma"), 200_000, LocalDate.of(2026, 11, 1), null)!!
+        val repaid = money(category = Category.GIFT)
+        assertNotNull(loans.repayFromCredit(repaid, loan))
+        assertFalse(chooser(repaid).canBeNotIncome)
     }
 
     @Test fun chooseCategoryOnAnIncomeListsTheFiveAndOnMoneyInThePaymentOnes() = runTest {

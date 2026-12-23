@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
@@ -25,6 +26,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.VisualTransformation
 import com.expenses.app.R
 import com.expenses.app.data.category.Category
 import com.expenses.app.data.category.CustomCategory
@@ -70,6 +72,8 @@ import com.expenses.app.ui.motion.shakeOn
 import com.expenses.app.ui.screens.cardbill.dayMonth
 import com.expenses.app.ui.screens.currency.CurrencyChoiceRow
 import com.expenses.app.ui.screens.currency.KeepApartDialog
+import com.expenses.app.ui.theme.LocalReducedMotion
+import com.expenses.app.ui.theme.Motion
 import com.expenses.app.ui.theme.Space
 import java.time.LocalDate
 import com.expenses.app.ui.theme.AppTheme
@@ -385,6 +389,14 @@ private fun DetailView(
 ) {
     val details = state.details
     val income = state.income
+    // The buttons that show a bar sit in the footer and the bar at the top of the body: bring the top back into view, so
+    // Undo is seen while its time runs (as a card bill's page does; W10 review, BW10-12).
+    val reduced = LocalReducedMotion.current
+    LaunchedEffect(state.incomeBar, state.moved) {
+        if (state.incomeBar != null || state.moved != null) {
+            if (reduced) scrollState.scrollTo(0) else scrollState.animateScrollTo(0, Motion.Spring.Default.spec())
+        }
+    }
     PaymentPage(
         title = stringResource(if (income != null) R.string.income_page_title else R.string.payment_detail_title),
         onBack = { onEvent(ExpenseDetailEvent.Back) },
@@ -1061,6 +1073,12 @@ private fun DetailEdit(
                 helper = stringResource(R.string.payment_error_amount),
                 state = if (edit.amountError) AppInputState.Error else AppInputState.Default,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
+                // I 293: an income's amount has its mark before it, "₹2,000", which is not part of what is typed.
+                visualTransformation = if (!incomeFields || edit.amountText.isEmpty()) {
+                    VisualTransformation.None
+                } else {
+                    PrefixTransformation(CurrencyInfo.of(details.currency).mark)
+                },
             )
         }
         AppInput(

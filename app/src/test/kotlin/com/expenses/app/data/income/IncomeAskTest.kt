@@ -45,7 +45,10 @@ class IncomeAskTest {
         currencyAdded: Boolean = true,
         payerRule: Category? = null,
         typedTwin: Boolean = false,
-    ) = MoneyInRead(parsed, source, accountType, currencyAdded, payerRule, typedTwin)
+        salaryTwin: Boolean = false,
+        ownAccount: Boolean = false,
+        settledUp: Boolean = false,
+    ) = MoneyInRead(parsed, source, accountType, currencyAdded, payerRule, typedTwin, salaryTwin, ownAccount, settledUp)
 
     private fun asks(read: MoneyInRead, live: Boolean = true, arrivedAt: Instant = now) = IncomeAsk.asks(read, live, arrivedAt, now)
 
@@ -59,6 +62,38 @@ class IncomeAskTest {
         assertTrue(asks(read(source = MoneyInSource.BANK_APP)))
         // It asks, it never counts by itself.
         assertNull(IncomeAsk.countsAs(read()))
+    }
+
+    // ---- W10 review: salary words and payer rules that do not count ----
+
+    @Test fun salaryWordsFromThePersonsOwnAccountDoNotCountButTheirRuleDoes() {
+        val salary = parsed(hint = MoneyInKind.SALARY)
+        assertEquals(Category.SALARY, IncomeAsk.countsAs(read(salary)))
+        assertNull(IncomeAsk.countsAs(read(salary, ownAccount = true)))
+        assertEquals(Category.GIFT, IncomeAsk.countsAs(read(salary, ownAccount = true, payerRule = Category.GIFT)))
+    }
+
+    @Test fun anotherReportOfACountedSalaryNeitherCountsNorAsks() {
+        assertNull(IncomeAsk.countsAs(read(parsed(hint = MoneyInKind.SALARY), salaryTwin = true)))
+        assertFalse(asks(read(salaryTwin = true)))
+    }
+
+    @Test fun aRecordedSettleUpStopsThePayersRuleOnly() {
+        assertEquals(Category.GIFT, IncomeAsk.countsAs(read(payerRule = Category.GIFT)))
+        assertNull(IncomeAsk.countsAs(read(payerRule = Category.GIFT, settledUp = true)))
+        assertEquals(Category.SALARY, IncomeAsk.countsAs(read(parsed(hint = MoneyInKind.SALARY), settledUp = true)))
+    }
+
+    @Test fun theOwnAccountIsKnownByTheWholeFirstNameAndNeverForACompany() {
+        assertTrue(OwnAccount.looksLike("ARJUN SHARMA", null, "Arjun"))
+        assertTrue(OwnAccount.looksLike("Sharma, Arjun", null, " arjun "))
+        assertFalse(OwnAccount.looksLike("Arjunan Pillai", null, "Arjun"))
+        assertFalse(OwnAccount.looksLike("ARJUN INFOTECH PVT LTD", null, "Arjun"))
+        assertFalse(OwnAccount.looksLike("ARJUN SHARMA", null, null))
+        assertFalse(OwnAccount.looksLike(null, "arjun@okaxis", "Arjun"))
+        assertFalse(OwnAccount.looksLike("A SHARMA", null, "A"))
+        assertEquals("Arjun", OwnAccount.firstNameOf("  Arjun Sharma "))
+        assertNull(OwnAccount.firstNameOf("  "))
     }
 
     @Test fun aPersonUpiABankAndASmallAmountNeverAsk() {
