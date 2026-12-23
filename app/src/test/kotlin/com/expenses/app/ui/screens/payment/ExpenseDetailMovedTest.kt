@@ -245,4 +245,41 @@ class ExpenseDetailMovedTest {
         // A payment is lent, never borrowed.
         assertFalse(detail(dollars(2_500)).shown { it.notAddedCurrency == "USD" }.borrowableOnceAdded)
     }
+
+    /**
+     * Money in that counts as income is never offered "Borrowed from a friend" (I 290), so a salary in dollars, with US
+     * dollars removed since, is not promised it either. Into an account switched off it does not count as income, and can
+     * be marked as borrowed once the currency is added.
+     */
+    @Test fun anIncomeInACurrencyNotAddedIsNotPromisedAsBorrowed() = runTest {
+        suspend fun moneyIn(category: Category, tracked: Boolean = true): Long {
+            val account = accounts.findOrCreate("Test Bank", AccountType.BANK_ACCOUNT, if (tracked) "1111" else "2222").account.id
+            if (!tracked) accounts.setTracked(account, false)
+            return env.expenses.insert(
+                Expense(
+                    amountMinor = 120_000, direction = Direction.CREDIT, counterparty = "Harbor Labs", category = category,
+                    occurredAt = nov(10), source = ExpenseSource.SMS, status = ExpenseStatus.ADDED, paidWith = PaidWith.UPI, currency = "USD",
+                    accountId = account,
+                ),
+            )
+        }
+        for (category in Category.income) {
+            added.value = setOf(Expense.INR)
+            val vm = detail(moneyIn(category))
+            val shown = vm.shown { it.notAddedCurrency == "USD" }
+            assertFalse("$category", shown.borrowableOnceAdded)
+            assertNull("$category", shown.income)
+
+            // And it is true: with the currency added it is an income, with no "Borrowed from a friend".
+            added.value = setOf(Expense.INR, "USD")
+            assertFalse("$category", vm.shown { it.income != null }.borrowable)
+        }
+        for ((category, tracked) in listOf(Category.OTHER to true, Category.SALARY to false)) {
+            added.value = setOf(Expense.INR)
+            val vm = detail(moneyIn(category, tracked))
+            assertTrue("$category $tracked", vm.shown { it.notAddedCurrency == "USD" }.borrowableOnceAdded)
+            added.value = setOf(Expense.INR, "USD")
+            assertNull("$category $tracked", vm.shown { it.borrowable }.income)
+        }
+    }
 }

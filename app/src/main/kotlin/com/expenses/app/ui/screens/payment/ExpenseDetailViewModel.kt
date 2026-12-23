@@ -374,8 +374,10 @@ class ExpenseDetailViewModel(
         val loan = lending.loan
         val expense = row?.expense
         // 1.0.0 part I (b1): the income look only for a row the one rule counts, read with the row as it is now.
-        val isIncome = expense != null && facts.counts && expense.direction == Direction.CREDIT &&
-            expense.status == ExpenseStatus.ADDED && expense.category.isIncome && expense.currency in added
+        // Its currency may not be added (salary in dollars, dollars removed since): then it is income once it is.
+        val isIncomeOnceAdded = expense != null && facts.counts && expense.direction == Direction.CREDIT &&
+            expense.status == ExpenseStatus.ADDED && expense.category.isIncome
+        val isIncome = isIncomeOnceAdded && expense.currency in added
         val canStop = expense != null && canStopPayer(expense)
         // 1.0.0 (spec-E.md b11): a loan of money in is a borrowed one; only a lent loan is shown as lent.
         val borrowed = loan?.takeIf { it.loan.direction == LoanDirection.BORROWED && expense?.direction == Direction.CREDIT }
@@ -395,8 +397,9 @@ class ExpenseDetailViewModel(
         // 1.0.0 part G (S18, b10, G 221): a payment in a currency not added; money in too (W9 review, BW9-7: in place of
         // "Borrowed from a friend", spec-G.md b10, plan-1.0.md 2.4).
         val notAdded = expense?.currency?.takeIf { it != Expense.INR && it !in added }
-        // G 221b says "or to mark it as borrowed" only where it can be then; never for a refund to a card (G 221c).
-        val borrowableOnceAdded = notAdded != null && loans != null &&
+        // G 221b says "or to mark it as borrowed" only where that is offered then: not for a refund to a card (G 221c),
+        // nor for an income, which is never offered it (I 290).
+        val borrowableOnceAdded = notAdded != null && loans != null && !isIncomeOnceAdded &&
             LendMath.whyNotBorrow(expense, row.account?.type, lending.repaid != null, loan != null, added + notAdded) == null
         when {
             local.removed -> ExpenseDetailUiState.Removed

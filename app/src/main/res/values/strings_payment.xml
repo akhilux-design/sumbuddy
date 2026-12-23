@@ -256,8 +256,8 @@
     <!-- The same for money in (W9 review, not drawn; spec-G.md b10: in place of "Borrowed from a friend"): "Add US
          dollars to list it there, or to mark it as borrowed." %1$s the currency's name for many. -->
     <string name="payment_detail_foreign_add_body_money_in">Add %1$s to list it there, or to mark it as borrowed.</string>
-    <!-- For money in that cannot be marked as borrowed once it is added: a refund to a credit card or a wallet (G 221c):
-         "Add US dollars to list it there." %1$s the currency's name for many. -->
+    <!-- For money in that cannot be marked as borrowed once it is added: a refund to a credit card or a wallet (G 221c),
+         or an income: "Add US dollars to list it there." %1$s the currency's name for many. -->
     <string name="payment_detail_foreign_add_body_refund">Add %1$s to list it there.</string>
     <!-- The Secondary button under it, and Needs review's in Save's place (G 221, G 228): "Add US dollars". -->
     <string name="payment_currency_add">Add %1$s</string>

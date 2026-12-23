@@ -67,7 +67,8 @@ sealed interface ExpenseDetailUiState {
      * @param notAddedCurrency 1.0.0 part G (S18, spec-G.md b10, G 221): the currency of a payment in a currency the
      * person has not added, or null: a block says it is not counted, with "Add US dollars" (b4's question first).
      * @param borrowableOnceAdded 1.0.0 (G 221b, G 221c): true when money in in [notAddedCurrency] can be marked as borrowed
-     * once that currency is added, so the block may say so; a refund to a credit card or a wallet never can.
+     * once that currency is added, so the block may say so; a refund to a credit card or a wallet never can, nor can money
+     * in that counts as income then.
      * @param moveTo 1.0.0 part G (S18, spec-G.md b9, G 224, G 227, H 245): the currencies a rupee payment can be marked as
      * moved to (the added ones but rupees, in the Currency sheet's order), while it can be moved; empty hides the offer.
      * One reads "Moved to US dollars"; more read "Moved to another currency" and open "Moved to which currency?".
