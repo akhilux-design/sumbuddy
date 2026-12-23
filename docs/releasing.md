@@ -49,10 +49,10 @@ separate apps and a debug APK can never replace a release install.
 From 0.3.3, the first time the app opens after an update, Home shows "Updated to 0.3.3" with See, which opens a sheet
 of short notes (design v0.3.3 81, 82). The notes ship inside the app, so they need no network: `ShippedWhatsNew` in
 `app/src/main/kotlin/com/expenses/app/ui/screens/home/WhatsNew.kt`, with its lines in
-`app/src/main/res/values/strings_whats_new.xml` (a 3D icon, a short title and one plain line each; three, as the design
-draws). For each release:
+`app/src/main/res/values/strings_whats_new.xml` (a 3D icon, a short title and one plain line each; three until 1.0.0,
+which has six: the notes scroll above a pinned "Got it" when they are taller than the screen). For each release:
 
-- Write a value like `WhatsNew040` for the new `versionCode` and `versionName`, and point `ShippedWhatsNew` at it, or
+- Write a value like `WhatsNew100` for the new `versionCode` and `versionName`, and point `ShippedWhatsNew` at it, or
   set `ShippedWhatsNew` to null for a release with nothing worth announcing. A unit test (`WhatsNewTest`) fails while
   the notes are for an older version than the build. Keep them plain: never lead with SMS, never name Plus or anything
   paid.
@@ -95,7 +95,7 @@ mkdir -p /tmp/sumbuddy-updates/releases/latest/download && cd /tmp/sumbuddy-upda
 cp <the higher debug APK> sumbuddy.apk
 shasum -a 256 sumbuddy.apk > SHA256SUMS
 cat > latest.json <<'JSON'
-{"applicationId": "com.akhilux.xpense.debug", "versionCode": 8, "versionName": "0.4.1", "size": <bytes>,
+{"applicationId": "com.akhilux.xpense.debug", "versionCode": 9, "versionName": "1.0.1", "size": <bytes>,
  "notes": ["A line of what is new"]}
 JSON
 cd /tmp/sumbuddy-updates && python3 -m http.server 8790
