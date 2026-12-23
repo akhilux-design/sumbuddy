@@ -113,7 +113,8 @@ fun NeedsReviewScreen(
                 CheckCard(entry = entry, form = form, onEvent = onEvent)
             } else {
                 ExpenseRow(
-                    title = stringResource(R.string.payment_unknown_merchant),
+                    // A message that reports money in is saved as money in, so it has no merchant.
+                    title = if (isMoneyInMessage(entry.body)) payerText(null) else merchantText(null),
                     subtitle = stringResource(
                         R.string.payment_review_row_subtitle,
                         entry.sender,

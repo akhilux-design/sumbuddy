@@ -110,10 +110,14 @@ internal fun notificationTitle(app: PaymentApp): String {
     return stringResource(app.from).replaceFirstChar { it.titlecase(locale) }
 }
 
-/** The merchant, or "Unknown merchant" when the SMS did not name one. */
+/** The merchant, or "Unknown merchant" when the SMS did not name one. Money that came in has a payer: [payerText]. */
 @Composable
 internal fun merchantText(merchant: String?): String =
     merchant?.takeIf(String::isNotBlank) ?: stringResource(R.string.payment_unknown_merchant)
+
+/** Who money came in from, or "No name" when nobody is named (1.0.0, I 291c). It has no merchant to be unknown. */
+@Composable
+internal fun payerText(payer: String?): String = payer?.takeIf(String::isNotBlank) ?: stringResource(R.string.payment_no_name)
 
 /** The name of each way of paying. */
 internal val PaidWith.label: Int

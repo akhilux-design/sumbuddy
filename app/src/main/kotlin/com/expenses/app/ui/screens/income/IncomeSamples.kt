@@ -237,6 +237,9 @@ object IncomeSamples {
     val detailTyped: ExpenseDetailUiState.Shown =
         page(momToday.details()).copy(income = IncomeInfo(IncomeReason.TYPED, canStop = false))
 
+    /** I 291c "Income's page, no name": the same income typed without "From": the From row says "No name". */
+    val detailTypedNoName: ExpenseDetailUiState.Shown = detailTyped.copy(details = detailTyped.details.copy(merchant = null))
+
     /** I 292 "Not income? (asked)": over Bluepeak's page, the switch off. */
     val detailNotIncomeAsked: ExpenseDetailUiState.Shown =
         detailCountedByItself.copy(notIncome = NotIncomeAsk(canStop = true, stop = false))

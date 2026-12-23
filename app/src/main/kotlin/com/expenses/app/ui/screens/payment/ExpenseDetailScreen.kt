@@ -441,11 +441,11 @@ private fun DetailView(
         val category = categoryName(details.category, details.custom)
         val icon = categoryIcon(details.category, details.custom)
         SurfaceCard {
+            // Who it came from, "No name" when nobody is named (I 291c), or who was paid.
+            val moneyIn = details.direction == Direction.CREDIT
             InfoRow(
-                title = merchantText(details.merchant),
-                subtitle = stringResource(
-                    if (details.direction == Direction.CREDIT) R.string.payment_detail_from else R.string.payment_detail_paid_to,
-                ),
+                title = if (moneyIn) payerText(details.merchant) else merchantText(details.merchant),
+                subtitle = stringResource(if (moneyIn) R.string.payment_detail_from else R.string.payment_detail_paid_to),
                 icon = icon,
             )
             InfoRow(

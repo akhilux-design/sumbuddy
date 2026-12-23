@@ -9,6 +9,8 @@
     <string name="payment_tag_not_counted">Not counted</string>
     <string name="payment_tag_money_in">Money in</string>
     <string name="payment_unknown_merchant">Unknown merchant</string>
+    <!-- Money in that names nobody, over "From" on its page (1.0.0, I 291c): as "No note". -->
+    <string name="payment_no_name">No name</string>
     <!-- When and how a payment was made, under the amount: "Today 9:12 · HDFC card ••4521". -->
     <string name="payment_when_with_source">%1$s · %2$s</string>
     <string name="payment_when_today">Today %1$s</string>

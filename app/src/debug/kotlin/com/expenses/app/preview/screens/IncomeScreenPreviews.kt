@@ -27,9 +27,9 @@ private val rahulFromGooglePay = IncomeSamples.sunita
  * "income-i286-count-as-income-typed-already", "income-i287-count-as-income-looks-like-a-refund",
  * "income-i288-counted-the-page-as-income", "income-i289-income-s-page-counted-by-itself",
  * "income-i290-income-s-page-from-a-notification-by-your-rule", "income-i291-income-s-page-typed-by-hand",
- * "income-i292-not-income-asked", "income-i293-income-s-page-in-edit-typed", "income-i294-delete-this-income-asked",
- * "income-i295-count-as-income-from-an-email" and "income-i296-choose-category-on-an-income". The sample is
- * [IncomeSamples]: Monday 16 Nov 2026, Lumen's ₹12,000, Bluepeak's ₹85,000 salary, Mom's ₹2,000.
+ * "income-i291c-income-s-page-no-name", "income-i292-not-income-asked", "income-i293-income-s-page-in-edit-typed",
+ * "income-i294-delete-this-income-asked", "income-i295-count-as-income-from-an-email" and
+ * "income-i296-choose-category-on-an-income". The sample is [IncomeSamples]: Monday 16 Nov 2026, Lumen's ₹12,000, Bluepeak's ₹85,000 salary, Mom's ₹2,000.
  *
  * The frames of A, E and H this step changes keep their own names: "payment-a15-…", "lend-e100-…", "lend-e101-…",
  * "payment-h246-…", "lend-e108-borrowed-result", "lend-e143-…" and "currency-g187-…"; E 101 and H 246 are drawn at the
@@ -63,6 +63,7 @@ val incomeScreenPreviews: List<PreviewEntry> = listOf(
     detail("income-i289-income-s-page-counted-by-itself", IncomeSamples.detailCountedByItself),
     detail("income-i290-income-s-page-from-a-notification-by-your-rule", IncomeSamples.detailFromNotification),
     detail("income-i291-income-s-page-typed-by-hand", IncomeSamples.detailTyped),
+    detail("income-i291c-income-s-page-no-name", IncomeSamples.detailTypedNoName),
     detail("income-i292-not-income-asked", IncomeSamples.detailNotIncomeAsked),
     detail("income-i293-income-s-page-in-edit-typed", IncomeSamples.detailEditTyped),
     detail("income-i294-delete-this-income-asked", IncomeSamples.detailDeleteAsked),
