@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -21,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -30,6 +32,7 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.expenses.app.R
 import com.expenses.app.ui.components.AppButton
@@ -125,50 +128,55 @@ fun WelcomeScreen(onGetStarted: () -> Unit, modifier: Modifier = Modifier, onHav
  * The illustration: three sample expense cards at slight angles, the yellow "No typing" badge and the app's icon in a
  * circle ([RoundAppIcon]). Positions and angles are the design's, each turned about its top left corner as Figma does. It is
  * decoration, so screen readers skip it.
+ *
+ * It is one fixed picture, with English sample rows, so it is laid out from left to right on every phone: mirrored for
+ * a right-to-left language the pieces would move but keep their turn, and the app icon would lie over the first card.
  */
 @Composable
-private fun WelcomeHero() {
+internal fun WelcomeHero() {
     // The three sample rows rise into place, 60 ms apart, the first time Welcome shows (not again after a rotation).
     val played = rememberSaveable { mutableStateOf(false) }
     val rises = List(SAMPLE_ROWS) { index -> rememberRise(index, played.value) }
     LaunchedEffect(Unit) { played.value = true }
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(HeroHeight)
-            .clearAndSetSemantics {},
-    ) {
-        ExpenseRow(
-            title = stringResource(R.string.onboarding_welcome_sample_food_title),
-            subtitle = stringResource(R.string.onboarding_welcome_sample_food_subtitle),
-            amount = formatRupees(SampleFoodMinor),
-            meta = stringResource(R.string.onboarding_welcome_sample_food_meta),
-            icon = AppIcon.Food,
-            modifier = Modifier.fillMaxWidth().rise(rises[0]).tilted(x = 0.dp, y = 74.dp, degrees = 5f),
-        )
-        ExpenseRow(
-            title = stringResource(R.string.onboarding_welcome_sample_month_title),
-            subtitle = stringResource(R.string.onboarding_welcome_sample_month_subtitle),
-            amount = formatRupees(SampleMonthMinor),
-            meta = stringResource(R.string.onboarding_welcome_sample_month_meta),
-            icon = AppIcon.Chart,
-            modifier = Modifier.fillMaxWidth().rise(rises[1]).tilted(x = 6.dp, y = 126.dp, degrees = -4f),
-        )
-        ExpenseRow(
-            title = stringResource(R.string.onboarding_welcome_sample_rent_title),
-            subtitle = stringResource(R.string.onboarding_welcome_sample_rent_subtitle),
-            amount = formatRupees(SampleRentMinor),
-            meta = stringResource(R.string.onboarding_welcome_sample_rent_meta),
-            icon = AppIcon.Home,
-            kind = ExpenseRowKind.Shared,
-            modifier = Modifier.fillMaxWidth().rise(rises[2]).tilted(x = 0.dp, y = 218.dp, degrees = 2f),
-        )
-        Tag(
-            label = stringResource(R.string.onboarding_welcome_tag),
-            tone = TagTone.Yellow,
-            modifier = Modifier.tilted(x = 177.dp, y = (-6).dp, degrees = -8f, scale = HeroTagScale),
-        )
-        RoundAppIcon(modifier = Modifier.offset(x = AppIconX, y = AppIconY))
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(HeroHeight)
+                .clearAndSetSemantics {},
+        ) {
+            ExpenseRow(
+                title = stringResource(R.string.onboarding_welcome_sample_food_title),
+                subtitle = stringResource(R.string.onboarding_welcome_sample_food_subtitle),
+                amount = formatRupees(SampleFoodMinor),
+                meta = stringResource(R.string.onboarding_welcome_sample_food_meta),
+                icon = AppIcon.Food,
+                modifier = Modifier.fillMaxWidth().rise(rises[0]).tilted(x = 0.dp, y = 74.dp, degrees = 5f),
+            )
+            ExpenseRow(
+                title = stringResource(R.string.onboarding_welcome_sample_month_title),
+                subtitle = stringResource(R.string.onboarding_welcome_sample_month_subtitle),
+                amount = formatRupees(SampleMonthMinor),
+                meta = stringResource(R.string.onboarding_welcome_sample_month_meta),
+                icon = AppIcon.Chart,
+                modifier = Modifier.fillMaxWidth().rise(rises[1]).tilted(x = 6.dp, y = 126.dp, degrees = -4f),
+            )
+            ExpenseRow(
+                title = stringResource(R.string.onboarding_welcome_sample_rent_title),
+                subtitle = stringResource(R.string.onboarding_welcome_sample_rent_subtitle),
+                amount = formatRupees(SampleRentMinor),
+                meta = stringResource(R.string.onboarding_welcome_sample_rent_meta),
+                icon = AppIcon.Home,
+                kind = ExpenseRowKind.Shared,
+                modifier = Modifier.fillMaxWidth().rise(rises[2]).tilted(x = 0.dp, y = 218.dp, degrees = 2f),
+            )
+            Tag(
+                label = stringResource(R.string.onboarding_welcome_tag),
+                tone = TagTone.Yellow,
+                modifier = Modifier.tilted(x = 177.dp, y = (-6).dp, degrees = -8f, scale = HeroTagScale),
+            )
+            RoundAppIcon(modifier = Modifier.offset(x = AppIconX, y = AppIconY))
+        }
     }
 }
 
