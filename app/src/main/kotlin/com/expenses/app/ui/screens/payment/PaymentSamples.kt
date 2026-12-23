@@ -319,6 +319,7 @@ object PaymentSamples {
     val addExpenseSplit: AddExpenseUiState = addExpense.copy(
         splitThis = true,
         payers = listOf(Payer("rahul", "Rahul"), Payer("priya", "Priya")),
+        fromGroup = true,
     )
 
     /** Add expense with Rahul as the payer (not designed): "Paid with" is not asked. */

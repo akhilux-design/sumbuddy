@@ -22,6 +22,7 @@ import com.expenses.app.preview.components.statTilePreviews
 import com.expenses.app.preview.components.tagPreviews
 import com.expenses.app.preview.components.topBarPreviews
 import com.expenses.app.preview.screens.activityScreenPreviews
+import com.expenses.app.preview.screens.addIncomePreviews
 import com.expenses.app.preview.screens.cardBillScreenPreviews
 import com.expenses.app.preview.screens.categoryScreenPreviews
 import com.expenses.app.preview.screens.currencyPreviews
@@ -136,6 +137,8 @@ object PreviewRegistry {
             // 1.0.0 part I (S21): money in's page, the income page, the Count as income sheet, I 283 to I 296; the Income line.
             incomeScreenPreviews,
             incomeLinePreviews,
+            // 1.0.0 part I (S22): Add income, I 266 to I 274.
+            addIncomePreviews,
         ).flatten().sortedBy { it.name }
     }
 

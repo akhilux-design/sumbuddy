@@ -109,6 +109,8 @@ private class PillSlots {
  * @param fullWidth 1.0.0: true fills the width given, the two options sharing it equally.
  * @param locked 1.0.0: what a screen reader says of the toggle while the side cannot change, which also draws it
  * State=Disabled; null for a toggle that can be used.
+ * @param role 1.0.0 part I (S22): what each option is for screen readers: [Role.Tab] for a toggle that switches what the
+ * screen lists, [Role.RadioButton] for one choice in a form (Expense | Income, whose caller names the group).
  */
 @Composable
 fun SegmentedToggle(
@@ -119,6 +121,7 @@ fun SegmentedToggle(
     modifier: Modifier = Modifier,
     fullWidth: Boolean = false,
     locked: String? = null,
+    role: Role = Role.Tab,
 ) {
     val colors = AppTheme.colors
     val shape = RoundedCornerShape(Radius.full)
@@ -170,6 +173,7 @@ fun SegmentedToggle(
             chosen = { if (isLocked) 0f else (1f - pill).coerceIn(0f, 1f) },
             fullWidth = fullWidth,
             locked = isLocked,
+            role = role,
         )
         Segment(
             label = right,
@@ -180,6 +184,7 @@ fun SegmentedToggle(
             chosen = { if (isLocked) 0f else pill.coerceIn(0f, 1f) },
             fullWidth = fullWidth,
             locked = isLocked,
+            role = role,
         )
     }
 }
@@ -194,6 +199,7 @@ fun SegmentedToggle(
  * @param fullWidth 1.0.0: the option takes half the track and its label is centred in it.
  * @param locked 1.0.0: State=Disabled: no tap; the chosen label in `color/text/secondary` after the lock, the other in
  * `color/text/tertiary`.
+ * @param role 1.0.0 part I: what the option is for screen readers.
  */
 @Composable
 private fun RowScope.Segment(
@@ -205,6 +211,7 @@ private fun RowScope.Segment(
     chosen: () -> Float,
     fullWidth: Boolean,
     locked: Boolean,
+    role: Role,
 ) {
     val colors = AppTheme.colors
     val haptics = LocalAppHaptics.current
@@ -226,7 +233,7 @@ private fun RowScope.Segment(
                 selected = selected,
                 interactionSource = source,
                 indication = null,
-                role = Role.Tab,
+                role = role,
                 onClick = {
                     if (!selected) {
                         haptics.selection()

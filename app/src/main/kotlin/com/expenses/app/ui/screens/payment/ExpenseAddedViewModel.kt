@@ -17,6 +17,7 @@ import com.expenses.app.notify.PaymentApp
 import com.expenses.app.notify.PaymentApps
 import com.expenses.app.ui.format.PayeeWording
 import com.expenses.app.ui.format.payeeWording
+import com.expenses.parser.Direction
 import java.time.Clock
 import java.time.YearMonth
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -67,6 +68,8 @@ sealed interface ExpenseAddedUiState {
      * @param photoNotKept 1.0.0 part F4 (S15, spec-F.md b9): Keep this photo was on but the photo could not be kept; a
      * Caption under the row says so.
      * @param phoneFull with [photoNotKept]: because the phone is full, which the Caption names.
+     * @param income 1.0.0 part I (S22, I 274): it is money in counted as income: [merchant] is who it came from and
+     * [monthTotalMinor] the income of that month so far, never what is spent.
      */
     @Immutable
     data class Shown(
@@ -85,6 +88,7 @@ sealed interface ExpenseAddedUiState {
         val app: PaymentApp? = null,
         val photoNotKept: Boolean = false,
         val phoneFull: Boolean = false,
+        val income: Boolean = false,
     ) : ExpenseAddedUiState
 }
 
@@ -128,12 +132,16 @@ class ExpenseAddedViewModel(
 
     private val shown = expenses.observe(expenseId).flatMapLatest { row ->
         val expense = row?.expense
-        if (expense == null) {
+        // 1.0.0 part I (S22): "Add income" stores money in with an income category.
+        val income = expense != null && expense.direction == Direction.CREDIT && expense.category.isIncome
+        if (expense == null || (income && expense.status != ExpenseStatus.ADDED)) {
+            // An income deleted on its page stays as a row that is not counted: it is in no month's income any more.
             flowOf(ExpenseAddedUiState.Gone)
         } else {
             val month = YearMonth.from(expense.occurredAt.atZone(clock.zone))
             // The saved row's own currency (1.0.0, spec-G.md R6), not the open one: what it adds to is in its currency.
-            expenses.observeMonthTotal(month, OpenCurrency.of(expense.currency, setOf(expense.currency))).map { total ->
+            val currency = OpenCurrency.of(expense.currency, setOf(expense.currency))
+            (if (income) expenses.observeMonthIncome(month, currency) else expenses.observeMonthTotal(month, currency)).map { total ->
                 ExpenseAddedUiState.Shown(
                     expenseId = expense.id,
                     merchant = expense.payee,
@@ -150,6 +158,7 @@ class ExpenseAddedViewModel(
                     app = PaymentApps.of(expense.notificationApp),
                     photoNotKept = photoNotKept,
                     phoneFull = photoNotKept && phoneFull,
+                    income = income,
                 )
             }
         }

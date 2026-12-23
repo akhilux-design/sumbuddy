@@ -6,7 +6,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import com.expenses.app.R
 import com.expenses.app.data.model.ExpenseScope
@@ -18,17 +23,20 @@ import com.expenses.app.ui.components.StatTile
 import com.expenses.app.ui.components.StickerTile
 import com.expenses.app.ui.components.StickerTone
 import com.expenses.app.ui.components.core.AppText
+import com.expenses.app.ui.components.incomeLineAmount
 import com.expenses.app.ui.format.categoryIcon
 import com.expenses.app.ui.format.categoryName
 import com.expenses.app.ui.format.LocalOpenCurrency
 import com.expenses.app.ui.format.ReadAmountsIn
 import com.expenses.app.ui.format.formatMoney
 import com.expenses.app.ui.format.readAs
+import com.expenses.app.ui.format.spokenMoneyText
 import com.expenses.app.ui.format.upiIdLineBreaks
 import com.expenses.app.ui.icons.AppIcon
 import com.expenses.app.ui.motion.keptWhileLeaving
 import com.expenses.app.ui.theme.AppTheme
 import com.expenses.app.ui.theme.Space
+import java.util.Locale
 
 /**
  * Expense added (design 02-everyday/07-expense-added): a success page with the tick, "Added to <month>", what the
@@ -37,6 +45,10 @@ import com.expenses.app.ui.theme.Space
  * 1.0.0 part F4 (build/keep/v1.0.0/spec-F.md b9; S15; not drawn): when Keep this photo was on but the photo could not be
  * kept, a Caption under the row says so: "The photo could not be kept: this phone is full.", or for any other reason
  * "The photo could not be kept."
+ *
+ * 1.0.0 part I (S22; build/keep/v1.0.0/spec-I.md b5; I 274): after "Add income" the same page speaks of income: "₹2,000 from
+ * Mom is in your income.", the tile "November income so far" with that month's income in the saved row's currency, and the
+ * row's "+₹2,000" with "Income" under it. Screen readers hear "plus ₹2,000" on the row and no plus on the tile.
  *
  * @param state what to show; see [ExpenseAddedUiState]. [ExpenseAddedUiState.Undone] keeps the last page drawn,
  * without acting on taps, as the caller leaves the screen.
@@ -102,25 +114,42 @@ private fun ExpenseAddedContent(
         )
         // A payee known only by its UPI ID is shown whole and breaks only after its "@", never in the middle; screen
         // readers read the plain sentence.
-        val body = addedBody(state, amount, merchant)
-        val shownBody = addedBody(state, amount, merchant?.let(::upiIdLineBreaks))
+        val body = if (state.income) incomeBody(amount, merchant) else addedBody(state, amount, merchant)
+        val brokenMerchant = merchant?.let(::upiIdLineBreaks)
+        val shownBody = if (state.income) incomeBody(amount, brokenMerchant) else addedBody(state, amount, brokenMerchant)
         AppText(
             text = shownBody,
             style = AppTheme.type.bodyL,
             modifier = Modifier.fillMaxWidth().then(if (shownBody != body) Modifier.readAs(body) else Modifier),
             color = AppTheme.colors.textSecondary,
         )
-        StatTile(
-            label = stringResource(R.string.payment_added_month_so_far, month),
-            value = formatMoney(state.monthTotalMinor, state.currency),
-            modifier = Modifier.fillMaxWidth(),
-        )
+        val total = formatMoney(state.monthTotalMinor, state.currency)
+        if (state.income) {
+            // The label says what the amount is, so it is read without its plus.
+            val spokenTile = stringResource(R.string.income_added_tile_spoken, month, spokenMoneyText(total))
+            StatTile(
+                label = stringResource(R.string.income_added_tile, month),
+                value = incomeLineAmount(state.monthTotalMinor, state.currency),
+                modifier = Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = spokenTile },
+            )
+        } else {
+            StatTile(
+                label = stringResource(R.string.payment_added_month_so_far, month),
+                value = total,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        val open = { onEvent(ExpenseAddedEvent.OpenExpense) }
+        val source = sourceText(state.account, state.paidWith, state.app)
         ExpenseRow(
             title = merchant ?: category,
-            subtitle = stringResource(R.string.payment_row_subtitle, category, sourceText(state.account, state.paidWith, state.app)),
-            amount = amount,
+            subtitle = stringResource(R.string.payment_row_subtitle, category, source),
+            amount = if (state.income) stringResource(R.string.income_amount_plus, amount) else amount,
+            modifier = if (state.income) Modifier.incomeRowSpoken(merchant ?: category, category, source, amount, open) else Modifier,
             meta = stringResource(
                 when {
+                    // An income is no spending category either, but it does count: in the month's income (I 274).
+                    state.income -> R.string.income_row_meta
                     // A card bill payment is listed but not counted, as on Home and Activity (v0.3.3 17).
                     !state.category.countsAsSpending -> R.string.activity_row_not_counted
                     state.scope == ExpenseScope.FAMILY -> R.string.payment_added_meta_family
@@ -128,7 +157,7 @@ private fun ExpenseAddedContent(
                 },
             ),
             icon = categoryIcon(state.category, state.custom),
-            onClick = { onEvent(ExpenseAddedEvent.OpenExpense) },
+            onClick = open,
         )
         if (state.photoNotKept) {
             AppText(
@@ -140,6 +169,34 @@ private fun ExpenseAddedContent(
         }
     }
 }
+
+/**
+ * What screen readers say for an income's row, still a button: "Mom, pocket money, UPI, plus ₹2,000, income" (spec-I.md
+ * "Accessibility names": never "plus sign"). [open] is the row's own tap.
+ */
+@Composable
+private fun Modifier.incomeRowSpoken(name: String, category: String, source: String, amount: String, open: () -> Unit): Modifier {
+    val spoken = stringResource(
+        R.string.income_row_spoken,
+        name,
+        category.replaceFirstChar { it.lowercase(Locale.getDefault()) },
+        source,
+        spokenMoneyText(amount),
+    )
+    return clearAndSetSemantics {
+        contentDescription = spoken
+        role = Role.Button
+        onClick {
+            open()
+            true
+        }
+    }
+}
+
+/** 1.0.0 part I (I 274): "₹2,000 from Mom is in your income."; without a payer, "₹2,000 is in your income." */
+@Composable
+private fun incomeBody(amount: String, payer: String?): String =
+    if (payer != null) stringResource(R.string.income_added_body, amount, payer) else stringResource(R.string.income_added_body_no_payer, amount)
 
 /**
  * "₹450 at Swiggy is in your expenses."; only the amount when the payment names nobody.

@@ -59,6 +59,8 @@ import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import com.expenses.app.R
+import com.expenses.app.data.category.Category
+import com.expenses.app.data.category.CategoryChoice
 import com.expenses.app.data.model.Expense
 import com.expenses.app.ui.components.AppButton
 import com.expenses.app.ui.components.AppChip
@@ -102,7 +104,13 @@ import kotlinx.coroutines.delay
  * photo" with the field instead of the Tags. A bill in another currency leaves the amount empty and names its currency
  * under it (F 173). After a read without an amount the amount is focused with the keyboard up and the form scrolls the
  * least so What was it for? shows above the keyboard (F 167, F 170, F 173). The outcome of a read is told to screen
- * readers once.
+ * readers once. While Split this is on with a photo in, its row also says the photo is not kept (F 175).
+ *
+ * 1.0.0 part I (S22; build/keep/v1.0.0/spec-I.md b5; design/spec/v1.0.0 I 266 to I 273): the Expense | Income switch comes
+ * before everything, on every way in but a group's form. On Income the same page is Add income: who it came from, its
+ * category, Came in as and the date; the photo row, Keep this photo, Paid by, Paid with, Split this and Count it in are
+ * not there. The switch changes it in place: what is on one side only closes and opens (Reveal), and the amount keeps
+ * its focus. An income like it that is counted already is told under the amount (I 270).
  *
  * @param state what to show; see [AddExpenseUiState].
  * @param onEvent called with what the person did; see [AddExpenseEvent].
@@ -130,10 +138,10 @@ fun AddExpenseScreen(
     PhotoNewsAnnouncer(state.news, onTold = { onEvent(AddExpenseEvent.NewsTold) })
     Box(modifier = modifier.fillMaxSize()) {
         PaymentPage(
-            title = stringResource(R.string.payment_manual_title),
+            title = stringResource(if (state.income) R.string.income_add_title else R.string.payment_manual_title),
             onBack = { onEvent(AddExpenseEvent.Back) },
             footer = {
-                if (state.splitThis) {
+                if (state.splits) {
                     AppButton(
                         label = stringResource(R.string.payment_manual_next),
                         onClick = { onEvent(AddExpenseEvent.Next) },
@@ -142,7 +150,11 @@ fun AddExpenseScreen(
                     )
                 } else {
                     AppButton(
-                        label = stringResource(R.string.payment_add_to_month, monthName(state.month)),
+                        label = if (state.income) {
+                            stringResource(R.string.income_add_button)
+                        } else {
+                            stringResource(R.string.payment_add_to_month, monthName(state.month))
+                        },
                         onClick = { onEvent(AddExpenseEvent.Add) },
                         modifier = Modifier.fillMaxWidth(),
                         enabled = !state.saving,
@@ -150,18 +162,24 @@ fun AddExpenseScreen(
                 }
             },
         ) {
-            // 1.0.0 part F: the photo row first, then Keep this photo while a photo is in (F 158, F 165).
-            PhotoRow(
-                photo = state.photo,
-                photoIn = state.photoName != null,
-                thumbnail = thumbnail,
-                onClick = {
-                    // The sheet comes up over the form: the keyboard goes down first.
-                    focusManager.clearFocus()
-                    onEvent(AddExpenseEvent.PhotoRowTapped)
-                },
-            )
-            Reveal(visible = state.photoName != null) {
+            // 1.0.0 part I: the switch before everything, 8 under the top bar (I 266).
+            if (state.showsSides) {
+                ExpenseOrIncomeSwitch(income = state.income, onIncome = { onEvent(AddExpenseEvent.SideChosen(it)) })
+            }
+            // 1.0.0 part F: the photo row, then Keep this photo while a photo is in (F 158, F 165).
+            Reveal(visible = !state.income) {
+                PhotoRow(
+                    photo = state.photo,
+                    photoIn = state.photoName != null,
+                    thumbnail = thumbnail,
+                    onClick = {
+                        // The sheet comes up over the form: the keyboard goes down first.
+                        focusManager.clearFocus()
+                        onEvent(AddExpenseEvent.PhotoRowTapped)
+                    },
+                )
+            }
+            Reveal(visible = !state.income && state.photoName != null) {
                 KeepPhotoRow(
                     keep = state.keepPhoto,
                     splitThis = state.splitThis,
@@ -191,7 +209,10 @@ fun AddExpenseScreen(
                 // G 219: "Use US dollars" under the bill's line.
                 lineAction = billCurrencyAction(state),
                 onLineAction = { onEvent(AddExpenseEvent.UseBillCurrency) },
+                // Add income's frames draw it grouped as it is typed (I 268, I 270, I 271).
+                grouped = state.income,
             )
+            AlreadyIncomeLine(state.alreadyIncome, today = state.today)
             // 1.0.0 part G (S18, G 216, G 217): the payment's currency, with two or more added.
             if (state.showsCurrencies) {
                 CurrencyChips(
@@ -208,9 +229,9 @@ fun AddExpenseScreen(
                 AppInput(
                     value = state.whatFor,
                     onValueChange = { onEvent(AddExpenseEvent.WhatForChanged(it)) },
-                    label = stringResource(R.string.payment_manual_what_for),
+                    label = stringResource(if (state.income) R.string.income_from_label else R.string.payment_manual_what_for),
                     modifier = Modifier.fillMaxWidth(),
-                    placeholder = stringResource(R.string.payment_manual_what_for_placeholder),
+                    placeholder = stringResource(if (state.income) R.string.income_from_hint else R.string.payment_manual_what_for_placeholder),
                     keyboardOptions = KeyboardOptions(
                         capitalization = KeyboardCapitalization.Sentences,
                         imeAction = ImeAction.Done,
@@ -225,8 +246,9 @@ fun AddExpenseScreen(
                     )
                 }
             }
-            // Paid by, Split this and Count it in are rupees only (G 216): the payment is then the person's own.
-            Reveal(visible = state.inRupees) {
+            // Paid by, Split this and Count it in are rupees only (G 216): the payment is then the person's own. An income
+            // has none of them, nor Paid with (I 267).
+            Reveal(visible = state.inRupees && !state.income) {
                 Column(verticalArrangement = Arrangement.spacedBy(Space.s12)) {
                     SectionLabel(text = stringResource(R.string.payment_manual_paid_by))
                     FlowRow(
@@ -252,7 +274,7 @@ fun AddExpenseScreen(
                 }
             }
             // Sections that come and go with a choice open and close in place (Reveal); one there at first just shows.
-            Reveal(visible = !state.someoneElsePaid) {
+            Reveal(visible = !state.someoneElsePaid && !state.income) {
                 Column(verticalArrangement = Arrangement.spacedBy(Space.s12)) {
                     SectionLabel(text = stringResource(R.string.payment_manual_paid_with))
                     Row(
@@ -272,10 +294,17 @@ fun AddExpenseScreen(
                     }
                 }
             }
-            Reveal(visible = state.inRupees) {
+            Reveal(visible = state.inRupees && !state.income) {
                 SettingRow(
                     title = stringResource(R.string.payment_manual_split_title),
-                    subtitle = stringResource(R.string.payment_manual_split_subtitle),
+                    // A split never keeps its photo; the Keep row that says so may be scrolled away (F 175).
+                    subtitle = stringResource(
+                        if (state.splitThis && state.photoName != null) {
+                            R.string.payment_manual_split_subtitle_photo
+                        } else {
+                            R.string.payment_manual_split_subtitle
+                        },
+                    ),
                     icon = AppIcon.Users,
                     checked = state.splitThis,
                     onCheckedChange = { onEvent(AddExpenseEvent.SplitThisChanged(it)) },
@@ -285,14 +314,31 @@ fun AddExpenseScreen(
             // The category, the day and who it counts for, as 1.0.0 draws them (F 159, F 166): CATEGORY carries the
             // "FROM PHOTO" Tag at the end of its line while the photo's category is chosen.
             val categoryFromPhoto = PhotoField.CATEGORY in state.photoFilled
-            CategoryPicker(
-                selected = state.choice,
-                onSelect = { onEvent(AddExpenseEvent.CategoryChosen(it.category, it.customId)) },
-                onMore = null,
-                customCategories = state.customCategories,
-                tag = stringResource(R.string.photo_tag).takeIf { categoryFromPhoto },
-                selectedState = stringResource(R.string.photo_spoken_category_selected).takeIf { categoryFromPhoto },
-            )
+            if (state.income) {
+                // The five income categories, never one of the person's own (I 267).
+                CategoryPicker(
+                    selected = CategoryChoice(state.incomeCategory),
+                    onSelect = { onEvent(AddExpenseEvent.CategoryChosen(it.category)) },
+                    onMore = null,
+                    choices = Category.income,
+                )
+            } else {
+                CategoryPicker(
+                    selected = state.choice,
+                    onSelect = { onEvent(AddExpenseEvent.CategoryChosen(it.category, it.customId)) },
+                    onMore = null,
+                    customCategories = state.customCategories,
+                    tag = stringResource(R.string.photo_tag).takeIf { categoryFromPhoto },
+                    selectedState = stringResource(R.string.photo_spoken_category_selected).takeIf { categoryFromPhoto },
+                )
+            }
+            Reveal(visible = state.income) {
+                CameInAsPicker(
+                    selected = state.cameInAs,
+                    currency = state.currency,
+                    onSelect = { onEvent(AddExpenseEvent.CameInAsChosen(it)) },
+                )
+            }
             SectionLabel(text = stringResource(R.string.payment_manual_date))
             SettingRow(
                 title = dayText(state.date, state.today),
@@ -301,7 +347,7 @@ fun AddExpenseScreen(
                 onClick = { onEvent(AddExpenseEvent.PickDate) },
             )
             // Its label and chips in one Column, as Paid with's: Reveal draws its children one over the other (F 159).
-            Reveal(visible = !state.splitThis && state.inRupees) {
+            Reveal(visible = !state.splitThis && state.inRupees && !state.income) {
                 Column(verticalArrangement = Arrangement.spacedBy(Space.s12)) {
                     ScopePicker(selected = state.scope, onSelect = { onEvent(AddExpenseEvent.ScopeChosen(it)) })
                 }
@@ -357,6 +403,8 @@ fun AddExpenseScreen(
  * "Amount".
  * @param lineAction 1.0.0 part G (G 219): a Ghost Medium button under [photoLine] ("Use US dollars"), or null.
  * @param onLineAction called when [lineAction] is tapped.
+ * @param grouped 1.0.0 part I (S22, I 268): true draws the digits grouped while they are typed, "₹85,000"
+ * ([GroupedAmountTransformation]); false draws them as typed.
  *
  * An amount set from outside (a photo's, or the form coming back) puts the cursor after it, so a focused amount is
  * typed on at its end; what the person types keeps their cursor where it is.
@@ -378,6 +426,7 @@ internal fun AmountField(
     label: String? = null,
     lineAction: String? = null,
     onLineAction: () -> Unit = {},
+    grouped: Boolean = false,
 ) {
     val ownFocus = remember { FocusRequester() }
     val focusRequester = focusRequester ?: ownFocus
@@ -431,7 +480,11 @@ internal fun AmountField(
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
             keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) }),
-            visualTransformation = if (text.isEmpty()) VisualTransformation.None else PrefixTransformation(mark),
+            visualTransformation = when {
+                text.isEmpty() -> VisualTransformation.None
+                grouped -> GroupedAmountTransformation(currency)
+                else -> PrefixTransformation(mark)
+            },
             cursorBrush = SolidColor(colors.brandPrimary),
             decorationBox = { inner ->
                 Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {

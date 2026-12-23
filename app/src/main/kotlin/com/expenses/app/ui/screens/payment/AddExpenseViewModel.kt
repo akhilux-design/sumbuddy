@@ -11,6 +11,7 @@ import com.expenses.app.data.model.Expense
 import com.expenses.app.data.model.ExpenseScope
 import com.expenses.app.data.model.OpenCurrency
 import com.expenses.app.data.model.PaidWith
+import com.expenses.app.data.model.payee
 import com.expenses.app.data.repository.ExpenseRepository
 import com.expenses.app.groups.data.GroupDetail
 import com.expenses.app.groups.data.GroupsRepository
@@ -25,7 +26,9 @@ import com.expenses.app.ui.format.shortName
 import com.expenses.app.ui.screens.currency.CurrencyCatalog
 import com.expenses.app.ui.screens.split.TypedExpense
 import com.expenses.app.ui.state.keepForm
+import com.expenses.parser.Direction
 import java.time.Clock
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.YearMonth
@@ -36,6 +39,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -47,7 +51,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -114,6 +120,15 @@ import kotlinx.coroutines.withTimeoutOrNull
  * another currency is "not in rupees", never one to add in You (W9 review, BW9-13).
  * @param rupeeChoices what was chosen in rupees that a chip to another currency took away (Family, UPI, Split this), so
  * the rupee chip gives it back (W9 review, BW9-14); null in rupees and when nothing was taken.
+ * @param income 1.0.0 part I (S22, spec-I.md b5, I 266 to I 273): true while the switch is on Income. The amount, the
+ * currency, the date and [whatFor] ("Where did it come from?" there) are one for both sides; everything else of the
+ * expense side stays as it was and comes back with it, but for a photo, which goes.
+ * @param incomeCategory the income's category, one of [Category.income]; guessed from [whatFor] until a chip is tapped.
+ * @param cameInAs how the income came in: Cash, UPI (rupees only) or Bank.
+ * @param alreadyIncome an income of the same amount within 3 days that is counted already, told under the amount, or
+ * null. It never stops "Add income".
+ * @param startDate the day the form started on (today, or a past month's last day from Your month): where the date goes
+ * back to when a photo's date is cleared.
  */
 @Immutable
 data class AddExpenseUiState(
@@ -153,6 +168,11 @@ data class AddExpenseUiState(
     val billAmountMinor: Long? = null,
     val rupeeChoices: RupeeChoices? = null,
     val fromGroup: Boolean = false,
+    val income: Boolean = false,
+    val incomeCategory: Category = Category.OTHER_INCOME,
+    val cameInAs: PaidWith = PaidWith.CASH,
+    val alreadyIncome: AlreadyIncome? = null,
+    val startDate: LocalDate = today,
 ) {
     /** The category chosen, as one value. */
     val choice: CategoryChoice get() = CategoryChoice(category, customCategoryId)
@@ -179,6 +199,15 @@ data class AddExpenseUiState(
 
     /** 1.0.0 part G: true while the payment is in rupees; Paid by, UPI, Split this and Count it in are offered only then. */
     val inRupees: Boolean get() = currency == Expense.INR
+
+    /**
+     * 1.0.0 part I: the Expense | Income switch shows on every way in but a group's form (spec-J.md R19), with Family
+     * chosen too: an income is always the person's own.
+     */
+    val showsSides: Boolean get() = !fromGroup
+
+    /** True while Next opens Split it: Split this is on, and the switch is on Expense. */
+    val splits: Boolean get() = splitThis && !income
 
     /** 1.0.0 part G: the chip row shows with two or more added currencies (never from a group, G 216). */
     val showsCurrencies: Boolean get() = currencies.size > 1
@@ -218,9 +247,15 @@ data class AddExpenseUiState(
  * @param scope Count it in as it was in rupees.
  * @param paidWith Paid with as it was in rupees.
  * @param splitThis Split this as it was in rupees.
+ * @param cameInAs 1.0.0 part I: Came in as, on the Income side, as it was in rupees (UPI is rupees only).
  */
 @Immutable
-data class RupeeChoices(val scope: ExpenseScope, val paidWith: PaidWith, val splitThis: Boolean)
+data class RupeeChoices(
+    val scope: ExpenseScope,
+    val paidWith: PaidWith,
+    val splitThis: Boolean,
+    val cameInAs: PaidWith = PaidWith.CASH,
+)
 
 /**
  * One "Paid by" chip after "You": a member of the group the expense is for.
@@ -240,7 +275,7 @@ sealed interface AddExpenseEvent {
     data class WhatForChanged(val text: String) : AddExpenseEvent
 
     /**
-     * A category chip was tapped.
+     * A category chip was tapped: the expense's, or the income's while the switch is on Income.
      *
      * @param customId the person's own category, with [category] Other; null for a built-in one.
      */
@@ -322,6 +357,12 @@ sealed interface AddExpenseEvent {
 
     /** 1.0.0 part G (S18, G 219): "Use US dollars" under a bill's line: its chip is chosen and its amount filled. */
     data object UseBillCurrency : AddExpenseEvent
+
+    /** 1.0.0 part I (S22, I 266, I 267): the switch moved to Income ([income]) or back to Expense. */
+    data class SideChosen(val income: Boolean) : AddExpenseEvent
+
+    /** 1.0.0 part I (S22, I 267): Cash, UPI or Bank was tapped under CAME IN AS. */
+    data class CameInAsChosen(val way: PaidWith) : AddExpenseEvent
 }
 
 /** The ways of paying offered on Add expense, in the design's order. */
@@ -382,10 +423,10 @@ internal fun amountTextIn(text: String, currency: String, from: String = currenc
  * @param photoTools 1.0.0 part F: the reader and the photo files; null for a form without the photo row's actions.
  * @param currencies 1.0.0 part G (S18): the open currency and the added ones (`SettingsRepository.openCurrency`), for
  * the chip row (spec-G.md b5); by default only [openCurrency], so no chips.
- * @param income 1.0.0 part I (spec-I.md b5): opened as the Add income form ([com.expenses.app.ui.nav.AddExpense.income]).
- * Only carried here by S21's route; the form is S22's.
- * @param day 1.0.0 part I: the epoch day the form starts on ([com.expenses.app.ui.nav.AddExpense.day]), or null for
- * today. Only carried here by S21's route; S22 reads it.
+ * @param income 1.0.0 part I (spec-I.md b5): the switch starts on Income ([com.expenses.app.ui.nav.AddExpense.income]);
+ * ignored from a group, which has no switch.
+ * @param day 1.0.0 part I: the epoch day the form starts on ([com.expenses.app.ui.nav.AddExpense.day]: a past month's
+ * last day, I 273), or null for today. Never after today.
  *
  * **One payment in another currency** (1.0.0 part G, S18; spec-G.md b5, G 216, G 217, G 219): with two or more added
  * currencies a chip row under the amount chooses this payment's currency; it starts on the open currency. Moving to a
@@ -393,6 +434,15 @@ internal fun amountTextIn(text: String, currency: String, from: String = currenc
  * payment is the person's own: Split this goes off, Paid by goes back to You, UPI becomes Cash and Count it in Just me.
  * A bill in another currency ([AddExpenseUiState.billCurrency]) offers "Use US dollars" when that currency is added:
  * its chip is chosen and the amount the bill gave filled.
+ *
+ * **Income** (1.0.0 part I, S22; spec-I.md b5, I 266 to I 273): the switch first in the form ([AddExpenseEvent.SideChosen])
+ * makes it Add income, in place. The amount, the currency, the date and the first field's text are one for both sides;
+ * each side keeps its own category and way (Paid with, Came in as), and only the side shown is saved. Moving to Income
+ * drops a photo that is in or on its way, with what it filled; moving back does not bring it back. The income's category
+ * is guessed from who it came from (a payer rule of that name, then [IncomeWords]) until a chip is tapped. "Add income"
+ * stores money in (`Direction.CREDIT`) that is the person's own, Just me, whatever Count it in says, with no photo: no
+ * spending figure can hold it. An income of the same amount counted within 3 days is told under the amount
+ * ([AddExpenseUiState.alreadyIncome]) and never stops it.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class AddExpenseViewModel(
@@ -406,11 +456,14 @@ class AddExpenseViewModel(
     private val openCurrency: String = Expense.INR,
     private val photoTools: PhotoTools? = null,
     currencies: Flow<OpenCurrency> = flowOf(OpenCurrency.of(openCurrency, setOf(openCurrency))),
-    val income: Boolean = false,
-    val day: Long? = null,
+    private val income: Boolean = false,
+    private val day: Long? = null,
 ) : ViewModel() {
     /** True once the person picked a category; the guess from "What was it for?" then stops. */
     private var categoryChosenByHand = savedState[BY_HAND_KEY] ?: false
+
+    /** The same for the income's category, guessed from "Where did it come from?". */
+    private var incomeCategoryByHand = savedState[INCOME_BY_HAND_KEY] ?: false
 
     /**
      * True once the person picked a date, or opened the date picker on a date no photo filled: a photo's date then never
@@ -426,18 +479,43 @@ class AddExpenseViewModel(
     private val chips: Flow<List<String>> =
         if (groupId != null) flowOf(emptyList()) else currencies.map { CurrencyCatalog.sheetOrder(it.added) }.distinctUntilChanged()
 
+    /**
+     * The income counted already that looks like the one typed (spec-I.md b5, I 270), looked for once the amount and the
+     * date rest a moment ([REST_MILLIS]), so the line does not come and go while an amount is typed. Not looked for once
+     * the income is being added: it would find itself.
+     */
+    private val alreadyIncome: Flow<AlreadyIncome?> = form
+        .map { form -> if (form.income) Triple(parseAmountMinor(form.amountText, form.currency), form.currency, form.date) else null }
+        .distinctUntilChanged()
+        .transformLatest { typed ->
+            val amount = typed?.first ?: return@transformLatest emit(null)
+            delay(REST_MILLIS)
+            val found = expenses.countedIncomeNear(amount, typed.second, typed.third)
+            if (form.value.saving || form.value.addedId != null) return@transformLatest
+            emit(found?.let { AlreadyIncome(it.amountMinor, it.currency, it.payee, it.occurredAt.atZone(clock.zone).toLocalDate()) })
+        }
+        .onStart { emit(null) }
+
     /** The screen's state. */
-    val state: StateFlow<AddExpenseUiState> = combine(form, group, customCategories, chips) { form, group, custom, chips ->
+    val state: StateFlow<AddExpenseUiState> = combine(
+        form, group, customCategories, chips, alreadyIncome,
+    ) { form, group, custom, chips, already ->
         // One of the person's own deleted meanwhile is its fallback, Other.
         val known = form.customCategoryId?.let { id -> custom.any { it.id == id } } != false
         withPayers(form, group).copy(
             customCategories = custom,
             customCategoryId = form.customCategoryId.takeIf { known },
             currencies = chips,
+            alreadyIncome = already?.takeIf {
+                form.income && it.isAbout(parseAmountMinor(form.amountText, form.currency), form.currency, form.date)
+            },
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), form.value)
 
     private var guess: Job? = null
+
+    /** The income's category being guessed. */
+    private var incomeGuess: Job? = null
 
     /**
      * The picked photo being copied into the cache, until the form takes it in (W10 review, BW10-5): its file's name, or
@@ -467,7 +545,7 @@ class AddExpenseViewModel(
             set(WHAT_FOR_KEY, it.whatFor)
             set(CATEGORY_KEY, it.choice.encode())
             set(PAID_WITH_KEY, it.paidWith.name)
-            set(DAY_KEY, it.date.toEpochDay())
+            set(DATE_KEY, it.date.toEpochDay())
             set(SCOPE_KEY, it.scope.name)
             set(PICKING_KEY, it.pickingDate)
             set(BY_HAND_KEY, categoryChosenByHand)
@@ -488,6 +566,12 @@ class AddExpenseViewModel(
             set(RUPEE_SCOPE_KEY, it.rupeeChoices?.scope?.name)
             set(RUPEE_PAID_WITH_KEY, it.rupeeChoices?.paidWith?.name)
             set(RUPEE_SPLIT_KEY, it.rupeeChoices?.splitThis)
+            // 1.0.0 part I (S22): the side, and what only the Income side has.
+            set(INCOME_SIDE_KEY, it.income)
+            set(INCOME_CATEGORY_KEY, it.incomeCategory.name)
+            set(INCOME_BY_HAND_KEY, incomeCategoryByHand)
+            set(CAME_IN_AS_KEY, it.cameInAs.name)
+            set(RUPEE_CAME_IN_AS_KEY, it.rupeeChoices?.cameInAs?.name)
         }
         form.value.photoName?.let(::restorePhoto)
     }
@@ -508,6 +592,14 @@ class AddExpenseViewModel(
             is AddExpenseEvent.CategoryChosen -> {
                 // Too late for the expense being added, which has the category its chip showed at Add.
                 if (form.value.saving || form.value.addedId != null) return
+                // A chip of the side the switch just left.
+                if (event.category.isIncome != form.value.income) return
+                if (event.category.isIncome) {
+                    incomeCategoryByHand = true
+                    incomeGuess?.cancel()
+                    form.update { it.copy(incomeCategory = event.category) }
+                    return
+                }
                 categoryChosenByHand = true
                 guess?.cancel()
                 val choice = CategoryChoice(event.category, event.customId)
@@ -568,7 +660,25 @@ class AddExpenseViewModel(
             AddExpenseEvent.NewsTold -> form.update { it.copy(news = null) }
             is AddExpenseEvent.CurrencyChosen -> currencyChosen(event.code)
             AddExpenseEvent.UseBillCurrency -> state.value.takeIf { it.canUseBillCurrency }?.otherBillCurrency?.let(::currencyChosen)
+            is AddExpenseEvent.SideChosen -> sideChosen(event.income)
+            is AddExpenseEvent.CameInAsChosen -> form.update {
+                if (event.way in cameInAsWays(it.currency)) it.copy(cameInAs = event.way) else it
+            }
         }
+    }
+
+    /**
+     * The switch moved (1.0.0 part I, spec-I.md b5), in place: the amount, the currency, the date and the first field's
+     * text stay, and each side has its own category and way. Moving to Income drops a photo that is in, being copied or
+     * read, and clears what it filled, as "Clear what the photo filled" does. The side shown guesses its category from
+     * the text as it is now, unless the person tapped one there.
+     */
+    private fun sideChosen(income: Boolean) {
+        val current = form.value
+        if (current.fromGroup || current.income == income || current.saving || current.addedId != null) return
+        if (income) clearPhoto()
+        form.update { it.copy(income = income, sheet = null, launch = null) }
+        guessCategory()
     }
 
     /**
@@ -593,7 +703,7 @@ class AddExpenseViewModel(
             val filled = billAmount != null && kept.isEmpty()
             val rupees = code == Expense.INR
             // Leaving rupees keeps what they had; coming back gives it back.
-            val stash = if (f.currency == Expense.INR) RupeeChoices(f.scope, f.paidWith, f.splitThis) else f.rupeeChoices
+            val stash = if (f.currency == Expense.INR) RupeeChoices(f.scope, f.paidWith, f.splitThis, f.cameInAs) else f.rupeeChoices
             val back = stash.takeIf { rupees }
             val abroadPaidWith = if (f.paidWith in manualPaidWith(code)) f.paidWith else PaidWith.CASH
             f.copy(
@@ -617,6 +727,12 @@ class AddExpenseViewModel(
                     back != null && f.paidWith == abroadOf(back.paidWith) -> back.paidWith
                     else -> abroadPaidWith
                 },
+                // Came in as goes the same way on the Income side: UPI is rupees only (I 271).
+                cameInAs = when {
+                    back != null && f.cameInAs == cashForUpi(back.cameInAs) -> back.cameInAs
+                    rupees -> f.cameInAs
+                    else -> cashForUpi(f.cameInAs)
+                },
                 scope = back?.scope ?: if (rupees) f.scope else ExpenseScope.ME,
                 rupeeChoices = stash.takeUnless { rupees },
             )
@@ -626,13 +742,16 @@ class AddExpenseViewModel(
     /** The way of paying a chip out of rupees puts in place of [rupee]: itself, or Cash for UPI. */
     private fun abroadOf(rupee: PaidWith): PaidWith = if (rupee in ManualPaidWithAbroad) rupee else PaidWith.CASH
 
+    /** The way an income came in that a chip out of rupees puts in place of [rupee]: itself, or Cash for UPI. */
+    private fun cashForUpi(rupee: PaidWith): PaidWith = if (rupee == PaidWith.UPI) PaidWith.CASH else rupee
+
     /**
      * The typed expense for Split it ("Next: choose split"), or null when the amount is not right (the screen then
-     * says so) or "Split this" is off. It never carries the photo (spec-F.md b9).
+     * says so) or "Split this" is off, or the switch is on Income. It never carries the photo (spec-F.md b9).
      */
     fun splitDraft(): TypedExpense? {
         val current = form.value
-        if (!current.splitThis || current.saving) return null
+        if (!current.splits || current.saving) return null
         val amount = parseAmountMinor(current.amountText, current.currency)
         if (amount == null) {
             form.update { it.copy(amountError = true, refusedSubmits = it.refusedSubmits + 1) }
@@ -666,8 +785,30 @@ class AddExpenseViewModel(
 
     private fun whatForChanged(text: String) {
         form.update { it.copy(whatFor = text, photoFilled = it.photoFilled.changed(PhotoField.WHAT_FOR, text != it.whatFor)) }
-        if (categoryChosenByHand) return
-        guessFrom(text)
+        guessCategory()
+    }
+
+    /** Guesses the category of the side shown from the first field, unless the person tapped a chip on that side. */
+    private fun guessCategory() {
+        val current = form.value
+        when {
+            current.income -> if (!incomeCategoryByHand) guessIncomeFrom(current.whatFor)
+            !categoryChosenByHand -> guessFrom(current.whatFor)
+        }
+    }
+
+    /**
+     * Guesses the income's category from who it came from, [text], unless the text changed meanwhile (spec-I.md b5): the
+     * payer rule of that name first ("Every time from …"), then its words ([IncomeWords]), else Other income. A rule that
+     * says never to count that payer by itself names no category, so the words decide.
+     */
+    private fun guessIncomeFrom(text: String) {
+        incomeGuess?.cancel()
+        incomeGuess = viewModelScope.launch {
+            val rule = if (text.isBlank()) null else expenses.incomeRuleFor(text)
+            val guessed = rule?.takeIf { it.isIncome } ?: IncomeWords.guess(text)
+            form.update { if (it.whatFor == text) it.copy(incomeCategory = guessed) else it }
+        }
     }
 
     /**
@@ -695,13 +836,14 @@ class AddExpenseViewModel(
 
     private fun add() {
         val current = form.value
-        if (current.saving || current.addedId != null || current.splitThis) return
+        if (current.saving || current.addedId != null || current.splits) return
         val amount = parseAmountMinor(current.amountText, current.currency)
         if (amount == null) {
             form.update { it.copy(amountError = true, refusedSubmits = it.refusedSubmits + 1) }
             return
         }
         guess?.cancel()
+        incomeGuess?.cancel()
         // Nothing the photo reads may change the form once it is being added.
         reading?.cancel()
         form.update { it.copy(saving = true) }
@@ -711,10 +853,35 @@ class AddExpenseViewModel(
     }
 
     /**
-     * Adds the expense [current] says (the form as it was at the tap; nothing done to it since counts), [amount] in its
-     * currency, with its photo when Keep this photo is on.
+     * Adds what [current] says (the form as it was at the tap; nothing done to it since counts), [amount] in its currency:
+     * the income while the switch is on Income, else the expense.
      */
     private suspend fun save(current: AddExpenseUiState, amount: Long) {
+        // Today is now; another day has the time of day it is typed at.
+        val occurredAt = current.date.atTime(LocalTime.now(clock)).atZone(clock.zone).toInstant()
+        if (current.income) saveIncome(current, amount, occurredAt) else saveExpense(current, amount, occurredAt)
+    }
+
+    /**
+     * Adds the income [current] says (1.0.0 part I, spec-I.md b5): money in, in its income category, the person's own
+     * whatever Count it in says. Nothing of the expense side goes with it: no photo, no split, no category of its own.
+     */
+    private suspend fun saveIncome(current: AddExpenseUiState, amount: Long, occurredAt: Instant) {
+        val id = expenses.addManual(
+            amountMinor = amount,
+            counterparty = current.whatFor,
+            category = current.incomeCategory,
+            occurredAt = occurredAt,
+            paidWith = current.cameInAs,
+            scope = ExpenseScope.ME,
+            currency = current.currency,
+            direction = Direction.CREDIT,
+        )
+        form.update { it.copy(saving = false, addedId = id) }
+    }
+
+    /** Adds the expense [current] says, with its photo when Keep this photo is on. */
+    private suspend fun saveExpense(current: AddExpenseUiState, amount: Long, occurredAt: Instant) {
         val tools = photoTools
         val copy = copying
         // Keep this photo (spec-F.md b9): a smaller copy without EXIF in the kept photos' folder, named by the row.
@@ -727,7 +894,6 @@ class AddExpenseViewModel(
             else -> copiedInTime(copy)?.let { keepOrFailed(tools, it) } ?: KeepResult.Failed
         }
         val photoFile = (kept as? KeepResult.Kept)?.fileName
-        val occurredAt = current.date.atTime(LocalTime.now(clock)).atZone(clock.zone).toInstant()
         val id = try {
             expenses.addManual(
                 amountMinor = amount,
@@ -806,6 +972,8 @@ class AddExpenseViewModel(
         form.update { it.copy(sheet = null) }
         viewModelScope.launch {
             val file = tools.files.newCameraFile() ?: return@launch
+            // The switch moved to Income meanwhile, which has no photo.
+            if (form.value.income) return@launch discard(file.name)
             owned += file.name
             // Kept before the camera starts: Android may stop the app while the camera is open (b4).
             savedState[PENDING_PHOTO_KEY] = file.name
@@ -824,7 +992,7 @@ class AddExpenseViewModel(
         val name = savedState.remove<String>(PENDING_PHOTO_KEY) ?: return
         owned += name
         viewModelScope.launch {
-            if (!tools.files.hasPhoto(name)) return@launch discard(name)
+            if (!tools.files.hasPhoto(name) || form.value.income) return@launch discard(name)
             copying?.cancel()
             copying = null
             arrived(name)
@@ -839,7 +1007,7 @@ class AddExpenseViewModel(
     private fun photoPicked(uri: String?) {
         val tools = photoTools ?: return
         val current = form.value
-        if (uri == null || current.saving || current.addedId != null) return
+        if (uri == null || current.income || current.saving || current.addedId != null) return
         if (copying == null) photoBeforeCopy = current.photo
         copying?.cancel()
         form.update { it.copy(photo = PhotoUi.Reading, news = null) }
@@ -1003,9 +1171,10 @@ class AddExpenseViewModel(
     }
 
     /**
-     * "Clear what the photo filled" (F 169): every field still carrying a photo's words goes back to empty (the category
-     * to Other unless a rule applies to the words the person typed); the photo and the Keep row go; what was typed stays,
-     * and so does the person's own choice on Keep this photo, for a new photo in this form (OW-6).
+     * "Clear what the photo filled" (F 169), and moving to Income (1.0.0 part I): every field still carrying a photo's
+     * words goes back to empty (the category to Other unless a rule applies to the words the person typed); the photo and
+     * the Keep row go; what was typed stays, and so does the person's own choice on Keep this photo, for a new photo in
+     * this form (OW-6).
      */
     private fun clearPhoto() {
         val tools = photoTools ?: return
@@ -1033,7 +1202,10 @@ class AddExpenseViewModel(
         val tools = photoTools ?: return
         owned += name
         viewModelScope.launch {
-            if (!tools.files.hasPhoto(name)) {
+            val there = tools.files.hasPhoto(name)
+            // Cleared meanwhile, or the switch moved to Income.
+            if (form.value.photoName != name) return@launch
+            if (!there) {
                 owned -= name
                 form.update { it.copy(photoName = null, photo = PhotoUi.Idle) }
             } else if (savedState.get<String>(PHOTO_OUTCOME_KEY) == null) {
@@ -1071,7 +1243,7 @@ class AddExpenseViewModel(
 
     /**
      * The form as it was kept in [savedState], or the empty form for [today] ("Split this" on for a group, Family chosen
-     * from the Family side in rupees).
+     * from the Family side in rupees, on Income and the day asked for from Your month).
      */
     private fun restore(savedState: SavedStateHandle, today: LocalDate): AddExpenseUiState {
         // From a group the payment is in rupees (spec-G.md b5: no chips); otherwise it starts on the open currency.
@@ -1079,6 +1251,7 @@ class AddExpenseViewModel(
         val empty = AddExpenseUiState.empty(today).let {
             if (family && startCurrency == Expense.INR) it.copy(scope = ExpenseScope.FAMILY) else it
         }.copy(currency = startCurrency, fromGroup = groupId != null)
+        val startDate = day?.let(LocalDate::ofEpochDay)?.let { minOf(it, today) } ?: today
         val photoName = savedState.get<String>(PHOTO_FILE_KEY)
         val tools = photoTools
         val noPlayServices = tools != null &&
@@ -1089,7 +1262,8 @@ class AddExpenseViewModel(
             category = CategoryChoice.decode(savedState[CATEGORY_KEY])?.category ?: empty.category,
             customCategoryId = CategoryChoice.decode(savedState[CATEGORY_KEY])?.customId,
             paidWith = savedState.get<String>(PAID_WITH_KEY)?.let(PaidWith::valueOf) ?: empty.paidWith,
-            date = savedState.get<Long>(DAY_KEY)?.let(LocalDate::ofEpochDay)?.let { minOf(it, today) } ?: empty.date,
+            date = savedState.get<Long>(DATE_KEY)?.let(LocalDate::ofEpochDay)?.let { minOf(it, today) } ?: startDate,
+            startDate = startDate,
             scope = savedState.get<String>(SCOPE_KEY)?.let(ExpenseScope::valueOf) ?: empty.scope,
             pickingDate = savedState[PICKING_KEY] ?: false,
             splitThis = savedState[SPLIT_KEY] ?: (groupId != null),
@@ -1109,15 +1283,22 @@ class AddExpenseViewModel(
             canTakePhoto = tools?.canTakePhoto ?: false,
             currency = savedState.get<String>(CURRENCY_KEY)?.takeIf { groupId == null } ?: empty.currency,
             rupeeChoices = rupeeChoicesOf(savedState).takeIf { groupId == null },
+            income = groupId == null && (savedState[INCOME_SIDE_KEY] ?: income),
+            incomeCategory = Category.income.firstOrNull { it.name == savedState.get<String>(INCOME_CATEGORY_KEY) } ?: empty.incomeCategory,
+            cameInAs = paidWithOf(savedState[CAME_IN_AS_KEY]) ?: empty.cameInAs,
         )
     }
+
+    /** The way of paying called [name] in saved state, or null. */
+    private fun paidWithOf(name: String?): PaidWith? = PaidWith.entries.firstOrNull { it.name == name }
 
     /** The [RupeeChoices] kept in [savedState], or null when none were. */
     private fun rupeeChoicesOf(savedState: SavedStateHandle): RupeeChoices? {
         val scope = savedState.get<String>(RUPEE_SCOPE_KEY)?.let { name -> ExpenseScope.entries.firstOrNull { it.name == name } }
-        val paidWith = savedState.get<String>(RUPEE_PAID_WITH_KEY)?.let { name -> PaidWith.entries.firstOrNull { it.name == name } }
+        val paidWith = paidWithOf(savedState[RUPEE_PAID_WITH_KEY])
         val split = savedState.get<Boolean>(RUPEE_SPLIT_KEY)
-        return if (scope != null && paidWith != null && split != null) RupeeChoices(scope, paidWith, split) else null
+        val cameInAs = paidWithOf(savedState[RUPEE_CAME_IN_AS_KEY]) ?: PaidWith.CASH
+        return if (scope != null && paidWith != null && split != null) RupeeChoices(scope, paidWith, split, cameInAs) else null
     }
 
     private companion object {
@@ -1129,7 +1310,9 @@ class AddExpenseViewModel(
         const val WHAT_FOR_KEY = "what_for"
         const val CATEGORY_KEY = "category"
         const val PAID_WITH_KEY = "paid_with"
-        const val DAY_KEY = "day"
+
+        /** Not "day": that is the route's own value in the same saved state ([day]), which must stay the day it opened on. */
+        const val DATE_KEY = "date"
         const val SCOPE_KEY = "scope"
         const val PICKING_KEY = "picking"
         const val BY_HAND_KEY = "category_by_hand"
@@ -1151,6 +1334,16 @@ class AddExpenseViewModel(
         const val RUPEE_SCOPE_KEY = "rupee_scope"
         const val RUPEE_PAID_WITH_KEY = "rupee_paid_with"
         const val RUPEE_SPLIT_KEY = "rupee_split_this"
+
+        // 1.0.0 part I (S22). Not "income": that is the route's own value, the side the form opened on.
+        const val INCOME_SIDE_KEY = "side_income"
+        const val INCOME_CATEGORY_KEY = "income_category"
+        const val INCOME_BY_HAND_KEY = "income_category_by_hand"
+        const val CAME_IN_AS_KEY = "came_in_as"
+        const val RUPEE_CAME_IN_AS_KEY = "rupee_came_in_as"
+
+        /** How long the amount and the date rest before an income counted already is looked for. */
+        const val REST_MILLIS = 300L
 
         const val OUTCOME_FILLED = "filled"
         const val OUTCOME_NO_AMOUNT = "no_amount"

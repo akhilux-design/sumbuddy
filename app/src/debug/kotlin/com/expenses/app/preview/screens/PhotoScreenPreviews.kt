@@ -112,6 +112,10 @@ val photoScreenPreviews: List<PreviewEntry> = listOf(
         Form(FilledForm.copy(date = LocalDate.of(2026, 10, 30)), Thumb.Bill)
     },
     PreviewEntry(name = "photo-f175-split-this-on", fullScreen = true) { Form(FilledForm.copy(splitThis = true), Thumb.Bill) },
+    // S22: F 165 at the largest text, with the Expense | Income switch.
+    PreviewEntry(name = "photo-f179-add-expense-at-the-largest-text", fullScreen = true) {
+        FontScale(LARGEST_FONT_SCALE) { Form(FilledForm, Thumb.Bill) }
+    },
     // W5: the sheets and the photo viewer.
     PreviewEntry(name = "photo-f160-the-photo-sheet", fullScreen = true) {
         SheetOverForm(PhotoSheetKind.Choose, canTakePhoto = true, form = EmptyForm)

@@ -190,6 +190,8 @@
     <string name="payment_manual_you">You</string>
     <string name="payment_manual_split_title">Split this</string>
     <string name="payment_manual_split_subtitle">Pick who shares it on the next step</string>
+    <!-- 1.0.0 (F 175; owner, 23 Dec): the same line while Split this is on and a photo is in the form. -->
+    <string name="payment_manual_split_subtitle_photo">Pick who shares it on the next step. The photo is not kept.</string>
     <string name="payment_manual_next">Next: choose split</string>
 
     <!-- Needs review (19) -->
