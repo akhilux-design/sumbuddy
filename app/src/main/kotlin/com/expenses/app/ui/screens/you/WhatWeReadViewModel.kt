@@ -8,6 +8,7 @@ import com.expenses.app.data.model.PaidWith
 import com.expenses.app.data.model.ReadOutcome
 import com.expenses.app.data.repository.ExpenseRepository
 import com.expenses.app.data.repository.ReadSmsRepository
+import com.expenses.app.data.repository.listedOnce
 import com.expenses.parser.Direction
 import java.time.Clock
 import java.time.LocalDate
@@ -40,11 +41,11 @@ class WhatWeReadViewModel(
 ) : ViewModel() {
     /** What the screen shows; null until the first read from the database. */
     val state: StateFlow<WhatWeReadUiState?> = combine(
-        expenses.observeLatest(LATEST_READ),
-        expenses.observeDetected(),
+        // Each payment once while it moves between the two reads (added from the card, or Undo; questions.md CL-9).
+        listedOnce(expenses.observeLatest(LATEST_READ), expenses.observeDetected()),
         readSms.observeCounts(),
         combine(notificationCounts, paymentNotificationsOn.distinctUntilChanged(), ::Pair),
-    ) { added, detected, counts, (notifications, notificationsOn) ->
+    ) { (added, detected), counts, (notifications, notificationsOn) ->
         WhatWeReadUiState(
             sentOffPhone = 0,
             bankMessagesRead = counts.used,

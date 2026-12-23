@@ -7,6 +7,7 @@ import com.expenses.app.data.model.CategoryTotal
 import com.expenses.app.data.model.ExpenseStatus
 import com.expenses.app.data.model.OpenCurrency
 import com.expenses.app.data.repository.ExpenseRepository
+import com.expenses.app.data.repository.listedOnce
 import com.expenses.app.groups.data.SplitLabel
 import com.expenses.app.lend.LendLabel
 import com.expenses.app.ui.screens.activity.groupByDay
@@ -93,8 +94,10 @@ class MonthViewModel(
     private fun observe(month: YearMonth): Flow<MonthUiState> = open.flatMapLatest { observe(month, it) }
 
     private fun observe(month: YearMonth, currency: OpenCurrency): Flow<MonthUiState> {
-        val setAside = expenses.observeSetAsideMonth(month, currency)
-        val days = combine(expenses.observeMonth(month, currency), setAside, splitLabels, lendLabels) { added, asideRows, labels, lend ->
+        // Each payment once, as it is now, while it moves between the two reads (lent, paid back, moved, or undone): the
+        // lines below then count what the days list (questions.md CL-9).
+        val listed = listedOnce(expenses.observeMonth(month, currency), expenses.observeSetAsideMonth(month, currency))
+        val days = combine(listed, splitLabels, lendLabels) { (added, asideRows), labels, lend ->
             val lentRows = asideRows.filter { it.expense.status == ExpenseStatus.LENT }
             val lentLine = if (lentRows.isEmpty()) null else MonthLent(lentRows.size, lentRows.sumOf { it.expense.amountMinor })
             val paidBackRows = asideRows.filter { it.expense.status == ExpenseStatus.GAVE_BACK }

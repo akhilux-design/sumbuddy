@@ -11,6 +11,7 @@ import com.expenses.app.data.model.OpenCurrency
 import com.expenses.app.data.model.payee
 import com.expenses.app.data.model.ReviewItem
 import com.expenses.app.data.repository.ExpenseRepository
+import com.expenses.app.data.repository.listedOnce
 import com.expenses.app.data.repository.ReviewRepository
 import com.expenses.app.groups.data.SplitLabel
 import com.expenses.app.lend.LendLabel
@@ -107,15 +108,15 @@ class ActivityViewModel(
     private val limit = search.map { if (it != null) SEARCH_LIMIT else LIST_LIMIT }.distinctUntilChanged()
 
     private val lists = combine(limit, open) { limit, currency -> limit to currency }.flatMapLatest { (limit, currency) ->
-        val lent = combine(expenses.observeLatestSetAside(limit, currency), lendLabels) { rows, labels -> rows to labels }
         combine(
-            expenses.observeLatest(limit, currency),
+            // Each payment once, as it is now, while it moves between the two reads (questions.md CL-9).
+            listedOnce(expenses.observeLatest(limit, currency), expenses.observeLatestSetAside(limit, currency)),
             expenses.observeIgnored(limit, currency),
             // Needs review is rupees (spec-G.md R10): its rows are not in another currency's list.
             if (currency.isRupees) reviews.observeOpen() else flowOf(emptyList<ReviewItem>()),
             splitLabels,
-            lent,
-        ) { added, ignored, openReviews, labels, (lentRows, lend) ->
+            lendLabels,
+        ) { (added, lentRows), ignored, openReviews, labels, lend ->
             Lists(added, ignored, openReviews, labels, lentRows, lend, currency.code)
         }
     }

@@ -9,6 +9,7 @@ import com.expenses.app.data.model.ExpenseScope
 import com.expenses.app.data.model.ExpenseWithAccount
 import com.expenses.app.data.model.payee
 import com.expenses.app.data.repository.ExpenseRepository
+import com.expenses.app.data.repository.listedOnce
 import com.expenses.app.data.settings.AppSettings
 import com.expenses.app.data.settings.SettingsRepository
 import com.expenses.app.data.settings.TrackingMode
@@ -228,11 +229,11 @@ class HomeViewModel(
      * about each.
      */
     private val latest: Flow<Pair<List<ExpenseWithAccount>, Map<Long, LendLabel>>> = combine(
-        open.flatMapLatest { expenses.observeLatest(LATEST_LIMIT, it) },
-        open.flatMapLatest { expenses.observeLatestSetAside(LATEST_LIMIT, it) },
+        // Each payment once, as it is now, while it moves between the two reads (questions.md CL-9), both in one currency.
+        open.flatMapLatest { listedOnce(expenses.observeLatest(LATEST_LIMIT, it), expenses.observeLatestSetAside(LATEST_LIMIT, it)) },
         lendLabels,
-    ) { added, lent, labels ->
-        (added + lent).sortedWith(compareByDescending<ExpenseWithAccount> { it.expense.occurredAt }.thenByDescending { it.expense.id })
+    ) { listed, labels ->
+        listed.all.sortedWith(compareByDescending<ExpenseWithAccount> { it.expense.occurredAt }.thenByDescending { it.expense.id })
             .take(LATEST_LIMIT) to labels
     }
 

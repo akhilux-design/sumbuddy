@@ -12,6 +12,7 @@ import com.expenses.app.lend.PersonChoice
 import com.expenses.app.ui.screens.activity.ActivityItemDetail
 import java.time.LocalDate
 import java.time.YearMonth
+import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -56,8 +57,10 @@ class MonthPaidBackTest {
         val vm = MonthViewModel(
             SavedStateHandle(), november, db.expenses, TestClock, trackingStart = flowOf(null), lendLabels = db.loans.observePaymentLabels(),
         )
-        backgroundScope.launch { vm.state.collect {} }
-        val before = vm.state.first { it != null && it.spentMinor > 0 }!!
+        // Every state the screen is given on the way, to check none lists a payment twice (questions.md CL-9).
+        val seen = CopyOnWriteArrayList<MonthUiState>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect { state -> state?.let(seen::add) } }
+        val before = vm.state.first { it != null && it.spentMinor == 550_000L && it.days.sumOf { day -> day.items.size } == 3 }!!
         assertEquals(550_000L, before.spentMinor)
         assertNull(before.paidBack)
 
@@ -65,8 +68,10 @@ class MonthPaidBackTest {
         // ₹1,500 to Rahul gives back his ₹1,000; the other ₹500 is left out, and the line still counts the payment whole.
         db.loans.repayFromDebit(toRahul, rahul, ExtraAnswer.LEAVE_OUT)
 
+        // The total, the categories, the rows and the lenders' names are read apart: wait until each has both payments.
+        // How many rows the days list is not waited for: it must be right in every state.
         val after = vm.state.first { state ->
-            state?.paidBack?.count == 2 &&
+            state?.paidBack?.count == 2 && state.spentMinor == 100_000L && state.categories.size == 1 &&
                 state.days.flatMap { day -> day.items }.count { row -> row.detail is ActivityItemDetail.GaveBack } == 2
         }!!
         assertEquals(MonthLent(count = 2, totalMinor = 450_000), after.paidBack)
@@ -74,6 +79,11 @@ class MonthPaidBackTest {
         assertEquals(100_000L, after.spentMinor)
         assertEquals(listOf(Category.FOOD), after.categories.map { it.category })
         assertEquals(3, after.days.sumOf { it.items.size })
+        // On the way a payment is in the added list or in the set-aside list, never in both: no row is there twice.
+        seen.forEach { state ->
+            val rows = state.days.flatMap { it.items }
+            assertEquals("a payment is listed twice", rows.map { it.id }.distinct(), rows.map { it.id })
+        }
     }
 
     @Test fun theCaptionNamesEachKindLeftOut() {
