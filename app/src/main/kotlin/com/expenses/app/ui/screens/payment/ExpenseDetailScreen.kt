@@ -426,10 +426,10 @@ private fun DetailView(
                 CurrencyBlock(
                     line = stringResource(R.string.payment_detail_foreign_not_added, name, monthName(details.month)),
                     text = stringResource(
-                        if (details.direction == Direction.CREDIT) {
-                            R.string.payment_detail_foreign_add_body_money_in
-                        } else {
-                            R.string.payment_detail_foreign_add_body
+                        when {
+                            details.direction != Direction.CREDIT -> R.string.payment_detail_foreign_add_body
+                            state.borrowableOnceAdded -> R.string.payment_detail_foreign_add_body_money_in
+                            else -> R.string.payment_detail_foreign_add_body_refund
                         },
                         name,
                     ),

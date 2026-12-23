@@ -156,7 +156,7 @@ class LentAndBorrowedScreensTest {
     @Test fun removingAPaymentsPartOverTwoLoansWithTheRestLentSaysAll() {
         show { LoanScreen(state = LendSamples.loanSnehaRemoveAskedWaiting, onEvent = {}) }
         compose.onNodeWithText(
-            "₹2,000 goes back to still to give back. The ₹2,000 payment to Sneha Rao waits on Home again, to add or ignore. " +
+            "₹3,000 goes back to still to give back. The ₹5,000 payment to Sneha Rao waits on Home again, to add or ignore. " +
                 "It also comes off the loan of 10 Nov. The ₹1,000 lent to Sneha from it is removed too.",
         ).assertExists()
     }

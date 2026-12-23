@@ -214,7 +214,7 @@ private val ApolloLent: ExpenseDetailUiState.Shown = ApolloDetail.copy(
     ),
 )
 
-/** Expense added for F 176's expense: November at ₹18,690 with it. */
+/** Expense added for F 176's expense: November at ₹18,852.40 with it. */
 private val ApolloAdded: ExpenseAddedUiState.Shown = ExpenseAddedUiState.Shown(
     expenseId = 1,
     merchant = "Apollo Pharmacy",
@@ -225,7 +225,7 @@ private val ApolloAdded: ExpenseAddedUiState.Shown = ExpenseAddedUiState.Shown(
     paidWith = PaidWith.CASH,
     scope = ExpenseScope.ME,
     month = YearMonth.of(2026, 11),
-    monthTotalMinor = 1_869_000,
+    monthTotalMinor = 1_885_240,
 )
 
 /** The sample day, Monday 16 Nov 2026. */

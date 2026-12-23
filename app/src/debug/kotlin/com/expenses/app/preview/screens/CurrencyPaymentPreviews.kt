@@ -45,7 +45,8 @@ import java.time.LocalDateTime
  * Needs review with a message in dollars (G 228) and the export's Saved bar (G 212, scrolled to the end as 89). G 219
  * and H 245 are with the photo previews. Not drawn: "payment-g216-cents-cut" (decimals cut by a chip), "payment-g221-
  * keep-apart" (the question before Add US dollars), "payment-g228-not-added" and "payment-g228-another-currency" (b8).
- * Not drawn either (W9 review): "payment-g221-money-in-not-added" (money in, in a currency not added, BW9-7),
+ * Drawn since: "payment-g221c-a-refund-in-us-dollars-not-added", and "payment-g221-money-in-not-added" as G 221b.
+ * Not drawn when built (W9 review): "payment-g221-money-in-not-added" (money in, in a currency not added, BW9-7),
  * "payment-g220-edit-us-dollars" (Edit with no Count it in, BW9-2) and "payment-g223-add-to-expenses-us-dollars" (Add
  * to expenses for a dollar payment, no Count it in, BW9-2).
  */
@@ -71,6 +72,9 @@ val currencyPaymentPreviews: List<PreviewEntry> = listOf(
     },
     PreviewEntry(name = "payment-g221-money-in-not-added", fullScreen = true) {
         ExpenseDetailScreen(state = MoneyInNotAdded, onEvent = {})
+    },
+    PreviewEntry(name = "payment-g221c-a-refund-in-us-dollars-not-added", fullScreen = true) {
+        ExpenseDetailScreen(state = RefundNotAdded, onEvent = {})
     },
     PreviewEntry(name = "payment-g220-edit-us-dollars", fullScreen = true) {
         InUsd { ExpenseDetailScreen(state = WholeFoodsEditing, onEvent = {}) }
@@ -181,16 +185,29 @@ private val AmazonNotAdded: ExpenseDetailUiState.Shown = ExpenseDetailUiState.Sh
     notAddedCurrency = "USD",
 )
 
-/** BW9-7, not drawn: $200 from Sam Lee today with dollars not added: G 221's block in money-in words. */
+/** BW9-7, G 221b: $200 from Sam Lee into the bank today with dollars not added: G 221's block in money-in words. */
 private val MoneyInNotAdded: ExpenseDetailUiState.Shown = ExpenseDetailUiState.Shown(
     details = dollarDetails(
         "Sam Lee", 20_000, Category.OTHER, LocalDateTime.of(2026, 11, 16, 10, 5),
-        "USD 200.00 credited to your HDFC card XX4521 from SAM LEE on 16-11-26",
+        "USD 200.00 credited to A/c XX4521 from SAM LEE on 16-11-26",
     ).copy(
         direction = Direction.CREDIT,
         paidWith = PaidWith.UPI,
-        account = PaymentAccount(name = "HDFC", type = AccountType.CREDIT_CARD, last4 = "4521", upiId = null),
+        account = PaymentAccount(name = "HDFC Bank", type = AccountType.BANK_ACCOUNT, last4 = "4521", upiId = null),
     ),
+    edit = null,
+    confirmingDelete = false,
+    lendable = false,
+    notAddedCurrency = "USD",
+    borrowableOnceAdded = true,
+)
+
+/** G 221c: Amazon's refund of $24.99 to the ICICI credit card with dollars not added: listed once added, never borrowed. */
+private val RefundNotAdded: ExpenseDetailUiState.Shown = ExpenseDetailUiState.Shown(
+    details = dollarDetails(
+        "Amazon", 2_499, Category.SHOPPING, LocalDateTime.of(2026, 11, 16, 10, 5),
+        "Refund of USD 24.99 from AMAZON has been credited to your ICICI Bank Credit Card XX4521 on 16-11-26",
+    ).copy(direction = Direction.CREDIT),
     edit = null,
     confirmingDelete = false,
     lendable = false,
@@ -214,6 +231,7 @@ private val WholeFoodsEditing: ExpenseDetailUiState.Shown = WholeFoods.copy(
 private val NetflixToAdd: AddToExpensesUiState.Form = (PaymentSamples.addToExpenses as AddToExpensesUiState.Form).copy(
     amountMinor = 1_299,
     currency = "USD",
+    account = PaymentAccount(name = "ICICI", type = AccountType.CREDIT_CARD, last4 = "4521", upiId = null),
     payee = "Netflix",
     category = Category.FUN,
     note = "",

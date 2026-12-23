@@ -425,6 +425,40 @@ class PayBackViewModelTest {
         assertEquals(rahul, again.step<PayBackStep.Who>().chosenLoanId)
     }
 
+    /** The app stopped between the marking and the result: it comes back to the result, not to "already" paid back. */
+    @Test fun aPaymentMarkedAsAndroidStopsTheAppEndsInItsResult() = runTest {
+        borrowed(300_000)
+        val id = debit(300_000)
+        val saved = SavedStateHandle()
+        val first = open(id, saved)
+        first.shown()
+        first.does(PayBackEvent.Continue)
+        first.state.first { it == PayBackUiState.Marked }
+        assertEquals(ExpenseStatus.GAVE_BACK, expenses.get(id)!!.status)
+
+        val shown = mutableListOf<PayBackUiState>()
+        val again = open(id, saved)
+        backgroundScope.launch { again.state.collect { shown += it } }
+        again.state.first { it == PayBackUiState.Marked }
+
+        assertEquals("nothing else is shown on the way", emptyList<PayBackUiState>(), shown - setOf(PayBackUiState.Loading, PayBackUiState.Marked))
+        // The same page opened anew has nothing to finish: it says why there is nothing to mark.
+        assertEquals(PayBackUiState.Cannot(PayBackRefusal.ALREADY), open(id).state.first { it is PayBackUiState.Cannot })
+    }
+
+    /** The app stopped before anything was stored: the page is back as it was left, and can be marked. */
+    @Test fun aPaymentNotYetMarkedAsAndroidStopsTheAppCanBeMarkedAgain() = runTest {
+        borrowed(300_000)
+        val rahul = borrowed(100_000, name = "Rahul Menon", day = 10)
+        val id = debit(100_000)
+        val again = open(id, SavedStateHandle(mapOf("payback_choosing" to true, "payback_chosen_loan" to rahul, "payback_saving" to true)))
+
+        assertEquals(rahul, again.step<PayBackStep.Who>().chosenLoanId)
+        again.does(PayBackEvent.MarkAsRepaid)
+        again.state.first { it == PayBackUiState.Marked }
+        assertEquals(ExpenseStatus.GAVE_BACK, expenses.get(id)!!.status)
+    }
+
     private companion object {
         /** How long the screen's state keeps reading after nobody watches it (PayBackViewModel). */
         const val STOP_TIMEOUT_MILLIS = 5_000L

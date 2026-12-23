@@ -2,11 +2,13 @@ package com.expenses.app.ui.screens.payment
 
 import androidx.lifecycle.SavedStateHandle
 import com.expenses.app.data.category.Category
+import com.expenses.app.data.model.AccountType
 import com.expenses.app.data.model.Expense
 import com.expenses.app.data.model.ExpenseSource
 import com.expenses.app.data.model.ExpenseStatus
 import com.expenses.app.data.model.OpenCurrency
 import com.expenses.app.data.model.PaidWith
+import com.expenses.app.data.repository.AccountRepository
 import com.expenses.app.data.repository.nov
 import com.expenses.app.groups.GroupsTestEnv
 import com.expenses.app.lend.LendRepository
@@ -48,6 +50,7 @@ class ExpenseDetailMovedTest {
         env.db.lendDao(), env.expenses, env.transactions, env.clock,
         openCurrency = { added.map { OpenCurrency.of(Expense.INR, it) } },
     )
+    private val accounts = AccountRepository(env.db.accountDao(), env.transactions, env.clock)
     private val viewModels = ClearedViewModels()
     private val added = MutableStateFlow(setOf(Expense.INR, "USD"))
     private val addedCodes = mutableListOf<String>()
@@ -197,6 +200,7 @@ class ExpenseDetailMovedTest {
         val shown = vm.shown()
         assertEquals("USD", shown.notAddedCurrency)
         assertFalse(shown.borrowable)
+        assertTrue(shown.borrowableOnceAdded)
 
         vm.onEvent(ExpenseDetailEvent.AddCurrency)
         assertEquals(KeepApartAsk("USD", 3), vm.shown { it.addingCurrency != null }.addingCurrency)
@@ -204,5 +208,41 @@ class ExpenseDetailMovedTest {
         val counted = vm.shown { it.notAddedCurrency == null && it.borrowable }
         assertEquals(listOf("USD"), addedCodes)
         assertTrue(counted.borrowable)
+    }
+
+    /**
+     * Money in to a credit card or a wallet is a refund: adding its currency lists it but never offers "Borrowed from a
+     * friend", so the page does not promise it (G 221c). The account says so, or how it was paid when no account is known.
+     */
+    @Test fun aRefundInACurrencyNotAddedIsNotPromisedAsBorrowed() = runTest {
+        suspend fun refund(account: AccountType?, paidWith: PaidWith): Long {
+            val accountId = account?.let { accounts.findOrCreate("Test Bank", it, it.ordinal.toString().repeat(4)).account.id }
+            return env.expenses.insert(
+                Expense(
+                    amountMinor = 2_499, direction = Direction.CREDIT, counterparty = "Amazon", category = Category.SHOPPING,
+                    occurredAt = nov(10), source = ExpenseSource.SMS, status = ExpenseStatus.ADDED, paidWith = paidWith, currency = "USD",
+                    accountId = accountId,
+                ),
+            )
+        }
+        for ((account, paidWith) in listOf(
+            AccountType.CREDIT_CARD to PaidWith.OTHER,
+            AccountType.WALLET to PaidWith.OTHER,
+            null to PaidWith.CARD,
+            null to PaidWith.WALLET,
+        )) {
+            added.value = setOf(Expense.INR)
+            val vm = detail(refund(account, paidWith))
+            val shown = vm.shown { it.notAddedCurrency == "USD" }
+            assertFalse("$account $paidWith", shown.borrowableOnceAdded)
+
+            // And it is true: with the currency added there is no "Borrowed from a friend".
+            added.value = setOf(Expense.INR, "USD")
+            assertFalse("$account $paidWith", vm.shown { it.notAddedCurrency == null }.borrowable)
+        }
+        added.value = setOf(Expense.INR)
+        assertTrue(detail(refund(AccountType.BANK_ACCOUNT, PaidWith.UPI)).shown { it.notAddedCurrency == "USD" }.borrowableOnceAdded)
+        // A payment is lent, never borrowed.
+        assertFalse(detail(dollars(2_500)).shown { it.notAddedCurrency == "USD" }.borrowableOnceAdded)
     }
 }

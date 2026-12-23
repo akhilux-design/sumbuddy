@@ -258,11 +258,28 @@ class CurrencyPaymentScreenTest {
             swiggy.copy(
                 details = swiggy.details.copy(currency = "USD", amountMinor = 20_000, direction = Direction.CREDIT, merchant = "Sam Lee"),
                 notAddedCurrency = "USD",
+                borrowableOnceAdded = true,
                 lendable = false,
             ),
         )
         has("In US dollars, so not counted in November.", "Add US dollars to list it there, or to mark it as borrowed.")
-        hides("Add US dollars to count it there, or to lend it.", "Borrowed from a friend")
+        hides("Add US dollars to count it there, or to lend it.", "Add US dollars to list it there.", "Borrowed from a friend")
+        compose.onNode(hasText("Add US dollars") and hasClickAction()).performClick()
+        assertEquals(listOf<ExpenseDetailEvent>(ExpenseDetailEvent.AddCurrency), detailEvents)
+    }
+
+    /** G 221c: a refund to a credit card or a wallet can never be marked as borrowed, so the line ends before it. */
+    @Test fun aRefundInACurrencyNotAddedIsOnlyListed() {
+        detail(
+            swiggy.copy(
+                details = swiggy.details.copy(currency = "USD", amountMinor = 2_499, direction = Direction.CREDIT, merchant = "Amazon"),
+                notAddedCurrency = "USD",
+                borrowableOnceAdded = false,
+                lendable = false,
+            ),
+        )
+        has("In US dollars, so not counted in November.", "Add US dollars to list it there.", "Delete expense")
+        hides("Add US dollars to list it there, or to mark it as borrowed.", "Add US dollars to count it there, or to lend it.")
         compose.onNode(hasText("Add US dollars") and hasClickAction()).performClick()
         assertEquals(listOf<ExpenseDetailEvent>(ExpenseDetailEvent.AddCurrency), detailEvents)
     }

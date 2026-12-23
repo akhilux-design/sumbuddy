@@ -395,6 +395,9 @@ class ExpenseDetailViewModel(
         // 1.0.0 part G (S18, b10, G 221): a payment in a currency not added; money in too (W9 review, BW9-7: in place of
         // "Borrowed from a friend", spec-G.md b10, plan-1.0.md 2.4).
         val notAdded = expense?.currency?.takeIf { it != Expense.INR && it !in added }
+        // G 221b says "or to mark it as borrowed" only where it can be then; never for a refund to a card (G 221c).
+        val borrowableOnceAdded = notAdded != null && loans != null &&
+            LendMath.whyNotBorrow(expense, row.account?.type, lending.repaid != null, loan != null, added + notAdded) == null
         when {
             local.removed -> ExpenseDetailUiState.Removed
             expense == null -> ExpenseDetailUiState.Gone
@@ -447,6 +450,7 @@ class ExpenseDetailViewModel(
                 // Only while the row still names it: a photo removed or swept is not shown a moment longer.
                 photo = photo?.takeIf { expense.photoFile != null },
                 notAddedCurrency = notAdded,
+                borrowableOnceAdded = borrowableOnceAdded,
                 moveTo = moveTo,
                 choosingMoveTo = local.choosingMoveTo && moveTo.size > 1,
                 addingCurrency = local.addingCurrency?.takeIf { it.code == notAdded },

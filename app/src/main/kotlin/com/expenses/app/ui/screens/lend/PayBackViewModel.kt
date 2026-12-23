@@ -58,7 +58,8 @@ import kotlinx.coroutines.launch
  *
  * Only borrowed loans in the payment's own currency are offered (b13). Nothing about the SMS is read here but the payee,
  * its UPI ID and the amount. The step, the card and loan chosen and the answer are kept in [savedState] while Android
- * stops the app.
+ * stops the app, and so is that the payment is being marked: stopped before the result was shown, the app comes back to
+ * the result, not to Nothing to mark here because the payment is "already" paid back.
  *
  * @param debitId the payment.
  * @param expenses where the payment is read.
@@ -98,16 +99,20 @@ class PayBackViewModel(
             chosenLoanId = savedState[CHOSEN_KEY],
             extraLoanId = savedState[EXTRA_LOAN_KEY],
             extraAnswer = savedState.get<String>(EXTRA_ANSWER_KEY)?.let { name -> ExtraAnswer.entries.firstOrNull { it.name == name } },
+            saving = savedState[SAVING_KEY] ?: false,
         ),
     )
 
     init {
+        if (local.value.saving) finishMarking()
         savedState.keepForm(viewModelScope, local) { now ->
             this[SIDE_KEY] = now.side?.name
             this[CHOOSING_KEY] = now.choosing
             this[CHOSEN_KEY] = now.chosenLoanId
             this[EXTRA_LOAN_KEY] = now.extraLoanId
             this[EXTRA_ANSWER_KEY] = now.extraAnswer?.name
+            // Still true once it is done: the result may not have been shown yet.
+            this[SAVING_KEY] = now.saving
         }
     }
 
@@ -233,6 +238,17 @@ class PayBackViewModel(
         }
     }
 
+    /**
+     * Android stopped the app while the payment was being marked. It is stored whole or not at all: marked, this ends as
+     * [mark] does; else the page is back as it was left, to tap again.
+     */
+    private fun finishMarking() {
+        viewModelScope.launch {
+            val marked = loans.payBackRefusalFor(debitId) == PayBackRefusal.ALREADY
+            local.update { if (marked) it.copy(done = PayBackUiState.Marked) else it.copy(saving = false) }
+        }
+    }
+
     private fun shownOf(row: ExpenseWithAccount, borrowed: Borrowed, local: Local): PayBackUiState.Shown {
         val debit = row.expense
         val open = borrowed.open
@@ -341,6 +357,7 @@ class PayBackViewModel(
         const val CHOSEN_KEY = "payback_chosen_loan"
         const val EXTRA_LOAN_KEY = "payback_extra_loan"
         const val EXTRA_ANSWER_KEY = "payback_extra_answer"
+        const val SAVING_KEY = "payback_saving"
 
         /** A payment that is no payment at all says what a gone one says (as A 12 does, questions.md D4). */
         fun PayBackRefusal.shown(): PayBackRefusal = if (this == PayBackRefusal.NOT_A_PAYMENT) PayBackRefusal.GONE else this

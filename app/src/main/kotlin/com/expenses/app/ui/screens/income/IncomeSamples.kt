@@ -213,6 +213,14 @@ object IncomeSamples {
     /** I 283 "Money in's page with Count as income": Lumen's ₹12,000, the card after the rows, E's buttons. */
     val detailCountable: ExpenseDetailUiState.Shown = page(lumen.details()).copy(borrowable = true, countable = true)
 
+    /** The page behind I 284b: the same money in from a message that names nobody, so its From row says "No name". */
+    val detailNoPayer: ExpenseDetailUiState.Shown = detailCountable.copy(
+        details = detailCountable.details.copy(
+            merchant = null,
+            originalMessage = "Rs 12000.00 credited to A/c XX4521 by IMPS on 16-11-26. IMPS Ref 631984027755",
+        ),
+    )
+
     /** I 288 "Counted: the page as income": after I 284, the bar with Undo, "You chose every time from …". */
     val detailCounted: ExpenseDetailUiState.Shown = page(lumen.copy(category = Category.SALARY).details()).copy(
         income = IncomeInfo(IncomeReason.PAYER_RULE, canStop = true),
@@ -350,8 +358,12 @@ object IncomeSamples {
         IncomeSheetLine.OwnAccount,
     )
 
-    /** Money in that names nobody (not drawn): "+₹12,000 · Today", no Every time row. */
-    val sheetNoPayer: CountAsIncomeUiState.Shown = sheetSalary.copy(payer = null, showsEveryTime = false, everyTime = false)
+    /**
+     * I 284b, money in that names nobody: "+₹12,000 · Today", no Every time row, and nothing chosen, as no name tells a
+     * salary. It is over [detailNoPayer].
+     */
+    val sheetNoPayer: CountAsIncomeUiState.Shown =
+        sheet(lumen, category = null, everyTime = false).copy(payer = null, showsEveryTime = false)
 
     /** A dollar money in (not drawn): "+$1,200.00 from Harbor Labs · 12 Nov". */
     val sheetDollars: CountAsIncomeUiState.Shown = sheet(harborLabs, Category.OTHER_INCOME, everyTime = false)

@@ -29,7 +29,8 @@ private val rahulFromGooglePay = IncomeSamples.sunita
  * "income-i290-income-s-page-from-a-notification-by-your-rule", "income-i291-income-s-page-typed-by-hand",
  * "income-i291c-income-s-page-no-name", "income-i292-not-income-asked", "income-i293-income-s-page-in-edit-typed",
  * "income-i294-delete-this-income-asked", "income-i295-count-as-income-from-an-email" and
- * "income-i296-choose-category-on-an-income". The sample is [IncomeSamples]: Monday 16 Nov 2026, Lumen's ₹12,000, Bluepeak's ₹85,000 salary, Mom's ₹2,000.
+ * "income-i296-choose-category-on-an-income". The sample is [IncomeSamples]: Monday 16 Nov 2026, Lumen's ₹12,000,
+ * Bluepeak's ₹85,000 salary, Mom's ₹2,000.
  *
  * The frames of A, E and H this step changes keep their own names: "payment-a15-…", "lend-e100-…", "lend-e101-…",
  * "payment-h246-…", "lend-e108-borrowed-result", "lend-e143-…" and "currency-g187-…"; E 101 and H 246 are drawn at the
@@ -81,7 +82,7 @@ val incomeScreenPreviews: List<PreviewEntry> = listOf(
     // Not drawn.
     sheet("income-i285-nothing-chosen", IncomeSamples.detailCountable.copy(details = IncomeSamples.priya.details()), IncomeSamples.sheetNothingChosen),
     sheet("income-i284-own-account", IncomeSamples.detailCountable, IncomeSamples.sheetOwnAccount),
-    sheet("income-i284-no-payer", IncomeSamples.detailCountable, IncomeSamples.sheetNoPayer),
+    sheet("income-i284-no-payer", IncomeSamples.detailNoPayer, IncomeSamples.sheetNoPayer),
     sheet("income-i284-us-dollars", IncomeSamples.detailDollars.copy(income = null, countable = true), IncomeSamples.sheetDollars),
     detail("income-i288-counted-once", IncomeSamples.detailCountedOnce),
     detail("income-i292-not-counted", IncomeSamples.detailNotCounted),

@@ -1608,15 +1608,23 @@ object LendSamples {
     )
 
     /**
-     * E 141's other words (variant): the payment was waiting, it also gave back the loan of 10 Nov, and ₹1,000 of it was
-     * lent to Sneha.
+     * E 141b, E 141's other words: the ₹5,000 payment of 16 Nov was waiting. It gave back this whole loan (so the page
+     * behind says so, as E 138), then the ₹1,000 of 10 Nov, and the last ₹1,000 of it was lent to Sneha.
      */
-    val loanSnehaRemoveAskedWaiting: LoanUiState.Shown = loanSnehaRemoveAsked.copy(
+    val loanSnehaRemoveAskedWaiting: LoanUiState.Shown = loanSneha.copy(
+        status = LoanStatus.REPAID,
+        outMinor = 0,
+        backMinor = 300_000,
+        repaidOn = today,
         repayments = listOf(
-            loanSnehaPart.repayments.single().copy(
-                payment = snehaPayment.copy(before = ExpenseStatus.DETECTED, otherLoanDays = listOf(nov10), restLentMinor = 100_000),
+            LoanRepaymentRow(
+                repaymentId = 3, amountMinor = 300_000, paidOn = today, fromSms = true, account = hdfcBankAccount,
+                payment = snehaPayment.copy(
+                    paymentMinor = 500_000, before = ExpenseStatus.DETECTED, otherLoanDays = listOf(nov10), restLentMinor = 100_000,
+                ),
             ),
         ),
+        asking = LoanQuestion.RemoveRepayment(repaymentId = 3, amountMinor = 300_000, fromSms = true),
     )
 
     /**
