@@ -43,6 +43,9 @@ import java.time.LocalDate
  * in Android".
  * @param currency 1.0.0 part G (step S16): the open currency's ISO 4217 code, which the Currency row under CURRENCY
  * names, "Indian rupee (₹)" or "US dollar ($)" (design/spec/v1.0.0 G 180, G 181).
+ * [lent] is read in it: the two rows change together, once the loans of a currency just opened are read.
+ * @param openCurrency 1.0.0 part G: the open currency's code as the settings have it now, for the tick of the Currency
+ * sheet while it leaves (questions.md BW8-2). It is [currency] but for the moment those loans are read.
  * @param currencySheetOpen 1.0.0 part G: true while the Currency sheet the Currency row opens is over You (G 182 to
  * G 187). It stays open under Add a currency, so Back from that screen shows it again (spec-G.md (d)).
  */
@@ -67,6 +70,7 @@ data class YouUiState(
     val quickAdd: QuickAddPage? = null,
     val paymentNotifications: PayNotifStatus = PayNotifStatus.Off,
     val currency: String = Expense.INR,
+    val openCurrency: String = currency,
     val currencySheetOpen: Boolean = false,
 )
 

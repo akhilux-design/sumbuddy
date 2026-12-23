@@ -141,7 +141,8 @@ class YouCurrencyTest {
     /**
      * W8 review (BW8-2): a tap on "US dollar" closes the sheet; You then passes no sheet state (the sheet's own state is
      * read only while it is open), and the settings have the choice a moment later. While the sheet leaves, its tick
-     * moves to US dollar, as the Theme sheet's tick moves to the theme just chosen; before, it stayed on Indian rupee.
+     * moves to US dollar, as the Theme sheet's tick moves to the theme just chosen; before, it stayed on Indian rupee. It
+     * does not wait for the rows of You, which change once the loans are read in dollars.
      */
     @Test fun theLeavingSheetTicksTheCurrencyJustChosen() {
         val rupees = CurrencySheetItem.Currency(Expense.INR, 1_824_000, selected = true, removable = false)
@@ -159,7 +160,7 @@ class YouCurrencyTest {
         sheet = null
         Snapshot.sendApplyNotifications()
         compose.mainClock.advanceTimeByFrame()
-        state = state.copy(currency = "USD")
+        state = state.copy(openCurrency = "USD")
         Snapshot.sendApplyNotifications()
         compose.mainClock.advanceTimeByFrame()
         compose.mainClock.advanceTimeBy(32)

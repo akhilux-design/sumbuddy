@@ -99,10 +99,7 @@ fun MonthScreen(
         // slides away the other way as it fades out (motion/spring/screen, fade-through). A swipe moves the page with the finger.
         MonthSwipe(
             shown = state,
-            beside = MonthsBeside(
-                before = beside.before?.takeIf { it.currency == state.currency },
-                after = beside.after?.takeIf { it.currency == state.currency },
-            ),
+            beside = beside,
             month = { it.month },
             canGoPrevious = state.canGoPrevious,
             canGoNext = state.canGoNext,
@@ -110,6 +107,7 @@ fun MonthScreen(
             onNext = { onEvent(MonthEvent.NextMonth) },
             label = "month",
             modifier = Modifier.weight(1f).fillMaxWidth(),
+            goesBeside = { other, shown -> other.currency == shown.currency },
         ) { shown, active ->
             MonthPage(shown, onEvent = if (active) onEvent else { _ -> })
         }

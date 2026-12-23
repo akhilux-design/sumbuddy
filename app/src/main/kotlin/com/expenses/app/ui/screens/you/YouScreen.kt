@@ -245,11 +245,11 @@ fun YouScreen(
             QuickAddSheet(page = page, onEvent = onEvent, overlay = this)
         }
         // The rows it closed on stay drawn while it leaves, and the tick follows the open currency as You reads it from
-        // the settings, as the Theme sheet's does: it moves to the choice just made once the settings have it (W8 review,
-        // BW8-2; the sheet's own state is read only while it is open).
+        // the settings (openCurrency, not the one its rows are read in), as the Theme sheet's does: it moves to the choice
+        // just made once the settings have it (W8 review, BW8-2; the sheet's own state is read only while it is open).
         AnimatedOverlay(currencySheet) { sheet ->
             CurrencySheet(
-                state = if (isLeaving) sheet.openOn(state.currency) else sheet,
+                state = if (isLeaving) sheet.openOn(state.openCurrency) else sheet,
                 onEvent = onCurrencySheetEvent,
                 overlay = this,
             )

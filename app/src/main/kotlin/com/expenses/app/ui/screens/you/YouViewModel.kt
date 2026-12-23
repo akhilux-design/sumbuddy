@@ -150,6 +150,7 @@ class YouViewModel(
             paymentNotifications = notifications,
             // The one the loans were read in, not the settings' own: the two rows change together.
             currency = currency,
+            openCurrency = appSettings.openCurrency.code,
             currencySheetOpen = currencyOpen,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), null)

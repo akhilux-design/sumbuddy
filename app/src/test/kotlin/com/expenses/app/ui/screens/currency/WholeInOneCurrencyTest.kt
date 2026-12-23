@@ -15,8 +15,12 @@ import com.expenses.app.data.repository.nov
 import com.expenses.app.data.settings.ReviewSession
 import com.expenses.app.data.settings.ReviewSessionStore
 import com.expenses.app.data.settings.SettingsRepository
+import com.expenses.app.groups.G1
 import com.expenses.app.groups.GroupsTestEnv
 import com.expenses.app.groups.ME_USER
+import com.expenses.app.groups.M_ME
+import com.expenses.app.groups.M_PRIYA
+import com.expenses.app.groups.M_RAHUL
 import com.expenses.app.groups.auth.AuthState
 import com.expenses.app.groups.data.StatsGroup
 import com.expenses.app.lend.PersonChoice
@@ -43,12 +47,14 @@ import com.expenses.app.ui.screens.stats.StatsViewModel
 import com.expenses.app.ui.screens.you.YouLent
 import com.expenses.app.ui.screens.you.YouViewModel
 import com.expenses.parser.Direction
+import com.expenses.splits.SplitMethod
 import java.io.File
 import java.nio.file.Files
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -214,48 +220,97 @@ class WholeInOneCurrencyTest {
         assertTheDollarRunIsNew(vm)
     }
 
-    /** The dollar total is read last: the rupee run is over, so a tap on its card is not one of the dollar run. */
-    @Test fun aCardTappedAfterItsRunEndedStillWaits() = runTest {
-        val vm = zomatoIsSecond()
-        val zomato = vm.state.value
+    /** The dollar payments are read and their total is not: the rupee run is over, and [before] is still drawn. */
+    private suspend fun TestScope.theRunEnds(vm: ReviewPaymentsViewModel, before: ReviewPaymentsUiState) {
         reads.hold(HeldReads.SPENT, "USD")
         open.value = dollars
         reads.answered(listOf(HeldReads.WAITING), "USD")
         runCurrent()
-        assertEquals(zomato, vm.state.value)
+        assertEquals(before, vm.state.value)
+    }
+
+    private suspend fun becomes(payee: String, status: ExpenseStatus) {
+        test.expenses.observe(ids.getValue(payee)).first { it?.expense?.status == status }
+    }
+
+    private suspend fun assertStillWaiting(vararg payees: String) =
+        assertEquals(payees.associateWith { ExpenseStatus.DETECTED }, payees.associateWith { status(it) })
+
+    /** The rupee card is still drawn, so Add on it adds it (it flies out as any other), and the dollar run does not count it. */
+    @Test fun aCardAddedAfterItsRunEndedIsAddedAndNotCounted() = runTest {
+        val vm = zomatoIsSecond()
+        theRunEnds(vm, vm.state.value)
+        vm.onEvent(ReviewPaymentsEvent.Decide(ids.getValue("Zomato"), ReviewDecision.Add))
+        becomes("Zomato", ExpenseStatus.ADDED)
+
+        reads.release()
+        assertTheDollarRunIsNew(vm)
+        assertEquals(ExpenseStatus.ADDED, status("Zomato"))
+        assertStillWaiting("Netflix", "Starbucks")
+    }
+
+    /** The frame it takes to draw the dollar card, a tap is still one on the rupee card. */
+    @Test fun aCardIgnoredAsTheNewOneComesIsIgnoredAndNotCounted() = runTest {
+        val vm = zomatoIsSecond()
+        open.value = dollars
+        vm.reviewing("Netflix", "USD")
+        vm.onEvent(ReviewPaymentsEvent.Decide(ids.getValue("Zomato"), ReviewDecision.Ignore))
+        becomes("Zomato", ExpenseStatus.IGNORED)
+        assertTheDollarRunIsNew(vm)
+        assertStillWaiting("Netflix", "Starbucks")
+    }
+
+    /** What only marks a payment for the run, or changes the run, does nothing once the run is over. */
+    @Test fun aRunThatEndedTakesNothingMore() = runTest {
+        val vm = zomatoIsSecond()
+        theRunEnds(vm, vm.state.value)
         listOf(
-            ReviewPaymentsEvent.Decide(ids.getValue("Zomato"), ReviewDecision.Add),
-            ReviewPaymentsEvent.Decide(ids.getValue("Zomato"), ReviewDecision.Ignore),
             ReviewPaymentsEvent.Split(ids.getValue("Zomato")),
             ReviewPaymentsEvent.Lend(ids.getValue("Zomato")),
             ReviewPaymentsEvent.Undo,
+            // No sheet of the dollar payments opens by it once they are drawn.
             ReviewPaymentsEvent.OpenAddAll,
-            ReviewPaymentsEvent.ConfirmAddAll,
         ).forEach(vm::onEvent)
         runCurrent()
 
         reads.release()
         assertTheDollarRunIsNew(vm)
-        assertEquals(listOf(ExpenseStatus.ADDED, ExpenseStatus.DETECTED), listOf(status("Swiggy"), status("Zomato")))
+        assertEquals(ExpenseStatus.ADDED, status("Swiggy"))
+        assertStillWaiting("Zomato")
     }
 
-    /** Add all confirmed while the dollar payments come in adds what its sheet summed up, or nothing: never those. */
-    @Test fun addAllAddsNothingOfTheCurrencyJustOpened() = runTest {
-        val vm = zomatoIsSecond()
+    /** Swiggy added, then the Add all sheet for the one rupee payment left. */
+    private suspend fun addAllIsOpen(vm: ReviewPaymentsViewModel): ReviewPaymentsUiState.Reviewing {
         vm.onEvent(ReviewPaymentsEvent.OpenAddAll)
         val sheet = vm.state.first { it is ReviewPaymentsUiState.Reviewing && it.addAll != null } as ReviewPaymentsUiState.Reviewing
         assertEquals(1 to 30_000L, sheet.addAll!!.count to sheet.addAll!!.totalMinor)
-        reads.hold(HeldReads.SPENT, "USD")
-        open.value = dollars
-        reads.answered(listOf(HeldReads.WAITING), "USD")
-        runCurrent()
-        assertEquals(sheet, vm.state.value)
+        return sheet
+    }
+
+    /** Add all confirmed while the dollar payments come in adds what its sheet summed up: never those. */
+    @Test fun addAllAddsNothingOfTheCurrencyJustOpened() = runTest {
+        val vm = zomatoIsSecond()
+        theRunEnds(vm, addAllIsOpen(vm))
         vm.onEvent(ReviewPaymentsEvent.ConfirmAddAll)
-        runCurrent()
+        becomes("Zomato", ExpenseStatus.ADDED)
 
         reads.release()
         assertTheDollarRunIsNew(vm)
-        assertEquals(listOf(ExpenseStatus.DETECTED, ExpenseStatus.DETECTED), listOf(status("Netflix"), status("Starbucks")))
+        assertStillWaiting("Netflix", "Starbucks")
+    }
+
+    /** Confirmed once the dollar cards are there (the sheet is leaving), Add all adds nothing. */
+    @Test fun addAllConfirmedAfterTheNewCardsCameAddsNothing() = runTest {
+        val vm = zomatoIsSecond()
+        addAllIsOpen(vm)
+        open.value = dollars
+        vm.reviewing("Netflix", "USD")
+        vm.onEvent(ReviewPaymentsEvent.ConfirmAddAll)
+        assertTheDollarRunIsNew(vm)
+        // Every write before this one has ended once it has.
+        vm.onEvent(ReviewPaymentsEvent.Decide(ids.getValue("Netflix"), ReviewDecision.Add))
+        becomes("Netflix", ExpenseStatus.ADDED)
+        assertStillWaiting("Zomato", "Starbucks")
     }
 
     @Test fun allSortedStaysWhileTheNewCardsAreRead() = runTest { allSortedStaysWhile(HeldReads.WAITING, answered = HeldReads.SPENT) }
@@ -338,7 +393,15 @@ class WholeInOneCurrencyTest {
      * Dollars opened on You, and Home back after its reads stopped (5 s): what it kept is all in rupees, so the tab, which
      * waits for a state in the open currency, draws nothing of it under the dollar Tag.
      */
-    @Test fun homeComesBackWhole() = homeTest {
+    @Test fun homeComesBackWhole() = homeComesBackWholeAfter(6_000)
+
+    /**
+     * The same after what those reads keep for them has stopped as well (5 s more): before, the payments that waited in
+     * rupees were still there then, and Home drew the rupee card under the dollar total until the dollar ones were read.
+     */
+    @Test fun homeComesBackWholeAfterAWhile() = homeComesBackWholeAfter(12_000)
+
+    private fun homeComesBackWholeAfter(away: Long) = homeTest {
         payments()
         val settings = settings()
         val vm = home(settings)
@@ -349,7 +412,7 @@ class WholeInOneCurrencyTest {
             runCurrent()
             val before = vm.state.value
             shown.cancel()
-            advanceTimeBy(AWAY_MS)
+            advanceTimeBy(away)
             settings.setCurrentCurrency("USD")
             reads.hold(last, "USD")
             val back = watch(vm.state)
@@ -359,8 +422,38 @@ class WholeInOneCurrencyTest {
             reads.release()
             assertTrue("once $last are read", vm.state.first { it != before }.isInDollars())
             back.cancel()
-            advanceTimeBy(AWAY_MS)
+            advanceTimeBy(away)
         }
+    }
+
+    /**
+     * The group a payee was split with last time is read once the card is: until Swiggy's is, its card names none, never
+     * Netflix's, whose dollar card was there before (which names none itself: splits are in rupees).
+     */
+    @Test fun theLastSplitGroupIsOfTheCardShown() = homeTest {
+        payments()
+        env.seedGroup(G1)
+        env.groups.splitPayment(
+            env.smsPayment(45_000, "Netflix"), G1, SplitMethod.EQUAL, mapOf(M_ME to null, M_RAHUL to null, M_PRIYA to null),
+            rememberRule = true, auto = false,
+        )
+        val settings = settings()
+        settings.setCurrentCurrency("USD")
+        val vm = home(settings)
+        watch(vm.state)
+        vm.state.first { it.isInDollars() }
+        assertEquals("Flat 302", env.groups.observeGroup(env.groups.splitRuleFor("Netflix").first()!!.groupId).first()!!.name)
+        runCurrent()
+        // A transaction left open keeps every read of the groups waiting.
+        val open = CompletableDeferred<Unit>()
+        val end = CompletableDeferred<Unit>()
+        val transaction = backgroundScope.launch { env.transactions.run { open.complete(Unit).also { end.await() } } }
+        open.await()
+        settings.setCurrentCurrency(Expense.INR)
+        val card = (vm.state.first { it.isInRupees() }!!.content as HomeContent.Tracking).detected!!
+        assertEquals("Swiggy" to null, card.merchant to card.lastSplitWith)
+        end.complete(Unit)
+        transaction.join()
     }
 
     private fun HomeUiState?.isIn(currency: String, spent: Long, card: String, latest: String, owed: Long): Boolean {
@@ -399,11 +492,13 @@ class WholeInOneCurrencyTest {
         assertEquals(Expense.INR, before.currency)
         reads.hold(LENT, "USD")
         settings.setCurrentCurrency("USD")
-        settings.openCurrency.first { it.code == "USD" }
+        // The rows stay; only the tick of the leaving Currency sheet has the choice as soon as the settings do (BW8-2).
+        val ticked = vm.state.first { it != before }
+        assertEquals(before.copy(openCurrency = "USD"), ticked)
         runCurrent()
-        assertEquals(before, vm.state.value)
+        assertEquals(ticked, vm.state.value)
         reads.release()
-        val after = vm.state.first { it != before }!!
+        val after = vm.state.first { it != ticked }!!
         assertEquals("USD" to YouLent.StillOut(5_000, currency = "USD"), after.currency to after.lent)
     }
 
@@ -511,8 +606,6 @@ class WholeInOneCurrencyTest {
     }
 
     private companion object {
-        /** Longer than a screen's reads go on once it is left. */
-        const val AWAY_MS = 6_000L
         const val LENT = "what is lent"
         const val BORROWED = "what is borrowed"
     }

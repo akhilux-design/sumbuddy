@@ -91,7 +91,8 @@ import kotlinx.coroutines.launch
  * another currency, the run ends: "N of M", Undo and All sorted count only this currency's payments, and Undo never
  * brings back a card of another currency. The payments decided stay as decided. The run ends as the other currency's
  * payments come, and the screen changes once all it shows is read in that currency: never a card, a Tag, a total or a
- * run of two currencies together. A card tapped in between is not decided: it still waits in its own currency.
+ * run of two currencies together. A card added or ignored in between (it flies out as any other), or Add all confirmed,
+ * is written as tapped and is no decision of the new run ([decideLate]).
  *
  * "Edit details" opens the Edit payment sheet (v0.3.3 design 09) on a draft of the payee, category, scope, note and
  * "Do this every time". Save writes it in the same queue as the decisions, so an Add right after Save adds the edited
@@ -191,6 +192,9 @@ class ReviewPaymentsViewModel(
     /** The payments on the stack now, oldest first, as last read, and the run they are of; see [onStack]. */
     @Volatile private var shown: Shown = Shown(run = 0, payments = emptyList())
 
+    /** The payments last drawn of the run before [shown]'s; see [ofEndedRun]. */
+    @Volatile private var shownBefore: Set<Long> = emptySet()
+
     init {
         writeScope.launch { session.exclusive { restore() } }
         savedState.keepForm(viewModelScope, local.map { it.edit }.distinctUntilChanged()) { draft ->
@@ -209,15 +213,23 @@ class ReviewPaymentsViewModel(
             // "Lent" is never a swipe or an Add or Ignore: it becomes a decision once the payment is lent (or, 1.0.0,
             // marked as paying back).
             is ReviewPaymentsEvent.Decide -> if (event.decision != ReviewDecision.Lent && event.decision != ReviewDecision.PaidBack) {
-                decide(event.decision, onStack().filter { it.expense.id == event.paymentId })
+                val tapped = onStack().filter { it.expense.id == event.paymentId }
+                if (tapped.isEmpty() && event.paymentId in ofEndedRun()) {
+                    decideLate(event.decision, setOf(event.paymentId))
+                } else {
+                    decide(event.decision, tapped)
+                }
             }
             ReviewPaymentsEvent.Undo -> undo()
             ReviewPaymentsEvent.OpenAddAll -> local.update { if (it.run == shown.run) it.copy(sheetOpen = true) else it }
             ReviewPaymentsEvent.CancelAddAll -> local.update { it.copy(sheetOpen = false) }
-            // Only what the open sheet summed up: one closed by another currency's payments adds none of those.
+            // Only what the open sheet summed up, never the payments of a currency opened meanwhile: once those are drawn
+            // the sheet is gone, and nothing is added.
             ReviewPaymentsEvent.ConfirmAddAll -> if (local.value.sheetOpen) {
                 local.update { it.copy(sheetOpen = false) }
                 decide(ReviewDecision.Add, onStack())
+            } else if (shown.sheetOpen && shown.run != local.value.run) {
+                decideLate(ReviewDecision.Add, ofEndedRun())
             }
             is ReviewPaymentsEvent.Split -> split(event.paymentId)
             is ReviewPaymentsEvent.Lend -> lend(event.paymentId)
@@ -245,9 +257,15 @@ class ReviewPaymentsViewModel(
     /**
      * The payments on the stack drawn now; Add all takes these. None once their run ended (another currency's payments
      * came and are not drawn yet): a card tapped in that moment is not a decision of the new run, which would count it and
-     * whose Undo would bring it back under the other currency. It still waits in its own.
+     * whose Undo would bring it back under the other currency ([ofEndedRun]).
      */
     private fun onStack(): List<ExpenseWithAccount> = shown.takeIf { it.run == local.value.run }?.payments.orEmpty()
+
+    /**
+     * The payments last drawn of the run another currency ended: the screen still shows its card until the new one's is
+     * read, and for the frame it takes to draw that.
+     */
+    private fun ofEndedRun(): Set<Long> = if (shown.run == local.value.run) shownBefore else shown.ids
 
     /** Whether [paymentId] is one of [onStack]. */
     private fun isOnStack(paymentId: Long): Boolean = onStack().any { it.expense.id == paymentId }
@@ -324,6 +342,18 @@ class ReviewPaymentsViewModel(
             )
         }
         write { writeDecision(token, decision, items) }
+    }
+
+    /**
+     * Add or Ignore on a card of a run that just ended ([ofEndedRun]), or its Add all: the screen shows it done, so it is
+     * written, as it would have been a moment before. It is no decision of the new run: not counted there, and Undo never
+     * takes it back. One that no longer waits is left as it is.
+     */
+    private fun decideLate(decision: ReviewDecision, ids: Set<Long>) {
+        if (local.value.ended) return
+        write(counted = false) {
+            if (decision == ReviewDecision.Add) expenses.addWaiting(ids) else expenses.ignoreWaiting(ids)
+        }
     }
 
     private suspend fun writeDecision(token: Long, decision: ReviewDecision, items: List<DecidedPayment>) {
@@ -647,7 +677,8 @@ class ReviewPaymentsViewModel(
         val visible = (waiting + back)
             .filter { it.expense.id !in hidden }
             .sortedWith(compareBy({ it.expense.occurredAt }, { it.expense.id }))
-        shown = Shown(local.run, visible)
+        if (shown.run != local.run) shownBefore = shown.ids
+        shown = Shown(local.run, visible, local.sheetOpen)
         val added = local.decisions.filter { it.decision == ReviewDecision.Add }.flatMap { it.items } + local.splitDone.values
         val lentCount = local.decisions.filter { it.decision == ReviewDecision.Lent }.sumOf { it.items.size }
         val paidBackCount = local.decisions.filter { it.decision == ReviewDecision.PaidBack }.sumOf { it.items.size }
@@ -804,8 +835,10 @@ class ReviewPaymentsViewModel(
     /** What the month counts as spent in [currency], and the borrowed loans open in it. */
     private data class Figures(val currency: OpenCurrency, val monthTotal: Long, val borrowed: BorrowedOpen)
 
-    /** The payments a state drew, and the run ([LocalState.run]) it drew. */
-    private class Shown(val run: Int, val payments: List<ExpenseWithAccount>)
+    /** The payments a state drew, the run ([LocalState.run]) it drew, and whether its Add all sheet was open. */
+    private class Shown(val run: Int, val payments: List<ExpenseWithAccount>, val sheetOpen: Boolean = false) {
+        val ids: Set<Long> get() = payments.mapTo(HashSet()) { it.expense.id }
+    }
 
     /** One payment decided in this run, as it was on the stack: enough to undo it and to sum up what was added. */
     private data class DecidedPayment(val payment: ExpenseWithAccount) {

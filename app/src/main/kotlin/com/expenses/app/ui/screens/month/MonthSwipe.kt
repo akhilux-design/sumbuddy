@@ -82,6 +82,9 @@ data class MonthsBeside<out S>(val before: S? = null, val after: S? = null)
  * @param onNext shows the month after, as Next does.
  * @param label the label of the month's AnimatedContent, for tooling.
  * @param modifier outer modifier. The page fills the space it is given.
+ * @param goesBeside whether a month's state may be drawn beside [shown]'s: one of another currency, for a moment after a
+ * switch (1.0.0 part G), may not and comes in empty, as one not read yet. It is asked of the months in [beside] and of
+ * the month shown before this one.
  * @param page one month's page: its state, and whether it is the one shown (false for the months beside and the
  * month leaving, which must not react to taps).
  */
@@ -96,6 +99,7 @@ internal fun <S : Any> MonthSwipe(
     onNext: () -> Unit,
     label: String,
     modifier: Modifier = Modifier,
+    goesBeside: (other: S, shown: S) -> Boolean = { _, _ -> true },
     page: @Composable (state: S, active: Boolean) -> Unit,
 ) {
     val reduced = LocalReducedMotion.current
@@ -169,7 +173,7 @@ internal fun <S : Any> MonthSwipe(
                 }
             }
         }
-        val near = listOfNotNull(beside.before, beside.after, kept.previous)
+        val near = listOfNotNull(beside.before, beside.after, kept.previous).filter { goesBeside(it, shown) }
         val before = near.firstOrNull { month(it) == shownMonth.minusMonths(1) }?.takeIf { showBefore }
         if (before != null) {
             BesidePage(offset = { towardsEnd(swipe.shift(current) - swipe.width) }) { pages.of(month(before))(before, false) }
