@@ -33,6 +33,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
 import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -85,6 +86,11 @@ import kotlinx.coroutines.launch
  * same way. Once it is marked as paying back it is a decision of the run ("Paid back 1"), and Undo takes it back
  * without asking ([LendRepository.unmarkDebit]), so it waits again. Nothing is marked by itself (questions.md BW3-6).
  *
+ * 1.0.0 part G (W9 review, BW9-1; spec-G.md b7): a run is of one currency, the one open when it was made, as the stack
+ * is. When another currency is opened (on You, by a link) while the screen is kept, or the screen opens again in
+ * another currency, the run ends: "N of M", Undo and All sorted count only this currency's payments, and Undo never
+ * brings back a card of another currency. The payments decided stay as decided.
+ *
  * "Edit details" opens the Edit payment sheet (v0.3.3 design 09) on a draft of the payee, category, scope, note and
  * "Do this every time". Save writes it in the same queue as the decisions, so an Add right after Save adds the edited
  * payment; it never decides the payment, and Undo never takes an edit back. The sheet closes by itself when its
@@ -135,6 +141,12 @@ class ReviewPaymentsViewModel(
     @Volatile private var lastWaitingIds: Set<Long> = emptySet()
 
     /**
+     * The currency of the run this screen holds (W9 review, BW9-1); null until the run kept on disk is read back
+     * ([restore]), which decides it. Another currency opened afterwards ends the run ([followOpen]).
+     */
+    private val runCurrency = AtomicReference<String?>(null)
+
+    /**
      * Whether the run reached All sorted and the person has not decided, undone or split anything since; written with
      * the run. A payment that comes in while All sorted shows is a card on the screen, but does not open the run again.
      */
@@ -144,7 +156,7 @@ class ReviewPaymentsViewModel(
      * The waiting payments. Each new list ends the stay of the payments Undo brought back that it lists, and settles
      * the run's splits before the screen sees it, so a payment just split never shows as a card in between.
      */
-    private val waiting = open.flatMapLatest { expenses.observeWaiting(it) }.onEach { list ->
+    private val waiting = open.onEach { followOpen(it.code) }.flatMapLatest { expenses.observeWaiting(it) }.onEach { list ->
         val ids = list.mapTo(HashSet()) { it.expense.id }
         lastWaitingIds = ids
         local.update { it.pruneListed(ids).closeEditUnless(ids).lentWaitingAgain(ids) }
@@ -326,6 +338,8 @@ class ReviewPaymentsViewModel(
         val state = local.value
         if (state.ended) return
         val last = state.decisions.lastOrNull() ?: return
+        // What the write finds is for this run only: a run ended meanwhile (another currency opened) is not given it.
+        val run = state.run
         reopen()
         // The payments show again at once, before the write ends, so the screen never looks empty in between.
         local.update {
@@ -340,11 +354,11 @@ class ReviewPaymentsViewModel(
             )
         }
         if (last.decision == ReviewDecision.Lent) {
-            write { undoLent(last.items.map { it.id }) }
+            write { undoLent(last.items.map { it.id }, run) }
             return
         }
         if (last.decision == ReviewDecision.PaidBack) {
-            write { undoPaidBack(last.items.map { it.id }) }
+            write { undoPaidBack(last.items.map { it.id }, run) }
             return
         }
         write {
@@ -358,12 +372,16 @@ class ReviewPaymentsViewModel(
             // From now on the next waiting list that names them ends their stay in comingBack. The list may already
             // have come while the write ran, so it is checked here too.
             local.update {
-                it.copy(
-                    comingBack = it.comingBack - failed,
-                    backWritten = it.backWritten + back,
-                    splitIds = it.splitIds + (split.keys - it.splitIds.toSet()),
-                    splitDone = it.splitDone + split,
-                ).pruneListed(lastWaitingIds)
+                if (it.run != run) {
+                    it
+                } else {
+                    it.copy(
+                        comingBack = it.comingBack - failed,
+                        backWritten = it.backWritten + back,
+                        splitIds = it.splitIds + (split.keys - it.splitIds.toSet()),
+                        splitDone = it.splitDone + split,
+                    ).pruneListed(lastWaitingIds)
+                }
             }
             save()
         }
@@ -373,11 +391,11 @@ class ReviewPaymentsViewModel(
      * Undo of a lent decision: each loan goes and its payment waits again (spec b3 5, no question). One whose loan is
      * already gone (Not lent elsewhere) is not brought back by this screen. Called while holding the run.
      */
-    private suspend fun undoLent(ids: List<Long>) {
+    private suspend fun undoLent(ids: List<Long>, run: Int) {
         val back = ids.filterTo(HashSet()) { id -> loans?.deleteLoanOfPayment(id) == true }
         val failed = ids.filterNot(back::contains).toSet()
         local.update {
-            it.copy(comingBack = it.comingBack - failed, backWritten = it.backWritten + back).pruneListed(lastWaitingIds)
+            if (it.run != run) it else it.copy(comingBack = it.comingBack - failed, backWritten = it.backWritten + back).pruneListed(lastWaitingIds)
         }
         save()
     }
@@ -387,11 +405,11 @@ class ReviewPaymentsViewModel(
      * every part of each payment goes, with the lent loan made from its rest, and it waits again. One already taken back
      * elsewhere is not brought back by this screen. Called while holding the run.
      */
-    private suspend fun undoPaidBack(ids: List<Long>) {
+    private suspend fun undoPaidBack(ids: List<Long>, run: Int) {
         val back = ids.filterTo(HashSet()) { id -> loans?.unmarkDebit(id) == true }
         val failed = ids.filterNot(back::contains).toSet()
         local.update {
-            it.copy(comingBack = it.comingBack - failed, backWritten = it.backWritten + back).pruneListed(lastWaitingIds)
+            if (it.run != run) it else it.copy(comingBack = it.comingBack - failed, backWritten = it.backWritten + back).pruneListed(lastWaitingIds)
         }
         save()
     }
@@ -476,8 +494,22 @@ class ReviewPaymentsViewModel(
         when {
             !state.restored -> Unit
             state.ended -> session.clear()
-            else -> session.update { state.toSession(sorted = lastSorted) }
+            else -> session.update { state.toSession(sorted = lastSorted, currency = runCurrency.get()) }
         }
+    }
+
+    /**
+     * The open currency is [code] now (W9 review, BW9-1): a run of another currency ends here, as Done would end it
+     * but with nothing to sum up. Its decisions stay in the database as made; the screen starts a run of [code] with
+     * nothing decided, no Undo and no card of the other currency coming back. Before the run is read back nothing is
+     * done: [restore] reads the open currency itself.
+     */
+    private fun followOpen(code: String) {
+        val run = runCurrency.get() ?: return
+        if (run == code || !runCurrency.compareAndSet(run, code)) return
+        lastSorted = false
+        local.update { it.newRun() }
+        writeScope.launch { session.exclusive { save() } }
     }
 
     /**
@@ -488,10 +520,16 @@ class ReviewPaymentsViewModel(
      */
     private suspend fun restore() {
         val run = session.session.first()
+        val opened = open.first()
         val ofRun = run.splitIds.toSet() + run.lentIds
-        if (run.sorted && expenses.observeWaiting(open.first()).first().any { it.expense.id !in ofRun }) {
+        // W9 review (BW9-1): a run made in another currency than the one open now ends (one kept before it, in rupees).
+        if ((run.currency ?: Expense.INR) != opened.code ||
+            (run.sorted && expenses.observeWaiting(opened).first().any { it.expense.id !in ofRun })
+        ) {
             session.clear()
+            runCurrency.set(opened.code)
             local.update { it.copy(restored = true) }
+            followOpen(open.first().code)
             return
         }
         lastSorted = run.sorted
@@ -530,9 +568,12 @@ class ReviewPaymentsViewModel(
                 lentIds = (run.lentIds + it.lentIds).distinct(),
             )
         }
+        runCurrency.set(opened.code)
         save()
         // Lent while the screen was away (or before Android stopped the app): a decision now.
         settleLent(lastWaitingIds)
+        // Another currency opened while the run was read back ends it now.
+        followOpen(open.first().code)
     }
 
     /** Settles the run's splits against the database when the waiting list [waitingIds] changes; see [settle]. */
@@ -814,6 +855,7 @@ class ReviewPaymentsViewModel(
      * @param pendingWrites decisions and undos whose database write has not ended yet.
      * @param edit the open Edit payment sheet, or null.
      * @param lentIds the payments of the run whose "Lent" was tapped and that are not lent yet, in that order.
+     * @param run counts the runs this screen held (W9 review, BW9-1): one more each time another currency ends one.
      */
     private data class LocalState(
         val restored: Boolean = false,
@@ -828,7 +870,15 @@ class ReviewPaymentsViewModel(
         val pendingWrites: Int = 0,
         val edit: EditDraft? = null,
         val lentIds: List<Long> = emptyList(),
+        val run: Int = 0,
     ) {
+        /**
+         * A new run (W9 review, BW9-1): nothing decided, split, lent or coming back, no sheet open; whether the run was read
+         * back, Done and the writes still running stay. [run] tells it from the one before, so a write of that one that
+         * ends later does not give this one what it found.
+         */
+        fun newRun(): LocalState = LocalState(restored = restored, ended = ended, pendingWrites = pendingWrites, run = run + 1)
+
         val hiddenIds: Set<Long>
             get() = decisions.flatMapTo(HashSet()) { d -> d.items.map { it.id } }.apply { addAll(splitDone.keys) }
 
@@ -871,8 +921,11 @@ class ReviewPaymentsViewModel(
             )
         }
 
-        /** The run as [ReviewSessionStore] keeps it: ids only, and whether All sorted was showing ([sorted]). */
-        fun toSession(sorted: Boolean): ReviewSession = ReviewSession(
+        /**
+         * The run as [ReviewSessionStore] keeps it: ids only, whether All sorted was showing ([sorted]) and the currency it
+         * is in ([currency]).
+         */
+        fun toSession(sorted: Boolean, currency: String?): ReviewSession = ReviewSession(
             decisions = decisions.map { d ->
                 ReviewSessionDecision(
                     added = d.decision == ReviewDecision.Add,
@@ -884,6 +937,8 @@ class ReviewPaymentsViewModel(
             splitIds = splitIds,
             sorted = sorted,
             lentIds = lentIds,
+            // A run with nothing in it is the empty run whatever is open: no currency to keep.
+            currency = currency.takeIf { decisions.isNotEmpty() || splitIds.isNotEmpty() || lentIds.isNotEmpty() || sorted },
         )
     }
 

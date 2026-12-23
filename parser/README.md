@@ -57,7 +57,9 @@ optional two-letter operator prefix and hyphen (`VM-HDFCBK`) and an optional suf
 - `counterparty` is cleaned for display: no "VPA", no reference numbers, no trailing punctuation.
   Text in ALL CAPS becomes Title Case (`SWIGGY` becomes `Swiggy`). Null when the message does not say. For money in,
   HDFC's narration `NEFT Cr-<IFSC>-<payer>-<your name>-<reference>` (or with no name, and `RTGS Cr-` in the same
-  shape) gives the payer, the part after the bank code (1.0.0): "Acme Technologies Pvt Ltd".
+  shape) gives the payer, the part after the bank code (1.0.0): "Acme Technologies Pvt Ltd". It is read from the
+  right, so a payer with a hyphen is whole ("Greenfield Co-Operative Housing Society", "Ab-Cd Traders"); when a hyphen
+  may end the payer or be part of it and no name follows, no payer is read rather than half of one.
 - `vpa` is the other side's UPI address when printed.
 - `bank` uses the display names in `Banks.kt`. Null when the sender and text do not identify one.
 - `instrumentLast4` is the last digits as printed (`XX4521`, `**4521`, `ending 4521` all give `4521`).
@@ -201,7 +203,7 @@ again in memory (`readIgnoringSkips` gives the same kind) when a page needs it. 
 | `REVERSAL` | reversal, reversed |
 | `REFUND` | refund, refunds, refunded |
 | `CASHBACK` | cashback, cash back |
-| `LOAN` | disbursed, disbursal, disbursement, salary advance, loan |
+| `LOAN` | disbursed, disbursal, disbursement, salary advance (also "SALARY ADV", "Salary Adv.", "Advance Salary", "SAL ADV"), loan |
 | `INTEREST` | Int.Pd, interest |
 | `SALARY` | salary, SLRY, payroll, only when no word of a kind above is in the message |
 
@@ -209,7 +211,8 @@ again in memory (`readIgnoringSkips` gives the same kind) when a page needs it. 
   disbursed" is `LOAN`, a refund of tax cut from a salary is `REFUND`), so `SALARY`, the one kind the app counts as
   income by itself, is said only when nothing else is.
 - A salary or payroll account ("credited to your Salary A/c XX4521 by UPI from ...") is the account's kind, not a
-  salary word.
+  salary word, however the bank names it: "Salary Account", "Salary Acc", "Salary-A/c", "Salary Savings A/c",
+  "SALARY SB A/C", or "Salary Savings XX7788" with no account word. A payslip's "salary advice" is still a salary word.
 - A debit never gets a kind, whatever it says ("Info: SALARY NOV" paid to staff).
 - A notification's kind comes from its alert (the title and the paragraphs up to the amount), so an email footer's
   loan offer or interest rates do not change it.

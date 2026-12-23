@@ -147,6 +147,14 @@ class ActivityViewModel(
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), null)
 
+    /**
+     * 1.0.0 part G (W9 review, BW9-17): the open currency's code, read for as long as this ViewModel lives, so it is the
+     * one open now when the tab comes back, while [state] may still hold what was read before the tab left; null until
+     * read. The route draws no state read for another currency ([ActivityUiState.readForAnotherCurrency]), as Home's.
+     */
+    val openCurrencyNow: StateFlow<String?> = open.map { it.code }.distinctUntilChanged()
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
     /** Handles the events that change what the tab shows. Navigation events are handled by the caller. */
     fun onEvent(event: ActivityEvent) {
         when (event) {

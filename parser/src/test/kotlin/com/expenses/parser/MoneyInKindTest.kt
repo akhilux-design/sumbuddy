@@ -55,6 +55,23 @@ class MoneyInKindTest {
         assertEquals(MoneyInKind.SALARY, read("VM-AXISBK", salary).moneyIn)
     }
 
+    /** W9 review (BW9-4): a salary account by any of its names is the account's kind, never the payment's. */
+    @Test
+    fun aSalaryAccountByAnyNameIsNotASalary() {
+        val bodies = listOf(
+            "Rs 2,000.00 credited to your Salary Savings A/c XX4521 on 03-12-26 by UPI from RAHUL MENON. -Axis Bank",
+            "Rs 2,000.00 credited to your Salary Acc XX4521 on 03-12-26 by UPI from RAHUL MENON. -Axis Bank",
+            "Rs 2,000.00 credited to your Salary-A/c XX4521 on 03-12-26 by UPI from RAHUL MENON. -Axis Bank",
+            "Rs 2,000.00 credited to your SALARY SB A/C XX4521 on 03-12-26 by UPI from RAHUL MENON. -Axis Bank",
+        )
+        for ((index, body) in bodies.withIndex()) assertNull("account name $index", read("VM-AXISBK", body).moneyIn)
+        val own = "Rs 5,000.00 credited to A/c XX4521 on 03-12-26 by IMPS from ANITA RAO Salary Savings XX7788. -HDFC Bank"
+        assertNull(read("VM-HDFCBK", own).moneyIn)
+        // A salary paid into one still says so.
+        val salary = "Salary for Nov of Rs 48,000.00 credited to your Salary Savings A/c XX4521 on 30-11-26. -Axis Bank"
+        assertEquals(MoneyInKind.SALARY, read("VM-AXISBK", salary).moneyIn)
+    }
+
     @Test
     fun aWordCountsOnlyWhole() {
         val cafe = "Rs 1,500.00 credited to A/c XX4521 on 02-12-26 by UPI from INTERESTING TIMES CAFE. -Axis Bank"
@@ -110,6 +127,21 @@ class MoneyInKindTest {
         assertEquals(MoneyInKind.LOAN, read("VM-SBIINB", disbursed).moneyIn)
         val advance = "Rs 20,000.00 credited to A/c XX7788 on 05-12-26 by NEFT from EARLYPAY FINANCE, INFO: SALARY ADVANCE-SBI"
         assertEquals(MoneyInKind.LOAN, read("VM-SBIINB", advance).moneyIn)
+    }
+
+    /** W9 review (BW9-5): a salary advance in any of the banks' word orders is a loan, never income. */
+    @Test
+    fun aSalaryAdvanceInAnyWordOrderIsLoan() {
+        val bodies = listOf(
+            "INR 15,000.00 credited to your A/c XX1234 on 01-Dec-26 towards Advance Salary. -SBI",
+            "INR 15,000.00 credited to your A/c XX1234 on 01-Dec-26. Info: NEFT-SALARY ADV DEC-ACME LTD. -SBI",
+            "INR 15,000.00 credited to your A/c XX1234 on 01-Dec-26 towards Salary Adv. -SBI",
+            "INR 15,000.00 credited to your A/c XX1234 on 01-Dec-26. Info: SALARY-ADVANCE ACME LTD. -SBI",
+        )
+        for ((index, body) in bodies.withIndex()) assertEquals("advance $index", MoneyInKind.LOAN, read("VM-SBIINB", body).moneyIn)
+        // A payslip's "salary advice" is still salary.
+        val advice = "INR 48,000.00 credited to your A/c XX1234 on 30-Nov-26. Info: NEFT-SALARY ADVICE NOV-ACME LTD. -SBI"
+        assertEquals(MoneyInKind.SALARY, read("VM-SBIINB", advice).moneyIn)
     }
 
     @Test
@@ -197,6 +229,28 @@ class MoneyInKindTest {
         val payment = read("VM-HDFCBK-S", body)
         assertEquals("Harbor Labs Private Limited", payment.counterparty)
         assertEquals(Channel.RTGS, payment.channel)
+    }
+
+    /**
+     * W9 review (BW9-6): a payer whose name has a hyphen ("CO-OPERATIVE", "AB-CD") is read whole: the narration is read
+     * from the right, the reference last and the name of the person paid before it. With no name of the person paid
+     * and a hyphen that may end the payer ("... CO-OPERATIVE ..."), nothing is read rather than half a name.
+     */
+    @Test
+    fun aPayerWithAHyphenIsReadWhole() {
+        val society = "Update! INR 12,500.00 deposited in HDFC Bank A/c XX4521 on 15-DEC-26 for NEFT Cr-SRCB0000001-GREENFIELD " +
+            "CO-OPERATIVE HOUSING SOCIETY-ANITA RAO-SRCBN52026121500123456.Avl bal INR 40,000.00. Cheque deposits in A/C are subject to clearing"
+        assertEquals("Greenfield Co-Operative Housing Society", read("VM-HDFCBK", society).counterparty)
+        val traders = "Update! INR 8,000.00 deposited in HDFC Bank A/c XX4521 on 15-DEC-26 for NEFT Cr-ICIC0000104-AB-CD TRADERS-" +
+            "ANITA RAO-ICICN52026121500654321.Avl bal INR 48,000.00. Cheque deposits in A/C are subject to clearing"
+        assertEquals("Ab-Cd Traders", read("VM-HDFCBK", traders).counterparty)
+        val noName = "Update! INR 8,000.00 deposited in HDFC Bank A/c XX4521 on 15-DEC-26 for NEFT Cr-ICIC0000104-AB-CD TRADERS-" +
+            "ICICN52026121500654321.Avl bal INR 48,000.00. Cheque deposits in A/C are subject to clearing"
+        assertEquals("Ab-Cd Traders", read("VM-HDFCBK", noName).counterparty)
+        val unsure = "Update! INR 12,500.00 deposited in HDFC Bank A/c XX4521 on 15-DEC-26 for NEFT Cr-SRCB0000001-GREENFIELD " +
+            "CO-OPERATIVE HOUSING SOCIETY-SRCBN52026121500123456.Avl bal INR 40,000.00. Cheque deposits in A/C are subject to clearing"
+        val payer = read("VM-HDFCBK", unsure).counterparty
+        assertTrue("a cut name: $payer", payer == null || payer == "Greenfield Co-Operative Housing Society")
     }
 
     @Test

@@ -5,6 +5,7 @@ import com.expenses.app.data.category.Category
 import com.expenses.app.data.model.Expense
 import com.expenses.app.data.model.ExpenseSource
 import com.expenses.app.data.model.ExpenseStatus
+import com.expenses.app.data.model.OpenCurrency
 import com.expenses.app.data.model.PaidWith
 import com.expenses.app.data.repository.nov
 import com.expenses.app.groups.GroupsTestEnv
@@ -16,6 +17,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -42,7 +44,10 @@ import org.robolectric.RobolectricTestRunner
 @RunWith(RobolectricTestRunner::class)
 class ExpenseDetailMovedTest {
     private val env = GroupsTestEnv()
-    private val loans = LendRepository(env.db.lendDao(), env.expenses, env.transactions, env.clock)
+    private val loans = LendRepository(
+        env.db.lendDao(), env.expenses, env.transactions, env.clock,
+        openCurrency = { added.map { OpenCurrency.of(Expense.INR, it) } },
+    )
     private val viewModels = ClearedViewModels()
     private val added = MutableStateFlow(setOf(Expense.INR, "USD"))
     private val addedCodes = mutableListOf<String>()
@@ -173,5 +178,31 @@ class ExpenseDetailMovedTest {
         val shown = detail(dollars(4_000)).shown()
         assertNull(shown.notAddedCurrency)
         assertTrue(shown.lendable)
+    }
+
+    /**
+     * W9 review (BW9-7; spec-G.md b10, plan-1.0.md 2.4): money in, in a currency not added, says so and offers "Add US
+     * dollars" in place of "Borrowed from a friend", as a payment does in place of "Lent to a friend" (G 221). Once added,
+     * it can be marked as borrowed.
+     */
+    @Test fun moneyInInACurrencyNotAddedOffersAddThenCanBeBorrowed() = runTest {
+        added.value = setOf(Expense.INR)
+        val moneyIn = env.expenses.insert(
+            Expense(
+                amountMinor = 20_000, direction = Direction.CREDIT, counterparty = "Sam Lee", category = Category.OTHER,
+                occurredAt = nov(10), source = ExpenseSource.SMS, status = ExpenseStatus.ADDED, paidWith = PaidWith.UPI, currency = "USD",
+            ),
+        )
+        val vm = detail(moneyIn)
+        val shown = vm.shown()
+        assertEquals("USD", shown.notAddedCurrency)
+        assertFalse(shown.borrowable)
+
+        vm.onEvent(ExpenseDetailEvent.AddCurrency)
+        assertEquals(KeepApartAsk("USD", 3), vm.shown { it.addingCurrency != null }.addingCurrency)
+        vm.onEvent(ExpenseDetailEvent.ConfirmAddCurrency)
+        val counted = vm.shown { it.notAddedCurrency == null && it.borrowable }
+        assertEquals(listOf("USD"), addedCodes)
+        assertTrue(counted.borrowable)
     }
 }

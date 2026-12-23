@@ -35,6 +35,17 @@ class LinkCurrency(
         return true
     }
 
+    /**
+     * Family from inside the app (Set up Family, Join Family, Leave Family, a family's Group page; W9 review, BW9-15):
+     * Family is rupees only (spec-G.md decision 7), so another open currency is switched to rupees first, as the Family
+     * link does, and Home's switched bar says "Family is in rupees." Only then does [show] put Home on its Family side,
+     * which `CurrencySwitch.keepHomeOnMeOutsideRupees` would otherwise put back on Me.
+     */
+    suspend fun openFamily(show: () -> Unit) {
+        switchFor(AppLink.Family)
+        show()
+    }
+
     /** The currency [link] opens in, before its home is found; null for a link that changes nothing. */
     private suspend fun wanted(link: AppLink): String? = when (link) {
         is AppLink.Payment -> rowCurrency(link.expenseId)

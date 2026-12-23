@@ -274,6 +274,9 @@ class ExpenseRepository(
      * later payments to that payee get [category] and wait with [scope] pre-selected ("Swiggy is always Food · Family",
      * docs/family.md 8.5).
      *
+     * A payment in another currency than rupees is added Just me whatever [scope] says, and so is its rule (1.0.0, W9
+     * review BW9-2; spec-G.md decision 7, R12): Family is rupees only, as [addManual] and the SMS reader already keep it.
+     *
      * @param customCategoryId the person's own category, with [category] its fallback Other; null for a built-in one.
      */
     suspend fun add(
@@ -287,9 +290,11 @@ class ExpenseRepository(
         val asked = CategoryChoice(category, customCategoryId)
         transactions.run {
             val choice = live(asked)
-            expenses.add(id, choice.category, choice.customId, scope, note?.takeIf { it.isNotBlank() })
+            val row = expenses.get(id)
+            val counted = row?.let { scopeIn(it.currency, scope) } ?: scope
+            expenses.add(id, choice.category, choice.customId, counted, note?.takeIf { it.isNotBlank() })
             if (alwaysThisCategory) {
-                expenses.get(id)?.payee?.let { rememberCategory(it, asked, scope) }
+                row?.payee?.let { rememberCategory(it, asked, counted) }
             }
             changed(listOf(id))
         }
@@ -342,11 +347,13 @@ class ExpenseRepository(
         val choice = live(asked)
         val row = expenses.get(id)
         val counterparty = if (payee == null) row?.counterparty else payee.trim().ifEmpty { null }
+        // Family is rupees only (W9 review, BW9-2): a payment in another currency waits Just me, and so is its rule.
+        val counted = row?.let { scopeIn(it.currency, scope) } ?: scope
         val edited = row != null &&
-            expenses.editWaiting(id, counterparty, choice.category, choice.customId, scope, note?.trim()?.ifEmpty { null }) > 0
+            expenses.editWaiting(id, counterparty, choice.category, choice.customId, counted, note?.trim()?.ifEmpty { null }) > 0
         if (edited) {
             val shownPayee = counterparty ?: row?.counterpartyVpa
-            if (alwaysThisCategory && shownPayee != null) rememberCategory(shownPayee, asked, scope)
+            if (alwaysThisCategory && shownPayee != null) rememberCategory(shownPayee, asked, counted)
             changed(listOf(id))
         }
         edited
@@ -393,9 +400,12 @@ class ExpenseRepository(
             .filter { other -> other.payee?.let(CategoryGuesser::merchantKey) == key }
     }
 
-    /** Replaces an expense with an edited copy (same id). */
+    /**
+     * Replaces an expense with an edited copy (same id). One in another currency than rupees is kept Just me (1.0.0, W9
+     * review BW9-2): Family is rupees only.
+     */
     suspend fun update(expense: Expense) = transactions.run {
-        expenses.update(live(expense))
+        expenses.update(live(expense.copy(scope = scopeIn(expense.currency, expense.scope))))
         changed(listOf(expense.id))
     }
 
@@ -705,6 +715,10 @@ class ExpenseRepository(
      */
     suspend fun guessScope(counterparty: String?, vpa: String? = null): ExpenseScope =
         ruleFor(counterparty, vpa)?.scope ?: ExpenseScope.ME
+
+    /** Who a payment in [currency] counts for when [scope] is asked: Family only in rupees (spec-G.md decision 7, R12). */
+    private fun scopeIn(currency: String, scope: ExpenseScope): ExpenseScope =
+        if (currency == Expense.INR) scope else ExpenseScope.ME
 
     /**
      * The person's "Do this every time" rule for a payment to [counterparty] at UPI address [vpa]: the rule kept for

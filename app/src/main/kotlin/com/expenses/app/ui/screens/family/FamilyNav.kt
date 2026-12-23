@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -24,11 +25,12 @@ import com.expenses.app.ui.nav.SignInGate
 import com.expenses.app.ui.nav.Statistics
 import com.expenses.app.ui.nav.isCurrent
 import com.expenses.app.ui.nav.leave
-import com.expenses.app.ui.nav.openFamilyMonth
+import com.expenses.app.ui.nav.openFamilyMonthInRupees
 import com.expenses.app.ui.nav.rememberNavigateOnce
 import com.expenses.app.ui.screens.onboarding.CollectEffects
 import com.expenses.app.ui.screens.signin.ActionProblemHaptic
 import com.expenses.app.ui.theme.LocalAppHaptics
+import kotlinx.coroutines.launch
 
 /**
  * Registers Set up Family, Family settings and Month view (Family) (docs/family.md 8.3). Set up Family and Family
@@ -57,15 +59,17 @@ private fun SetUpFamilyRoute(navController: NavController, entry: NavBackStackEn
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val haptics = LocalAppHaptics.current
+    // Family is rupees only: Home's Family side opens in rupees, switching to them first (W9 review, BW9-15).
+    val scope = rememberCoroutineScope()
     CollectEffects(viewModel.effect) { effect ->
         if (!navController.isCurrent(entry)) return@CollectEffects
         when (effect) {
             is SetUpFamilyEffect.Share -> FamilyShare.share(context, effect.invite)
             SetUpFamilyEffect.Done -> {
                 haptics.confirm()
-                navController.openFamilyMonth()
+                scope.launch { navController.openFamilyMonthInRupees() }
             }
-            SetUpFamilyEffect.OpenFamily -> navController.openFamilyMonth()
+            SetUpFamilyEffect.OpenFamily -> scope.launch { navController.openFamilyMonthInRupees() }
         }
     }
     ActionProblemHaptic(state.problem, state.problemCount)
@@ -105,7 +109,7 @@ private fun FamilySettingsRoute(navController: NavController, entry: NavBackStac
         when (state) {
             FamilySettingsUiState.Left -> if (navController.isCurrent(entry)) {
                 haptics.confirm()
-                navController.openFamilyMonth()
+                navController.openFamilyMonthInRupees()
             }
             FamilySettingsUiState.Gone -> navController.leave(entry)
             else -> Unit

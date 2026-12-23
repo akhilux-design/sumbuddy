@@ -249,6 +249,9 @@
     <string name="payment_detail_foreign_not_added">In %1$s, so not counted in %2$s.</string>
     <!-- Under it: "Add US dollars to count it there, or to lend it." %1$s the currency's name for many. -->
     <string name="payment_detail_foreign_add_body">Add %1$s to count it there, or to lend it.</string>
+    <!-- The same for money in (W9 review, not drawn; spec-G.md b10: in place of "Borrowed from a friend"): "Add US
+         dollars to list it there, or to mark it as borrowed." %1$s the currency's name for many. -->
+    <string name="payment_detail_foreign_add_body_money_in">Add %1$s to list it there, or to mark it as borrowed.</string>
     <!-- The Secondary button under it, and Needs review's in Save's place (G 221, G 228): "Add US dollars". -->
     <string name="payment_currency_add">Add %1$s</string>
 

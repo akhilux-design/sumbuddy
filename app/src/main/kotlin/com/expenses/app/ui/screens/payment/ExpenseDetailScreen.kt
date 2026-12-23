@@ -360,7 +360,8 @@ private fun DetailView(
     ) {
         RevealValue(state.moved) { moved -> MovedBanner(moved, onUndo = { onEvent(ExpenseDetailEvent.UndoMove) }) }
         DetailHeader(details, state.split)
-        // 1.0.0 part G (S18): why it is not counted, above the rows: moved (G 225), or in a currency not added (G 221).
+        // 1.0.0 part G (S18): why it is not counted, above the rows: moved (G 225), or in a currency not added (G 221;
+        // money in too, in place of "Borrowed from a friend", W9 review BW9-7, not drawn).
         val movedTo = details.movedTo
         val notAdded = state.notAddedCurrency
         when {
@@ -374,7 +375,14 @@ private fun DetailView(
                 val name = CurrencyInfo.of(notAdded).namePlural
                 CurrencyBlock(
                     line = stringResource(R.string.payment_detail_foreign_not_added, name, monthName(details.month)),
-                    text = stringResource(R.string.payment_detail_foreign_add_body, name),
+                    text = stringResource(
+                        if (details.direction == Direction.CREDIT) {
+                            R.string.payment_detail_foreign_add_body_money_in
+                        } else {
+                            R.string.payment_detail_foreign_add_body
+                        },
+                        name,
+                    ),
                     action = stringResource(R.string.payment_currency_add, name),
                     onAction = { onEvent(ExpenseDetailEvent.AddCurrency) },
                 )
@@ -835,8 +843,9 @@ private fun DetailEdit(
             customCategories = customCategories,
         )
         // A split counts the person's share in their own month; who it counts for is not chosen here. A card bill
-        // payment counts for nobody: it is not spending, and never goes to the family month.
-        if (!details.linked && edit.category.countsAsSpending) {
+        // payment counts for nobody: it is not spending, and never goes to the family month. Family is rupees only: a
+        // payment in another currency, or moved to one, has no Count it in (W9 review, BW9-2).
+        if (details.choosesScope(edit.category)) {
             ScopePicker(selected = edit.scope, onSelect = { onEvent(ExpenseDetailEvent.ScopeChosen(it)) })
         }
         AppInput(

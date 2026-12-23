@@ -21,6 +21,7 @@ import com.expenses.app.ui.components.core.AppText
 import com.expenses.app.ui.format.categoryIcon
 import com.expenses.app.ui.format.categoryName
 import com.expenses.app.ui.format.LocalOpenCurrency
+import com.expenses.app.ui.format.ReadAmountsIn
 import com.expenses.app.ui.format.formatMoney
 import com.expenses.app.ui.format.readAs
 import com.expenses.app.ui.format.upiIdLineBreaks
@@ -52,7 +53,11 @@ fun ExpenseAddedScreen(
     when (val drawn = keptWhileLeaving(state, leaving) { it is ExpenseAddedUiState.Shown }) {
         ExpenseAddedUiState.Loading, is ExpenseAddedUiState.Undone -> PaymentLoading()
         ExpenseAddedUiState.Gone -> PaymentGone(onBack = { onEvent(ExpenseAddedEvent.Done) })
-        is ExpenseAddedUiState.Shown -> ExpenseAddedContent(drawn, if (leaving) ({ }) else onEvent, modifier)
+        // Its amounts are read by the payment's currency's name, as Expense detail's are: since S18's chips it can be
+        // saved in another currency than the open one (W9 review, BW9-10; spec-G.md "Accessibility names").
+        is ExpenseAddedUiState.Shown -> ReadAmountsIn(drawn.currency) {
+            ExpenseAddedContent(drawn, if (leaving) ({ }) else onEvent, modifier)
+        }
     }
 }
 

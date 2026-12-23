@@ -154,6 +154,10 @@ val photoScreenPreviews: List<PreviewEntry> = listOf(
     PreviewEntry(name = "payment-g219-photo-fill-a-bill-in-another-currency", fullScreen = true) {
         Form(DollarForm.copy(currencies = listOf(Expense.INR, "USD")), Thumb.CafeBill)
     },
+    // W9 review (BW9-13), not drawn: from a Group page (rupees only, no chips) a dollar bill is "not in rupees".
+    PreviewEntry(name = "payment-g219-from-a-group", fullScreen = true) {
+        Form(DollarForm.copy(fromGroup = true, splitThis = true), Thumb.CafeBill)
+    },
     PreviewEntry(name = "payment-h245-expense-detail-everything-on-one-payment", fullScreen = true) {
         ExpenseDetailScreen(state = ApolloDetail.copy(moveTo = listOf("USD"), payBackable = true), onEvent = {}, photo = rememberSampleBill())
     },

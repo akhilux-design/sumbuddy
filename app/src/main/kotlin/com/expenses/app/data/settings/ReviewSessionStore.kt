@@ -27,6 +27,9 @@ import kotlinx.serialization.json.Json
  * @param lentIds the payments of this run whose "Lent" was tapped and that are not lent yet (Lent to a friend is open
  * over the stack, or was left). Once such a payment is lent it is a decision of the run ([ReviewSessionDecision.lent]),
  * which Undo takes back; while it still waits it is still a card (0.4.0).
+ * @param currency 1.0.0 part G (W9 review, BW9-1): the open currency the run was made in, an ISO 4217 code. A run is of
+ * one currency, as the stack is (spec-G.md b7): read back while another currency is open, it ends. Null for a run kept by
+ * a build before it, which was in rupees.
  */
 @Serializable
 data class ReviewSession(
@@ -34,6 +37,7 @@ data class ReviewSession(
     val splitIds: List<Long> = emptyList(),
     val sorted: Boolean = false,
     val lentIds: List<Long> = emptyList(),
+    val currency: String? = null,
 )
 
 /**

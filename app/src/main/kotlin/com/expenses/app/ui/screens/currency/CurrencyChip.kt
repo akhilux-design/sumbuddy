@@ -66,7 +66,7 @@ private const val LargeMarkLength = 2
  * the chip is as wide chosen as not. The choice is still not shown by colour alone: the amount's label ("AMOUNT IN
  * RUPEES") and its prefix name the currency, and screen readers hear "selected".
  *
- * Screen readers hear the currency's name for many and whether it is chosen: "US dollars, selected" / "Indian rupees"
+ * Screen readers hear the currency's name for many and whether it is chosen: "US dollars, selected" / "Rupees"
  * ([Role.RadioButton]; put `Modifier.selectableGroup()` on the row).
  *
  * @param code the currency's ISO 4217 code.

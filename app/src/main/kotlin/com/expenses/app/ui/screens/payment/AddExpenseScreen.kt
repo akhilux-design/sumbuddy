@@ -81,6 +81,7 @@ import com.expenses.app.ui.motion.shakeOn
 import com.expenses.app.ui.screens.currency.CurrencyChip
 import com.expenses.app.ui.theme.AppTheme
 import com.expenses.app.ui.theme.Space
+import java.util.Locale
 import kotlinx.coroutines.delay
 
 /**
@@ -486,7 +487,9 @@ private fun CurrencyChips(codes: List<String>, selected: String, onSelect: (Stri
             codes.forEach { code ->
                 CurrencyChip(
                     code = code,
-                    name = CurrencyInfo.of(code).namePlural,
+                    // The app's own words for the currency, as the amount's label has them: "Rupees", "US dollars" (W9
+                    // review, BW9-9; spec-G.md "Accessibility names" keeps "Indian rupees" for the Tag only).
+                    name = currencyWords(code).replaceFirstChar { it.titlecase(Locale.getDefault()) },
                     selected = code == selected,
                     onClick = { onSelect(code) },
                 )

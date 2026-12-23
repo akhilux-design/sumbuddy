@@ -87,6 +87,16 @@ sealed interface AddToExpensesUiState {
     ) : AddToExpensesUiState {
         /** 1.0.0 part G (S18, R2): "Split it instead" only for a rupee payment; groups are in rupees. */
         val splittable: Boolean get() = currency == Expense.INR
+
+        /**
+         * Whether Count it in (Just me / Family) is offered: for spending in rupees only. A card bill payment counts for
+         * nobody, and Family is rupees only (W9 review, BW9-2; spec-G.md decision 7, R12): a payment in another currency
+         * is added Just me.
+         */
+        val choosesScope: Boolean get() = category.countsAsSpending && currency == Expense.INR
+
+        /** Who it is added for, as [choosesScope] allows: Just me where Count it in is not offered. */
+        val countedScope: ExpenseScope get() = countedScope(category, scope, currency)
     }
 }
 

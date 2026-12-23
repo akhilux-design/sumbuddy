@@ -24,7 +24,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -51,6 +54,9 @@ import kotlinx.coroutines.launch
  * friend has the colour they have in Groups.
  * @param personId 1.0.0 (W4 review, questions.md BW4-6): the friend to start with, as "Lent to Sneha" on Lent or paid
  * back named them (E 115); null for the person the payment names. Either way only when nothing was kept from before.
+ * @param added 1.0.0 part G (W9 review, BW9-3; questions.md CL-2): the added currencies
+ * (`LendRepository.observeAddedCurrencies`): a payment in rupees or one of them can be lent (spec-G.md b10, R7), as Home,
+ * Review payments, Expense detail and Add to expenses offer it; rupees alone by default.
  */
 class LendPaymentViewModel(
     private val expenseId: Long,
@@ -60,7 +66,11 @@ class LendPaymentViewModel(
     savedState: SavedStateHandle = SavedStateHandle(),
     groupColors: Flow<AvatarColors> = flowOf(AvatarColors.None),
     private val personId: Long? = null,
+    added: Flow<Set<String>> = flowOf(setOf(Expense.INR)),
 ) : ViewModel() {
+    /** The added currencies, rupees among them. */
+    private val added: Flow<Set<String>> = added.map { it + Expense.INR }.distinctUntilChanged()
+
     /** What only this screen holds. */
     private data class Local(
         val query: String = "",
@@ -111,11 +121,11 @@ class LendPaymentViewModel(
         expenses.observe(expenseId),
         people,
         local,
-        loans.observePeopleByFirstLent(),
-        groupColors,
-    ) { row, listed, local, lentTo, colors ->
+        combine(loans.observePeopleByFirstLent(), groupColors, ::Pair),
+        this.added,
+    ) { row, listed, local, (lentTo, colors), added ->
         val expense = row?.expense
-        val reason = LendMath.whyNotLend(expense)
+        val reason = LendMath.whyNotLend(expense, added)
         when {
             local.loanId != null -> LendPaymentUiState.Lent(local.loanId)
             local.cannot != null -> LendPaymentUiState.Cannot(local.cannot)
@@ -180,7 +190,7 @@ class LendPaymentViewModel(
                 if (loanId != null) {
                     it.copy(saving = false, loanId = loanId)
                 } else {
-                    it.copy(saving = false, cannot = (LendMath.whyNotLend(expenses.get(expenseId)) ?: CannotLend.GONE).shown())
+                    it.copy(saving = false, cannot = (LendMath.whyNotLend(expenses.get(expenseId), added.first()) ?: CannotLend.GONE).shown())
                 }
             }
         }

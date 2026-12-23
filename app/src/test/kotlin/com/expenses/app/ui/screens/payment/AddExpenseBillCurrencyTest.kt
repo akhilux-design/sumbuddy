@@ -3,6 +3,7 @@ package com.expenses.app.ui.screens.payment
 import androidx.lifecycle.SavedStateHandle
 import com.expenses.app.data.model.Expense
 import com.expenses.app.data.model.OpenCurrency
+import com.expenses.app.groups.G1
 import com.expenses.app.groups.GroupsTestEnv
 import com.expenses.app.photo.FakePhotoFiles
 import com.expenses.app.photo.FakePhotoReader
@@ -11,6 +12,7 @@ import com.expenses.app.photo.PhotoSamples
 import com.expenses.app.ui.screens.family.ClearedViewModels
 import java.io.File
 import java.nio.file.Files
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -18,7 +20,9 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -57,13 +61,17 @@ class AddExpenseBillCurrencyTest {
         root.deleteRecursively()
     }
 
-    private fun TestScope.form(added: Set<String>): AddExpenseViewModel {
+    private fun TestScope.form(
+        added: Set<String>,
+        work: CoroutineDispatcher = Dispatchers.Unconfined,
+        groupId: String? = null,
+    ): AddExpenseViewModel {
         val tools = PhotoTools(
-            reader = reader, files = files, canTakePhoto = true, cleanup = cleanup, work = Dispatchers.Unconfined, words = { "Word $it" },
+            reader = reader, files = files, canTakePhoto = true, cleanup = cleanup, work = work, words = { "Word $it" },
         )
         val vm = viewModels.keep {
             AddExpenseViewModel(
-                null, env.expenses, env.groups, env.clock, SavedStateHandle(),
+                groupId, env.expenses, env.groups, env.clock, SavedStateHandle(),
                 photoTools = tools,
                 currencies = flowOf(OpenCurrency.of(Expense.INR, added)),
             )
@@ -143,5 +151,54 @@ class AddExpenseBillCurrencyTest {
         assertFalse(state.canUseBillCurrency)
         vm.onEvent(AddExpenseEvent.UseBillCurrency)
         assertEquals(Expense.INR, vm.state.value.currency)
+    }
+
+    /**
+     * W9 review (BW9-12): the chip moved to US dollars while the rupee bill was still being read. The bill is read for
+     * the currency the form is in when the read ends: ₹612.40 never fills the dollar amount; "Use rupees" offers it.
+     */
+    @Test fun aChipChangedWhileTheBillIsReadIsTheCurrencyItIsReadFor() = runTest {
+        val vm = form(setOf(Expense.INR, "USD"), work = StandardTestDispatcher(testScheduler))
+        vm.state.first { it.showsCurrencies }
+        reader.result = PhotoReadResult.Read(PhotoSamples.bill)
+        vm.onEvent(AddExpenseEvent.PhotoPicked("content://media/picker/0/1"))
+        // The read waits on the work dispatcher; the person taps US dollars meanwhile.
+        assertEquals(PhotoUi.Reading, vm.state.value.photo)
+        vm.onEvent(AddExpenseEvent.CurrencyChosen("USD"))
+        advanceUntilIdle()
+
+        val state = vm.state.first { it.news != null }
+        assertEquals("USD", state.currency)
+        assertEquals("", state.amountText)
+        assertFalse(PhotoField.AMOUNT in state.photoFilled)
+        assertEquals(Expense.INR, state.otherBillCurrency)
+        assertTrue(state.canUseBillCurrency)
+        assertEquals(61_240L, state.billAmountMinor)
+
+        vm.onEvent(AddExpenseEvent.UseBillCurrency)
+        assertEquals("612.40", vm.state.first { it.currency == Expense.INR }.amountText)
+    }
+
+    /**
+     * W9 review (BW9-13): from a Group page the payment is rupees only, with no chips. A dollar bill is "not in rupees",
+     * never "Add US dollars in You", which dollars already are.
+     */
+    @Test fun fromAGroupABillInAnAddedCurrencyIsNotInRupees() = runTest {
+        env.seedGroup()
+        val vm = form(setOf(Expense.INR, "USD"), groupId = G1)
+        val state = vm.pickDollarBill()
+        assertTrue(state.fromGroup)
+        assertEquals("", state.amountText)
+        assertEquals(AmountPhotoLine.NotInRupees, billLineOf(state))
+        assertNull(state.billCurrency.takeIf { state.canUseBillCurrency })
+    }
+
+    /** Outside a group the same bill still offers "Use US dollars", and one not added asks to add it in You. */
+    @Test fun outsideAGroupTheBillLineNamesTheCurrency() = runTest {
+        val added = form(setOf(Expense.INR, "USD"))
+        added.state.first { it.showsCurrencies }
+        assertEquals(AmountPhotoLine.LooksLike("USD"), billLineOf(added.pickDollarBill()))
+        val notAdded = form(setOf(Expense.INR))
+        assertEquals(AmountPhotoLine.AddInYou("USD"), billLineOf(notAdded.pickDollarBill()))
     }
 }

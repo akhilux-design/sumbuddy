@@ -100,6 +100,10 @@ import kotlinx.coroutines.withContext
  * error line says how many decimals it has ("US dollars have 2 decimals"), until the amount changes.
  * @param billAmountMinor the amount a bill in another currency gave, in its own currency's minor units, for "Use US
  * dollars" (G 219); in memory only, never in saved state (what a photo read is not kept).
+ * @param fromGroup true when opened from a Group page: the payment is in rupees and no chip can change it, so a bill in
+ * another currency is "not in rupees", never one to add in You (W9 review, BW9-13).
+ * @param rupeeChoices what was chosen in rupees that a chip to another currency took away (Family, UPI, Split this), so
+ * the rupee chip gives it back (W9 review, BW9-14); null in rupees and when nothing was taken.
  */
 @Immutable
 data class AddExpenseUiState(
@@ -137,6 +141,8 @@ data class AddExpenseUiState(
     val currencies: List<String> = emptyList(),
     val decimalsCut: Boolean = false,
     val billAmountMinor: Long? = null,
+    val rupeeChoices: RupeeChoices? = null,
+    val fromGroup: Boolean = false,
 ) {
     /** The category chosen, as one value. */
     val choice: CategoryChoice get() = CategoryChoice(category, customCategoryId)
@@ -186,6 +192,17 @@ data class AddExpenseUiState(
         )
     }
 }
+
+/**
+ * What Add expense had in rupees when a chip moved it to another currency, which offers none of Family, UPI or Split
+ * this (1.0.0 part G, W9 review BW9-14): the rupee chip gives them back, as a currency change never meant to undo them.
+ *
+ * @param scope Count it in as it was in rupees.
+ * @param paidWith Paid with as it was in rupees.
+ * @param splitThis Split this as it was in rupees.
+ */
+@Immutable
+data class RupeeChoices(val scope: ExpenseScope, val paidWith: PaidWith, val splitThis: Boolean)
 
 /**
  * One "Paid by" chip after "You": a member of the group the expense is for.
@@ -300,11 +317,13 @@ internal fun manualPaidWith(currency: String): List<PaidWith> =
     if (currency == Expense.INR) ManualPaidWith else ManualPaidWithAbroad
 
 /**
- * 1.0.0 part G (spec-G.md b5, edge case 17): the typed amount [text] read again in [currency] when a chip moves to it:
- * the digits stay, decimals beyond what [currency] has are cut (none for yen, so "12.505" becomes "12"; two for rupees).
+ * 1.0.0 part G (spec-G.md b5, edge case 17): the amount [text] typed in [from] read again in [currency] when a chip moves
+ * to it: the digits stay, decimals beyond what [currency] has are cut (none for yen, so "12.505" becomes "12"; two for
+ * rupees). A decimal comma typed in [from] ("12,50" in US dollars) is its point here, so yen cut it to "12" and rupees
+ * keep "12.50", never ₹1,250 (W9 review, BW9-8; [amountTextReadIn]).
  */
-internal fun amountTextIn(text: String, currency: String): String {
-    val cleaned = cleanAmountText(text, currency)
+internal fun amountTextIn(text: String, currency: String, from: String = currency): String {
+    val cleaned = cleanAmountText(amountTextReadIn(text, from, currency), currency)
     val point = cleaned.indexOf('.')
     val scale = CurrencyInfo.of(currency).scale
     // Rupees keep extra decimals while typing (they are refused on Add); a chip cuts them as for any currency.
@@ -426,6 +445,10 @@ class AddExpenseViewModel(
             set(DATE_BY_HAND_KEY, dateByHand)
             // 1.0.0 part G (S18): the payment's currency, a code; never the amount a bill gave.
             set(CURRENCY_KEY, it.currency)
+            // W9 review (BW9-14): what rupees had, for the rupee chip.
+            set(RUPEE_SCOPE_KEY, it.rupeeChoices?.scope?.name)
+            set(RUPEE_PAID_WITH_KEY, it.rupeeChoices?.paidWith?.name)
+            set(RUPEE_SPLIT_KEY, it.rupeeChoices?.splitThis)
         }
         form.value.photoName?.let(::restorePhoto)
     }
@@ -504,7 +527,8 @@ class AddExpenseViewModel(
      * This payment is in [code] now (spec-G.md b5): only a chip the row shows, never from a group. The digits stay, read
      * in [code] ([amountTextIn]); the error line says so when decimals were cut. An amount a bill in the currency left
      * behind gave goes, so its line and "Use …" show again; a bill in [code] fills the empty amount (G 219). Outside
-     * rupees the payment is the person's own, Just me, paid with Cash or Card.
+     * rupees the payment is the person's own, Just me, paid with Cash or Card; what that took away comes back with the
+     * rupee chip (W9 review, BW9-14: [RupeeChoices]), but a way of paying chosen meanwhile stays.
      */
     private fun currencyChosen(code: String) {
         val current = state.value
@@ -515,11 +539,15 @@ class AddExpenseViewModel(
             val fromBill = PhotoField.AMOUNT in f.photoFilled
             val billCurrency = f.billCurrency ?: f.currency.takeIf { fromBill }
             val billMinor = f.billAmountMinor ?: parseAmountMinor(f.amountText, f.currency).takeIf { fromBill }
-            val kept = if (fromBill) "" else amountTextIn(f.amountText, code)
+            val kept = if (fromBill) "" else amountTextIn(f.amountText, code, from = f.currency)
             val cut = !fromBill && kept.count(Char::isDigit) < f.amountText.count(Char::isDigit)
             val billAmount = billMinor?.takeIf { billCurrency == code && it <= CurrencyInfo.of(code).capMinor }
             val filled = billAmount != null && kept.isEmpty()
             val rupees = code == Expense.INR
+            // Leaving rupees keeps what they had; coming back gives it back.
+            val stash = if (f.currency == Expense.INR) RupeeChoices(f.scope, f.paidWith, f.splitThis) else f.rupeeChoices
+            val back = stash.takeIf { rupees }
+            val abroadPaidWith = if (f.paidWith in manualPaidWith(code)) f.paidWith else PaidWith.CASH
             f.copy(
                 currency = code,
                 billCurrency = billCurrency,
@@ -532,13 +560,22 @@ class AddExpenseViewModel(
                     fromBill -> f.photoFilled - PhotoField.AMOUNT
                     else -> f.photoFilled
                 },
-                splitThis = f.splitThis && rupees,
+                // Keep this photo turned on meanwhile wins over Split this, which never keeps a photo.
+                splitThis = if (back != null) back.splitThis && !f.keepPhoto else f.splitThis && rupees,
                 paidBy = f.paidBy.takeIf { rupees },
-                paidWith = if (f.paidWith in manualPaidWith(code)) f.paidWith else PaidWith.CASH,
-                scope = if (rupees) f.scope else ExpenseScope.ME,
+                // The rupee way of paying comes back only if the one a chip put in its place was not changed since.
+                paidWith = when {
+                    back != null && f.paidWith == abroadOf(back.paidWith) -> back.paidWith
+                    else -> abroadPaidWith
+                },
+                scope = back?.scope ?: if (rupees) f.scope else ExpenseScope.ME,
+                rupeeChoices = stash.takeUnless { rupees },
             )
         }
     }
+
+    /** The way of paying a chip out of rupees puts in place of [rupee]: itself, or Cash for UPI. */
+    private fun abroadOf(rupee: PaidWith): PaidWith = if (rupee in ManualPaidWithAbroad) rupee else PaidWith.CASH
 
     /**
      * The typed expense for Split it ("Next: choose split"), or null when the amount is not right (the screen then
@@ -787,6 +824,9 @@ class AddExpenseViewModel(
             )
         }
         guess?.cancel()
+        // A chip moved the payment to another currency while the bill was read (W9 review, BW9-12): the bill is read
+        // again for the currency it is in now, so a rupee bill never fills a dollar amount.
+        if (form.value.currency != currency) return filled(tools, text)
         if (read.foundNothing) return couldNotRead()
         val words = when (val whatFor = read.whatFor) {
             is PhotoWhatFor.Read -> whatFor.text
@@ -884,7 +924,7 @@ class AddExpenseViewModel(
         val startCurrency = if (groupId != null) Expense.INR else openCurrency
         val empty = AddExpenseUiState.empty(today).let {
             if (family && startCurrency == Expense.INR) it.copy(scope = ExpenseScope.FAMILY) else it
-        }.copy(currency = startCurrency)
+        }.copy(currency = startCurrency, fromGroup = groupId != null)
         val photoName = savedState.get<String>(PHOTO_FILE_KEY)
         val tools = photoTools
         val noPlayServices = tools != null &&
@@ -913,7 +953,16 @@ class AddExpenseViewModel(
             keepPhoto = photoName != null && (savedState[KEEP_PHOTO_KEY] ?: false),
             canTakePhoto = tools?.canTakePhoto ?: false,
             currency = savedState.get<String>(CURRENCY_KEY)?.takeIf { groupId == null } ?: empty.currency,
+            rupeeChoices = rupeeChoicesOf(savedState).takeIf { groupId == null },
         )
+    }
+
+    /** The [RupeeChoices] kept in [savedState], or null when none were. */
+    private fun rupeeChoicesOf(savedState: SavedStateHandle): RupeeChoices? {
+        val scope = savedState.get<String>(RUPEE_SCOPE_KEY)?.let { name -> ExpenseScope.entries.firstOrNull { it.name == name } }
+        val paidWith = savedState.get<String>(RUPEE_PAID_WITH_KEY)?.let { name -> PaidWith.entries.firstOrNull { it.name == name } }
+        val split = savedState.get<Boolean>(RUPEE_SPLIT_KEY)
+        return if (scope != null && paidWith != null && split != null) RupeeChoices(scope, paidWith, split) else null
     }
 
     private companion object {
@@ -941,6 +990,9 @@ class AddExpenseViewModel(
 
         // 1.0.0 part G (S18): the payment's currency.
         const val CURRENCY_KEY = "currency"
+        const val RUPEE_SCOPE_KEY = "rupee_scope"
+        const val RUPEE_PAID_WITH_KEY = "rupee_paid_with"
+        const val RUPEE_SPLIT_KEY = "rupee_split_this"
 
         const val OUTCOME_FILLED = "filled"
         const val OUTCOME_NO_AMOUNT = "no_amount"

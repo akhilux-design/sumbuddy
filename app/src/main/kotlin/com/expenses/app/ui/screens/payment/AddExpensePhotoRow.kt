@@ -184,24 +184,52 @@ internal fun KeepPhotoRow(keep: Boolean, splitThis: Boolean, onChange: (Boolean)
  * currency (F 173). With part G (S18, spec-G.md G 219, edge case 16): "This bill looks like US dollars." when the
  * currency is added ("Use US dollars" follows, [billCurrencyAction]), "This bill looks like Japanese yen. Add Japanese
  * yen in You to keep it apart." when it is not; one the app cannot name: "This bill is not in rupees. Type the amount in
- * rupees." in rupees, "This bill is not in US dollars." in another currency.
+ * rupees." in rupees, "This bill is not in US dollars." in another currency. From a Group page any other currency is
+ * "not in rupees" ([billLineOf]).
  */
 @Composable
 @ReadOnlyComposable
-internal fun amountPhotoLine(state: AddExpenseUiState): String? {
+internal fun amountPhotoLine(state: AddExpenseUiState): String? = when (val line = billLineOf(state)) {
+    AmountPhotoLine.PrintedPrice -> stringResource(R.string.photo_printed_price)
+    AmountPhotoLine.NotInRupees -> stringResource(R.string.photo_currency_unknown)
+    is AmountPhotoLine.NotIn -> stringResource(R.string.photo_currency_unknown_in, currencyWords(line.currency))
+    is AmountPhotoLine.LooksLike -> stringResource(R.string.photo_currency_looks_like, currencyWords(line.bill))
+    is AmountPhotoLine.AddInYou -> stringResource(R.string.photo_currency_named, CurrencyInfo.of(line.bill).namePlural)
+    null -> null
+}
+
+/** Which Caption [amountPhotoLine] writes under the amount. */
+internal sealed interface AmountPhotoLine {
+    /** "Printed price (MRP)…" (F 168). */
+    data object PrintedPrice : AmountPhotoLine
+
+    /** "This bill is not in rupees. Type the amount in rupees." */
+    data object NotInRupees : AmountPhotoLine
+
+    /** "This bill is not in US dollars." for the payment's [currency]. */
+    data class NotIn(val currency: String) : AmountPhotoLine
+
+    /** "This bill looks like US dollars.", with "Use US dollars" under it. */
+    data class LooksLike(val bill: String) : AmountPhotoLine
+
+    /** "This bill looks like Japanese yen. Add Japanese yen in You to keep it apart." */
+    data class AddInYou(val bill: String) : AmountPhotoLine
+}
+
+/**
+ * The line [amountPhotoLine] writes, or null. From a Group page the payment is rupees only and has no chips (spec-G.md b5),
+ * so a bill in any other currency is not in rupees, as one the app cannot name is: "Add US dollars in You" would ask for
+ * what may already be done, and would not help here (W9 review, BW9-13).
+ */
+internal fun billLineOf(state: AddExpenseUiState): AmountPhotoLine? {
     val bill = state.otherBillCurrency
     return when {
-        state.showsPrintedPrice -> stringResource(R.string.photo_printed_price)
-        bill != null && state.amountIsEmpty -> when {
-            bill == ReceiptRules.UNKNOWN_CURRENCY -> if (state.inRupees) {
-                stringResource(R.string.photo_currency_unknown)
-            } else {
-                stringResource(R.string.photo_currency_unknown_in, currencyWords(state.currency))
-            }
-            state.canUseBillCurrency -> stringResource(R.string.photo_currency_looks_like, currencyWords(bill))
-            else -> stringResource(R.string.photo_currency_named, CurrencyInfo.of(bill).namePlural)
-        }
-        else -> null
+        state.showsPrintedPrice -> AmountPhotoLine.PrintedPrice
+        bill == null || !state.amountIsEmpty -> null
+        bill == ReceiptRules.UNKNOWN_CURRENCY || state.fromGroup ->
+            if (state.inRupees) AmountPhotoLine.NotInRupees else AmountPhotoLine.NotIn(state.currency)
+        state.canUseBillCurrency -> AmountPhotoLine.LooksLike(bill)
+        else -> AmountPhotoLine.AddInYou(bill)
     }
 }
 

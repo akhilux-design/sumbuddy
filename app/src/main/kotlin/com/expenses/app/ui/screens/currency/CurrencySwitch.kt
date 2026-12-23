@@ -33,7 +33,9 @@ object CurrencySwitch {
      * (`openFamilyMonth`: "Meera joined Home", Set up Family, Family settings) is put back on Me; Home never shows rupee
      * Family figures under another currency. A link that opens rupees and Family together (spec-G.md edge case 10) writes
      * the currency first; its Family can be seen here before the new currency is, so the currency is read once more
-     * before Family is undone.
+     * before Family is undone. Since the W9 review (BW9-15) the family screens that finish (Set up Family, Join Family,
+     * Leave Family, a family's Group page) do the same (`openFamilyMonthInRupees`): they switch to rupees, with the bar,
+     * and Home shows Family. This stays the guard for anything else that puts Home on Family.
      */
     suspend fun keepHomeOnMeOutsideRupees(open: Flow<OpenCurrency>, homeView: MutableStateFlow<HomeView>) {
         combine(open.map { it.isRupees }.distinctUntilChanged(), homeView) { rupees, view -> rupees to view }

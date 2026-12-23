@@ -189,4 +189,90 @@ class AddExpenseCurrencyTest {
         val again = addExpense(savedState = saved)
         assertEquals("USD", again.state.first { it.showsCurrencies }.currency)
     }
+
+    /**
+     * W9 review (BW9-8; spec-G.md G14, b2): "12,50" typed in US dollars is 12.50. A chip keeps that amount: yen cut it to
+     * "12" and say so, rupees keep "12.50", never ₹1,250. A grouping comma stays a grouping comma.
+     */
+    @Test fun aDecimalCommaKeepsItsAmountWhenTheChipChanges() {
+        assertEquals("12", amountTextIn("12,50", "JPY", from = "USD"))
+        assertEquals("12.50", amountTextIn("12,50", Expense.INR, from = "USD"))
+        assertEquals("12.50", amountTextIn("12,50", "EUR", from = "USD"))
+        assertEquals("1,250", amountTextIn("1,250", "JPY", from = "USD"))
+        // In rupees "12,50" is ₹1,250: in dollars it is $1250, not $12.50.
+        assertEquals("1250", amountTextIn("12,50", "USD", from = Expense.INR))
+    }
+
+    @Test fun aDecimalCommaInDollarsIsCutForYenAndKeptForRupees() = runTest {
+        val vm = addExpense(added = setOf(Expense.INR, "USD", "JPY"))
+        vm.state.first { it.showsCurrencies }
+        vm.onEvent(AddExpenseEvent.CurrencyChosen("USD"))
+        vm.onEvent(AddExpenseEvent.AmountChanged("12,50"))
+        vm.onEvent(AddExpenseEvent.CurrencyChosen("JPY"))
+        val yen = vm.state.first { it.currency == "JPY" }
+        assertEquals("12", yen.amountText)
+        assertTrue(yen.decimalsCut)
+
+        vm.onEvent(AddExpenseEvent.CurrencyChosen("USD"))
+        vm.onEvent(AddExpenseEvent.AmountChanged("12,50"))
+        vm.onEvent(AddExpenseEvent.CurrencyChosen(Expense.INR))
+        val rupees = vm.state.first { it.currency == Expense.INR }
+        assertEquals(1_250L, parseAmountMinor(rupees.amountText, Expense.INR))
+    }
+
+    /**
+     * W9 review (BW9-14): Family, UPI and Split this chosen in rupees are taken away by the dollar chip and come back with
+     * the rupee chip; Add stores Family.
+     */
+    @Test fun theRupeeChipGivesBackWhatDollarsTookAway() = runTest {
+        val vm = addExpense(family = true)
+        vm.state.first { it.showsCurrencies }
+        assertEquals(ExpenseScope.FAMILY, vm.state.value.scope)
+        vm.onEvent(AddExpenseEvent.PaidWithChosen(PaidWith.UPI))
+        vm.onEvent(AddExpenseEvent.CurrencyChosen("USD"))
+        val usd = vm.state.first { it.currency == "USD" }
+        assertEquals(ExpenseScope.ME, usd.scope)
+        assertEquals(PaidWith.CASH, usd.paidWith)
+
+        vm.onEvent(AddExpenseEvent.CurrencyChosen(Expense.INR))
+        val back = vm.state.first { it.currency == Expense.INR }
+        assertEquals(ExpenseScope.FAMILY, back.scope)
+        assertEquals(PaidWith.UPI, back.paidWith)
+
+        vm.onEvent(AddExpenseEvent.AmountChanged("450"))
+        vm.onEvent(AddExpenseEvent.CategoryChosen(Category.FOOD))
+        vm.onEvent(AddExpenseEvent.Add)
+        val row = env.expenses.get(vm.state.first { it.addedId != null }.addedId!!)!!
+        assertEquals(ExpenseScope.FAMILY, row.scope)
+        assertEquals(PaidWith.UPI, row.paidWith)
+    }
+
+    @Test fun splitThisComesBackAndAWayOfPayingChosenInDollarsStays() = runTest {
+        val vm = addExpense()
+        vm.state.first { it.showsCurrencies }
+        vm.onEvent(AddExpenseEvent.PaidWithChosen(PaidWith.UPI))
+        vm.onEvent(AddExpenseEvent.SplitThisChanged(true))
+        vm.onEvent(AddExpenseEvent.CurrencyChosen("USD"))
+        assertFalse(vm.state.first { it.currency == "USD" }.splitThis)
+        vm.onEvent(AddExpenseEvent.PaidWithChosen(PaidWith.CARD))
+        vm.onEvent(AddExpenseEvent.CurrencyChosen(Expense.INR))
+        val back = vm.state.first { it.currency == Expense.INR }
+        assertTrue(back.splitThis)
+        assertEquals(PaidWith.CARD, back.paidWith)
+    }
+
+    @Test fun whatRupeesHadIsKeptWhenAndroidStopsTheApp() = runTest {
+        val saved = SavedStateHandle()
+        val vm = addExpense(savedState = saved, family = true)
+        vm.state.first { it.showsCurrencies }
+        vm.onEvent(AddExpenseEvent.PaidWithChosen(PaidWith.UPI))
+        vm.onEvent(AddExpenseEvent.CurrencyChosen("USD"))
+        vm.state.first { it.currency == "USD" && it.rupeeChoices != null }
+        val again = addExpense(savedState = saved, family = true)
+        again.state.first { it.showsCurrencies && it.currency == "USD" }
+        again.onEvent(AddExpenseEvent.CurrencyChosen(Expense.INR))
+        val back = again.state.first { it.currency == Expense.INR }
+        assertEquals(ExpenseScope.FAMILY, back.scope)
+        assertEquals(PaidWith.UPI, back.paidWith)
+    }
 }

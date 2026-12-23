@@ -1,6 +1,8 @@
 package com.expenses.app.ui.screens.activity
 
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalContext
@@ -19,6 +21,7 @@ import com.expenses.app.ui.nav.Statistics
 import com.expenses.app.ui.nav.leave
 import com.expenses.app.ui.nav.mainTab
 import com.expenses.app.ui.nav.rememberNavigateOnce
+import com.expenses.app.ui.screens.currency.BackToTopInANewCurrency
 import com.expenses.app.ui.screens.month.MonthRoute
 import com.expenses.app.ui.screens.payment.NeedsReviewRoute
 import java.time.YearMonth
@@ -84,10 +87,13 @@ private fun ActivityRoute(
         )
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
-    state?.let { shown ->
+    val openCurrency by viewModel.openCurrencyNow.collectAsStateWithLifecycle()
+    val listState = rememberLazyListState()
+    ActivityInOpenCurrency(state = state, openCurrency = openCurrency, listState = listState) { shown ->
         ActivityScreen(
             state = shown,
             contentPadding = contentPadding,
+            listState = listState,
             onEvent = { event ->
                 when (event) {
                     ActivityEvent.AddClicked, ActivityEvent.AddByHandClicked -> onAdd()
@@ -99,5 +105,31 @@ private fun ActivityRoute(
                 }
             },
         )
+    }
+}
+
+/**
+ * Activity's [state] as it is drawn (1.0.0 part G, W9 review BW9-17): never one read for another currency than
+ * [openCurrency], the one open now, and in a currency just opened its list back at its top ([BackToTopInANewCurrency]),
+ * as Home's ([com.expenses.app.ui.screens.home.HomeInOpenCurrency]). The tab's state is kept while it is away and stops
+ * being read 5 s after it left; drawn after a switch made meanwhile, the tab showed the other currency's month, tiles
+ * and rows for a moment.
+ *
+ * @param state the tab's state as last read, or null before the first read.
+ * @param openCurrency the open currency's code as it is now (`ActivityViewModel.openCurrencyNow`), or null before it is read.
+ * @param listState the list's scroll position.
+ * @param content the tab, given the state to draw.
+ */
+@Composable
+internal fun ActivityInOpenCurrency(
+    state: ActivityUiState?,
+    openCurrency: String?,
+    listState: LazyListState,
+    content: @Composable (ActivityUiState) -> Unit,
+) {
+    val shown = state?.takeUnless { it.readForAnotherCurrency(openCurrency) }
+    if (shown != null) {
+        BackToTopInANewCurrency(currency = shown.currency, listState = listState)
+        content(shown)
     }
 }

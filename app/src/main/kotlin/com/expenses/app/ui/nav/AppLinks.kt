@@ -145,6 +145,17 @@ fun NavController.openFamilyMonth(keepScreens: Boolean = false) {
     }
 }
 
+/**
+ * [openFamilyMonth] for a family screen that finished (Set up Family, Join Family, Leave Family, a family's Group page):
+ * in rupees, switching to them first as the Family link does ([LinkCurrency.openFamily]; W9 review, BW9-15). Before,
+ * with another currency open, Home was put back on Me and showed no sign of the family just set up or joined.
+ */
+suspend fun NavController.openFamilyMonthInRupees() {
+    val app = context.applicationContext as? ExpensesApplication
+    val links = app?.let { runCatching { it.container.linkCurrency }.getOrNull() }
+    if (links == null) openFamilyMonth() else links.openFamily { openFamilyMonth() }
+}
+
 /** Reading a friend's pay link (docs/server.md 9.8). */
 object PayLinks {
     private val PATH = Regex("^/pay/([A-Za-z0-9_-]{24})$")

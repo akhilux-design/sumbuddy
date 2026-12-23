@@ -107,6 +107,25 @@ fun parseAmountMinor(text: String, currency: String = Expense.INR): Long? {
     return minor.takeIf { it in 1..info.capMinor }
 }
 
+/**
+ * The typed amount [text] of [from] written as [to] reads it, without changing the amount (1.0.0 part G, W9 review
+ * BW9-8): a decimal comma typed in a currency that has one ("12,50" in US dollars or euros, spec-G.md G14, b2) becomes a
+ * point, so yen and rupees do not read it as a grouping comma (₹1,250 for $12.50); a comma [from] reads as grouping
+ * ("12,50" in rupees is ₹1,250) goes when [to] would read it as a point. Anything else is as typed.
+ */
+internal fun amountTextReadIn(text: String, from: String, to: String): String {
+    val noPoint = '.' !in text && DecimalComma.containsMatchIn(text)
+    return when {
+        !noPoint -> text
+        readsDecimalComma(from) -> DecimalComma.replace(text) { "." + it.groupValues[1] }
+        readsDecimalComma(to) -> text.replace(",", "")
+        else -> text
+    }
+}
+
+/** Whether amounts of [currency] read "12,50" as 12.50: every currency with decimals but rupees ([parseAmountMinor]). */
+private fun readsDecimalComma(currency: String): Boolean = CurrencyInfo.of(currency).let { !it.isRupees && it.scale > 0 }
+
 /** Digits, then at most [scale] after a point (none for a currency without decimals), for another currency. */
 private fun otherAmountPattern(scale: Int): Regex =
     if (scale == 0) Regex("""\d{1,15}""") else Regex("""\d{1,15}(\.\d{0,$scale})?|\.\d{1,$scale}""")
@@ -250,6 +269,9 @@ private val MoneyOutWords = listOf("debited", "spent", "paid", "sent", "withdraw
  * for nobody (it is not spending and never goes to the family month). Add to expenses and the Edit payment sheet hide
  * Count it in for one (as Expense detail's edit does, v0.3.3 103), so they never keep a Family they no longer show, in
  * the payment or in the "Do this every time" rule.
+ *
+ * 1.0.0 part G (W9 review, BW9-2): a payment in another [currency] than rupees is Just me too. Family is rupees only
+ * (spec-G.md decision 7, R12), so Count it in is not offered for it either.
  */
-fun countedScope(category: Category, scope: ExpenseScope): ExpenseScope =
-    if (category.countsAsSpending) scope else ExpenseScope.ME
+fun countedScope(category: Category, scope: ExpenseScope, currency: String = Expense.INR): ExpenseScope =
+    if (category.countsAsSpending && currency == Expense.INR) scope else ExpenseScope.ME

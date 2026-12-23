@@ -235,15 +235,21 @@ class ExpenseDetailViewModel(
         }.distinctUntilChanged()
     } ?: flowOf(false)
 
+    /** 1.0.0 part G (S18): the added currencies, rupees among them. */
+    private val added: Flow<Set<String>> = (currencies ?: loans?.observeAddedCurrencies() ?: flowOf(setOf(Expense.INR)))
+        .map { it + Expense.INR }
+        .distinctUntilChanged()
+
     /**
-     * Why this money in cannot be marked as borrowed (1.0.0, spec-E.md b3), read again whenever it, its loan or its
-     * repayments change; [BorrowRefusal.NOT_MONEY_IN] for anything but money in, and without lending.
+     * Why this money in cannot be marked as borrowed (1.0.0, spec-E.md b3), read again whenever it, its loan, its
+     * repayments or (W9 review, BW9-7) the added currencies change, so money in of a currency just added can be marked;
+     * [BorrowRefusal.NOT_MONEY_IN] for anything but money in, and without lending.
      */
     private val borrowRefusal: Flow<BorrowRefusal?> = loans?.let { lending ->
-        combine(row, loan, repaid) { row, loan, repaid -> Triple(row?.expense, loan?.loan?.id, repaid != null) }
+        combine(row, loan, repaid, added) { row, loan, repaid, added -> Pair(Triple(row?.expense, loan?.loan?.id, repaid != null), added) }
             .distinctUntilChanged()
-            .mapLatest { (expense, _, _) ->
-                if (expense?.direction == Direction.CREDIT) lending.borrowRefusalFor(expenseId) else BorrowRefusal.NOT_MONEY_IN
+            .mapLatest { (read, _) ->
+                if (read.first?.direction == Direction.CREDIT) lending.borrowRefusalFor(expenseId) else BorrowRefusal.NOT_MONEY_IN
             }
     } ?: flowOf(BorrowRefusal.NOT_MONEY_IN)
 
@@ -285,11 +291,6 @@ class ExpenseDetailViewModel(
         .distinctUntilChanged()
         .mapLatest { name -> name?.let { keptPhoto(it) } }
 
-    /** 1.0.0 part G (S18): the added currencies, rupees among them. */
-    private val added: Flow<Set<String>> = (currencies ?: loans?.observeAddedCurrencies() ?: flowOf(setOf(Expense.INR)))
-        .map { it + Expense.INR }
-        .distinctUntilChanged()
-
     /** The person's own categories, the kept photo and the added currencies, read together. */
     private val customAndPhoto = combine(customCategories, photo, added, ::Triple)
 
@@ -318,8 +319,9 @@ class ExpenseDetailViewModel(
         } else {
             emptyList()
         }
-        // 1.0.0 part G (S18, b10, G 221): a payment in a currency not added.
-        val notAdded = expense?.currency?.takeIf { it != Expense.INR && it !in added && expense.direction == Direction.DEBIT }
+        // 1.0.0 part G (S18, b10, G 221): a payment in a currency not added; money in too (W9 review, BW9-7: in place of
+        // "Borrowed from a friend", spec-G.md b10, plan-1.0.md 2.4).
+        val notAdded = expense?.currency?.takeIf { it != Expense.INR && it !in added }
         when {
             local.removed -> ExpenseDetailUiState.Removed
             expense == null -> ExpenseDetailUiState.Gone
@@ -661,7 +663,8 @@ class ExpenseDetailViewModel(
                             myShareMinor = share,
                             counterparty = edit.payee.trim().ifEmpty { null },
                             note = edit.note.trim().ifEmpty { null },
-                            scope = edit.scope,
+                            // Family is rupees only (W9 review, BW9-2): a payment in another currency stays Just me.
+                            scope = if (expense.currency == Expense.INR) edit.scope else ExpenseScope.ME,
                         ),
                     )
                 }

@@ -2,10 +2,15 @@ package com.expenses.app.ui.nav
 
 import com.expenses.app.data.model.Expense
 import com.expenses.app.data.model.OpenCurrency
+import com.expenses.app.ui.screens.currency.CurrencySwitch
 import com.expenses.app.ui.screens.currency.SwitchedBar
 import com.expenses.app.ui.screens.currency.SwitchedBy
 import com.expenses.app.ui.screens.currency.SwitchedByLink
+import com.expenses.app.ui.screens.home.HomeView
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -18,6 +23,7 @@ import org.junit.Test
  * payment's link opens the row's home currency (its own when added, else rupees); groups, balances, pay links, card
  * bills and Family open rupees; Quick add and App update change nothing. A change is told, for Home's bar (G 199).
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 class LinkCurrencyTest {
     private val open = MutableStateFlow(OpenCurrency.of("USD", setOf(Expense.INR, "USD", "EUR")))
     private val rows = mapOf(1L to Expense.INR, 2L to "USD", 3L to "GBP", 4L to "EUR")
@@ -108,5 +114,44 @@ class LinkCurrencyTest {
         assertNull(bar.current.value)
         wired.switchFor(AppLink.Payment(4))
         assertEquals(SwitchedBar(shown = "EUR", previous = "USD", by = SwitchedBy.Payment), bar.current.value)
+    }
+
+    /**
+     * W9 review (BW9-15; spec-G.md decision 7, R5): Set up Family, Join Family, Leave Family and a family's Group page
+     * open Home's Family side in rupees, as the Family link does: the currency is switched first with the bar ("Family is
+     * in rupees."), so the guard that keeps Home on Me outside rupees leaves Family shown.
+     */
+    @Test fun familyFromInsideTheAppOpensInRupeesAndStaysOnFamily() = runTest {
+        val homeView = MutableStateFlow(HomeView.Me)
+        val bar = SwitchedByLink()
+        val shown = LinkCurrency(
+            open = open,
+            openCurrency = { code -> open.value = open.value.copy(code = code) },
+            rowCurrency = { rows[it] },
+            onSwitched = { previous, now, link -> link.switchedBy()?.let { bar.switched(previous, now, it) } },
+        )
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { CurrencySwitch.keepHomeOnMeOutsideRupees(open, homeView) }
+
+        shown.openFamily { homeView.value = HomeView.Family }
+        assertEquals(Expense.INR, open.value.code)
+        assertEquals(HomeView.Family, homeView.value)
+        assertEquals(SwitchedBar(shown = Expense.INR, previous = "USD", by = SwitchedBy.Family), bar.current.value)
+    }
+
+    /** What happened before: Family put on Home with dollars open is put back on Me, with no sign of the family. */
+    @Test fun familyWithoutTheSwitchIsPutBackOnMe() = runTest {
+        val homeView = MutableStateFlow(HomeView.Me)
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { CurrencySwitch.keepHomeOnMeOutsideRupees(open, homeView) }
+        homeView.value = HomeView.Family
+        assertEquals(HomeView.Me, homeView.value)
+    }
+
+    /** In rupees nothing switches and no bar shows. */
+    @Test fun familyFromInsideTheAppInRupeesChangesNothing() = runTest {
+        open.value = open.value.copy(code = Expense.INR)
+        var family = false
+        links.openFamily { family = true }
+        assertTrue(family)
+        assertTrue(told.isEmpty())
     }
 }

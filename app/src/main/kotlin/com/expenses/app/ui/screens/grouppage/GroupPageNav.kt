@@ -38,7 +38,7 @@ import com.expenses.app.ui.nav.SplitPayment
 import com.expenses.app.ui.nav.Statistics
 import com.expenses.app.ui.nav.isCurrent
 import com.expenses.app.ui.nav.leave
-import com.expenses.app.ui.nav.openFamilyMonth
+import com.expenses.app.ui.nav.openFamilyMonthInRupees
 import com.expenses.app.ui.nav.openTab
 import com.expenses.app.ui.nav.rememberNavigateOnce
 import com.expenses.app.ui.theme.LocalAppHaptics
@@ -252,7 +252,8 @@ private fun FamilyRedirect(navController: NavController, entry: NavBackStackEntr
     val app = (LocalContext.current.applicationContext as ExpensesApplication).container
     val isFamily by remember(groupId) { app.family.observeFamily().map { it?.groupId == groupId } }.collectAsStateWithLifecycle(false)
     LaunchedEffect(isFamily) {
-        if (isFamily && navController.isCurrent(entry)) navController.openFamilyMonth()
+        // In rupees, switching to them first (W9 review, BW9-15): Family is rupees only.
+        if (isFamily && navController.isCurrent(entry)) navController.openFamilyMonthInRupees()
     }
 }
 

@@ -7,6 +7,7 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -17,6 +18,7 @@ import com.expenses.app.data.model.ExpenseStatus
 import com.expenses.app.data.model.PaidWith
 import com.expenses.app.ui.format.LocalOpenCurrency
 import com.expenses.app.ui.theme.AppTheme
+import com.expenses.parser.Direction
 import java.time.LocalDate
 import java.time.YearMonth
 import org.junit.Assert.assertEquals
@@ -215,5 +217,88 @@ class CurrencyPaymentScreenTest {
             )
         }
         shows("This message is in another currency.", "Save")
+    }
+
+    // ---- W9 review ----
+
+    /** BW9-2 (spec-G.md decision 7, R12): Add to expenses for a dollar payment has no Count it in; rupees still do. */
+    @Test fun addToExpensesOutsideRupeesHasNoCountItIn() {
+        val form = PaymentSamples.addToExpenses as AddToExpensesUiState.Form
+        show { AddToExpensesScreen(state = form.copy(currency = "USD", amountMinor = 1_299), onEvent = {}) }
+        shows("\$12.99")
+        hides("COUNT IT IN", "Family")
+    }
+
+    @Test fun addToExpensesInRupeesHasCountItIn() {
+        show { AddToExpensesScreen(state = PaymentSamples.addToExpenses, onEvent = {}) }
+        shows("COUNT IT IN", "Family")
+    }
+
+    /** BW9-2: Expense detail's Edit has no Count it in for a dollar payment, nor for a moved one (G 225). */
+    @Test fun expenseDetailsEditOutsideRupeesHasNoCountItIn() {
+        val edit = PaymentSamples.expenseDetailEdit as ExpenseDetailUiState.Shown
+        show { ExpenseDetailScreen(state = edit.copy(details = edit.details.copy(currency = "USD", amountMinor = 5_410)), onEvent = {}) }
+        hides("COUNT IT IN")
+    }
+
+    @Test fun expenseDetailsEditOfAMovedPaymentHasNoCountItIn() {
+        val edit = PaymentSamples.expenseDetailEdit as ExpenseDetailUiState.Shown
+        show { ExpenseDetailScreen(state = edit.copy(details = edit.details.copy(status = ExpenseStatus.MOVED, movedTo = "USD")), onEvent = {}) }
+        hides("COUNT IT IN")
+    }
+
+    @Test fun expenseDetailsEditInRupeesHasCountItIn() {
+        show { ExpenseDetailScreen(state = PaymentSamples.expenseDetailEdit, onEvent = {}) }
+        shows("COUNT IT IN")
+    }
+
+    /** BW9-7 (spec-G.md b10; not drawn): money in, in a currency not added, says so with its own words and "Add US dollars". */
+    @Test fun moneyInInACurrencyNotAddedOffersToAddIt() {
+        detail(
+            swiggy.copy(
+                details = swiggy.details.copy(currency = "USD", amountMinor = 20_000, direction = Direction.CREDIT, merchant = "Sam Lee"),
+                notAddedCurrency = "USD",
+                lendable = false,
+            ),
+        )
+        has("In US dollars, so not counted in November.", "Add US dollars to list it there, or to mark it as borrowed.")
+        hides("Add US dollars to count it there, or to lend it.", "Borrowed from a friend")
+        compose.onNode(hasText("Add US dollars") and hasClickAction()).performClick()
+        assertEquals(listOf<ExpenseDetailEvent>(ExpenseDetailEvent.AddCurrency), detailEvents)
+    }
+
+    /**
+     * BW9-10 (spec-G.md "Accessibility names"): Expense added reads a payment's amounts by its currency's name when that is
+     * not the open one: an AED payment added with rupees open, a yen one with US dollars open.
+     */
+    @Test fun expenseAddedReadsItsAmountsByTheirCurrencysName() {
+        val dirhams = ExpenseAddedUiState.Shown(
+            expenseId = 1, merchant = null, amountMinor = 5_000, category = Category.TRAVEL, account = null, paidWith = PaidWith.CASH,
+            scope = ExpenseScope.ME, month = YearMonth.of(2026, 11), monthTotalMinor = 124_000, currency = "AED",
+        )
+        show(open = Expense.INR) { ExpenseAddedScreen(state = dirhams, onEvent = {}) }
+        compose.onNodeWithContentDescription("50 UAE dirhams is in your expenses", substring = true, useUnmergedTree = true).assertExists()
+        compose.onNodeWithContentDescription("1,240 UAE dirhams", substring = true, useUnmergedTree = true).assertExists()
+    }
+
+    @Test fun expenseAddedInYenWithDollarsOpenReadsYen() {
+        val yen = ExpenseAddedUiState.Shown(
+            expenseId = 1, merchant = "Lawson", amountMinor = 4_500, category = Category.FOOD, account = null, paidWith = PaidWith.CASH,
+            scope = ExpenseScope.ME, month = YearMonth.of(2026, 11), monthTotalMinor = 4_500, currency = "JPY",
+        )
+        show(open = "USD") { ExpenseAddedScreen(state = yen, onEvent = {}) }
+        compose.onAllNodes(hasContentDescription("4,500 Japanese yen", substring = true), useUnmergedTree = true)
+            .fetchSemanticsNodes().let { assertTrue("read by name: ${it.size}", it.isNotEmpty()) }
+    }
+
+    /**
+     * BW9-9 (spec-G.md "Accessibility names"): the rupee chip is read "Rupees", as the amount's label names them, never
+     * "Indian rupees" (the Tag's word); dollars stay "US dollars".
+     */
+    @Test fun theRupeeChipIsReadRupees() {
+        addExpense(form)
+        compose.onNode(hasContentDescription("Rupees") and hasClickAction()).assertExists()
+        compose.onNode(hasContentDescription("Indian rupees") and hasClickAction()).assertDoesNotExist()
+        compose.onNode(hasContentDescription("US dollars") and hasClickAction()).assertExists()
     }
 }

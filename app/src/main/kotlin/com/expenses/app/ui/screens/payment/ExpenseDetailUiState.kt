@@ -365,6 +365,15 @@ data class ExpenseDetails(
      */
     val paysCardBill: Boolean
         get() = !category.countsAsSpending && direction == Direction.DEBIT && status != ExpenseStatus.IGNORED
+
+    /**
+     * Whether Edit offers Count it in (Just me / Family) for spending in [editCategory]: not for a split (its share counts
+     * in the person's own month), not for a card bill payment (it counts for nobody), and, 1.0.0 part G (W9 review,
+     * BW9-2), only for a payment in rupees that is not moved: Family is rupees only (spec-G.md decision 7, R12; G 220,
+     * G 221 and G 225 draw no Counted in for either).
+     */
+    fun choosesScope(editCategory: Category): Boolean =
+        !linked && editCategory.countsAsSpending && currency == Expense.INR && status != ExpenseStatus.MOVED
 }
 
 /**

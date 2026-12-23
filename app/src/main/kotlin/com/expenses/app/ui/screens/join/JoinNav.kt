@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavController
@@ -17,10 +18,11 @@ import com.expenses.app.ui.nav.SignIn
 import com.expenses.app.ui.nav.SignInGate
 import com.expenses.app.ui.nav.isCurrent
 import com.expenses.app.ui.nav.leave
-import com.expenses.app.ui.nav.openFamilyMonth
+import com.expenses.app.ui.nav.openFamilyMonthInRupees
 import com.expenses.app.ui.screens.onboarding.CollectEffects
 import com.expenses.app.ui.screens.signin.ActionProblemHaptic
 import com.expenses.app.ui.theme.LocalAppHaptics
+import kotlinx.coroutines.launch
 
 /**
  * Registers Join group, opened by a friend's pay link (the App Link). Signed out, Sign in opens first reading "Join a
@@ -47,6 +49,8 @@ private fun JoinGroupRoute(navController: NavController, entry: NavBackStackEntr
     // Each time the screen shows signed in: the first time, and again after a sign-in the server asked for.
     LaunchedEffect(viewModel) { viewModel.start() }
     val haptics = LocalAppHaptics.current
+    // Family is rupees only: Home's Family side opens in rupees, switching to them first (W9 review, BW9-15).
+    val scope = rememberCoroutineScope()
     CollectEffects(viewModel.effect) { effect ->
         if (!navController.isCurrent(entry)) return@CollectEffects
         when (effect) {
@@ -61,7 +65,7 @@ private fun JoinGroupRoute(navController: NavController, entry: NavBackStackEntr
             JoinGroupEffect.OpenFamily -> {
                 // Joined the family, or in it already: Home on the Family side, where the family month loads.
                 haptics.confirm()
-                navController.openFamilyMonth()
+                scope.launch { navController.openFamilyMonthInRupees() }
             }
         }
     }

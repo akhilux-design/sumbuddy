@@ -332,22 +332,35 @@ internal object Classifier {
     // ---- what kind of money in (1.0.0, part I: spec-I.md b2, b3) ----
 
     /**
-     * The words of each kind that is never income by itself, first match wins. "Salary advance" is a loan paid out, so
+     * A salary advance in the banks' word orders (W9 review, BW9-5): "salary advance", "SALARY ADV", "Salary Adv.",
+     * "SALARY-ADVANCE", "Advance Salary", "Adv. Salary", "SAL ADV". "Adv" must end there, so a payslip's "salary advice"
+     * is not one.
+     */
+    private const val SALARY_ADVANCE =
+        "\\bsal(?:ary|\\.)?[\\s\\-]+adv(?:ance)?\\b|\\badv(?:ance)?\\.?[\\s\\-]+salary\\b"
+
+    /**
+     * The words of each kind that is never income by itself, first match wins. A salary advance is a loan paid out, so
      * it is LOAN, as "disbursed" is.
      */
     private val NOT_INCOME_KINDS = listOf(
         MoneyInKind.REVERSAL to rx("\\brevers(?:al|ed)\\b"),
         MoneyInKind.REFUND to rx("\\brefund(?:s|ed)?\\b"),
         MoneyInKind.CASHBACK to rx("\\bcash\\s?-?back\\b"),
-        MoneyInKind.LOAN to rx("\\bdisburs(?:ed|al|ement)\\b|\\bsalary\\s+advance\\b|\\bloans?\\b"),
+        MoneyInKind.LOAN to rx("\\bdisburs(?:ed|al|ement)\\b|$SALARY_ADVANCE|\\bloans?\\b"),
         MoneyInKind.INTEREST to rx("\\bint\\.?\\s?pd\\b|\\binterest\\b"),
     )
 
     /**
      * A salary word as a whole word, so "SALARY OCT 2026", "SLRY NOV26" and "ACME PAYROLL" count, and "SALARY_NOV" too.
-     * A salary or payroll account is the account's kind ("credited to your Salary A/c XX4521 by UPI"), not the payment's.
+     * A salary or payroll account is the account's kind, not the payment's, however the bank names it (W9 review,
+     * BW9-4): "Salary A/c", "Salary Account", "Salary Acc", "Salary-A/c", "Salary Savings A/c", "SALARY SB A/C" and "Salary
+     * Savings XX7788" (a savings account with its number, no account word) are never a salary word.
      */
-    private val SALARY = rx("(?<![A-Za-z])(?:salary|salaries|slry|payroll)(?![A-Za-z])(?!\\s?(?:a/c|ac|acct|account)\\b)")
+    private val SALARY = rx(
+        "(?<![A-Za-z])(?:salary|salaries|slry|payroll)(?![A-Za-z])" +
+            "(?![\\s\\-]*(?:savings?\\b|sb\\b|(?:current\\s+)?(?:a/c|account|acct|acc|ac)\\b))",
+    )
 
     /**
      * What the money in of [text] says it is ([MoneyInKind]), or null for a debit and for money in that says nothing of

@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -78,6 +80,7 @@ import java.time.format.DateTimeFormatter
  * @param contentPadding space to keep clear, from the shell: the top is kept above the title, the bottom is added
  * at the end of the list so the last row can scroll out from under the bottom navigation.
  * @param onEvent called with what the user tapped; see [ActivityEvent].
+ * @param listState the list's scroll position, given by the route so a new currency starts at the top (W9 review, BW9-17).
  */
 @Composable
 fun ActivityScreen(
@@ -85,6 +88,7 @@ fun ActivityScreen(
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(),
     onEvent: (ActivityEvent) -> Unit = {},
+    listState: LazyListState = rememberLazyListState(),
 ) {
     val filterScroll = rememberScrollState()
     val searching = state.search != null && state.content is ActivityContent.Days
@@ -94,6 +98,7 @@ fun ActivityScreen(
     var focusSearch by rememberSaveable { mutableStateOf(false) }
     LazyColumn(
         modifier = modifier.fillMaxSize(),
+        state = listState,
         contentPadding = PaddingValues(
             start = Space.s16,
             top = contentPadding.calculateTopPadding() + Space.s8,

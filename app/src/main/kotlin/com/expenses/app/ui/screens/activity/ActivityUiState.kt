@@ -39,6 +39,14 @@ data class ActivityUiState(
 
     /** 1.0.0 part G5: the chips, in order: every filter in rupees, All, Me and Ignored in another currency (G 206). */
     val filters: List<ActivityFilter> get() = ActivityFilter.shownIn(currency)
+
+    /**
+     * 1.0.0 part G (W9 review, BW9-17): whether this state was read for another currency than [openCurrency], the one open
+     * now (null: not read yet). The tab's state is kept while it is away and stops being read 5 s after it left, so after
+     * a switch made meanwhile the first state it gets back is the old currency's: the tab waits for the new one instead
+     * of drawing it, as Home does.
+     */
+    fun readForAnotherCurrency(openCurrency: String?): Boolean = openCurrency != null && currency != openCurrency
 }
 
 /**

@@ -152,7 +152,8 @@ private fun AddToExpensesForm(
             onMore = { onEvent(AddToExpensesEvent.MoreCategories) },
             customCategories = listOfNotNull(state.custom),
         )
-        if (counted) {
+        // Count it in: for spending in rupees only (Family is rupees only, W9 review BW9-2; G 216 hides it outside rupees).
+        if (state.choosesScope) {
             ScopePicker(selected = state.scope, onSelect = { onEvent(AddToExpensesEvent.ScopeChosen(it)) })
         }
         AppInput(
@@ -175,9 +176,9 @@ private fun AddToExpensesForm(
             } else {
                 // A payee known only by its UPI ID breaks only after its "@" (the row reads it without the marks). With
                 // Family chosen the rule remembers that too: "Swiggy is always Food · Family" (06-family/25); a card
-                // bill payment is kept Just me ([countedScope]).
+                // bill payment and one in another currency are kept Just me ([countedScope]).
                 stringResource(
-                    if (countedScope(state.category, state.scope) == ExpenseScope.FAMILY) {
+                    if (state.countedScope == ExpenseScope.FAMILY) {
                         R.string.payment_add_always_subtitle_family
                     } else {
                         R.string.payment_add_always_subtitle

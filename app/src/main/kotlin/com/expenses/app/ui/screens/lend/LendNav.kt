@@ -308,6 +308,7 @@ private fun LendPaymentRoute(navController: NavController, entry: NavBackStackEn
             savedState = savedState,
             groupColors = app.groups.observeAvatarColors(),
             personId = route.personId,
+            added = app.loans.observeAddedCurrencies(),
         )
     }
     val state by viewModel.state.collectAsStateWithLifecycle()

@@ -19,6 +19,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.runBlocking
@@ -63,7 +64,8 @@ class HomeInOpenCurrencyTest {
     @After fun tearDown() = scope.cancel()
 
     /** Home on a tab that can be left and come back to, its screen saved meanwhile (as the tab bar keeps it). */
-    private fun home(shown: () -> Boolean, list: (LazyListState) -> Unit) {
+    private fun home(shown: () -> Boolean, list: (LazyListState) -> Unit, state: StateFlow<HomeUiState?> = homeState) {
+        val homeState = state
         compose.setContent {
             val saved = rememberSaveableStateHolder()
             if (shown()) {
@@ -138,12 +140,51 @@ class HomeInOpenCurrencyTest {
         assertEquals(listOf("USD"), drawn.distinct())
     }
 
-    /** Only a Me side can be read for another currency: the Family side is rupees whatever is open. */
-    @Test fun onlyAMeSideInAnotherCurrencyIsReadForAnotherCurrency() {
+    /**
+     * A state in another currency than the open one is read for another currency, Me side or Family side (W9 review,
+     * BW9-16): the Family side is rupees, so with dollars open it is not what Home shows.
+     */
+    @Test fun aStateInAnotherCurrencyIsReadForAnotherCurrencyOnEitherSide() {
         val dollars = HomeSamples.default.copy(currency = "USD")
         assertTrue(dollars.readForAnotherCurrency(Expense.INR))
         assertFalse(dollars.readForAnotherCurrency("USD"))
         assertFalse(dollars.readForAnotherCurrency(null))
-        assertFalse(HomeSamples.default.copy(view = HomeView.Family).readForAnotherCurrency("USD"))
+        val family = HomeSamples.default.copy(view = HomeView.Family, currency = Expense.INR)
+        assertTrue(family.readForAnotherCurrency("USD"))
+        assertFalse(family.readForAnotherCurrency(Expense.INR))
+    }
+
+    /**
+     * W9 review (BW9-16): Home left on its Family side for more than 5 s, then US dollars opened on You (which puts Home
+     * on Me, R5). Home's kept state is the rupee Family side: coming back, it is never drawn; the dollar Me side is.
+     */
+    @Test fun aFamilySideKeptFromRupeesIsNotDrawnInDollars() {
+        val view = MutableStateFlow(HomeView.Family)
+        val sided: StateFlow<HomeUiState?> = combine(open, view) { code, side ->
+            if (side == HomeView.Family) {
+                HomeSamples.default.copy(view = HomeView.Family, currency = Expense.INR)
+            } else {
+                HomeSamples.default.copy(currency = code)
+            }
+        }.stateIn(scope, SharingStarted.WhileSubscribed(5_000), null)
+        var shown by mutableStateOf(true)
+        home(shown = { shown }, list = {}, state = sided)
+        compose.waitForIdle()
+        assertTrue(drawn.contains(Expense.INR))
+
+        compose.runOnIdle { shown = false }
+        compose.waitForIdle()
+        scheduler.advanceTimeBy(6_000)
+        open.value = "USD"
+        view.value = HomeView.Me
+        scheduler.runCurrent()
+        assertEquals(HomeView.Family, sided.value?.view)
+
+        drawn.clear()
+        compose.runOnIdle { shown = true }
+        compose.waitForIdle()
+
+        assertFalse(drawn.contains(Expense.INR))
+        assertEquals(listOf("USD"), drawn.distinct())
     }
 }

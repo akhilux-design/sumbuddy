@@ -46,8 +46,20 @@ internal object Parties {
      * HDFC's narration of money in (1.0.0, part I): "NEFT Cr-<IFSC>-<payer>-<your name>-<reference>", or with no name
      * ("NEFT Cr-<IFSC>-<payer>-<reference>"), and "RTGS Cr-" in the same shape. The payer is the part after the bank
      * code (an IFSC: four letters, a zero, six letters or digits). [DASH_NARRATION] needs "NEFT-" and misses it.
+     *
+     * Read from the right (W9 review, BW9-6), as a payer's name may have a hyphen ("GREENFIELD CO-OPERATIVE HOUSING
+     * SOCIETY", "AB-CD TRADERS"): group 1 is everything between the bank code and the reference, the last part, letters
+     * and digits with a digit among them; [creditNarrationPayer] splits it.
      */
-    private val CREDIT_NARRATION = rx("\\b(?:NEFT|RTGS)\\s?Cr\\s?-\\s?[A-Z]{4}0[A-Z0-9]{6}\\s?-([^\\n-]{2,60})-")
+    private val CREDIT_NARRATION = rx(
+        "\\b(?:NEFT|RTGS)\\s?Cr\\s?-\\s?[A-Z]{4}0[A-Z0-9]{6}\\s?-([^\\n]{2,160}?)-(?=[A-Z]{0,24}\\d)[A-Z0-9]{6,25}(?![A-Z0-9])",
+    )
+
+    /** A part of the narration that is one word of one or two letters ("AB" of "AB-CD TRADERS", "X" of "X-RAY LABS"). */
+    private val SHORT_WORD = Regex("\\p{L}{1,2}")
+
+    /** The last word of a part of the narration ("CO" of "GREENFIELD CO"). */
+    private val LAST_WORD = Regex("(\\p{L}+)\\s*$")
     private val DIGIT = Regex("\\d")
     private val DIGITS4 = Regex("(?:\\D*\\d){4}")
 
@@ -120,9 +132,34 @@ internal object Parties {
 
     /** The payer of HDFC's "NEFT Cr-" or "RTGS Cr-" narration ([CREDIT_NARRATION]), or null when there is none or it is not a name. */
     private fun creditNarrationPayer(text: String): String? {
-        val payer = CREDIT_NARRATION.find(text)?.groupValues?.get(1)?.trim() ?: return null
-        if (NOT_A_NAME.containsMatchIn(payer) || isOwnInstrument(payer)) return null
+        val middle = CREDIT_NARRATION.find(text)?.groupValues?.get(1) ?: return null
+        val payer = narrationPayer(middle)?.trim() ?: return null
+        if (payer.length < 2 || NOT_A_NAME.containsMatchIn(payer) || isOwnInstrument(payer)) return null
         return clean(payer)
+    }
+
+    /**
+     * The payer in [middle], the narration between the bank code and the reference (W9 review, BW9-6): "<payer>-<your
+     * name>" or "<payer>" alone, where the payer may hold hyphens. A part that is one short word ("AB", "X") is the start
+     * of a hyphened word and joins the part after it. Then one part is the payer; three or more are the payer (all but
+     * the last, joined again with their hyphens) and the name of the person paid. Two parts are "<payer>-<your name>",
+     * unless the first ends in a word of one or two letters ("GREENFIELD CO-OPERATIVE HOUSING SOCIETY", or "SHARMA & CO"
+     * then a name): that cannot be told apart, so null, as before 1.0.0, rather than half a name.
+     */
+    private fun narrationPayer(middle: String): String? {
+        val parts = mutableListOf<String>()
+        var pending: String? = null
+        for (part in middle.split('-')) {
+            val joined = pending?.let { "$it-$part" } ?: part
+            pending = if (SHORT_WORD.matches(part.trim())) joined else null
+            if (pending == null) parts += joined
+        }
+        pending?.let { parts += it }
+        return when (parts.size) {
+            1 -> parts[0]
+            2 -> parts[0].takeUnless { first -> LAST_WORD.find(first)?.groupValues?.get(1)?.let(SHORT_WORD::matches) == true }
+            else -> parts.dropLast(1).joinToString("-")
+        }
     }
 
     private fun isOwnInstrument(name: String): Boolean =
