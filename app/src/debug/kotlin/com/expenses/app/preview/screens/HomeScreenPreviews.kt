@@ -23,7 +23,8 @@ import com.expenses.app.ui.shell.MainScaffold
  * someone who splits with nobody: no split tiles and no "Last time you split" line). Each shows the screen inside the
  * main scaffold with Home active. 1.0.0's Homes are named after the design's numbers (design/spec/v1.0.0): "home-f150-..."
  * to "home-f157-..." of part F, and "home-i250-..." to "home-i265-..." of part I, the month's income on the spent card and
- * "Is this income?" (I 257 and I 258 are in `CurrencyTabsPreviews.kt`; I 260 is I 250 with the card held down).
+ * "Is this income?" (I 251 is beside H 231 in `LentAndBorrowedHomePreviews.kt`, I 257 and I 258 are in
+ * `CurrencyTabsPreviews.kt`; I 260 is I 250 with the card held down).
  */
 val homeScreenPreviews: List<PreviewEntry> = listOf(
     homePreview(name = "screen-home", state = HomeSamples.default),
@@ -77,8 +78,7 @@ val homeScreenPreviews: List<PreviewEntry> = listOf(
         state = HomeSamples.familyNoFamily.copy(content = (HomeSamples.familyNoFamily.content as HomeContent.Tracking).copy(latest = emptyList())),
         scroll = HomeScroll.ToEnd,
     ),
-    // 1.0.0 step S23, part I (build/keep/v1.0.0/spec-I.md b3, b11): design/spec/v1.0.0 I 250 to I 265. I 251's income row in
-    // LATEST is drawn by the Activity rows (S24).
+    // 1.0.0 step S23, part I (build/keep/v1.0.0/spec-I.md b3, b11): design/spec/v1.0.0 I 250 to I 265.
     homePreview(name = "home-i250-home-with-income", state = TogetherSamples.homeH230),
     homePreview(name = "home-i252-home-no-income-yet", state = TogetherSamples.homeH230.copy(incomeMinor = 0)),
     homePreview(name = "home-i253-home-manual-mode", state = HomeSamples.manualMode),

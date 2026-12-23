@@ -17,6 +17,8 @@ import com.expenses.app.data.settings.TrackingMode
 import com.expenses.app.groups.GroupsTestEnv
 import com.expenses.app.groups.ME_USER
 import com.expenses.app.groups.auth.AuthState
+import com.expenses.app.ui.screens.activity.ActivityItemDetail
+import com.expenses.app.ui.screens.activity.ActivityItemId
 import com.expenses.app.ui.screens.family.ClearedViewModels
 import com.expenses.parser.Direction
 import java.io.File
@@ -134,6 +136,18 @@ class HomeIncomeTest {
         assertEquals("what was spent does not move", 45_000L, after.spentMinor)
         expenses.spent(12_345)
         assertEquals(8_700_050L, vm.shown { it.spentMinor == 57_345L }.incomeMinor)
+    }
+
+    /** I 251 (b7, b12): LATEST lists the income as Income, by the rule the card's line is summed with; other money in stays "Not spending". */
+    @Test fun latestListsAnIncomeAsIncomeAndOtherMoneyInAsMoneyIn() = runTest {
+        val mom = expenses.moneyIn(200_000, nov(16, 9, 30), payer = "Mom", category = Category.POCKET_MONEY, source = ExpenseSource.MANUAL)
+        val rahul = expenses.moneyIn(99_900, nov(16, 8), payer = "Rahul Menon")
+        val vm = home(settings())
+        val shown = vm.shown { it.incomeMinor == 200_000L && (it.content as? HomeContent.Tracking)?.latest?.size == 2 }
+        val rows = (shown.content as HomeContent.Tracking).latest
+        assertEquals(listOf<ActivityItemId>(ActivityItemId.Expense(mom), ActivityItemId.Expense(rahul)), rows.map { it.id })
+        assertEquals(Category.POCKET_MONEY, (rows[0].detail as ActivityItemDetail.Income).category)
+        assertTrue("${rows[1].detail}", rows[1].detail is ActivityItemDetail.MoneyIn)
     }
 
     @Test fun theFamilySideHasNoIncomeWithOrWithoutAFamily() = runTest {

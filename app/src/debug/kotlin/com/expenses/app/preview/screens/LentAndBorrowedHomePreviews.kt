@@ -21,6 +21,7 @@ import com.expenses.app.ui.icons.AppIcon
 import com.expenses.app.ui.screens.activity.ActivityItem
 import com.expenses.app.ui.screens.activity.ActivityItemDetail
 import com.expenses.app.ui.screens.activity.ActivityItemId
+import com.expenses.app.ui.screens.activity.ActivitySamples
 import com.expenses.app.ui.screens.activity.PaidWithLabel
 import com.expenses.app.ui.screens.home.DetectedPayment
 import com.expenses.app.ui.screens.home.HomeContent
@@ -29,6 +30,7 @@ import com.expenses.app.ui.screens.home.HomeScreen
 import com.expenses.app.ui.screens.home.HomeUiState
 import com.expenses.app.ui.screens.home.SeenAt
 import com.expenses.app.ui.screens.home.SmsCutNoteSamples
+import com.expenses.app.ui.screens.income.IncomeSamples
 import com.expenses.app.ui.screens.lend.LendSamples
 import com.expenses.app.ui.screens.paynotif.PayNotifStatus
 import com.expenses.app.ui.screens.you.YouFamily
@@ -58,6 +60,8 @@ val lentAndBorrowedHomePreviews: List<PreviewEntry> = listOf(
     home("home-h230-home-the-day-after-the-update", TogetherSamples.homeH230),
     // H 231: H 230 scrolled until GROUPS is at the top (after the greeting, the bar, the note, the spent card, the payment).
     home("home-h231-home-scrolled", TogetherSamples.homeH230, scroll = ListScroll.ToItem(H230_GROUPS_INDEX)),
+    // I 251 (part I): the same after Mom's ₹2,000 of income, the first row of LATEST.
+    home("home-i251-home-scrolled-latest-with-income", TogetherSamples.homeI251, scroll = ListScroll.ToItem(H230_GROUPS_INDEX)),
     home("home-h232-home-end-of-the-list", TogetherSamples.homeH230, scroll = ListScroll.ToEnd),
     home("home-h233-home-manual-mode-the-note-and-a-payment-waiting", TogetherSamples.homeH233),
     // H 234: D 81 scrolled until the Family card is at the top (after the greeting, the note and the spent card).
@@ -148,6 +152,12 @@ internal object TogetherSamples {
         )
     }
 
+    /** I 251 (part I): H 230 after Mom's ₹2,000 was added as income (I 274): "+₹87,000" on the card and her row first in LATEST. */
+    val homeI251: HomeUiState = homeH230.copy(
+        content = (homeH230.content as HomeContent.Tracking).copy(latest = listOf(ActivitySamples.incomeRow(IncomeSamples.momToday)) + latest),
+        incomeMinor = IncomeSamples.NOVEMBER_INCOME_AFTER_MOM_MINOR,
+    )
+
     /**
      * H 235 (and H 236 scrolled): D 77, the Home with the note (no "Updated to 1.0.0"), with H 230's payment, GROUPS,
      * CARD BILLS, LENT AND BORROWED and LATEST.
@@ -184,7 +194,7 @@ internal object TogetherSamples {
 
 /** How far a Home preview's list is scrolled before the capture. */
 private sealed interface ListScroll {
-    /** The item at [index] at the top of the list, under its top padding (H 231, H 234, H 236). */
+    /** The item at [index] at the top of the list, under its top padding (H 231, H 234, H 236, I 251). */
     data class ToItem(val index: Int) : ListScroll
 
     /** Scrolled to the end of the list (H 232). */

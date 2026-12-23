@@ -15,11 +15,12 @@ import com.expenses.app.ui.screens.activity.ActivityItemId
 import com.expenses.app.ui.screens.family.ClearedViewModels
 import java.io.File
 import java.nio.file.Files
-import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.mapNotNull
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -46,7 +47,9 @@ class HomeListedOnceTest {
     private val lists = SteppedLists(env.db.expenseDao())
     private val folder: File = Files.createTempDirectory("home-listed-once").toFile()
     private val viewModels = ClearedViewModels()
-    private val seen = CopyOnWriteArrayList<HomeUiState>()
+
+    /** Every state Home showed, in order. */
+    private val seen = MutableStateFlow(emptyList<HomeUiState>())
 
     private fun priya(status: ExpenseStatus) = listedPayment(PRIYA, status, "Priya Nair", 250_000, nov(16, 9, 12))
 
@@ -59,7 +62,7 @@ class HomeListedOnceTest {
         folder.deleteRecursively()
     }
 
-    private fun TestScope.home(): HomeViewModel {
+    private fun TestScope.home() {
         val settings = SettingsRepository(PreferenceDataStoreFactory.create(scope = backgroundScope) { File(folder, "settings.preferences_pb") })
         val vm = viewModels.keep {
             HomeViewModel(
@@ -67,15 +70,17 @@ class HomeListedOnceTest {
                 MutableStateFlow(AuthState.SignedIn(ME_USER, "Arjun")), MutableStateFlow(true), env.family,
             )
         }
-        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect { state -> state?.let(seen::add) } }
-        return vm
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect { state -> if (state != null) seen.update { it + state } } }
     }
 
     private fun HomeUiState.latest(): List<ActivityItem> = (content as? HomeContent.Tracking)?.latest.orEmpty()
 
-    /** Home once LATEST shows the newest answer ([SteppedLists.answered]). */
-    private suspend fun HomeViewModel.drawn(): HomeUiState =
-        state.first { state -> state?.latest()?.any { it.amountPaise == lists.answered } == true }!!
+    /**
+     * Home once LATEST shows the newest answer ([SteppedLists.answered]), read from [seen]: the next answer then comes only
+     * after this one is in it, so none is missed however late the collector runs.
+     */
+    private suspend fun drawn(): HomeUiState =
+        seen.mapNotNull { states -> states.lastOrNull()?.takeIf { state -> state.latest().any { it.amountPaise == lists.answered } } }.first()
 
     /** Newest first; the two of 1 November by their ids. */
     private val withPriya = listOf(
@@ -95,36 +100,36 @@ class HomeListedOnceTest {
     }
 
     @Test fun aPaymentLentOrPutBackIsOnceInLatestAsItIsNowWhicheverListAnswersFirst() = runTest {
-        val vm = home()
+        home()
         lists.addedAnswers(priya(ExpenseStatus.ADDED))
-        assertAdded(vm.drawn())
+        assertAdded(drawn())
 
         // Lent, and the set-aside list answers first: the added list still has the payment as it was.
         lists.setAsideAnswers(priya(ExpenseStatus.LENT))
-        assertLent(vm.drawn())
+        assertLent(drawn())
         lists.addedAnswers()
-        assertLent(vm.drawn())
+        assertLent(drawn())
 
         // "Not lent", and the added list answers first: the set-aside list still has it as lent.
         lists.addedAnswers(priya(ExpenseStatus.ADDED))
-        assertAdded(vm.drawn())
+        assertAdded(drawn())
         lists.setAsideAnswers()
-        assertAdded(vm.drawn())
+        assertAdded(drawn())
 
         // Lent again, and the list it left answers first: in neither for that moment.
         lists.addedAnswers()
-        assertEquals(withPriya.drop(1), vm.drawn().latest().map { it.id })
+        assertEquals(withPriya.drop(1), drawn().latest().map { it.id })
         lists.setAsideAnswers(priya(ExpenseStatus.LENT))
-        assertLent(vm.drawn())
+        assertLent(drawn())
 
         // "Not lent", and the list it left answers first.
         lists.setAsideAnswers()
-        assertEquals(withPriya.drop(1), vm.drawn().latest().map { it.id })
+        assertEquals(withPriya.drop(1), drawn().latest().map { it.id })
         lists.addedAnswers(priya(ExpenseStatus.ADDED))
-        assertAdded(vm.drawn())
+        assertAdded(drawn())
 
-        assertTrue(seen.size >= 9)
-        seen.forEach { state -> assertEquals("a payment is listed twice", state.latest().map { it.id }.distinct(), state.latest().map { it.id }) }
+        assertTrue(seen.value.size >= 9)
+        seen.value.forEach { state -> assertEquals("a payment is listed twice", state.latest().map { it.id }.distinct(), state.latest().map { it.id }) }
     }
 
     private companion object {

@@ -27,6 +27,8 @@ import androidx.compose.ui.unit.width
 import com.expenses.app.data.model.Expense
 import com.expenses.app.ui.format.LocalOpenCurrency
 import com.expenses.app.ui.screens.activity.ActivityItemId
+import com.expenses.app.ui.screens.activity.ActivitySamples
+import com.expenses.app.ui.screens.income.IncomeSamples
 import com.expenses.app.ui.theme.AppTheme
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
@@ -123,6 +125,20 @@ class HomeIncomeViewTest {
     @Test fun anotherCurrencyIsSaidByName() {
         show(HomeSamples.default.copy(currency = "USD", spentMinor = 41_250, incomeMinor = 120_000, content = HomeContent.StartFresh))
         assertEquals("Income, 1,200 US dollars. Opens your month", spokenCard().last())
+    }
+
+    // ---- LATEST ----
+
+    /** I 251: Mom's income is drawn and said as on Activity, "Income" where plain money in says "Not spending", and opens its page. */
+    @Test fun anIncomeInLatestSaysIncomeAndOpensItsPage() {
+        val home = HomeSamples.default
+        val content = home.content as HomeContent.Tracking
+        show(home.copy(content = content.copy(latest = listOf(ActivitySamples.incomeRow(IncomeSamples.momToday)) + content.latest)))
+        for (words in listOf("Mom", "Pocket money · UPI", "+₹2,000")) assertEquals(words, 1, count(words))
+        assertEquals("Not spending", 0, count("Not spending"))
+
+        compose.onNodeWithContentDescription("Mom, pocket money, UPI, plus ₹2,000, income").assertHasClickAction().performClick()
+        assertEquals(listOf<HomeEvent>(HomeEvent.ExpenseTapped(ActivityItemId.Expense(IncomeSamples.momToday.id))), events)
     }
 
     // ---- the question ----
