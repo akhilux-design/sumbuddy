@@ -192,10 +192,10 @@ during testing on a phone should be added here (with names and numbers changed) 
   reference (two ₹20 teas stay two); a notification and an SMS that is not a bank's, or two different apps, keep the
   first; a bank SMS wins in either order.
 
-## Money in: what it says it is (1.0.0, part I)
+## Money in: what it says it is (1.0.0)
 
 `ParsedPayment.moneyIn` (`MoneyInKind`) is a hint the app reads when it stores a money in, to tell income from money
-that is never income by itself (`build/keep/v1.0.0/spec-I.md` b2, b3). The app never stores it; it reads a kept SMS
+that is never income by itself (`docs/product.md` "Income"). The app never stores it; it reads a kept SMS
 again in memory (`readIgnoringSkips` gives the same kind) when a page needs it. Words are matched whole, in any case:
 
 | Kind | Words |
@@ -220,10 +220,11 @@ again in memory (`readIgnoringSkips` gives the same kind) when a page needs it. 
 
 ## Payment notifications (1.0.0)
 
-`NotificationParser.parse(AppNotification(kind, bankHint, title, text, postedAtMillis))`, for the listed apps of
-`build/keep/v1.0.0/spec.md` b1: `AppKind.EMAIL` (Gmail, Outlook), `PAYMENT_APP` (Google Pay, PhonePe, Paytm, BHIM,
-Amazon Pay, CRED) and `BANK_APP` (a bank's own app, with its bank as `bankHint`). It reads with the SMS readers, with
-these differences (the KDoc of `NotificationParser` is the full list):
+`NotificationParser.parse(AppNotification(kind, bankHint, title, text, postedAtMillis))`, for the apps on the app's
+list (`PaymentApps`; `docs/product.md` "Small payments after the bank SMS cut"): `AppKind.EMAIL` (Gmail, Outlook),
+`PAYMENT_APP` (Google Pay, PhonePe, Paytm, BHIM, Amazon Pay, CRED) and `BANK_APP` (a bank's own app, with its bank as
+`bankHint`). It reads with the SMS readers, with these differences (the KDoc of `NotificationParser` is the full
+list):
 
 - No sender gate. An email is read only when its title (the sender's name) or text names a bank (`Banks.fromText`);
   any other email is `Skipped(NOT_FINANCIAL)`. A payment app is not a bank here either, so a shop's receipt ("paid
