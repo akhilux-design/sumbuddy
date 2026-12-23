@@ -68,6 +68,7 @@ Built only from `BuildConfig.LINK_HOST`; the token is never logged. Use `Intent.
 - Own Latest rows open Expense detail of the linked personal row; the partner's rows are not tappable.
 - Tapping the Balance Card on the Family side with a family opens **Month view (Family)** (cut candidate: without it, the card does nothing on the Family side with a family). Without a family it opens Month view (Me) as today.
 - The toggle side lives in an app-scoped `MutableStateFlow<HomeView>` (`AppContainer.homeView`) so Join, the notification and Set up can open Home on the Family side. It resets to Me on a new process.
+- Since 1.0.0 the app can show another currency than rupees (docs/product.md "Other currencies"). Family stays rupees only: while another currency is open Home is on its Me side with no toggle (`CurrencySwitch.keepHomeOnMeOutsideRupees`), and Add to expenses and Add expense do not ask Count it in. Everything that opens the family month (its notification, Set up Family, Join Family, Leave Family) opens rupees first, and Home then says "Family is in rupees." Income is never Family: money in counts only for the person who got it.
 
 ### 1.6 Family settings (route `FamilySettings(sendLink: Boolean = false)`)
 - Top Bar "Family". Input "Family name" (rename on IME Done and on leaving the screen, as Group settings does; queued, works offline; blank → error, not saved).
@@ -589,7 +590,7 @@ The lead accepted every recommendation below. Lead note: Room version 6, because
 - Sharing a big backlog of earlier Family rows on set up or join means one PUT each. RL_WRITE (30 a minute) makes 500 rows take about 17 minutes over several WorkManager runs. The data stays correct, but the family month fills slowly.
 - Field edits to a shared row made while signed out (session cleared) are not pushed later: reconcile pushes only eligibility changes, so that two phones of one person cannot overwrite each other in a loop. The server copy keeps the old category or payee until the next edit.
 - A person removed from a family gets no message: the family just disappears from Home. Copy is not designed; this is the same open point as 13.19 for undone joins.
-- Month boundaries: family dates are India dates (server), while the personal month uses the phone's zone. A phone set to another time zone could put an expense in different months on the Me and Family sides.
+- Month boundaries: family dates are India dates (server), while the personal month uses the phone's zone. A phone set to another time zone could put an expense in different months on the Me and Family sides. (Closed: the app's clock runs on India time whatever zone the phone is set to, so both are India dates; docs/architecture.md "Month rule".)
 - The family placeholder member is stored on the server with the English name 'Partner'. It is never shown (the phone shows its own string), but it appears in raw pulls and in the database.
 - FCM is optional. Without push, the partner sees new family expenses only on the next foreground or periodic sync. That is acceptable but feels less live.
 - Design 06/02 draws Meera with an Orange avatar. The avatar colour rule gives the first other person Green when no group exists, so the board should be redrawn in place.
