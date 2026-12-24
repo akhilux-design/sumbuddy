@@ -8,11 +8,11 @@ import androidx.compose.animation.core.VectorConverter
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -38,7 +38,9 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -50,8 +52,12 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.constrainHeight
+import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.offset
 import com.expenses.app.R
 import com.expenses.app.ui.components.core.EdgeHeight
 import com.expenses.app.ui.icons.TintedIcon
@@ -93,6 +99,12 @@ private val BottomNavDockBorder = 1.5.dp
 
 /** The space between the top of [BottomNav] and the top of its dock (the pill-shaped bar). */
 private val BottomNavDockTop = Space.s16
+
+/** The space beside the dock. A window too narrow for the five items gets less ([BottomNav], "A narrow window"). */
+private val BottomNavDockSide = Space.s16
+
+/** The space round the items in the dock, its border included. Beside them a very narrow window gets less, never under the border. */
+private val BottomNavDockPadding = BottomNavDockBorder + Space.s8
 
 /** Size of a tab that is not active. It is also its touch area. */
 private val BottomNavTabSize = 48.dp
@@ -230,6 +242,13 @@ private const val FRAME_NANOS = 16_666_667L
  * The pill presses like a 3D face (`motion/spring/press`, no press haptic); the other tabs show the pressed overlay in
  * their 48 dp circle. With Remove animations on, it jumps.
  *
+ * **A narrow window** (a small cover screen, a third of a split screen; W12 review, build/keep/v1.0.0/questions.md BW12-3).
+ * Five items need a window 291 dp wide. In a narrower one the space beside the dock gives way first (to 259), then the
+ * space beside the items in it (to 243), so every item stays 48 dp wide and none is cut.
+ *
+ * **Touches** (BW12-9). The dock takes every touch on it: one between two items, or on its rim, does nothing and never
+ * reaches the page under it.
+ *
  * @param active the tab whose screen is showing.
  * @param onSelect called with the tab that was tapped. It is also called when the active tab is tapped again.
  * @param modifier outer modifier. The bar always fills the width it is given.
@@ -264,11 +283,19 @@ fun BottomNav(
     Layout(
         modifier = modifier
             .fillMaxWidth()
-            .padding(start = Space.s16, top = BottomNavDockTop, end = Space.s16, bottom = Space.s8)
+            .paddingThatLeaves(
+                room = { MainTab.entries.size * BottomNavTabSize.roundToPx() + 2 * BottomNavDockPadding.roundToPx() },
+                side = BottomNavDockSide, top = BottomNavDockTop, bottom = Space.s8,
+            )
             .clip(dockShape)
             .background(colors.bgSurfaceRaised)
             .border(BottomNavDockBorder, colors.borderSubtle, dockShape)
-            .padding(BottomNavDockBorder + Space.s8)
+            // After the clip and inside the space beside the dock, so only the dock itself takes touches.
+            .pointerInput(Unit) { detectTapGestures { } }
+            .paddingThatLeaves(
+                room = { MainTab.entries.size * BottomNavTabSize.roundToPx() },
+                side = BottomNavDockPadding, leastSide = BottomNavDockBorder, top = BottomNavDockPadding, bottom = BottomNavDockPadding,
+            )
             .selectableGroup(),
         content = {
             MainTab.entries.forEach { tab ->
@@ -298,6 +325,21 @@ fun BottomNav(
         }
     }
 }
+
+/**
+ * Padding of [side] at the start and the end, but no more than leaves [room] pixels between them, and never less than
+ * [leastSide]; [top] and [bottom] as they are. Where there is room it measures exactly as `padding` does.
+ */
+private fun Modifier.paddingThatLeaves(room: Density.() -> Int, side: Dp, leastSide: Dp = 0.dp, top: Dp, bottom: Dp): Modifier =
+    layout { measurable, constraints ->
+        val beside = ((constraints.maxWidth - room()) / 2).coerceIn(leastSide.roundToPx(), side.roundToPx())
+        val above = top.roundToPx()
+        val high = above + bottom.roundToPx()
+        val placeable = measurable.measure(constraints.offset(horizontal = -2 * beside, vertical = -high))
+        layout(constraints.constrainWidth(placeable.width + 2 * beside), constraints.constrainHeight(placeable.height + high)) {
+            placeable.placeRelative(beside, above)
+        }
+    }
 
 /** Below this total the pill's weights are not used (it never happens at rest: they add up to 1). */
 private const val MIN_WEIGHT = 0.01f

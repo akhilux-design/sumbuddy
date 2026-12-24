@@ -173,6 +173,42 @@ class BottomNavFiveTest {
         }
     }
 
+    /**
+     * W12 review, BW12-3: five items need 291 with the space the dock has beside it. In a narrower window (a cover screen, a
+     * third of a split screen) that space gives way, never an item: each stays 48 wide, whole, inside the dock's border.
+     */
+    @Test fun inANarrowWindowEveryItemStaysWhole() {
+        show()
+        for (scale in listOf(null, 2f)) for (width in listOf(291, 290, 280, 260, 250, 244)) {
+            MainTab.entries.forEach { tab ->
+                look(tab, width, scale)
+                val items = items()
+                val at = "$tab at $width, $scale: $items"
+                assertEquals(at, 5, items.size)
+                items.forEach { assertEquals(at, 48f, it.width, 0.6f) }
+                items.zipWithNext { a, b -> assertTrue(at, b.left - a.right >= -0.01f) }
+                assertTrue(at, items.first().left >= 1.4f && items.last().right <= width - 1.4f)
+                assertEquals("as far from both edges: $at", items.first().left, width - items.last().right, 1.1f)
+            }
+        }
+    }
+
+    /** From 291 on the bar is what it always was: its dock 16 from both edges, with the rim of 1.5. */
+    @Test fun from291OnTheDockIsAsFarFromTheEdgesAsDrawn() {
+        show()
+        for (width in listOf(291, 320, 360, 411)) {
+            look(MainTab.Home, width, null)
+            val shown = pixels()
+            val y = items().first().center.y
+            val page = shown.at(1f, y)
+            for (fromEdge in listOf<(Float) -> Float>({ it }, { width - it })) {
+                assertColor("$width: beside the dock is the page", page, shown.at(fromEdge(14.5f), y))
+                assertColor("$width: the dock's rim", LightColors.borderSubtle, shown.at(fromEdge(16.75f), y))
+                assertColor("$width: the dock", LightColors.bgSurfaceRaised, shown.at(fromEdge(19f), y))
+            }
+        }
+    }
+
     @Test fun onAWidePhoneTheNamesStayAtTheLargestTextAndTheDockGrows() {
         show()
         val heights = MainTab.entries.map { tab ->
