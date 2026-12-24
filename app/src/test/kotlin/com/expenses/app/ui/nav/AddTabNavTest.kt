@@ -65,6 +65,7 @@ import com.expenses.app.ui.shell.LocalTabMemory
 import com.expenses.app.ui.shell.TabMemory
 import com.expenses.app.ui.theme.AppTheme
 import com.expenses.parser.Direction
+import java.io.File
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
@@ -512,6 +513,56 @@ class AddTabNavTest {
         }
         compose.mainClock.autoAdvance = true
         assertEmptyForm()
+    }
+
+    /** The photo files go by the test's clock too; the container made them before the test began. */
+    private fun photosOnThisClock() {
+        for (of in listOf(app.photoFiles, app.keptPhotoSweep)) {
+            of.javaClass.getDeclaredField("clock").apply { isAccessible = true }.set(of, clock)
+        }
+    }
+
+    /** A photo some form left in the cache now. */
+    private fun leftPhoto(): File = app.photoFiles.cacheFile("0b6f9d3e-1a2b-4c5d-8e9f-0123456789ab.jpg")!!.apply {
+        parentFile!!.mkdirs()
+        writeBytes(byteArrayOf(1, 2, 3))
+    }
+
+    /**
+     * W12 review, BW12-11 (BS19-1, BS26-13): a photo of a form that Android stopped lies in the cache, and the app lives on
+     * past midnight on another tab. It goes as the app is opened on the later day; the privacy policy says so.
+     */
+    @Test fun aPhotoLeftInTheCacheGoesAsTheAppIsOpenedOnALaterDay() {
+        photosOnThisClock()
+        show()
+        tap(MainTab.You)
+        val left = leftPhoto()
+        leaveAndOpen()
+        compose.waitForIdle()
+        assertTrue("the same day it stays", left.exists())
+        leaveAndOpen(days = 1)
+        waitFor("the photo's end") { !left.exists() }
+        assertOn(MainTab.You)
+    }
+
+    /** The return from the form's own camera or picker on a later day takes nothing away; the next return does. */
+    @Test fun theReturnFromThePickerSweepsNothing() {
+        photosOnThisClock()
+        show()
+        val left = leftPhoto()
+        tap(MainTab.Add)
+        type("450", "Lunch")
+        viewModel().onEventOnMain(AddExpenseEvent.ChoosePhoto)
+        waitFor("the picker") { form().launch == null && app.photoForms.anyNeedsItsPhoto }
+        leaveAndOpen(days = 1)
+        Thread.sleep(300)
+        compose.waitForIdle()
+        assertTrue("nothing is swept now", left.exists())
+        assertEquals("450", form().amountText)
+        viewModel().onEventOnMain(AddExpenseEvent.PhotoPicked(null))
+        leaveAndOpen()
+        waitFor("the photo's end") { !left.exists() }
+        waitFor("the draft's end") { form().amountText.isEmpty() }
     }
 
     /** Turning the phone starts the activity again, but the app never left the front (edge cases 19 and 26). */

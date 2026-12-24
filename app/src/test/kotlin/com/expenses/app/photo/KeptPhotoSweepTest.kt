@@ -20,8 +20,8 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * The sweep of photo files at app start (1.0.0 part F4, build/keep/v1.0.0/spec-F.md b9, b10; S15): the photo cache at
- * every start, the kept photos once a day, expenses forgetting a kept photo whose file is gone, and the day stored only
+ * The sweep of photo files (1.0.0 part F4, build/keep/v1.0.0/spec-F.md b9, b10; S15): the photo cache at every start and
+ * on a new day, the kept photos once a day, expenses forgetting a kept photo whose file is gone, and the day stored only
  * once a sweep finished. On the real files ([DevicePhotoFiles] in a temporary folder) and an in-memory database; the
  * "photos" are a few made-up bytes. Now is Monday 16 Nov 2026, 15:30 in India.
  */
@@ -29,7 +29,12 @@ import org.robolectric.RobolectricTestRunner
 class KeptPhotoSweepTest {
     private val zone = ZoneId.of("Asia/Kolkata")
     private val now = Instant.parse("2026-11-16T10:00:00Z")
-    private val clock = Clock.fixed(now, zone)
+    private val clock = object : Clock() {
+        var at: Instant = now
+        override fun getZone(): ZoneId = this@KeptPhotoSweepTest.zone
+        override fun withZone(zone: ZoneId): Clock = this
+        override fun instant(): Instant = at
+    }
     private val today = LocalDate.of(2026, 11, 16)
     private val root: File = Files.createTempDirectory("kept-photo-sweep").toFile()
     private val files = DevicePhotoFiles(
@@ -112,6 +117,73 @@ class KeptPhotoSweepTest {
         sweep.run()
 
         assertFalse(files.cacheFile(old.name)!!.exists())
+    }
+
+    /** A photo cache file last written at [at]. */
+    private suspend fun cacheFile(at: Instant): File =
+        files.cacheFile(files.newCameraFile()!!.name)!!.also { it.setLastModified(at.toEpochMilli()) }
+
+    /**
+     * W12 review, BW12-11 (BS19-1, BS26-13): the process lives on past midnight with a photo left in the cache. The app
+     * coming to the front on the next day deletes it; a photo of that day stays, and the same day nothing is swept twice.
+     */
+    @Test fun aNewDaySweepsAgainInTheSameProcess() = runTest {
+        sweep.run()
+        val left = cacheFile(now)
+        clock.at = now.plusSeconds(6 * 3600)
+        assertFalse("the same day", sweep.runOnANewDay())
+        assertTrue(left.exists())
+
+        clock.at = now.plusSeconds(24 * 3600)
+        val ofToday = cacheFile(clock.at)
+        val orphan = keptFile(orphan)
+        assertTrue("the kept photos of the day too", sweep.runOnANewDay())
+        assertFalse(left.exists())
+        assertFalse(orphan.exists())
+        assertTrue("a photo of today's form", ofToday.exists())
+        assertEquals(today.plusDays(1), day)
+
+        // Written before today, but after the sweep of today: it waits for the next day, as the kept photos do.
+        val late = cacheFile(now)
+        assertFalse(sweep.runOnANewDay())
+        assertTrue(late.exists())
+        clock.at = now.plusSeconds(48 * 3600)
+        sweep.runOnANewDay()
+        assertFalse(late.exists())
+        assertFalse(ofToday.exists())
+    }
+
+    /** A start whose sweep failed is made up for as the app comes to the front. */
+    @Test fun aSweepThatFailedAtTheStartRunsOnTheNextReturn() = runTest {
+        var broken = true
+        val cache = object : PhotoFiles by files {
+            override suspend fun sweepCache() {
+                if (broken) throw java.io.IOException("not now")
+                files.sweepCache()
+            }
+        }
+        val sweep = KeptPhotoSweep(cache, { emptySet() }, {}, { day }, { day = it }, clock)
+        val left = cacheFile(now.minusSeconds(24 * 3600))
+        runCatching { sweep.run() }
+        broken = false
+        sweep.runOnANewDay()
+        assertFalse(left.exists())
+    }
+
+    /** What the open forms say: only one that waits for its photo, or is being added, holds a sweep back, and only while open. */
+    @Test fun onlyAnOpenFormThatNeedsItsPhotoIsAskedFor() {
+        val forms = PhotoForms()
+        assertFalse(forms.anyNeedsItsPhoto)
+        var waits = false
+        val one = forms.opened { waits }
+        val other = forms.opened { false }
+        assertFalse(forms.anyNeedsItsPhoto)
+        waits = true
+        assertTrue(forms.anyNeedsItsPhoto)
+        other.close()
+        assertTrue(forms.anyNeedsItsPhoto)
+        one.close()
+        assertFalse(forms.anyNeedsItsPhoto)
     }
 
     @Test fun aSweepThatStopsHalfWayRunsAgainAtTheNextStart() = runTest {

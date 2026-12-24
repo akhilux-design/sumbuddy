@@ -13,6 +13,7 @@ import com.expenses.app.photo.FakePhotoFiles
 import com.expenses.app.photo.FakePhotoReader
 import com.expenses.app.photo.KeepResult
 import com.expenses.app.photo.PhotoFiles
+import com.expenses.app.photo.PhotoForms
 import com.expenses.app.photo.PhotoReadResult
 import com.expenses.app.photo.PhotoSamples
 import com.expenses.app.ui.components.MainTab
@@ -71,6 +72,7 @@ class AddTabDraftTest {
     private val files = FakePhotoFiles(root)
     private val reader = FakePhotoReader()
     private val foregrounds = MutableStateFlow(1)
+    private val photoForms = PhotoForms()
     private val currencies = MutableStateFlow(OpenCurrency.of(Expense.INR, setOf(Expense.INR, "USD", "EUR")))
     private val today = LocalDate.of(2026, 11, 16)
     private val tomorrow = today.plusDays(1)
@@ -107,6 +109,7 @@ class AddTabDraftTest {
                     cleanup = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined),
                     work = Dispatchers.Unconfined,
                     words = { "Word $it" },
+                    forms = photoForms,
                 ),
                 currencies = currencies,
                 foregrounds = foregrounds,
@@ -451,6 +454,37 @@ class AddTabDraftTest {
         assertEquals("450", vm.state.value.amountText)
         backToFront(tomorrow.plusDays(1).atTime(0, 6))
         assertFresh(vm.state.value, tomorrow.plusDays(1))
+    }
+
+    /** W12 review, BW12-11: what the form tells the sweep of a new day: only its own camera, picker and save hold it back. */
+    @Test fun aFormNeedsItsPhotoOnlyWhileItComesOrIsKept() = runTest {
+        val slow = SlowFiles(files)
+        val vm = form(photoFiles = slow)
+        vm.opens()
+        vm.typesLunch()
+        assertFalse("typed only", photoForms.anyNeedsItsPhoto)
+        vm.does(AddExpenseEvent.PhotoRowTapped, AddExpenseEvent.TakePhoto)
+        vm.state.first { it.launch != null }
+        vm.does(AddExpenseEvent.PhotoLaunched)
+        assertTrue("the camera is open", photoForms.anyNeedsItsPhoto)
+        vm.does(AddExpenseEvent.PhotoTaken(false))
+        assertFalse("nothing was taken", photoForms.anyNeedsItsPhoto)
+        vm.does(AddExpenseEvent.PhotoRowTapped, AddExpenseEvent.ChoosePhoto, AddExpenseEvent.PhotoLaunched)
+        assertTrue("the picker is open", photoForms.anyNeedsItsPhoto)
+        vm.pickBill()
+        assertFalse("a photo in the form is the form's to delete on a new day", photoForms.anyNeedsItsPhoto)
+        vm.does(AddExpenseEvent.Add)
+        assertTrue("it is being kept", photoForms.anyNeedsItsPhoto)
+        slow.keeping.complete(Unit)
+        vm.state.first { it.addedId != null }
+        assertFalse(photoForms.anyNeedsItsPhoto)
+
+        val other = form()
+        other.does(AddExpenseEvent.PhotoRowTapped, AddExpenseEvent.TakePhoto)
+        other.state.first { it.launch != null }
+        assertTrue(photoForms.anyNeedsItsPhoto)
+        viewModels.clear(main.scheduler)
+        assertFalse("a form that is gone needs nothing", photoForms.anyNeedsItsPhoto)
     }
 
     // ---- Android stopped the app (R32) ----

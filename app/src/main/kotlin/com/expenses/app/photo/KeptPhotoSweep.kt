@@ -2,11 +2,14 @@ package com.expenses.app.photo
 
 import java.time.Clock
 import java.time.LocalDate
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
- * The sweep of photo files at app start (1.0.0 part F4, build/keep/v1.0.0/spec-F.md b9, b10; step S15), the safety net
- * behind every delete that already takes a photo with it:
- * - at every start, photo cache files last written before today go ([PhotoFiles.sweepCache]): a form's photo left by a
+ * The sweep of photo files (1.0.0 part F4, build/keep/v1.0.0/spec-F.md b9, b10; step S15), the safety net behind every
+ * delete that already takes a photo with it. It runs at app start ([run]), and when the app comes to the front on another
+ * day than it last ran ([runOnANewDay]):
+ * - each time, photo cache files last written before today go ([PhotoFiles.sweepCache]): a form's photo left by a
  *   process Android stopped, or by a draft in the Add tab when the app was closed (1.0.0 part J, spec-J.md R31);
  * - at most once a day ([lastDay], [rememberDay]), every kept photo no expense names goes, except one written in the
  *   last hour, whose expense may be being added ([PhotoFiles.sweepKept]), and every expense that names a kept photo whose
@@ -29,10 +32,26 @@ class KeptPhotoSweep(
     private val rememberDay: suspend (LocalDate) -> Unit,
     private val clock: Clock,
 ) {
+    /** One sweep at a time: the one at app start and the one as the app comes to the front meet on a cold start. */
+    private val sweeping = Mutex()
+
+    /** The day the photo cache was last swept in this process, or null before. */
+    private var cacheSweptOn: LocalDate? = null
+
     /** Sweeps the photo cache, then the kept photos once a day; true when the kept photos were swept this time. */
-    suspend fun run(): Boolean {
-        files.sweepCache()
+    suspend fun run(): Boolean = sweeping.withLock { sweep() }
+
+    /**
+     * [run] for the app coming to the front in a process that lives on: nothing on the day of the last sweep. Without it a
+     * photo left in the cache stayed while the process did, and the privacy policy says that a photo of an unfinished form
+     * goes "at the latest the next time you open" the app on a later day (build/keep/v1.0.0/questions.md BW12-11, BS19-1).
+     */
+    suspend fun runOnANewDay(): Boolean = sweeping.withLock { if (cacheSweptOn == LocalDate.now(clock)) false else sweep() }
+
+    private suspend fun sweep(): Boolean {
         val today = LocalDate.now(clock)
+        files.sweepCache()
+        cacheSweptOn = today
         if (lastDay() == today) return false
         val gone = files.sweepKept(namedPhotos())
         forgetPhotos(gone)

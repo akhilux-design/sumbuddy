@@ -69,8 +69,8 @@ interface PhotoFiles {
     suspend fun deleteFromCache(name: String)
 
     /**
-     * Deletes photo cache files last written before today (at app start; b9): a draft of Add expense never outlives its
-     * day, so neither does its photo (1.0.0 part J, spec-J.md R31).
+     * Deletes photo cache files last written before today (at app start, and as the app comes to the front on a new day;
+     * b9): a draft of Add expense never outlives its day, so neither does its photo (1.0.0 part J, spec-J.md R31).
      */
     suspend fun sweepCache()
 

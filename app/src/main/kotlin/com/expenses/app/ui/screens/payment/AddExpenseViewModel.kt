@@ -655,6 +655,7 @@ class AddExpenseViewModel(
         if (savingAt != null) settling = viewModelScope.launch { settle(savingAt) }
         form.value.photoName?.let(::restorePhoto)
         viewModelScope.launch { foregrounds.drop(1).collect(::cameToFront) }
+        photoTools?.forms?.opened { photoOnItsWay || form.value.saving }?.let(::addCloseable)
     }
 
     // ---- 1.0.0 part J: the Add tab (spec-J.md R26 to R34a) ----

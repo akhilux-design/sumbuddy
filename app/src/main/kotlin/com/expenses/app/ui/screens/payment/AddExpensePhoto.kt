@@ -4,6 +4,7 @@ import androidx.compose.runtime.Immutable
 import com.expenses.app.data.category.Category
 import com.expenses.app.data.category.CategoryChoice
 import com.expenses.app.photo.PhotoFiles
+import com.expenses.app.photo.PhotoForms
 import com.expenses.app.photo.PhotoRead
 import com.expenses.app.photo.PhotoReader
 import kotlinx.coroutines.CoroutineDispatcher
@@ -110,6 +111,7 @@ data class PhotoNews(val fields: Set<PhotoField>?, val id: Int)
  * @param cleanup outlives the form: the form's photo is deleted there once the form is gone (b9).
  * @param work where the reading rules run, off the main thread (b6).
  * @param words the app's words for a [com.expenses.app.photo.PhotoWhatFor.Word] ("Coffee", "Petrol").
+ * @param forms where the form says that it still needs a photo file, so no sweep takes it.
  */
 class PhotoTools(
     val reader: PhotoReader,
@@ -118,6 +120,7 @@ class PhotoTools(
     val cleanup: CoroutineScope,
     val work: CoroutineDispatcher,
     val words: (Int) -> String,
+    val forms: PhotoForms = PhotoForms(),
 )
 
 /** True while the amount is empty or 0: a photo may fill it (spec-F.md b7). */

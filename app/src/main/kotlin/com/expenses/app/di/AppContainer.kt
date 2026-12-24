@@ -66,6 +66,7 @@ import com.expenses.app.photo.KeptPhotoSweep
 import com.expenses.app.photo.MlKitPhotoReader
 import com.expenses.app.photo.PhotoFileProvider
 import com.expenses.app.photo.PhotoFiles
+import com.expenses.app.photo.PhotoForms
 import com.expenses.app.photo.PhotoReader
 import com.expenses.app.photo.debugPhotoReader
 import com.expenses.app.sms.AndroidSmsInbox
@@ -85,6 +86,7 @@ import com.expenses.parser.SmsParser
 import java.io.File
 import java.time.Clock
 import java.time.ZoneId
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -508,15 +510,17 @@ class AppContainer(context: Context) {
 
     /**
      * The app came to the foreground (or started), or its activity started again because the phone was turned:
-     * [foregrounds] counts the first two. Then sync when signed in, at most once every 30 seconds (docs/server.md 5.2).
-     * The push token is checked too, so a PUT that failed is sent again without a new process; while the server accepted
-     * this token recently, that is a local read and nothing is sent. The profile is read again from the server, so a
-     * change made on another phone shows, but at most once in 10 minutes (also across processes).
+     * [foregrounds] counts the first two, and on a new day old photo files go then. Then sync when signed in, at most once
+     * every 30 seconds (docs/server.md 5.2). The push token is checked too, so a PUT that failed is sent again without a
+     * new process; while the server accepted this token recently, that is a local read and nothing is sent. The profile is
+     * read again from the server, so a change made on another phone shows, but at most once in 10 minutes (also across
+     * processes).
      */
     fun onForeground() {
         if (!inFront) {
             inFront = true
             _foregrounds.update { it + 1 }
+            sweepPhotosOnANewDay()
         }
         val now = clock.millis()
         if (now - lastForegroundSync < FOREGROUND_SYNC_GAP_MS) return
@@ -612,8 +616,8 @@ class AppContainer(context: Context) {
     // ---- 1.0.0 part F4, kept photos (S15, build/keep/v1.0.0/spec-F.md b9, b10) ----
 
     /**
-     * The sweep at app start: old photo cache files every time, and once a day the kept photos no expense names, and the
-     * names of kept photos whose files are gone.
+     * The sweep at app start and on a new day: old photo cache files every time, and once a day the kept photos no expense
+     * names, and the names of kept photos whose files are gone.
      */
     val keptPhotoSweep: KeptPhotoSweep by lazy {
         KeptPhotoSweep(
@@ -624,6 +628,27 @@ class AppContainer(context: Context) {
             rememberDay = { settings.setPhotoSweepDay(it) },
             clock = clock,
         )
+    }
+
+    /** The open forms of Add expense that may still need a photo file. */
+    val photoForms: PhotoForms = PhotoForms()
+
+    /**
+     * The same sweep as the app comes to the front on another day than the last one (W12 review, questions.md BW12-11).
+     * Not on the return from a form's own camera or photo picker, whose photo comes in now: asked here at once, before the
+     * activity hands the form their answer. The next time the app comes to the front sweeps then.
+     */
+    private fun sweepPhotosOnANewDay() {
+        if (photoForms.anyNeedsItsPhoto) return
+        appScope.launch {
+            try {
+                keptPhotoSweep.runOnANewDay()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // Nothing is logged: photos and their names stay on the phone and out of logs. The next time tries again.
+            }
+        }
     }
 
     // ---- 1.0.0 part G5 (S17, W9 lane 1, Home and tabs per currency, build/keep/v1.0.0/spec-G.md b5) ----

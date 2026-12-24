@@ -678,8 +678,8 @@ front (`AppContainer.foregrounds`), but not on the return from the form's own ca
 in the tab's saved state and in the photo cache; nothing of it is in the database until Add, which stores it once even
 when the app was stopped in between: `SettingsRepository.rememberAddedForm` notes the moment and the row, as Android's
 copy of a tab left during the save never hears of it. A form that is added, made fresh or gone deletes its photo from the cache. The form
-of a stopped app is there again only when Add opens; until then its photo waits for the sweep at the app's next start on
-a later day (`KeptPhotoSweep`).
+of a stopped app is there again only when Add opens; its photo does not wait for that: `KeptPhotoSweep` takes it as the
+app next comes to the front on a later day.
 
 That tab is the one on top of the back stack as the plus is tapped, never the one whose bar took the tap: just after a
 tab change the bar of the tab that was left still lies over the new one's. A tab that was left takes no touches and its
@@ -966,12 +966,14 @@ Fill in from a photo on Add expense (1.0.0; docs/product.md "Photo entry"). Pack
 form's part is `AddExpensePhotoRow.kt`, `PhotoSheet.kt` and `AddExpenseViewModel`.
 
 - **The files.** `PhotoFiles` has two folders in the app's private storage: `cacheDir/photos` for the photo in the form
-  (deleted with the form; what a stopped app left there goes at its first start on a later day) and
+  (deleted with the form; what a stopped app left there goes the next time the app is opened on a later day) and
   `filesDir/expense-photos` for one kept with an expense, at most 1,600 pixels on its long side, JPEG quality 80,
   written anew without its location or camera data. File names are made here and nothing else is ever opened. "Take a
   photo" hands the camera app one empty cache file through `PhotoFileProvider`, so the app has no camera permission;
   "Choose from your photos" uses Android's photo picker, so it asks for no permission either. Deleting an expense
-  deletes its photo, and `KeptPhotoSweep` clears once a day what was left behind.
+  deletes its photo, and `KeptPhotoSweep` clears once a day what was left behind: at each start of the app, and as it
+  comes to the front on another day than the last sweep (`AppContainer.onForeground`). Not on the return from a form's
+  own camera or photo picker, nor while an expense is being added with its photo: the open forms say so (`PhotoForms`).
 - **The reader.** `PhotoReader` is the interface, `MlKitPhotoReader` the only class that knows ML Kit. Nothing of ML
   Kit runs before `prepare()`, on the first tap of the photo row: its start-up provider is taken out of the manifest.
   `prepare()` asks Google Play services for the models, which it downloads once; `readiness` says where that is, or

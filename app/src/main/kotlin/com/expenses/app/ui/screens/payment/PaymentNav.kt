@@ -585,6 +585,7 @@ private fun addExpenseViewModel(pageOf: (SavedStateHandle) -> AddExpense?): AddE
                 cleanup = app.appScope,
                 work = app.dispatchers.default,
                 words = context::getString,
+                forms = app.photoForms,
             ),
             // 1.0.0 part G (S18, G 216): the added currencies, for the chip row.
             currencies = app.currencies.open,
