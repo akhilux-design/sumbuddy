@@ -311,6 +311,12 @@ object LendMath {
     /** The key of a typed name ([LendPerson.personKey]): "name:" and the trimmed name in lower case. */
     fun personKeyOfTyped(name: String): String = "name:" + name.trim().lowercase()
 
+    /**
+     * The first name in [name], in lower case and without an honorific ("Dr. Rahul Menon" gives "rahul"), or null when it
+     * holds no word of 2 letters.
+     */
+    fun firstNameOf(name: String): String? = letterWords(withoutHonorifics(name)).firstOrNull()
+
     /** [name] trimmed when it is a name a person may have (1 to [MAX_NAME] characters, not blank), else null. */
     fun cleanName(name: String): String? = name.trim().takeIf { it.isNotEmpty() && it.length <= MAX_NAME }
 

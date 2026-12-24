@@ -10,6 +10,7 @@ import com.expenses.app.data.model.PaidWith
 import com.expenses.app.data.repository.ExpenseRepository
 import com.expenses.app.data.repository.TransactionRunner
 import com.expenses.app.groups.data.Person
+import com.expenses.app.groups.match.OwingFriend
 import com.expenses.app.ui.format.shortName
 import java.time.Clock
 import java.time.Instant
@@ -267,10 +268,17 @@ class LendRepository(
     }
 
     /**
-     * For the group matcher (spec-E.md R11): true when the friend with key [personKey] has any loan with the person,
-     * either way, so a group settle-up is asked, never cleared by itself.
+     * For the group matcher (spec-E.md R11): true when [friend] may have a loan with the person, either way, so a group
+     * settle-up is asked, never cleared by itself.
+     *
+     * A loan keeps the key its friend had when it was made: a phone number, or a typed name. The friend's key changes when
+     * they join the group by its link, so a person with a loan is [friend] by any of their keys, or by the first name
+     * alone (W14 review, BW14a-15). Another friend of that first name only makes the group ask.
      */
-    suspend fun hasLoansWith(personKey: String): Boolean = dao.hasLoansWith(personKey)
+    suspend fun hasLoansWith(friend: OwingFriend): Boolean {
+        val firstNames = friend.names.mapNotNullTo(HashSet(), LendMath::firstNameOf)
+        return dao.peopleWithLoans().any { it.personKey in friend.keys || LendMath.firstNameOf(it.name) in firstNames }
+    }
 
     // ---- Deleting ----
 

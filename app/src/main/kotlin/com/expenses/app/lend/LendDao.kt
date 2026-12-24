@@ -65,11 +65,9 @@ interface LendDao {
     @Query("SELECT * FROM lend_loans WHERE fromDebitId = :debitId")
     suspend fun loanFromDebit(debitId: Long): Loan?
 
-    /** True when the person with key [personKey] has any loan, either way (1.0.0, spec-E.md R11). */
-    @Query(
-        "SELECT EXISTS(SELECT 1 FROM lend_loans l JOIN lend_people p ON p.id = l.personId WHERE p.personKey = :personKey)",
-    )
-    suspend fun hasLoansWith(personKey: String): Boolean
+    /** Every person with a loan, either way, open or repaid (1.0.0, spec-E.md R11). */
+    @Query("SELECT * FROM lend_people WHERE id IN (SELECT personId FROM lend_loans) ORDER BY id")
+    suspend fun peopleWithLoans(): List<LendPerson>
 
     /** Every loan of person [personId], oldest first (day, then id). */
     @Query("SELECT * FROM lend_loans WHERE personId = :personId ORDER BY lentOn, id")

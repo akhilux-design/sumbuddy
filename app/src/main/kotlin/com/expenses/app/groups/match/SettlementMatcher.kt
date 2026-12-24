@@ -69,8 +69,8 @@ import kotlinx.coroutines.flow.first
  * @param signedIn whether someone is signed in now (`AuthRepository.isSignedIn` in the app; a plain function in tests).
  * @param loanMayMatch whether a loan to a friend may be what money in pays back (`LendRepository.mayMatch` in the app);
  * none by default.
- * @param hasLoansWith 1.0.0 (build/keep/v1.0.0/spec-E.md R11): whether the friend with this person key has any loan with
- * the person, either way (`LendRepository.hasLoansWith` in the app); none by default. A clear match with such a friend
+ * @param hasLoansWith 1.0.0 (build/keep/v1.0.0/spec-E.md R11): whether this friend may have any loan with the person,
+ * either way (`LendRepository.hasLoansWith` in the app); none by default. A clear match with such a friend
  * is asked, never settled by itself: money in from a friend who also lends may be a loan, and All square has no Undo.
  * @param forgetIncomeAsk 1.0.0 part I: takes money in off Home's question list (`SettingsRepository.removeIncomeAsk`
  * in the app); nothing by default.
@@ -83,7 +83,7 @@ class SettlementMatcher(
     private val signedIn: suspend () -> Boolean,
     private val clock: Clock,
     private val loanMayMatch: suspend (Expense) -> Boolean = { false },
-    private val hasLoansWith: suspend (String) -> Boolean = { false },
+    private val hasLoansWith: suspend (OwingFriend) -> Boolean = { false },
     private val forgetIncomeAsk: suspend (Long) -> Unit = {},
 ) : NewPaymentsHook {
     private val notifications by lazy { GroupNotifications(context) }
@@ -214,7 +214,7 @@ class SettlementMatcher(
             }
             is CreditMatch.Clear -> {
                 // A friend with a loan either way may have lent it; an email can be made up (PaymentApps.readFromEmail).
-                if (hasLoansWith(match.friend.key) || PaymentApps.readFromEmail(credit)) {
+                if (hasLoansWith(match.friend) || PaymentApps.readFromEmail(credit)) {
                     if (!takenOver) notifications.postAskRepaid(credit.id, shortName(match.friend.name, everyone), credit.amountMinor)
                     return false
                 }

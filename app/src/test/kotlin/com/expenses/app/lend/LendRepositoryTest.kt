@@ -8,7 +8,10 @@ import com.expenses.app.data.model.ExpenseStatus
 import com.expenses.app.data.model.PaidWith
 import com.expenses.app.data.repository.TestDatabase
 import com.expenses.app.data.repository.nov
+import com.expenses.app.groups.data.GroupKind
 import com.expenses.app.groups.data.Person
+import com.expenses.app.groups.match.OwedTransfer
+import com.expenses.app.groups.match.OwingFriend
 import com.expenses.parser.Direction
 import java.time.Instant
 import java.time.LocalDate
@@ -691,9 +694,29 @@ class LendRepositoryTest {
         assertNull(loans.observePersonDetail(personId, "EUR").first())
         assertEquals(1, loans.observeOpenLoans(LoanDirection.BORROWED).first().size)
         assertEquals(1, loans.observeOpenLoans(LoanDirection.LENT, "USD").first().size)
-        assertTrue(loans.hasLoansWith("name:rahul"))
-        assertFalse(loans.hasLoansWith("name:priya"))
+        assertTrue(loans.hasLoansWith(owing("name:rahul", "Rahul")))
+        assertFalse(loans.hasLoansWith(owing("name:priya", "Priya")))
     }
+
+    /** W14 review (BW14a-15): the friend's key changes when they join a group by its link; the loan keeps the old one. */
+    @Test fun aFriendIsKnownByTheirKeysAndByTheFirstName() = runTest {
+        loans.addLoan(PersonChoice.Known("+919000000002", "Raju"), 500_000, day(1), null, LoanDirection.BORROWED)!!
+        loans.addLoan(PersonChoice.Typed("Dr. Priya Nair"), 500_000, day(1), null)!!
+
+        // Raju joined under his own name: his phone number is still in the group.
+        assertTrue(loans.hasLoansWith(owing("a-user", "Rahul Menon", phone = "+919000000002")))
+        assertTrue(loans.hasLoansWith(owing("a-user", "PRIYA")))
+        assertFalse(loans.hasLoansWith(owing("a-user", "Rahul Menon")))
+        assertFalse(loans.hasLoansWith(owing("a-user", "Priyanka Nair")))
+
+        // A person whose loans are all deleted has none.
+        loans.observeOpenLoans(LoanDirection.BORROWED).first().forEach { loans.deleteLoan(it.loan.id) }
+        assertFalse(loans.hasLoansWith(owing("a-user", "Raju", phone = "+919000000002")))
+    }
+
+    /** A friend with [key] and [name] who owes ₹1,200 in one group. */
+    private fun owing(key: String, name: String, phone: String? = null) =
+        OwingFriend(key, name, listOf(OwedTransfer("g", GroupKind.GROUP, "Flat 302", "me", "m", name, key, null, 120_000, phone)))
 
     @Test fun moneyInMatchesOnlyLentLoansOfItsOwnCurrency() = runTest {
         test.openCurrency.value = OpenCurrency("INR", setOf("INR", "USD"))

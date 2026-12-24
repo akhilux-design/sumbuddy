@@ -382,6 +382,35 @@ class SettlementMatcherTest {
         assertEquals(ExpenseStatus.ADDED, env.expenses.get(credit)!!.status)
     }
 
+    /**
+     * W14 review (BW14a-15): a loan made while the friend was in the group by phone number, or by a name typed on Add a
+     * loan, still stops the clear match once they join by the link and their key is their user id.
+     */
+    @Test fun aLoanFromBeforeTheFriendJoinedStillAsks() = runTest {
+        env.seedGroup()
+        env.groupExpense(G1, M_ME, 300_000, listOf(M_ME, M_RAHUL, M_PRIYA))
+        val loans = LendRepository(env.db.lendDao(), env.expenses, env.transactions, clock)
+        val asking = SettlementMatcher(
+            context, env.groups, env.expenses, extras, env.signedIn, clock, loanMayMatch = loans::mayMatch, hasLoansWith = loans::hasLoansWith,
+        )
+        // Priya, in the group by her phone number, lent the person money; Rahul's loan was typed by hand.
+        val priya = env.groups.observeFriends().first().single { it.name == "Priya" }
+        assertEquals("+919000000001", priya.key)
+        loans.addLoan(PersonChoice.Known(priya.key, "Priya"), 500_000, LocalDate.of(2026, 11, 12), null, LoanDirection.BORROWED)
+        loans.addLoan(PersonChoice.Typed("Rahul Menon"), 700_000, LocalDate.of(2026, 11, 12), null, LoanDirection.BORROWED)
+        // Priya joins: her member row has her user id now, and the group no longer says her number.
+        val dao = env.db.groupDao()
+        dao.upsertMembers(listOf(dao.getMember(M_PRIYA)!!.copy(userId = "a0000000-0000-4000-8000-000000000009", phone = null, onApp = true)))
+
+        for ((payer, day) in listOf("PRIYA S" to 1L, "RAHUL MENON" to 2L)) {
+            val credit = env.smsCredit(100_000, payer, at = clock.instant().minusSeconds(day))
+            assertTrue(payer, asking.onNewPayments(credits(credit)).isEmpty())
+        }
+
+        assertTrue(settlements().isEmpty())
+        assertEquals(setOf("Was this Priya paying you back?", "Was this Rahul paying you back?"), notifications().map { it.title() }.toSet())
+    }
+
     @Test fun anUnclearNameAsksAndSettlesNothing() = runTest {
         env.seedGroup()
         env.groupExpense(G1, M_ME, 240_000, listOf(M_ME, M_RAHUL))

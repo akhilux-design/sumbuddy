@@ -29,6 +29,7 @@ import kotlinx.coroutines.flow.flowOf
  * @param personKey the friend across groups (`personKeyOf`, the same key as `FriendBalance.key`).
  * @param upiId the friend's UPI ID, or null.
  * @param amountMinor what they owe there, in paise; always above 0.
+ * @param phone the friend's phone number in that group, or null.
  */
 data class OwedTransfer(
     val groupId: String,
@@ -40,6 +41,7 @@ data class OwedTransfer(
     val personKey: String,
     val upiId: String?,
     val amountMinor: Long,
+    val phone: String? = null,
 )
 
 /**
@@ -52,6 +54,15 @@ data class OwedTransfer(
 data class OwingFriend(val key: String, val name: String, val transfers: List<OwedTransfer>) {
     /** Everything they owe the person, over every group listed. */
     val totalMinor: Long get() = transfers.sumOf { it.amountMinor }
+
+    /**
+     * Every key this friend may be known by elsewhere: [key], and the phone number, which was the key until they joined
+     * (`personKeyOf`).
+     */
+    val keys: Set<String> get() = setOf(key) + transfers.mapNotNull { it.phone }
+
+    /** The friend's name in each group. */
+    val names: Set<String> get() = setOf(name) + transfers.map { it.name }
 
     /** The group with the largest transfer: the one an "All square" link names. */
     val largest: OwedTransfer get() = transfers.first()
@@ -111,6 +122,7 @@ object CreditMatching {
                     personKey = personKeyOf(member),
                     upiId = member.upiId,
                     amountMinor = balance.pairMinor,
+                    phone = member.phone,
                 )
             }
         }

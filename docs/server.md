@@ -2048,7 +2048,8 @@ it through personal rows:
 Since 1.0.0 a payment the app read from a payment notification (`docs/product.md` "Small payments after the bank SMS
 cut") goes through the same matching, so "SMS" below stands for both. Two things are never settled by themselves any
 more: a payment read from an email, since anyone can send one (a debit waits, and a credit is asked about), and money
-in from a friend with a loan either way, lent or borrowed (it is asked about). Only rupees are matched.
+in from a friend with a loan either way, lent or borrowed (it is asked about; the loan's friend is known by the same key,
+the phone number they were added by, or the first name). Only rupees are matched.
 
 - **Pay by UPI** (03/00): open `upi://pay?...` with the friend's `upiId`; insert `grp_pending_upi`. When a DEBIT SMS of
   that exact amount arrives within 30 minutes (and, when the SMS shows the payee's UPI ID, it is the friend's), record
