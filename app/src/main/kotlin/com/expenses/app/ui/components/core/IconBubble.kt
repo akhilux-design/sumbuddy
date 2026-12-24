@@ -15,6 +15,9 @@ import com.expenses.app.ui.icons.ArtIcon
 import com.expenses.app.ui.theme.AppTheme
 import com.expenses.app.ui.theme.Radius
 
+/** The side of an [IconBubble] in a list row. */
+internal val IconBubbleSize = 44.dp
+
 /**
  * The rounded square that holds a 3D icon at the start of a row or card: 44dp, radius 12,
  * `color/bg/surface-raised`, with the icon at 30dp. Decorative: the row's text names the item.
@@ -23,7 +26,7 @@ import com.expenses.app.ui.theme.Radius
 fun IconBubble(
     icon: AppIcon,
     modifier: Modifier = Modifier,
-    size: Dp = 44.dp,
+    size: Dp = IconBubbleSize,
     iconSize: Dp = 30.dp,
     background: Color = AppTheme.colors.bgSurfaceRaised,
 ) {

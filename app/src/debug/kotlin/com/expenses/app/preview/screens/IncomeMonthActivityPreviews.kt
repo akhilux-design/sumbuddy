@@ -52,6 +52,9 @@ private val I275: ActivityUiState = withToday(LendSamples.activityGaveBack, Acti
 private val I277: ActivityUiState =
     UsdActivity.copy(content = ActivityContent.Days(selectedFilter = ActivityFilter.Income, days = emptyList()))
 
+/** E 127: the month with a card bill, money lent and money paid back, and Salary's ₹85,000. */
+private val E127: MonthUiState = LendSamples.monthPaidBack.copy(income = MonthSamples.novemberSalary)
+
 /** I 279, I 280: E 127's month with Mom's pocket money too: Income ₹87,000. */
 private val I279: MonthUiState = LendSamples.monthPaidBack.copy(income = MonthSamples.novemberIncome)
 
@@ -110,10 +113,14 @@ val incomeMonthActivityPreviews: List<PreviewEntry> = listOf(
     month("month-i281-your-month-no-income", MonthSamples.earlier),
     monthInUsd("month-i282-your-month-in-us-dollars", I282),
     // The changed frames of E and G.
-    month("month-e127-your-month-with-the-income-section", LendSamples.monthPaidBack.copy(income = MonthSamples.novemberSalary)),
+    month("month-e127-your-month-with-the-income-section", E127),
+    // E 127b: the same at Android's largest text size; scroll to NOT COUNTED IN SPENDING to compare.
+    PreviewEntry(name = "month-e127b-your-month-not-counted-in-spending-at-the-largest-text", fullScreen = true) {
+        FontScale(LARGEST_FONT_SCALE) { MonthScreen(state = E127) }
+    },
     month(
         "month-g226-your-month-with-the-income-section",
-        LendSamples.monthPaidBack.copy(income = MonthSamples.novemberSalary, moved = MonthLent(count = 1, totalMinor = 4_000_000)),
+        E127.copy(moved = MonthLent(count = 1, totalMinor = 4_000_000)),
     ),
     monthInUsd("month-g210-your-month-us-dollars-with-income", I282),
     // Not drawn.

@@ -61,31 +61,44 @@ internal fun FlatRow(
     ) {
         leading()
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.s2)) {
-            // A payee or account known only by its UPI ID is shown whole and breaks only after its "@"
-            // ("rahul.kumar@" / "okaxis"), never in the middle; screen readers read the plain ID.
-            val shownTitle = upiIdLineBreaks(title)
-            AppText(
-                text = shownTitle,
-                style = AppTheme.type.title,
-                modifier = if (shownTitle != title) Modifier.readAs(title) else Modifier,
-                color = AppTheme.colors.textPrimary,
-                maxLines = titleMaxLines,
-            )
-            // A sentence that holds a UPI ID comes with the ID's line break marks; screen readers read it without.
+            FlatRowTitle(title, maxLines = titleMaxLines)
             // No second line at all when there is none (a category of your own on Choose category, v0.3.3 21): the
             // title then sits in the middle of the row.
-            if (subtitle.isNotEmpty()) {
-                val spokenSubtitle = withoutUpiIdLineBreaks(subtitle)
-                AppText(
-                    text = subtitle,
-                    style = subtitleStyle,
-                    modifier = if (spokenSubtitle != subtitle) Modifier.readAs(spokenSubtitle) else Modifier,
-                    color = AppTheme.colors.textSecondary,
-                )
-            }
+            if (subtitle.isNotEmpty()) FlatRowSubtitle(subtitle, style = subtitleStyle)
         }
         if (trailing != null) trailing()
     }
+}
+
+/**
+ * The main line of a [FlatRow]. A payee or account known only by its UPI ID is shown whole and breaks only after its "@"
+ * ("rahul.kumar@" / "okaxis"), never in the middle; screen readers read the plain ID.
+ */
+@Composable
+internal fun FlatRowTitle(title: String, maxLines: Int = Int.MAX_VALUE) {
+    val shownTitle = upiIdLineBreaks(title)
+    AppText(
+        text = shownTitle,
+        style = AppTheme.type.title,
+        modifier = if (shownTitle != title) Modifier.readAs(title) else Modifier,
+        color = AppTheme.colors.textPrimary,
+        maxLines = maxLines,
+    )
+}
+
+/**
+ * The second line of a [FlatRow]. A sentence that holds a UPI ID comes with the ID's line break marks; screen readers
+ * read it without.
+ */
+@Composable
+internal fun FlatRowSubtitle(subtitle: String, style: TextStyle = AppTheme.type.caption) {
+    val spokenSubtitle = withoutUpiIdLineBreaks(subtitle)
+    AppText(
+        text = subtitle,
+        style = style,
+        modifier = if (spokenSubtitle != subtitle) Modifier.readAs(spokenSubtitle) else Modifier,
+        color = AppTheme.colors.textSecondary,
+    )
 }
 
 /**

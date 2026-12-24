@@ -74,6 +74,13 @@ val lentAndBorrowedHomePreviews: List<PreviewEntry> = listOf(
         scroll = ListScroll.ToItem(H235_GROUPS_INDEX),
         largestText = true,
     ),
+    // H 236b: H 236 scrolled to LATEST. In Rahul's row "Borrowed" would break beside "Not spending".
+    home(
+        "home-h236b-home-s-latest-at-the-largest-text",
+        TogetherSamples.homeH235,
+        scroll = ListScroll.ToItem(H235_LATEST_INDEX),
+        largestText = true,
+    ),
     // Not drawn: H 236 scrolled on to LENT AND BORROWED, which the app's whole-page scaling puts below H 236's fold.
     home(
         "home-h236-lent-and-borrowed-at-the-largest-text",
@@ -94,6 +101,9 @@ private const val H230_GROUPS_INDEX = 5
  * BILLS and its card, and LENT AND BORROWED.
  */
 private const val H235_GROUPS_INDEX = 4
+
+/** Where LATEST is in H 235's list, after LENT AND BORROWED and its card. */
+private const val H235_LATEST_INDEX = H235_GROUPS_INDEX + 6
 
 /** Android's largest font size (also You at the largest text, G 193). */
 internal const val LARGEST_FONT_SCALE = 2f

@@ -106,6 +106,10 @@ user chooses to share go to the server.
 - Splitwise import is a file upload of one group's export, reached from New group and from You. There is no account linking.
 - Text and number entry use the system keyboard. The app draws no keypad.
 - Minimum text size is 14sp and touch targets are at least 48dp. State is never shown by colour alone.
+- When a word in a list row with an amount would break in the middle at a larger text size, the amount stays beside the
+  name, on its first line, and the small lines go under both; when a word of the name does not fit beside it either, the
+  amount goes under the name's small line. Every other row stays as drawn, and so does every row at the normal size
+  (2026-12-25, 1.0.0).
 
 ## Version 1 scope
 
