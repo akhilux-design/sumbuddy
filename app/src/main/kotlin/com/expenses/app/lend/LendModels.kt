@@ -652,7 +652,10 @@ enum class PickerSource {
  * @param shortName the name the row shows.
  * @param source where it comes from.
  * @param outMinor what is still out with them on [source]'s side: what they still owe for [PickerSource.LENT_BEFORE],
- * what is still to give back to them for [PickerSource.BORROWED_BEFORE], 0 for a group friend.
+ * what is still to give back to them for [PickerSource.BORROWED_BEFORE], 0 for a group friend. In one currency, the
+ * payment's or the open one.
+ * @param outInAnotherCurrency 1.0.0 (W14 review, BW14a-12): true when something is still out on [source]'s side in another
+ * currency, so [outMinor] 0 does not mean that everything was paid back.
  * @param matchesPayment true for the person the payment's payee names: listed first, "Matches the name on the
  * payment", and chosen to start with (on the Borrowed side only when exactly one matches, spec-E.md R2).
  */
@@ -662,5 +665,6 @@ data class PickerPerson(
     val shortName: String,
     val source: PickerSource,
     val outMinor: Long,
+    val outInAnotherCurrency: Boolean,
     val matchesPayment: Boolean,
 )

@@ -579,7 +579,8 @@ class LendRepository(
      *
      * 1.0.0 (spec-E.md b5): [direction] BORROWED lists the mirror: matched people first ([LendMath.borrowMatches]), then
      * people borrowed from before, then people only lent to, then group friends. Lent lists people only borrowed from
-     * after the people lent to, and keeps 0.4.0's match. What is out is in [currency] (rupees when not given).
+     * after the people lent to, and keeps 0.4.0's match. What is out is in [currency] (rupees when not given);
+     * [PickerPerson.outInAnotherCurrency] says when something is out in another one.
      */
     suspend fun pickerPeople(
         payee: String?,
@@ -608,6 +609,9 @@ class LendRepository(
             shortName = shortName(person.name, names),
             source = sourceOf(side),
             outMinor = data.side(side, currency).outOfPerson(person.id),
+            outInAnotherCurrency = data.loans.any {
+                it.personId == person.id && it.direction == side && it.currency != currency && data.view(it).outMinor > 0
+            },
             matchesPayment = false,
         )
         val rows = sameBefore.map { before(it, direction) } + otherBefore.map { before(it, other) } + fromGroups.map { friend ->
@@ -617,6 +621,7 @@ class LendRepository(
                 shortName = shortName(friend.name, names),
                 source = PickerSource.GROUP,
                 outMinor = 0,
+                outInAnotherCurrency = false,
                 matchesPayment = false,
             )
         }

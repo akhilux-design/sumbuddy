@@ -290,23 +290,42 @@ class LendPaymentViewModelTest {
 
     // ---- 1.0.0 part G (W9 review, BW9-3; questions.md CL-2): a payment in an added currency. ----
 
+    private suspend fun dollarPayment(): Long = expenses.insert(
+        Expense(
+            amountMinor = 5_410, direction = Direction.DEBIT, counterparty = "Whole Foods", category = Category.FOOD,
+            occurredAt = nov(16, 9, 12), source = ExpenseSource.SMS, status = ExpenseStatus.ADDED, paidWith = PaidWith.CARD,
+            smsId = nextSms++, smsReceivedAt = nov(16, 9, 12), smsSender = "VM-HDFCBK", currency = "USD",
+        ),
+    )
+
+    /** Lent to a friend for [payment], with the currencies the person added. */
+    private fun TestScope.openIn(payment: Long): LendPaymentViewModel {
+        val vm = viewModels.keep {
+            LendPaymentViewModel(payment, expenses, loans, test.clock, added = test.openCurrency.map { it.added })
+        }
+        backgroundScope.launch { vm.state.collect {} }
+        return vm
+    }
+
+    /**
+     * W14 review (BW14a-12): Rahul owes ₹6,500 and no dollars. Lending a dollar payment said "Paid back everything" under
+     * his name; Kiran did pay back everything.
+     */
+    @Test fun aFriendWhoStillOwesRupeesDidNotPayBackEverything() = runTest {
+        test.openCurrency.value = OpenCurrency.of(Expense.INR, setOf(Expense.INR, "USD"))
+        rahulAndKiran()
+        val rows = openIn(dollarPayment()).form().picker.rows
+        assertEquals(mapOf("Rahul" to PickerLine.LentBefore, "Kiran" to PickerLine.PaidBack), rows.associate { it.name to it.line })
+    }
+
     /**
      * Home, Review payments, Expense detail and Add to expenses offer "Lent to a friend" for a payment in an added currency
      * (spec-G.md b10, R7): the screen they open lends it. Before, it said "Only payments in rupees can be marked as lent."
      */
     @Test fun aPaymentInAnAddedCurrencyCanBeLent() = runTest {
         test.openCurrency.value = OpenCurrency.of(Expense.INR, setOf(Expense.INR, "USD"))
-        val payment = expenses.insert(
-            Expense(
-                amountMinor = 5_410, direction = Direction.DEBIT, counterparty = "Whole Foods", category = Category.FOOD,
-                occurredAt = nov(16, 9, 12), source = ExpenseSource.SMS, status = ExpenseStatus.ADDED, paidWith = PaidWith.CARD,
-                smsId = nextSms++, smsReceivedAt = nov(16, 9, 12), smsSender = "VM-HDFCBK", currency = "USD",
-            ),
-        )
-        val vm = viewModels.keep {
-            LendPaymentViewModel(payment, expenses, loans, test.clock, added = test.openCurrency.map { it.added })
-        }
-        backgroundScope.launch { vm.state.collect {} }
+        val payment = dollarPayment()
+        val vm = openIn(payment)
         val form = vm.form()
         assertEquals("USD", form.header.currency)
 
@@ -321,17 +340,8 @@ class LendPaymentViewModelTest {
 
     /** One in a currency not added still cannot be lent (spec-G.md R7). */
     @Test fun aPaymentInACurrencyNotAddedStillCannotBeLent() = runTest {
-        val payment = expenses.insert(
-            Expense(
-                amountMinor = 5_410, direction = Direction.DEBIT, counterparty = "Whole Foods", category = Category.FOOD,
-                occurredAt = nov(16, 9, 12), source = ExpenseSource.SMS, status = ExpenseStatus.ADDED, paidWith = PaidWith.CARD,
-                smsId = nextSms++, smsReceivedAt = nov(16, 9, 12), smsSender = "VM-HDFCBK", currency = "USD",
-            ),
-        )
-        val vm = viewModels.keep {
-            LendPaymentViewModel(payment, expenses, loans, test.clock, added = test.openCurrency.map { it.added })
-        }
-        backgroundScope.launch { vm.state.collect {} }
+        val payment = dollarPayment()
+        val vm = openIn(payment)
         val cannot = vm.state.first { it is LendPaymentUiState.Cannot } as LendPaymentUiState.Cannot
         assertEquals(CannotLend.NOT_RUPEES, cannot.reason)
     }

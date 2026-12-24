@@ -1,7 +1,9 @@
 package com.expenses.app.ui.screens.lend
 
 import androidx.lifecycle.SavedStateHandle
+import com.expenses.app.data.model.Expense
 import com.expenses.app.data.model.ExpenseStatus
+import com.expenses.app.data.model.OpenCurrency
 import com.expenses.app.data.repository.TestDatabase
 import com.expenses.app.data.repository.nov
 import com.expenses.app.lend.ExtraAnswer
@@ -13,6 +15,7 @@ import java.time.YearMonth
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -88,6 +91,24 @@ class LoanFormSideViewModelTest {
         vm.onEvent(LoanFormEvent.Submit)
         val added = (vm.state.first { it is AddLoanUiState.Added } as AddLoanUiState.Added).loanId
         assertEquals(LoanDirection.BORROWED, loans.observeLoan(added).first()!!.loan.direction)
+    }
+
+    /**
+     * W14 review (BW14a-12): with US dollars open, someone the person still owes rupees is "Borrowed from before", not
+     * "Gave back everything"; Vikram, whose rupees went back, still is.
+     */
+    @Test fun gaveBackEverythingMeansInEveryCurrency() = runTest {
+        test.writeBorrowedSample()
+        val dollars = flowOf(OpenCurrency("USD", setOf(Expense.INR, "USD")))
+        val vm = viewModels.keep {
+            AddLoanViewModel(null, loans, test.clock, openCurrency = dollars, initialSide = LoanDirection.BORROWED)
+        }
+        backgroundScope.launch { vm.state.collect {} }
+        val lines = vm.shown().form.picker.rows.take(3).associate { it.name to it.line }
+        assertEquals(
+            mapOf("Rahul" to PickerLine.BorrowedBefore, "Sneha" to PickerLine.BorrowedBefore, "Vikram" to PickerLine.GaveBack),
+            lines,
+        )
     }
 
     @Test fun theToggleMovesTheFormToTheOtherSideAndKeepsWhatWasTyped() = runTest {

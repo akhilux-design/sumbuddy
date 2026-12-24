@@ -106,6 +106,9 @@ internal object PickerChoices {
      * The line under [person] on the [direction] side (spec-E.md b5, b11): the match first, then a group friend; on the
      * Lent side what is still to come back from people lent to and "Borrowed from before" for people only borrowed from
      * (never their borrowed figure); on the Borrowed side what is still to give back and "Lent to before".
+     *
+     * "Paid back everything" and "Gave back everything" mean in every currency: with nothing out in [currency] but
+     * something in another one, the line is "Lent to before" or "Borrowed from before" (W14 review, BW14a-12).
      */
     fun lineOf(person: PickerPerson, direction: LoanDirection, currency: String): PickerLine {
         val lent = direction == LoanDirection.LENT
@@ -115,9 +118,9 @@ internal object PickerChoices {
             lent && person.source == PickerSource.BORROWED_BEFORE -> PickerLine.BorrowedBefore
             !lent && person.source == PickerSource.LENT_BEFORE -> PickerLine.LentBefore
             lent && person.outMinor > 0 -> PickerLine.StillOut(person.outMinor, currency)
-            lent -> PickerLine.PaidBack
+            lent -> if (person.outInAnotherCurrency) PickerLine.LentBefore else PickerLine.PaidBack
             person.outMinor > 0 -> PickerLine.StillToGiveBack(person.outMinor, currency)
-            else -> PickerLine.GaveBack
+            else -> if (person.outInAnotherCurrency) PickerLine.BorrowedBefore else PickerLine.GaveBack
         }
     }
 }

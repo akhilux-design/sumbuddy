@@ -451,9 +451,10 @@
     <!-- ₹3,000 -->
     <string name="lend_borrow_still_out">%1$s still to give back</string>
     <string name="lend_borrow_gave_back">Gave back everything</string>
-    <!-- Someone only lent to, listed on the Borrowed side. -->
+    <!-- Someone only lent to, listed on the Borrowed side; on the Lent side, someone who still owes in another currency only. -->
     <string name="lend_borrow_lent_before">Lent to before</string>
-    <!-- Someone only borrowed from, listed on the Lent side (spec-E.md b5). -->
+    <!-- Someone only borrowed from, listed on the Lent side (spec-E.md b5); on the Borrowed side, someone still to be paid back in
+         another currency only. -->
     <string name="lend_pick_borrowed_before">Borrowed from before</string>
     <!-- Under "Add “Sneha Rao”" while the Name field holds the name cleaned from the money in (E 103). -->
     <string name="lend_borrow_name_on_money_in">Name on the money in</string>

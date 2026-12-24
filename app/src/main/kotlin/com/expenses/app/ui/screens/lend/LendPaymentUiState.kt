@@ -132,7 +132,7 @@ sealed interface PickerLine {
     /** "₹6,500 still to come back" ([outMinor] in minor units of [currency], 1.0.0). */
     data class StillOut(val outMinor: Long, val currency: String = Expense.INR) : PickerLine
 
-    /** "Paid back everything". */
+    /** "Paid back everything", in every currency. */
     data object PaidBack : PickerLine
 
     /** "From your groups": a friend from a group never lent to. */
@@ -144,13 +144,19 @@ sealed interface PickerLine {
     /** The Borrowed side: "₹3,000 still to give back" ([outMinor] in minor units of [currency]). */
     data class StillToGiveBack(val outMinor: Long, val currency: String = Expense.INR) : PickerLine
 
-    /** The Borrowed side: "Gave back everything". */
+    /** The Borrowed side: "Gave back everything", in every currency. */
     data object GaveBack : PickerLine
 
-    /** The Borrowed side: someone only lent to, "Lent to before". */
+    /**
+     * "Lent to before": on the Borrowed side someone only lent to; on the Lent side someone who owes nothing in the
+     * currency open but does in another.
+     */
     data object LentBefore : PickerLine
 
-    /** The Lent side: someone only borrowed from, "Borrowed from before" (b11: never their borrowed figure). */
+    /**
+     * "Borrowed from before": on the Lent side someone only borrowed from (b11: never their borrowed figure); on the
+     * Borrowed side someone with nothing to give back in the currency open but something in another.
+     */
     data object BorrowedBefore : PickerLine
 }
 
