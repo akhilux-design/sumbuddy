@@ -33,6 +33,15 @@ class ReceiptRulesTest {
             lines += PhotoLine(value, 800, y + 2, 1000, y + 32)
             y += 50
         }
+
+        /** One row of several columns, left to right. */
+        fun cells(vararg cells: String) {
+            cells.forEachIndexed { i, text ->
+                val left = 100 + 400 * i
+                lines += PhotoLine(text, left, y + i, left + 14 * text.length, y + 30 + i)
+            }
+            y += 50
+        }
     }
 
     private fun photo(labels: List<PhotoLabel> = emptyList(), block: Sheet.() -> Unit): PhotoText =
@@ -163,6 +172,178 @@ class ReceiptRulesTest {
             },
         )
         assertEquals(105_000L, read.amountMinor)
+    }
+
+    // ---- W14 review, BW14a-10: how many things were bought is not what they cost ----
+
+    /** The amount of a bill whose total row is [cells], left to right. */
+    private suspend fun totalOf(vararg cells: String): Long? = read(photo { line("SHARMA STORES"); cells(*cells) }).amountMinor
+
+    @Test fun aNumberOfThingsInTheTotalsRowIsNotTheTotal() = runTest {
+        assertEquals(72_000L, totalOf("Total", "3", "720.00"))
+        assertEquals(42_000L, totalOf("Total 3", "420.00"))
+        assertEquals(42_000L, totalOf("Total", "3", "₹420"))
+        assertEquals(42_000L, totalOf("Total", "3 420.00"))
+        assertEquals(4_500L, totalOf("Total 3", "US$45.00"))
+        assertEquals(4_500L, totalOf("Total 3 US$45.00"))
+        assertEquals(4_000L, totalOf("Total 2 Rs. 40"))
+        // A total printed without paise.
+        assertEquals(42_000L, totalOf("Total", "3", "420"))
+        assertEquals(125_000L, totalOf("Total", "3", "1,250"))
+    }
+
+    @Test fun aNumberThatSaysItCountsThingsIsNotTheTotal() = runTest {
+        for (things in listOf("3 Items", "3 Item(s)", "(3 items)", "3 Nos.", "3 pcs", "Items 3", "Qty: 3")) {
+            assertEquals(things, 42_000L, totalOf("Total", things, "420.00"))
+        }
+        for (things in listOf("3 Items", "(3 items)", "3 Nos.", "3 pcs", "3 Pieces", "3 Units", "3 Pkts", "3 products", "3 articles")) {
+            assertEquals(things, 42_000L, totalOf("Total $things", "420.00"))
+            assertEquals(things, 42_000L, totalOf("Total $things 420.00"))
+        }
+        // The count may come after the total.
+        assertEquals(45_000L, totalOf("Total 450 Items 3"))
+        assertEquals(45_000L, totalOf("Total 450.00 Items 3"))
+        assertEquals(45_000L, totalOf("Total: 450", "Items: 3"))
+        assertEquals(45_000L, totalOf("Total 450.00 3 items", "500.00"))
+    }
+
+    /** A total in whole rupees beside its tax, which is printed with paise: the tax is not the total (second look). */
+    @Test fun aTaxBesideAWholeRupeeTotalIsNotTheTotal() = runTest {
+        assertEquals(45_000L, totalOf("Total", "450", "22.50"))
+        assertEquals(45_000L, totalOf("Total 450", "22.50"))
+        assertEquals(45_000L, totalOf("Total", "450", "11.25", "11.25"))
+        assertEquals(47_250L, totalOf("Total", "450", "11.25", "11.25", "472.50"))
+        assertEquals(45_000L, totalOf("Total", "3", "21.43", "450"))
+        assertEquals(45_000L, totalOf("Total", "450", "0.00"))
+        assertEquals(72_000L, totalOf("Total", "720/-", "12.00"))
+        assertEquals(72_000L, totalOf("Total 720/-", "34.29"))
+        assertEquals(72_000L, totalOf("Total ₹", "720", "12.00"))
+        assertEquals(72_000L, totalOf("Total", "720", "34.29", "685.71"))
+        assertEquals(75_000L, totalOf("Total", "750", "45.00"))
+        // "/-" ends an amount of money: what is right of it is another column's.
+        assertEquals(72_000L, totalOf("Total 720/-", "1250"))
+    }
+
+    @Test fun theOtherColumnsOfTheTotalsRowAreRead() = runTest {
+        // Taxes with their name are passed over; without one, the largest is the total, as in one line.
+        assertEquals(44_100L, totalOf("Total", "GST 21.00", "441.00"))
+        assertEquals(42_000L, totalOf("Total", "2", "400.00", "10.00", "10.00", "420.00"))
+        assertEquals(42_000L, totalOf("Total", ":", "420.00"))
+        // The next field of the row is not the total's.
+        assertEquals(42_000L, totalOf("Total", "420.00", "Cash", "500.00"))
+        assertEquals(42_000L, totalOf("Total", "420", "Cash 500"))
+        assertEquals(42_000L, totalOf("Total 420", "Cash 500"))
+        assertEquals(42_000L, totalOf("Total 420 paid", "500"))
+        assertNull(totalOf("Total", "3 items", "Cash 500.00"))
+        // A sign in a column of its own is the currency of the number after it.
+        val dollars = read(photo { line("CORNER DELI"); cells("Total", "$", "12.50") })
+        assertEquals("USD", dollars.billCurrency)
+        assertEquals(1_250L, dollars.amountMinor)
+    }
+
+    /** In a slanted photo two values of one column can both touch the total's row: the nearest is read, as before. */
+    @Test fun twoValuesOfOneColumnAreNotTwoColumns() = runTest {
+        val slanted = PhotoText(
+            listOf(
+                PhotoLine("SHARMA STORES", 100, 0, 400, 30),
+                PhotoLine("Total", 100, 100, 200, 150),
+                PhotoLine("420.00", 800, 90, 900, 125),
+                PhotoLine("500.00", 802, 124, 902, 159),
+            ),
+            emptyList(),
+        )
+        assertEquals(42_000L, read(slanted).amountMinor)
+    }
+
+    /** A count alone is no amount: the person types it, and nothing else on the bill stands for the total. */
+    @Test fun aCountAloneFillsNoAmount() = runTest {
+        assertNull(totalOf("Total 3 Items"))
+        assertNull(totalOf("Total", "12 pcs"))
+        assertNull(read(photo { line("SHARMA STORES"); row("Sugar 1 kg", "₹45.00"); line("Total 1 item") }).amountMinor)
+    }
+
+    @Test fun loyaltyPointsAreNotTheTotal() = runTest {
+        for (points in listOf("Total Points", "Total Reward Points", "Total Pts", "Total Rewards")) {
+            val read = read(photo { line("SHARMA STORES"); row("Total", "945.00"); row(points, "1,250") })
+            assertEquals(points, 94_500L, read.amountMinor)
+        }
+        assertEquals(94_500L, read(photo { line("SHARMA STORES"); row("Total", "945.00"); line("Total 960 points") }).amountMinor)
+        assertEquals(45_000L, totalOf("Total 450 Points 1250"))
+    }
+
+    @Test fun aTotalOfAFewRupeesIsStillRead() = runTest {
+        assertEquals(42_000L, totalOf("Total", "420"))
+        assertEquals(42_000L, totalOf("Total 420"))
+        assertEquals(42_000L, totalOf("Total", "420 only"))
+        assertEquals(42_000L, totalOf("Total", "Rs. 420"))
+        assertEquals(42_000L, totalOf("Total", "420 (incl. GST)"))
+        assertEquals(42_000L, totalOf("Total", "Incl. GST 420"))
+        assertEquals(118_000L, totalOf("Total", "Rs. 1,180.00 (Tax incl.)"))
+    }
+
+    @Test fun aPacksPriceIsReadFromTheNearestColumnOnly() = runTest {
+        val read = read(photo { line("AMUL BUTTER", height = 60); cells("MRP", "45", "500 g") })
+        assertEquals(4_500L, read.amountMinor)
+        assertTrue(read.printedPrice)
+        assertEquals(4_500L, read(photo { line("AMUL BUTTER", height = 60); cells("MRP 45", "12.50") }).amountMinor)
+    }
+
+    // ---- W14 review, BW14a-9: a sign printed after the number ----
+
+    @Test fun aSignAfterTheNumberIsRead() = runTest {
+        for (printed in listOf("12,50 €", "12,50€", "12.50 €", "€ 12,50")) {
+            val read = read(photo { line("CAFE LUX"); row("Total", printed) })
+            assertEquals(printed, "EUR", read.billCurrency)
+            assertEquals(printed, 1_250L, read.amountMinor)
+        }
+        assertEquals("USD", read(photo { line("CAFE LUX"); line("Total 12.50 US$") }).billCurrency)
+        assertEquals("GBP", read(photo { line("CAFE LUX"); line("Total 12.50£") }).billCurrency)
+        // A rupee bill in another form's currency is a rupee bill.
+        assertEquals("INR", read(photo { line("SHARMA STORES"); line("Total 420.00 Rs") }, currency = "USD").billCurrency)
+    }
+
+    /** A whole euro bill in the rupee form: 12,50 € was filled as ₹12.50. */
+    @Test fun aEuroBillWithItsSignsAfterTheNumbersIsNotRupees() = runTest {
+        val read = read(
+            photo {
+                line("BÄCKEREI SONNE", height = 60)
+                row("2 x Kaffee", "7,80 €")
+                row("Brezel", "4,70 €")
+                row("MwSt 7%", "0,82 €")
+                row("Total", "12,50 €")
+            },
+        )
+        assertEquals("EUR", read.billCurrency)
+        assertEquals(1_250L, read.amountMinor)
+    }
+
+    /** A bill whose total has another word than "Total": the cash given and the change are no price (second look). */
+    @Test fun cashGivenIsNeverAPrice() = runTest {
+        val sum = read(
+            photo {
+                line("BÄCKEREI SONNE", height = 60)
+                row("Brot", "4,70 €")
+                row("Summe", "12,50 €")
+                row("Gegeben", "20,00 €")
+                row("Rückgeld", "7,50 €")
+            },
+            currency = "EUR",
+        )
+        assertEquals(1_250L, sum.amountMinor)
+        for (cash in listOf("Contanti", "Espèces", "Efectivo", "Bar gegeben", "Cash", "Cash Tendered")) {
+            val change = read(photo { line("BAR ROMA"); row("Totale", "3,50 €"); row(cash, "20,00 €"); row("Resto", "16,50 €") }, currency = "EUR")
+            assertEquals(cash, 350L, change.amountMinor)
+        }
+        assertNull(read(photo { line("SHARMA STORES"); row("Cash Paid", "₹500") }).amountMinor)
+    }
+
+    /** The sign before the next number is that number's, not the one before it. */
+    @Test fun aSignBetweenTwoNumbersBelongsToTheSecond() = runTest {
+        assertEquals("USD", read(photo { line("CORNER DELI"); line("Total 12.00 $5.00") }).billCurrency)
+        val read = read(photo { line("SHARMA STORES"); line("Total 2 Rs. 40.00") })
+        assertEquals(4_000L, read.amountMinor)
+        assertEquals("INR", read.billCurrency)
+        assertEquals(1_250L, read(photo { line("CAFE LUX"); line("Total 3 €12,50") }).amountMinor)
     }
 
     @Test fun indianGroupingAndPaiseAreRead() = runTest {

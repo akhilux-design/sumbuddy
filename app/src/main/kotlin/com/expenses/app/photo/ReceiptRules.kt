@@ -76,12 +76,13 @@ data class PhotoRead(
  *
  * - **Amount of a bill:** the number on, or right of, the first total line in the order of trust of [BILL_KEYS]; lines
  *   about tax, discounts, savings, round off, change, quantities and the like are left out ([BILL_IGNORED]). Several of
- *   the same trust: the largest that is not below a "Tendered" or "Cash" line. A fuel slip also trusts "Amount" and
- *   "Sale", never "Rate" or "Volume".
- * - **Amount of a pack, tag or strip** (no total line at all): "MRP", then any amount with a money sign; marked
- *   [PhotoRead.printedPrice].
- * - **Numbers:** "₹1,234.50", "Rs.1,234/-", "1234.00", Indian grouping "1,23,456", paise kept. Never a date, a time, a
- *   phone number, a GSTIN, a bill, invoice or batch number. Not filled when 0 or above the form's maximum.
+ *   the same trust: the largest that is not below a "Tendered" or "Cash" line. How many things were bought, printed
+ *   before what they cost ("Total  3  720.00", "Total 3 items  420.00"), is not the total, and neither is the tax after it
+ *   ("Total  450  22.50"). A fuel slip also trusts "Amount" and "Sale", never "Rate" or "Volume".
+ * - **Amount of a pack, tag or strip** (no total line at all): "MRP", then any amount with a money sign, but never the
+ *   cash given or the change below it; marked [PhotoRead.printedPrice].
+ * - **Numbers:** "₹1,234.50", "Rs.1,234/-", "1234.00", "12,50 €", Indian grouping "1,23,456", paise kept. Never a date,
+ *   a time, a phone number, a GSTIN, a bill, invoice or batch number. Not filled when 0 or above the form's maximum.
  * - **Currency:** read through the parser's [MoneySigns.currencyOf], so a bill, an SMS and a notification name a
  *   currency the same way.
  * - **What was it for?**, **category** and **date**: see [read].
@@ -121,8 +122,15 @@ object ReceiptRules {
     private val BILL_IGNORED: List<String> = listOf(
         "gst", "cgst", "sgst", "igst", "utgst", "cess", "tax", "taxes", "vat", "discount", "disc", "savings", "saving",
         "saved", "you save", "round off", "roundoff", "rounding", "change", "tendered", "qty", "quantity", "item s",
-        "items", "sub total", "mrp",
+        "items", "nos", "pcs", "sub total", "mrp", "points", "point", "pts", "reward", "rewards",
     )
+
+    /** What a number of things bought is followed by: "3 items", "3 Item(s)", "12 pcs". */
+    private const val THINGS = "items?(?: s)?|qty|quantity|nos|pcs|pieces?|units?|pkts?|packets?|products?|articles?"
+    private val THINGS_FIRST = Regex("^(?:$THINGS)\\b\\s*")
+
+    /** The same, or loyalty points: the number before is no money when the line has no other after it. */
+    private val COUNTED_FIRST = Regex("^(?:$THINGS|points?|pts)\\b\\s*")
 
     /** On a fuel slip, also: the price of a litre and how many litres. */
     private val FUEL_IGNORED: List<String> = listOf("rate", "volume", "vol", "density", "price")
@@ -154,6 +162,9 @@ object ReceiptRules {
         "\\btendered\\b|^cash(?:\\s+(?:tender|paid|received|recd|rcvd|given|amount|amt))?(?:\\s+(?:rs|inr|rupees))?(?:\\s+\\d|$)",
     )
 
+    /** The same on a bill in another language ("Gegeben 20,00 €", "Contanti", "Espèces"), whose total line has no key here. */
+    private val CASH_GIVEN_ABROAD = Regex("^(?:bar )?(?:gegeben|contanti|esp[eè]ces|efectivo|entregado)\\b")
+
     /**
      * A currency token printed before a number: a sign glued to up to three capitals ("US$", "S$", "R$"), "$", "€", "£",
      * "¥", the rupee forms in any case, or three capitals (a code, or an ordinary word such as "MRP" that names none).
@@ -161,16 +172,25 @@ object ReceiptRules {
     private const val TOKEN = "(?:[A-Z]{1,3}\\$|\\$|€|£|¥|₹|₨|(?i:rupees|inr|rs)|[A-Z]{3})"
 
     /**
-     * An amount: an optional token, a number, an optional code after it. Never part of a longer number, a word ("500g",
-     * "15s"), a date or a time, never a percentage, never after a minus.
+     * A sign printed after a number, as most euro bills print it: "12,50 €", "12.50 US$", "420.00 Rs". Never one a number
+     * follows, which is the next amount's: "12.00 $5.00", "2 Rs. 40".
+     */
+    private const val SIGN_AFTER = "(?:[A-Z]{1,3}\\$|[$€£¥₹₨]|(?i:rupees|rs)(?![\\p{L}]))(?!\\s?[.:]?\\s?\\p{N})"
+
+    /**
+     * An amount: an optional token, a number, an optional code or sign after it. Never part of a longer number, a word
+     * ("500g", "15s"), a date or a time, never a percentage, never after a minus.
      */
     private val AMOUNT = Regex(
         "(?<![\\p{L}\\p{N}.,+\\-−])(?<!\\p{N}[:/])" +
             "(?:($TOKEN)\\s?[.:]?\\s?(?:/-\\s?)?)?" +
             "(?<!\\p{N})(?<!\\p{N}[.,])(\\d(?:[\\d,]*\\d)?(?:\\.\\d{1,3})?)" +
-            "(?:\\s?/-)?(?:\\s?([A-Z]{3})(?![\\p{L}]))?" +
+            "(?:\\s?/-)?(?:\\s?($SIGN_AFTER|[A-Z]{3}(?![\\p{L}])))?" +
             "(?![\\p{N}\\p{L}])(?![.,:/\\-]\\p{N})(?!\\s?%)",
     )
+
+    /** "US$", "S$": the letters are the sign's, not a word of the label. */
+    private val LETTERS_DOLLAR = Regex("(?<![\\p{L}])[A-Z]{1,3}\\$")
 
     /** Three capitals: a currency code when [MoneySigns.currencyOf] knows it. */
     private val CODE = Regex("[A-Z]{3}")
@@ -238,6 +258,9 @@ object ReceiptRules {
     private val SMALL_WORDS = setOf("of", "and", "the", "for", "in", "at", "by", "on")
     private const val VOWELS = "aeiouy"
 
+    /** The most digits a number of things bought has. */
+    private const val COUNT_DIGITS = 3
+
     /**
      * Reads [text] into the values a photo may fill (b8).
      *
@@ -302,6 +325,7 @@ object ReceiptRules {
      *
      * @param signed true when a money sign or code is printed with it.
      * @param byCode true when that is a three-letter code of another currency ("USD 12.50", "45.00 AED").
+     * @param dashed true when it ends as whole rupees do ("720/-").
      */
     private class Money(
         val value: BigDecimal,
@@ -310,9 +334,19 @@ object ReceiptRules {
         val end: Int,
         val signed: Boolean,
         val byCode: Boolean,
-    )
+        val dashed: Boolean,
+    ) {
+        /** A bare whole number of at most 3 digits, as the 3 in "Total  3  720.00": it may be how many things were bought. */
+        val mayBeACount: Boolean get() = !signed && !dashed && value.scale() == 0 && value.precision() <= COUNT_DIGITS
+    }
 
-    /** A line, its amounts, and for each amount the words before it (the label it belongs to). */
+    /**
+     * A line, its amounts, for each amount the words before it (the label it belongs to), and the words after the last.
+     *
+     * How many things were bought is not what they cost (W14 review, BW14a-10). In "Total 3 items" the 3 is no amount, and
+     * the line is a total's with its number still to come. In "Total 3 items 420.00" both numbers have the label "total",
+     * as in "Total  3  420.00"; [billAmount] takes the largest. The same goes for "Total 450 Items 3".
+     */
     private class LineInfo(
         val index: Int,
         val line: PhotoLine,
@@ -325,36 +359,49 @@ object ReceiptRules {
         companion object {
             fun of(index: Int, line: PhotoLine): LineInfo {
                 val text = line.text
-                val amounts = AMOUNT.findAll(text).mapNotNull(::moneyOf).toList()
+                val amounts = AMOUNT.findAll(text).mapNotNull(::moneyOf).toMutableList()
                 val labels = mutableListOf<String>()
-                var previousEnd = 0
+                var previous: Money? = null
                 for (money in amounts) {
-                    val own = PhotoWords.normalised(text.substring(previousEnd.coerceAtMost(money.numberStart), money.numberStart))
-                    // A label with no words is the next column of the label before ("Total  3  420.00").
-                    labels += if (own.any(Char::isLetter) || labels.isEmpty()) own else labels.last()
-                    previousEnd = money.end
+                    var own = labelOf(text, previous, money.numberStart)
+                    if (previous?.mayBeACount == true) own = THINGS_FIRST.replace(own, "")
+                    // A label with no words is the next column of the label before ("Total  3  420.00", "Total 2 Rs. 40").
+                    labels += if (hasWords(own) || labels.isEmpty()) own else labels.last()
+                    previous = money
                 }
-                val rest = PhotoWords.normalised(text.substring(previousEnd.coerceAtMost(text.length)))
+                var rest = labelOf(text, previous, text.length)
+                if (previous?.mayBeACount == true && COUNTED_FIRST.containsMatchIn(rest)) {
+                    val label = labels.removeAt(labels.lastIndex)
+                    amounts.removeAt(amounts.lastIndex)
+                    rest = COUNTED_FIRST.replace(rest, "")
+                    // The label's number is still to come, unless the line has it already ("Total 420.00  3 items").
+                    if (labels.lastOrNull() != label) rest = "$label $rest".trim()
+                }
                 val normalised = PhotoWords.normalised(text)
                 val isId = ID_LINE.containsMatchIn(normalised) || text.contains("+91")
                 return LineInfo(index, line, normalised, amounts, labels, rest, isId)
             }
+
+            /** The words of [text] between [previous] and [end], without the letters of a sign ("US$"). */
+            private fun labelOf(text: String, previous: Money?, end: Int): String =
+                PhotoWords.normalised(LETTERS_DOLLAR.replace(text.substring((previous?.end ?: 0).coerceAtMost(end), end), " "))
         }
     }
 
     private fun moneyOf(match: MatchResult): Money? {
         val tokenBefore = match.groups[1]?.value
         val number = match.groups[2] ?: return null
-        val codeAfter = match.groups[3]?.value
+        val tokenAfter = match.groups[3]?.value
         val value = decimalOf(number.value) ?: return null
         val before = tokenBefore?.let(::currencyOfToken)
-        val after = codeAfter?.let(::currencyOfToken)
+        val after = tokenAfter?.let(::currencyOfToken)
         // A code after the number that names no currency ("420.00 GST") stays in the next label.
-        val end = if (codeAfter != null && after == null) number.range.last + 1 else match.range.last + 1
+        val end = if (tokenAfter != null && after == null) number.range.last + 1 else match.range.last + 1
         val currency = before ?: after
-        val printed = if (before != null) tokenBefore else codeAfter
+        val printed = if (before != null) tokenBefore else tokenAfter
         val byCode = currency != null && currency != MoneySigns.INR && printed != null && CODE.matches(printed)
-        return Money(value, currency, number.range.first, end, signed = currency != null, byCode = byCode)
+        val dashed = match.value.substring(number.range.last + 1 - match.range.first).trimStart().startsWith("/-")
+        return Money(value, currency, number.range.first, end, signed = currency != null, byCode = byCode, dashed = dashed)
     }
 
     /** The currency a printed token names: [MoneySigns.currencyOf], or [UNKNOWN_CURRENCY] for a sign it does not read. */
@@ -394,8 +441,10 @@ object ReceiptRules {
             .getOrNull()
     }
 
-    /** An amount found for a total, with where it is. */
-    private class Candidate(val line: Int, val value: BigDecimal, val currency: String?)
+    /** An amount found for a total, with where it is and its currency: the one printed with it or named by its label. */
+    private class Candidate(val line: Int, val money: Money, val currency: String?) {
+        val value: BigDecimal get() = money.value
+    }
 
     private class BillAmount(val amount: Candidate?, val totalLineExists: Boolean)
 
@@ -403,13 +452,10 @@ object ReceiptRules {
     private fun billAmount(infos: List<LineInfo>, fuel: Boolean): BillAmount {
         val levels = if (fuel) BILL_KEYS + listOf(FUEL_KEYS) else BILL_KEYS
         val ignored = if (fuel) BILL_IGNORED + FUEL_IGNORED else BILL_IGNORED
-        val tender = infos.firstOrNull { info ->
-            TENDER_LINE.containsMatchIn(info.normalised) &&
-                (info.amounts.isNotEmpty() || rightOf(infos, info)?.amounts?.isNotEmpty() == true)
-        }?.index
+        val tender = cashLine(infos, TENDER_LINE)?.index
         var totalLineExists = false
         for (keys in levels) {
-            val found = candidates(infos, keys, ignored)
+            val found = totals(infos, keys, ignored)
             if (found.isEmpty()) continue
             totalLineExists = true
             // Of several of the same trust, none after the cash given (b8); one alone is the total wherever it is.
@@ -419,40 +465,91 @@ object ReceiptRules {
         return BillAmount(null, totalLineExists || infos.any { info -> !info.isId && hasKey(info.rest, levels.flatten(), ignored) })
     }
 
-    /** A pack's printed price: an "MRP" amount, else any amount with a money sign; the largest. */
+    /** The first line that [words] say is cash given, with its amount on it or right of it, or null. */
+    private fun cashLine(infos: List<LineInfo>, vararg words: Regex): LineInfo? = infos.firstOrNull { info ->
+        words.any { it.containsMatchIn(info.normalised) } &&
+            (info.amounts.isNotEmpty() || columnsRightOf(infos, info).firstOrNull()?.amounts?.isNotEmpty() == true)
+    }
+
+    /**
+     * A pack's printed price: an "MRP" amount, else any amount with a money sign; the largest. A bill whose total line has
+     * no key comes here too ("Summe 12,50 €"): the cash given, and the change below it, are no price (W14 review, BW14a-9).
+     */
     private fun packAmount(infos: List<LineInfo>): Candidate? {
-        val priced = candidates(infos, PRICE_KEYS, PRICE_IGNORED)
+        val priced = prices(infos)
         if (priced.isNotEmpty()) return priced.maxBy { it.value }
-        return infos.filterNot { it.isId }
+        val cash = cashLine(infos, TENDER_LINE, CASH_GIVEN_ABROAD)
+        val row = cash?.let { columnsRightOf(infos, it) }.orEmpty()
+        return infos.filterNot { it.isId || (cash != null && it.index >= cash.index) || it in row }
             .flatMap { info ->
                 info.amounts.indices.filter { info.amounts[it].signed && !mentions(info.labels[it], PRICE_IGNORED) }
-                    .map { Candidate(info.index, info.amounts[it].value, info.amounts[it].currency) }
+                    .map { Candidate(info.index, info.amounts[it], info.amounts[it].currency) }
             }
             .maxByOrNull { it.value }
     }
 
+    /** A pack's "MRP" amounts: on the key's line, or the first of the nearest line to its right when it has none after it. */
+    private fun prices(infos: List<LineInfo>): List<Candidate> = infos.filterNot { it.isId }.flatMap { info ->
+        val right = if (hasKey(info.rest, PRICE_KEYS, PRICE_IGNORED)) columnsRightOf(infos, info).firstOrNull() else null
+        amountsOnTheLine(info, PRICE_KEYS, PRICE_IGNORED) +
+            listOfNotNull(right?.takeUnless { it.isId }?.let { columnAmounts(info, it, restCurrency(info)).firstOrNull() })
+    }
+
     /**
-     * The amounts that belong to one of [keys] and none of [ignored]: on the key's line, or the first of the nearest line
-     * to its right when the key's line has none after it.
+     * A bill's amounts that belong to one of [keys] and none of [ignored]: on the key's line, and in the columns to its
+     * right ([amountsRightOf]) when the key's line has no number after the key, or nothing but one that may be how many
+     * things were bought. Of one row's amounts the largest is the total ([billAmount]), as in one line: a number of things
+     * is below what they cost, and a tax is below the total it is part of (W14 review, BW14a-10).
      */
-    private fun candidates(infos: List<LineInfo>, keys: List<String>, ignored: List<String>): List<Candidate> {
+    private fun totals(infos: List<LineInfo>, keys: List<String>, ignored: List<String>): List<Candidate> =
+        infos.filterNot { it.isId }.flatMap { info ->
+            val own = amountsOnTheLine(info, keys, ignored)
+            val mayGoOn = own.isNotEmpty() && own.all { it.money.mayBeACount } && hasKey(info.labels.last(), keys, ignored) &&
+                !hasWords(info.rest)
+            when {
+                hasKey(info.rest, keys, ignored) -> own + amountsRightOf(infos, info, ignored, keyOnly = own.isEmpty())
+                mayGoOn -> own + amountsRightOf(infos, info, ignored, keyOnly = false)
+                else -> own
+            }
+        }
+
+    /** The amounts of [info] whose own label holds one of [keys] and none of [ignored]. */
+    private fun amountsOnTheLine(info: LineInfo, keys: List<String>, ignored: List<String>): List<Candidate> =
+        info.amounts.indices.filter { hasKey(info.labels[it], keys, ignored) }
+            .map { Candidate(info.index, info.amounts[it], info.amounts[it].currency ?: labelCurrency(info, it)) }
+
+    /**
+     * The amounts in the columns to the right of [info], whose key they are ("Total" | "3" | "720.00"): those of every
+     * column of numbers alone. A column that names a tax, a discount or how many things there are ("GST 21.00", "Items 3")
+     * is passed over. One with other words is the next field and ends the row, but while [keyOnly] holds and nothing was
+     * found, its number is still the total when it comes first ("720.00 only") or in the nearest column ("Incl. GST 420").
+     */
+    private fun amountsRightOf(infos: List<LineInfo>, info: LineInfo, ignored: List<String>, keyOnly: Boolean): List<Candidate> {
         val found = mutableListOf<Candidate>()
-        for (info in infos) {
-            if (info.isId) continue
-            info.amounts.forEachIndexed { i, money ->
-                if (hasKey(info.labels[i], keys, ignored)) {
-                    found += Candidate(info.index, money.value, money.currency ?: labelCurrency(info, i))
-                }
+        // A bare number in a column takes the currency its key names ("Total Amount (AED)" | "10.24"), or a column before it.
+        var named = restCurrency(info)
+        columnsRightOf(infos, info).forEachIndexed { i, column ->
+            if (column.isId) return found
+            if (column.amounts.isNotEmpty() && mentions(INCLUSIVE.replace(column.labels.first(), " "), ignored)) return@forEachIndexed
+            val amounts = columnAmounts(info, column, named)
+            if ((column.labels + column.rest).any(::hasWords)) {
+                val first = column.labels.takeWhile { !hasWords(it) }.size
+                if (keyOnly && found.isEmpty()) found += amounts.take(if (i == 0) first.coerceAtLeast(1) else first)
+                return found
             }
-            if (hasKey(info.rest, keys, ignored)) {
-                val right = rightOf(infos, info)?.takeUnless { it.isId } ?: continue
-                val money = right.amounts.firstOrNull() ?: continue
-                // A bare number in a column takes the currency its key names ("Total Amount (AED)" | "10.24").
-                found += Candidate(info.index, money.value, money.currency ?: labelCurrency(right, 0) ?: restCurrency(info))
-            }
+            found += amounts
+            named = restCurrency(column) ?: named
         }
         return found
     }
+
+    /** The amounts of [column], to the right of [info] whose key they are; one with no sign is in [named], if any. */
+    private fun columnAmounts(info: LineInfo, column: LineInfo, named: String?): List<Candidate> =
+        column.amounts.mapIndexed { i, money -> Candidate(info.index, money, money.currency ?: labelCurrency(column, i) ?: named) }
+
+    /** True when [text] (normalised) holds a word that is no currency's: "cash", never "rs" or "usd". */
+    private fun hasWords(text: String): Boolean =
+        text.split(' ').any { word -> word.any(Char::isLetter) && currencyOfToken(word.uppercase()) == null }
 
     /** True when [label] (normalised) holds one of [keys] as whole words and none of [ignored]. */
     private fun hasKey(label: String, keys: List<String>, ignored: List<String>): Boolean {
@@ -484,13 +581,16 @@ object ReceiptRules {
         return LABEL_TOKEN.findAll(raw).mapNotNull { currencyOfToken(it.value) }.lastOrNull()
     }
 
-    /** The nearest line to the right of [info] in its row, or null. */
-    private fun rightOf(infos: List<LineInfo>, info: LineInfo): LineInfo? {
-        val a = info.line
-        return infos.filter { other ->
-            val b = other.line
-            other !== info && b.left >= a.right - a.height && sameRow(a, b)
-        }.minByOrNull { it.line.left }
+    /** The lines to the right of [info] in its row, nearest first, each one right of the one before. */
+    private fun columnsRightOf(infos: List<LineInfo>, info: LineInfo): List<LineInfo> {
+        val columns = mutableListOf<LineInfo>()
+        var last = info.line
+        for (other in infos.sortedBy { it.line.left }) {
+            if (other === info || other.line.left < last.right - last.height || !sameRow(info.line, other.line)) continue
+            columns += other
+            last = other.line
+        }
+        return columns
     }
 
     /** True when [a] and [b] overlap by at least half the smaller one's height. */
