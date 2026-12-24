@@ -4,11 +4,13 @@ import android.app.Notification
 import android.os.Process
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
+import androidx.core.app.NotificationCompat
 import com.expenses.app.ExpensesApplication
 import com.expenses.app.data.settings.AppSettings
 import com.expenses.app.ingest.NewPaymentsFollowUp
 import com.expenses.app.ingest.NotificationIngest
 import com.expenses.app.ingest.NotificationPost
+import com.expenses.parser.AppKind
 import com.expenses.parser.AppNotification
 import java.time.Clock
 import kotlin.coroutines.cancellation.CancellationException
@@ -152,9 +154,12 @@ class PaymentNotificationReader(
         if (!now.paymentNotificationsOn || !now.onboardingDone) return null
         // 3. The app not switched off.
         if (app.packageName in now.paymentNotificationsAppsOff) return null
-        // 4. Not a group summary, not ongoing, not a foreground service's.
+        // 4. Not a group summary, not ongoing, not a foreground service's. Nor a chat of a payment or bank app: that is a
+        // person's own words, and "paid you ₹1,200" in it is no alert (W14 review, BW14a-3). An email is a message by
+        // nature and settles nothing by itself (PaymentApps.readFromEmail), so a mail app's notification is still read.
         val notification = sbn.notification ?: return null
         if (notification.flags and SKIPPED_FLAGS != 0) return null
+        if (app.kind != AppKind.EMAIL && isChat(notification)) return null
         // 5. Not posted before the feature was turned on, nor before this app was switched back on (edge case 11: what
         // it posted while off and still in the shade at a reconnect is never read).
         val since = now.paymentNotificationsSince ?: return null
@@ -186,6 +191,18 @@ class PaymentNotificationReader(
         /** Step 4: a group summary repeats its children; ongoing and foreground service notifications are not alerts. */
         private const val SKIPPED_FLAGS =
             Notification.FLAG_GROUP_SUMMARY or Notification.FLAG_ONGOING_EVENT or Notification.FLAG_FOREGROUND_SERVICE
+
+        /** How the template extra of every messaging style ends: Android's own and the support library's. */
+        private const val MESSAGING_STYLE = "MessagingStyle"
+
+        /** Step 4: [notification] says it is a conversation. Only its kind is looked at, none of its text. */
+        private fun isChat(notification: Notification): Boolean {
+            val extras = notification.extras ?: return false
+            return notification.category == Notification.CATEGORY_MESSAGE ||
+                extras.containsKey(Notification.EXTRA_MESSAGES) ||
+                extras.getString(Notification.EXTRA_TEMPLATE)?.endsWith(MESSAGING_STYLE) == true ||
+                extras.getString(NotificationCompat.EXTRA_COMPAT_TEMPLATE)?.endsWith(MESSAGING_STYLE) == true
+        }
 
         /**
          * Step 1's first line: [sbn] is a listed app's and of this person's own profile. Of any other notification

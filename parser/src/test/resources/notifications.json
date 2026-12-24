@@ -579,5 +579,680 @@
     "text": "Tap to view.",
     "postedAt": "2026-12-12T19:04:00+05:30",
     "expect": { "type": "payment", "direction": "CREDIT", "amountMinor": 75000, "counterparty": "Kiran Shah" }
+  },
+  {
+    "id": "failed-wasnt-successful",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Google Pay",
+    "text": "Your payment of ₹500 to Rahul Menon wasn't successful",
+    "postedAt": "2026-11-16T18:01:00+05:30",
+    "expect": { "type": "skipped", "reason": "FAILED" }
+  },
+  {
+    "id": "failed-wasnt-successful-curly",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Google Pay",
+    "text": "Your payment of ₹500 to Rahul Menon wasn’t successful",
+    "postedAt": "2026-11-16T18:02:00+05:30",
+    "expect": { "type": "skipped", "reason": "FAILED" }
+  },
+  {
+    "id": "failed-couldnt-be-completed",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Google Pay",
+    "text": "Your payment of ₹500 to Rahul Menon couldn't be completed. Try again.",
+    "postedAt": "2026-11-16T18:03:00+05:30",
+    "expect": { "type": "skipped", "reason": "FAILED" }
+  },
+  {
+    "id": "failed-was-not-completed",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Google Pay",
+    "text": "Payment of ₹500 to Rahul Menon was not completed",
+    "postedAt": "2026-11-16T18:04:00+05:30",
+    "expect": { "type": "skipped", "reason": "FAILED" }
+  },
+  {
+    "id": "failed-not-completed",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Google Pay",
+    "text": "Payment of ₹500 to Swiggy not completed",
+    "postedAt": "2026-11-16T18:05:00+05:30",
+    "expect": { "type": "skipped", "reason": "FAILED" }
+  },
+  {
+    "id": "failed-didnt-go-through",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Your payment didn't go through",
+    "text": "₹500 to Rahul Menon. No money was debited.",
+    "postedAt": "2026-11-16T18:06:00+05:30",
+    "expect": { "type": "skipped", "reason": "FAILED" }
+  },
+  {
+    "id": "failed-wasnt-sent",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Google Pay",
+    "text": "₹500 wasn't sent to Rahul Menon",
+    "postedAt": "2026-11-16T18:07:00+05:30",
+    "expect": { "type": "skipped", "reason": "FAILED" }
+  },
+  {
+    "id": "failed-not-paid-yet",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Google Pay",
+    "text": "You haven't paid ₹500 to Rahul Menon yet",
+    "postedAt": "2026-11-16T18:08:00+05:30",
+    "expect": { "type": "skipped", "reason": "FAILED" }
+  },
+  {
+    "id": "cancelled-successfully-is-not-a-payment",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Google Pay",
+    "text": "Payment of ₹500 to Rahul Menon cancelled successfully",
+    "postedAt": "2026-11-16T18:09:00+05:30",
+    "expect": { "type": "skipped", "reason": "NOT_FINANCIAL" }
+  },
+  {
+    "id": "complete-your-payment-is-not-a-payment",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Complete your payment",
+    "text": "Payment of ₹2,000 to Asha: complete it before 6 PM",
+    "postedAt": "2026-11-16T18:10:00+05:30",
+    "expect": { "type": "skipped", "reason": "NOT_FINANCIAL" }
+  },
+  {
+    "id": "done-then-how-to-report-is-a-payment",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Payment completed",
+    "text": "₹500 to Swiggy. Didn't make this payment? Report it.",
+    "postedAt": "2026-11-16T18:11:00+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 50000, "counterparty": "Swiggy" }
+  },
+  {
+    "id": "done-then-if-you-havent-is-a-payment",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Google Pay",
+    "text": "₹500 paid to Swiggy. If you haven't made this payment, call us.",
+    "postedAt": "2026-11-16T18:12:00+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 50000, "counterparty": "Swiggy" }
+  },
+  {
+    "id": "payment-complete-title-is-a-payment",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Payment complete",
+    "text": "₹500 to Swiggy",
+    "postedAt": "2026-11-16T18:13:00+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 50000, "counterparty": "Swiggy" }
+  },
+  {
+    "id": "someone-elses-group-expense",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Goa trip",
+    "text": "Rahul Menon paid ₹900 for Dinner. Your share is ₹300",
+    "postedAt": "2026-11-16T18:14:00+05:30",
+    "expect": { "type": "skipped", "reason": "NOT_FINANCIAL" }
+  },
+  {
+    "id": "someone-elses-payment-to-a-shop",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Google Pay",
+    "text": "Rahul Menon paid ₹900 to Swiggy",
+    "postedAt": "2026-11-16T18:15:00+05:30",
+    "expect": { "type": "skipped", "reason": "NOT_FINANCIAL" }
+  },
+  {
+    "id": "a-friends-own-words",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Rahul Menon",
+    "text": "I paid ₹500 to the driver",
+    "postedAt": "2026-11-16T18:16:00+05:30",
+    "expect": { "type": "skipped", "reason": "NOT_FINANCIAL" }
+  },
+  {
+    "id": "you-paid-is-a-payment",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Google Pay",
+    "text": "You paid ₹120.00 to Rahul Menon",
+    "postedAt": "2026-11-16T18:17:00+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 12000, "counterparty": "Rahul Menon" }
+  },
+  {
+    "id": "bill-paid-is-a-payment",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Electricity Bill Paid",
+    "text": "₹1,200 to BESCOM",
+    "postedAt": "2026-11-16T18:18:00+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 120000, "counterparty": "Bescom" }
+  },
+  {
+    "id": "recap-across-payments",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Your November summary",
+    "text": "You spent ₹24,310 across 42 payments",
+    "postedAt": "2026-11-16T18:19:00+05:30",
+    "expect": { "type": "skipped", "reason": "NOT_FINANCIAL" }
+  },
+  {
+    "id": "recap-in-a-month",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Google Pay",
+    "text": "You spent ₹24,310 in November",
+    "postedAt": "2026-11-16T18:20:00+05:30",
+    "expect": { "type": "skipped", "reason": "NOT_FINANCIAL" }
+  },
+  {
+    "id": "recap-this-month",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Google Pay",
+    "text": "You've spent ₹24,310 this month on food",
+    "postedAt": "2026-11-16T18:21:00+05:30",
+    "expect": { "type": "skipped", "reason": "NOT_FINANCIAL" }
+  },
+  {
+    "id": "advert-get-it-done",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Recharge now",
+    "text": "Recharge your Jio number with ₹299 and get it done in seconds",
+    "postedAt": "2026-11-16T18:22:00+05:30",
+    "expect": { "type": "skipped", "reason": "NOT_FINANCIAL" }
+  },
+  {
+    "id": "recharge-done-is-a-payment",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Google Pay",
+    "text": "Recharge of ₹299 done",
+    "postedAt": "2026-11-16T18:23:00+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 29900 }
+  },
+  {
+    "id": "advert-get-credited",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Google Pay",
+    "text": "Get ₹5,00,000 credited to your account in 10 minutes",
+    "postedAt": "2026-11-16T18:24:00+05:30",
+    "expect": { "type": "skipped", "reason": "PROMOTION" }
+  },
+  {
+    "id": "advert-pay-or-more-and-get",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Google Pay",
+    "text": "Pay ₹100 or more and get ₹50 credited",
+    "postedAt": "2026-11-16T18:25:00+05:30",
+    "expect": { "type": "skipped", "reason": "PROMOTION" }
+  },
+  {
+    "id": "payment-then-an-offer-is-a-payment",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Google Pay",
+    "text": "₹500 paid to Swiggy. Pay ₹100 or more next time and get ₹50 cashback",
+    "postedAt": "2026-11-16T18:26:00+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 50000, "counterparty": "Swiggy" }
+  },
+  {
+    "id": "chat-paid-you-under-the-senders-name",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Rahul Menon",
+    "text": "Paid you ₹1,200",
+    "postedAt": "2026-11-16T18:27:00+05:30",
+    "expect": { "type": "payment", "direction": "CREDIT", "amountMinor": 120000, "counterparty": null, "confidence": "LOW" }
+  },
+  {
+    "id": "paid-you-on-one-line-names-the-payer",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Google Pay",
+    "text": "Rahul Menon paid you ₹200.00",
+    "postedAt": "2026-11-16T18:28:00+05:30",
+    "expect": { "type": "payment", "direction": "CREDIT", "amountMinor": 20000, "counterparty": "Rahul Menon", "confidence": "HIGH" }
+  },
+  {
+    "id": "under-way-being-processed",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Google Pay",
+    "text": "Payment of ₹1,200 to Rahul Menon is being processed. We'll tell you when it's done",
+    "postedAt": "2026-11-16T18:29:00+05:30",
+    "expect": { "type": "skipped", "reason": "NOT_FINANCIAL" }
+  },
+  {
+    "id": "under-way-in-progress",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Payment processing",
+    "text": "Your payment of ₹1,200 to Rahul Menon is in progress. We'll let you know when it's completed.",
+    "postedAt": "2026-11-16T18:30:00+05:30",
+    "expect": { "type": "skipped", "reason": "NOT_FINANCIAL" }
+  },
+  {
+    "id": "under-way-processing",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Google Pay",
+    "text": "Your payment of ₹1,200 to Rahul Menon is processing. We'll notify you when it's complete.",
+    "postedAt": "2026-11-16T18:31:00+05:30",
+    "expect": { "type": "skipped", "reason": "NOT_FINANCIAL" }
+  },
+  {
+    "id": "under-way-once-it-is-paid",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Google Pay",
+    "text": "Your payment of ₹1,200 to Rahul Menon is processing. We will notify you once it is paid.",
+    "postedAt": "2026-11-16T18:32:00+05:30",
+    "expect": { "type": "skipped", "reason": "NOT_FINANCIAL" }
+  },
+  {
+    "id": "under-way-being-sent",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Google Pay",
+    "text": "₹1,200 is being sent to Rahul Menon",
+    "postedAt": "2026-11-16T18:33:00+05:30",
+    "expect": { "type": "skipped", "reason": "NOT_FINANCIAL" }
+  },
+  {
+    "id": "under-way-almost-done",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Google Pay",
+    "text": "Your payment is almost done. Pay ₹1,200 to Rahul Menon",
+    "postedAt": "2026-11-16T18:34:00+05:30",
+    "expect": { "type": "skipped", "reason": "NOT_FINANCIAL" }
+  },
+  {
+    "id": "under-way-stopped-before-it-completed",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Google Pay",
+    "text": "Your payment of ₹1,200 to Rahul Menon was stopped before it completed",
+    "postedAt": "2026-11-16T18:35:00+05:30",
+    "expect": { "type": "skipped", "reason": "NOT_FINANCIAL" }
+  },
+  {
+    "id": "under-way-scheduled",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Google Pay",
+    "text": "Payment of ₹1,200 to Rahul Menon scheduled successfully",
+    "postedAt": "2026-11-16T18:36:00+05:30",
+    "expect": { "type": "skipped", "reason": "NOT_FINANCIAL" }
+  },
+  {
+    "id": "asks-whether-it-was-successful",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Google Pay",
+    "text": "Was your payment of ₹1,200 to Rahul Menon successful?",
+    "postedAt": "2026-11-16T18:37:00+05:30",
+    "expect": { "type": "skipped", "reason": "NOT_FINANCIAL" }
+  },
+  {
+    "id": "paid-then-cashback-being-processed-is-a-payment",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Google Pay",
+    "text": "Paid ₹500 to Swiggy. Your cashback is being processed.",
+    "postedAt": "2026-11-16T18:38:00+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 50000, "counterparty": "Swiggy" }
+  },
+  {
+    "id": "paid-then-told-when-the-order-is-out-is-a-payment",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Google Pay",
+    "text": "₹500 paid to Swiggy. We'll notify you when the order is out for delivery",
+    "postedAt": "2026-11-16T18:39:00+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 50000, "counterparty": "Swiggy" }
+  },
+  {
+    "id": "paid-to-a-shop-named-once-upon-a-time",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Google Pay",
+    "text": "Payment of ₹500 to Once Upon a Time successful",
+    "postedAt": "2026-11-16T18:40:00+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 50000, "counterparty": "Once Upon a Time" }
+  },
+  {
+    "id": "paid-to-a-shop-named-processing",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Google Pay",
+    "text": "Payment of ₹500 to Acme Food Processing successful",
+    "postedAt": "2026-11-16T18:41:00+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 50000, "counterparty": "Acme Food Processing" }
+  },
+  {
+    "id": "paid-then-never-pay-tip-is-a-payment",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Paid ₹500 to Swiggy",
+    "text": "Never pay anyone to receive money",
+    "postedAt": "2026-11-16T18:42:00+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 50000, "counterparty": "Swiggy" }
+  },
+  {
+    "id": "received-then-never-send-tip-is-a-payment",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Received ₹500 from Rahul Menon",
+    "text": "Never send money to strangers",
+    "postedAt": "2026-11-16T18:43:00+05:30",
+    "expect": { "type": "payment", "direction": "CREDIT", "amountMinor": 50000, "counterparty": "Rahul Menon" }
+  },
+  {
+    "id": "paid-then-you-do-not-pay-tip-is-a-payment",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "₹500 paid to Swiggy",
+    "text": "You do not pay or enter UPI PIN to receive money",
+    "postedAt": "2026-11-16T18:44:00+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 50000, "counterparty": "Swiggy" }
+  },
+  {
+    "id": "spent-then-not-done-by-u-is-a-payment",
+    "kind": "EMAIL",
+    "bankHint": null,
+    "title": "SBI Card",
+    "text": "Rs.450.00 spent on your SBI Credit Card ending 9012 at SWIGGY on 16/11/26. Trxn. not done by u, call 1860 180 1290",
+    "postedAt": "2026-11-16T18:45:00+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 45000, "counterparty": "Swiggy" }
+  },
+  {
+    "id": "paid-then-summary-line-is-a-payment",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Paid ₹180 to Zepto",
+    "text": "Check your December summary in the app",
+    "postedAt": "2026-11-16T18:46:00+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 18000, "counterparty": "Zepto" }
+  },
+  {
+    "id": "successful-then-summary-line-is-a-payment",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Payment successful",
+    "text": "₹180 to Zepto\nCheck your December summary",
+    "postedAt": "2026-11-16T18:47:00+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 18000, "counterparty": "Zepto" }
+  },
+  {
+    "id": "spent-then-monthly-summary-is-a-payment",
+    "kind": "BANK_APP",
+    "bankHint": "ICICI Bank",
+    "title": "ICICI Bank",
+    "text": "INR 450 spent on ICICI Bank Card XX9012 at SWIGGY. Get monthly summary on iMobile",
+    "postedAt": "2026-11-16T18:48:00+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 45000, "counterparty": "Swiggy" }
+  },
+  {
+    "id": "paid-then-cashback-in-3-payments-is-a-payment",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Paid ₹500 to Swiggy",
+    "text": "Earn ₹50 cashback in 3 payments",
+    "postedAt": "2026-11-16T18:49:00+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 50000, "counterparty": "Swiggy" }
+  },
+  {
+    "id": "paid-then-spent-this-month-is-a-payment",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "₹180 paid to Zepto",
+    "text": "You spent ₹4,000 this month",
+    "postedAt": "2026-11-16T18:50:00+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 18000, "counterparty": "Zepto" }
+  },
+  {
+    "id": "spent-in-a-shop-named-after-a-month",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Google Pay",
+    "text": "You spent ₹180 in May Flower Cafe",
+    "postedAt": "2026-11-16T18:51:00+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 18000 }
+  },
+  {
+    "id": "payment-done-emoji-title-is-a-payment",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Payment done 🎉",
+    "text": "₹450 to Swiggy",
+    "postedAt": "2026-11-16T18:52:00+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 45000, "counterparty": "Swiggy" }
+  },
+  {
+    "id": "recharge-done-check-mark-is-a-payment",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Recharge done ✅",
+    "text": "₹299 to Airtel",
+    "postedAt": "2026-11-16T18:53:00+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 29900, "counterparty": "Airtel" }
+  },
+  {
+    "id": "recharge-done-from-your-account-is-a-payment",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Airtel",
+    "text": "Recharge of ₹299 done from your HDFC Bank a/c",
+    "postedAt": "2026-11-16T18:54:00+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 29900 }
+  },
+  {
+    "id": "payment-done-by-upi-is-a-payment",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Paytm",
+    "text": "Payment of ₹450 done by UPI to Swiggy",
+    "postedAt": "2026-11-16T18:55:00+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 45000, "counterparty": "Swiggy" }
+  },
+  {
+    "id": "bill-payment-done-of-is-a-payment",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "BESCOM",
+    "text": "Bill payment done of ₹1,200 to BESCOM",
+    "postedAt": "2026-11-16T18:56:00+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 120000, "counterparty": "Bescom" }
+  },
+  {
+    "id": "to-get-done-by-a-day-is-not-a-payment",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Google Pay",
+    "text": "Payment of ₹2,000 to Asha, have it all done by Friday",
+    "postedAt": "2026-11-16T18:57:00+05:30",
+    "expect": { "type": "skipped", "reason": "NOT_FINANCIAL" }
+  },
+  {
+    "id": "toll-paid-is-a-payment",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Toll paid ₹85 at Kherki Daula",
+    "text": "",
+    "postedAt": "2026-11-16T18:58:00+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 8500, "counterparty": "Kherki Daula" }
+  },
+  {
+    "id": "challan-paid-is-a-payment",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Challan paid ₹500 to Delhi Traffic Police",
+    "text": "",
+    "postedAt": "2026-11-16T18:59:00+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 50000, "counterparty": "Delhi Traffic Police" }
+  },
+  {
+    "id": "maintenance-paid-is-a-payment",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Maintenance paid ₹2,500 to Prestige Society",
+    "text": "",
+    "postedAt": "2026-11-16T19:00:00+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 250000, "counterparty": "Prestige Society" }
+  },
+  {
+    "id": "sip-paid-is-a-payment",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "SIP paid ₹1,000 to Groww",
+    "text": "",
+    "postedAt": "2026-11-16T19:01:00+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 100000, "counterparty": "Groww" }
+  },
+  {
+    "id": "netflix-paid-from-own-bank-is-a-payment",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Netflix paid ₹199 from HDFC Bank",
+    "text": "",
+    "postedAt": "2026-11-16T19:02:00+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 19900 }
+  },
+  {
+    "id": "gym-paid-from-own-account-is-a-payment",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Fitness First paid ₹1,999 from your account",
+    "text": "",
+    "postedAt": "2026-11-16T19:03:00+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 199900 }
+  },
+  {
+    "id": "airtel-fiber-paid-is-a-payment",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Airtel Fiber paid ₹1,000",
+    "text": "",
+    "postedAt": "2026-11-16T19:04:00+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 100000 }
+  },
+  {
+    "id": "someone-else-paid-from-their-account",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Google Pay",
+    "text": "I paid ₹500 from my HDFC account",
+    "postedAt": "2026-11-16T19:05:00+05:30",
+    "expect": { "type": "skipped", "reason": "NOT_FINANCIAL" }
+  },
+  {
+    "id": "paid-then-someone-elses-line-is-a-payment",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Google Pay",
+    "text": "₹500 paid to Swiggy\nRahul Menon sent ₹200 for lunch",
+    "postedAt": "2026-11-16T19:06:00+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 50000, "counterparty": "Swiggy" }
+  },
+  {
+    "id": "advert-pay-and-get",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Paytm",
+    "text": "Pay ₹500 and get ₹50 credited",
+    "postedAt": "2026-11-16T19:07:00+05:30",
+    "expect": { "type": "skipped", "reason": "PROMOTION" }
+  },
+  {
+    "id": "advert-spend-get",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Paytm",
+    "text": "Spend ₹700, get ₹50 credited to your account",
+    "postedAt": "2026-11-16T19:08:00+05:30",
+    "expect": { "type": "skipped", "reason": "PROMOTION" }
+  },
+  {
+    "id": "advert-pay-your-bill-and-get",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Paytm",
+    "text": "Pay your bill of ₹500 and get ₹50 credited",
+    "postedAt": "2026-11-16T19:09:00+05:30",
+    "expect": { "type": "skipped", "reason": "PROMOTION" }
+  },
+  {
+    "id": "advert-credited-in-10-minutes",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Paytm",
+    "text": "₹5,00,000 credited to your account in 10 minutes. Check eligibility",
+    "postedAt": "2026-11-16T19:10:00+05:30",
+    "expect": { "type": "skipped", "reason": "PROMOTION" }
+  },
+  {
+    "id": "credited-to-your-account-is-money-in",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Paytm",
+    "text": "₹500 credited to your account",
+    "postedAt": "2026-11-16T19:11:00+05:30",
+    "expect": { "type": "payment", "direction": "CREDIT", "amountMinor": 50000 }
+  },
+  {
+    "id": "total-spent-this-month",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Paytm",
+    "text": "₹24,310 spent this month",
+    "postedAt": "2026-11-16T19:12:00+05:30",
+    "expect": { "type": "skipped", "reason": "NOT_FINANCIAL" }
+  },
+  {
+    "id": "total-paid-in-a-month",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Google Pay",
+    "text": "You paid ₹24,310 in November",
+    "postedAt": "2026-11-16T19:13:00+05:30",
+    "expect": { "type": "skipped", "reason": "NOT_FINANCIAL" }
+  },
+  {
+    "id": "total-spent-in-a-month",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Google Pay",
+    "text": "Total spent in November: ₹24,310",
+    "postedAt": "2026-11-16T19:14:00+05:30",
+    "expect": { "type": "skipped", "reason": "NOT_FINANCIAL" }
+  },
+  {
+    "id": "spent-then-a-summary-names-nobody",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Google Pay",
+    "text": "₹24,310 spent. Here is your November summary",
+    "postedAt": "2026-11-16T19:15:00+05:30",
+    "expect": { "type": "skipped", "reason": "NOT_FINANCIAL" }
   }
 ]

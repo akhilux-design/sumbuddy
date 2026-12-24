@@ -2,9 +2,11 @@ package com.expenses.app.notify
 
 import android.app.Application
 import android.app.Notification
+import android.app.Person
 import android.os.Process
 import android.os.UserHandle
 import android.service.notification.StatusBarNotification
+import androidx.core.app.NotificationCompat
 import com.expenses.app.data.category.Category
 import com.expenses.app.data.model.Expense
 import com.expenses.app.data.model.ExpenseSource
@@ -135,6 +137,37 @@ class PaymentNotificationGateTest {
         for (flag in listOf(Notification.FLAG_GROUP_SUMMARY, Notification.FLAG_ONGOING_EVENT, Notification.FLAG_FOREGROUND_SERVICE)) {
             assertNull("flag $flag", reader.postOf(sbn(GPAY, flags = flag)))
         }
+    }
+
+    /**
+     * W14 review (BW14a-3): a chat inside Google Pay is a person's own words, so "paid you ₹1,200" in it is no payment
+     * alert. A mail app may post its emails as messages, and those are still read: an email settles nothing by itself.
+     */
+    @Test fun aChatInAPaymentOrBankAppIsNotRead() = runTest {
+        val rahul = Person.Builder().setName("Rahul").build()
+        val style = Notification.MessagingStyle(Person.Builder().setName("Arjun").build())
+            .addMessage("I paid you ₹1,200, check", nov(16, 9, 12).toEpochMilli(), rahul)
+        val chat = { Notification.Builder(app, CHANNEL).setStyle(style).build() }
+        val compat = NotificationCompat.Builder(app, CHANNEL)
+            .setStyle(
+                NotificationCompat.MessagingStyle(androidx.core.app.Person.Builder().setName("Arjun").build())
+                    .addMessage("paid you ₹1,200", nov(16, 9, 12).toEpochMilli(), androidx.core.app.Person.Builder().setName("Rahul").build()),
+            ).build()
+        val marked = {
+            Notification.Builder(app, CHANNEL).setContentTitle("Rahul").setContentText("paid you ₹1,200")
+                .setCategory(Notification.CATEGORY_MESSAGE).build()
+        }
+
+        for (packageName in listOf(GPAY, PHONEPE, "com.csam.icici.bank.imobile")) {
+            assertNull(packageName, reader.postOf(sbn(packageName, notification = chat())))
+            assertNull(packageName, reader.postOf(sbn(packageName, notification = marked())))
+        }
+        assertNull(reader.postOf(sbn(GPAY, notification = compat)))
+        assertNotNull(reader.postOf(sbn(GMAIL, notification = marked())))
+        // An alert is not a chat, whatever other kind the app gives it.
+        val alert = Notification.Builder(app, CHANNEL).setContentTitle("Rahul paid you ₹1,200")
+            .setCategory(Notification.CATEGORY_STATUS).build()
+        assertNotNull(reader.postOf(sbn(GPAY, notification = alert)))
     }
 
     @Test fun aNotificationPostedBeforeTheFeatureWasTurnedOnIsNotRead() = runTest {

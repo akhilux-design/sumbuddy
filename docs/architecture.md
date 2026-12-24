@@ -922,7 +922,8 @@ Part of 1.0.0, off until the person turns it on (docs/product.md "Small payments
   connects it reads what the listed apps still have in the shade, once.
 - **The gates.** `PaymentNotificationReader` checks, in this order, before it touches the text: a listed app that is
   on this phone; the feature on and onboarding done; the app not switched off; not a group summary, not ongoing, not a
-  foreground service's; not posted before the feature, or that app, was turned on. Only then are the title and the
+  foreground service's, and in a payment or bank app not a chat (a messaging style or the message category: a person's
+  own words are no alert); not posted before the feature, or that app, was turned on. Only then are the title and the
   text put together in memory and handed to `NotificationIngest`. It never goes through WorkManager, an intent or a
   file.
 - **The apps.** `PaymentApps` is a fixed list of 13 packages in the code, each with its `AppKind` (email, payment app
