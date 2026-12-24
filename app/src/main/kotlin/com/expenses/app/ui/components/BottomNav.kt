@@ -19,33 +19,43 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.expenses.app.R
-import com.expenses.app.ui.components.core.AppText
 import com.expenses.app.ui.components.core.EdgeHeight
 import com.expenses.app.ui.icons.TintedIcon
+import com.expenses.app.ui.motion.PressIndication
 import com.expenses.app.ui.motion.rememberPressDrop
 import com.expenses.app.ui.theme.AppTheme
 import com.expenses.app.ui.theme.LocalAppHaptics
@@ -60,13 +70,16 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.launch
 
-/** The four main places of the app, in the order the bottom navigation shows them. */
+/** The five main places of the app, in the order the bottom navigation shows them (1.0.0 part J, spec-J.md R1). */
 enum class MainTab {
     /** The month's spending, the latest payments and anything waiting for a decision. */
     Home,
 
     /** The groups and friends the user splits with, and what each owes. */
     Groups,
+
+    /** The form that adds an expense or income by hand: the plus in the middle of the bar. */
+    Add,
 
     /** Every payment, grouped by day, with filters. */
     Activity,
@@ -78,11 +91,8 @@ enum class MainTab {
 /** Width of the border of the dock. The design counts it as part of the dock's inner spacing. */
 private val BottomNavDockBorder = 1.5.dp
 
-/**
- * The space between the top of [BottomNav] and the top of its dock (the pill-shaped bar). Home's floating "+ Add
- * expense" measures its 12 above the dock from it (build/keep/v1.0.0/spec-F.md b1).
- */
-val BottomNavDockTop = Space.s16
+/** The space between the top of [BottomNav] and the top of its dock (the pill-shaped bar). */
+private val BottomNavDockTop = Space.s16
 
 /** Size of a tab that is not active. It is also its touch area. */
 private val BottomNavTabSize = 48.dp
@@ -90,12 +100,14 @@ private val BottomNavTabSize = 48.dp
 /** Size of the icon of a tab, active or not. */
 private val BottomNavIconSize = 24.dp
 
-/** The pill's face is at least this tall: 12 + 24 (icon) + 12. A large font makes it taller. */
-private val BottomNavPillHeight = 48.dp
+/** Size of the plus's dark circle at rest, centred in its 48 dp slot. */
+private val BottomNavAddFace = 40.dp
 
-/** The pill's padding: [Space.s16] left and right, [Space.s12] top and bottom. */
-private val BottomNavPillPaddingH = Space.s16
-private val BottomNavPillPaddingV = Space.s12
+/** The pill's padding, on every side. */
+private val BottomNavPillPadding = Space.s12
+
+/** The names show only while the widest pill leaves this much of the room it has (spec-J.md R8), so items never touch. */
+private val BottomNavNameSpare = 4.dp
 
 /** The pill's progress stops within this of its target. */
 private const val PILL_THRESHOLD = 0.001f
@@ -153,6 +165,20 @@ class BottomNavMotion private constructor(progress: FloatArray) {
         }
     }
 
+    /** Holds the pill [done] of the way (0 to 1) from [from] to [to], the new name as far in: for previews and tests. */
+    internal suspend fun holdBetween(from: MainTab, to: MainTab, done: Float) {
+        heading = to
+        MainTab.entries.forEach { tab ->
+            val progress = when (tab) {
+                from -> 1f - done
+                to -> done
+                else -> 0f
+            }
+            pill[tab.ordinal].snapTo(progress)
+            names[tab.ordinal].snapTo(if (tab == to) done else if (tab == from && done == 0f) 1f else 0f)
+        }
+    }
+
     companion object {
         private val TAB_COUNT = MainTab.entries.size
 
@@ -187,16 +213,22 @@ private suspend fun Animatable<Float, AnimationVector1D>.springTo(target: Float)
 private const val FRAME_NANOS = 16_666_667L
 
 /**
- * The bottom navigation: a pill-shaped dock with the four main tabs. The active tab is a raised pill with its
- * icon and name; the other three show only an icon. It does not add space for the system navigation bar: the
- * screen that holds it does.
+ * The bottom navigation: a pill-shaped dock with the five main tabs. The active tab is a raised pill with its icon and
+ * name; the others show only an icon, and the plus of Add stands in a dark circle (`color/bg/inverse`, 40). It does not
+ * add space for the system navigation bar: the screen that holds it does.
+ *
+ * **Names** (build/keep/v1.0.0/spec-J.md R7, R8). The bar has one look at a time: with every tab's name in its pill, or,
+ * when one of them does not fit (larger text, a narrow phone), icons alone whichever tab is active ([BottomNavItems]).
+ * A name is never cut. Screen readers say the names in both looks.
  *
  * **Motion** (`design/spec/motion.md`, "Tab change"). One green pill slides from the tab it was on to [active]: its x
  * and width follow `motion/spring/pill` (slight overshoot), and an interrupted slide carries on from where it is. The
  * new tab widens as its name fades in, the old one narrows as its name fades out, and the other icons glide (space
- * between). Each icon changes colour with the pill. A tap on another tab plays `haptic/selection`. The pill presses like
- * a 3D face (`motion/spring/press`, no press haptic); the other tabs show the pressed overlay in their 48 dp circle.
- * With Remove animations on, it jumps.
+ * between). The pill is a puck on the dock: it covers what it slides over, the plus's circle too, which never moves or
+ * fades. No icon fades between two colours: what lies over the pill is `color/text/on-brand`, the rest keeps its own
+ * colour, cut at the pill's edge; a name shows only where the pill lies. A tap on another tab plays `haptic/selection`.
+ * The pill presses like a 3D face (`motion/spring/press`, no press haptic); the other tabs show the pressed overlay in
+ * their 48 dp circle. With Remove animations on, it jumps.
  *
  * @param active the tab whose screen is showing.
  * @param onSelect called with the tab that was tapped. It is also called when the active tab is tapped again.
@@ -226,6 +258,8 @@ fun BottomNav(
     val sources = remember { MainTab.entries.map { MutableInteractionSource() } }
     // The pill presses from the active tab's own selectable (its whole slot), without the press haptic.
     val drop = rememberPressDrop(source = sources[active.ordinal], enabled = true, haptic = false)
+    val labels = MainTab.entries.map { it.label() }
+    val items = rememberBottomNavItems(labels)
 
     Layout(
         modifier = modifier
@@ -237,13 +271,13 @@ fun BottomNav(
             .padding(BottomNavDockBorder + Space.s8)
             .selectableGroup(),
         content = {
-            BottomNavPill(drop)
             MainTab.entries.forEach { tab ->
-                BottomNavTab(
+                BottomNavSlot(
                     tab = tab,
+                    label = labels[tab.ordinal],
                     selected = tab == active,
+                    items = items,
                     progress = pill[tab.ordinal],
-                    nameAlpha = names[tab.ordinal],
                     drop = if (tab == active) drop else null,
                     source = sources[tab.ordinal],
                     onClick = {
@@ -252,26 +286,15 @@ fun BottomNav(
                     },
                 )
             }
+            BottomNavPill(items, active, pill, names, drop)
         },
     ) { measurables, constraints ->
-        val available = constraints.maxWidth
-        val compact = BottomNavTabSize.roundToPx()
-        // As the old Row's weight did: the three icon tabs keep their size when a large font makes the pill wider.
-        val tabMax = (available - (MainTab.entries.size - 1) * compact).coerceAtLeast(compact)
-        val tabs = measurables.drop(1).map { it.measure(Constraints(maxWidth = tabMax)) }
-        val gap = ((available - tabs.sumOf { it.width }) / (tabs.size - 1).coerceAtLeast(1)).coerceAtLeast(0)
-        val xs = tabs.runningFold(0) { x, placeable -> x + placeable.width + gap }
-        // The pill sits where the tabs' progress puts it: on one tab at rest, between two while it slides. The
-        // progress values add up to 1 (springs superpose), so this is a weighted average of the tab slots.
-        val weights = pill.map { it.value }
-        val total = weights.sum().takeIf { it > MIN_WEIGHT } ?: 1f
-        val pillX = tabs.indices.sumOf { (weights[it] * xs[it]).toDouble() }.toFloat() / total
-        val pillWidth = tabs.indices.sumOf { (weights[it] * tabs[it].width).toDouble() }.toFloat() / total
-        val height = tabs.maxOf { it.height }
-        val pillFace = measurables.first().measure(Constraints.fixed(pillWidth.roundToInt().coerceAtLeast(0), height))
-        layout(available, height) {
-            pillFace.placeRelative(pillX.roundToInt(), 0)
-            tabs.forEachIndexed { i, placeable -> placeable.placeRelative(xs[i], (height - placeable.height) / 2) }
+        val places = items.at(constraints.maxWidth) { pill[it].value }
+        val slots = measurables.dropLast(1).mapIndexed { i, slot -> slot.measure(Constraints.fixed(places.widths[i], places.height)) }
+        val over = measurables.last().measure(Constraints.fixed(constraints.maxWidth, places.height))
+        layout(constraints.maxWidth, places.height) {
+            slots.forEachIndexed { i, slot -> slot.placeRelative(places.xs[i], 0) }
+            over.placeRelative(0, 0)
         }
     }
 }
@@ -280,111 +303,195 @@ fun BottomNav(
 private const val MIN_WEIGHT = 0.01f
 
 /**
- * The green pill behind the tabs: a face in `color/brand/primary` over its edge in `color/brand/edge`, 5 dp under it
- * (`DROP_SHADOW(0,5,0)`). The face drops [drop] x 4 dp while pressed, leaving a 1 dp lip, as a 3D face does.
+ * The sizes of the bar's items on this phone, in pixels, and where they go ([at]).
+ *
+ * @param names each tab's name on one line at the phone's text size, in the order of [MainTab].
+ * @param nameHeight the height of one line of a name, as the design counts it.
+ */
+@Stable
+internal class BottomNavItems(density: Density, val names: List<TextLayoutResult>, val nameHeight: Int) {
+    /** A closed item, and the open one without its name. */
+    val slot: Int = with(density) { BottomNavTabSize.roundToPx() }
+    val icon: Int = with(density) { BottomNavIconSize.roundToPx() }
+    private val edge = with(density) { EdgeHeight.roundToPx() }
+    private val padding = with(density) { BottomNavPillPadding.roundToPx() }
+    private val gap = with(density) { Space.s8.roundToPx() }
+    private val spare = with(density) { BottomNavNameSpare.roundToPx() }
+
+    /** Where a name starts in its tab: 12, the icon and 8. */
+    val nameX: Int = padding + icon + gap
+
+    /** Each tab's pill with its name in it: 12 + 24 + 8 + the name + 12. */
+    val pillWidths: List<Int> = names.map { maxOf(slot, nameX + it.size.width + padding) }
+
+    /**
+     * Whether the names show in a dock [width] wide: only when every tab's pill is [BottomNavNameSpare] narrower than the
+     * room it has beside the four closed items.
+     */
+    fun showsNames(width: Int): Boolean = pillWidths.max() <= width - (pillWidths.size - 1) * slot - spare
+
+    /** Where everything goes in a dock [width] wide, with each tab selected as far as [progress] says (0 to 1). */
+    fun at(width: Int, progress: (tab: Int) -> Float): BottomNavPlaces {
+        val named = showsNames(width)
+        val weights = List(pillWidths.size, progress)
+        val widths = pillWidths.mapIndexed { i, full -> if (named) lerp(slot, full, weights[i].coerceIn(0f, 1f)) else slot }
+        val space = ((width - widths.sum()) / (widths.size - 1)).coerceAtLeast(0)
+        val xs = widths.runningFold(0) { x, w -> x + w + space }.dropLast(1)
+        // The pill sits where the tabs' progress puts it: on one tab at rest, between two while it slides. The
+        // progress values add up to 1 (springs superpose), so this is a weighted average of the tabs' places.
+        val total = weights.sum().takeIf { it > MIN_WEIGHT } ?: 1f
+        val pillX = weights.indices.sumOf { (weights[it] * xs[it]).toDouble() }.toFloat() / total
+        val pillWidth = weights.indices.sumOf { (weights[it] * widths[it]).toDouble() }.toFloat() / total
+        // The face: 12, the icon or one line of the name, 12. A larger text size makes it taller.
+        val face = if (named) maxOf(slot, nameHeight + 2 * padding) else slot
+        return BottomNavPlaces(xs, widths, pillX.roundToInt(), pillWidth.roundToInt().coerceAtLeast(0), face, face + edge, named)
+    }
+
+    /** The top of a tab's icon box ([slot] high) in a bar [height] high: centred in it, or on the pill's face when selected. */
+    fun iconTop(height: Int, progress: Float): Int =
+        lerp((height - slot) / 2, (height - edge - slot) / 2, progress.coerceIn(0f, 1f))
+}
+
+/**
+ * Where the bar's items are, in pixels inside the dock: each tab's start and width, the pill's, the height of the pill's
+ * face and of the bar (the face and its edge), and whether the names show.
+ */
+@Immutable
+internal class BottomNavPlaces(
+    val xs: List<Int>,
+    val widths: List<Int>,
+    val pillX: Int,
+    val pillWidth: Int,
+    val face: Int,
+    val height: Int,
+    val named: Boolean,
+)
+
+/** The bar's [BottomNavItems] for the names [labels], measured again when the phone's text or display size changes. */
+@Composable
+internal fun rememberBottomNavItems(labels: List<String>): BottomNavItems {
+    val measurer = rememberTextMeasurer(cacheSize = labels.size)
+    val density = LocalDensity.current
+    val style = AppTheme.type.bodyMStrong
+    return remember(measurer, density, style, labels) {
+        val names = labels.map { measurer.measure(it, style, softWrap = false, maxLines = 1) }
+        // One line as the design counts it (AppText does the same): the style's line height, not the font's own.
+        val line = with(density) { style.lineHeight.roundToPx() }
+        val drawn = names.maxOf { it.size.height }
+        BottomNavItems(density, names, if (line in 1..drawn) line else drawn)
+    }
+}
+
+/**
+ * The green pill over the dock, and what lies on it: a face in `color/brand/primary` over its edge in `color/brand/edge`,
+ * 5 dp under it (`DROP_SHADOW(0,5,0)`), then every icon and the names in `color/text/on-brand`, cut at the pill's edge.
+ * The dock's own icons are drawn under it ([BottomNavSlot]). The face drops [drop] x 4 dp while pressed, leaving a 1 dp
+ * lip, as a 3D face does, and the [active] tab's icon and name go down with it. Everything is read while drawing only.
  */
 @Composable
-private fun BottomNavPill(drop: State<Float>) {
+private fun BottomNavPill(
+    items: BottomNavItems,
+    active: MainTab,
+    pill: List<State<Float>>,
+    names: List<State<Float>>,
+    drop: State<Float>,
+) {
     val colors = AppTheme.colors
+    val icons = MainTab.entries.map { painterResource(it.iconRes) }
+    val onBrand = remember(colors) { ColorFilter.tint(colors.textOnBrand) }
+    val shape = remember { Path() }
     Box(
         modifier = Modifier.drawBehind {
-            val edge = EdgeHeight.toPx()
-            val face = Size(size.width, (size.height - edge).coerceAtLeast(0f))
-            val r = minOf(face.height, face.width) / 2f
-            drawRoundRect(colors.brandEdge, topLeft = Offset(0f, edge), size = face, cornerRadius = CornerRadius(r, r))
-            drawRoundRect(
-                colors.brandPrimary,
-                topLeft = Offset(0f, drop.value * Motion.PressDistance.toPx()),
-                size = face,
-                cornerRadius = CornerRadius(r, r),
-            )
+            val places = items.at(size.width.roundToInt()) { pill[it].value }
+            fun left(x: Int, width: Int): Float = if (layoutDirection == LayoutDirection.Rtl) size.width - x - width else x.toFloat()
+            val down = drop.value * Motion.PressDistance.toPx()
+            val face = Size(places.pillWidth.toFloat(), places.face.toFloat())
+            val edgeAt = Offset(left(places.pillX, places.pillWidth), EdgeHeight.toPx())
+            val faceAt = Offset(edgeAt.x, down)
+            val corner = CornerRadius(minOf(face.height, face.width) / 2f)
+            drawRoundRect(colors.brandEdge, topLeft = edgeAt, size = face, cornerRadius = corner)
+            drawRoundRect(colors.brandPrimary, topLeft = faceAt, size = face, cornerRadius = corner)
+            shape.rewind()
+            shape.addRoundRect(RoundRect(Rect(edgeAt, face), corner))
+            shape.addRoundRect(RoundRect(Rect(faceAt, face), corner))
+            clipPath(shape) {
+                MainTab.entries.forEachIndexed { i, tab ->
+                    val top = items.iconTop(places.height, pill[i].value) + if (tab == active) down else 0f
+                    val inset = (items.slot - items.icon) / 2
+                    translate(left(places.xs[i] + inset, items.icon), top + inset) {
+                        with(icons[i]) { draw(Size(items.icon.toFloat(), items.icon.toFloat()), colorFilter = onBrand) }
+                    }
+                    val alpha = names[i].value.coerceIn(0f, 1f)
+                    if (places.named && alpha > 0f) {
+                        val name = items.names[i]
+                        val nameTop = (items.slot - items.nameHeight) / 2 + (items.nameHeight - name.size.height) / 2
+                        val nameAt = Offset(left(places.xs[i] + items.nameX, name.size.width), top + nameTop)
+                        drawText(name, color = colors.textOnBrand, topLeft = nameAt, alpha = alpha)
+                    }
+                }
+            }
         },
     )
 }
 
 /**
- * One tab: its icon and its name, as wide as its [progress] makes it: 48 dp when not active, the pill's width (16 +
- * icon + 8 + name + 16) when active. The name is clipped while the tab widens. Read out as the tab's name, with its
- * selected state.
+ * One tab as the dock shows it, under the pill: its icon, in `color/text/tertiary`, or for the plus its 40 dp circle in
+ * `color/bg/inverse` with the plus in `color/text/inverse`. As wide as the bar places it ([BottomNavItems.at]). Read out
+ * as the tab's name, with its selected state.
+ *
+ * Pressed while another tab is active, it shows `state/pressed` in its 48 dp circle; the plus shows it behind its circle,
+ * as a ring, and `color/text/inverse` at 10% on the circle itself (R12). The active tab presses as the pill.
  *
  * @param progress how far this tab is selected, 0 to 1.
- * @param nameAlpha the alpha of the name.
- * @param drop the pill's press, for the active tab: its icon and name go down with the face.
+ * @param drop the pill's press, for the active tab: its icon goes down with the face.
  * @param source the interactions of this tab's `selectable`; the pill presses from the active tab's.
  */
 @Composable
-private fun BottomNavTab(
+private fun BottomNavSlot(
     tab: MainTab,
+    label: String,
     selected: Boolean,
+    items: BottomNavItems,
     progress: State<Float>,
-    nameAlpha: State<Float>,
     drop: State<Float>?,
     source: MutableInteractionSource,
     onClick: () -> Unit,
 ) {
     val colors = AppTheme.colors
-    val label = tab.label()
+    val add = tab == MainTab.Add
     // The active tab presses as a 3D face (the pill), so it gets no overlay; the others show it in their circle.
-    val indication = if (selected) null else LocalIndication.current
+    val pressed = if (selected) null else LocalIndication.current
+    val pressedFace = if (selected) null else PressIndication(colors.textInverse.copy(alpha = Motion.PressedOverlayAlpha))
     Layout(
         content = {
+            // What stays in its place: the plus's circle, and the ring its press shows behind it.
+            Box(modifier = Modifier.size(BottomNavTabSize), contentAlignment = Alignment.Center) {
+                if (add) {
+                    Box(Modifier.matchParentSize().clip(CircleShape).indication(source, pressed))
+                    Box(Modifier.size(BottomNavAddFace).clip(CircleShape).background(colors.bgInverse).indication(source, pressedFace))
+                }
+            }
             Box(
                 modifier = Modifier
                     .size(BottomNavTabSize)
                     .clip(CircleShape)
-                    .indication(source, indication),
+                    .indication(source, if (add) null else pressed),
                 contentAlignment = Alignment.Center,
             ) {
-                // Two tints crossfaded with the pill, read in the layer only: text/tertiary off the pill, on-brand on it.
-                TintedIcon(
-                    id = tab.iconRes,
-                    size = BottomNavIconSize,
-                    tint = colors.textTertiary,
-                    modifier = Modifier.graphicsLayer { alpha = 1f - progress.value.coerceIn(0f, 1f) },
-                )
-                TintedIcon(
-                    id = tab.iconRes,
-                    size = BottomNavIconSize,
-                    tint = colors.textOnBrand,
-                    modifier = Modifier.graphicsLayer { alpha = progress.value.coerceIn(0f, 1f) },
-                )
+                TintedIcon(id = tab.iconRes, size = BottomNavIconSize, tint = if (add) colors.textInverse else colors.textTertiary)
             }
-            AppText(
-                text = label,
-                style = AppTheme.type.bodyMStrong,
-                color = colors.textOnBrand,
-                maxLines = 1,
-                modifier = Modifier
-                    .clearAndSetSemantics { }
-                    .graphicsLayer { alpha = nameAlpha.value },
-            )
         },
         modifier = Modifier
             .selectable(selected = selected, interactionSource = source, indication = null, role = Role.Tab, onClick = onClick)
-            .semantics { contentDescription = label }
-            .clipToBounds(),
+            .semantics { contentDescription = label },
     ) { measurables, constraints ->
-        val s = progress.value.coerceIn(0f, 1f)
-        val compact = BottomNavTabSize.roundToPx()
-        val icon = BottomNavIconSize.roundToPx()
-        val padH = BottomNavPillPaddingH.roundToPx()
-        val gap = Space.s8.roundToPx()
-        val circle = measurables[0].measure(Constraints.fixed(compact, compact))
-        val nameMax = (constraints.maxWidth - 2 * padH - icon - gap).coerceAtLeast(0)
-        val name = measurables[1].measure(Constraints(maxWidth = nameMax))
-        val faceHeight = maxOf(BottomNavPillHeight.roundToPx(), name.height + 2 * BottomNavPillPaddingV.roundToPx())
-        val height = faceHeight + EdgeHeight.roundToPx()
-        val full = (padH + icon + gap + name.width + padH).coerceIn(compact, maxOf(compact, constraints.maxWidth))
-        val width = lerp(compact, full, s)
-        // Off the pill the 48 dp circle is centred in the tab; on it, the icon is centred on the face, 16 from its start.
-        val circleX = lerp(0, padH - (compact - icon) / 2, s)
-        val circleY = lerp((height - compact) / 2, (faceHeight - compact) / 2, s)
-        val nameX = circleX + (compact + icon) / 2 + gap
-        val nameY = circleY + (compact - name.height) / 2
-        val press = Motion.PressDistance.toPx()
-        layout(width, height) {
-            circle.placeRelativeWithLayer(circleX, circleY) { translationY = (drop?.value ?: 0f) * press }
-            name.placeRelativeWithLayer(nameX, nameY) { translationY = (drop?.value ?: 0f) * press }
+        val height = constraints.maxHeight
+        val (still, icon) = measurables.map { it.measure(Constraints.fixed(items.slot, items.slot)) }
+        layout(constraints.maxWidth, height) {
+            still.placeRelative(0, items.iconTop(height, 0f))
+            icon.placeRelativeWithLayer(0, items.iconTop(height, progress.value)) {
+                translationY = (drop?.value ?: 0f) * Motion.PressDistance.toPx()
+            }
         }
     }
 }
@@ -392,12 +499,13 @@ private fun BottomNavTab(
 /** [start] to [stop] by [fraction], rounded. */
 private fun lerp(start: Int, stop: Int, fraction: Float): Int = (start + (stop - start) * fraction).roundToInt()
 
-/** Name of the tab as the design writes it. Shown in the active pill and read out for the icon-only tabs. */
+/** Name of the tab as the design writes it. Shown in the active pill and read out for every tab. */
 @Composable
 private fun MainTab.label(): String = stringResource(
     when (this) {
         MainTab.Home -> R.string.shell_tab_home
         MainTab.Groups -> R.string.shell_tab_groups
+        MainTab.Add -> R.string.shell_tab_add
         MainTab.Activity -> R.string.shell_tab_activity
         MainTab.You -> R.string.shell_tab_you
     },
@@ -408,6 +516,7 @@ private val MainTab.iconRes: Int
     @DrawableRes get() = when (this) {
         MainTab.Home -> R.drawable.ic_nav_home
         MainTab.Groups -> R.drawable.ic_nav_groups
+        MainTab.Add -> R.drawable.ic_plus_line
         MainTab.Activity -> R.drawable.ic_nav_activity
         MainTab.You -> R.drawable.ic_nav_you
     }

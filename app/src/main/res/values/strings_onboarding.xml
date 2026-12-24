@@ -99,7 +99,8 @@
     <string name="onboarding_nothing_today_title">Start from today</string>
     <string name="onboarding_nothing_today_body">New payments show up as soon as the SMS arrives.</string>
     <string name="onboarding_nothing_by_hand_title">Or add them by hand</string>
-    <string name="onboarding_nothing_by_hand_body">Tap + Add on Home any time.</string>
+    <!-- 1.0.0 part J (J 305): the plus is Add in the bottom bar; Home has no Add button any more. -->
+    <string name="onboarding_nothing_by_hand_body">Tap the plus in the bar any time.</string>
     <string name="onboarding_nothing_home">Go to Home</string>
     <string name="onboarding_nothing_further_back">Look further back</string>
 

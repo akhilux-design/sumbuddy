@@ -3,7 +3,6 @@ package com.expenses.app.preview.screens
 import com.expenses.app.data.model.ExpenseScope
 import com.expenses.app.preview.PreviewEntry
 import com.expenses.app.ui.format.PayeeWording
-import com.expenses.app.ui.screens.payment.AddExpenseScreen
 import com.expenses.app.ui.screens.payment.AddToExpensesScreen
 import com.expenses.app.ui.screens.payment.AddToExpensesUiState
 import com.expenses.app.ui.screens.payment.ChooseCategoryScreen
@@ -96,14 +95,14 @@ val paymentScreenPreviews: List<PreviewEntry> = listOf(
         ExpenseDetailScreen(state = PaymentSamples.expenseDetailEditCardBill, onEvent = {})
     },
     PreviewEntry(name = "payment-add-expense", fullScreen = true) {
-        AddExpenseScreen(state = PaymentSamples.addExpense, onEvent = {}, focusAmount = false)
+        AddTabForm(PaymentSamples.addExpense)
     },
-    // design/spec/v1.0.0 F 159 (W3 deep review): Count it in on Family; scroll to the end to compare.
+    // design/spec/v1.0.0 F 159 (W3 deep review): Count it in on Family, scrolled to the end as drawn.
     PreviewEntry(name = "payment-f159-add-expense-from-the-family-side", fullScreen = true) {
-        AddExpenseScreen(state = PaymentSamples.addExpense.copy(scope = ExpenseScope.FAMILY), onEvent = {}, focusAmount = false)
+        AddTabForm(PaymentSamples.addExpense.copy(scope = ExpenseScope.FAMILY), scrolled = FormEnd)
     },
     PreviewEntry(name = "payment-add-expense-error", fullScreen = true) {
-        AddExpenseScreen(state = PaymentSamples.addExpenseError, onEvent = {}, focusAmount = false)
+        AddTabForm(PaymentSamples.addExpenseError)
     },
     PreviewEntry(name = "payment-needs-review", fullScreen = true) {
         NeedsReviewScreen(state = PaymentSamples.needsReview, onEvent = {})

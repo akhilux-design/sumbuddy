@@ -20,6 +20,7 @@ import com.expenses.app.ui.nav.NeedsReview
 import com.expenses.app.ui.nav.Statistics
 import com.expenses.app.ui.nav.leave
 import com.expenses.app.ui.nav.mainTab
+import com.expenses.app.ui.nav.openAdd
 import com.expenses.app.ui.nav.rememberNavigateOnce
 import com.expenses.app.ui.screens.currency.BackToTopInANewCurrency
 import com.expenses.app.ui.screens.month.MonthRoute
@@ -32,8 +33,9 @@ fun NavGraphBuilder.activityDestinations(navController: NavController) {
         val once = rememberNavigateOnce()
         ActivityRoute(
             contentPadding = padding,
-            onAdd = { once { navController.navigate(AddExpense()) { launchSingleTop = true } } },
-            onAddIncome = { once { navController.navigate(AddExpense(income = true)) { launchSingleTop = true } } },
+            // 1.0.0 part J (S26, spec-J.md R37): the Add tab, which leads back here.
+            onAdd = { once { navController.openAdd(MainTab.Activity) } },
+            onAddIncome = { once { navController.openAdd(MainTab.Activity, income = true) } },
             onOpenMonth = { month -> once { navController.navigate(MonthView.of(month)) } },
             onOpenItem = { id ->
                 once {
@@ -52,6 +54,7 @@ fun NavGraphBuilder.activityDestinations(navController: NavController) {
             onBack = { navController.leave(entry) },
             onOpenExpense = { id -> once { navController.navigate(ExpenseDetail(id)) { launchSingleTop = true } } },
             onOpenStatistics = { month -> once { navController.navigate(Statistics.me(month)) { launchSingleTop = true } } },
+            // A page over the month, so Done comes back to it (R38).
             onAddIncome = { day -> once { navController.navigate(AddExpense(income = true, day = day)) { launchSingleTop = true } } },
         )
     }
@@ -64,8 +67,8 @@ fun NavGraphBuilder.activityDestinations(navController: NavController) {
  * The Activity tab with its ViewModel.
  *
  * @param contentPadding the space to keep clear of the status bar and the bottom navigation.
- * @param onAdd opens Add expense.
- * @param onAddIncome 1.0.0 part I: opens Add expense on Income, today.
+ * @param onAdd opens the Add tab.
+ * @param onAddIncome 1.0.0 part I: opens the Add tab on Income.
  * @param onOpenMonth opens Month view for the month.
  * @param onOpenItem opens a tapped row: Expense detail, or Needs review for a message that could not be read.
  */

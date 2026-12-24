@@ -53,6 +53,9 @@ class NavTransitionsTest {
                 ) {
                     composable<Home> { Screen("home") }
                     composable<Groups> { Screen("groups") }
+                    composable<AddTab> { Screen("add") }
+                    composable<ExpenseAdded> { Screen("result") }
+                    composable<GroupImported> { Screen("imported") }
                     composable<WhatWeHaveRead> { Screen("push") }
                     composable<SignIn> { Screen("modal") }
                     composable<JoinGroup> { Screen("gate") }
@@ -66,6 +69,32 @@ class NavTransitionsTest {
         compose.runOnUiThread { nav.navigate(route) }
         // Two frames: the navigation recomposes, then the transition starts.
         compose.mainClock.advanceTimeBy(FRAME * 2)
+    }
+
+    /**
+     * 1.0.0 part J (S26): Done on Expense added for a tab other than Home restores that tab, a forward move, but looks as it
+     * does for Home: it fades through, and nothing grows or slides. Quick add from there is a new screen, which arrives.
+     */
+    @Test fun expenseAddedLeavesForItsTabAsItDoesForHome() {
+        host()
+        go(ExpenseAdded(1, returnTo = "Groups"))
+        compose.mainClock.advanceTimeBy(SETTLE)
+        go(Groups)
+        assertEquals("whole from the first frame", 0f, left("groups").value, 0.01f)
+        compose.mainClock.advanceTimeBy(SETTLE)
+
+        go(ExpenseAdded(2))
+        compose.mainClock.advanceTimeBy(SETTLE)
+        go(AddTab)
+        assertTrue("grows from 96%", left("add") > 1.dp)
+    }
+
+    @Test fun groupImportedStillArrivesOnGroups() {
+        host()
+        go(GroupImported("group"))
+        compose.mainClock.advanceTimeBy(SETTLE)
+        go(Groups)
+        assertTrue("grows from 96%", left("groups") > 1.dp)
     }
 
     private fun left(tag: String): Dp = compose.onNodeWithTag(tag).getUnclippedBoundsInRoot().left

@@ -147,6 +147,32 @@ fun TopBar(
 }
 
 /**
+ * The header of the Add tab (1.0.0 part J, `Top Bar (J)`, build/keep/v1.0.0/spec-J.md 2.9): the title alone, with no Back
+ * and no action. It hugs its title: 48 high at the usual text size (12, the title, 12), taller with larger text. Screen
+ * readers announce it as a heading, as [TopBar]'s.
+ *
+ * @param title name of the screen, on one line.
+ * @param modifier outer modifier. The bar always fills the width it is given.
+ * @param spoken what screen readers say for [title] when it is more than what is written.
+ */
+@Composable
+fun TitleBar(title: String, modifier: Modifier = Modifier, spoken: String = title) {
+    AppText(
+        text = title,
+        style = AppTheme.type.headingM,
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = Space.s16, vertical = Space.s12)
+            .semantics {
+                heading()
+                if (spoken != title) contentDescription = spoken
+            },
+        color = AppTheme.colors.textPrimary,
+        maxLines = 1,
+    )
+}
+
+/**
  * What a screen reader says for a title with a currency Tag (1.0.0, spec-G.md "Accessibility names"): "Activity, US
  * dollars" for [title] "Activity" and [currencyTag] "USD".
  */

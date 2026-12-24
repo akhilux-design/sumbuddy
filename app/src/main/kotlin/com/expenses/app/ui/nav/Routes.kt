@@ -83,7 +83,7 @@ data object NothingFound
 @Serializable
 data object ConfirmAccounts
 
-/** The graph of the four main tabs. Its start is [Home]. */
+/** The graph of the five main tabs. Its start is [Home]. */
 @Serializable
 data object MainGraph
 
@@ -94,6 +94,14 @@ data object Home
 /** The Groups tab (design 02-everyday/20-groups). */
 @Serializable
 data object Groups
+
+/**
+ * The Add tab (design/spec/v1.0.0 J 300 to J 302): the form that adds an expense or income by hand, above the bar. It
+ * carries no values: an entry that comes back keeps the values it was first made with, and what a way in asks for is
+ * new on every open. [AddExpense] is the same form as a page of its own.
+ */
+@Serializable
+data object AddTab
 
 /** The Activity tab (design 02-everyday/16-activity). */
 @Serializable
@@ -165,9 +173,20 @@ const val NEW_CATEGORY_KEY: String = "new_category"
  * @param photoNotKept 1.0.0 part F4 (S15, spec-F.md b9): Keep this photo was on but the photo could not be kept, so the
  * expense was added without it; the page says so in a Caption.
  * @param phoneFull with [photoNotKept]: the reason was a full phone ("The photo could not be kept: this phone is full.").
+ * @param returnTo 1.0.0 part J (S26, spec-J.md R34, R38): where Done, Back and Undo of a typed row lead, as text: empty for
+ * Home (as after Add to expenses), the name of the main tab the Add tab was opened from, or [RETURN_UNDER] for the page
+ * under it (Your month's "+ Add income"). Never the [MainTab] itself (`RouteArgumentsTest`).
  */
 @Serializable
-data class ExpenseAdded(val expenseId: Long, val photoNotKept: Boolean = false, val phoneFull: Boolean = false)
+data class ExpenseAdded(
+    val expenseId: Long,
+    val photoNotKept: Boolean = false,
+    val phoneFull: Boolean = false,
+    val returnTo: String = "",
+)
+
+/** [ExpenseAdded.returnTo]: Done goes to the page under Expense added. */
+const val RETURN_UNDER: String = "under"
 
 /**
  * Expense detail (design 02-everyday/08-expense-detail).
@@ -178,20 +197,20 @@ data class ExpenseAdded(val expenseId: Long, val photoNotKept: Boolean = false, 
 data class ExpenseDetail(val expenseId: Long)
 
 /**
- * Add expense by hand (design 02-everyday/15-add-expense): amount, what for, who paid, paid with, and "Split this".
+ * Add expense by hand (design 02-everyday/15-add-expense): amount, what for, who paid, paid with, and "Split this", as a
+ * page of its own: a group's own Add and Your month's "+ Add income". Every other way in opens the Add tab, [AddTab]
+ * (1.0.0 part J, S26).
  *
  * @param groupId the group to split it with, when opened from a Group page's "Add" ("Split this" starts on, with that
- * group); null from Home and Activity.
- * @param family 1.0.0 (build/keep/v1.0.0/spec-F.md b1, F 155, F 156): opened from Home's Family side, so Count it in
- * starts on Family (ignored outside rupees); false everywhere else.
+ * group); null from Your month.
  * @param income 1.0.0 part I (build/keep/v1.0.0/spec-I.md b5, I 267): the form's switch opens on Income ("+ Add income"
- * on Month view and in Activity's empty Income filter); false everywhere else. A Boolean, never an enum
+ * on Month view); false from a group. A Boolean, never an enum
  * (`RouteArgumentsTest`).
  * @param day 1.0.0 part I: the day the form starts on, as an epoch day (the last day of a past month that Month view
  * shows), or null for today.
  */
 @Serializable
-data class AddExpense(val groupId: String? = null, val family: Boolean = false, val income: Boolean = false, val day: Long? = null)
+data class AddExpense(val groupId: String? = null, val income: Boolean = false, val day: Long? = null)
 
 /**
  * Review payments (design 02-everyday/34 to 38): the payments waiting for a decision as a stack of cards, swiped
@@ -793,6 +812,7 @@ val MainTab.route: Any
     get() = when (this) {
         MainTab.Home -> Home
         MainTab.Groups -> Groups
+        MainTab.Add -> AddTab
         MainTab.Activity -> Activity
         MainTab.You -> You
     }

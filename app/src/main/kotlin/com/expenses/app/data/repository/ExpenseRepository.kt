@@ -31,6 +31,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 /**
@@ -582,6 +583,20 @@ class ExpenseRepository(
             changed(listOf(id))
             id
         }
+    }
+
+    /**
+     * The id of the row typed by hand for [amountMinor] in [currency] at exactly [at] (to the millisecond, as rows are
+     * stored), or null: whether Add expense's save, which Android stopped the app in the middle of, was written (1.0.0 part
+     * J, build/keep/v1.0.0/spec-J.md R34a).
+     */
+    suspend fun typedAt(at: Instant, amountMinor: Long, currency: String): Long? {
+        val day = at.atZone(clock.zone).toLocalDate()
+        return observeAddedBetween(day, day).first().map { it.expense }
+            .firstOrNull {
+                it.source == ExpenseSource.MANUAL && it.amountMinor == amountMinor && it.currency == currency &&
+                    it.occurredAt.toEpochMilli() == at.toEpochMilli()
+            }?.id
     }
 
     // ---- 1.0.0 part I: income (build/keep/v1.0.0/spec-I.md b3, b4, b10) ----

@@ -24,6 +24,7 @@ import androidx.navigation.compose.rememberNavController
 import com.expenses.app.di.appViewModel
 import com.expenses.app.groups.auth.AuthState
 import com.expenses.app.ui.components.LocalSelfPhoto
+import com.expenses.app.ui.components.MainTab
 import com.expenses.app.ui.format.LocalOpenCurrency
 import com.expenses.app.ui.nav.AppLink
 import com.expenses.app.ui.nav.AppNavHost
@@ -125,11 +126,11 @@ fun AppRoot(openLink: AppLink?, onOpenLinkHandled: () -> Unit) {
  * the activity, while onboarding is done, one of the tabs is on top ([TabMemory.top]) and the activity is resumed;
  * [onHidden] as soon as any of that ends. The activity is also where the Add expense tile and shortcut, the app's
  * notifications and friends' links arrive, and the screen they open follows Home at once: Google's sheet must not come
- * up over a form someone is typing in, nor over another app after this one was left.
+ * up over a form someone is typing in, the Add tab's too (1.0.0 part J), nor over another app after this one was left.
  */
 @Composable
 internal fun PictureAskOnATab(onboardingDone: Boolean, memory: TabMemory, onShown: (Activity) -> Unit, onHidden: () -> Unit) {
-    if (!onboardingDone || memory.top == null) return
+    if (!onboardingDone || memory.top == null || memory.top == MainTab.Add) return
     val activity = LocalActivity.current ?: return
     val shown by rememberUpdatedState(onShown)
     val hidden by rememberUpdatedState(onHidden)

@@ -96,6 +96,12 @@ private val incomeSearchNothing: ActivityUiState = ActivitySamples.incomeSearch.
  */
 val incomeMonthActivityPreviews: List<PreviewEntry> = listOf(
     activity("activity-i275-activity-with-income-and-the-income-chip", I275),
+    // 1.0.0 part J (J 303): the same at Android's 130% text: on a 360 wide phone the bar shows icons alone.
+    PreviewEntry(name = "activity-j303-activity-at-larger-text-icons-alone", fullScreen = true) {
+        FontScale(1.3f) {
+            MainScaffold(active = MainTab.Activity, onSelect = {}) { padding -> ActivityScreen(state = I275, contentPadding = padding) }
+        }
+    },
     activity("activity-i276-activity-income-on", ActivitySamples.incomeOn),
     activityInUsd("activity-i277-activity-income-on-nothing-yet", I277),
     activity("activity-i278-activity-search-salary", ActivitySamples.incomeSearch),

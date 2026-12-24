@@ -90,9 +90,12 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
 
@@ -478,14 +481,35 @@ class AppContainer(context: Context) {
 
     @Volatile private var lastForegroundSync = 0L
 
+    private val _foregrounds = MutableStateFlow(0)
+
     /**
-     * The app came to the foreground (or started): sync when signed in, at most once every 30 seconds
-     * (docs/server.md 5.2). The push token is checked too, so a PUT that failed is sent again without a new process;
-     * while the server accepted this token recently, that is a local read and nothing is sent. The profile is read
-     * again from the server, so a change made on another phone shows, but at most once in 10 minutes (also across
-     * processes).
+     * How many times the app came to the front in this process, one more on every start and return, but not when the phone
+     * is turned (1.0.0 part J, S26; build/keep/v1.0.0/spec-J.md R31): Add expense looks at the day then, so a draft of
+     * yesterday and its photo never stay.
+     */
+    val foregrounds: StateFlow<Int> = _foregrounds.asStateFlow()
+
+    /** True from a start or return until the app leaves the front ([onBackground]). */
+    private var inFront = false
+
+    /** The app left the front: another app, the Home screen or the lock screen shows. Not called when the phone is turned. */
+    fun onBackground() {
+        inFront = false
+    }
+
+    /**
+     * The app came to the foreground (or started), or its activity started again because the phone was turned:
+     * [foregrounds] counts the first two. Then sync when signed in, at most once every 30 seconds (docs/server.md 5.2).
+     * The push token is checked too, so a PUT that failed is sent again without a new process; while the server accepted
+     * this token recently, that is a local read and nothing is sent. The profile is read again from the server, so a
+     * change made on another phone shows, but at most once in 10 minutes (also across processes).
      */
     fun onForeground() {
+        if (!inFront) {
+            inFront = true
+            _foregrounds.update { it + 1 }
+        }
         val now = clock.millis()
         if (now - lastForegroundSync < FOREGROUND_SYNC_GAP_MS) return
         lastForegroundSync = now

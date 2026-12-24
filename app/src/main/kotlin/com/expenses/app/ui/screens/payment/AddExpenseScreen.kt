@@ -1,12 +1,14 @@
 package com.expenses.app.ui.screens.payment
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -73,6 +75,7 @@ import com.expenses.app.ui.components.SettingRow
 import com.expenses.app.ui.components.Tag
 import com.expenses.app.ui.components.TagTone
 import com.expenses.app.ui.components.core.AppText
+import com.expenses.app.ui.components.core.designLineHeight
 import com.expenses.app.ui.format.CurrencyInfo
 import com.expenses.app.ui.icons.AppIcon
 import com.expenses.app.ui.icons.LineIcon
@@ -81,6 +84,7 @@ import com.expenses.app.ui.motion.Reveal
 import com.expenses.app.ui.motion.RevealValue
 import com.expenses.app.ui.motion.shakeOn
 import com.expenses.app.ui.screens.currency.CurrencyChip
+import com.expenses.app.ui.shell.TabOverlay
 import com.expenses.app.ui.theme.AppTheme
 import com.expenses.app.ui.theme.Space
 import java.util.Locale
@@ -112,11 +116,19 @@ import kotlinx.coroutines.delay
  * not there. The switch changes it in place: what is on one side only closes and opens (Reveal), and the amount keeps
  * its focus. An income like it that is counted already is told under the amount (I 270).
  *
+ * 1.0.0 part J (S26; build/keep/v1.0.0/spec-J.md R14 to R25; design/spec/v1.0.0 J 300 to J 304): in the Add tab ([tab])
+ * the same form sits above the bottom navigation: a top bar with the title alone and no Back, the button right above the
+ * bar or, while the keyboard covers it, right above the keyboard, and the photo sheets over the bar too ([TabOverlay]).
+ * While Count it in is Family on the Expense side, screen readers hear so with the title, as the chips are at the form's
+ * end (R25).
+ *
  * @param state what to show; see [AddExpenseUiState].
  * @param onEvent called with what the person did; see [AddExpenseEvent].
  * @param modifier outer modifier. The screen fills the space it is given and keeps clear of the system bars.
  * @param focusAmount true opens the screen with the amount field focused and the keyboard up; previews pass false.
  * @param thumbnail 1.0.0 part F: the form's photo decoded small for the photo row, or null.
+ * @param tab 1.0.0 part J: the padding `MainScaffold` gives the Add tab's page, or null for the form as a page of its own.
+ * @param scrollState where the form is scrolled to, for a caller that keeps it (the Add tab) or sets it (a preview).
  */
 @Composable
 fun AddExpenseScreen(
@@ -125,6 +137,8 @@ fun AddExpenseScreen(
     modifier: Modifier = Modifier,
     focusAmount: Boolean = true,
     thumbnail: ImageBitmap? = null,
+    tab: PaddingValues? = null,
+    scrollState: ScrollState = rememberScrollState(),
 ) {
     val focusManager = LocalFocusManager.current
     val amountFocus = remember { FocusRequester() }
@@ -135,11 +149,21 @@ fun AddExpenseScreen(
         whatFor = whatFor,
         onFocused = { onEvent(AddExpenseEvent.AmountFocused) },
     )
+    // Part J (R17): the Add tab opened with the amount empty: the keyboard comes up on it, and the form stays at its place.
+    LaunchedEffect(state.focusOnOpen) {
+        if (state.focusOnOpen) {
+            amountFocus.requestFocus()
+            onEvent(AddExpenseEvent.OpenFocused)
+        }
+    }
     PhotoNewsAnnouncer(state.news, onTold = { onEvent(AddExpenseEvent.NewsTold) })
     Box(modifier = modifier.fillMaxSize()) {
         PaymentPage(
             title = stringResource(if (state.income) R.string.income_add_title else R.string.payment_manual_title),
             onBack = { onEvent(AddExpenseEvent.Back) },
+            tab = tab,
+            titleSpoken = stringResource(R.string.payment_manual_title_family).takeIf { state.countsInFamily },
+            scrollState = scrollState,
             footer = {
                 if (state.splits) {
                     AppButton(
@@ -356,22 +380,25 @@ fun AddExpenseScreen(
         }
         // The photo sheet over the form (F 160, F 161, F 169). Back closes it and changes nothing.
         if (state.sheet != null) BackHandler { onEvent(AddExpenseEvent.SheetClosed) }
-        AnimatedOverlay(state.sheet) { kind ->
-            PhotoSheet(
-                kind = kind,
-                canTakePhoto = state.canTakePhoto,
-                onChoice = { choice ->
-                    onEvent(
-                        when (choice) {
-                            PhotoSheetChoice.TakePhoto -> AddExpenseEvent.TakePhoto
-                            PhotoSheetChoice.ChoosePhoto -> AddExpenseEvent.ChoosePhoto
-                            PhotoSheetChoice.ClearPhoto -> AddExpenseEvent.ClearPhoto
-                        },
-                    )
-                },
-                onDismiss = { onEvent(AddExpenseEvent.SheetClosed) },
-                overlay = this,
-            )
+        // In the Add tab it covers the bottom navigation too, so a tap on its scrim never reaches a tab (part J, R24).
+        TabOverlay(modal = state.sheet != null) {
+            AnimatedOverlay(state.sheet) { kind ->
+                PhotoSheet(
+                    kind = kind,
+                    canTakePhoto = state.canTakePhoto,
+                    onChoice = { choice ->
+                        onEvent(
+                            when (choice) {
+                                PhotoSheetChoice.TakePhoto -> AddExpenseEvent.TakePhoto
+                                PhotoSheetChoice.ChoosePhoto -> AddExpenseEvent.ChoosePhoto
+                                PhotoSheetChoice.ClearPhoto -> AddExpenseEvent.ClearPhoto
+                            },
+                        )
+                    },
+                    onDismiss = { onEvent(AddExpenseEvent.SheetClosed) },
+                    overlay = this,
+                )
+            }
         }
     }
     if (state.pickingDate) {
@@ -492,7 +519,8 @@ internal fun AmountField(
                     if (text.isEmpty()) {
                         AppText(text = placeholder, style = amountStyle, color = colors.textTertiary)
                     }
-                    inner()
+                    // As tall as the placeholder, so the form does not move down as the first digit is typed.
+                    Box(modifier = Modifier.designLineHeight(amountStyle)) { inner() }
                 }
             },
         )

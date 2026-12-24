@@ -32,7 +32,7 @@ import com.expenses.app.data.repository.TestDatabase
 import com.expenses.app.data.repository.nov
 import com.expenses.app.data.settings.ReviewSessionStore
 import com.expenses.app.ui.components.MainTab
-import com.expenses.app.ui.nav.AddExpense
+import com.expenses.app.ui.nav.AddTab
 import com.expenses.app.ui.nav.AppLink
 import com.expenses.app.ui.nav.Home
 import com.expenses.app.ui.nav.MainGraph
@@ -140,9 +140,9 @@ class ReviewReopenedInAnotherCurrencyTest {
                 NavHost(nav, startDestination = MainGraph) {
                     navigation<MainGraph>(startDestination = Home) {
                         composable<Home> {}
+                        composable<AddTab> {}
                         composable<You> {}
                     }
-                    composable<AddExpense> {}
                     composable<ReviewPayments> { entry ->
                         val factory = viewModelFactory {
                             initializer {

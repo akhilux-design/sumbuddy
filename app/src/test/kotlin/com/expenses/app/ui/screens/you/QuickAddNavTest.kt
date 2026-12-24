@@ -9,13 +9,17 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.navigation
 import androidx.navigation.compose.rememberNavController
 import com.expenses.app.ui.components.MainTab
+import com.expenses.app.ui.nav.ADD_REQUEST_KEY
 import com.expenses.app.ui.nav.Activity
 import com.expenses.app.ui.nav.AddExpense
+import com.expenses.app.ui.nav.AddRequest
+import com.expenses.app.ui.nav.AddTab
 import com.expenses.app.ui.nav.AppLink
 import com.expenses.app.ui.nav.Groups
 import com.expenses.app.ui.nav.Home
 import com.expenses.app.ui.nav.MainGraph
 import com.expenses.app.ui.nav.You
+import com.expenses.app.ui.nav.openAdd
 import com.expenses.app.ui.nav.openLink
 import com.expenses.app.ui.nav.openTab
 import org.junit.Assert.assertEquals
@@ -27,9 +31,9 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * Quick add (spec b7): the tile and the shortcut open Add expense above Home (B 33), from whichever tab was open, so
- * Back gives Home; a second tap while Add expense is on top keeps it as it is (edge case 19). Same graph shape as
- * `AppNavHost`.
+ * Quick add (spec b7; 1.0.0 part J, spec-J.md R41): the tile and the shortcut open the Add tab over Home (B 33), from
+ * whichever tab was open, asked for as from Home on Just me; a second tap while Add expense is on top, the tab or a page of
+ * its own, keeps it as it is (edge case 19). Same graph shape as `AppNavHost`.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class)
@@ -45,6 +49,7 @@ class QuickAddNavTest {
                 navigation<MainGraph>(startDestination = Home) {
                     composable<Home> {}
                     composable<Groups> {}
+                    composable<AddTab> {}
                     composable<Activity> {}
                     composable<You> {}
                 }
@@ -53,29 +58,44 @@ class QuickAddNavTest {
         }
     }
 
-    @Test fun quickAddOpensAddExpenseAboveHome() {
+    /** What the Add tab was last opened with. */
+    private fun request(): AddRequest? = AddRequest.decode(nav.getBackStackEntry<Home>().savedStateHandle[ADD_REQUEST_KEY])
+
+    @Test fun quickAddOpensTheAddTabOverHome() {
         showGraph()
         compose.runOnIdle { nav.openTab(MainTab.You) }
 
         compose.runOnIdle { nav.openLink(AppLink.AddExpense) }
         compose.runOnIdle {
-            assertTrue("Add expense opens", nav.currentDestination!!.hasRoute<AddExpense>())
+            assertTrue("the Add tab opens", nav.currentDestination!!.hasRoute<AddTab>())
             assertTrue("Home is below it", nav.previousBackStackEntry!!.destination.hasRoute<Home>())
+            assertEquals("Back and Done lead to Home", AddRequest(number = 1, from = MainTab.Home), request())
         }
-
-        compose.runOnIdle { nav.popBackStack() }
-        compose.runOnIdle { assertTrue("Back gives Home", nav.currentDestination!!.hasRoute<Home>()) }
     }
 
-    @Test fun aSecondTapKeepsTheOpenAddExpense() {
+    @Test fun aSecondTapKeepsTheOpenAddTab() {
         showGraph()
-        compose.runOnIdle { nav.openLink(AppLink.AddExpense) }
+        compose.runOnIdle { nav.openAdd(MainTab.You) }
         val first = compose.runOnIdle { nav.currentBackStackEntry!!.id }
 
         compose.runOnIdle { nav.openLink(AppLink.AddExpense) }
         compose.runOnIdle {
-            assertEquals("the same Add expense, with what was typed", first, nav.currentBackStackEntry!!.id)
+            assertEquals("the same form, with what was typed", first, nav.currentBackStackEntry!!.id)
             assertTrue(nav.previousBackStackEntry!!.destination.hasRoute<Home>())
+            assertEquals("no opening: the tab before stays You", AddRequest(number = 1, from = MainTab.You), request())
+        }
+    }
+
+    /** A group's form, or Your month's, is on top: nothing happens (edge case 12). */
+    @Test fun aPageFormOnTopStays() {
+        showGraph()
+        compose.runOnIdle { nav.navigate(AddExpense(income = true)) }
+        val first = compose.runOnIdle { nav.currentBackStackEntry!!.id }
+
+        compose.runOnIdle { nav.openLink(AppLink.AddExpense) }
+        compose.runOnIdle {
+            assertEquals(first, nav.currentBackStackEntry!!.id)
+            assertEquals(null, request())
         }
     }
 }

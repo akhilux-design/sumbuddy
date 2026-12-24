@@ -178,7 +178,7 @@ fun TabOverlay(modal: Boolean, content: @Composable () -> Unit) {
 }
 
 /**
- * The frame of the four main screens: the page (the canvas colour and the screen's content), a canvas strip behind the
+ * The frame of the five main screens: the page (the canvas colour and the screen's content), a canvas strip behind the
  * status bar, and the bottom navigation floating at the bottom, just above the system navigation bar.
  *
  * The content is drawn edge to edge, under the bottom navigation, so lists scroll underneath the dock as the design

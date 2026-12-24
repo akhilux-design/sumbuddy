@@ -7,11 +7,19 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
@@ -46,6 +54,7 @@ import com.expenses.app.ui.components.SurfaceCard
 import com.expenses.app.ui.components.SurfaceCardStyle
 import com.expenses.app.ui.components.Tag
 import com.expenses.app.ui.components.TagTone
+import com.expenses.app.ui.components.TitleBar
 import com.expenses.app.ui.components.TopBar
 import com.expenses.app.ui.components.core.AppText
 import com.expenses.app.ui.format.categoryName
@@ -72,6 +81,10 @@ private const val QuickCategoryCount = 3
  * @param currencyTag 1.0.0: the open currency's code under the title while it is not rupees (Review payments,
  * build/keep/v1.0.0/plan-1.0.md 2.7), else null; see [TopBar].
  * @param scrollState the body's scroll position, for a caller that sets it (a preview drawn at the end of the page).
+ * @param tab 1.0.0 part J (spec-J.md R14 to R18): the padding `MainScaffold` gives the page of a tab, when this is one
+ * (the Add tab); null for a page of its own. In a tab the bar holds the title alone ([TitleBar]) and the footer sits right
+ * above the bottom navigation, or, while the keyboard covers that, right above the keyboard.
+ * @param titleSpoken in a tab: what screen readers say for [title] when it is more than what is written, else null.
  * @param body the content of the scrolling body, top to bottom.
  */
 @Composable
@@ -84,15 +97,19 @@ internal fun PaymentPage(
     footer: (@Composable ColumnScope.() -> Unit)? = null,
     currencyTag: String? = null,
     scrollState: ScrollState = rememberScrollState(),
+    tab: PaddingValues? = null,
+    titleSpoken: String? = null,
     body: @Composable ColumnScope.() -> Unit,
 ) {
     Column(
         modifier = modifier
             .fillMaxSize()
             .background(AppTheme.colors.bgCanvas)
-            .safeDrawingPadding(),
+            .then(if (tab == null) Modifier.safeDrawingPadding() else Modifier.tabPadding(tab)),
     ) {
-        if (title != null) {
+        if (title != null && tab != null) {
+            TitleBar(title = title, spoken = titleSpoken ?: title)
+        } else if (title != null) {
             TopBar(title = title, onBack = onBack, actionLabel = actionLabel, onAction = onAction, currencyTag = currencyTag)
         }
         Column(
@@ -116,6 +133,17 @@ internal fun PaymentPage(
         }
     }
 }
+
+/**
+ * Keeps a page in a tab clear of the status bar, of whatever lies at the screen's sides, and of the higher of the bottom
+ * navigation and the keyboard, as [tab] (`MainScaffold`'s padding) and the phone say. The keyboard covers the bar, so the
+ * two never add up.
+ */
+@Composable
+private fun Modifier.tabPadding(tab: PaddingValues): Modifier = this
+    .padding(top = tab.calculateTopPadding())
+    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+    .windowInsetsPadding(WindowInsets(bottom = tab.calculateBottomPadding()).union(WindowInsets.ime.only(WindowInsetsSides.Bottom)))
 
 /**
  * The centred block at the top of Add to expenses and Expense detail: a tag saying where the payment came from,

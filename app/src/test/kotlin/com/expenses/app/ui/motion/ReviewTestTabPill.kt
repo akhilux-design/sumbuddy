@@ -22,6 +22,8 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /**
  * Review finding: the bottom-bar pill must carry on from where it is when a second tab is tapped mid-slide (owner rule
@@ -30,6 +32,10 @@ import org.robolectric.RobolectricTestRunner
  * Each dock is drawn here as the app draws it, one per tab ([key] on the active tab).
  */
 @RunWith(RobolectricTestRunner::class)
+// Wide enough for the names (five items, 1.0.0 part J), measured with the real font: with icons alone every pill is 48 and
+// no width changes.
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(qualifiers = "w411dp-h800dp")
 class ReviewTestTabPill {
     @get:Rule
     val compose = createComposeRule()

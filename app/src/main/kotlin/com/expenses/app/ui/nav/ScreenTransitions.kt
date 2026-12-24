@@ -40,7 +40,7 @@ import kotlin.reflect.KClass
  * means adding it here when it is not a plain [Push].
  */
 enum class ScreenKind {
-    /** A main tab (Home, Groups, Activity, You). Tab to tab moves inside the tabs ([Move.Tab]): each draws its own dock. */
+    /** A main tab (Home, Groups, Add, Activity, You). Tab to tab moves inside the tabs ([Move.Tab]): each draws its own dock. */
     Tab,
 
     /** Every other screen: slides in on the shared X axis. The default. */
@@ -100,7 +100,7 @@ enum class Move {
 val Move.previewsBack: Boolean
     get() = this == Move.Back || this == Move.FadeThrough || this == Move.ModalDrop
 
-private val TabRoutes: Set<KClass<*>> = setOf(Home::class, Groups::class, Activity::class, You::class)
+private val TabRoutes: Set<KClass<*>> = setOf(Home::class, Groups::class, AddTab::class, Activity::class, You::class)
 
 private val ModalRoutes: Set<KClass<*>> =
     setOf(
@@ -150,6 +150,14 @@ fun NavDestination.isSignInGate(): Boolean {
     return GateRoutes.any { hasRoute(it as KClass<Any>) }
 }
 
+/**
+ * Whether going from [from] to [to] ends what was started in the Add tab (1.0.0 part J, spec-J.md 2.7): Expense added, Split.
+ * Sorted. or Same split? leaves for a tab other than Home, which looks as it does for Home (Expense added fades through).
+ */
+fun returnsToTab(from: NavDestination, to: NavDestination): Boolean =
+    to.kind() == ScreenKind.Tab && !to.hasRoute<AddTab>() &&
+        (from.hasRoute<ExpenseAdded>() || from.hasRoute<SplitAdded>() || from.hasRoute<RecurringSplitOffer>())
+
 /** The main tab this destination is, or null when it is not a tab. */
 fun NavDestination.mainTab(): MainTab? {
     @Suppress("UNCHECKED_CAST")
@@ -167,6 +175,9 @@ fun NavDestination.mainTab(): MainTab? {
  *   a tab from outside the tabs, [Move.Arrive]. Anything else, [Move.Forward].
  * - Pop: from a result, [Move.FadeThrough]. From a modal to a screen that is not a modal, [Move.ModalDrop]. Anything
  *   else, [Move.Back].
+ *
+ * What was added in the Add tab ends on the tab the person came from, which is restored: a forward move to the navigation,
+ * but a way back for the person, so [NavTransitions.moveOf] asks for a pop there ([returnsToTab]).
  */
 fun move(
     from: ScreenKind,
@@ -208,7 +219,7 @@ class NavTransitions internal constructor(
         return move(
             from = scope.initialState.destination.kind(),
             to = target.kind(),
-            pop = pop,
+            pop = pop || returnsToTab(scope.initialState.destination, target),
             reducedMotion = reducedMotion(),
             toSignedOutGate = !pop && target.isSignInGate() && signedOut(),
         )

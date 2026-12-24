@@ -59,13 +59,14 @@ import kotlin.math.roundToInt
  * named after the design's number. The sheets are drawn by Add expense over its form. The photo is a drawing of the
  * design's Sample Photo (Apollo Pharmacy, Grand Total ₹612.40), the thumbnails drawings of its other kinds: no real
  * bill or photo. The keyboard of F 158, F 167, F 170, F 172 and F 173 is the phone's own, so previews show those forms
- * without it, unscrolled; F 159, F 166, F 174 and F 175 are drawn scrolled: scroll the preview to compare. Not drawn:
+ * without it, unscrolled; F 159, F 166, F 168, F 174, F 175 and J 304 are scrolled as they are drawn. Since part J (S26) the
+ * form is drawn in the Add tab ([AddTabForm]), but for the one from a Group page. Not drawn:
  * "photo-f169-change-the-photo-no-camera" (a phone without a camera after a photo), "photo-f177-the-photo-cannot-be-shown"
  * (the kept file is gone or cannot be decoded), "photo-f163-getting-the-photo-reader-ready-no-percent" and
  * "photo-f171-could-not-set-up-offline" (both in words in their design notes only).
  *
  * Keep this photo is on in every form with a photo (owner, 23 Dec, questions.md OW-6; F 163 to F 173, G 219); F 175,
- * a split, has the row without a switch. Not drawn: "photo-f165-keep-this-photo-turned-off", the person's own Off.
+ * a split, has the row without a switch, and J 304 is the same form scrolled to that row. F 165b is the person's own Off.
  *
  * S15 (part F4, kept photos): Expense detail with its photo (F 176; the design draws it scrolled 46, so scroll the
  * preview to compare), and, not drawn, the same section on a lent row ("photo-f176-lent-with-a-photo"), the Delete
@@ -78,7 +79,7 @@ val photoScreenPreviews: List<PreviewEntry> = listOf(
     // S14: Add expense with its photo row (F 158 to F 175).
     PreviewEntry(name = "photo-f158-add-expense-the-photo-row", fullScreen = true) { Form(EmptyForm) },
     PreviewEntry(name = "photo-f159-add-expense-from-the-family-side", fullScreen = true) {
-        Form(EmptyForm.copy(scope = ExpenseScope.FAMILY))
+        Form(EmptyForm.copy(scope = ExpenseScope.FAMILY), scrolled = FormEnd)
     },
     PreviewEntry(name = "photo-f163-getting-the-photo-reader-ready", fullScreen = true) {
         Form(WithPhoto.copy(photo = PhotoUi.GettingReady(42)), Thumb.Bill)
@@ -88,13 +89,13 @@ val photoScreenPreviews: List<PreviewEntry> = listOf(
     },
     PreviewEntry(name = "photo-f164-reading-your-photo", fullScreen = true) { Form(WithPhoto, Thumb.Bill) },
     PreviewEntry(name = "photo-f165-filled-from-a-bill", fullScreen = true) { Form(FilledForm, Thumb.Bill) },
-    // OW-6, not drawn: the person turned Keep this photo off; it stays off for this form.
-    PreviewEntry(name = "photo-f165-keep-this-photo-turned-off", fullScreen = true) {
+    // OW-6: the person turned Keep this photo off; it stays off for this form.
+    PreviewEntry(name = "photo-f165b-keep-this-photo-turned-off", fullScreen = true) {
         Form(FilledForm.copy(keepPhotoChoice = false), Thumb.Bill)
     },
-    PreviewEntry(name = "photo-f166-filled-scrolled", fullScreen = true) { Form(FilledForm, Thumb.Bill) },
+    PreviewEntry(name = "photo-f166-filled-scrolled", fullScreen = true) { Form(FilledForm, Thumb.Bill, FormEnd) },
     PreviewEntry(name = "photo-f167-filled-from-an-item", fullScreen = true) { Form(CoffeeForm, Thumb.Cup) },
-    PreviewEntry(name = "photo-f168-filled-from-a-price-tag", fullScreen = true) { Form(PriceTagForm, Thumb.PriceTag) },
+    PreviewEntry(name = "photo-f168-filled-from-a-price-tag", fullScreen = true) { Form(PriceTagForm, Thumb.PriceTag, 4.dp) },
     PreviewEntry(name = "photo-f170-could-not-read", fullScreen = true) {
         Form(WithPhoto.copy(photo = PhotoUi.CouldNotRead), Thumb.Sky)
     },
@@ -109,9 +110,12 @@ val photoScreenPreviews: List<PreviewEntry> = listOf(
     },
     PreviewEntry(name = "photo-f173-a-bill-in-another-currency", fullScreen = true) { Form(DollarForm, Thumb.CafeBill) },
     PreviewEntry(name = "photo-f174-a-bill-from-another-month", fullScreen = true) {
-        Form(FilledForm.copy(date = LocalDate.of(2026, 10, 30)), Thumb.Bill)
+        Form(FilledForm.copy(date = LocalDate.of(2026, 10, 30)), Thumb.Bill, FormEnd)
     },
-    PreviewEntry(name = "photo-f175-split-this-on", fullScreen = true) { Form(FilledForm.copy(splitThis = true), Thumb.Bill) },
+    PreviewEntry(name = "photo-f175-split-this-on", fullScreen = true) { Form(FilledForm.copy(splitThis = true), Thumb.Bill, 256.dp) },
+    PreviewEntry(name = "add-j304-keep-this-photo-with-a-split", fullScreen = true) {
+        Form(FilledForm.copy(splitThis = true), Thumb.Bill, 136.dp)
+    },
     // S22: F 165 at the largest text, with the Expense | Income switch.
     PreviewEntry(name = "photo-f179-add-expense-at-the-largest-text", fullScreen = true) {
         FontScale(LARGEST_FONT_SCALE) { Form(FilledForm, Thumb.Bill) }
@@ -167,7 +171,12 @@ val photoScreenPreviews: List<PreviewEntry> = listOf(
     },
     // W9 review (BW9-13), not drawn: from a Group page (rupees only, no chips) a dollar bill is "not in rupees".
     PreviewEntry(name = "payment-g219-from-a-group", fullScreen = true) {
-        Form(DollarForm.copy(fromGroup = true, splitThis = true), Thumb.CafeBill)
+        AddExpenseScreen(
+            state = DollarForm.copy(fromGroup = true, splitThis = true),
+            onEvent = {},
+            focusAmount = false,
+            thumbnail = rememberSampleThumb(Thumb.CafeBill),
+        )
     },
     PreviewEntry(name = "payment-h245-expense-detail-everything-on-one-payment", fullScreen = true) {
         ExpenseDetailScreen(state = ApolloDetail.copy(moveTo = listOf("USD"), payBackable = true), onEvent = {}, photo = rememberSampleBill())
@@ -277,26 +286,21 @@ private val DollarForm: AddExpenseUiState = WithPhoto.copy(
     photoFilled = setOf(PhotoField.WHAT_FOR, PhotoField.CATEGORY),
 )
 
-/** Add expense in [state], its photo's thumbnail drawn as [thumb]. */
+/** Add expense in the Add tab in [state], its photo's thumbnail drawn as [thumb], its form scrolled as the frame is. */
 @Composable
-private fun Form(state: AddExpenseUiState, thumb: Thumb? = null) {
-    AddExpenseScreen(state = state, onEvent = {}, focusAmount = false, thumbnail = thumb?.let { rememberSampleThumb(it) })
+private fun Form(state: AddExpenseUiState, thumb: Thumb? = null, scrolled: Dp = 0.dp) {
+    AddTabForm(state = state, thumbnail = thumb?.let { rememberSampleThumb(it) }, scrolled = scrolled)
 }
 
 /** The expense of F 176 to F 178: ₹612.40 at Apollo Pharmacy, with its photo. */
 private fun apollo(photo: ImageBitmap?) =
     ExpensePhotoUiState.Shown(photo = photo, payee = "Apollo Pharmacy", amountMinor = 61_240, currency = Expense.INR)
 
-/** The photo sheet [kind] over Add expense in [form], as the form shows it (S14). */
+/** The photo sheet [kind] over Add expense in [form] and the bottom navigation, as the form shows it in the Add tab. */
 @Composable
 private fun SheetOverForm(kind: PhotoSheetKind, canTakePhoto: Boolean, form: AddExpenseUiState) {
     val thumbnail = if (form.photoName != null) rememberSampleThumb(Thumb.Bill) else null
-    AddExpenseScreen(
-        state = form.copy(sheet = kind, canTakePhoto = canTakePhoto),
-        onEvent = {},
-        focusAmount = false,
-        thumbnail = thumbnail,
-    )
+    AddTabForm(state = form.copy(sheet = kind, canTakePhoto = canTakePhoto), thumbnail = thumbnail)
 }
 
 /** The kinds of the design's Sample Photo thumbnails (Group/01 `Sample Photo`, Size=Thumb). */

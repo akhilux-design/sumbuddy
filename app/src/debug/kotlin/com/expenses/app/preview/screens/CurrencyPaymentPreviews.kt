@@ -4,6 +4,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.unit.dp
 import com.expenses.app.data.category.Category
 import com.expenses.app.data.model.AccountType
 import com.expenses.app.data.model.Expense
@@ -13,7 +14,6 @@ import com.expenses.app.data.model.ExpenseStatus
 import com.expenses.app.data.model.PaidWith
 import com.expenses.app.preview.PreviewEntry
 import com.expenses.app.ui.screens.currency.KeepApartAsk
-import com.expenses.app.ui.screens.payment.AddExpenseScreen
 import com.expenses.app.ui.screens.payment.AddExpenseUiState
 import com.expenses.app.ui.screens.payment.AddToExpensesScreen
 import com.expenses.app.ui.screens.payment.AddToExpensesUiState
@@ -51,12 +51,12 @@ import java.time.LocalDateTime
  * to expenses for a dollar payment, no Count it in, BW9-2).
  */
 val currencyPaymentPreviews: List<PreviewEntry> = listOf(
-    PreviewEntry(name = "payment-g216-add-expense-us-dollars", fullScreen = true) { InUsd { AddExpense(DollarsForm) } },
+    PreviewEntry(name = "payment-g216-add-expense-us-dollars", fullScreen = true) { InUsd { AddTabForm(DollarsForm) } },
     PreviewEntry(name = "payment-g217-add-expense-rupees-chosen", fullScreen = true) {
-        InUsd { AddExpense(RupeesForm) }
+        InUsd { AddTabForm(RupeesForm, scrolled = 136.dp) }
     },
     PreviewEntry(name = "payment-g216-cents-cut", fullScreen = true) {
-        InUsd { AddExpense(DollarsForm.copy(currency = "JPY", currencies = listOf(Expense.INR, "USD", "JPY"), amountText = "12", decimalsCut = true)) }
+        InUsd { AddTabForm(DollarsForm.copy(currency = "JPY", currencies = listOf(Expense.INR, "USD", "JPY"), amountText = "12", decimalsCut = true)) }
     },
     PreviewEntry(name = "payment-g218-expense-added-saved-in-rupees", fullScreen = true) {
         InUsd { ExpenseAddedScreen(state = AutoAdded, onEvent = {}) }
@@ -110,12 +110,6 @@ val currencyPaymentPreviews: List<PreviewEntry> = listOf(
         InUsd { StatsAtTheEnd() }
     },
 )
-
-/** Add expense in [state], the keyboard down. */
-@Composable
-private fun AddExpense(state: AddExpenseUiState) {
-    AddExpenseScreen(state = state, onEvent = {}, focusAmount = false)
-}
 
 private val today: LocalDate = LocalDate.of(2026, 11, 16)
 

@@ -14,9 +14,13 @@ import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
 import com.expenses.app.data.model.ExpenseStatus
 import com.expenses.app.di.appViewModel
+import com.expenses.app.ui.components.MainTab
 import com.expenses.app.ui.nav.ADDED_FRIEND_KEY
+import com.expenses.app.ui.nav.ADD_REQUEST_KEY
 import com.expenses.app.ui.nav.AddExpense
 import com.expenses.app.ui.nav.AddFriend
+import com.expenses.app.ui.nav.AddRequest
+import com.expenses.app.ui.nav.AddTab
 import com.expenses.app.ui.nav.AddToExpenses
 import com.expenses.app.ui.nav.AddedFriend
 import com.expenses.app.ui.nav.CHOSEN_SPLIT_GROUP_KEY
@@ -28,9 +32,11 @@ import com.expenses.app.ui.nav.SignInGate
 import com.expenses.app.ui.nav.SplitAdded
 import com.expenses.app.ui.nav.SplitPayment
 import com.expenses.app.ui.nav.SplitTyped
+import com.expenses.app.ui.nav.homeEntry
 import com.expenses.app.ui.nav.isCurrent
 import com.expenses.app.ui.nav.leave
 import com.expenses.app.ui.nav.rememberNavigateOnce
+import com.expenses.app.ui.nav.returnToTab
 import kotlinx.serialization.json.Json
 
 /**
@@ -40,7 +46,7 @@ import kotlinx.serialization.json.Json
  *
  * Split. Sorted. and Same split? open in place of Split it, so Done goes back to the screen that opened it (Home,
  * Review payments, Expense detail, a Group page), past an Add to expenses of the same payment and past the Add expense
- * a typed split came from.
+ * a typed split came from: from the Add tab (1.0.0 part J, S26), to the tab that one was opened from.
  */
 fun NavGraphBuilder.splitDestinations(navController: NavController) {
     composable<SplitPayment> { entry ->
@@ -153,8 +159,8 @@ private fun ChoosePeopleRoute(navController: NavController, entry: NavBackStackE
 
 @Composable
 private fun SplitAddedRoute(navController: NavController, entry: NavBackStackEntry) {
-    // Opened from Add expense (a typed split) when the screen under it is Add expense.
-    val typed = remember(entry) { navController.previousBackStackEntry?.destination?.hasRoute<AddExpense>() == true }
+    // Opened from Add expense (a typed split) when the screen under it is Add expense, the Add tab or a page of its own.
+    val typed = remember(entry) { navController.previousBackStackEntry?.isTypedForm() == true }
     val viewModel = appViewModel { app ->
         val route = createSavedStateHandle().toRoute<SplitAdded>()
         val prior = route.priorStatus?.let { name -> ExpenseStatus.entries.firstOrNull { it.name == name } }
@@ -217,12 +223,21 @@ internal fun NavController.leaveSplit(entry: NavBackStackEntry, undo: Boolean, p
     val below = previousBackStackEntry
     val kind = when {
         below == null -> SplitAddedBelow.OTHER
-        below.destination.hasRoute<AddExpense>() -> SplitAddedBelow.TYPED_FORM
+        below.isTypedForm() -> SplitAddedBelow.TYPED_FORM
         below.destination.hasRoute<AddToExpenses>() && paymentId != null && below.toRoute<AddToExpenses>().expenseId == paymentId ->
             SplitAddedBelow.SAME_PAYMENT_FORM
         else -> SplitAddedBelow.OTHER
     }
+    // 1.0.0 part J (S26, spec-J.md R36): Done after a split typed in the Add tab leaves its form too, for the tab the
+    // person came from; Undo shows the form again, with what was typed.
+    if (!undo && below?.destination?.hasRoute<AddTab>() == true) {
+        val request = AddRequest.decode(homeEntry()?.savedStateHandle?.get<String>(ADD_REQUEST_KEY))
+        return returnToTab(request?.from ?: MainTab.Home)
+    }
     repeat(splitAddedScreensToLeave(undo, kind)) { popBackStack() }
 }
+
+/** Whether this is the form a split is typed in: Add expense, in the Add tab or as a page of its own. */
+internal fun NavBackStackEntry.isTypedForm(): Boolean = destination.hasRoute<AddTab>() || destination.hasRoute<AddExpense>()
 
 private val FriendJson = Json { ignoreUnknownKeys = true }

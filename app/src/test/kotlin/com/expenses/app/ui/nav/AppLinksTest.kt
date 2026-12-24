@@ -51,7 +51,7 @@ class AppLinksTest {
         // "Meera joined Home": Home, with the Family side chosen by openLink.
         assertEquals(Home, AppLink.Family.route())
         // Quick add (the launcher shortcut and the Quick Settings tile, spec b7): Add expense on its own (B 33).
-        assertEquals(AddExpense(), AppLink.AddExpense.route())
+        assertEquals(AddTab, AppLink.AddExpense.route())
     }
 
     @Test fun linksSurviveTheNotificationExtra() {

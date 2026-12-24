@@ -16,12 +16,12 @@ import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import com.expenses.app.BuildConfig
+import com.expenses.app.data.model.Expense
 import com.expenses.app.di.appViewModel
 import com.expenses.app.notify.NotificationAccess
 import com.expenses.app.notify.PaymentApps
 import com.expenses.app.quickadd.QuickAdd
 import com.expenses.app.ui.components.MainTab
-import com.expenses.app.ui.nav.AddExpense
 import com.expenses.app.ui.nav.AddToExpenses
 import com.expenses.app.ui.nav.CardBillView
 import com.expenses.app.ui.nav.CountAsIncome
@@ -40,6 +40,7 @@ import com.expenses.app.ui.nav.SetUpFamily
 import com.expenses.app.ui.nav.SplitPayment
 import com.expenses.app.ui.nav.TurnOnSmsTracking
 import com.expenses.app.ui.nav.mainTab
+import com.expenses.app.ui.nav.openAdd
 import com.expenses.app.ui.nav.openTab
 import com.expenses.app.ui.nav.rememberNavigateOnce
 import com.expenses.app.ui.screens.activity.ActivityItemId
@@ -71,7 +72,7 @@ fun NavGraphBuilder.homeDestinations(navController: NavController) {
  * card's rows open Lent and borrowed, the first on its Lent side and the second on its Borrowed side
  * (design/spec/screens/02-everyday 248; 1.0.0 part E3, E 146). The note about the banks' SMS for small payments opens as a sheet; its
  * first row asks Android to add the Quick add tile (design/spec/v1.0.0 B 32) on Android 13 and later. "Add one
- * by hand" opens Add expense (its screen rises as every form does), with Family chosen on the Family side
+ * by hand" opens the Add tab (1.0.0 part J, spec-J.md R37), a fresh form with Family chosen on the Family side
  * (build/keep/v1.0.0/spec-F.md b1). "Income" on "Is this income?" opens the Count as income sheet over Home, whose count
  * comes back for "Counted as income" and its Undo (1.0.0 part I, spec-I.md b3); the question's Tag and title open the
  * money in's page. The note's "Try payment notifications" opens Payment notifications (part A:
@@ -156,9 +157,10 @@ private fun HomeRoute(contentPadding: PaddingValues, navController: NavControlle
             listState = listState,
             onEvent = { event ->
                 when (event) {
-                    // Add expense starts in this Home's context: Family chosen on the Family side (spec-F.md b1).
+                    // Add expense starts in this Home's context: Family chosen on the Family side (spec-F.md b1), as from
+                    // the plus tapped here (part J, R20).
                     HomeEvent.AddExpense -> once {
-                        navController.navigate(AddExpense(family = shown.addsToFamily)) { launchSingleTop = true }
+                        navController.openAdd(MainTab.Home, family = shown.addsToFamily && shown.currency == Expense.INR)
                     }
                     HomeEvent.SpentClicked -> once {
                         // The Family side with a family opens the family month; otherwise the person's own month.

@@ -38,7 +38,10 @@ val addIncomePreviews: List<PreviewEntry> = listOf(
     PreviewEntry(name = "income-i272-add-income-at-the-largest-text", fullScreen = true) {
         FontScale(LARGEST_FONT_SCALE) { Form(FromMom) }
     },
-    form("income-i273-add-income-from-a-past-month", Empty.copy(date = LocalDate.of(2026, 10, 31))),
+    // Opened from Your month, the form stays a page with Back (spec-J.md R38).
+    PreviewEntry(name = "income-i273-add-income-from-a-past-month", fullScreen = true) {
+        AddExpenseScreen(state = Empty.copy(date = LocalDate.of(2026, 10, 31)), onEvent = {}, focusAmount = false)
+    },
     added("income-i274-added-to-november-income", MomAdded),
     // Not drawn.
     form("income-i266-with-family-chosen", Empty.copy(income = false, scope = ExpenseScope.FAMILY)),
@@ -59,9 +62,7 @@ private fun added(name: String, state: ExpenseAddedUiState.Shown) =
     PreviewEntry(name = name, fullScreen = true) { ExpenseAddedScreen(state = state, onEvent = {}) }
 
 @Composable
-private fun Form(state: AddExpenseUiState) {
-    AddExpenseScreen(state = state, onEvent = {}, focusAmount = false)
-}
+private fun Form(state: AddExpenseUiState) = AddTabForm(state)
 
 /** I 267: Income chosen on an empty form. */
 private val Empty: AddExpenseUiState
@@ -82,10 +83,10 @@ private val AlreadyIn: AddExpenseUiState
         alreadyIncome = with(IncomeSamples.bluepeak) { AlreadyIncome(amountMinor, currency, payer, day) },
     )
 
-/** I 271: $1,200.00 from Harbor Labs while US dollars are open. */
+/** I 271: $1,200 from Harbor Labs while US dollars are open. */
 private val InDollars: AddExpenseUiState
     get() = Empty.copy(
-        amountText = "1200.00",
+        amountText = "1200",
         whatFor = IncomeSamples.harborLabs.payer,
         cameInAs = PaidWith.BANK_TRANSFER,
         date = IncomeSamples.harborLabs.day,

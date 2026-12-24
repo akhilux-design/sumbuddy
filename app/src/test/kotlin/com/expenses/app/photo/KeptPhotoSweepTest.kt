@@ -107,7 +107,7 @@ class KeptPhotoSweepTest {
     @Test fun theCacheIsSweptAtEveryStart() = runTest {
         day = today
         val old = files.newCameraFile()!!
-        files.cacheFile(old.name)!!.setLastModified(now.toEpochMilli() - DevicePhotoFiles.CACHE_MAX_AGE_MILLIS - 1_000)
+        files.cacheFile(old.name)!!.setLastModified(today.minusDays(1).atTime(23, 50).atZone(zone).toInstant().toEpochMilli())
 
         sweep.run()
 

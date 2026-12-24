@@ -3,18 +3,29 @@ package com.expenses.app.ui.screens.payment
 import android.content.ActivityNotFoundException
 import android.content.pm.PackageManager
 import android.net.Uri
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.createSavedStateHandle
@@ -30,10 +41,14 @@ import com.expenses.app.data.income.MoneyInHints
 import com.expenses.app.di.appViewModel
 import com.expenses.app.lend.LendNotifications
 import com.expenses.app.photo.PhotoImage
+import com.expenses.app.ui.components.MainTab
 import com.expenses.app.ui.format.LocalOpenCurrency
+import com.expenses.app.ui.nav.ADD_REQUEST_KEY
 import com.expenses.app.ui.nav.CATEGORY_CHANGED_KEY
 import com.expenses.app.ui.nav.CHOSEN_CATEGORY_KEY
 import com.expenses.app.ui.nav.AddExpense
+import com.expenses.app.ui.nav.AddRequest
+import com.expenses.app.ui.nav.AddTab
 import com.expenses.app.ui.nav.AddToExpenses
 import com.expenses.app.ui.nav.BorrowPayment
 import com.expenses.app.ui.nav.CardBillView
@@ -42,7 +57,6 @@ import com.expenses.app.ui.nav.CountAsIncome
 import com.expenses.app.ui.nav.ExpenseAdded
 import com.expenses.app.ui.nav.ExpenseDetail
 import com.expenses.app.ui.nav.ExpensePhoto
-import com.expenses.app.ui.nav.Home
 import com.expenses.app.ui.nav.INCOME_COUNTED_KEY
 import com.expenses.app.ui.nav.LendPayment
 import com.expenses.app.ui.nav.LentPerson
@@ -50,15 +64,23 @@ import com.expenses.app.ui.nav.LoanPage
 import com.expenses.app.ui.nav.NEW_CATEGORY_KEY
 import com.expenses.app.ui.nav.NewCategory
 import com.expenses.app.ui.nav.PayBack
+import com.expenses.app.ui.nav.RETURN_UNDER
 import com.expenses.app.ui.nav.RecurringSplitOffer
 import com.expenses.app.ui.nav.RepaidMatch
 import com.expenses.app.ui.nav.SplitPayment
 import com.expenses.app.ui.nav.SplitTyped
+import com.expenses.app.ui.nav.homeEntry
 import com.expenses.app.ui.nav.isCurrent
 import com.expenses.app.ui.nav.leave
+import com.expenses.app.ui.nav.mainTab
+import com.expenses.app.ui.nav.openAdd
+import com.expenses.app.ui.nav.openTab
 import com.expenses.app.ui.nav.rememberNavigateOnce
+import com.expenses.app.ui.nav.returnToTab
 import com.expenses.app.ui.theme.LocalAppHaptics
 import com.expenses.app.ui.time.undoBarMillis
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
@@ -74,6 +96,14 @@ fun NavGraphBuilder.paymentDestinations(navController: NavController) {
     composable<ExpenseAdded> { entry -> ExpenseAddedRoute(navController, entry) }
     composable<ExpenseDetail> { entry -> ExpenseDetailRoute(navController, entry) }
     composable<AddExpense> { entry -> AddExpenseRoute(navController, entry) }
+}
+
+/**
+ * Registers the Add tab (1.0.0 part J, S26; build/keep/v1.0.0/spec-J.md): the form of [AddExpense] above the bar. Called
+ * inside the main tabs' graph.
+ */
+fun NavGraphBuilder.addTabDestinations(navController: NavController) {
+    mainTab<AddTab>(MainTab.Add, navController) { padding -> AddTabRoute(navController, padding) }
 }
 
 /**
@@ -225,14 +255,29 @@ private fun ExpenseAddedRoute(navController: NavController, entry: NavBackStackE
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val once = rememberNavigateOnce()
-    val expenseId = entry.toRoute<ExpenseAdded>().expenseId
+    val route = entry.toRoute<ExpenseAdded>()
+    val expenseId = route.expenseId
+    // 1.0.0 part J (S26, spec-J.md R34, R35): the tab the Add tab was opened from, for an expense typed there.
+    val tab = MainTab.entries.firstOrNull { it.name == route.returnTo }
+    // Undo is where the bottom bar was: a tap meant for a tab, right after "Add to November", takes nothing back (R34a).
+    var undoIsMeant by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(UNDO_AFTER_MILLIS)
+        undoIsMeant = true
+    }
     val undone = state as? ExpenseAddedUiState.Undone
+    // Back does what Done does. For Home, and the page under this one, that is the NavHost's own Back, with its preview.
+    BackHandler(enabled = tab != null && tab != MainTab.Home) {
+        if (tab != null && navController.isCurrent(entry)) navController.returnToTab(tab)
+    }
     LaunchedEffect(undone) {
         if (undone == null || !navController.isCurrent(entry)) return@LaunchedEffect
         if (undone.backToForm) {
             navController.navigate(AddToExpenses(undone.expenseId)) {
                 popUpTo<ExpenseAdded> { inclusive = true }
             }
+        } else if (tab != null) {
+            navController.returnToTab(tab)
         } else {
             navController.popBackStack()
         }
@@ -241,18 +286,27 @@ private fun ExpenseAddedRoute(navController: NavController, entry: NavBackStackE
         state = state,
         onEvent = { event ->
             when (event) {
-                ExpenseAddedEvent.Done -> if (navController.isCurrent(entry)) navController.backToHome()
+                ExpenseAddedEvent.Done -> when {
+                    !navController.isCurrent(entry) -> Unit
+                    route.returnTo == RETURN_UNDER -> navController.leave(entry)
+                    else -> navController.returnToTab(tab ?: MainTab.Home)
+                }
                 ExpenseAddedEvent.OpenExpense -> once {
+                    // Over the tab the person came from, so Back from the expense's page shows it (part J, edge case 27).
+                    if (tab != null && tab != MainTab.Home) navController.returnToTab(tab)
                     navController.navigate(ExpenseDetail(expenseId)) {
-                        popUpTo<ExpenseAdded> { inclusive = true }
+                        if (tab == null || tab == MainTab.Home) popUpTo<ExpenseAdded> { inclusive = true }
                         launchSingleTop = true
                     }
                 }
-                ExpenseAddedEvent.Undo -> viewModel.onEvent(event)
+                ExpenseAddedEvent.Undo -> if (undoIsMeant) viewModel.onEvent(event)
             }
         },
     )
 }
+
+/** How long Expense added shows before its Undo works: longer than a tap that was on its way as the page came. */
+private const val UNDO_AFTER_MILLIS = 800L
 
 @Composable
 private fun ExpenseDetailRoute(navController: NavController, entry: NavBackStackEntry) {
@@ -427,18 +481,93 @@ private fun ExpenseDetailRoute(navController: NavController, entry: NavBackStack
     )
 }
 
+/**
+ * The Add tab (1.0.0 part J, S26; build/keep/v1.0.0/spec-J.md section 3; design/spec/v1.0.0 J 300 to J 302): Add expense
+ * above the bottom navigation.
+ *
+ * The form is kept while another tab or a page shows, and made ready for each opening ([AddExpenseViewModel.shown]) before
+ * it is drawn. Back goes to the tab it was opened from; adding shows Expense added in its place, which leads there too.
+ *
+ * @param contentPadding the space to keep clear of the status bar and the bottom navigation.
+ */
 @Composable
-private fun AddExpenseRoute(navController: NavController, entry: NavBackStackEntry) {
+private fun AddTabRoute(navController: NavController, contentPadding: PaddingValues) {
+    val request = rememberAddRequest(navController)
+    val viewModel = addExpenseViewModel { null }
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    // Once for each opening: the form is a draft still, or made fresh (R29 to R31).
+    LaunchedEffect(viewModel, request) { viewModel.shown(request) }
+    AddExpensePhotoLaunchers(state.launch, viewModel::onEvent)
+    val thumbnail = rememberFormThumbnail(state.photoName)
+    val once = rememberNavigateOnce()
+    val focusManager = LocalFocusManager.current
+    // A draft is scrolled where it was left; another form starts at its top.
+    val scrollState = rememberSaveable(state.formNumber, saver = ScrollState.Saver) { ScrollState(0) }
+    // The opening while a field of the form was typed in: turning the phone brings the keyboard back, as on a page.
+    var typingIn by rememberSaveable { mutableIntStateOf(0) }
+    val typedOn = remember { state.opened == request.number && typingIn == request.number }
+    val ready = state.opened == request.number
+    val addedId = state.addedId.takeIf { ready }
+    LaunchedEffect(addedId) {
+        if (addedId != null && navController.currentDestination?.hasRoute<AddTab>() == true) {
+            navController.navigate(
+                ExpenseAdded(addedId, photoNotKept = state.photoNotKept, phoneFull = state.photoPhoneFull, returnTo = request.from.name),
+            ) {
+                popUpTo<AddTab> { inclusive = true }
+            }
+        }
+    }
+    // Under the sheet's own: Back goes where the person came from and keeps the draft (R27, R28).
+    BackHandler { if (navController.currentDestination?.hasRoute<AddTab>() == true) navController.openTab(request.from) }
+    // Not before the form is ready, or a draft of yesterday would show for a moment; the bar shows meanwhile.
+    if (!ready) return
+    AddExpenseScreen(
+        state = state,
+        onEvent = { event ->
+            when (event) {
+                // Split it for the typed expense; the form stays under it with the keyboard down (R23, R36).
+                AddExpenseEvent.Next -> viewModel.splitDraft()?.let { draft ->
+                    once {
+                        focusManager.clearFocus()
+                        navController.navigate(SplitTyped(draft.encode())) { launchSingleTop = true }
+                    }
+                }
+                else -> viewModel.onEvent(event)
+            }
+        },
+        modifier = Modifier.onFocusChanged { typingIn = if (it.hasFocus) request.number else 0 },
+        focusAmount = typedOn,
+        thumbnail = thumbnail,
+        tab = contentPadding,
+        scrollState = scrollState,
+    )
+}
+
+/** What the Add tab was last opened with ([openAdd]); the first opening from Home when nothing says so. */
+@Composable
+private fun rememberAddRequest(navController: NavController): AddRequest {
+    val saved = remember(navController) {
+        navController.homeEntry()?.savedStateHandle?.getStateFlow<String?>(ADD_REQUEST_KEY, null) ?: MutableStateFlow(null)
+    }
+    val text by saved.collectAsStateWithLifecycle()
+    return remember(text) { AddRequest.decode(text) ?: AddRequest(number = 1) }
+}
+
+/**
+ * The ViewModel of Add expense for the current destination: a page of its own, made from the [AddExpense] that [pageOf]
+ * reads, or the Add tab, whose route carries nothing (null).
+ */
+@Composable
+private fun addExpenseViewModel(pageOf: (SavedStateHandle) -> AddExpense?): AddExpenseViewModel {
     // Known before the first screen is drawn, so the form's first frame already has its Count it in (F 159).
     val open = LocalOpenCurrency.current
     val context = LocalContext.current.applicationContext
-    val viewModel = appViewModel { app ->
+    return appViewModel { app ->
         val savedState = createSavedStateHandle()
-        val route = savedState.toRoute<AddExpense>()
+        val page = pageOf(savedState)
         AddExpenseViewModel(
-            route.groupId, app.expenses, app.groups, app.clock, savedState,
+            page?.groupId, app.expenses, app.groups, app.clock, savedState,
             customCategories = app.customCategories.observeAll(),
-            family = route.family,
             openCurrency = open,
             // 1.0.0 part F (S14): fill in from a photo.
             photoTools = PhotoTools(
@@ -452,10 +581,18 @@ private fun AddExpenseRoute(navController: NavController, entry: NavBackStackEnt
             // 1.0.0 part G (S18, G 216): the added currencies, for the chip row.
             currencies = app.currencies.open,
             // 1.0.0 part I (S21 passes them through; the Add income form is S22's).
-            income = route.income,
-            day = route.day,
+            income = page?.income ?: false,
+            day = page?.day,
+            // 1.0.0 part J (S26): the day is looked at each time the app comes to the front.
+            foregrounds = app.foregrounds,
         )
     }
+}
+
+/** Add expense as a page of its own: a group's own Add expense, and Your month's "+ Add income" (spec-J.md R38, R39). */
+@Composable
+private fun AddExpenseRoute(navController: NavController, entry: NavBackStackEntry) {
+    val viewModel = addExpenseViewModel { it.toRoute<AddExpense>() }
     val state by viewModel.state.collectAsStateWithLifecycle()
     AddExpensePhotoLaunchers(state.launch, viewModel::onEvent)
     val thumbnail = rememberFormThumbnail(state.photoName)
@@ -463,8 +600,12 @@ private fun AddExpenseRoute(navController: NavController, entry: NavBackStackEnt
     val addedId = state.addedId
     LaunchedEffect(addedId) {
         if (addedId != null && navController.isCurrent(entry)) {
+            // 1.0.0 part J (S26, spec-J.md R38): Your month's "+ Add income" goes back to the month it was left on.
+            val returnTo = if (entry.toRoute<AddExpense>().income) RETURN_UNDER else ""
             // 1.0.0 part F4 (S15, spec-F.md b9): a photo Keep this photo could not keep is told on Expense added.
-            navController.navigate(ExpenseAdded(addedId, photoNotKept = state.photoNotKept, phoneFull = state.photoPhoneFull)) {
+            navController.navigate(
+                ExpenseAdded(addedId, photoNotKept = state.photoNotKept, phoneFull = state.photoPhoneFull, returnTo = returnTo),
+            ) {
                 popUpTo<AddExpense> { inclusive = true }
             }
         }
@@ -514,7 +655,8 @@ private fun AddExpensePhotoLaunchers(launch: PhotoLaunch?, onEvent: (AddExpenseE
                 try {
                     picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                 } catch (_: ActivityNotFoundException) {
-                    // Nothing can pick a photo on this phone: the form stays as it was.
+                    // Nothing can pick a photo on this phone: the form stays as it was, as when nothing was picked.
+                    onEvent(AddExpenseEvent.PhotoPicked(null))
                 }
             }
             null -> Unit
@@ -537,9 +679,4 @@ private fun rememberFormThumbnail(name: String?): ImageBitmap? {
         }
     }
     return thumbnail
-}
-
-/** Back to Home after Expense added, removing the screens above it; when Home is not on the stack, back once. */
-private fun NavController.backToHome() {
-    if (!popBackStack<Home>(inclusive = false)) popBackStack()
 }

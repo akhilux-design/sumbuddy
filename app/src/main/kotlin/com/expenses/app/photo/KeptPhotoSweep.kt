@@ -6,8 +6,8 @@ import java.time.LocalDate
 /**
  * The sweep of photo files at app start (1.0.0 part F4, build/keep/v1.0.0/spec-F.md b9, b10; step S15), the safety net
  * behind every delete that already takes a photo with it:
- * - at every start, photo cache files older than a day go ([PhotoFiles.sweepCache]): a form's photo left by a process
- *   Android stopped;
+ * - at every start, photo cache files last written before today go ([PhotoFiles.sweepCache]): a form's photo left by a
+ *   process Android stopped, or by a draft in the Add tab when the app was closed (1.0.0 part J, spec-J.md R31);
  * - at most once a day ([lastDay], [rememberDay]), every kept photo no expense names goes, except one written in the
  *   last hour, whose expense may be being added ([PhotoFiles.sweepKept]), and every expense that names a kept photo whose
  *   file is gone forgets it ([forgetPhotos]), so Expense detail never offers a photo that cannot be shown.

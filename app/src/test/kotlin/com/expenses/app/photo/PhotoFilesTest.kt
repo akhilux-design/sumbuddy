@@ -12,6 +12,8 @@ import java.io.InputStream
 import java.nio.file.Files
 import java.time.Clock
 import java.time.Instant
+import java.time.LocalDateTime
+import java.time.ZoneId
 import java.time.ZoneOffset
 import java.util.concurrent.CountDownLatch
 import kotlinx.coroutines.Dispatchers
@@ -254,16 +256,40 @@ class PhotoFilesTest {
         assertNull(files.kept(orphan))
     }
 
-    @Test fun cacheFilesOlderThanADayGoAtTheSweep() = runTest {
+    /** 1.0.0 part J (S26, spec-J.md R31): a draft's photo left by a closed app goes at the first start on a later day. */
+    @Test fun cacheFilesOfYesterdayGoAtTheSweep() = runTest {
         val old = files.newCameraFile()!!
         val fresh = files.newCameraFile()!!
-        files.cacheFile(old.name)!!.setLastModified(now.toEpochMilli() - DevicePhotoFiles.CACHE_MAX_AGE_MILLIS - 1_000)
+        files.cacheFile(old.name)!!.setLastModified(Instant.parse("2026-11-15T10:00:00Z").toEpochMilli())
         files.cacheFile(fresh.name)!!.setLastModified(now.toEpochMilli() - 60_000)
 
         files.sweepCache()
 
         assertFalse(files.cacheFile(old.name)!!.exists())
         assertTrue(files.cacheFile(fresh.name)!!.exists())
+    }
+
+    /** The day counts, not the hours: twenty minutes over midnight is yesterday, in the phone's own time zone. */
+    @Test fun aCacheFileOfTenToMidnightGoesTenPastMidnight() = runTest {
+        val zone = ZoneId.of("Asia/Kolkata")
+        fun at(text: String) = LocalDateTime.parse(text).atZone(zone).toInstant()
+        val night = DevicePhotoFiles(
+            cacheRoot = File(root, "cache"),
+            filesRoot = File(root, "files"),
+            io = Dispatchers.Unconfined,
+            clock = Clock.fixed(at("2026-11-17T00:10:00"), zone),
+            open = { null },
+            uriOf = { file -> "content://test.photos/photos/${file.name}" },
+        )
+        val yesterday = night.newCameraFile()!!
+        val today = night.newCameraFile()!!
+        night.cacheFile(yesterday.name)!!.setLastModified(at("2026-11-16T23:50:00").toEpochMilli())
+        night.cacheFile(today.name)!!.setLastModified(at("2026-11-17T00:00:00").toEpochMilli())
+
+        night.sweepCache()
+
+        assertFalse(night.cacheFile(yesterday.name)!!.exists())
+        assertTrue(night.cacheFile(today.name)!!.exists())
     }
 
     @Test fun deletingRemovesOnlyThatFile() = runTest {

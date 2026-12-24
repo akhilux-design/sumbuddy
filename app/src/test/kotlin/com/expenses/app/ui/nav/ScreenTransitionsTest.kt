@@ -26,6 +26,8 @@ class ScreenTransitionsTest {
         ConfirmAccounts::class to Push,
         Home::class to Tab,
         Groups::class to Tab,
+        // 1.0.0 part J (S26): the plus in the bar.
+        AddTab::class to Tab,
         Activity::class to Tab,
         You::class to Tab,
         AddToExpenses::class to Push,

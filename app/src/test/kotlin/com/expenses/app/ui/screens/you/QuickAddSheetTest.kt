@@ -57,7 +57,9 @@ class QuickAddSheetTest {
         show(YouSamples.quickAddRow)
         shows("Add an expense from Quick Settings")
 
-        compose.onNodeWithText("Quick add").performScrollTo().performClick()
+        // A row lower down first: scrolled to alone, the row would lie under the bar, whose Add takes the tap.
+        compose.onNodeWithText("Import from Splitwise").performScrollTo()
+        compose.onNodeWithText("Quick add").assertIsDisplayed().performClick()
         assertEquals(listOf<YouEvent>(YouEvent.OpenQuickAdd), events)
 
         state = YouSamples.quickAddRowTileAdded

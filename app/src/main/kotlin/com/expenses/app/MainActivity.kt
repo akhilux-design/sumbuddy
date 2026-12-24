@@ -117,6 +117,12 @@ class MainActivity : ComponentActivity() {
         (application as ExpensesApplication).container.onForeground()
     }
 
+    override fun onStop() {
+        super.onStop()
+        // 1.0.0 part J (S26): turning the phone stops the activity too, but the app never left the front.
+        if (!isChangingConfigurations) (application as ExpensesApplication).container.onBackground()
+    }
+
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         openLink.value?.let { outState.putString(STATE_WAITING_LINK, LinkJson.encodeToString(AppLink.serializer(), it)) }

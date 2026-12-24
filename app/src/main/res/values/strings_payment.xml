@@ -178,6 +178,8 @@
 
     <!-- Add expense (15) -->
     <string name="payment_manual_title">Add expense</string>
+    <!-- What a screen reader says for that title in the Add tab while Count it in is Family (1.0.0 part J, J 300). -->
+    <string name="payment_manual_title_family">Add expense, counts in Family</string>
     <string name="payment_manual_amount_label">Amount</string>
     <string name="payment_manual_amount_placeholder">0</string>
     <string name="payment_manual_currency">₹</string>

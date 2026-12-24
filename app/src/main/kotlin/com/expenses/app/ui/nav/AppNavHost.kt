@@ -19,6 +19,7 @@ import com.expenses.app.ui.screens.lend.lendDestinations
 import com.expenses.app.ui.screens.lend.payBackDestinations
 import com.expenses.app.ui.screens.onboarding.onboardingGraph
 import com.expenses.app.ui.screens.paynotif.payNotifDestinations
+import com.expenses.app.ui.screens.payment.addTabDestinations
 import com.expenses.app.ui.screens.payment.expensePhotoDestinations
 import com.expenses.app.ui.screens.payment.paymentDestinations
 import com.expenses.app.ui.screens.review.reviewDestinations
@@ -83,6 +84,8 @@ private fun AppNavGraph(
         navigation<MainGraph>(startDestination = Home) {
             homeDestinations(navController)
             groupsDestinations(navController)
+            // 1.0.0 part J (S26): the form that adds an expense or income, as the tab in the middle of the bar.
+            addTabDestinations(navController)
             activityDestinations(navController)
             youDestinations(navController)
         }

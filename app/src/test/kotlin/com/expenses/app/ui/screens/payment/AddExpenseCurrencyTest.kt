@@ -10,6 +10,7 @@ import com.expenses.app.groups.G1
 import com.expenses.app.groups.GroupsTestEnv
 import com.expenses.app.photo.FakePhotoFiles
 import com.expenses.app.photo.FakePhotoReader
+import com.expenses.app.ui.nav.AddRequest
 import com.expenses.app.ui.screens.family.ClearedViewModels
 import java.io.File
 import java.nio.file.Files
@@ -79,12 +80,13 @@ class AddExpenseCurrencyTest {
         val vm = viewModels.keep {
             AddExpenseViewModel(
                 groupId, env.expenses, env.groups, env.clock, savedState,
-                family = family,
                 openCurrency = open,
                 photoTools = photos,
                 currencies = flowOf(OpenCurrency.of(open, added)),
             )
         }
+        // As the Add tab opens from Home's Family side (part J).
+        if (family) vm.shown(AddRequest(number = 1, family = true))
         backgroundScope.launch { vm.state.collect {} }
         return vm
     }

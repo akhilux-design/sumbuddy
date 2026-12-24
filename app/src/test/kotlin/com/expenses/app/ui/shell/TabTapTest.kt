@@ -61,6 +61,17 @@ class TabTapTest {
         assertEquals(MainTab.Groups, memory.last)
     }
 
+    /** 1.0.0 part J (S26): the plus, from the last tab to the one in the middle. */
+    @Test fun thePlusGrowsItsFormInBeforeItIsResumed() {
+        val memory = TabMemory(last = MainTab.You)
+        memory.changing("you", "add", MainTab.You, MainTab.Add, under = false, predictive = false)
+        show(memory, MainTab.Add)
+        val first = contentLeft()
+        compose.mainClock.advanceTimeBy(MOVING)
+        assertTrue("the content should be growing in: $first then ${contentLeft()}", contentLeft() < first - 1f)
+        assertEquals(MainTab.Add, memory.last)
+    }
+
     @Test fun aTabShownByBackGrowsInBeforeItIsResumed() {
         val memory = TabMemory(last = MainTab.Groups)
         memory.changing("groups", "home", MainTab.Groups, MainTab.Home, under = true, predictive = false)

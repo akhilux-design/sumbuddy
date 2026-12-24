@@ -9,6 +9,7 @@ import java.io.FileOutputStream
 import java.io.IOException
 import java.io.InputStream
 import java.time.Clock
+import java.time.LocalDate
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -67,7 +68,10 @@ interface PhotoFiles {
     /** Deletes the photo cache's file [name], if any. */
     suspend fun deleteFromCache(name: String)
 
-    /** Deletes photo cache files older than a day (at app start; b9). */
+    /**
+     * Deletes photo cache files last written before today (at app start; b9): a draft of Add expense never outlives its
+     * day, so neither does its photo (1.0.0 part J, spec-J.md R31).
+     */
     suspend fun sweepCache()
 
     /**
@@ -96,7 +100,7 @@ interface PhotoFiles {
  * @param cacheRoot the app's cache folder (`Context.cacheDir`).
  * @param filesRoot the app's files folder (`Context.filesDir`).
  * @param io where files are read and written.
- * @param clock for the age of cache files.
+ * @param clock for the day cache files were written on and the age of kept ones.
  * @param open opens a `content://` address of the photo picker, or null.
  * @param uriOf the `content://` address of a photo cache file for the camera app ([PhotoFileProvider]).
  * @param writeSynced writes a kept photo's bytes to a file and syncs it to the disk; a full phone throws (ENOSPC).
@@ -165,8 +169,8 @@ class DevicePhotoFiles(
 
     override suspend fun sweepCache() {
         withContext(io) {
-            val oldest = clock.millis() - CACHE_MAX_AGE_MILLIS
-            cacheDir.listFiles()?.filter { it.isFile && it.lastModified() < oldest }?.forEach { it.delete() }
+            val today = LocalDate.now(clock).atStartOfDay(clock.zone).toInstant().toEpochMilli()
+            cacheDir.listFiles()?.filter { it.isFile && it.lastModified() < today }?.forEach { it.delete() }
         }
     }
 
@@ -238,9 +242,6 @@ class DevicePhotoFiles(
 
         /** JPEG quality of a kept photo (b9). */
         const val KEPT_QUALITY: Int = 80
-
-        /** A cache file this old is swept at app start (b9). */
-        const val CACHE_MAX_AGE_MILLIS: Long = 24L * 60 * 60 * 1000
 
         /** A kept file younger than this is never swept: its expense may still be being added. */
         const val KEPT_GRACE_MILLIS: Long = 60L * 60 * 1000

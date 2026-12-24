@@ -68,6 +68,16 @@ class TabMemoryTest {
         assertEquals(0f, contentLeft().value, 0.5f)
     }
 
+    /** 1.0.0 part J (S26): the fifth tab moves as the four do, both ways. */
+    @Test fun theAddTabGrowsInTooAndIsRemembered() {
+        val memory = TabMemory(last = MainTab.You)
+        show(memory, active = MainTab.Add)
+        assertTrue("starts smaller: ${contentLeft()}", contentLeft().value > 1f)
+        assertEquals(MainTab.Add, memory.last)
+        compose.mainClock.advanceTimeBy(SETTLE)
+        assertEquals(0f, contentLeft().value, 0.5f)
+    }
+
     @Test fun backFromAPushedScreenItShowsAtOnce() {
         val memory = TabMemory(last = null)
         show(memory, active = MainTab.Home)

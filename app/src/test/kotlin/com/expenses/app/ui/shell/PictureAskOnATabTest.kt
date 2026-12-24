@@ -66,9 +66,14 @@ class PictureAskOnATabTest {
         // Back on a tab: the wait may start again.
         onTop(MainTab.Home)
         assertEquals(listOf("shown", "hidden", "shown"), calls)
+        // The Add tab is a form someone is typing in (1.0.0 part J): not there.
+        onTop(MainTab.Add)
+        assertEquals(listOf("shown", "hidden", "shown", "hidden"), calls)
+        onTop(MainTab.Home)
+        assertEquals(listOf("shown", "hidden", "shown", "hidden", "shown"), calls)
         // From one tab to the next is still a tab: nothing ends and nothing starts.
         onTop(MainTab.Activity)
-        assertEquals(listOf("shown", "hidden", "shown"), calls)
+        assertEquals(listOf("shown", "hidden", "shown", "hidden", "shown"), calls)
     }
 
     @Test fun leavingTheAppEndsItAndComingBackStartsItAgain() {

@@ -25,6 +25,7 @@ import com.expenses.app.photo.PhotoFiles
 import com.expenses.app.photo.PhotoReadResult
 import com.expenses.app.photo.PhotoReader
 import com.expenses.app.photo.PhotoSamples
+import com.expenses.app.ui.nav.AddRequest
 import com.expenses.app.ui.screens.family.ClearedViewModels
 import com.expenses.parser.Direction
 import java.io.File
@@ -103,7 +104,6 @@ class AddIncomeViewModelTest {
             AddExpenseViewModel(
                 groupId, env.expenses, env.groups, env.clock, saved,
                 customCategories = flowOf(custom),
-                family = family,
                 openCurrency = open,
                 photoTools = PhotoTools(
                     reader = photoReader,
@@ -120,6 +120,11 @@ class AddIncomeViewModelTest {
         }
         backgroundScope.launch { vm.state.collect {} }
         testScheduler.runCurrent()
+        // As the Add tab opens from Home's Family side (part J).
+        if (family) {
+            vm.shown(AddRequest(number = 1, family = true))
+            main.scheduler.runCurrent()
+        }
         return vm
     }
 
@@ -261,8 +266,9 @@ class AddIncomeViewModelTest {
 
     @Test fun theSwitchShowsWithFamilyChosenAndTheIncomeIsThePersonsOwn() = runTest {
         val vm = form(family = true)
-        assertTrue(vm.state.value.showsSides)
-        assertEquals(ExpenseScope.FAMILY, vm.state.value.scope)
+        val opened = vm.state.first { it.opened == 1 }
+        assertTrue(opened.showsSides)
+        assertEquals(ExpenseScope.FAMILY, opened.scope)
         vm.does(AddExpenseEvent.SideChosen(income = true), AddExpenseEvent.AmountChanged("500"))
         assertEquals(ExpenseScope.ME, vm.added().scope)
         // The expense side still counts in Family when the switch goes back.

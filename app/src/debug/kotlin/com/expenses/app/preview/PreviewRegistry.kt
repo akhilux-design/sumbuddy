@@ -23,6 +23,7 @@ import com.expenses.app.preview.components.tagPreviews
 import com.expenses.app.preview.components.topBarPreviews
 import com.expenses.app.preview.screens.activityScreenPreviews
 import com.expenses.app.preview.screens.addIncomePreviews
+import com.expenses.app.preview.screens.addTabPreviews
 import com.expenses.app.preview.screens.cardBillScreenPreviews
 import com.expenses.app.preview.screens.categoryScreenPreviews
 import com.expenses.app.preview.screens.currencyPreviews
@@ -140,6 +141,8 @@ object PreviewRegistry {
             incomeLinePreviews,
             // 1.0.0 part I (S22): Add income, I 266 to I 274.
             addIncomePreviews,
+            // 1.0.0 part J (S26): the Add tab, J 300 to J 302.
+            addTabPreviews,
             // 1.0.0 part I (S24): Your month and Activity with income, I 275 to I 282, E 127, G 210, G 226.
             incomeMonthActivityPreviews,
         ).flatten().sortedBy { it.name }

@@ -25,6 +25,7 @@ import com.expenses.app.ui.format.CurrencyInfo
 import com.expenses.app.ui.format.shortName
 import com.expenses.app.ui.screens.currency.CurrencyCatalog
 import com.expenses.app.ui.screens.split.TypedExpense
+import com.expenses.app.ui.nav.AddRequest
 import com.expenses.app.ui.state.keepForm
 import com.expenses.parser.Direction
 import java.time.Clock
@@ -47,6 +48,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -129,6 +131,12 @@ import kotlinx.coroutines.withTimeoutOrNull
  * null. It never stops "Add income".
  * @param startDate the day the form started on (today, or a past month's last day from Your month): where the date goes
  * back to when a photo's date is cleared.
+ * @param opened 1.0.0 part J (S26): the number of the opening of the Add tab this form was last made ready for
+ * ([AddRequest.number]), or 0: the tab draws the form once it is that of the opening it shows. 0 on a page of its own.
+ * @param formNumber 1.0.0 part J: which form this is in the tab, one more each time it is made fresh: a new form is
+ * scrolled to its top, a kept draft where it was left.
+ * @param focusOnOpen 1.0.0 part J (R17): true once the tab opened with the amount empty, until the screen focused it with
+ * the keyboard up ([AddExpenseEvent.OpenFocused]). Unlike [focusAmount] it leaves the form where it is scrolled to.
  */
 @Immutable
 data class AddExpenseUiState(
@@ -173,6 +181,9 @@ data class AddExpenseUiState(
     val cameInAs: PaidWith = PaidWith.CASH,
     val alreadyIncome: AlreadyIncome? = null,
     val startDate: LocalDate = today,
+    val opened: Int = 0,
+    val formNumber: Int = 0,
+    val focusOnOpen: Boolean = false,
 ) {
     /** The category chosen, as one value. */
     val choice: CategoryChoice get() = CategoryChoice(category, customCategoryId)
@@ -208,6 +219,12 @@ data class AddExpenseUiState(
 
     /** True while Next opens Split it: Split this is on, and the switch is on Expense. */
     val splits: Boolean get() = splitThis && !income
+
+    /**
+     * 1.0.0 part J (R25): true while the expense counts in Family: Count it in, which is there in rupees with Split this
+     * off, is on Family. An income never does.
+     */
+    val countsInFamily: Boolean get() = scope == ExpenseScope.FAMILY && inRupees && !splitThis && !income
 
     /** 1.0.0 part G: the chip row shows with two or more added currencies (never from a group, G 216). */
     val showsCurrencies: Boolean get() = currencies.size > 1
@@ -349,6 +366,9 @@ sealed interface AddExpenseEvent {
     /** The screen focused the amount a read asked for ([AddExpenseUiState.focusAmount]). */
     data object AmountFocused : AddExpenseEvent
 
+    /** 1.0.0 part J: the screen focused the empty amount the tab opened with ([AddExpenseUiState.focusOnOpen]). */
+    data object OpenFocused : AddExpenseEvent
+
     /** The screen told screen readers the outcome of a read ([AddExpenseUiState.news]). */
     data object NewsTold : AddExpenseEvent
 
@@ -398,9 +418,9 @@ internal fun amountTextIn(text: String, currency: String, from: String = currenc
  * lists that group's people after You; turning "Split this" off puts Paid by back to You. From Home or Activity the
  * payer is You (not designed: the group is chosen on the next step, so its people are not known here).
  *
- * Opened from Home's Family side ([family]; 1.0.0, build/keep/v1.0.0/spec-F.md b1, F 159) Count it in starts on Family;
- * the person can still choose Just me. Family is rupees only (spec-G.md R5), so outside rupees the form starts on Just
- * me as from anywhere else.
+ * Opened from Home's Family side ([AddRequest.family]; 1.0.0, build/keep/v1.0.0/spec-F.md b1, F 159) Count it in starts
+ * on Family; the person can still choose Just me. Family is rupees only (spec-G.md R5), so outside rupees the form starts
+ * on Just me as from anywhere else.
  *
  * **Fill in from a photo** (1.0.0 part F, spec-F.md b4 to b9, with [photoTools]): the photo row opens the photo sheet;
  * the camera app or the photo picker hands one photo to the photo cache; the reader reads it off the main thread and
@@ -417,9 +437,8 @@ internal fun amountTextIn(text: String, currency: String, from: String = currenc
  * @param clock for today's date, the time of day and the time zone.
  * @param savedState where the form is kept while Android stops the app in the background.
  * @param customCategories the person's own categories (`CustomCategoryRepository.observeAll`).
- * @param family 1.0.0: opened from Home's Family side ([com.expenses.app.ui.nav.AddExpense.family]).
  * @param openCurrency 1.0.0: the open currency's code when the form opened (the app root's, read with the settings
- * before the first screen), so the first frame already shows the right Count it in.
+ * before the first screen), so the first frame is already in it.
  * @param photoTools 1.0.0 part F: the reader and the photo files; null for a form without the photo row's actions.
  * @param currencies 1.0.0 part G (S18): the open currency and the added ones (`SettingsRepository.openCurrency`), for
  * the chip row (spec-G.md b5); by default only [openCurrency], so no chips.
@@ -427,6 +446,7 @@ internal fun amountTextIn(text: String, currency: String, from: String = currenc
  * ignored from a group, which has no switch.
  * @param day 1.0.0 part I: the epoch day the form starts on ([com.expenses.app.ui.nav.AddExpense.day]: a past month's
  * last day, I 273), or null for today. Never after today.
+ * @param foregrounds 1.0.0 part J: how many times the app came to the front (`AppContainer.foregrounds`).
  *
  * **One payment in another currency** (1.0.0 part G, S18; spec-G.md b5, G 216, G 217, G 219): with two or more added
  * currencies a chip row under the amount chooses this payment's currency; it starts on the open currency. Moving to a
@@ -443,6 +463,20 @@ internal fun amountTextIn(text: String, currency: String, from: String = currenc
  * stores money in (`Direction.CREDIT`) that is the person's own, Just me, whatever Count it in says, with no photo: no
  * spending figure can hold it. An income of the same amount counted within 3 days is told under the amount
  * ([AddExpenseUiState.alreadyIncome]) and never stops it.
+ *
+ * **The Add tab** (1.0.0 part J, S26; build/keep/v1.0.0/spec-J.md R17, R20, R21, R26 to R34a). The tab's form is kept
+ * while other tabs show, so it decides itself, each time the tab opens ([shown]), whether it is still a draft: one with an
+ * amount, a word in the first field or a photo, made today, in a currency the person still has, and not added. Any other
+ * is made fresh in place, as the opening asks ([AddRequest]): Family from Home's Family side in rupees, or on Income, in
+ * the open currency, today. A draft opens as it was left; only a way in for income moves one with no photo in it to
+ * Income. The form is also asked each time the app comes to the front ([foregrounds]), whichever tab shows: on another
+ * day than it was made on, it is made fresh and its photo deleted; not when the app comes back from the form's own camera
+ * or photo picker. A page of its own is no draft: on a later day only its photo goes.
+ *
+ * **Added once** (R34a). A form whose save started is never kept: once the row is written nothing of the form stays in
+ * saved state and its photo is deleted, whichever screen shows by then. The moment of the tap is kept in saved state while
+ * the save runs, so when Android stopped the app in between, the form looks for that very row: written, the form is as
+ * added; not written, it is there again with what was typed.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class AddExpenseViewModel(
@@ -452,12 +486,12 @@ class AddExpenseViewModel(
     private val clock: Clock,
     private val savedState: SavedStateHandle,
     customCategories: Flow<List<CustomCategory>> = flowOf(emptyList()),
-    private val family: Boolean = false,
     private val openCurrency: String = Expense.INR,
     private val photoTools: PhotoTools? = null,
-    currencies: Flow<OpenCurrency> = flowOf(OpenCurrency.of(openCurrency, setOf(openCurrency))),
+    private val currencies: Flow<OpenCurrency> = flowOf(OpenCurrency.of(openCurrency, setOf(openCurrency))),
     private val income: Boolean = false,
     private val day: Long? = null,
+    private val foregrounds: StateFlow<Int> = MutableStateFlow(0),
 ) : ViewModel() {
     /** True once the person picked a category; the guess from "What was it for?" then stops. */
     private var categoryChosenByHand = savedState[BY_HAND_KEY] ?: false
@@ -470,6 +504,9 @@ class AddExpenseViewModel(
      * fills it (b7). Never true while the date still says "From your photo" (W6 review, BW6-1).
      */
     private var dateByHand = savedState[DATE_BY_HAND_KEY] ?: false
+
+    /** 1.0.0 part J: the day the form was made (R31); a page's form: the day its photo is of. */
+    private var madeOn: LocalDate = savedState.get<Long>(MADE_ON_KEY)?.let(LocalDate::ofEpochDay) ?: LocalDate.now(clock)
 
     private val form = MutableStateFlow(restore(savedState, LocalDate.now(clock)))
 
@@ -533,14 +570,47 @@ class AddExpenseViewModel(
     /** The expense being added, which goes on when the form is left meanwhile (OW-6). */
     private var adding: Job? = null
 
-    /** Cache files this form made and has not deleted yet: all are deleted once the form is gone. */
+    /** Cache files this form made and has not deleted yet, its photo's too: all are deleted once the form is gone. */
     private val owned = mutableSetOf<String>()
 
     /** Numbers [AddExpenseUiState.news]. */
     private var newsCount = 0
 
+    /** 1.0.0 part J: what the Add tab was last opened with, or null for a page of its own, which never asks. */
+    private var request: AddRequest? = null
+
+    /**
+     * The opening the form that Android stopped was shown for: its number once more is the person coming back to it, not
+     * an opening (R32), so what they chose stays, also with nothing typed yet.
+     */
+    private var shownBefore: Int? = savedState[OPENED_KEY]
+
+    /** Making the form ready for [request]. */
+    private var opening: Job? = null
+
+    /** After Android stopped the app while the form was being added: finding out whether its row was written. */
+    private var settling: Job? = null
+
+    /** True from the moment the camera app or the photo picker starts until it answers. */
+    private var photoAppOpen = false
+
+    /**
+     * How many times the app had come to the front when the camera or the picker last answered: the return from them is
+     * one of these, and no reason to look at the day (R31).
+     */
+    private var answeredAt = 0
+
+    /** True while a photo from the form's own camera or picker is still to come, also after Android stopped the app. */
+    private val photoOnItsWay: Boolean
+        get() = photoAppOpen || form.value.launch != null || savedState.get<String>(PENDING_PHOTO_KEY) != null
+
     init {
         savedState.keepForm(viewModelScope, form) {
+            // Added: nothing of it is kept (part J, R34a).
+            if (it.addedId != null) return@keepForm forget()
+            set(MADE_ON_KEY, madeOn.toEpochDay())
+            set(FORM_NUMBER_KEY, it.formNumber)
+            set(OPENED_KEY, it.opened)
             set(AMOUNT_KEY, it.amountText)
             set(WHAT_FOR_KEY, it.whatFor)
             set(CATEGORY_KEY, it.choice.encode())
@@ -573,8 +643,139 @@ class AddExpenseViewModel(
             set(CAME_IN_AS_KEY, it.cameInAs.name)
             set(RUPEE_CAME_IN_AS_KEY, it.rupeeChoices?.cameInAs?.name)
         }
+        val savingAt = savedState.get<Long>(SAVING_KEY)
+        if (savingAt != null) settling = viewModelScope.launch { settle(savingAt) }
         form.value.photoName?.let(::restorePhoto)
+        viewModelScope.launch { foregrounds.drop(1).collect(::cameToFront) }
     }
+
+    // ---- 1.0.0 part J: the Add tab (spec-J.md R26 to R34a) ----
+
+    /**
+     * The Add tab shows this form for [request]. Once for each opening (its number), so not again when the phone is turned
+     * or the person comes back from the split pages, and once after Android stopped the app. [AddExpenseUiState.opened]
+     * is the request's number when the form is ready.
+     */
+    fun shown(request: AddRequest) {
+        if (request == this.request) return
+        this.request = request
+        val cameBack = shownBefore == request.number
+        shownBefore = null
+        opening?.cancel()
+        opening = viewModelScope.launch {
+            settling?.join()
+            // The open currency and the added ones, read as one: the form starts in the one and asks for the others.
+            val open = currencies.first()
+            val now = form.value
+            when {
+                // Back before the save ended: Expense added comes when it has, as if the tab had never been left.
+                now.saving -> Unit
+                now.addedId != null || !isOfToday(open) || !(cameBack || isDraft()) -> startFresh(request, open)
+                // "Add income" with a draft no photo is in, or filled: the switch moves, what was typed stays (R30).
+                request.income && !cameBack && !hasPhoto() && now.photoFilled.isEmpty() -> sideChosen(true)
+            }
+            form.update { it.copy(opened = request.number, focusOnOpen = it.amountText.isEmpty() && !it.saving && !photoOnItsWay) }
+        }
+    }
+
+    /** Whether the form may stay (R31): made today, and in a currency the person has. */
+    private fun isOfToday(open: OpenCurrency): Boolean = madeOn == LocalDate.now(clock) && form.value.currency in open.added
+
+    /**
+     * Whether something is in the form, so it is a draft (R29): an amount, a word or a photo. A photo the camera is still
+     * taking is something: the app was stopped meanwhile, and the photo comes in now.
+     */
+    private fun isDraft(): Boolean = form.value.let { it.amountText.isNotEmpty() || it.whatFor.isNotBlank() } || hasPhoto()
+
+    /** True while a photo is in the form or on its way into it. */
+    private fun hasPhoto(): Boolean = form.value.photoName != null || copying != null || photoOnItsWay
+
+    /**
+     * Makes the form the one [request] asks for, in place (R20, R21, R29): nothing typed, today, in the open currency,
+     * scrolled to its top. The photo of the one before, read, being read or being taken, is deleted.
+     */
+    private fun startFresh(request: AddRequest, open: OpenCurrency) {
+        guess?.cancel()
+        incomeGuess?.cancel()
+        dropPhotoFiles()
+        savedState.remove<Long>(SAVING_KEY)
+        categoryChosenByHand = false
+        incomeCategoryByHand = false
+        dateByHand = false
+        val today = LocalDate.now(clock)
+        madeOn = today
+        form.update {
+            AddExpenseUiState.empty(today).copy(
+                scope = if (request.family && open.isRupees) ExpenseScope.FAMILY else ExpenseScope.ME,
+                currency = open.code,
+                income = request.income,
+                photo = noPhoto(photoTools),
+                canTakePhoto = photoTools?.canTakePhoto ?: false,
+                opened = it.opened,
+                formNumber = it.formNumber + 1,
+            )
+        }
+    }
+
+    /** Ends what is being done with a photo and deletes every photo file of the form, the camera's empty one too. */
+    private fun dropPhotoFiles() {
+        reading?.cancel()
+        copying?.cancel()
+        copying = null
+        photoAppOpen = false
+        (owned + listOfNotNull(savedState.remove<String>(PENDING_PHOTO_KEY))).forEach(::discard)
+    }
+
+    /**
+     * The app came to the front for the [count]th time (R31). On another day than the form was made on, the tab's form is
+     * made fresh, seen or not; on a page of its own only the photo goes, and what it filled stays, as after a stop by
+     * Android ([restorePhoto]). Nothing while the form is being added, nor on the return from its own camera or picker.
+     */
+    private suspend fun cameToFront(count: Int) {
+        if (photoOnItsWay || count <= answeredAt || madeOn == LocalDate.now(clock)) return
+        opening?.join()
+        val open = currencies.first()
+        val now = form.value
+        val today = LocalDate.now(clock)
+        if (now.saving || now.addedId != null || photoOnItsWay || madeOn == today) return
+        val asked = request
+        if (asked != null) {
+            startFresh(asked, open)
+        } else if (madeOn < today) {
+            madeOn = today
+            savedState[MADE_ON_KEY] = today.toEpochDay()
+            if (now.photoName == null && copying == null) return
+            dropPhotoFiles()
+            form.update { it.copy(photoName = null, photo = noPhoto(photoTools), sheet = null, news = null) }
+        }
+    }
+
+    /**
+     * The form comes back after Android stopped the app while it was being added at [savingAt] (R34a): its row is either
+     * there, by the very moment it was typed at, and the form is as added; or the save never got to it, and the form is
+     * as it was typed.
+     */
+    private suspend fun settle(savingAt: Long) {
+        val now = form.value
+        val amount = parseAmountMinor(now.amountText, now.currency)
+        val written = amount?.let { expenses.typedAt(Instant.ofEpochMilli(savingAt), it, now.currency) }
+        if (written != null) {
+            added(written, photoNotKept = false, phoneFull = false)
+        } else {
+            savedState.remove<Long>(SAVING_KEY)
+            form.update { it.copy(saving = false) }
+        }
+    }
+
+    /** The row [id] is written: the form is added, nothing of it is kept, and its photo is deleted (R34a). */
+    private fun added(id: Long, photoNotKept: Boolean, phoneFull: Boolean) {
+        form.update { it.copy(saving = false, addedId = id, photoNotKept = photoNotKept, photoPhoneFull = phoneFull) }
+        forget()
+        dropPhotoFiles()
+    }
+
+    /** Takes everything the form keeps out of saved state, but for its number. */
+    private fun forget() = FORM_KEYS.forEach { savedState.remove<Any?>(it) }
 
     /** Handles what the person did. Next and Back are handled by the caller and ignored here. */
     fun onEvent(event: AddExpenseEvent) {
@@ -650,10 +851,19 @@ class AddExpenseViewModel(
             AddExpenseEvent.PhotoRowTapped -> photoRowTapped()
             AddExpenseEvent.TakePhoto -> takePhoto()
             AddExpenseEvent.ChoosePhoto -> form.update { it.copy(sheet = null, launch = PhotoLaunch.Picker) }
-            AddExpenseEvent.PhotoLaunched -> form.update { it.copy(launch = null) }
+            AddExpenseEvent.PhotoLaunched -> {
+                photoAppOpen = true
+                form.update { it.copy(launch = null) }
+            }
             AddExpenseEvent.CameraNotFound -> cameraNotFound()
-            is AddExpenseEvent.PhotoTaken -> photoTaken()
-            is AddExpenseEvent.PhotoPicked -> photoPicked(event.uri)
+            is AddExpenseEvent.PhotoTaken -> {
+                photoAppAnswered()
+                photoTaken()
+            }
+            is AddExpenseEvent.PhotoPicked -> {
+                photoAppAnswered()
+                photoPicked(event.uri)
+            }
             AddExpenseEvent.ClearPhoto -> clearPhoto()
             // The person's choice for this form: their Off holds through another photo (OW-6, BS14-6).
             is AddExpenseEvent.KeepPhotoChanged -> form.update {
@@ -661,6 +871,7 @@ class AddExpenseViewModel(
             }
             AddExpenseEvent.SheetClosed -> form.update { it.copy(sheet = null) }
             AddExpenseEvent.AmountFocused -> form.update { it.copy(focusAmount = false) }
+            AddExpenseEvent.OpenFocused -> form.update { it.copy(focusOnOpen = false) }
             AddExpenseEvent.NewsTold -> form.update { it.copy(news = null) }
             is AddExpenseEvent.CurrencyChosen -> currencyChosen(event.code)
             AddExpenseEvent.UseBillCurrency -> state.value.takeIf { it.canUseBillCurrency }?.otherBillCurrency?.let(::currencyChosen)
@@ -850,19 +1061,22 @@ class AddExpenseViewModel(
         incomeGuess?.cancel()
         // Nothing the photo reads may change the form once it is being added.
         reading?.cancel()
+        // Today is now; another day has the time of day it is typed at.
+        val occurredAt = current.date.atTime(LocalTime.now(clock)).atZone(clock.zone).toInstant()
+        // Kept until the row is written: Android may stop the app in between, and the form must then not be added again
+        // ([settle]; part J, R34a).
+        savedState[SAVING_KEY] = occurredAt.toEpochMilli()
         form.update { it.copy(saving = true) }
         // Not cancelled when the form is left: keeping the photo comes first and takes a moment, on every photo now that
         // Keep is on by default (OW-6), and the expense the person added must not be lost with it.
-        adding = viewModelScope.launch { withContext(NonCancellable) { save(current, amount) } }
+        adding = viewModelScope.launch { withContext(NonCancellable) { save(current, amount, occurredAt) } }
     }
 
     /**
-     * Adds what [current] says (the form as it was at the tap; nothing done to it since counts), [amount] in its currency:
-     * the income while the switch is on Income, else the expense.
+     * Adds what [current] says (the form as it was at the tap; nothing done to it since counts), [amount] in its currency,
+     * at [occurredAt]: the income while the switch is on Income, else the expense.
      */
-    private suspend fun save(current: AddExpenseUiState, amount: Long) {
-        // Today is now; another day has the time of day it is typed at.
-        val occurredAt = current.date.atTime(LocalTime.now(clock)).atZone(clock.zone).toInstant()
+    private suspend fun save(current: AddExpenseUiState, amount: Long, occurredAt: Instant) {
         if (current.income) saveIncome(current, amount, occurredAt) else saveExpense(current, amount, occurredAt)
     }
 
@@ -881,7 +1095,7 @@ class AddExpenseViewModel(
             currency = current.currency,
             direction = Direction.CREDIT,
         )
-        form.update { it.copy(saving = false, addedId = id) }
+        added(id, photoNotKept = false, phoneFull = false)
     }
 
     /** Adds the expense [current] says, with its photo when Keep this photo is on. */
@@ -921,10 +1135,7 @@ class AddExpenseViewModel(
         }
         // Keep was on (it is unless turned off, OW-6) but the photo was not kept, for any reason: Expense added says so,
         // naming a full phone (b9; CL-4).
-        val notKept = kept != null && kept !is KeepResult.Kept
-        form.update {
-            it.copy(saving = false, addedId = id, photoNotKept = notKept, photoPhoneFull = kept == KeepResult.NoSpace)
-        }
+        added(id, photoNotKept = kept != null && kept !is KeepResult.Kept, phoneFull = kept == KeepResult.NoSpace)
     }
 
     /**
@@ -985,6 +1196,12 @@ class AddExpenseViewModel(
         }
     }
 
+    /** The camera or the picker answered: the return from it is not looked at for the day (part J, R31). */
+    private fun photoAppAnswered() {
+        photoAppOpen = false
+        answeredAt = foregrounds.value
+    }
+
     private fun cameraNotFound() {
         savedState.remove<String>(PENDING_PHOTO_KEY)?.let(::discard)
         form.update { it.copy(launch = PhotoLaunch.Picker) }
@@ -1037,8 +1254,13 @@ class AddExpenseViewModel(
         }
         owned += name
         val now = form.value
-        // While the expense is being added nothing is read and nothing is filled: [save] takes the photo as it is.
-        if (now.saving || now.addedId != null) form.update { it.copy(photoName = name) } else takeIn(name)
+        when {
+            // Added already: its photo is its own copy, and nothing of the form stays (part J, R34a).
+            now.addedId != null -> discard(name)
+            // While the expense is being added nothing is read and nothing is filled: [save] takes the photo as it is.
+            now.saving -> form.update { it.copy(photoName = name) }
+            else -> takeIn(name)
+        }
     }
 
     /** [PhotoFiles.copyIntoCache], with null for anything that goes wrong in the app that hands the photo over. */
@@ -1216,9 +1438,10 @@ class AddExpenseViewModel(
         val tools = photoTools ?: return
         owned += name
         viewModelScope.launch {
+            settling?.join()
             val there = tools.files.hasPhoto(name)
-            // Cleared meanwhile, or the switch moved to Income.
-            if (form.value.photoName != name) return@launch
+            // Cleared meanwhile, or the switch moved to Income, or the form was added after all.
+            if (form.value.photoName != name || form.value.addedId != null) return@launch
             if (!there) {
                 owned -= name
                 form.update { it.copy(photoName = null, photo = noPhoto(tools)) }
@@ -1241,7 +1464,7 @@ class AddExpenseViewModel(
      */
     override fun onCleared() {
         val tools = photoTools ?: return
-        val names = owned + listOfNotNull(form.value.photoName, savedState.get<String>(PENDING_PHOTO_KEY))
+        val names = owned + listOfNotNull(savedState.get<String>(PENDING_PHOTO_KEY))
         owned.clear()
         val copy = copying
         if (names.isEmpty() && copy == null) return
@@ -1256,15 +1479,13 @@ class AddExpenseViewModel(
     }
 
     /**
-     * The form as it was kept in [savedState], or the empty form for [today] ("Split this" on for a group, Family chosen
-     * from the Family side in rupees, on Income and the day asked for from Your month).
+     * The form as it was kept in [savedState], or the empty form for [today] ("Split this" on for a group, on Income and
+     * the day asked for from Your month).
      */
     private fun restore(savedState: SavedStateHandle, today: LocalDate): AddExpenseUiState {
         // From a group the payment is in rupees (spec-G.md b5: no chips); otherwise it starts on the open currency.
         val startCurrency = if (groupId != null) Expense.INR else openCurrency
-        val empty = AddExpenseUiState.empty(today).let {
-            if (family && startCurrency == Expense.INR) it.copy(scope = ExpenseScope.FAMILY) else it
-        }.copy(currency = startCurrency, fromGroup = groupId != null)
+        val empty = AddExpenseUiState.empty(today).copy(currency = startCurrency, fromGroup = groupId != null)
         val startDate = day?.let(LocalDate::ofEpochDay)?.let { minOf(it, today) } ?: today
         val photoName = savedState.get<String>(PHOTO_FILE_KEY)
         val tools = photoTools
@@ -1278,6 +1499,9 @@ class AddExpenseViewModel(
             startDate = startDate,
             scope = savedState.get<String>(SCOPE_KEY)?.let(ExpenseScope::valueOf) ?: empty.scope,
             pickingDate = savedState[PICKING_KEY] ?: false,
+            // Being added when Android stopped the app: Add waits until it is known whether the row was written.
+            saving = savedState.get<Long>(SAVING_KEY) != null,
+            formNumber = savedState[FORM_NUMBER_KEY] ?: 0,
             splitThis = savedState[SPLIT_KEY] ?: (groupId != null),
             paidBy = savedState[PAID_BY_KEY],
             photo = when {
@@ -1352,6 +1576,21 @@ class AddExpenseViewModel(
         const val INCOME_BY_HAND_KEY = "income_category_by_hand"
         const val CAME_IN_AS_KEY = "came_in_as"
         const val RUPEE_CAME_IN_AS_KEY = "rupee_came_in_as"
+
+        // 1.0.0 part J (S26): the day the form was made, its number in the tab, and while it is being added the moment
+        // its row carries.
+        const val MADE_ON_KEY = "made_on"
+        const val FORM_NUMBER_KEY = "form_number"
+        const val SAVING_KEY = "saving_at"
+        const val OPENED_KEY = "opened"
+
+        /** Everything of the form in saved state: gone once it is added ([forget]). Never the camera's file, which is deleted. */
+        val FORM_KEYS = listOf(
+            AMOUNT_KEY, WHAT_FOR_KEY, CATEGORY_KEY, PAID_WITH_KEY, DATE_KEY, SCOPE_KEY, PICKING_KEY, BY_HAND_KEY, SPLIT_KEY, PAID_BY_KEY,
+            PHOTO_FILE_KEY, PHOTO_FILLED_KEY, PHOTO_OUTCOME_KEY, PRINTED_PRICE_KEY, PHOTO_CURRENCY_KEY, KEEP_PHOTO_CHOICE_KEY,
+            DATE_BY_HAND_KEY, CURRENCY_KEY, RUPEE_SCOPE_KEY, RUPEE_PAID_WITH_KEY, RUPEE_SPLIT_KEY, INCOME_SIDE_KEY, INCOME_CATEGORY_KEY,
+            INCOME_BY_HAND_KEY, CAME_IN_AS_KEY, RUPEE_CAME_IN_AS_KEY, MADE_ON_KEY, SAVING_KEY, OPENED_KEY,
+        )
 
         /** How long the amount and the date rest before an income counted already is looked for. */
         const val REST_MILLIS = 300L

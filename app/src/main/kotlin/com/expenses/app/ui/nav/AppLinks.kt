@@ -3,6 +3,7 @@ package com.expenses.app.ui.nav
 import androidx.navigation.NavController
 import androidx.navigation.NavDestination.Companion.hasRoute
 import com.expenses.app.ExpensesApplication
+import com.expenses.app.ui.components.MainTab
 import com.expenses.app.ui.screens.home.HomeView
 import kotlinx.serialization.Serializable
 
@@ -75,8 +76,9 @@ sealed interface AppLink {
 
     /**
      * Quick add (spec b7; design/spec/v1.0.0 B 33): the launcher shortcut or the Quick Settings tile "Add expense" opens
-     * Add expense, with the amount focused and the keyboard up. When Add expense is already the screen on top,
-     * [openLink] leaves it as it is, with what was typed.
+     * Add expense, with the amount focused and the keyboard up: since 1.0.0 part J the Add tab, over Home, with a draft as
+     * it was left. When Add expense is already the screen on top, the tab or a page, [openLink] leaves it as it is, with
+     * what was typed.
      */
     @Serializable
     data object AddExpense : AppLink
@@ -93,7 +95,7 @@ fun AppLink.route(): Any = when (this) {
     is AppLink.CardBill -> CardBillView(billId, remind)
     AppLink.Family -> Home
     is AppLink.Update -> AppUpdate(install)
-    AppLink.AddExpense -> AddExpense()
+    AppLink.AddExpense -> AddTab
 }
 
 /**
@@ -101,15 +103,19 @@ fun AppLink.route(): Any = when (this) {
  * whatever screen was open before (the screens above Home are saved as a tab switch saves them). Before this, a
  * notification's Split opened on top of whatever was open, and Back went there.
  *
- * Quick add ([AppLink.AddExpense]) while Add expense is already the screen on top changes nothing: the amount and
- * whatever else was typed stay (spec b7, edge case 19).
+ * Quick add ([AppLink.AddExpense]) while Add expense is already the screen on top, as the Add tab or a page, changes
+ * nothing: the amount and whatever else was typed stay (spec b7, edge case 19). Otherwise it opens the Add tab as from Home
+ * ([openAdd]; 1.0.0 part J, spec-J.md R41), never on Family.
  */
 fun NavController.openLink(link: AppLink) {
     if (link == AppLink.Family) {
         openFamilyMonth(keepScreens = true)
         return
     }
-    if (link == AppLink.AddExpense && currentDestination?.hasRoute<AddExpense>() == true) return
+    if (link == AppLink.AddExpense) {
+        if (currentDestination?.hasRoute<AddExpense>() != true) openAdd(from = MainTab.Home)
+        return
+    }
     navigate(link.route()) {
         popUpTo<Home> { saveState = true }
     }

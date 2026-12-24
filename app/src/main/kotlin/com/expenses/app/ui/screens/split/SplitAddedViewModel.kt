@@ -122,7 +122,7 @@ internal enum class SplitAddedBelow {
     /** Add to expenses for the same payment: it leaves with Done, as the payment no longer waits. */
     SAME_PAYMENT_FORM,
 
-    /** Add expense, whose typed expense is now the split: it leaves with Done. */
+    /** Add expense, in the Add tab or a page of its own, whose typed expense is now the split: it leaves with Done. */
     TYPED_FORM,
 
     /** Home, Review payments, Expense detail, a Group page or anything else: it stays. */
