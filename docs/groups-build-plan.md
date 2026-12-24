@@ -165,7 +165,7 @@ Everything below compiles; unit tests pass (the live-server test is skipped as u
 - `ExpenseRepository.findByGroupExpense(groupExpenseId)`: the personal row of a group expense (the person's payment,
   or the mirror of their share), or null.
 - `NetworkStatus` (`app.network.online: StateFlow<Boolean>`).
-- `SyncScheduler.observeSyncing(): Flow<Boolean>` (a full sync is running).
+- `SyncScheduler.observeSyncing(): Flow<Boolean>` (a full sync is running, or the one asked for meanwhile is about to).
 - `NewPaymentsHook` and `runNewPaymentsHooks` (`ingest`): `IncomingSmsWorker` runs `app.newPaymentsHooks`, the
   settlement matcher and then the auto splitter, after new SMS are read. Each hook sees only the payments earlier
   hooks did not handle, so a repayment the matcher took is never also split as spending. Ids the hooks return get

@@ -269,7 +269,7 @@ class AppContainer(context: Context) {
     }
 
     /** Asks for group syncs through WorkManager. */
-    val sync: SyncScheduler by lazy { WorkSyncScheduler(appContext) }
+    val sync: SyncScheduler by lazy { WorkSyncScheduler(appContext, network.online) }
 
     /** Group changes waiting to be sent. */
     val outbox: Outbox by lazy { Outbox(database.outboxDao(), clock) }

@@ -1483,6 +1483,9 @@ purged like any group), rate limits, logging (route templates only).
    starts it (a write, the foreground, a push, the 12-hour sync). A parked entry does not make WorkManager back off:
    one queued sync serves every group, so its back-off would hold all of them. A sync request that finds the queued sync
    waiting out a back-off replaces it, so a new change never waits for an old failure's back-off (up to 5 hours).
+   One that finds a sync running queues one more after it: the running one may have read the outbox already. To who
+   watches (`observeSyncing()`: the Group page after a join, the Groups tab) the two are one sync. An error nobody
+   foresaw in a sync is tried again like a network error: a sync that ends as failed takes the one queued after it along.
 4. Coalescing before sending, only between entries never attempted (`attempts = 0`: an attempted one may already be
    applied even without an answer): a create followed by a delete of the same expense are both dropped (Undo on
    "Split. Sorted." offline sends nothing); a create followed by updates becomes one `PUT` with the last body; two

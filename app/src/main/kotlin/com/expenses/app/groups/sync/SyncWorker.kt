@@ -24,11 +24,14 @@ import com.expenses.app.ui.theme.appLook
 import java.util.concurrent.Executor
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
-import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.withContext
 
 /** Asks for group syncs. [WorkSyncScheduler] is the real one; tests record the calls. */
 interface SyncScheduler {
@@ -57,44 +60,60 @@ interface SyncScheduler {
 
     /**
      * True while a full sync runs (the outbox and `/me/groups`), so the Groups tab can show its grey placeholders
-     * (02-everyday/22) on a new phone or after sign-in instead of "No groups yet" before the list arrives. A sync
-     * waiting for the network does not count.
+     * (02-everyday/22) on a new phone or after sign-in instead of "No groups yet" before the list arrives. It stays
+     * true from one sync to one asked for meanwhile, which follows at once: the Group page takes the end as "a sync
+     * looked for the group", and only the last of them is sure to have looked after the request. A sync waiting for the
+     * network does not count.
+     *
+     * Every request made before this is collected is seen.
      */
     fun observeSyncing(): Flow<Boolean> = flowOf(false)
 }
 
 /**
- * Runs [SyncWorker] through WorkManager: one unique sync at a time (a request while one runs makes it run again
- * when done), network required, back-off from 30 s, and the 12-hour periodic sync.
+ * Runs [SyncWorker] through WorkManager: one unique sync at a time, network required, back-off from 30 s, and the
+ * 12-hour periodic sync.
+ *
+ * A change is in the outbox before its sync is requested, so only a sync that starts after the request is sure to send
+ * it. A request while a sync runs therefore queues one more after it, whatever part of its work the running one is in.
  *
  * A sync waiting out its back-off (after a failure) is replaced by a new request, so it runs now: otherwise every
  * change made meanwhile, in any group, would wait for the back-off to end (up to WorkManager's 5 hours).
+ *
+ * @param online whether the phone is online now ([NetworkStatus.online]).
+ * @param checks where the state of the queued sync is read and the request added, off the caller's thread, one request
+ * at a time; tests pass their own.
  */
-class WorkSyncScheduler(private val context: Context) : SyncScheduler {
-    private val dirty = AtomicBoolean(false)
-
-    /** Where the state of the queued sync is checked, off the caller's thread, one request at a time. */
-    private val checks: Executor = Executors.newSingleThreadExecutor()
-
+class WorkSyncScheduler(
+    private val context: Context,
+    private val online: Flow<Boolean>,
+    private val checks: Executor = Executors.newSingleThreadExecutor(),
+) : SyncScheduler {
     override fun requestSync(expedited: Boolean) {
-        dirty.set(true)
         val request = OneTimeWorkRequestBuilder<SyncWorker>()
             .setConstraints(networkRequired)
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, BACKOFF_SECONDS, TimeUnit.SECONDS)
             .apply { if (expedited) setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST) }
             .build()
         val work = WorkManager.getInstance(context)
-        val queued = work.getWorkInfosForUniqueWork(SYNC_WORK)
-        queued.addListener(
-            {
-                val backingOff = runCatching { queued.get() }.getOrNull().orEmpty()
-                    .any { it.state == WorkInfo.State.ENQUEUED && it.runAttemptCount > 0 }
-                // KEEP while a sync runs (the dirty flag makes it run again) or waits for its first run; REPLACE one
-                // that is only waiting out a back-off.
-                work.enqueueUniqueWork(SYNC_WORK, if (backingOff) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP, request)
-            },
-            checks,
-        )
+        checks.execute {
+            val queued = runCatching { work.getWorkInfosForUniqueWork(SYNC_WORK).get() }.getOrNull().orEmpty()
+            // Waited for, so the next request finds this one in the queue.
+            runCatching { work.enqueueUniqueWork(SYNC_WORK, policyFor(queued), request).result.get() }
+        }
+    }
+
+    /**
+     * What a request does to the syncs [queued] now: it replaces one that waits out a back-off, comes after one that
+     * runs, and is left out when one that has not started yet is there to do it.
+     */
+    private fun policyFor(queued: List<WorkInfo>): ExistingWorkPolicy {
+        val waiting = queued.filter { it.state == WorkInfo.State.ENQUEUED || it.state == WorkInfo.State.BLOCKED }
+        return when {
+            waiting.any { it.state == WorkInfo.State.ENQUEUED && it.runAttemptCount > 0 } -> ExistingWorkPolicy.REPLACE
+            waiting.isEmpty() && queued.any { it.state == WorkInfo.State.RUNNING } -> ExistingWorkPolicy.APPEND_OR_REPLACE
+            else -> ExistingWorkPolicy.KEEP
+        }
     }
 
     override fun requestGroupPull(groupId: String, version: Long) {
@@ -125,9 +144,19 @@ class WorkSyncScheduler(private val context: Context) : SyncScheduler {
     }
 
     override fun observeSyncing(): Flow<Boolean> =
-        WorkManager.getInstance(context).getWorkInfosForUniqueWorkFlow(SYNC_WORK)
-            .map { infos -> infos.any { it.state == WorkInfo.State.RUNNING } }
+        combine(WorkManager.getInstance(context).getWorkInfosForUniqueWorkFlow(SYNC_WORK), online) { infos, isOnline ->
+            infos.any { it.state == WorkInfo.State.RUNNING } || (isOnline && nextStartsNow(infos))
+        }
+            // The requests made before are in the queue first ([checks] takes one at a time).
+            .onStart { withContext(checks.asCoroutineDispatcher()) {} }
             .distinctUntilChanged()
+
+    /**
+     * True between a sync that ended and the one queued after it: WorkManager keeps the ended one in the list, and a sync
+     * on its own is alone there. Only online: without a network the next one waits, for as long as that takes.
+     */
+    private fun nextStartsNow(syncs: List<WorkInfo>): Boolean =
+        syncs.size > 1 && syncs.any { it.state == WorkInfo.State.ENQUEUED && it.runAttemptCount == 0 }
 
     override fun cancelAll() {
         val work = WorkManager.getInstance(context)
@@ -136,9 +165,6 @@ class WorkSyncScheduler(private val context: Context) : SyncScheduler {
         work.cancelUniqueWork(PERIODIC_WORK)
         work.cancelAllWorkByTag(PULL_TAG)
     }
-
-    /** True once, after a request that came in while a sync ran; [SyncWorker] then runs again. */
-    fun takeRequest(): Boolean = dirty.getAndSet(false)
 
     private val networkRequired = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
 
@@ -167,9 +193,23 @@ class WorkSyncScheduler(private val context: Context) : SyncScheduler {
 }
 
 /**
- * One group sync (docs/server.md 5): the outbox, then the pull, again while new requests came in meanwhile. Does
- * nothing while nobody is signed in. A reminder push's sync also posts the reminder once the data is fresh. A
- * `changed` push's work pulls only its group, and only when the phone is behind.
+ * How [sync] ended; an error nobody foresaw means that it must be tried again. Thrown out of the worker it would count
+ * as a failure, and WorkManager fails the sync queued after it too: what that one was to send would wait for the next
+ * request. Nothing is logged: a group's data stays out of logs.
+ */
+internal suspend fun outcomeOf(sync: suspend () -> SyncOutcome): SyncOutcome =
+    try {
+        sync()
+    } catch (stopped: CancellationException) {
+        throw stopped
+    } catch (_: Exception) {
+        SyncOutcome.RETRY
+    }
+
+/**
+ * One group sync (docs/server.md 5): the outbox, then the pull. Does nothing while nobody is signed in. A reminder
+ * push's sync also posts the reminder once the data is fresh. A `changed` push's work pulls only its group, and only
+ * when the phone is behind.
  */
 class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
@@ -180,17 +220,10 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
             val version = inputData.getLong(WorkSyncScheduler.KEY_PULL_VERSION, Long.MAX_VALUE)
             // A failed pull hands over to the one main sync, which retries with back-off (and a later request
             // replaces that back-off), rather than leaving a back-off in this group's chain.
-            if (app.syncEngine.pullChanged(pullGroup, version) == SyncOutcome.RETRY) app.sync.requestSync()
+            if (outcomeOf { app.syncEngine.pullChanged(pullGroup, version) } == SyncOutcome.RETRY) app.sync.requestSync()
             return Result.success()
         }
-        val scheduler = app.sync as? WorkSyncScheduler
-        var outcome: SyncOutcome
-        var runs = 0
-        do {
-            scheduler?.takeRequest()
-            outcome = app.syncEngine.sync()
-            runs++
-        } while (outcome == SyncOutcome.DONE && scheduler?.takeRequest() == true && runs < MAX_RUNS)
+        val outcome = outcomeOf { app.syncEngine.sync() }
         val group = inputData.getString(WorkSyncScheduler.KEY_REMIND_GROUP)
         val member = inputData.getString(WorkSyncScheduler.KEY_REMIND_MEMBER)
         if (group != null && member != null) {
@@ -224,6 +257,5 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
     private companion object {
         const val CHANNEL_ID = "group_sync"
         const val FOREGROUND_ID = 7_302
-        const val MAX_RUNS = 5
     }
 }
