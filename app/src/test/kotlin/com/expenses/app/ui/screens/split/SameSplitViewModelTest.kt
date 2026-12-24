@@ -41,8 +41,8 @@ class SameSplitViewModelTest {
     @Before fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
 
     @After fun tearDown() {
-        Dispatchers.resetMain()
         env.close()
+        Dispatchers.resetMain()
     }
 
     private fun TestScope.offer(expenseId: Long): SameSplitViewModel {

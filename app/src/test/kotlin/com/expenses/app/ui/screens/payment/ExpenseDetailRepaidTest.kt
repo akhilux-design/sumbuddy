@@ -20,8 +20,8 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -47,12 +47,21 @@ class ExpenseDetailRepaidTest {
     private val viewModels = ClearedViewModels()
     private val nov12 = LocalDate.of(2026, 11, 12)
 
-    @Before fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
+    /** One thread, as a phone's Main is: the test's own, so a tap's change is on the page before the next line reads it. */
+    private val main = StandardTestDispatcher()
+
+    @Before fun setUp() = Dispatchers.setMain(main)
 
     @After fun tearDown() {
-        viewModels.clear()
+        viewModels.clear(main.scheduler)
         Dispatchers.resetMain()
         env.close()
+    }
+
+    /** Does [event], and lets Main show what it changed before the next. */
+    private fun ExpenseDetailViewModel.does(event: ExpenseDetailEvent) {
+        onEvent(event)
+        main.scheduler.runCurrent()
     }
 
     private suspend fun money(
@@ -142,14 +151,14 @@ class ExpenseDetailRepaidTest {
         val vm = detail(credit)
         vm.shown { it.paidBack != null }
 
-        vm.onEvent(ExpenseDetailEvent.NotRepayment)
+        vm.does(ExpenseDetailEvent.NotRepayment)
         assertTrue(vm.shown().confirmingNotRepayment)
-        vm.onEvent(ExpenseDetailEvent.DismissNotRepayment)
+        vm.does(ExpenseDetailEvent.DismissNotRepayment)
         assertFalse(vm.shown().confirmingNotRepayment)
         assertTrue(env.db.lendDao().repaymentsOfCredit(credit).isNotEmpty())
 
-        vm.onEvent(ExpenseDetailEvent.NotRepayment)
-        vm.onEvent(ExpenseDetailEvent.ConfirmNotRepayment)
+        vm.does(ExpenseDetailEvent.NotRepayment)
+        vm.does(ExpenseDetailEvent.ConfirmNotRepayment)
         val after = vm.shown { it.paidBack == null }
         assertNull(after.paidBack)
         assertTrue(after.canMarkRepaid)

@@ -28,7 +28,7 @@ class ServerHttpClientTest {
     private val fake = FakeServer()
     private val server = MockWebServer().apply {
         dispatcher = fake
-        start()
+        startHere()
     }
     private val session = FakeSession()
 

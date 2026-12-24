@@ -19,6 +19,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -52,10 +53,13 @@ class MonthListedOnceTest {
     /** What lending says once the payment pays Priya back; it names nothing while the payment is only added. */
     private val labels = mapOf<Long, LendLabel>(PRIYA to LendLabel.GaveBack(1, "Priya Nair", "Priya", listOf(1), 250_000))
 
-    @Before fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
+    /** One thread, as a phone's Main is: the test's own, so what the lists answer is drawn there, never beside the test. */
+    private val main = StandardTestDispatcher()
+
+    @Before fun setUp() = Dispatchers.setMain(main)
 
     @After fun tearDown() {
-        viewModels.clear()
+        viewModels.clear(main.scheduler)
         Dispatchers.resetMain()
         db.close()
     }

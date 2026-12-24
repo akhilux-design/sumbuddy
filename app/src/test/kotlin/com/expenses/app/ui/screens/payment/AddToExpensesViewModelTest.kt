@@ -42,8 +42,8 @@ class AddToExpensesViewModelTest {
 
     @After fun tearDown() {
         viewModels.clear()
-        Dispatchers.resetMain()
         test.close()
+        Dispatchers.resetMain()
     }
 
     private suspend fun waiting(): Long = test.expenses.insert(

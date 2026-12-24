@@ -1,5 +1,6 @@
 package com.expenses.app.update
 
+import com.expenses.app.groups.startHere
 import java.io.File
 import java.nio.file.Files
 import java.security.MessageDigest
@@ -17,7 +18,7 @@ import org.junit.Test
 
 /** v0.3.3 App update: the release files over HTTP, as GitHub serves them (redirects, missing files). */
 class HttpUpdateSourceTest {
-    private val server = MockWebServer()
+    private val server = MockWebServer().apply { startHere() }
     private val folder: File = Files.createTempDirectory("update-http").toFile()
 
     @After fun tearDown() {

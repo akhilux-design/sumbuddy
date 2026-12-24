@@ -18,6 +18,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -44,12 +45,21 @@ class FamilySettingsViewModelTest {
     private val effects = CopyOnWriteArrayList<FamilySettingsEffect>()
     private val viewModels = ClearedViewModels()
 
-    @Before fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
+    /** One thread, as a phone's Main is: the test's own, so a tap's change is on the page before the next line reads it. */
+    private val main = StandardTestDispatcher()
+
+    @Before fun setUp() = Dispatchers.setMain(main)
 
     @After fun tearDown() {
-        viewModels.clear()
+        viewModels.clear(main.scheduler)
         Dispatchers.resetMain()
         env.close()
+    }
+
+    /** Does [event], and lets Main show what it changed before the next. */
+    private fun FamilySettingsViewModel.does(event: FamilySettingsEvent) {
+        onEvent(event)
+        main.scheduler.runCurrent()
     }
 
     private fun TestScope.settings(sendLink: Boolean = false, saved: SavedStateHandle = SavedStateHandle()): FamilySettingsViewModel {
@@ -92,14 +102,14 @@ class FamilySettingsViewModelTest {
         val vm = settings()
         vm.shown()
 
-        vm.onEvent(FamilySettingsEvent.NameChanged("  "))
-        vm.onEvent(FamilySettingsEvent.NameDone)
+        vm.does(FamilySettingsEvent.NameChanged("  "))
+        vm.does(FamilySettingsEvent.NameDone)
         assertTrue(vm.shown { it.nameError }.nameError)
 
         // Offline too: renaming is queued.
         online.value = false
-        vm.onEvent(FamilySettingsEvent.NameChanged("Our home"))
-        vm.onEvent(FamilySettingsEvent.NameDone)
+        vm.does(FamilySettingsEvent.NameChanged("Our home"))
+        vm.does(FamilySettingsEvent.NameDone)
         withContext(Dispatchers.Default) {
             withTimeout(5_000) { while (env.db.groupDao().getGroup(FAMILY)?.name != "Our home") delay(10) }
         }
@@ -114,7 +124,7 @@ class FamilySettingsViewModelTest {
         val vm = settings()
         assertEquals(false, (vm.shown { it.partner is FamilyPartnerRow.Joined }.partner as FamilyPartnerRow.Joined).canRemove)
 
-        vm.onEvent(FamilySettingsEvent.PartnerTapped)
+        vm.does(FamilySettingsEvent.PartnerTapped)
 
         assertNull(vm.shown().confirm)
     }
@@ -125,9 +135,9 @@ class FamilySettingsViewModelTest {
         val vm = settings()
         vm.shown()
 
-        vm.onEvent(FamilySettingsEvent.PartnerTapped)
+        vm.does(FamilySettingsEvent.PartnerTapped)
         assertEquals(FamilyConfirm.Remove(M_MEERA, "Meera"), vm.shown().confirm)
-        vm.onEvent(FamilySettingsEvent.Confirm)
+        vm.does(FamilySettingsEvent.Confirm)
 
         val after = vm.shown { it.partner == FamilyPartnerRow.None && !it.busy }
         assertNull(after.confirm)
@@ -141,9 +151,9 @@ class FamilySettingsViewModelTest {
         val vm = settings()
         assertEquals(FamilyPartnerRow.Invited, vm.shown().partner)
 
-        vm.onEvent(FamilySettingsEvent.PartnerTapped)
+        vm.does(FamilySettingsEvent.PartnerTapped)
         assertTrue(vm.shown().inviteSheet)
-        vm.onEvent(FamilySettingsEvent.CancelInvite)
+        vm.does(FamilySettingsEvent.CancelInvite)
 
         val after = vm.shown { it.partner == FamilyPartnerRow.None && !it.busy }
         assertEquals(false, after.inviteSheet)
@@ -155,8 +165,8 @@ class FamilySettingsViewModelTest {
         val vm = settings()
         vm.shown()
 
-        vm.onEvent(FamilySettingsEvent.PartnerTapped)
-        vm.onEvent(FamilySettingsEvent.SendLinkAgain)
+        vm.does(FamilySettingsEvent.PartnerTapped)
+        vm.does(FamilySettingsEvent.SendLinkAgain)
         awaitEffects(1)
 
         val invite = (effects.single() as FamilySettingsEffect.Share).invite
@@ -192,9 +202,9 @@ class FamilySettingsViewModelTest {
         val vm = settings()
         vm.shown()
 
-        vm.onEvent(FamilySettingsEvent.Leave)
+        vm.does(FamilySettingsEvent.Leave)
         assertEquals(FamilyConfirm.Leave, vm.shown().confirm)
-        vm.onEvent(FamilySettingsEvent.Confirm)
+        vm.does(FamilySettingsEvent.Confirm)
 
         assertEquals(FamilySettingsUiState.Left, vm.await { it == FamilySettingsUiState.Left })
         assertNull(env.db.groupDao().familyGroup())
@@ -206,8 +216,8 @@ class FamilySettingsViewModelTest {
         val vm = settings()
         vm.shown()
 
-        vm.onEvent(FamilySettingsEvent.Leave)
-        vm.onEvent(FamilySettingsEvent.Confirm)
+        vm.does(FamilySettingsEvent.Leave)
+        vm.does(FamilySettingsEvent.Confirm)
 
         val shown = vm.shown { it.problem != null }
         assertEquals(ActionProblem.OFFLINE, shown.problem)
@@ -224,8 +234,8 @@ class FamilySettingsViewModelTest {
         val vm = settings()
         vm.shown()
 
-        vm.onEvent(FamilySettingsEvent.PartnerTapped)
-        vm.onEvent(FamilySettingsEvent.Confirm)
+        vm.does(FamilySettingsEvent.PartnerTapped)
+        vm.does(FamilySettingsEvent.Confirm)
 
         val shown = vm.shown { it.problem != null }
         assertEquals(ActionProblem.FAILED, shown.problem)

@@ -20,7 +20,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -45,11 +45,20 @@ class SettleUpViewModelTest {
     private val extras = env.db.groupExtrasDao()
     private val matcher = SettlementMatcher(RuntimeEnvironment.getApplication(), env.groups, env.expenses, extras, env.signedIn, env.clock)
 
-    @Before fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
+    /** One thread, as a phone's Main is: the test's own, so a tap's change is on the page before the next line reads it. */
+    private val main = StandardTestDispatcher()
+
+    @Before fun setUp() = Dispatchers.setMain(main)
 
     @After fun tearDown() {
-        Dispatchers.resetMain()
         env.close()
+        Dispatchers.resetMain()
+    }
+
+    /** Does [event], and lets Main show what it changed before the next. */
+    private fun SettleUpViewModel.does(event: SettleUpEvent) {
+        onEvent(event)
+        main.scheduler.runCurrent()
     }
 
     private suspend fun SettleUpViewModel.shown(): SettleUpUiState.Shown = state.first { it is SettleUpUiState.Shown } as SettleUpUiState.Shown
@@ -98,7 +107,7 @@ class SettleUpViewModelTest {
         assertEquals(120_000L, shown.amountMinor)
         assertEquals(1, shown.expenseCount)
         // Pay by UPI cannot be picked.
-        vm.onEvent(SettleUpEvent.Choose(SettleChoice.Upi))
+        vm.does(SettleUpEvent.Choose(SettleChoice.Upi))
         assertEquals(SettleChoice.Other, vm.shown().choice)
     }
 
@@ -144,7 +153,7 @@ class SettleUpViewModelTest {
         backgroundScope.launch { vm.state.collect {} }
         vm.shown()
 
-        vm.onEvent(SettleUpEvent.Confirm)
+        vm.does(SettleUpEvent.Confirm)
         val effect = vm.effectFlow.first() as SettleUpEffect.OpenUpi
 
         assertEquals("upi://pay?pa=rahul@okhdfc&pn=Rahul&am=1200.00&cu=INR&tn=Flat%20302", effect.uri)
@@ -162,10 +171,10 @@ class SettleUpViewModelTest {
         val vm = SettleUpViewModel(G1, M_RAHUL, env.groups, matcher)
         backgroundScope.launch { vm.state.collect {} }
         vm.shown()
-        vm.onEvent(SettleUpEvent.Confirm)
+        vm.does(SettleUpEvent.Confirm)
         vm.effectFlow.first()
 
-        vm.onEvent(SettleUpEvent.UpiAppMissing)
+        vm.does(SettleUpEvent.UpiAppMissing)
 
         val shown = vm.state.first { it is SettleUpUiState.Shown && it.noUpiApp } as SettleUpUiState.Shown
         assertEquals(SettleChoice.Other, shown.choice)
@@ -178,9 +187,9 @@ class SettleUpViewModelTest {
         backgroundScope.launch { vm.state.collect {} }
         vm.shown()
 
-        vm.onEvent(SettleUpEvent.Choose(SettleChoice.Other))
+        vm.does(SettleUpEvent.Choose(SettleChoice.Other))
         assertEquals(SettleChoice.Other, vm.shown().choice)
-        vm.onEvent(SettleUpEvent.Confirm)
+        vm.does(SettleUpEvent.Confirm)
 
         assertEquals(SettleUpUiState.Done, vm.state.first { it == SettleUpUiState.Done })
         val settlement = env.groups.observeGroup(G1).first()!!.settlements.single()

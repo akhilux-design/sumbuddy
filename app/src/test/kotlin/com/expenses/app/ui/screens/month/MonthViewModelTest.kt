@@ -41,8 +41,8 @@ class MonthViewModelTest {
     @Before fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
 
     @After fun tearDown() {
-        Dispatchers.resetMain()
         db.close()
+        Dispatchers.resetMain()
     }
 
     /** November: food ₹1,000 and groceries ₹500. October: travel ₹3,000 on its last evening (India time). */

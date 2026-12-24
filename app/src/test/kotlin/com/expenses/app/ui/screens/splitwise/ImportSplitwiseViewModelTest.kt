@@ -10,6 +10,7 @@ import com.expenses.app.groups.api.GroupDto
 import com.expenses.app.groups.api.ImportResponse
 import com.expenses.app.groups.error
 import com.expenses.app.groups.json
+import com.expenses.app.ui.screens.family.ClearedViewModels
 import com.expenses.splitwise.Refusal
 import com.expenses.splitwise.SplitwiseCsv
 import com.expenses.splitwise.SplitwiseResult
@@ -46,11 +47,15 @@ class ImportSplitwiseViewModelTest {
     private val online = MutableStateFlow(true)
     private val files = HashMap<Uri, PickedFile>()
 
+    /** Cleared after each test: a file is read and planned off Main, and comes back to it. */
+    private val viewModels = ClearedViewModels()
+
     @Before fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
 
     @After fun tearDown() {
-        Dispatchers.resetMain()
+        viewModels.clear()
         env.close()
+        Dispatchers.resetMain()
     }
 
     private val csv = """
@@ -61,15 +66,17 @@ class ImportSplitwiseViewModelTest {
         2026-11-13,Coffee,General,4.00,USD,2.00,-2.00,0.00
     """.trimIndent()
 
-    private fun viewModel(saved: SavedStateHandle = SavedStateHandle(), profile: String? = "Arjun Mehta") = ImportSplitwiseViewModel(
-        groups = env.groups,
-        readFile = { files.getValue(it) },
-        profileName = { profile },
-        online = online,
-        saved = saved,
-        io = Dispatchers.IO,
-        default = Dispatchers.Default,
-    )
+    private fun viewModel(saved: SavedStateHandle = SavedStateHandle(), profile: String? = "Arjun Mehta") = viewModels.keep {
+        ImportSplitwiseViewModel(
+            groups = env.groups,
+            readFile = { files.getValue(it) },
+            profileName = { profile },
+            online = online,
+            saved = saved,
+            io = Dispatchers.IO,
+            default = Dispatchers.Default,
+        )
+    }
 
     private fun ImportSplitwiseViewModel.pick(name: String, text: String = csv, truncated: Boolean = false, readable: Boolean = true) {
         val uri = Uri.parse("content://test/${files.size}/$name")
@@ -249,16 +256,18 @@ class ImportSplitwiseViewModelTest {
     }
 
     /** A view model whose read of [slow] ends only when [read] does, even after a newer pick dropped it. */
-    private fun slowViewModel(slow: Uri, read: CompletableDeferred<PickedFile>, name: String?) = ImportSplitwiseViewModel(
-        groups = env.groups,
-        readFile = { if (it == slow) withContext(NonCancellable) { read.await() } else files.getValue(it) },
-        profileName = { "Arjun Mehta" },
-        online = online,
-        saved = SavedStateHandle(),
-        io = Dispatchers.IO,
-        default = Dispatchers.Default,
-        fileName = { if (it == slow) name else null },
-    )
+    private fun slowViewModel(slow: Uri, read: CompletableDeferred<PickedFile>, name: String?) = viewModels.keep {
+        ImportSplitwiseViewModel(
+            groups = env.groups,
+            readFile = { if (it == slow) withContext(NonCancellable) { read.await() } else files.getValue(it) },
+            profileName = { "Arjun Mehta" },
+            online = online,
+            saved = SavedStateHandle(),
+            io = Dispatchers.IO,
+            default = Dispatchers.Default,
+            fileName = { if (it == slow) name else null },
+        )
+    }
 
     @Test fun readingShowsBeforeTheFileIsReadWithItsNameAndChooseFileOff() = runTest {
         val slow = Uri.parse("content://test/documents/17")

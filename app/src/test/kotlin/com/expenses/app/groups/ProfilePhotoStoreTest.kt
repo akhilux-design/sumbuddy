@@ -186,7 +186,7 @@ class ProfilePhotoStoreTest {
 
     @Test fun theDownloadSendsNothingOfTheSession() = runTest {
         server.enqueue(MockResponse().setBody(Buffer().write(png(64))))
-        server.start()
+        server.startHere()
 
         val fetched = HttpPhotoSource(OkHttpClient()).fetch(server.url("/a/photo=s96-c").toString())
 
@@ -203,7 +203,7 @@ class ProfilePhotoStoreTest {
         server.enqueue(MockResponse().setResponseCode(429))
         server.enqueue(MockResponse().setBody(Buffer().write(ByteArray(1_048_577))))
         server.enqueue(MockResponse().setResponseCode(200))
-        server.start()
+        server.startHere()
         val source = HttpPhotoSource(OkHttpClient())
         val url = server.url("/a/photo").toString()
 

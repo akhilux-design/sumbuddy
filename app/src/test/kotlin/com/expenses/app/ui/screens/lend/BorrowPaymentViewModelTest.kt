@@ -18,8 +18,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -47,12 +47,21 @@ class BorrowPaymentViewModelTest {
     private val viewModels = ClearedViewModels()
     private var nextSms = 800L
 
-    @Before fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
+    /** One thread, as a phone's Main is: the test's own, so a tap's change is on the page before the next line reads it. */
+    private val main = StandardTestDispatcher()
+
+    @Before fun setUp() = Dispatchers.setMain(main)
 
     @After fun tearDown() {
-        viewModels.clear()
+        viewModels.clear(main.scheduler)
         Dispatchers.resetMain()
         test.close()
+    }
+
+    /** Does [event], and lets Main show what it changed before the next. */
+    private fun BorrowPaymentViewModel.does(event: BorrowPaymentEvent) {
+        onEvent(event)
+        main.scheduler.runCurrent()
     }
 
     private suspend fun moneyIn(
@@ -122,7 +131,7 @@ class BorrowPaymentViewModelTest {
         assertTrue(form.picker.rows.none { it.chosen })
         assertEquals(listOf(PickerLine.MatchesMoneyIn, PickerLine.MatchesMoneyIn), form.picker.rows.map { it.line })
 
-        vm.onEvent(BorrowPaymentEvent.PersonPicked(PickerChoices.keyOfPerson(personId("Rahul Shah"))))
+        vm.does(BorrowPaymentEvent.PersonPicked(PickerChoices.keyOfPerson(personId("Rahul Shah"))))
         assertEquals(0, vm.form().matching)
     }
 
@@ -137,7 +146,7 @@ class BorrowPaymentViewModelTest {
         assertTrue(form.picker.newFromMoneyIn)
 
         // Edited, it is a new person like any typed name.
-        vm.onEvent(BorrowPaymentEvent.QueryChanged("Sneha R"))
+        vm.does(BorrowPaymentEvent.QueryChanged("Sneha R"))
         val edited = vm.form().picker
         assertTrue(edited.newChosen)
         assertFalse(edited.newFromMoneyIn)
@@ -153,7 +162,7 @@ class BorrowPaymentViewModelTest {
         assertTrue(form.picker.rows.none { it.chosen })
         assertEquals("sneha.rao@okicici", form.header.from)
 
-        vm.onEvent(BorrowPaymentEvent.QueryChanged("Sneha"))
+        vm.does(BorrowPaymentEvent.QueryChanged("Sneha"))
         assertFalse(vm.form().upiOnly)
     }
 
@@ -164,7 +173,7 @@ class BorrowPaymentViewModelTest {
         val vm = open(moneyIn(300_000, from = null, vpa = "sneha.rao@okicici"))
         assertTrue(vm.form().upiOnly)
 
-        vm.onEvent(BorrowPaymentEvent.PersonPicked(PickerChoices.keyOfPerson(personId("Kiran"))))
+        vm.does(BorrowPaymentEvent.PersonPicked(PickerChoices.keyOfPerson(personId("Kiran"))))
 
         val form = vm.form()
         assertEquals(listOf("Kiran"), form.picker.rows.filter { it.chosen }.map { it.name })
@@ -206,14 +215,14 @@ class BorrowPaymentViewModelTest {
         val vm = open(money)
         vm.form()
 
-        vm.onEvent(BorrowPaymentEvent.Mark)
+        vm.does(BorrowPaymentEvent.Mark)
 
         val form = vm.form()
         assertTrue(form.showError)
         assertEquals(1, form.refusedSubmits)
         assertNull(test.db.lendDao().loanOfPayment(money))
         // Choosing someone takes the line away.
-        vm.onEvent(BorrowPaymentEvent.QueryChanged("Sneha"))
+        vm.does(BorrowPaymentEvent.QueryChanged("Sneha"))
         assertFalse(vm.form().showError)
     }
 
@@ -223,9 +232,9 @@ class BorrowPaymentViewModelTest {
         val money = moneyIn(300_000, "SNEHA RAO")
         val vm = open(money)
         vm.form()
-        vm.onEvent(BorrowPaymentEvent.NoteChanged("Rent share"))
+        vm.does(BorrowPaymentEvent.NoteChanged("Rent share"))
 
-        vm.onEvent(BorrowPaymentEvent.Mark)
+        vm.does(BorrowPaymentEvent.Mark)
 
         val loanId = (vm.state.first { it is BorrowPaymentUiState.Borrowed } as BorrowPaymentUiState.Borrowed).loanId
         val loan = test.db.lendDao().loan(loanId)!!
@@ -270,9 +279,9 @@ class BorrowPaymentViewModelTest {
         val money = moneyIn(300_000, "SNEHA RAO")
         val first = open(money, saved = saved)
         first.form()
-        first.onEvent(BorrowPaymentEvent.QueryChanged("Kir"))
-        first.onEvent(BorrowPaymentEvent.PersonPicked(PickerChoices.keyOfPerson(personId("Kiran"))))
-        first.onEvent(BorrowPaymentEvent.NoteChanged("Cab"))
+        first.does(BorrowPaymentEvent.QueryChanged("Kir"))
+        first.does(BorrowPaymentEvent.PersonPicked(PickerChoices.keyOfPerson(personId("Kiran"))))
+        first.does(BorrowPaymentEvent.NoteChanged("Cab"))
 
         val again = open(money, saved = saved).form()
 

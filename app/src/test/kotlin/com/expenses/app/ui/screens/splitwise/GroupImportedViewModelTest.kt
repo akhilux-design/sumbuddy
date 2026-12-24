@@ -11,6 +11,7 @@ import com.expenses.app.groups.api.ImportResponse
 import com.expenses.app.groups.api.LinkResponse
 import com.expenses.app.groups.error
 import com.expenses.app.groups.json
+import com.expenses.app.ui.screens.family.ClearedViewModels
 import com.expenses.splitwise.SplitwiseFile
 import com.expenses.splitwise.SwExpense
 import com.expenses.splitwise.SwPart
@@ -50,14 +51,18 @@ class GroupImportedViewModelTest {
     private val links = LinkAnswers(env.fake)
     private val res = RuntimeEnvironment.getApplication().resources
 
+    /** Cleared after each test: a link the server is still making comes back to Main. */
+    private val viewModels = ClearedViewModels()
+
     @Before fun setUp() {
         Dispatchers.setMain(UnconfinedTestDispatcher())
         env.server.dispatcher = links
     }
 
     @After fun tearDown() {
-        Dispatchers.resetMain()
+        viewModels.clear()
         env.close()
+        Dispatchers.resetMain()
     }
 
     /** Flat 302 imported and fully sent: Arjun (the person), Priya Nair and Kiran Rao, two past expenses. */
@@ -85,11 +90,13 @@ class GroupImportedViewModelTest {
         return groupId
     }
 
-    private fun viewModel(groupId: String) = GroupImportedViewModel(
-        groupId, env.groups, online,
-        message = { name, lines -> ImportInviteMessage.text(res, name, lines) },
-        sleep = { sleeps += it },
-    )
+    private fun viewModel(groupId: String) = viewModels.keep {
+        GroupImportedViewModel(
+            groupId, env.groups, online,
+            message = { name, lines -> ImportInviteMessage.text(res, name, lines) },
+            sleep = { sleeps += it },
+        )
+    }
 
     private suspend fun GroupImportedViewModel.shown(predicate: (GroupImportedUiState.Shown) -> Boolean = { true }) =
         state.first { it is GroupImportedUiState.Shown && predicate(it) } as GroupImportedUiState.Shown

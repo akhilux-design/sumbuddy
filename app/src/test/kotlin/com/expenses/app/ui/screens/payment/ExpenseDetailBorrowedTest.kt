@@ -19,8 +19,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -48,12 +48,21 @@ class ExpenseDetailBorrowedTest {
     private val viewModels = ClearedViewModels()
     private var nextSms = 900L
 
-    @Before fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
+    /** One thread, as a phone's Main is: the test's own, so a tap's change is on the page before the next line reads it. */
+    private val main = StandardTestDispatcher()
+
+    @Before fun setUp() = Dispatchers.setMain(main)
 
     @After fun tearDown() {
-        viewModels.clear()
+        viewModels.clear(main.scheduler)
         Dispatchers.resetMain()
         env.close()
+    }
+
+    /** Does [event], and lets Main show what it changed before the next. */
+    private fun ExpenseDetailViewModel.does(event: ExpenseDetailEvent) {
+        onEvent(event)
+        main.scheduler.runCurrent()
     }
 
     private suspend fun money(
@@ -122,14 +131,14 @@ class ExpenseDetailBorrowedTest {
         val vm = detail(credit)
         vm.shown { it.borrowed != null }
 
-        vm.onEvent(ExpenseDetailEvent.NotBorrowed)
+        vm.does(ExpenseDetailEvent.NotBorrowed)
         assertTrue(vm.shown().confirmingNotBorrowed)
-        vm.onEvent(ExpenseDetailEvent.DismissNotBorrowed)
+        vm.does(ExpenseDetailEvent.DismissNotBorrowed)
         assertFalse(vm.shown().confirmingNotBorrowed)
         assertTrue(loans.observeLoan(loanId).first() != null)
 
-        vm.onEvent(ExpenseDetailEvent.NotBorrowed)
-        vm.onEvent(ExpenseDetailEvent.ConfirmNotBorrowed)
+        vm.does(ExpenseDetailEvent.NotBorrowed)
+        vm.does(ExpenseDetailEvent.ConfirmNotBorrowed)
 
         val after = vm.shown { it.borrowed == null && it.borrowable }
         assertFalse(after.confirmingNotBorrowed)

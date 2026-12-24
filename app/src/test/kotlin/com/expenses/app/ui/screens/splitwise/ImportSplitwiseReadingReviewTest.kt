@@ -4,6 +4,7 @@ import android.app.Application
 import android.net.Uri
 import androidx.lifecycle.SavedStateHandle
 import com.expenses.app.groups.GroupsTestEnv
+import com.expenses.app.ui.screens.family.ClearedViewModels
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -30,12 +31,14 @@ import org.robolectric.annotation.Config
 @Config(application = Application::class)
 class ImportSplitwiseReadingReviewTest {
     private val env = GroupsTestEnv()
+    private val viewModels = ClearedViewModels()
 
     @Before fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
 
     @After fun tearDown() {
-        Dispatchers.resetMain()
+        viewModels.clear()
         env.close()
+        Dispatchers.resetMain()
     }
 
     /**
@@ -45,15 +48,17 @@ class ImportSplitwiseReadingReviewTest {
      */
     @Test fun readingShowsWhileThePickedFileIsStillBeingRead() = runTest {
         val read = CompletableDeferred<PickedFile>()
-        val vm = ImportSplitwiseViewModel(
-            groups = env.groups,
-            readFile = { read.await() },
-            profileName = { null },
-            online = MutableStateFlow(true),
-            saved = SavedStateHandle(),
-            io = Dispatchers.IO,
-            default = Dispatchers.Default,
-        )
+        val vm = viewModels.keep {
+            ImportSplitwiseViewModel(
+                groups = env.groups,
+                readFile = { read.await() },
+                profileName = { null },
+                online = MutableStateFlow(true),
+                saved = SavedStateHandle(),
+                io = Dispatchers.IO,
+                default = Dispatchers.Default,
+            )
+        }
         vm.onFilePicked(Uri.parse("content://test/1/flat-302-export.csv"))
         val shown = vm.state.value
         read.complete(PickedFile("flat-302-export.csv", ByteArray(0), truncated = false, readable = false))

@@ -20,8 +20,8 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -55,13 +55,22 @@ class HomeUndoIgnoreTest {
     /** Every state Home showed, in order. */
     private val seen = CopyOnWriteArrayList<HomeUiState>()
 
-    @Before fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
+    /** One thread, as a phone's Main is: the test's own, so a tap's change is on the page before the next line reads it. */
+    private val main = StandardTestDispatcher()
+
+    @Before fun setUp() = Dispatchers.setMain(main)
 
     @After fun tearDown() {
-        viewModels.clear()
+        viewModels.clear(main.scheduler)
         Dispatchers.resetMain()
         env.close()
         folder.deleteRecursively()
+    }
+
+    /** Does [event], and lets Main show what it changed before the next. */
+    private fun HomeViewModel.does(event: HomeEvent) {
+        onEvent(event)
+        main.scheduler.runCurrent()
     }
 
     private fun TestScope.settings() = SettingsRepository(
@@ -99,6 +108,18 @@ class HomeUndoIgnoreTest {
         env.expenses.observe(id).first { it?.expense?.status == status }
     }
 
+    /**
+     * Waits until Home read its waiting list after everything written so far: a payment that comes and is ignored
+     * elsewhere takes the card and leaves it. A person taps Undo long after that read; a test can be faster, and Undo on
+     * a list from before the ignore lets the bar go to a card that the older read then takes away again.
+     */
+    private suspend fun HomeViewModel.listReadAgain() {
+        val passing = env.smsPayment(31_200, "Blinkit")
+        shown { it.card?.id == passing }
+        env.expenses.ignoreWaiting(listOf(passing))
+        shown { it.card == null }
+    }
+
     /** The bar and the card never name the same payment at once. */
     private fun assertNeverBoth() {
         seen.forEach { state -> assertFalse("bar and card at once: $state", state.ignored != null && state.ignored?.paymentId == state.card?.id) }
@@ -109,7 +130,7 @@ class HomeUndoIgnoreTest {
         val vm = viewModel()
         vm.shown { it.card?.id == swiggy }
 
-        vm.onEvent(HomeEvent.IgnoreDetectedPayment(swiggy))
+        vm.does(HomeEvent.IgnoreDetectedPayment(swiggy))
 
         val shown = vm.shown { it.ignored != null }
         assertEquals(IgnoredPayment(paymentId = swiggy, merchant = "Swiggy", payeeWording = PayeeWording.AT, amountMinor = 45_000), shown.ignored)
@@ -123,12 +144,13 @@ class HomeUndoIgnoreTest {
         val swiggy = env.smsPayment(45_000, "Swiggy")
         val vm = viewModel()
         vm.shown { it.card?.id == swiggy }
-        vm.onEvent(HomeEvent.IgnoreDetectedPayment(swiggy))
+        vm.does(HomeEvent.IgnoreDetectedPayment(swiggy))
         vm.shown { it.ignored != null }
         waitForStatus(swiggy, ExpenseStatus.IGNORED)
+        vm.listReadAgain()
         val beforeUndo = seen.size
 
-        vm.onEvent(HomeEvent.UndoIgnore(swiggy))
+        vm.does(HomeEvent.UndoIgnore(swiggy))
 
         val back = vm.shown { it.card?.id == swiggy && it.ignored == null }
         assertEquals(0, back.card?.othersWaiting)
@@ -144,7 +166,7 @@ class HomeUndoIgnoreTest {
         val swiggy = env.smsPayment(45_000, "Swiggy")
         val vm = viewModel()
         vm.shown { it.card?.id == swiggy }
-        vm.onEvent(HomeEvent.IgnoreDetectedPayment(swiggy))
+        vm.does(HomeEvent.IgnoreDetectedPayment(swiggy))
         vm.shown { it.ignored != null }
         // The bar's time is seconds, long after the ignore is written and Home's waiting list read again; time-up sent
         // sooner finds the list still holding the payment. A payment that comes in after the write takes the card only
@@ -158,7 +180,7 @@ class HomeUndoIgnoreTest {
         val after = vm.shown { it.ignored == null }
         assertEquals(blinkit, after.card?.id)
         // Undo can no longer be reached; a late one does nothing.
-        vm.onEvent(HomeEvent.UndoIgnore(swiggy))
+        vm.does(HomeEvent.UndoIgnore(swiggy))
         assertEquals(ExpenseStatus.IGNORED, status(swiggy))
     }
 
@@ -166,7 +188,7 @@ class HomeUndoIgnoreTest {
         val swiggy = env.smsPayment(45_000, "Swiggy")
         val vm = viewModel(timeout = null)
         vm.shown { it.card?.id == swiggy }
-        vm.onEvent(HomeEvent.IgnoreDetectedPayment(swiggy))
+        vm.does(HomeEvent.IgnoreDetectedPayment(swiggy))
         vm.shown { it.ignored != null }
         waitForStatus(swiggy, ExpenseStatus.IGNORED)
         assertTrue(slept.isEmpty())
@@ -184,19 +206,19 @@ class HomeUndoIgnoreTest {
         val vm = viewModel()
         assertEquals(2, vm.shown { it.card?.id == swiggy }.card?.othersWaiting)
 
-        vm.onEvent(HomeEvent.IgnoreDetectedPayment(swiggy))
+        vm.does(HomeEvent.IgnoreDetectedPayment(swiggy))
         // 71: the bar above the next payment, which now has one more after it.
         val next = vm.shown { it.ignored?.paymentId == swiggy && it.card?.id == blinkit }
         assertEquals(1, next.card?.othersWaiting)
 
-        vm.onEvent(HomeEvent.IgnoreDetectedPayment(blinkit))
+        vm.does(HomeEvent.IgnoreDetectedPayment(blinkit))
         // The bar names the one ignored last.
         val last = vm.shown { it.ignored?.paymentId == blinkit && it.card?.id == uber }
         assertEquals("Blinkit", last.ignored?.merchant)
         assertEquals(0, last.card?.othersWaiting)
         waitForStatus(blinkit, ExpenseStatus.IGNORED)
 
-        vm.onEvent(HomeEvent.UndoIgnore(blinkit))
+        vm.does(HomeEvent.UndoIgnore(blinkit))
 
         val back = vm.shown { it.card?.id == blinkit && it.ignored == null }
         assertEquals(1, back.card?.othersWaiting)
@@ -211,12 +233,12 @@ class HomeUndoIgnoreTest {
         val blinkit = env.smsPayment(31_200, "Blinkit")
         val vm = viewModel()
         vm.shown { it.card?.id == swiggy }
-        vm.onEvent(HomeEvent.IgnoreDetectedPayment(swiggy))
+        vm.does(HomeEvent.IgnoreDetectedPayment(swiggy))
         vm.shown { it.ignored?.paymentId == swiggy && it.card?.id == blinkit }
         waitForStatus(swiggy, ExpenseStatus.IGNORED)
 
-        vm.onEvent(HomeEvent.UndoIgnore(swiggy))
-        vm.onEvent(HomeEvent.UndoIgnore(swiggy))
+        vm.does(HomeEvent.UndoIgnore(swiggy))
+        vm.does(HomeEvent.UndoIgnore(swiggy))
 
         val back = vm.shown { it.card?.id == swiggy && it.ignored == null }
         assertEquals(1, back.card?.othersWaiting)
@@ -239,7 +261,7 @@ class HomeUndoIgnoreTest {
         val homeView = MutableStateFlow(HomeView.Me)
         val vm = viewModel(settings = settings, homeView = homeView)
         vm.shown { it.card?.id == netflix }
-        vm.onEvent(HomeEvent.IgnoreDetectedPayment(netflix))
+        vm.does(HomeEvent.IgnoreDetectedPayment(netflix))
         vm.shown { it.ignored?.paymentId == netflix }
         waitForStatus(netflix, ExpenseStatus.IGNORED)
 
@@ -248,12 +270,12 @@ class HomeUndoIgnoreTest {
         assertTrue(links.switchFor(AppLink.Family))
         homeView.value = HomeView.Family
         vm.shown { it.view == HomeView.Family && it.currency == Expense.INR }
-        vm.onEvent(HomeEvent.ViewChanged(HomeView.Me))
+        vm.does(HomeEvent.ViewChanged(HomeView.Me))
         val bar = vm.shown { it.view == HomeView.Me && it.ignored != null && it.card?.id == swiggy }
         assertEquals(netflix to "USD", bar.ignored?.paymentId to bar.ignored?.currency)
         assertNull(bar.waitingElsewhere)
 
-        vm.onEvent(HomeEvent.UndoIgnore(netflix))
+        vm.does(HomeEvent.UndoIgnore(netflix))
         waitForStatus(netflix, ExpenseStatus.DETECTED)
 
         // In real time: the test's own runs ahead while the database is read.

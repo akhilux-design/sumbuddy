@@ -45,8 +45,8 @@ class BalanceClearedViewModelTest {
     @Before fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
 
     @After fun tearDown() {
-        Dispatchers.resetMain()
         env.close()
+        Dispatchers.resetMain()
     }
 
     private suspend fun BalanceClearedViewModel.shown(): BalanceClearedUiState.Shown =

@@ -35,7 +35,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -62,13 +62,27 @@ class CurrencySwitchTest {
     private val viewModels = ClearedViewModels()
     private var nextSms = 700L
 
-    @Before fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
+    /** One thread, as a phone's Main is: the test's own, so a tap's change is on the page before the next line reads it. */
+    private val main = StandardTestDispatcher()
+
+    @Before fun setUp() = Dispatchers.setMain(main)
 
     @After fun tearDown() {
-        viewModels.clear()
+        viewModels.clear(main.scheduler)
         Dispatchers.resetMain()
         test.close()
         folder.deleteRecursively()
+    }
+
+    /** Does [event], and lets Main show what it changed before the next. */
+    private fun CurrencyViewModel.does(event: CurrencySheetEvent) {
+        onEvent(event)
+        main.scheduler.runCurrent()
+    }
+
+    private fun YouViewModel.does(event: YouEvent) {
+        onEvent(event)
+        main.scheduler.runCurrent()
     }
 
     private suspend fun fromPhone(currency: String, status: ExpenseStatus): Long =
@@ -109,20 +123,20 @@ class CurrencySwitchTest {
         assertEquals(Expense.INR, shown.currency)
         assertEquals(YouLent.StillOut(700_000, currency = Expense.INR), shown.lent)
 
-        you.onEvent(YouEvent.OpenCurrency)
+        you.does(YouEvent.OpenCurrency)
         assertTrue(you.state.filterNotNull().first { it.currencySheetOpen }.currencySheetOpen)
         sheet.state.first { it != null && it.items.size == 2 }
 
-        sheet.onEvent(CurrencySheetEvent.Choose("USD"))
+        sheet.does(CurrencySheetEvent.Choose("USD"))
         assertEquals(CurrencySheetEffect.Close, sheet.effect.first())
         // The host (YouRoute) closes the sheet on that effect.
-        you.onEvent(YouEvent.CloseCurrency)
+        you.does(YouEvent.CloseCurrency)
         shown = you.state.filterNotNull().first { it.currency == "USD" && (it.lent as? YouLent.StillOut)?.currency == "USD" }
         assertFalse(shown.currencySheetOpen)
         assertEquals(YouLent.StillOut(5_000, currency = "USD"), shown.lent)
         assertEquals(OpenCurrency("USD", setOf(Expense.INR, "USD")), settings.openCurrency.first())
 
-        sheet.onEvent(CurrencySheetEvent.Choose(Expense.INR))
+        sheet.does(CurrencySheetEvent.Choose(Expense.INR))
         shown = you.state.filterNotNull().first { it.currency == Expense.INR && (it.lent as? YouLent.StillOut)?.currency == Expense.INR }
         assertEquals(YouLent.StillOut(700_000, currency = Expense.INR), shown.lent)
     }

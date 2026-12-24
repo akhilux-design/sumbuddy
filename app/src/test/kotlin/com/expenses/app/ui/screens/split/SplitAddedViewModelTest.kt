@@ -22,8 +22,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -41,11 +41,20 @@ import org.robolectric.RobolectricTestRunner
 class SplitAddedViewModelTest {
     private val env = GroupsTestEnv()
 
-    @Before fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
+    /** One thread, as a phone's Main is: the test's own, so a tap's change is on the page before the next line reads it. */
+    private val main = StandardTestDispatcher()
+
+    @Before fun setUp() = Dispatchers.setMain(main)
 
     @After fun tearDown() {
-        Dispatchers.resetMain()
         env.close()
+        Dispatchers.resetMain()
+    }
+
+    /** Does [event], and lets Main show what it changed before the next. */
+    private fun SplitAddedViewModel.does(event: SplitAddedEvent) {
+        onEvent(event)
+        main.scheduler.runCurrent()
     }
 
     private fun TestScope.added(groupExpenseId: String, typed: Boolean = false): SplitAddedViewModel {
@@ -158,7 +167,7 @@ class SplitAddedViewModelTest {
         val vm = added(id)
         vm.state.first { it is SplitAddedUiState.Shown }
 
-        vm.onEvent(SplitAddedEvent.Undo)
+        vm.does(SplitAddedEvent.Undo)
         vm.state.first { it == SplitAddedUiState.Undone }
         val row = env.expenses.get(payment)!!
         assertEquals(ExpenseStatus.DETECTED, row.status)
@@ -183,7 +192,7 @@ class SplitAddedViewModelTest {
         backgroundScope.launch { vm.state.collect {} }
         vm.state.first { it is SplitAddedUiState.Shown }
 
-        vm.onEvent(SplitAddedEvent.Undo)
+        vm.does(SplitAddedEvent.Undo)
         vm.state.first { it == SplitAddedUiState.Undone }
 
         val row = env.expenses.get(payment)!!
@@ -202,7 +211,7 @@ class SplitAddedViewModelTest {
         val vm = added(id, typed = true)
         vm.state.first { it is SplitAddedUiState.Shown }
 
-        vm.onEvent(SplitAddedEvent.Undo)
+        vm.does(SplitAddedEvent.Undo)
         vm.state.first { it == SplitAddedUiState.Undone }
         assertNull(env.expenses.get(own))
     }

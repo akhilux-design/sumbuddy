@@ -30,8 +30,8 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -66,13 +66,27 @@ class CurrencyViewModelTest {
     /** Completing it ends every line's wait. */
     private var timeUp = CompletableDeferred<Unit>()
 
-    @Before fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
+    /** One thread, as a phone's Main is: the test's own, so a tap's change is on the page before the next line reads it. */
+    private val main = StandardTestDispatcher()
+
+    @Before fun setUp() = Dispatchers.setMain(main)
 
     @After fun tearDown() {
-        viewModels.clear()
+        viewModels.clear(main.scheduler)
         Dispatchers.resetMain()
         test.close()
         folder.deleteRecursively()
+    }
+
+    /** Does [event], and lets Main show what it changed before the next. */
+    private fun AddCurrencyViewModel.does(event: AddCurrencyEvent) {
+        onEvent(event)
+        main.scheduler.runCurrent()
+    }
+
+    private fun CurrencyViewModel.does(event: CurrencySheetEvent) {
+        onEvent(event)
+        main.scheduler.runCurrent()
     }
 
     private lateinit var settings: SettingsRepository
@@ -192,7 +206,7 @@ class CurrencyViewModelTest {
         vm.shown { it.codes() == listOf("INR", "USD") }
         val closed = backgroundScope.launch { vm.effect.first() }
 
-        vm.onEvent(CurrencySheetEvent.Choose("USD"))
+        vm.does(CurrencySheetEvent.Choose("USD"))
 
         assertEquals("USD", vm.shown { it.open == "USD" }.open)
         assertEquals("USD", settings.openCurrency.first().code)
@@ -205,7 +219,7 @@ class CurrencyViewModelTest {
         val vm = sheet()
         vm.shown { it.codes().size == 4 }
 
-        vm.onEvent(CurrencySheetEvent.Remove("AED"))
+        vm.does(CurrencySheetEvent.Remove("AED"))
 
         val removed = vm.shown { it.items.any { item -> item is CurrencySheetItem.Removed } }
         assertEquals(listOf("INR", "USD", "AED", "EUR"), removed.codes())
@@ -213,7 +227,7 @@ class CurrencyViewModelTest {
         assertEquals(setOf("INR", "USD", "EUR"), settings.openCurrency.first().added)
         assertEquals(listOf(6_000L), slept)
 
-        vm.onEvent(CurrencySheetEvent.Undo("AED"))
+        vm.does(CurrencySheetEvent.Undo("AED"))
 
         val back = vm.shown { it.items[2] is CurrencySheetItem.Currency }
         assertEquals(listOf("INR", "USD", "AED", "EUR"), back.codes())
@@ -229,8 +243,8 @@ class CurrencyViewModelTest {
         val vm = sheet()
         vm.shown { it.codes().size == 3 }
 
-        vm.onEvent(CurrencySheetEvent.Remove("AED"))
-        vm.onEvent(CurrencySheetEvent.Remove("AED"))
+        vm.does(CurrencySheetEvent.Remove("AED"))
+        vm.does(CurrencySheetEvent.Remove("AED"))
         vm.shown { it.items.none { item -> item is CurrencySheetItem.Currency && item.code == "AED" } }
         // Changes to the currencies run one at a time: once this one is through, both taps' are too.
         assertEquals(RemoveOutcome.NotRemovable, currencies.remove(Expense.INR))
@@ -241,7 +255,7 @@ class CurrencyViewModelTest {
         assertEquals(listOf("INR", "USD", "AED"), shown.codes())
         assertEquals(CurrencySheetItem.Removed("AED"), shown.items.single { it.code == "AED" })
 
-        vm.onEvent(CurrencySheetEvent.Undo("AED"))
+        vm.does(CurrencySheetEvent.Undo("AED"))
 
         assertEquals(setOf("INR", "USD", "AED"), vm.shown { it.items.count { item -> item is CurrencySheetItem.Currency } == 3 }.codes().toSet())
     }
@@ -250,7 +264,7 @@ class CurrencyViewModelTest {
         start("USD", "AED")
         val vm = sheet()
         vm.shown { it.codes().size == 3 }
-        vm.onEvent(CurrencySheetEvent.Remove("AED"))
+        vm.does(CurrencySheetEvent.Remove("AED"))
         vm.shown { it.items.any { item -> item is CurrencySheetItem.Removed } }
 
         timeUp.complete(Unit)
@@ -263,11 +277,11 @@ class CurrencyViewModelTest {
         start("USD", "AED")
         val vm = sheet()
         vm.shown { it.codes().size == 3 }
-        vm.onEvent(CurrencySheetEvent.Remove("AED"))
+        vm.does(CurrencySheetEvent.Remove("AED"))
         vm.shown { it.items.any { item -> item is CurrencySheetItem.Removed } }
         assertEquals(emptyList<Long>(), slept)
 
-        vm.onEvent(CurrencySheetEvent.Close)
+        vm.does(CurrencySheetEvent.Close)
 
         assertEquals(listOf("INR", "USD"), vm.shown { it.codes().size == 2 }.codes())
     }
@@ -282,13 +296,13 @@ class CurrencyViewModelTest {
         val vm = sheet()
         vm.shown { it.codes().size == 2 }
 
-        vm.onEvent(CurrencySheetEvent.Remove("USD"))
+        vm.does(CurrencySheetEvent.Remove("USD"))
 
         val asking = vm.shown { it.deleting != null }
         assertEquals(CurrencyDeleteAsk("USD", typed = 2, loans = 1, fromPhone = 2), asking.deleting)
         assertTrue("USD" in settings.openCurrency.first().added)
 
-        vm.onEvent(CurrencySheetEvent.CancelDelete)
+        vm.does(CurrencySheetEvent.CancelDelete)
 
         assertNull(vm.shown { it.deleting == null }.deleting)
         assertTrue("USD" in settings.openCurrency.first().added)
@@ -300,10 +314,10 @@ class CurrencyViewModelTest {
         val phoneRow = fromPhone("USD", ExpenseStatus.ADDED)
         val vm = sheet()
         vm.shown { it.codes().size == 2 }
-        vm.onEvent(CurrencySheetEvent.Remove("USD"))
+        vm.does(CurrencySheetEvent.Remove("USD"))
         vm.shown { it.deleting != null }
 
-        vm.onEvent(CurrencySheetEvent.ConfirmDelete(vm.state.value!!.deleting!!))
+        vm.does(CurrencySheetEvent.ConfirmDelete(vm.state.value!!.deleting!!))
 
         val after = vm.shown { it.items.any { item -> item is CurrencySheetItem.Deleted } }
         assertEquals(listOf("INR", "USD"), after.codes())
@@ -325,11 +339,11 @@ class CurrencyViewModelTest {
         repeat(5) { typed("USD") }
         val vm = sheet()
         vm.shown { it.codes().size == 2 }
-        vm.onEvent(CurrencySheetEvent.Remove("USD"))
+        vm.does(CurrencySheetEvent.Remove("USD"))
         val ask = vm.shown { it.deleting != null }.deleting!!
 
-        vm.onEvent(CurrencySheetEvent.ConfirmDelete(ask))
-        vm.onEvent(CurrencySheetEvent.Remove("USD"))
+        vm.does(CurrencySheetEvent.ConfirmDelete(ask))
+        vm.does(CurrencySheetEvent.Remove("USD"))
         vm.shown { it.items.none { item -> item is CurrencySheetItem.Currency && item.code == "USD" } }
         // Changes to the currencies run one at a time: once this one is through, the delete and the tap's are too.
         assertEquals(RemoveOutcome.NotRemovable, currencies.remove(Expense.INR))
@@ -347,7 +361,7 @@ class CurrencyViewModelTest {
         fromPhone("USD", ExpenseStatus.ADDED)
         val vm = sheet()
         vm.shown { it.codes().size == 2 }
-        vm.onEvent(CurrencySheetEvent.Remove("USD"))
+        vm.does(CurrencySheetEvent.Remove("USD"))
         assertEquals(CurrencyDeleteAsk("USD", typed = 0, loans = 1, fromPhone = 2), vm.shown { it.deleting != null }.deleting)
 
         // Another dollar card payment is read while the dialog is up.
@@ -367,12 +381,12 @@ class CurrencyViewModelTest {
         val typedRow = typed("USD")
         val vm = sheet()
         vm.shown { it.codes().size == 2 }
-        vm.onEvent(CurrencySheetEvent.Remove("USD"))
+        vm.does(CurrencySheetEvent.Remove("USD"))
         val drawn = vm.shown { it.deleting != null }.deleting!!
         assertEquals(CurrencyDeleteAsk("USD", typed = 1, loans = 1, fromPhone = 0), drawn)
 
         val second = test.loans.addLoan(PersonChoice.Typed("Ann Lee"), 2_000, LocalDate.of(2026, 11, 3), null, LoanDirection.BORROWED, "USD")!!
-        vm.onEvent(CurrencySheetEvent.ConfirmDelete(drawn))
+        vm.does(CurrencySheetEvent.ConfirmDelete(drawn))
 
         val again = vm.shown { it.deleting?.loans == 2 }.deleting!!
         assertEquals(CurrencyDeleteAsk("USD", typed = 1, loans = 2, fromPhone = 0), again)
@@ -381,7 +395,7 @@ class CurrencyViewModelTest {
         assertTrue(test.expenses.get(typedRow) != null)
         assertTrue(vm.state.value!!.items.none { it is CurrencySheetItem.Deleted })
 
-        vm.onEvent(CurrencySheetEvent.ConfirmDelete(again))
+        vm.does(CurrencySheetEvent.ConfirmDelete(again))
 
         vm.shown { it.items.any { item -> item is CurrencySheetItem.Deleted } }
         assertNull(test.db.lendDao().loan(first))
@@ -395,15 +409,15 @@ class CurrencyViewModelTest {
         val loan = test.loans.addLoan(PersonChoice.Typed("Sam Carter"), 5_000, LocalDate.of(2026, 11, 2), null, LoanDirection.LENT, "USD")!!
         val vm = sheet()
         vm.shown { it.codes().size == 2 }
-        vm.onEvent(CurrencySheetEvent.Remove("USD"))
+        vm.does(CurrencySheetEvent.Remove("USD"))
         vm.shown { it.deleting != null }
 
         test.loans.deleteLoan(loan)
         val empty = vm.shown { it.deleting?.loans == 0 }.deleting!!
-        vm.onEvent(CurrencySheetEvent.ConfirmDelete(empty))
+        vm.does(CurrencySheetEvent.ConfirmDelete(empty))
 
         assertEquals(CurrencySheetItem.Removed("USD"), vm.shown { it.items.any { item -> item is CurrencySheetItem.Removed } }.items[1])
-        vm.onEvent(CurrencySheetEvent.Undo("USD"))
+        vm.does(CurrencySheetEvent.Undo("USD"))
         assertEquals(setOf("INR", "USD"), vm.shown { it.items.count { item -> item is CurrencySheetItem.Currency } == 2 }.codes().toSet())
     }
 
@@ -442,18 +456,18 @@ class CurrencyViewModelTest {
         assertEquals(listOf("AFN", "JPY", "MAD", "AED"), browse.all.map { it.code })
         assertTrue(browse.all.last().added)
 
-        vm.onEvent(AddCurrencyEvent.Search("dir"))
+        vm.does(AddCurrencyEvent.Search("dir"))
         val found = vm.shown { it.query == "dir" }.list as AddCurrencyList.Found
         assertEquals(listOf("MAD", "AED"), found.rows.map { it.code })
 
-        vm.onEvent(AddCurrencyEvent.Search("xyz"))
+        vm.does(AddCurrencyEvent.Search("xyz"))
         assertEquals(AddCurrencyList.NoMatch("xyz"), vm.shown { it.query == "xyz" }.list)
     }
 
     @Test fun whatIsTypedSurvivesTheScreenBeingMadeAgain() = runTest {
         start()
         val saved = SavedStateHandle()
-        addScreen(saved).onEvent(AddCurrencyEvent.Search("dol"))
+        addScreen(saved).does(AddCurrencyEvent.Search("dol"))
         assertEquals("dol", addScreen(saved).shown { it.query == "dol" }.query)
     }
 
@@ -466,14 +480,14 @@ class CurrencyViewModelTest {
         val vm = addScreen()
         vm.shown()
 
-        vm.onEvent(AddCurrencyEvent.Choose("USD"))
+        vm.does(AddCurrencyEvent.Choose("USD"))
         assertEquals(KeepApartAsk("USD", moving = 3), vm.shown { it.asking != null }.asking)
 
-        vm.onEvent(AddCurrencyEvent.CancelAdd)
+        vm.does(AddCurrencyEvent.CancelAdd)
         assertNull(vm.shown { it.asking == null }.asking)
         assertEquals(OpenCurrency.Rupees, settings.openCurrency.first())
 
-        vm.onEvent(AddCurrencyEvent.Choose("EUR"))
+        vm.does(AddCurrencyEvent.Choose("EUR"))
         assertEquals(KeepApartAsk("EUR", moving = 0), vm.shown { it.asking?.code == "EUR" }.asking)
     }
 
@@ -482,7 +496,7 @@ class CurrencyViewModelTest {
         val vm = addScreen()
         vm.shown { (it.list as? AddCurrencyList.Browse)?.all?.any { row -> row.code == "AED" && row.added } == true }
 
-        vm.onEvent(AddCurrencyEvent.Choose("AED"))
+        vm.does(AddCurrencyEvent.Choose("AED"))
 
         assertNull(vm.shown().asking)
     }
@@ -493,10 +507,10 @@ class CurrencyViewModelTest {
         vm.shown()
         val added = CompletableDeferred<AddCurrencyEffect>()
         backgroundScope.launch { added.complete(vm.effect.first()) }
-        vm.onEvent(AddCurrencyEvent.Choose("USD"))
+        vm.does(AddCurrencyEvent.Choose("USD"))
         vm.shown { it.asking != null }
 
-        vm.onEvent(AddCurrencyEvent.ConfirmAdd)
+        vm.does(AddCurrencyEvent.ConfirmAdd)
 
         assertEquals(AddCurrencyEffect.Added("USD"), added.await())
         assertEquals(OpenCurrency("USD", setOf("INR", "USD")), settings.openCurrency.first())

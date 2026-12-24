@@ -30,8 +30,8 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -64,12 +64,26 @@ class ExpenseDetailIncomeTest {
     private val askedAgain = Channel<Pair<Long, Instant>>(Channel.UNLIMITED)
     private var nextSms = 900L
 
-    @Before fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
+    /** One thread, as a phone's Main is: the test's own, so a tap's change is on the page before the next line reads it. */
+    private val main = StandardTestDispatcher()
+
+    @Before fun setUp() = Dispatchers.setMain(main)
 
     @After fun tearDown() {
-        viewModels.clear()
+        viewModels.clear(main.scheduler)
         Dispatchers.resetMain()
         env.close()
+    }
+
+    /** Does [event], and lets Main show what it changed before the next. */
+    private fun ChooseCategoryViewModel.does(event: ChooseCategoryEvent) {
+        onEvent(event)
+        main.scheduler.runCurrent()
+    }
+
+    private fun ExpenseDetailViewModel.does(event: ExpenseDetailEvent) {
+        onEvent(event)
+        main.scheduler.runCurrent()
     }
 
     private suspend fun money(
@@ -181,14 +195,14 @@ class ExpenseDetailIncomeTest {
         val vm = detail(id)
         assertTrue(vm.shown { it.income != null }.income!!.canStop)
 
-        vm.onEvent(ExpenseDetailEvent.NotIncome)
+        vm.does(ExpenseDetailEvent.NotIncome)
         assertEquals(NotIncomeAsk(canStop = true, stop = false), vm.shown { it.notIncome != null }.notIncome)
-        vm.onEvent(ExpenseDetailEvent.DismissNotIncome)
+        vm.does(ExpenseDetailEvent.DismissNotIncome)
         assertNull(vm.shown { it.notIncome == null }.notIncome)
         assertEquals(200_000L, expenses.income())
 
-        vm.onEvent(ExpenseDetailEvent.NotIncome)
-        vm.onEvent(ExpenseDetailEvent.ConfirmNotIncome)
+        vm.does(ExpenseDetailEvent.NotIncome)
+        vm.does(ExpenseDetailEvent.ConfirmNotIncome)
         // The card comes back with the bar (the check of what can be counted follows the row by a moment).
         val after = vm.shown { it.incomeBar != null && it.countable }
         assertEquals(IncomeBar(counted = false), after.incomeBar)
@@ -197,21 +211,21 @@ class ExpenseDetailIncomeTest {
         assertNull(expenses.incomeRuleFor("Sunita Sharma"))
 
         // Undo, then again with the switch on.
-        vm.onEvent(ExpenseDetailEvent.UndoIncome)
+        vm.does(ExpenseDetailEvent.UndoIncome)
         assertNull(vm.shown { it.income != null }.incomeBar)
         assertEquals(Category.POCKET_MONEY, expenses.get(id)!!.category)
-        vm.onEvent(ExpenseDetailEvent.NotIncome)
+        vm.does(ExpenseDetailEvent.NotIncome)
         vm.shown { it.notIncome != null }
-        vm.onEvent(ExpenseDetailEvent.NotIncomeStop(true))
+        vm.does(ExpenseDetailEvent.NotIncomeStop(true))
         assertTrue(vm.shown { it.notIncome?.stop == true }.notIncome!!.stop)
-        vm.onEvent(ExpenseDetailEvent.ConfirmNotIncome)
+        vm.does(ExpenseDetailEvent.ConfirmNotIncome)
         vm.shown { it.incomeBar != null }
         assertEquals(Category.OTHER, expenses.incomeRuleFor("Sunita Sharma"))
         // It opens with the switch off every time.
-        vm.onEvent(ExpenseDetailEvent.UndoIncome)
+        vm.does(ExpenseDetailEvent.UndoIncome)
         vm.shown { it.income != null }
         assertNull(expenses.incomeRuleFor("Sunita Sharma"))
-        vm.onEvent(ExpenseDetailEvent.NotIncome)
+        vm.does(ExpenseDetailEvent.NotIncome)
         assertFalse(vm.shown { it.notIncome != null }.notIncome!!.stop)
     }
 
@@ -234,16 +248,16 @@ class ExpenseDetailIncomeTest {
         val asked = nov(2, 18, 31)
         val before = expenses.countAsIncome(id, Category.POCKET_MONEY, everyTime = true)!!.copy(askedAt = asked)
 
-        vm.onEvent(ExpenseDetailEvent.IncomeCounted(before.encode()))
+        vm.does(ExpenseDetailEvent.IncomeCounted(before.encode()))
         assertEquals(IncomeBar(counted = true, everyTime = true), vm.shown { it.incomeBar != null }.incomeBar)
-        vm.onEvent(ExpenseDetailEvent.UndoIncome)
+        vm.does(ExpenseDetailEvent.UndoIncome)
 
         vm.shown { it.income == null && it.incomeBar == null && it.countable }
         assertEquals(id to asked, askedAgain.receive())
         assertEquals(0L, expenses.income())
         // Another payment's token, or text that is not one, shows nothing.
-        vm.onEvent(ExpenseDetailEvent.IncomeCounted(before.copy(expenseId = id + 1).encode()))
-        vm.onEvent(ExpenseDetailEvent.IncomeCounted("nonsense"))
+        vm.does(ExpenseDetailEvent.IncomeCounted(before.copy(expenseId = id + 1).encode()))
+        vm.does(ExpenseDetailEvent.IncomeCounted("nonsense"))
         assertNull(vm.shown().incomeBar)
     }
 
@@ -251,7 +265,7 @@ class ExpenseDetailIncomeTest {
         val id = money()
         val timer = CompletableDeferred<Unit>()
         val vm = detail(id, sleep = { timer.await() })
-        vm.onEvent(ExpenseDetailEvent.IncomeCounted(expenses.countAsIncome(id, Category.GIFT, everyTime = false)!!.encode()))
+        vm.does(ExpenseDetailEvent.IncomeCounted(expenses.countAsIncome(id, Category.GIFT, everyTime = false)!!.encode()))
         vm.shown { it.incomeBar != null }
         timer.complete(Unit)
         assertNotNull(vm.shown { it.incomeBar == null }.income)
@@ -263,15 +277,15 @@ class ExpenseDetailIncomeTest {
         val id = money(category = Category.POCKET_MONEY, source = ExpenseSource.MANUAL)
         val vm = detail(id)
         vm.shown { it.income != null }
-        vm.onEvent(ExpenseDetailEvent.Delete)
+        vm.does(ExpenseDetailEvent.Delete)
         assertTrue(vm.shown { it.confirmingDelete }.confirmingDelete)
-        vm.onEvent(ExpenseDetailEvent.ConfirmDelete)
+        vm.does(ExpenseDetailEvent.ConfirmDelete)
         assertEquals(ExpenseStatus.IGNORED, expenses.observe(id).first { it!!.expense.status == ExpenseStatus.IGNORED }!!.expense.status)
         assertEquals(0L, expenses.income())
 
         val again = detail(id)
         assertTrue(again.shown().details.isDeletedIncome)
-        again.onEvent(ExpenseDetailEvent.CountAgain)
+        again.does(ExpenseDetailEvent.CountAgain)
         assertNotNull(again.shown { it.income != null }.income)
         assertEquals(200_000L, expenses.income())
         assertEquals(Category.POCKET_MONEY, expenses.get(id)!!.category)
@@ -283,20 +297,20 @@ class ExpenseDetailIncomeTest {
         val id = money(category = Category.POCKET_MONEY)
         val vm = detail(id)
         vm.shown { it.income != null }
-        vm.onEvent(ExpenseDetailEvent.Edit)
+        vm.does(ExpenseDetailEvent.Edit)
         vm.shown { it.edit != null }
-        vm.onEvent(ExpenseDetailEvent.CategoryChosen(Category.GIFT))
-        vm.onEvent(ExpenseDetailEvent.ScopeChosen(ExpenseScope.FAMILY))
-        vm.onEvent(ExpenseDetailEvent.SaveEdit)
+        vm.does(ExpenseDetailEvent.CategoryChosen(Category.GIFT))
+        vm.does(ExpenseDetailEvent.ScopeChosen(ExpenseScope.FAMILY))
+        vm.does(ExpenseDetailEvent.SaveEdit)
         vm.shown { it.edit == null }
         var row = expenses.observe(id).first { it!!.expense.category == Category.GIFT }!!.expense
         assertEquals(ExpenseScope.ME, row.scope)
 
-        vm.onEvent(ExpenseDetailEvent.Edit)
+        vm.does(ExpenseDetailEvent.Edit)
         vm.shown { it.edit != null }
-        vm.onEvent(ExpenseDetailEvent.CategoryChosen(Category.FOOD))
-        vm.onEvent(ExpenseDetailEvent.NoteChanged("for books"))
-        vm.onEvent(ExpenseDetailEvent.SaveEdit)
+        vm.does(ExpenseDetailEvent.CategoryChosen(Category.FOOD))
+        vm.does(ExpenseDetailEvent.NoteChanged("for books"))
+        vm.does(ExpenseDetailEvent.SaveEdit)
         row = expenses.observe(id).first { it!!.expense.note == "for books" }!!.expense
         assertEquals(Category.GIFT, row.category)
         assertEquals(200_000L, expenses.income())
@@ -310,7 +324,7 @@ class ExpenseDetailIncomeTest {
         suspend fun edited(id: Long, currencies: Set<String> = setOf("INR", "USD")): Pair<ExpenseDetailViewModel, String?> {
             val vm = detail(id, currencies)
             vm.shown()
-            vm.onEvent(ExpenseDetailEvent.Edit)
+            vm.does(ExpenseDetailEvent.Edit)
             return vm to vm.shown { it.edit != null }.edit!!.amountText
         }
         val rupees = money(category = Category.POCKET_MONEY, source = ExpenseSource.MANUAL)
@@ -319,7 +333,7 @@ class ExpenseDetailIncomeTest {
         assertEquals("1200", edited(money(120_000, category = Category.GIFT, source = ExpenseSource.MANUAL, currency = "USD")).second)
         assertEquals("2000", edited(money(category = Category.FOOD, source = ExpenseSource.MANUAL, direction = Direction.DEBIT)).second)
 
-        vm.onEvent(ExpenseDetailEvent.SaveEdit)
+        vm.does(ExpenseDetailEvent.SaveEdit)
         vm.shown { it.edit == null }
         assertEquals(200_000L, expenses.get(rupees)!!.amountMinor)
     }
@@ -330,10 +344,10 @@ class ExpenseDetailIncomeTest {
             val id = money(minor, category = Category.SALARY, source = ExpenseSource.MANUAL, currency = currency)
             val vm = detail(id, setOf("INR", "USD", "KWD"))
             vm.shown { it.income != null }
-            vm.onEvent(ExpenseDetailEvent.Edit)
+            vm.does(ExpenseDetailEvent.Edit)
             val text = vm.shown { it.edit != null }.edit!!.amountText!!
-            vm.onEvent(ExpenseDetailEvent.AmountChanged(text.dropLast(1)))
-            vm.onEvent(ExpenseDetailEvent.SaveEdit)
+            vm.does(ExpenseDetailEvent.AmountChanged(text.dropLast(1)))
+            vm.does(ExpenseDetailEvent.SaveEdit)
             vm.shown { it.edit == null }
             return expenses.get(id)!!.amountMinor
         }
@@ -352,22 +366,22 @@ class ExpenseDetailIncomeTest {
         assertNotNull(expenses.countAsIncome(first, Category.SALARY, everyTime = true))
         val vm = detail(first)
         vm.shown { it.income != null }
-        vm.onEvent(ExpenseDetailEvent.Edit)
+        vm.does(ExpenseDetailEvent.Edit)
         vm.shown { it.edit != null }
-        vm.onEvent(ExpenseDetailEvent.PayeeChanged("Office"))
-        vm.onEvent(ExpenseDetailEvent.SaveEdit)
+        vm.does(ExpenseDetailEvent.PayeeChanged("Office"))
+        vm.does(ExpenseDetailEvent.SaveEdit)
         vm.shown { it.edit == null && it.details.merchant == "Office" }
 
-        vm.onEvent(ExpenseDetailEvent.NotIncome)
+        vm.does(ExpenseDetailEvent.NotIncome)
         vm.shown { it.notIncome != null }
-        vm.onEvent(ExpenseDetailEvent.NotIncomeStop(true))
+        vm.does(ExpenseDetailEvent.NotIncomeStop(true))
         vm.shown { it.notIncome?.stop == true }
-        vm.onEvent(ExpenseDetailEvent.ConfirmNotIncome)
+        vm.does(ExpenseDetailEvent.ConfirmNotIncome)
         vm.shown { it.incomeBar != null }
         assertEquals(Category.OTHER, expenses.incomeRuleFor("BLUEPEAK SOFTWARE PVT LTD"))
         assertEquals(Category.OTHER, expenses.incomeRuleFor("Office"))
 
-        vm.onEvent(ExpenseDetailEvent.UndoIncome)
+        vm.does(ExpenseDetailEvent.UndoIncome)
         vm.shown { it.income != null }
         assertEquals(Category.SALARY, expenses.incomeRuleFor("Bluepeak Software Pvt Ltd"))
         assertNull(expenses.incomeRuleFor("Office"))
@@ -420,9 +434,9 @@ class ExpenseDetailIncomeTest {
         assertEquals(Category.income, state.choices)
         assertTrue(state.custom.isEmpty())
 
-        vm.onEvent(ChooseCategoryEvent.Chosen(CategoryChoice(Category.FOOD)))
+        vm.does(ChooseCategoryEvent.Chosen(CategoryChoice(Category.FOOD)))
         assertEquals(Category.POCKET_MONEY, expenses.get(id)!!.category)
-        vm.onEvent(ChooseCategoryEvent.Chosen(CategoryChoice(Category.GIFT)))
+        vm.does(ChooseCategoryEvent.Chosen(CategoryChoice(Category.GIFT)))
         vm.state.first { it.done }
         assertEquals(Category.GIFT, expenses.get(id)!!.category)
 
@@ -430,7 +444,7 @@ class ExpenseDetailIncomeTest {
         val offered = plain.state.first { it.current != null }
         assertFalse(offered.income)
         assertEquals(Category.spending, offered.choices)
-        plain.onEvent(ChooseCategoryEvent.Chosen(CategoryChoice(Category.SALARY)))
+        plain.does(ChooseCategoryEvent.Chosen(CategoryChoice(Category.SALARY)))
         assertEquals(200_000L, expenses.income())
     }
 }

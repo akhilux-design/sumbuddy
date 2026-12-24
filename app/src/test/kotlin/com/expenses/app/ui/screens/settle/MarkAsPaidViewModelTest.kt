@@ -13,7 +13,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -35,11 +35,20 @@ import org.robolectric.annotation.Config
 class MarkAsPaidViewModelTest {
     private val env = GroupsTestEnv()
 
-    @Before fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
+    /** One thread, as a phone's Main is: the test's own, so a tap's change is on the page before the next line reads it. */
+    private val main = StandardTestDispatcher()
+
+    @Before fun setUp() = Dispatchers.setMain(main)
 
     @After fun tearDown() {
-        Dispatchers.resetMain()
         env.close()
+        Dispatchers.resetMain()
+    }
+
+    /** Does [event], and lets Main show what it changed before the next. */
+    private fun MarkAsPaidViewModel.does(event: MarkAsPaidEvent) {
+        onEvent(event)
+        main.scheduler.runCurrent()
     }
 
     private suspend fun MarkAsPaidViewModel.shown(): MarkAsPaidUiState.Shown = state.first { it is MarkAsPaidUiState.Shown } as MarkAsPaidUiState.Shown
@@ -62,7 +71,7 @@ class MarkAsPaidViewModelTest {
             vm.shown(),
         )
 
-        vm.onEvent(MarkAsPaidEvent.Confirm)
+        vm.does(MarkAsPaidEvent.Confirm)
 
         vm.state.first { it == MarkAsPaidUiState.Done }
         val settlement = env.groups.observeGroup(G1).first()!!.settlements.single()
@@ -82,9 +91,9 @@ class MarkAsPaidViewModelTest {
         backgroundScope.launch { vm.state.collect {} }
         assertFalse(vm.shown().canConfirm)
 
-        vm.onEvent(MarkAsPaidEvent.Choose(PaidHow.Other))
+        vm.does(MarkAsPaidEvent.Choose(PaidHow.Other))
         assertEquals(PaidHow.Other, vm.shown().how)
-        vm.onEvent(MarkAsPaidEvent.Confirm)
+        vm.does(MarkAsPaidEvent.Confirm)
 
         vm.state.first { it == MarkAsPaidUiState.Done }
         val settlement = env.groups.observeGroup(G1).first()!!.settlements.single()

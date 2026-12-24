@@ -48,8 +48,8 @@ class PaymentMatchViewModelTest {
     @Before fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
 
     @After fun tearDown() {
-        Dispatchers.resetMain()
         env.close()
+        Dispatchers.resetMain()
     }
 
     private fun viewModel(creditId: Long) = PaymentMatchViewModel(creditId, env.groups, env.expenses, env.clock)

@@ -1,6 +1,5 @@
 package com.expenses.app.groups
 
-import androidx.room.Room
 import com.expenses.app.data.category.Category
 import com.expenses.app.data.db.AppDatabase
 import com.expenses.app.data.model.Expense
@@ -9,6 +8,7 @@ import com.expenses.app.data.model.ExpenseSource
 import com.expenses.app.data.model.ExpenseStatus
 import com.expenses.app.data.model.PaidWith
 import com.expenses.app.data.repository.ExpenseRepository
+import com.expenses.app.data.repository.MemoryDatabase
 import com.expenses.app.data.repository.RoomTransactionRunner
 import com.expenses.app.data.repository.TestClock
 import com.expenses.app.data.repository.TestZone
@@ -46,6 +46,7 @@ import com.expenses.app.groups.sync.SyncEngine
 import com.expenses.app.groups.sync.SyncScheduler
 import com.expenses.parser.Direction
 import java.io.Closeable
+import java.net.InetAddress
 import java.time.Clock
 import java.time.Instant
 import java.util.concurrent.ConcurrentHashMap
@@ -57,7 +58,6 @@ import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import okhttp3.mockwebserver.RecordedRequest
-import org.robolectric.RuntimeEnvironment
 
 // Ids used across the group tests: lowercase UUIDs, as the server requires.
 const val ME_USER = "a0000000-0000-4000-8000-000000000001"
@@ -126,6 +126,13 @@ class RecordingNotifier : GroupNotifier {
     }
 }
 
+/**
+ * Starts the server on 127.0.0.1 and names it so in its addresses. `start()` calls it "localhost", which is also
+ * [::1], and OkHttp asks [::1] first: another program with the same port there (the Android emulator holds some) took
+ * the request and never answered it, so about one server in ten thousand was offline for its test.
+ */
+fun MockWebServer.startHere() = start(InetAddress.getByAddress("127.0.0.1", byteArrayOf(127, 0, 0, 1)), 0)
+
 /** A tiny fake server: answers by "METHOD /path" (query ignored), the last answer repeating; 404 otherwise. */
 class FakeServer : Dispatcher() {
     private val routes = ConcurrentHashMap<String, ArrayDeque<MockResponse>>()
@@ -171,13 +178,13 @@ class GroupsTestEnv(val clock: Clock = TestClock) : Closeable {
     /** The server. */
     val server = MockWebServer().apply {
         dispatcher = fake
-        start()
+        startHere()
     }
 
+    private val memory = MemoryDatabase()
+
     /** The database. */
-    val db: AppDatabase = Room.inMemoryDatabaseBuilder(RuntimeEnvironment.getApplication(), AppDatabase::class.java)
-        .allowMainThreadQueries()
-        .build()
+    val db: AppDatabase = memory.db
 
     /** Transactions. */
     val transactions = RoomTransactionRunner(db)
@@ -342,7 +349,7 @@ class GroupsTestEnv(val clock: Clock = TestClock) : Closeable {
         )
 
     override fun close() {
-        db.close()
+        memory.close()
         runCatching { server.shutdown() }
     }
 }

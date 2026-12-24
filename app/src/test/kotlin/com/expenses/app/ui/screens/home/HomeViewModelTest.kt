@@ -39,8 +39,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -66,13 +66,22 @@ class HomeViewModelTest {
     private val viewModels = ClearedViewModels()
     private val cardBillSettings = MutableStateFlow(AppSettings(onboardingDone = true, trackingMode = TrackingMode.SMS))
 
-    @Before fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
+    /** One thread, as a phone's Main is: the test's own, so a tap's change is on the page before the next line reads it. */
+    private val main = StandardTestDispatcher()
+
+    @Before fun setUp() = Dispatchers.setMain(main)
 
     @After fun tearDown() {
-        viewModels.clear()
+        viewModels.clear(main.scheduler)
         Dispatchers.resetMain()
         env.close()
         folder.deleteRecursively()
+    }
+
+    /** Does [event], and lets Main show what it changed before the next. */
+    private fun HomeViewModel.does(event: HomeEvent) {
+        onEvent(event)
+        main.scheduler.runCurrent()
     }
 
     private fun TestScope.viewModel(): HomeViewModel {
@@ -196,7 +205,7 @@ class HomeViewModelTest {
     @Test fun theToggleSideIsTheAppScopedOne() = runTest {
         val vm = viewModel()
         vm.state.first { it != null }
-        vm.onEvent(HomeEvent.ViewChanged(HomeView.Family))
+        vm.does(HomeEvent.ViewChanged(HomeView.Family))
         assertEquals(HomeView.Family, homeView.value)
         assertEquals(HomeView.Family, vm.state.first { it?.view == HomeView.Family }!!.view)
     }
@@ -366,7 +375,7 @@ class HomeViewModelTest {
         assertTrue(vm.familySide().billPaidNotices.isEmpty())
         homeView.value = HomeView.Me
 
-        vm.onEvent(HomeEvent.UndoBillPaid(listOf(paymentId)))
+        vm.does(HomeEvent.UndoBillPaid(listOf(paymentId)))
         val undone = vm.state.first { it?.billPaidNotices?.isEmpty() == true && it.cardBills.size == 1 }!!
         assertEquals(hdfc, undone.cardBills.single().billId)
         assertTrue(env.expenses.get(paymentId)!!.billMatchUndone)

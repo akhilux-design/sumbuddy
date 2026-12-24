@@ -17,8 +17,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -73,13 +73,22 @@ class ExpensePhotoViewModelTest {
     private val drawn = ImageBitmap(4, 3)
     private val decoder = PhotoDecoder { file -> if (file.readText() == UNREADABLE) null else drawn }
 
-    @Before fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
+    /** One thread, as a phone's Main is: the test's own, so a tap's change is on the page before the next line reads it. */
+    private val main = StandardTestDispatcher()
+
+    @Before fun setUp() = Dispatchers.setMain(main)
 
     @After fun tearDown() {
-        viewModels.clear()
+        viewModels.clear(main.scheduler)
         Dispatchers.resetMain()
         test.close()
         root.deleteRecursively()
+    }
+
+    /** Does [event], and lets Main show what it changed before the next. */
+    private fun ExpensePhotoViewModel.does(event: ExpensePhotoEvent) {
+        onEvent(event)
+        main.scheduler.runCurrent()
     }
 
     /** A photo kept in the folder under a name of ours, holding [content]. */
@@ -164,7 +173,7 @@ class ExpensePhotoViewModelTest {
         val id = apollo(name)
         val vm = viewer(id)
         vm.shown()
-        vm.onEvent(ExpensePhotoEvent.Remove)
+        vm.does(ExpensePhotoEvent.Remove)
         assertTrue(vm.shown().confirmingRemove)
         assertEquals(name, test.expenses.get(id)?.photoFile)
         assertNotNull(device.kept(name))
@@ -176,9 +185,9 @@ class ExpensePhotoViewModelTest {
         val id = apollo(name)
         val vm = viewer(id)
         vm.shown()
-        vm.onEvent(ExpensePhotoEvent.Remove)
+        vm.does(ExpensePhotoEvent.Remove)
         vm.shown { it.confirmingRemove }
-        vm.onEvent(ExpensePhotoEvent.KeepPhoto)
+        vm.does(ExpensePhotoEvent.KeepPhoto)
         assertFalse(vm.shown().confirmingRemove)
         assertEquals(name, test.expenses.get(id)?.photoFile)
         assertNotNull(device.kept(name))
@@ -189,7 +198,7 @@ class ExpensePhotoViewModelTest {
         val id = apollo(name)
         val vm = viewer(id)
         vm.shown()
-        vm.onEvent(ExpensePhotoEvent.ConfirmRemove)
+        vm.does(ExpensePhotoEvent.ConfirmRemove)
         assertEquals(name, test.expenses.get(id)?.photoFile)
         assertTrue(deletes.isEmpty())
     }
@@ -199,8 +208,8 @@ class ExpensePhotoViewModelTest {
         val id = apollo(name)
         val vm = viewer(id)
         vm.shown()
-        vm.onEvent(ExpensePhotoEvent.Remove)
-        vm.onEvent(ExpensePhotoEvent.ConfirmRemove)
+        vm.does(ExpensePhotoEvent.Remove)
+        vm.does(ExpensePhotoEvent.ConfirmRemove)
         vm.state.first { it == ExpensePhotoUiState.Removed }
         // When the file went, the expense already named none.
         assertEquals(listOf(name to null), deletes)
@@ -213,8 +222,8 @@ class ExpensePhotoViewModelTest {
         val id = apollo(keptPhoto())
         val vm = viewer(id)
         vm.shown()
-        vm.onEvent(ExpensePhotoEvent.Remove)
-        vm.onEvent(ExpensePhotoEvent.ConfirmRemove)
+        vm.does(ExpensePhotoEvent.Remove)
+        vm.does(ExpensePhotoEvent.ConfirmRemove)
         assertEquals(ExpensePhotoUiState.Removed, vm.state.first { it != ExpensePhotoUiState.Loading && it !is ExpensePhotoUiState.Shown })
     }
 
@@ -223,8 +232,8 @@ class ExpensePhotoViewModelTest {
         val before = test.expenses.get(id)!!
         val vm = viewer(id)
         vm.shown()
-        vm.onEvent(ExpensePhotoEvent.Remove)
-        vm.onEvent(ExpensePhotoEvent.ConfirmRemove)
+        vm.does(ExpensePhotoEvent.Remove)
+        vm.does(ExpensePhotoEvent.ConfirmRemove)
         vm.state.first { it == ExpensePhotoUiState.Removed }
         assertEquals(before.copy(photoFile = null), test.expenses.get(id))
     }
@@ -233,9 +242,9 @@ class ExpensePhotoViewModelTest {
         val id = apollo(keptPhoto())
         val vm = viewer(id)
         vm.shown()
-        vm.onEvent(ExpensePhotoEvent.Remove)
-        vm.onEvent(ExpensePhotoEvent.ConfirmRemove)
-        vm.onEvent(ExpensePhotoEvent.ConfirmRemove)
+        vm.does(ExpensePhotoEvent.Remove)
+        vm.does(ExpensePhotoEvent.ConfirmRemove)
+        vm.does(ExpensePhotoEvent.ConfirmRemove)
         vm.state.first { it == ExpensePhotoUiState.Removed }
         assertEquals(1, deletes.size)
     }

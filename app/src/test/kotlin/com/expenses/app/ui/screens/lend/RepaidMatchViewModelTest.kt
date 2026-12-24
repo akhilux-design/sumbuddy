@@ -31,8 +31,8 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -62,10 +62,17 @@ class RepaidMatchViewModelTest {
     private val nov14 = LocalDate.of(2026, 11, 14)
     private val nov16 = LocalDate.of(2026, 11, 16)
 
-    @Before fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
+    /**
+     * Main is one thread, as on a phone: the test's own. With an unconfined Main the page was still being worked out on
+     * a database thread while the test tapped, so the tap's change waited for that thread and the page read just after
+     * was the one from before it.
+     */
+    private val main = StandardTestDispatcher()
+
+    @Before fun setUp() = Dispatchers.setMain(main)
 
     @After fun tearDown() {
-        viewModels.clear()
+        viewModels.clear(main.scheduler)
         Dispatchers.resetMain()
         env.close()
     }
@@ -109,6 +116,12 @@ class RepaidMatchViewModelTest {
         }
         backgroundScope.launch { vm.state.collect {} }
         return vm
+    }
+
+    /** Does [event], and lets Main show what it changed before the next. */
+    private fun RepaidMatchViewModel.does(event: RepaidMatchEvent) {
+        onEvent(event)
+        main.scheduler.runCurrent()
     }
 
     private suspend fun RepaidMatchViewModel.shown(): RepaidMatchUiState.Shown =
@@ -175,7 +188,7 @@ class RepaidMatchViewModelTest {
         val vm = open(money)
         vm.shown()
 
-        vm.onEvent(RepaidMatchEvent.Yes)
+        vm.does(RepaidMatchEvent.Yes)
 
         assertEquals(RepaidMatchUiState.Marked, vm.state.first { it == RepaidMatchUiState.Marked })
         val parts = env.db.lendDao().repaymentsOfCredit(money).associate { it.loanId to it.amountMinor }
@@ -197,14 +210,14 @@ class RepaidMatchViewModelTest {
         val vm = open(credit(200_000, "RAHUL MENON"))
         vm.shown()
 
-        vm.onEvent(RepaidMatchEvent.AnotherLoan)
+        vm.does(RepaidMatchEvent.AnotherLoan)
         val choosing = vm.shown()
         val step = choosing.step as RepaidStep.Choose
         assertEquals(listOf(bike, concert, priya), step.loans.map { it.loanId })
         assertEquals(bike, step.chosenLoanId)
         assertTrue(choosing.canStepBack)
 
-        vm.onEvent(RepaidMatchEvent.StepBack)
+        vm.does(RepaidMatchEvent.StepBack)
         assertTrue(vm.step() is RepaidStep.Question)
     }
 
@@ -214,8 +227,8 @@ class RepaidMatchViewModelTest {
         val saved = SavedStateHandle()
         val first = open(money, saved)
         first.shown()
-        first.onEvent(RepaidMatchEvent.AnotherLoan)
-        first.onEvent(RepaidMatchEvent.LoanPicked(concert))
+        first.does(RepaidMatchEvent.AnotherLoan)
+        first.does(RepaidMatchEvent.LoanPicked(concert))
         assertEquals(concert, (first.step() as RepaidStep.Choose).chosenLoanId)
 
         // Only what the handle kept comes back in the new process.
@@ -223,7 +236,7 @@ class RepaidMatchViewModelTest {
         val shown = again.shown()
         assertEquals(concert, (shown.step as RepaidStep.Choose).chosenLoanId)
         assertTrue(shown.canStepBack)
-        again.onEvent(RepaidMatchEvent.StepBack)
+        again.does(RepaidMatchEvent.StepBack)
         assertEquals(bike, (again.step() as RepaidStep.Question).loan.loanId)
     }
 
@@ -233,15 +246,15 @@ class RepaidMatchViewModelTest {
         val vm = open(money)
         vm.shown()
 
-        vm.onEvent(RepaidMatchEvent.MarkChosen)
+        vm.does(RepaidMatchEvent.MarkChosen)
         val refused = vm.shown()
         assertTrue((refused.step as RepaidStep.Choose).showError)
         assertEquals(1, refused.refusedSubmits)
         assertTrue(env.db.lendDao().repaymentsOfCredit(money).isEmpty())
 
-        vm.onEvent(RepaidMatchEvent.LoanPicked(concert))
+        vm.does(RepaidMatchEvent.LoanPicked(concert))
         assertTrue(!(vm.step() as RepaidStep.Choose).showError)
-        vm.onEvent(RepaidMatchEvent.MarkChosen)
+        vm.does(RepaidMatchEvent.MarkChosen)
         vm.state.first { it == RepaidMatchUiState.Marked }
         assertEquals(listOf(concert to 100_000L), env.db.lendDao().repaymentsOfCredit(money).map { it.loanId to it.amountMinor })
     }
@@ -252,7 +265,7 @@ class RepaidMatchViewModelTest {
         val vm = open(money)
         vm.shown()
 
-        vm.onEvent(RepaidMatchEvent.No)
+        vm.does(RepaidMatchEvent.No)
 
         assertTrue(vm.step() is RepaidStep.Question)
         assertTrue(env.db.lendDao().repaymentsOfCredit(money).isEmpty())
@@ -290,9 +303,9 @@ class RepaidMatchViewModelTest {
             vm.step(),
         )
 
-        vm.onEvent(RepaidMatchEvent.SidePicked(RepaidSide.GROUP))
+        vm.does(RepaidMatchEvent.SidePicked(RepaidSide.GROUP))
         assertEquals(RepaidSide.GROUP, (vm.step() as RepaidStep.LoanOrGroup).chosen)
-        vm.onEvent(RepaidMatchEvent.Continue)
+        vm.does(RepaidMatchEvent.Continue)
         assertEquals(RepaidMatchUiState.OpenGroup, vm.state.first { it == RepaidMatchUiState.OpenGroup })
         assertTrue(env.db.lendDao().repaymentsOfCredit(money).isEmpty())
     }
@@ -305,7 +318,7 @@ class RepaidMatchViewModelTest {
         val vm = open(money)
         vm.shown()
 
-        vm.onEvent(RepaidMatchEvent.Continue)
+        vm.does(RepaidMatchEvent.Continue)
 
         vm.state.first { it == RepaidMatchUiState.Marked }
         assertEquals(listOf(loan to 120_000L), env.db.lendDao().repaymentsOfCredit(money).map { it.loanId to it.amountMinor })
@@ -321,7 +334,7 @@ class RepaidMatchViewModelTest {
         val vm = open(money)
         vm.shown()
 
-        vm.onEvent(RepaidMatchEvent.FriendLent)
+        vm.does(RepaidMatchEvent.FriendLent)
 
         val rahul = loans.observeLoan(bike).first()!!.person.id
         assertEquals(RepaidMatchUiState.OpenBorrow(rahul), vm.state.first { it is RepaidMatchUiState.OpenBorrow })
@@ -337,7 +350,7 @@ class RepaidMatchViewModelTest {
         val vm = open(credit(120_000, "Rahul"))
         vm.shown()
 
-        vm.onEvent(RepaidMatchEvent.FriendLent)
+        vm.does(RepaidMatchEvent.FriendLent)
 
         val rahul = loans.observeLoan(loan).first()!!.person.id
         assertEquals(RepaidMatchUiState.OpenBorrow(rahul), vm.state.first { it is RepaidMatchUiState.OpenBorrow })
@@ -365,7 +378,7 @@ class RepaidMatchViewModelTest {
             assertTrue("$money", shown.step is RepaidStep.Question)
             assertFalse("$money", shown.canBorrow)
 
-            vm.onEvent(RepaidMatchEvent.FriendLent)
+            vm.does(RepaidMatchEvent.FriendLent)
 
             assertTrue("$money", vm.state.value is RepaidMatchUiState.Shown)
         }
@@ -378,7 +391,7 @@ class RepaidMatchViewModelTest {
         val vm = open(credit(100_000, "NEFT 0042"))
         assertTrue(vm.step() is RepaidStep.Choose)
 
-        vm.onEvent(RepaidMatchEvent.FriendLent)
+        vm.does(RepaidMatchEvent.FriendLent)
 
         assertTrue(vm.state.value is RepaidMatchUiState.Shown)
     }
@@ -420,7 +433,7 @@ class RepaidMatchViewModelTest {
         assertEquals("USD", shown.header.currency)
         assertTrue(shown.canBorrow)
 
-        vm.onEvent(RepaidMatchEvent.Yes)
+        vm.does(RepaidMatchEvent.Yes)
         assertEquals(RepaidMatchUiState.Marked, vm.state.first { it == RepaidMatchUiState.Marked })
         assertEquals(listOf(loan), env.db.lendDao().repaymentsOfCredit(dollars).map { it.loanId })
 

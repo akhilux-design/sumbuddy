@@ -1,5 +1,6 @@
 package com.expenses.app.quickadd
 
+import android.app.Application
 import android.content.Context
 import android.content.Intent
 import androidx.core.content.pm.ShortcutManagerCompat
@@ -13,12 +14,17 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 /**
  * Quick add (spec b7; design/spec/v1.0.0 B 30 to B 40): the launcher shortcut "Add expense", which Android 13 and later
  * can add the tile with its own dialog, and what each of Android's answers to that dialog means.
+ *
+ * A plain [Application]: the app's own publishes the shortcut too, on a background thread as it starts. Robolectric takes
+ * the old list away before it adds the new one, so a look at that moment found none.
  */
 @RunWith(RobolectricTestRunner::class)
+@Config(application = Application::class)
 class QuickAddTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
 

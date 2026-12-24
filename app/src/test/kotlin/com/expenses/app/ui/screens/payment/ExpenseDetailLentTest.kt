@@ -53,8 +53,8 @@ class ExpenseDetailLentTest {
 
     @After fun tearDown() {
         viewModels.clear()
-        Dispatchers.resetMain()
         env.close()
+        Dispatchers.resetMain()
     }
 
     private fun TestScope.detail(expenseId: Long): ExpenseDetailViewModel {

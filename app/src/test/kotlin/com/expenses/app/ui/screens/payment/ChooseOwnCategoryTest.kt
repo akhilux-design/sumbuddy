@@ -48,8 +48,8 @@ class ChooseOwnCategoryTest {
     @Before fun setUp() = Dispatchers.setMain(StandardTestDispatcher())
 
     @After fun tearDown() {
-        Dispatchers.resetMain()
         env.close()
+        Dispatchers.resetMain()
     }
 
     private suspend fun own(name: String, icon: String = "heart"): CustomCategory {

@@ -10,7 +10,7 @@ import com.expenses.app.ui.nav.NewGroup
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -30,11 +30,20 @@ class NewGroupViewModelTest {
     private val env = GroupsTestEnv()
     private val priyaKey = "+919000000001"
 
-    @Before fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
+    /** One thread, as a phone's Main is: the test's own, so a tap's change is on the page before the next line reads it. */
+    private val main = StandardTestDispatcher()
+
+    @Before fun setUp() = Dispatchers.setMain(main)
 
     @After fun tearDown() {
-        Dispatchers.resetMain()
         env.close()
+        Dispatchers.resetMain()
+    }
+
+    /** Does [event], and lets Main show what it changed before the next. */
+    private fun NewGroupViewModel.does(event: NewGroupEvent) {
+        onEvent(event)
+        main.scheduler.runCurrent()
     }
 
     private suspend fun NewGroupViewModel.awaitPeople(count: Int): List<NewGroupPerson> =
@@ -76,10 +85,10 @@ class NewGroupViewModelTest {
         vm.awaitPeople(2)
         vm.onFriendAdded(AddedFriend("Kiran Rao", null))
         vm.awaitPeople(3)
-        vm.onEvent(NewGroupEvent.PersonSwitched(priyaKey, selected = false))
-        vm.onEvent(NewGroupEvent.NameChanged("  Goa trip "))
+        vm.does(NewGroupEvent.PersonSwitched(priyaKey, selected = false))
+        vm.does(NewGroupEvent.NameChanged("  Goa trip "))
         assertTrue(vm.state.first { it.name == "  Goa trip " }.canCreate)
-        vm.onEvent(NewGroupEvent.Create)
+        vm.does(NewGroupEvent.Create)
         val created = vm.effect.first() as NewGroupEffect.Created
         val dao = env.db.groupDao()
         val group = dao.getGroup(created.groupId)!!
@@ -100,8 +109,8 @@ class NewGroupViewModelTest {
         assertEquals(listOf("Sam Rao", "Kiran"), people.filter { !it.onApp && it.key != priyaKey }.map { it.name })
         assertEquals(setOf("Rahul", "Sam Rao", "Kiran"), people.filter { it.selected }.map { it.name }.toSet())
 
-        vm.onEvent(NewGroupEvent.NameChanged("Goa trip"))
-        vm.onEvent(NewGroupEvent.Create)
+        vm.does(NewGroupEvent.NameChanged("Goa trip"))
+        vm.does(NewGroupEvent.Create)
         val created = vm.effect.first() as NewGroupEffect.Created
         val dao = env.db.groupDao()
         val group = dao.getGroup(created.groupId)!!
@@ -113,8 +122,8 @@ class NewGroupViewModelTest {
     @Test fun signedOutMeanwhileOpensSignIn() = runTest {
         env.me = null
         val vm = NewGroupViewModel(env.groups, SavedStateHandle(), prefilledKeys = emptyList())
-        vm.onEvent(NewGroupEvent.NameChanged("Goa trip"))
-        vm.onEvent(NewGroupEvent.Create)
+        vm.does(NewGroupEvent.NameChanged("Goa trip"))
+        vm.does(NewGroupEvent.Create)
         assertEquals(NewGroupEffect.SignedOut, vm.effect.first())
     }
 
@@ -123,8 +132,8 @@ class NewGroupViewModelTest {
         val saved = SavedStateHandle()
         val first = NewGroupViewModel(env.groups, saved, prefilledKeys = emptyList())
         first.awaitPeople(2)
-        first.onEvent(NewGroupEvent.NameChanged("Goa trip"))
-        first.onEvent(NewGroupEvent.PersonSwitched(RAHUL_USER, selected = true))
+        first.does(NewGroupEvent.NameChanged("Goa trip"))
+        first.does(NewGroupEvent.PersonSwitched(RAHUL_USER, selected = true))
         first.onFriendAdded(AddedFriend("Kiran Rao", null))
         first.awaitPeople(3)
         // The prefill is not applied again over what the person chose.

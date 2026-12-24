@@ -54,8 +54,8 @@ class RemindViewModelTest {
     @Before fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
 
     @After fun tearDown() {
-        Dispatchers.resetMain()
         env.close()
+        Dispatchers.resetMain()
     }
 
     /** Priya (no app) owes the person ₹1,150 in Flat 302, as in the design. */

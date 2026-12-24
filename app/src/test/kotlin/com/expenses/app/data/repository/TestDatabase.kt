@@ -1,6 +1,5 @@
 package com.expenses.app.data.repository
 
-import androidx.room.Room
 import com.expenses.app.data.db.AppDatabase
 import com.expenses.app.data.model.OpenCurrency
 import com.expenses.app.groups.data.Person
@@ -10,7 +9,6 @@ import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
 import kotlinx.coroutines.flow.MutableStateFlow
-import org.robolectric.RuntimeEnvironment
 
 /** The time zone the repository tests use: India, where the app is used. */
 val TestZone: ZoneId = ZoneId.of("Asia/Kolkata")
@@ -24,10 +22,10 @@ val TestClock: Clock = Clock.fixed(Instant.parse("2026-11-16T06:30:00Z"), TestZo
  * @param deleteKeptPhoto what deletes a kept photo's file once its expense no longer names it (1.0.0 part F4).
  */
 class TestDatabase(val clock: Clock = TestClock, deleteKeptPhoto: suspend (String) -> Unit = {}) {
+    private val memory = MemoryDatabase()
+
     /** The database; close it after the test. */
-    val db: AppDatabase = Room.inMemoryDatabaseBuilder(RuntimeEnvironment.getApplication(), AppDatabase::class.java)
-        .allowMainThreadQueries()
-        .build()
+    val db: AppDatabase = memory.db
 
     private val transactions = RoomTransactionRunner(db)
 
@@ -68,8 +66,8 @@ class TestDatabase(val clock: Clock = TestClock, deleteKeptPhoto: suspend (Strin
     /** Read payment notifications (1.0.0). */
     val readNotifications = ReadNotificationRepository(db.readNotificationDao())
 
-    /** Closes the database. */
-    fun close() = db.close()
+    /** Closes the database once its work ended ([MemoryDatabase.close]). */
+    fun close() = memory.close()
 }
 
 /** The built-in categories' names in English, as `strings_category.xml` has them. */

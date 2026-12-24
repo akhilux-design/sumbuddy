@@ -23,8 +23,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -50,13 +50,22 @@ class HomeNoteTest {
     private val envs = mutableListOf<GroupsTestEnv>()
     private val homeView = MutableStateFlow(HomeView.Me)
 
-    @Before fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
+    /** One thread, as a phone's Main is: the test's own, so a tap's change is on the page before the next line reads it. */
+    private val main = StandardTestDispatcher()
+
+    @Before fun setUp() = Dispatchers.setMain(main)
 
     @After fun tearDown() {
-        viewModels.clear()
+        viewModels.clear(main.scheduler)
         Dispatchers.resetMain()
         envs.forEach { it.close() }
         folder.deleteRecursively()
+    }
+
+    /** Does [event], and lets Main show what it changed before the next. */
+    private fun HomeViewModel.does(event: HomeEvent) {
+        onEvent(event)
+        main.scheduler.runCurrent()
     }
 
     private fun env(clock: Clock? = null): GroupsTestEnv =
@@ -124,10 +133,10 @@ class HomeNoteTest {
         val vm = viewModel(settings())
         vm.note()
 
-        vm.onEvent(HomeEvent.OpenNote)
+        vm.does(HomeEvent.OpenNote)
         assertEquals(NoteSheet.Note, vm.note { it.sheet != null }.sheet)
 
-        vm.onEvent(HomeEvent.CloseNote)
+        vm.does(HomeEvent.CloseNote)
         assertNull(vm.note { it.sheet == null }.sheet)
     }
 
@@ -135,9 +144,9 @@ class HomeNoteTest {
         val settings = settings()
         val vm = viewModel(settings)
         vm.note()
-        vm.onEvent(HomeEvent.OpenNote)
+        vm.does(HomeEvent.OpenNote)
 
-        vm.onEvent(HomeEvent.NoteGotIt)
+        vm.does(HomeEvent.NoteGotIt)
 
         assertNull(vm.shown { it.note == null }.note)
         assertTrue(settings.settings.first { it.smsCutNoteDismissed }.smsCutNoteDismissed)
@@ -170,7 +179,7 @@ class HomeNoteTest {
         assertTrue(shown.note!!.manual)
         assertFalse((shown.content as HomeContent.Manual).showTrackingTip)
 
-        vm.onEvent(HomeEvent.NoteGotIt)
+        vm.does(HomeEvent.NoteGotIt)
         val after = vm.shown { it.note == null }
         assertTrue((after.content as HomeContent.Manual).showTrackingTip)
     }
@@ -192,7 +201,7 @@ class HomeNoteTest {
 
         // Not while the sheet is closed.
         assertFalse(vm.startTileRequest())
-        vm.onEvent(HomeEvent.OpenNote)
+        vm.does(HomeEvent.OpenNote)
         vm.note { it.sheet != null }
         assertTrue(vm.startTileRequest())
         // A second tap while Android's dialog is up asks nothing.
@@ -211,7 +220,7 @@ class HomeNoteTest {
         val settings = settings()
         val vm = viewModel(settings)
         vm.note()
-        vm.onEvent(HomeEvent.OpenNote)
+        vm.does(HomeEvent.OpenNote)
         vm.note { it.sheet != null }
         vm.startTileRequest()
 
@@ -225,13 +234,13 @@ class HomeNoteTest {
     @Test fun onAndroid12TheFirstRowOpensTheStepsAndDoneClosesThem() = runTest {
         val vm = viewModel(settings())
         vm.note()
-        vm.onEvent(HomeEvent.OpenNote)
+        vm.does(HomeEvent.OpenNote)
         vm.note { it.sheet != null }
 
-        vm.onEvent(HomeEvent.NoteAddTile)
+        vm.does(HomeEvent.NoteAddTile)
         assertEquals(NoteSheet.TileSteps, vm.note { it.sheet == NoteSheet.TileSteps }.sheet)
 
-        vm.onEvent(HomeEvent.CloseNote)
+        vm.does(HomeEvent.CloseNote)
         assertNull(vm.note { it.sheet == null }.sheet)
     }
 
@@ -250,10 +259,10 @@ class HomeNoteTest {
     @Test fun tryingPaymentNotificationsClosesTheSheet() = runTest {
         val vm = viewModel(settings())
         vm.note()
-        vm.onEvent(HomeEvent.OpenNote)
+        vm.does(HomeEvent.OpenNote)
         vm.note { it.sheet != null }
 
-        vm.onEvent(HomeEvent.TryPaymentNotifications)
+        vm.does(HomeEvent.TryPaymentNotifications)
 
         assertNull(vm.note { it.sheet == null }.sheet)
     }
@@ -263,7 +272,7 @@ class HomeNoteTest {
         val vm = viewModel(settings(), env)
         vm.note()
 
-        vm.onEvent(HomeEvent.ViewChanged(HomeView.Family))
+        vm.does(HomeEvent.ViewChanged(HomeView.Family))
         assertEquals(NoteDate.FromJanuary, vm.shown { it.view == HomeView.Family && it.note != null }.note?.date)
 
         env.seedFamily()
@@ -279,7 +288,7 @@ class HomeNoteTest {
         val vm = viewModel(settings(mode = TrackingMode.MANUAL))
         vm.note()
 
-        vm.onEvent(HomeEvent.ViewChanged(HomeView.Family))
+        vm.does(HomeEvent.ViewChanged(HomeView.Family))
         val family = vm.shown { it.view == HomeView.Family && it.note != null }
         assertTrue(family.note!!.manual)
         assertFalse((family.content as HomeContent.Manual).showTrackingTip)

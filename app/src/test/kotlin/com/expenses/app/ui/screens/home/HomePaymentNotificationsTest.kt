@@ -26,8 +26,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -52,13 +52,22 @@ class HomePaymentNotificationsTest {
     private val viewModels = ClearedViewModels()
     private val gmail = PaymentApps.of(PaymentApps.GMAIL)!!
 
-    @Before fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
+    /** One thread, as a phone's Main is: the test's own, so a tap's change is on the page before the next line reads it. */
+    private val main = StandardTestDispatcher()
+
+    @Before fun setUp() = Dispatchers.setMain(main)
 
     @After fun tearDown() {
-        viewModels.clear()
+        viewModels.clear(main.scheduler)
         Dispatchers.resetMain()
         env.close()
         folder.deleteRecursively()
+    }
+
+    /** Does [event], and lets Main show what it changed before the next. */
+    private fun HomeViewModel.does(event: HomeEvent) {
+        onEvent(event)
+        main.scheduler.runCurrent()
     }
 
     private suspend fun TestScope.settings(mode: TrackingMode): SettingsRepository = SettingsRepository(
@@ -132,7 +141,7 @@ class HomePaymentNotificationsTest {
         val vm = viewModel(settings)
         vm.manual { it.detected?.id == swiggy }
 
-        vm.onEvent(HomeEvent.IgnoreDetectedPayment(swiggy))
+        vm.does(HomeEvent.IgnoreDetectedPayment(swiggy))
 
         val shown = vm.state.first { it?.ignored != null }!!
         assertEquals(swiggy, shown.ignored!!.paymentId)

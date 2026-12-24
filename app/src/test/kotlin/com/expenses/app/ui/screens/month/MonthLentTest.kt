@@ -39,8 +39,8 @@ class MonthLentTest {
     @Before fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
 
     @After fun tearDown() {
-        Dispatchers.resetMain()
         db.close()
+        Dispatchers.resetMain()
     }
 
     @Test fun lentPaymentsAreOneLineNotCountedAndListedInTheirDays() = runTest {

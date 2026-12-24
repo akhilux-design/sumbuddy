@@ -13,8 +13,8 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -42,12 +42,21 @@ class NeedsReviewCurrencyTest {
     private val added = MutableStateFlow(setOf(Expense.INR, "USD"))
     private val addedCodes = mutableListOf<String>()
 
-    @Before fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
+    /** One thread, as a phone's Main is: the test's own, so a tap's change is on the page before the next line reads it. */
+    private val main = StandardTestDispatcher()
+
+    @Before fun setUp() = Dispatchers.setMain(main)
 
     @After fun tearDown() {
-        viewModels.clear()
+        viewModels.clear(main.scheduler)
         Dispatchers.resetMain()
         test.close()
+    }
+
+    /** Does [event], and lets Main show what it changed before the next. */
+    private fun NeedsReviewViewModel.does(event: NeedsReviewEvent) {
+        onEvent(event)
+        main.scheduler.runCurrent()
     }
 
     private suspend fun message(body: String): Long =
@@ -94,7 +103,7 @@ class NeedsReviewCurrencyTest {
         assertTrue(form.canSave)
         assertEquals("25", form.amountText)
 
-        vm.onEvent(NeedsReviewEvent.Save)
+        vm.does(NeedsReviewEvent.Save)
         val shown = vm.state.first { (it as? NeedsReviewUiState.Shown)?.added != null } as NeedsReviewUiState.Shown
         assertEquals("USD", shown.added!!.currency)
         val row = test.expenses.observeLatest(10).first().single().expense
@@ -113,20 +122,20 @@ class NeedsReviewCurrencyTest {
         assertEquals("USD", form.currency)
         assertEquals("25", form.amountText)
 
-        vm.onEvent(NeedsReviewEvent.AmountChanged("26"))
-        vm.onEvent(NeedsReviewEvent.Save)
+        vm.does(NeedsReviewEvent.AmountChanged("26"))
+        vm.does(NeedsReviewEvent.Save)
         assertTrue(test.expenses.observeLatest(10).first().isEmpty())
 
-        vm.onEvent(NeedsReviewEvent.AddCurrency)
+        vm.does(NeedsReviewEvent.AddCurrency)
         assertEquals(KeepApartAsk("USD", 2), vm.form { it.addingCurrency != null }.addingCurrency)
-        vm.onEvent(NeedsReviewEvent.ConfirmAddCurrency)
+        vm.does(NeedsReviewEvent.ConfirmAddCurrency)
         form = vm.form { it.canSave }
         assertEquals(listOf("USD"), addedCodes)
         assertNull(form.addingCurrency)
         assertEquals("USD", form.currency)
         // What was typed before stays, and Save stores it in dollars.
         assertEquals("26", form.amountText)
-        vm.onEvent(NeedsReviewEvent.Save)
+        vm.does(NeedsReviewEvent.Save)
         val row = test.expenses.observeLatest(10).first { it.isNotEmpty() }.single().expense
         assertEquals("USD", row.currency)
         assertEquals(2_600L, row.amountMinor)
@@ -139,8 +148,8 @@ class NeedsReviewCurrencyTest {
         assertEquals(UNKNOWN_MESSAGE_CURRENCY, form.messageCurrency)
         assertTrue(form.canSave)
         assertEquals(Expense.INR, form.currency)
-        vm.onEvent(NeedsReviewEvent.AmountChanged("300"))
-        vm.onEvent(NeedsReviewEvent.Save)
+        vm.does(NeedsReviewEvent.AmountChanged("300"))
+        vm.does(NeedsReviewEvent.Save)
         vm.state.first { (it as? NeedsReviewUiState.Shown)?.added != null }
         val row = test.expenses.observeLatest(10).first().single().expense
         assertEquals(Expense.INR, row.currency)

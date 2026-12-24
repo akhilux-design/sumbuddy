@@ -38,8 +38,8 @@ class CardBillScopeTest {
     @Before fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
 
     @After fun tearDown() {
-        Dispatchers.resetMain()
         test.close()
+        Dispatchers.resetMain()
     }
 
     /** A payment waiting in [category] as Family, as a "Do this every time" rule with Family leaves one. */

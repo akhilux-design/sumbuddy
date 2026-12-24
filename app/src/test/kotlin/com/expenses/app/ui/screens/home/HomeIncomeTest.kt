@@ -38,8 +38,8 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -77,13 +77,27 @@ class HomeIncomeTest {
     /** Every state Home showed, in order. */
     private val seen = CopyOnWriteArrayList<HomeUiState>()
 
-    @Before fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
+    /** One thread, as a phone's Main is: the test's own, so a tap's change is on the page before the next line reads it. */
+    private val main = StandardTestDispatcher()
+
+    @Before fun setUp() = Dispatchers.setMain(main)
 
     @After fun tearDown() {
-        viewModels.clear()
+        viewModels.clear(main.scheduler)
         Dispatchers.resetMain()
         env.close()
         folder.deleteRecursively()
+    }
+
+    /** Does [event], and lets Main show what it changed before the next. */
+    private fun CountAsIncomeViewModel.does(event: CountAsIncomeEvent) {
+        onEvent(event)
+        main.scheduler.runCurrent()
+    }
+
+    private fun HomeViewModel.does(event: HomeEvent) {
+        onEvent(event)
+        main.scheduler.runCurrent()
     }
 
     private suspend fun TestScope.settings(mode: TrackingMode = TrackingMode.SMS): SettingsRepository = SettingsRepository(
@@ -221,7 +235,7 @@ class HomeIncomeTest {
         assertNull(vm.shown { it.content.detectedPayment?.id == swiggy }.question)
 
         // "Payment ignored" is in the place next, then the question.
-        vm.onEvent(HomeEvent.IgnoreDetectedPayment(swiggy))
+        vm.does(HomeEvent.IgnoreDetectedPayment(swiggy))
         assertNull(vm.shown { it.ignored != null }.question)
         timeUp.send(Unit)
         assertEquals(lumen, vm.shown { it.question != null }.question?.id)
@@ -333,7 +347,7 @@ class HomeIncomeTest {
         val vm = home(settings)
         vm.shown { it.question?.id == lumen }
 
-        vm.onEvent(HomeEvent.NotIncome(lumen))
+        vm.does(HomeEvent.NotIncome(lumen))
 
         val shown = vm.shown { it.incomeBar != null }
         assertEquals(HomeIncomeBar.Kept(lumen, "Lumen Design Studio LLP"), shown.incomeBar)
@@ -358,12 +372,12 @@ class HomeIncomeTest {
         val lumen = settings.asked()
         val vm = home(settings)
         val before = vm.shown { it.question?.moreAfter == 1 }.question
-        vm.onEvent(HomeEvent.NotIncome(lumen))
+        vm.does(HomeEvent.NotIncome(lumen))
         vm.shown { it.incomeBar != null }
         settings.incomeAsks.first { asks -> asks.none { it.expenseId == lumen } }
         val sinceUndo = seen.size
 
-        vm.onEvent(HomeEvent.UndoIncome(lumen))
+        vm.does(HomeEvent.UndoIncome(lumen))
 
         // As it was: the same question, with the payer's other one still after it.
         assertEquals(before, vm.shown { it.question != null }.question)
@@ -383,7 +397,7 @@ class HomeIncomeTest {
         // Counted while Home still shows the question (its page on another screen of the phone, or a bank's SMS).
         expenses.countAsIncome(lumen, Category.SALARY, everyTime = false)
 
-        vm.onEvent(HomeEvent.NotIncome(lumen))
+        vm.does(HomeEvent.NotIncome(lumen))
 
         settings.incomeAsks.first { asks -> asks.map { it.expenseId } == listOf(second) }
         // Nothing was said about the payer, so what else they sent is asked about.
@@ -408,7 +422,7 @@ class HomeIncomeTest {
         val lumen = settings.asked()
         val vm = home(settings)
         val asked = vm.shown { it.question != null }.question
-        vm.onEvent(HomeEvent.CountIncome(lumen))
+        vm.does(HomeEvent.CountIncome(lumen))
         assertEquals("opening the sheet answers nothing", listOf(lumen), settings.asks())
 
         val token = settings.countedOnTheSheet(lumen)
@@ -422,7 +436,7 @@ class HomeIncomeTest {
         assertEquals(45_000L, counted.spentMinor)
         assertEquals(1_200_000L, expenses.income())
 
-        vm.onEvent(HomeEvent.UndoIncome(lumen))
+        vm.does(HomeEvent.UndoIncome(lumen))
 
         val undone = vm.shown { it.question != null && it.incomeMinor == 0L }
         assertEquals(asked, undone.question)
@@ -438,7 +452,7 @@ class HomeIncomeTest {
         val lumen = settings.asked()
         val vm = home(settings)
         vm.shown { it.question != null }
-        vm.onEvent(HomeEvent.CountIncome(lumen))
+        vm.does(HomeEvent.CountIncome(lumen))
         vm.onPaused()
         vm.onResumed()
         assertEquals(lumen, vm.shown().question?.id)
@@ -462,7 +476,7 @@ class HomeIncomeTest {
         }
         val start = sheet.state.first { it is CountAsIncomeUiState.Shown } as CountAsIncomeUiState.Shown
         assertTrue("Every time is on", start.everyTime)
-        sheet.onEvent(CountAsIncomeEvent.Count)
+        sheet.does(CountAsIncomeEvent.Count)
         return (sheet.state.first { it is CountAsIncomeUiState.Counted } as CountAsIncomeUiState.Counted).token
     }
 
@@ -480,7 +494,7 @@ class HomeIncomeTest {
         val lumen = settings.asked()
         val vm = home(settings)
         val before = vm.shown { it.question?.moreAfter == 1 }.question
-        vm.onEvent(HomeEvent.CountIncome(lumen))
+        vm.does(HomeEvent.CountIncome(lumen))
         vm.onPaused()
         val token = settings.countedOnTheRealSheet(lumen)
         settings.keeps(second, "while the sheet was leaving")
@@ -489,7 +503,7 @@ class HomeIncomeTest {
         vm.onResumed()
         vm.shown { it.incomeBar != null }
         settings.keeps(second, "while the bar with Undo showed")
-        vm.onEvent(HomeEvent.UndoIncome(lumen))
+        vm.does(HomeEvent.UndoIncome(lumen))
 
         assertEquals(before, vm.shown { it.question != null }.question)
         assertEquals(listOf(lumen, second), settings.asks())
@@ -503,7 +517,7 @@ class HomeIncomeTest {
         val lumen = settings.asked()
         val vm = home(settings)
         vm.shown { it.question != null }
-        vm.onEvent(HomeEvent.CountIncome(lumen))
+        vm.does(HomeEvent.CountIncome(lumen))
         vm.onPaused()
         vm.onIncomeCounted(settings.countedOnTheRealSheet(lumen))
         vm.onResumed()
@@ -529,7 +543,7 @@ class HomeIncomeTest {
         vm.onResumed()
         settings.keeps(second, "before the bar had its payer")
         vm.shown { it.incomeBar != null }
-        vm.onEvent(HomeEvent.UndoIncome(lumen))
+        vm.does(HomeEvent.UndoIncome(lumen))
 
         assertEquals(1, vm.shown { it.question != null }.question?.moreAfter)
         assertEquals(listOf(lumen, second), settings.asks())
@@ -562,7 +576,7 @@ class HomeIncomeTest {
         vm.onResumed()
 
         assertEquals(HomeIncomeBar.Counted(lumen, "Lumen Design Studio LLP", 1_200_000), vm.shown { it.incomeBar != null }.incomeBar)
-        vm.onEvent(HomeEvent.UndoIncome(lumen))
+        vm.does(HomeEvent.UndoIncome(lumen))
         assertEquals(lumen, vm.shown { it.question != null }.question?.id)
         vm.onIncomeCounted("not a count")
         assertNull(vm.shown().incomeBar)
@@ -578,7 +592,7 @@ class HomeIncomeTest {
 
         val restarted = home(settings)
         restarted.shown { it.question?.id == lumen }
-        restarted.onEvent(HomeEvent.NotIncome(lumen))
+        restarted.does(HomeEvent.NotIncome(lumen))
         settings.incomeAsks.first { asks -> asks.none { it.expenseId == lumen } }
 
         val again = home(settings).shown { it.question != null }
@@ -592,7 +606,7 @@ class HomeIncomeTest {
         val lumen = settings.asked()
         val vm = home(settings)
         vm.shown { it.question != null }
-        vm.onEvent(HomeEvent.NotIncome(lumen))
+        vm.does(HomeEvent.NotIncome(lumen))
         vm.shown { it.incomeBar != null }
         settings.incomeAsks.first { it.isEmpty() }
 
@@ -600,7 +614,7 @@ class HomeIncomeTest {
 
         vm.shown { it.incomeBar == null }
         assertEquals(Category.OTHER, expenses.incomeRuleFor("Lumen Design Studio LLP"))
-        vm.onEvent(HomeEvent.UndoIncome(lumen))
+        vm.does(HomeEvent.UndoIncome(lumen))
         assertNotNull("an Undo with no bar does nothing", expenses.incomeRuleFor("Lumen Design Studio LLP"))
     }
 
@@ -610,13 +624,13 @@ class HomeIncomeTest {
         val lumen = settings.asked()
         val vm = home(settings)
         vm.shown { it.question != null }
-        vm.onEvent(HomeEvent.NotIncome(lumen))
+        vm.does(HomeEvent.NotIncome(lumen))
         vm.shown { it.incomeBar != null }
         val swiggy = env.smsPayment(45_000, "Swiggy")
         // The payment's card is there at once, under the bar.
         assertNotNull(vm.shown { it.content.detectedPayment?.id == swiggy }.incomeBar)
 
-        vm.onEvent(HomeEvent.IgnoreDetectedPayment(swiggy))
+        vm.does(HomeEvent.IgnoreDetectedPayment(swiggy))
 
         assertNull(vm.shown { it.ignored != null }.incomeBar)
         assertTrue(seen.none { it.ignored != null && it.incomeBar != null })

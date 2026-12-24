@@ -64,8 +64,8 @@ class ChangeTheOthersTooTest {
     @Before fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
 
     @After fun tearDown() {
-        Dispatchers.resetMain()
         env.close()
+        Dispatchers.resetMain()
     }
 
     /** A payment of ₹620 to [payee] on [day] Nov; returns its id. */

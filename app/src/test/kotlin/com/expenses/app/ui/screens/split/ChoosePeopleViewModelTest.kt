@@ -41,8 +41,8 @@ class ChoosePeopleViewModelTest {
     @Before fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
 
     @After fun tearDown() {
-        Dispatchers.resetMain()
         env.close()
+        Dispatchers.resetMain()
     }
 
     private fun TestScope.choose(selected: String? = null): ChoosePeopleViewModel {

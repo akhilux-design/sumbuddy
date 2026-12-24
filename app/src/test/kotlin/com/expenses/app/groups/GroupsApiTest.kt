@@ -40,7 +40,7 @@ class GroupsApiTest {
     private val fake = FakeServer()
     private val server = MockWebServer().apply {
         dispatcher = fake
-        start()
+        startHere()
     }
     private val session = FakeSession()
     private val api = GroupsApi(server.url("/").toString(), OkHttpClient(), { session })

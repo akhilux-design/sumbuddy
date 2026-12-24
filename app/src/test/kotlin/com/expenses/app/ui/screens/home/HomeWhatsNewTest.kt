@@ -13,8 +13,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -39,13 +39,22 @@ class HomeWhatsNewTest {
     private val folder: File = Files.createTempDirectory("home-whats-new").toFile()
     private val viewModels = ClearedViewModels()
 
-    @Before fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
+    /** One thread, as a phone's Main is: the test's own, so a tap's change is on the page before the next line reads it. */
+    private val main = StandardTestDispatcher()
+
+    @Before fun setUp() = Dispatchers.setMain(main)
 
     @After fun tearDown() {
-        viewModels.clear()
+        viewModels.clear(main.scheduler)
         Dispatchers.resetMain()
         env.close()
         folder.deleteRecursively()
+    }
+
+    /** Does [event], and lets Main show what it changed before the next. */
+    private fun HomeViewModel.does(event: HomeEvent) {
+        onEvent(event)
+        main.scheduler.runCurrent()
     }
 
     private fun TestScope.settings() = SettingsRepository(
@@ -75,10 +84,10 @@ class HomeWhatsNewTest {
         val vm = viewModel(settings()) { WhatsNew033 }
         vm.shown { it.whatsNew != null }
 
-        vm.onEvent(HomeEvent.SeeWhatsNew)
+        vm.does(HomeEvent.SeeWhatsNew)
         assertTrue(vm.shown { it.whatsNew?.sheetOpen == true }.whatsNew?.sheetOpen == true)
 
-        vm.onEvent(HomeEvent.CloseWhatsNew)
+        vm.does(HomeEvent.CloseWhatsNew)
         assertNull(vm.shown { it.whatsNew == null }.whatsNew)
     }
 
@@ -94,7 +103,7 @@ class HomeWhatsNewTest {
     @Test fun anOpenSheetStaysWhenThePhoneLeavesTheApp() = runTest {
         val vm = viewModel(settings()) { WhatsNew033 }
         vm.shown { it.whatsNew != null }
-        vm.onEvent(HomeEvent.SeeWhatsNew)
+        vm.does(HomeEvent.SeeWhatsNew)
 
         vm.onHomeLeft()
 
@@ -105,7 +114,7 @@ class HomeWhatsNewTest {
         val vm = viewModel(settings()) { null }
 
         val shown = vm.shown { true }
-        vm.onEvent(HomeEvent.SeeWhatsNew)
+        vm.does(HomeEvent.SeeWhatsNew)
 
         assertNull(shown.whatsNew)
         assertNull(vm.shown { true }.whatsNew)
@@ -115,7 +124,7 @@ class HomeWhatsNewTest {
         val vm = viewModel(settings()) { WhatsNew033 }
         vm.shown { it.whatsNew != null }
 
-        vm.onEvent(HomeEvent.ViewChanged(HomeView.Family))
+        vm.does(HomeEvent.ViewChanged(HomeView.Family))
 
         assertEquals(WhatsNewBar(WhatsNew033), vm.shown { it.view == HomeView.Family }.whatsNew)
     }
