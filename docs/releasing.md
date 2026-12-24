@@ -49,8 +49,8 @@ separate apps and a debug APK can never replace a release install.
 From 0.3.3, the first time the app opens after an update, Home shows "Updated to 0.3.3" with See, which opens a sheet
 of short notes (design v0.3.3 81, 82). The notes ship inside the app, so they need no network: `ShippedWhatsNew` in
 `app/src/main/kotlin/com/expenses/app/ui/screens/home/WhatsNew.kt`, with its lines in
-`app/src/main/res/values/strings_whats_new.xml` (a 3D icon, a short title and one or two plain sentences each; since
-1.0.0 the notes scroll above a pinned "Got it" when they are taller than the screen). For each release:
+`app/src/main/res/values/strings_whats_new.xml` (a 3D icon, a short title and one to three short, plain sentences each;
+since 1.0.0 the notes scroll above a pinned "Got it" when they are taller than the screen). For each release:
 
 - Write a value like `WhatsNew100` for the new `versionCode` and `versionName`, and point `ShippedWhatsNew` at it, or
   set `ShippedWhatsNew` to null for a release with nothing worth announcing. A unit test (`WhatsNewTest`) fails while

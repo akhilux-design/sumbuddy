@@ -11,7 +11,7 @@ import com.expenses.app.ui.icons.AppIcon
  *
  * @param icon the 3D icon.
  * @param title the feature, for example "Statistics".
- * @param body one plain line about it, for example "By category, people and time.".
+ * @param body one to three short, plain sentences about it, for example "By category, people and time.".
  */
 @Immutable
 data class WhatsNewNote(val icon: AppIcon, @StringRes val title: Int, @StringRes val body: Int)

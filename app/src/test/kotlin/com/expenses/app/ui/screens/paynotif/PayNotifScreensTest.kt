@@ -78,7 +78,6 @@ class PayNotifScreensTest {
     private fun countFrom(text: String): Int =
         compose.onAllNodesWithText(text, substring = true, useUnmergedTree = true).fetchSemanticsNodes().size
 
-    /** A 14. */
     /**
      * The intro (A 02, A 21): "some banks", as not every bank stops, in the words for the date, and "The payment is
      * kept", as more than its amount is.
@@ -104,6 +103,7 @@ class PayNotifScreensTest {
     @Test fun theIntroSaysSomeBanksStoppedSinceJanuary() =
         introSays(sinceJanuary = true, first = "Since January, some banks no longer send")
 
+    /** A 14. */
     @Test fun expenseDetailSaysWhereItCameFrom() {
         compose.setContent {
             AppTheme(dark = false) {
