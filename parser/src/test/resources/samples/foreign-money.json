@@ -215,5 +215,278 @@
     "body": "Harbour Bank: USD 18.00 charged to your card ending 4821 at CITY CABS. Refunds are credited within 5 days.",
     "receivedAt": "2026-12-12T11:04:00+05:30",
     "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 1800, "currency": "USD" }
+  },
+  {
+    "id": "fx-otp-to-authorise-the-code-after-the-amount",
+    "sender": "VM-ICICIB",
+    "body": "OTP to authorise transaction of USD 20.00 at STEAM on ICICI Bank Card XX9012 is 482913. Do not share it with anyone.",
+    "receivedAt": "2026-12-12T12:01:00+05:30",
+    "expect": { "type": "skipped", "reason": "OTP" }
+  },
+  {
+    "id": "fx-otp-one-time-pin-for",
+    "sender": "VM-ICICIB",
+    "body": "482913 is your One Time PIN for transaction of USD 49.00 at STEAM on ICICI Bank Card XX9012.",
+    "receivedAt": "2026-12-12T12:02:00+05:30",
+    "expect": { "type": "skipped", "reason": "OTP" }
+  },
+  {
+    "id": "fx-otp-one-time-pin-otp-for",
+    "sender": "VM-ICICIB",
+    "body": "482913 is your One Time PIN (OTP) for transaction of USD 49.00 at STEAM on ICICI Bank Card XX9012.",
+    "receivedAt": "2026-12-12T12:03:00+05:30",
+    "expect": { "type": "skipped", "reason": "OTP" }
+  },
+  {
+    "id": "fx-otp-one-time-pin-then-the-code",
+    "sender": "VM-ICICIB",
+    "body": "One Time PIN 482913 for your transaction of USD 49.00 at STEAM on ICICI Bank Card XX9012.",
+    "receivedAt": "2026-12-12T12:04:00+05:30",
+    "expect": { "type": "skipped", "reason": "OTP" }
+  },
+  {
+    "id": "fx-otp-to-complete",
+    "sender": "VM-ICICIB",
+    "body": "OTP to complete transaction of USD 20.00 at STEAM is 482913.",
+    "receivedAt": "2026-12-12T12:05:00+05:30",
+    "expect": { "type": "skipped", "reason": "OTP" }
+  },
+  {
+    "id": "fx-otp-safekey-code",
+    "sender": "AX-AMEXIN",
+    "body": "Your SafeKey code for transaction of USD 20.00 at STEAM is 482913.",
+    "receivedAt": "2026-12-12T12:06:00+05:30",
+    "expect": { "type": "skipped", "reason": "OTP" }
+  },
+  {
+    "id": "fx-otp-a-code-in-other-words",
+    "sender": "VM-HDFCBK",
+    "body": "482913 is the code for your transaction of USD 20.00 at STEAM on Card XX4521. Do not share it.",
+    "receivedAt": "2026-12-12T12:07:00+05:30",
+    "expect": { "type": "skipped", "reason": "NOT_FINANCIAL" }
+  },
+  {
+    "id": "fx-otp-secure-code-then-the-code",
+    "sender": "VM-HDFCBK",
+    "body": "Secure code 482913 for your transaction of USD 20.00 at STEAM.",
+    "receivedAt": "2026-12-12T12:08:00+05:30",
+    "expect": { "type": "skipped", "reason": "NOT_FINANCIAL" }
+  },
+  {
+    "id": "fx-done-without-otp-is-a-payment",
+    "sender": "VM-HDFCBK",
+    "body": "Transaction of USD 20.00 at STEAM on card ending 4521 done without OTP on 16-11-2026. Not you? Call 18002586161.",
+    "receivedAt": "2026-12-12T12:09:00+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 2000, "currency": "USD", "counterparty": "Steam" }
+  },
+  {
+    "id": "fx-refused-not-permitted",
+    "sender": "VM-HDFCBK",
+    "body": "Transaction of USD 20.00 at OPENAI on HDFC Bank Card XX4521 was not permitted as international usage is off. Enable it in MyCards.",
+    "receivedAt": "2026-12-12T12:10:00+05:30",
+    "expect": { "type": "skipped", "reason": "NOT_FINANCIAL" }
+  },
+  {
+    "id": "fx-refused-not-approved",
+    "sender": "VM-ICICIB",
+    "body": "Transaction of USD 49.00 at AMAZON.COM on ICICI Bank Card XX9012 was not approved due to insufficient limit.",
+    "receivedAt": "2026-12-12T12:11:00+05:30",
+    "expect": { "type": "skipped", "reason": "NOT_FINANCIAL" }
+  },
+  {
+    "id": "fx-refused-not-allowed",
+    "sender": "VM-ICICIB",
+    "body": "Transaction of USD 49.00 at AMAZON.COM on ICICI Bank Card XX9012 is not allowed.",
+    "receivedAt": "2026-12-12T12:12:00+05:30",
+    "expect": { "type": "skipped", "reason": "NOT_FINANCIAL" }
+  },
+  {
+    "id": "fx-refused-did-not-go-through",
+    "sender": "VM-ICICIB",
+    "body": "Transaction of USD 49.00 at AMAZON.COM on ICICI Bank Card XX9012 did not go through.",
+    "receivedAt": "2026-12-12T12:13:00+05:30",
+    "expect": { "type": "skipped", "reason": "NOT_FINANCIAL" }
+  },
+  {
+    "id": "fx-refused-could-not-be-authorised",
+    "sender": "VM-ICICIB",
+    "body": "Transaction of USD 49.00 at AMAZON.COM on ICICI Bank Card XX9012 could not be authorised.",
+    "receivedAt": "2026-12-12T12:14:00+05:30",
+    "expect": { "type": "skipped", "reason": "NOT_FINANCIAL" }
+  },
+  {
+    "id": "fx-refused-blocked",
+    "sender": "VM-ICICIB",
+    "body": "Transaction of USD 49.00 at AMAZON.COM on ICICI Bank Card XX9012 is blocked as international usage is disabled.",
+    "receivedAt": "2026-12-12T12:15:00+05:30",
+    "expect": { "type": "skipped", "reason": "NOT_FINANCIAL" }
+  },
+  {
+    "id": "fx-refused-we-have-blocked",
+    "sender": "VM-ICICIB",
+    "body": "We have blocked a transaction of USD 49.00 at AMAZON.COM on ICICI Bank Card XX9012.",
+    "receivedAt": "2026-12-12T12:16:00+05:30",
+    "expect": { "type": "skipped", "reason": "NOT_FINANCIAL" }
+  },
+  {
+    "id": "fx-cancelled",
+    "sender": "VM-ICICIB",
+    "body": "Transaction of USD 49.00 at AMAZON.COM on ICICI Bank Card XX9012 has been cancelled.",
+    "receivedAt": "2026-12-12T12:17:00+05:30",
+    "expect": { "type": "skipped", "reason": "NOT_FINANCIAL" }
+  },
+  {
+    "id": "fx-on-hold",
+    "sender": "VM-ICICIB",
+    "body": "Transaction of USD 49.00 at AMAZON.COM on ICICI Bank Card XX9012 is on hold.",
+    "receivedAt": "2026-12-12T12:18:00+05:30",
+    "expect": { "type": "skipped", "reason": "NOT_FINANCIAL" }
+  },
+  {
+    "id": "fx-still-to-approve",
+    "sender": "VM-ICICIB",
+    "body": "Approve transaction of USD 49.00 at AMAZON.COM on ICICI Bank Card XX9012 in the iMobile app.",
+    "receivedAt": "2026-12-12T12:19:00+05:30",
+    "expect": { "type": "skipped", "reason": "NOT_FINANCIAL" }
+  },
+  {
+    "id": "fx-needs-your-approval",
+    "sender": "VM-ICICIB",
+    "body": "Transaction of USD 49.00 at AMAZON.COM on ICICI Bank Card XX9012 needs your approval.",
+    "receivedAt": "2026-12-12T12:20:00+05:30",
+    "expect": { "type": "skipped", "reason": "NOT_FINANCIAL" }
+  },
+  {
+    "id": "fx-disputed",
+    "sender": "VM-ICICIB",
+    "body": "Your dispute for transaction of USD 49.00 at AMAZON.COM on ICICI Bank Card XX9012 is registered.",
+    "receivedAt": "2026-12-12T12:21:00+05:30",
+    "expect": { "type": "skipped", "reason": "NOT_FINANCIAL" }
+  },
+  {
+    "id": "fx-attempted",
+    "sender": "VM-ICICIB",
+    "body": "Did you attempt a transaction of USD 412.00 at AMAZON.COM on ICICI Bank Card XX9012? Reply YES or NO.",
+    "receivedAt": "2026-12-12T12:22:00+05:30",
+    "expect": { "type": "skipped", "reason": "NOT_FINANCIAL" }
+  },
+  {
+    "id": "fx-if-not-authorised-by-you-is-a-payment",
+    "sender": "VM-ICICIB",
+    "body": "Transaction of USD 49.00 at AMAZON.COM on ICICI Bank Card XX9012 on 10-Dec-26, if not authorised by you call 18002662.",
+    "receivedAt": "2026-12-12T12:23:00+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 4900, "currency": "USD", "counterparty": "Amazon.com" }
+  },
+  {
+    "id": "fx-not-done-by-you-is-a-payment",
+    "sender": "VM-ICICIB",
+    "body": "Transaction of USD 49.00 at AMAZON.COM on ICICI Bank Card XX9012 on 10-Dec-26; not done by you? SMS BLOCK 9012 to 9215676766.",
+    "receivedAt": "2026-12-12T12:24:00+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 4900, "currency": "USD", "counterparty": "Amazon.com" }
+  },
+  {
+    "id": "fx-approved-then-how-to-block-is-a-payment",
+    "sender": "VM-ICICIB",
+    "body": "A transaction of USD 49.00 at AMAZON.COM on ICICI Bank Card XX9012 was approved. To block the card call 18002662.",
+    "receivedAt": "2026-12-12T12:25:00+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 4900, "currency": "USD", "counterparty": "Amazon.com" }
+  },
+  {
+    "id": "fx-refused-in-the-next-sentence",
+    "sender": "VM-HDFCBK",
+    "body": "Transaction of USD 20.00 at OPENAI on HDFC Bank Card XX4521. It was not permitted as international usage is off.",
+    "receivedAt": "2026-12-12T12:26:00+05:30",
+    "expect": { "type": "skipped", "reason": "NOT_FINANCIAL" }
+  },
+  {
+    "id": "fx-status-not-permitted",
+    "sender": "VM-HDFCBK",
+    "body": "Transaction of USD 20.00 at OPENAI on HDFC Bank Card XX4521. Status: Not permitted.",
+    "receivedAt": "2026-12-12T12:27:00+05:30",
+    "expect": { "type": "skipped", "reason": "NOT_FINANCIAL" }
+  },
+  {
+    "id": "fx-not-permitted-alone",
+    "sender": "VM-HDFCBK",
+    "body": "Transaction of USD 20.00 at OPENAI on HDFC Bank Card XX4521. Not permitted: international usage is off.",
+    "receivedAt": "2026-12-12T12:28:00+05:30",
+    "expect": { "type": "skipped", "reason": "NOT_FINANCIAL" }
+  },
+  {
+    "id": "fx-this-transaction-was-cancelled",
+    "sender": "VM-HDFCBK",
+    "body": "Transaction of USD 20.00 at OPENAI on HDFC Bank Card XX4521. This transaction was cancelled.",
+    "receivedAt": "2026-12-12T12:29:00+05:30",
+    "expect": { "type": "skipped", "reason": "NOT_FINANCIAL" }
+  },
+  {
+    "id": "fx-refused-at-a-shop-with-a-dot",
+    "sender": "VM-HDFCBK",
+    "body": "Transaction of USD 180.00 at DR. MARTENS on HDFC Bank Card XX4521 was not permitted.",
+    "receivedAt": "2026-12-12T12:30:00+05:30",
+    "expect": { "type": "skipped", "reason": "NOT_FINANCIAL" }
+  },
+  {
+    "id": "fx-cancelled-at-a-shop-with-a-dot",
+    "sender": "VM-HDFCBK",
+    "body": "Transaction of USD 180.00 at ST. REGIS on HDFC Bank Card XX4521 has been cancelled.",
+    "receivedAt": "2026-12-12T12:31:00+05:30",
+    "expect": { "type": "skipped", "reason": "NOT_FINANCIAL" }
+  },
+  {
+    "id": "fx-shop-with-a-dot-is-a-payment",
+    "sender": "VM-HDFCBK",
+    "body": "Transaction of USD 180.00 at DR. MARTENS on HDFC Bank Card XX4521 on 10-Dec-26. Avl Lmt Rs 1,20,000.",
+    "receivedAt": "2026-12-12T12:32:00+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 18000, "currency": "USD", "counterparty": "Dr. Martens" }
+  },
+  {
+    "id": "fx-not-authorised-question-is-a-payment",
+    "sender": "VM-HDFCBK",
+    "body": "Transaction of USD 20.00 at OPENAI on HDFC Bank Card XX4521 on 10-Dec-26. Not authorised? Call 18002586161.",
+    "receivedAt": "2026-12-12T12:33:00+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 2000, "currency": "USD", "counterparty": "Openai" }
+  },
+  {
+    "id": "fx-can-be-disputed-is-a-payment",
+    "sender": "VM-HDFCBK",
+    "body": "Transaction of USD 20.00 at OPENAI on HDFC Bank Card XX4521. This transaction can be disputed within 30 days.",
+    "receivedAt": "2026-12-12T12:34:00+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 2000, "currency": "USD", "counterparty": "Openai" }
+  },
+  {
+    "id": "fx-approved-with-an-auth-code-is-a-payment",
+    "sender": "VM-HDFCBK",
+    "body": "Transaction of USD 20.00 at OPENAI on HDFC Bank Card XX4521 approved. Auth code 482913.",
+    "receivedAt": "2026-12-12T12:35:00+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 2000, "currency": "USD", "counterparty": "Openai" }
+  },
+  {
+    "id": "fx-charged-with-a-confirmation-code-is-a-payment",
+    "sender": "VM-HDFCBK",
+    "body": "Your card XX4521 has been charged $45.00 at NETFLIX. Confirmation code 482913",
+    "receivedAt": "2026-12-12T12:36:00+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 4500, "currency": "USD", "counterparty": "Netflix" }
+  },
+  {
+    "id": "fx-approval-code-is-a-payment",
+    "sender": "VM-HDFCBK",
+    "body": "Transaction of USD 20.00 at OPENAI on HDFC Bank Card XX4521. Approval Code: 048291.",
+    "receivedAt": "2026-12-12T12:37:00+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 2000, "currency": "USD", "counterparty": "Openai" }
+  },
+  {
+    "id": "fx-auth-code-to-type-in",
+    "sender": "VM-HDFCBK",
+    "body": "Transaction of USD 20.00 at STEAM on HDFC Bank Card XX4521. Auth code 482913. Valid for 5 minutes.",
+    "receivedAt": "2026-12-12T12:38:00+05:30",
+    "expect": { "type": "skipped", "reason": "NOT_FINANCIAL" }
+  },
+  {
+    "id": "fx-auth-code-for-a-transaction",
+    "sender": "VM-HDFCBK",
+    "body": "Auth code 482913 for transaction of USD 20.00 at STEAM on HDFC Bank Card XX4521.",
+    "receivedAt": "2026-12-12T12:39:00+05:30",
+    "expect": { "type": "skipped", "reason": "NOT_FINANCIAL" }
   }
 ]

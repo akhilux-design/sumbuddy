@@ -416,6 +416,13 @@ class ParserRulesCleanupTest {
             storeAsParsed(5, SALARY_SENDER, salarySms(), nov(5)) { it.copy(originalMessage = null, smsId = null, notificationApp = "com.sbi.lotusintouch") },
             // The amount was corrected, so the words are about another amount.
             storeAsParsed(6, SALARY_SENDER, salarySms(), nov(6)) { it.copy(amountMinor = 100_000, myShareMinor = 100_000) },
+            // W14 review (BW14a-7): a salary the person paid to someone, and an advert for salary accounts.
+            storeAsParsed(
+                10, "VM-HDFCBK",
+                "NEFT of Rs.15,000.00 for SALARY NOV to RAMESH K has been credited to the beneficiary account on 10-11-26. Ref 632011112222",
+                nov(10),
+            ),
+            storeAsParsed(11, "VM-HDFCBK", "Move your salary to HDFC Bank and get Rs 5,000 credited to your A/c. T&C apply.", nov(11)),
             // A friend paying a loan back, whatever the note of the transfer says.
             storeAsParsed(7, SALARY_SENDER, salarySms(), nov(7)).also { assertNotNull(test.loans.repayFromCredit(it.id, loan)) },
         )

@@ -108,6 +108,16 @@ class SmsIngestIncomeTest {
         assertEquals(0L, test.expenses.income())
     }
 
+    /** W14 review (BW14a-7): a salary the person paid to someone, and an advert for salary accounts, are not their income. */
+    @Test fun aSalaryPaidToSomeoneAndASalaryAdvertAreNotIncome() = runTest {
+        val driver = read("VM-HDFCBK", SALARY_PAID_OUT, nov(10))
+        val advert = read("VM-HDFCBK", SALARY_ADVERT, nov(11), id = 2)
+
+        assertEquals(Category.OTHER, driver.category)
+        assertEquals(Category.OTHER, advert.category)
+        assertEquals(0L, test.expenses.income())
+    }
+
     @Test fun aHistoryScanCountsAnEarlierMonthsSalary() = runTest {
         // The scan reads four months in one go: each salary counts in its own month.
         pipeline.ingest(
@@ -543,6 +553,9 @@ class SmsIngestIncomeTest {
         InboxSms(providerId = id, message = SmsMessage(sender = sender, body = body, receivedAtMillis = at.toEpochMilli()))
 
     private companion object {
+        const val SALARY_PAID_OUT =
+            "NEFT of Rs.15,000.00 for SALARY NOV to RAMESH K has been credited to the beneficiary account on 10-11-26. Ref 632011112222"
+        const val SALARY_ADVERT = "Move your salary to HDFC Bank and get Rs 5,000 credited to your A/c. T&C apply."
         const val GPAY = "com.google.android.apps.nbu.paisa.user"
         const val GMAIL = "com.google.android.gm"
         const val BANK_APP = "com.snapwork.hdfc"

@@ -437,5 +437,75 @@
       "occurredAt": "2026-11-12T00:00:00+05:30",
       "confidence": "HIGH"
     }
+  },
+  {
+    "id": "promo-points-on-every-dollar-spent",
+    "sender": "VM-HDFCBK",
+    "body": "Earn 5X Reward Points on every $1 spent abroad with your HDFC Bank Regalia Card. T&C apply.",
+    "receivedAt": "2026-12-12T12:26:00+05:30",
+    "expect": { "type": "skipped", "reason": "PROMOTION" }
+  },
+  {
+    "id": "promo-cashback-on-every-hundred-dollars-spent",
+    "sender": "VM-HDFCBK",
+    "body": "Get 10% cashback on every $100 spent with your HDFC Bank Card. T&C apply.",
+    "receivedAt": "2026-12-12T12:27:00+05:30",
+    "expect": { "type": "skipped", "reason": "PROMOTION" }
+  },
+  {
+    "id": "promo-cashback-on-every-fifty-euros-spent",
+    "sender": "VM-HDFCBK",
+    "body": "Get 5% cashback on every €50 spent with your HDFC Bank Card. T&C apply.",
+    "receivedAt": "2026-12-12T12:28:00+05:30",
+    "expect": { "type": "skipped", "reason": "PROMOTION" }
+  },
+  {
+    "id": "promo-on-five-hundred-dollars-spent-you-save",
+    "sender": "VM-HDFCBK",
+    "body": "Zero forex markup! On $500 spent you save Rs 1,475. Apply now. T&C",
+    "receivedAt": "2026-12-12T12:29:00+05:30",
+    "expect": { "type": "skipped", "reason": "PROMOTION" }
+  },
+  {
+    "id": "promo-points-on-every-150-rupees-spent",
+    "sender": "VM-HDFCBK",
+    "body": "Earn 4 points on every Rs 150 spent with your HDFC Bank Card. T&C apply.",
+    "receivedAt": "2026-12-12T12:30:00+05:30",
+    "expect": { "type": "skipped", "reason": "PROMOTION" }
+  },
+  {
+    "id": "promo-points-per-150-rupees-spent",
+    "sender": "VM-HDFCBK",
+    "body": "Earn 4 points per Rs 150 spent with your HDFC Bank Card. T&C apply.",
+    "receivedAt": "2026-12-12T12:31:00+05:30",
+    "expect": { "type": "skipped", "reason": "PROMOTION" }
+  },
+  {
+    "id": "spend-then-points-on-every-150-is-a-payment",
+    "sender": "VM-HDFCBK",
+    "body": "Rs 1,450.00 spent on HDFC Bank Card x4521 at SWIGGY. Earn 4 points on every Rs 150 spent. T&C apply.",
+    "receivedAt": "2026-12-12T12:32:00+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 145000, "counterparty": "Swiggy" }
+  },
+  {
+    "id": "promo-when-fifty-dollars-spent",
+    "sender": "VM-HDFCBK",
+    "body": "Get 5% off when $50 spent on your HDFC Bank Card. T&C apply",
+    "receivedAt": "2026-12-12T12:33:00+05:30",
+    "expect": { "type": "skipped", "reason": "PROMOTION" }
+  },
+  {
+    "id": "promo-points-slash-one-dollar-spent",
+    "sender": "VM-HDFCBK",
+    "body": "10 Reward Points / $1 spent on your HDFC Card. T&C",
+    "receivedAt": "2026-12-12T12:34:00+05:30",
+    "expect": { "type": "skipped", "reason": "PROMOTION" }
+  },
+  {
+    "id": "promo-when-500-rupees-spent",
+    "sender": "VM-HDFCBK",
+    "body": "Get 5% off when Rs 500 spent on your HDFC Bank Card. T&C apply",
+    "receivedAt": "2026-12-12T12:35:00+05:30",
+    "expect": { "type": "skipped", "reason": "PROMOTION" }
   }
 ]

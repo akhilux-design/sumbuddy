@@ -72,6 +72,44 @@ class MoneyInKindTest {
         assertEquals(MoneyInKind.SALARY, read("VM-AXISBK", salary).moneyIn)
     }
 
+    /** W14 review (BW14a-7): SALARY is counted as income unasked, so a salary the person paid to someone is never one. */
+    @Test
+    fun aSalaryCreditedToABeneficiaryIsNotThePersonsSalary() {
+        val bodies = listOf(
+            "NEFT of Rs.15,000.00 for SALARY NOV to RAMESH K has been credited to the beneficiary account on 10-11-26. Ref 632011112222",
+            "Salary payment of Rs 15,000.00 to RAMESH K from A/c XX9012 successfully credited to beneficiary A/c XX1234",
+            "Rs 15,000.00 for SALARY NOV credited to the beneficiary's bank account on 10-11-26. -HDFC Bank",
+            "NEFT of Rs.15,000.00 for SALARY NOV credited to RAMESH K A/c XX8812 on 10-11-26.",
+            "IMPS of Rs.15,000.00 for SALARY NOV has been credited to payee account XX8812.",
+        )
+        for ((index, body) in bodies.withIndex()) assertNull("message $index", read("VM-HDFCBK", body).moneyIn)
+    }
+
+    /** The person's own account, however the bank names it, still counts: a bank's name is nobody's. */
+    @Test
+    fun aSalaryCreditedToTheirOwnAccountIsTheirs() {
+        val bodies = listOf(
+            "Rs 85,000.00 credited to your A/c XX4521 on 30-11-26. Info: SALARY NOV",
+            "Rs 85,000.00 credited to HDFC Bank A/c XX4521 by NEFT. Info: SALARY NOV",
+            "Rs 85,000.00 credited to SB A/c XX4521 on 30-11-26. Info: SALARY NOV",
+            "Rs 85,000.00 credited to A/c XX4521 on 30-11-26. Info: SALARY NOV",
+        )
+        for ((index, body) in bodies.withIndex()) assertEquals("message $index", MoneyInKind.SALARY, read("VM-HDFCBK", body).moneyIn)
+    }
+
+    /** W14 review (BW14a-7): nor is an advert for salary accounts; a salary with an offer after it still is one. */
+    @Test
+    fun anAdvertForSalaryAccountsIsNotASalary() {
+        val adverts = listOf(
+            "Move your salary to HDFC Bank and get Rs 5,000 credited to your A/c. T&C apply.",
+            "Get your salary credited to HDFC Bank and win Rs 5,000 credited to your A/c.",
+            "Salary with us? Rs 5,000 credited as a joining bonus. Apply now. T&C apply. -HDFC Bank",
+        )
+        for ((index, body) in adverts.withIndex()) assertNull("advert $index", read("VM-HDFCBK", body).moneyIn)
+        val salary = "Rs 50,000.00 credited to your A/c XX1234 on 30-11-26. Info: SALARY NOV 2026. See the offers in the HDFC Bank app. T&C apply."
+        assertEquals(MoneyInKind.SALARY, read("VM-HDFCBK", salary).moneyIn)
+    }
+
     @Test
     fun aWordCountsOnlyWhole() {
         val cafe = "Rs 1,500.00 credited to A/c XX4521 on 02-12-26 by UPI from INTERESTING TIMES CAFE. -Axis Bank"

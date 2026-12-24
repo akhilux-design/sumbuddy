@@ -51,9 +51,18 @@ optional two-letter operator prefix and hyphen (`VM-HDFCBK`) and an optional suf
   another currency ("was charged $45.00", "USD 18.00 charged", "A transaction of EUR 45,00"). With rupees they read as
   before ("Rs 412.00 charged to your Simpl account" is not a payment). They only name the amount, so money coming
   back or in later in the same sentence wins: "Transaction of USD 100.00 credited", "USD 50.00 charged ... has been
-  refunded" and "A transaction of USD 25.00 ... has been reversed" are money in, as before 1.0.0. "Purchase" was a
-  debit word already. The sender gate does not change: a foreign bank's letters-only sender is read, a phone number
-  is not.
+  refunded" and "A transaction of USD 25.00 ... has been reversed" are money in, as before 1.0.0. Nor is "transaction
+  of" money out when its sentence says it did not happen or is still to be approved ("was not permitted", "did not go
+  through", "has been cancelled", "is blocked", "is on hold", "needs your approval"; "Approve", "Did you attempt a",
+  "Your dispute for", "We have blocked a" before it), or the next sentence about it does ("It was not permitted",
+  "Status: Not permitted"), nor when the message holds a one-time code in any words ("482913 is the code for your
+  transaction of USD 20.00"): `Skipped`, as before 1.0.0. The code on a finished payment's receipt ("approved. Auth code
+  482913", "Approval Code: 048291") is not one. The dot of "DR. MARTENS" or "ST. REGIS" ends no sentence. What to do next ("if not authorised by you,
+  call", "to block the card") says nothing of the payment. "Purchase" was a debit word already. The sender gate does not
+  change: a foreign bank's letters-only sender is read, a phone number is not.
+- **A rate is not a payment (1.0.0):** an amount right after "every", "each", "per" or "when" ("on every $1 spent", "per Rs 150
+  spent", "when $50 spent"), after "points /", or in "On $500 spent you save", is not a finished payment, so an advert that says it with "T&C" or "cashback"
+  is `Skipped(PROMOTION)`. A real payment that ends with such an offer has its own amount first.
 - `counterparty` is cleaned for display: no "VPA", no reference numbers, no trailing punctuation.
   Text in ALL CAPS becomes Title Case (`SWIGGY` becomes `Swiggy`). Null when the message does not say. For money in,
   HDFC's narration `NEFT Cr-<IFSC>-<payer>-<your name>-<reference>` (or with no name, and `RTGS Cr-` in the same
@@ -213,6 +222,9 @@ again in memory (`readIgnoringSkips` gives the same kind) when a page needs it. 
 - A salary or payroll account ("credited to your Salary A/c XX4521 by UPI from ...") is the account's kind, not a
   salary word, however the bank names it: "Salary Account", "Salary Acc", "Salary-A/c", "Salary Savings A/c",
   "SALARY SB A/C", or "Salary Savings XX7788" with no account word. A payslip's "salary advice" is still a salary word.
+- `SALARY` is counted as income without asking, so it must be the person's own: a salary "credited to the beneficiary
+  account", "to payee account" or to an account named after someone ("to RAMESH K A/c XX8812") is one they paid, and an advert ("Move your salary to ... and get Rs 5,000 credited", or a salary word with an
+  offer or "T&C" and no account digits) is none. Both still read as money in with no kind.
 - A debit never gets a kind, whatever it says ("Info: SALARY NOV" paid to staff).
 - A notification's kind comes from its alert (the title and the paragraphs up to the amount), so an email footer's
   loan offer or interest rates do not change it.

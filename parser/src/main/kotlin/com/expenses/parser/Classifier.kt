@@ -44,13 +44,19 @@ internal object Classifier {
     fun withoutSafetyFooters(text: String): String = text.replace(SAFETY_FOOTER, " ")
 
     private const val CODE_WORD =
-        "(?:otp|one[ -]?time[ -]?pass(?:word|code)|(?:verification|authentication|auth|secure|security|3d\\s?secure|confirmation)\\s+code|passcode)"
+        "(?:otp|one[ -]?time[ -]?(?:pass(?:word|code)|pin)|passcode" +
+            "|(?:verification|authentication|auth|secure|security|3d\\s?secure|safe\\s?key|confirmation)\\s+code)"
+
+    /** Any character inside one sentence: a full stop counts as the end only when a space or line break follows ("Rs.300" stays). */
+    private const val GAP = "(?:[^.\\n]|\\.(?=\\S))"
 
     private val OTP = rx(
         "\\b$CODE_WORD\\b\\s?(?:\\(\\s?otp\\s?\\)\\s?)?(?:is|:|-|for|of)(?![a-z])" +
             "|\\b\\d{4,8}\\s(?:is\\s)?(?:the\\s|your\\s){0,2}$CODE_WORD\\b" +
-            "|\\botp\\s?[-:]?\\s?(?:is\\s?)?\\d{4,8}\\b" +
+            "|\\b(?:otp|one[ -]?time[ -]?(?:pass(?:word|code)|pin))\\s?[-:]?\\s?(?:is\\s?)?\\d{4,8}\\b" +
             "|\\b$CODE_WORD\\b[^.\\n]{0,30}\\bis\\s?:?\\s?\\d{4,8}\\b" +
+            // "OTP to authorise transaction of USD 20.00 at STEAM on ICICI Bank Card XX9012 is 482913": past the amount's dot.
+            "|\\b$CODE_WORD\\b\\s?(?:\\(\\s?otp\\s?\\)\\s?)?to\\b$GAP{0,160}\\bis\\s?:?\\s?\\d{4,8}\\b" +
             "|\\bis\\s+your\\s+$CODE_WORD\\b",
     )
 
@@ -92,7 +98,7 @@ internal object Classifier {
         fun matches(lower: String, text: String): Boolean = find(lower, text) != null
     }
 
-    private val OTP_GATE = Gated(OTP, "otp", "pass", "code")
+    private val OTP_GATE = Gated(OTP, "otp", "pass", "code", "pin")
     private val PROMOTION_GATE = Gated(
         PROMOTION, "approved", "t&c", "t & c", "offer", "apply now", "use code", "flat", "%", "convert", "get", "win", "earn",
         "missed call", "coupon", "loan", "refer", "hurry", "limited period", "know more", "click here",
@@ -109,9 +115,6 @@ internal object Classifier {
      * including auto top-up), the UPI Lite balance going back to the bank, and money loaded into the user's own
      * wallet. A spend paid from UPI Lite or a wallet has no top-up word and is still read as a payment.
      */
-    /** Any character inside one sentence: a full stop counts as the end only when a space or line break follows ("Rs.300" stays). */
-    private const val GAP = "(?:[^.\\n]|\\.(?=\\S))"
-
     private val SELF_TRANSFER = rx(
         "$LITE$GAP{0,40}\\b$TOP_UP\\b|\\b$TOP_UP\\b$GAP{0,40}$LITE" +
             "|\\b(?:from|of)\\s+(?:your\\s+)?$LITE(?:\\s+(?:account|balance|wallet))?$GAP{0,60}\\b(?:credited|transferred|moved|returned)\\b" +
@@ -162,7 +165,8 @@ internal object Classifier {
     private val NOT_DONE_BEFORE = rx("\\b(?:be|get|not|not been|if|already)\\s$")
     private const val NOT_DONE_REACH = 12
 
-    private fun isDone(text: String, at: Int): Boolean =
+    /** True when no word just before [at] makes the action there hypothetical, negated or still to come. */
+    fun isDone(text: String, at: Int): Boolean =
         !NOT_DONE_BEFORE.containsMatchIn(text.substring(maxOf(0, at - NOT_DONE_REACH), at))
 
     /** The first match of [regex] that is not hypothetical or negated. */
@@ -188,10 +192,26 @@ internal object Classifier {
         val strong: Boolean get() = word in STRONG
     }
 
-    /** The first completed action tied to an amount ("Rs.450 debited", "Paid Rs 20"), or null. */
+    /**
+     * Words before an amount that make it a rate, not money that moved: "on every $1 spent", "per Rs 150 spent", "for each
+     * USD 1 spent", "10 points / $1 spent", "when $50 spent" (W14 review, BW14a-11).
+     */
+    private val RATE_BEFORE = rx("\\b(?:every|each|per|when|if|once)\\s$|(?:points?|pts|miles|coins?|%)\\s?/\\s?$")
+    private val ON_BEFORE = rx("\\bon\\s$")
+    /** "On $500 spent you save Rs 1,475": what a spend would give. */
+    private val SPENT_WOULD_GIVE = rx("^\\s?spent,?\\s(?:you\\s)?(?:save|earn|get|win)\\b")
+
+    private fun isRate(text: String, amount: IntRange): Boolean {
+        val before = text.substring(maxOf(0, amount.first - NOT_DONE_REACH), amount.first)
+        return RATE_BEFORE.containsMatchIn(before) ||
+            (ON_BEFORE.containsMatchIn(before) && SPENT_WOULD_GIVE.containsMatchIn(text.substring(amount.last + 1)))
+    }
+
+    /** The first completed action tied to an amount ("Rs.450 debited", "Paid Rs 20"; never to a rate, [isRate]), or null. */
     fun completedAction(text: String): Completed? {
         HINDI_PAST.find(text)?.let { return Completed(it.range.first, "debited") }
         for (amount in Amounts.spans(text)) {
+            if (isRate(text, amount)) continue
             val before = text.substring(maxOf(0, amount.first - BEFORE_REACH), amount.first)
             PAST_BEFORE_AMOUNT.find(before)?.let { m ->
                 val at = amount.first - before.length + m.range.first
@@ -270,22 +290,112 @@ internal object Classifier {
 
     /**
      * A sentence ends at "!", "?", a line break, or a full stop followed by a space and a new word in capitals ("on
-     * 10-Dec-26. Call ..."), not one inside an amount or "Rs. 500" or "A/c no. 12".
+     * 10-Dec-26. Call ..."), not one inside an amount or "Rs. 500" or "A/c no. 12", nor in a shop's name ("DR. MARTENS",
+     * "ST. REGIS", "J. CREW").
      */
-    private val FOREIGN_SENTENCE_END = Regex("[!?\\n]|\\.(?=\\s+(?!(?:Rs|INR)\\b)[A-Z])")
+    private val FOREIGN_SENTENCE_END =
+        Regex("[!?\\n]|(?<!\\b(?:DR|Dr|ST|St|MR|Mr|MRS|Mrs|MS|Ms|JR|Jr|SR|Sr|[A-Z]))\\.(?=\\s+(?!(?:Rs|INR)\\b)[A-Z])")
 
     /**
-     * Where the first foreign debit word ([FOREIGN_DEBIT]) starts, leaving out one followed in its sentence by money
-     * coming back or in ([FOREIGN_MONEY_BACK], not hypothetical or negated): those words only name the amount, so a
-     * foreign refund, reversal or credit reads as money in, as before 1.0.0.
+     * How a sentence after the one of a "transaction of USD 20.00 ..." starts when it goes on about it: "It was not
+     * permitted", "Status: Not permitted", "Transaction was cancelled", or the refusal itself ("Not permitted.").
+     */
+    private val FOREIGN_GOES_ON = rx(
+        "^[.!\\n]?\\s*(?:(?:it|this|that|status|(?:(?:the|this|your)\\s)?(?:transaction|txn|payment))\\b(?!\\s(?:of|for)\\s)" +
+            "|(?=(?:not|cancell?ed|blocked|stopped|refused|denied|disallowed|on\\shold|pending)\\b))",
+    )
+
+    /** "Not permitted", "wasn't approved", "could not be authorised", "did not go through"; never "not authorised by you". */
+    private const val NOT_LET_THROUGH =
+        "(?:\\b(?:not|cannot|unable\\sto)|n['’]t)\\s(?:(?:be|been|yet)\\s){0,2}" +
+            "(?:permit(?:ted)?|allow(?:ed)?|approved?|authori[sz]ed?|process(?:ed)?|completed?|accept(?:ed)?|honou?r(?:ed)?|go\\sthrough|gone\\sthrough)" +
+            "\\b(?!\\sby\\syou\\b)"
+
+    /**
+     * What a sentence says after "transaction of USD 20.00 ..." when the money did not leave, or not yet (W14 review,
+     * BW14a-6): "was not permitted", "has been cancelled", "is blocked", "is on hold", "needs your approval".
+     */
+    private val FOREIGN_NOT_SPENT_AFTER = rx(
+        "$NOT_LET_THROUGH|\\b(?:cancell?ed|blocked|stopped|refused|denied|disallowed|disputed?|on\\shold|pending|awaits|awaiting)\\b" +
+            "|\\b(?:needs|requires)\\s(?:your\\s)?(?:approval|confirmation|authori[sz]ation)\\b",
+    )
+
+    /** The same before it: "Approve transaction of USD 49.00", "Did you attempt a", "Your dispute for", "We have blocked a". */
+    private val FOREIGN_NOT_SPENT_BEFORE = rx(
+        "$NOT_LET_THROUGH|\\b(?:approve|authori[sz]e|attempt(?:ed)?|did\\syou|to\\scomplete|(?<!\\bwe\\s)(?<!\\bto\\s)confirm|verify|disputed?|cancel(?:l?ed)?" +
+            "|blocked|stopped|refused|denied)\\b",
+    )
+
+    /** Where a sentence turns to what to do next, which says nothing of the payment: "if not authorised by you, call", "to block". */
+    private val FOREIGN_ADVICE = rx("\\b(?:if|in\\scase|not\\s(?:you|done|made|authori[sz]ed)\\sby|to\\s(?:block|dispute|report|cancel|stop)|(?:can|may)\\sbe)\\b")
+    private val NEGATED_BEFORE = Regex("n['’]t\\s$")
+
+    /** A word for a one-time code of any name, and a number that can be one: not a card's or account's digits, a year or an amount. */
+    private val ANY_CODE_WORD = rx("(?<!\\bwithout\\s)(?<!\\bwithout\\san\\s)(?<!\\bno\\s)\\b(?:$CODE_WORD|code|pin(?=\\s?(?:is\\s|[:-]\\s?)?\\d{4,8}\\b)|(?<=\\d\\sis\\syour\\s)pin)\\b")
+    private val CODE_NUMBER = rx(
+        "(?<![\\w.,/:*#-])(?<!\\b(?:ending|ends|card|acct|account|a/c|block)\\s)(?<!\\b(?:ending|ends)\\s(?:in|with)\\s)(?!20\\d\\d\\b)" +
+            "(?<!${MoneySigns.FOREIGN_TOKEN}\\s)(?<!\\b(?:Rs|INR)\\s)\\d{4,8}(?![\\w/-])(?![.,:]\\d)",
+    )
+
+    /** True when [text] holds a one-time code beside a foreign amount, in words [OTP] does not know: never read as a payment. */
+    private fun holdsCode(text: String): Boolean {
+        val receipt = if (FOREIGN_DONE.containsMatchIn(text)) RECEIPT_CODE else APPROVAL_CODE
+        val rest = receipt.replace(text, " ")
+        return ANY_CODE_WORD.containsMatchIn(rest) && CODE_NUMBER.containsMatchIn(rest)
+    }
+
+    /** A payment that went through: "approved. Auth code 482913", "was charged $45.00 at NETFLIX. Confirmation code 482913". */
+    private val FOREIGN_DONE = rx("\\b(?:approved|successful(?:ly)?|completed|(?:has\\sbeen|was)\\scharged)\\b")
+
+    /**
+     * The code a finished payment is known by, on its receipt: an approval or merchant code, and once it went through
+     * ([FOREIGN_DONE]) an auth or confirmation code. It stands alone after the sentence that says so, unlike one to type
+     * in ("Auth code 482913 for your transaction").
+     */
+    private fun receiptCode(words: String) =
+        rx("(?<=[.;,]\\s)(?:$words)\\scode\\s?[:#-]?\\s?\\d{4,8}(?=\\s?(?:[.;,]|\\n|$))")
+    private val APPROVAL_CODE = receiptCode("appr(?:oval)?|merchant")
+    private val RECEIPT_CODE = receiptCode("appr(?:oval)?|merchant|auth(?:ori[sz]ation)?|confirmation")
+
+    /**
+     * Where the first foreign debit word ([FOREIGN_DEBIT]) starts, leaving out:
+     * - one followed in its sentence by money coming back or in ([FOREIGN_MONEY_BACK], not hypothetical or negated): those
+     *   words only name the amount, so a foreign refund, reversal or credit reads as money in, as before 1.0.0;
+     * - a "transaction of" whose sentence says it did not happen, or is still to be approved ([foreignNotSpent]), or the next
+     *   sentence does ([refusedNext]), as before 1.0.0 too: "transaction of" names an amount, it does not say that money left;
+     * - every one of a message that holds a one-time code ([holdsCode]).
      */
     private fun foreignDebit(text: String): Int? = FOREIGN_DEBIT.findAll(text).firstOrNull { match ->
         val at = match.range.first
-        if (!isDone(text, at)) return@firstOrNull false
+        if (!isDone(text, at) || NEGATED_BEFORE.containsMatchIn(text.substring(maxOf(0, at - NOT_DONE_REACH), at))) return@firstOrNull false
         val after = match.range.last + 1
         val end = FOREIGN_SENTENCE_END.find(text, after)?.range?.first ?: text.length
-        FOREIGN_MONEY_BACK.findAll(text.substring(after, end)).none { isDone(text, after + it.range.first) }
-    }?.range?.first
+        val rest = text.substring(after, end)
+        if (FOREIGN_MONEY_BACK.findAll(rest).any { isDone(text, after + it.range.first) }) return@firstOrNull false
+        !match.value.startsWith("transaction", ignoreCase = true) || !(foreignNotSpent(text, at, rest) || refusedNext(text, end))
+    }?.range?.first?.takeUnless { holdsCode(text) }
+
+    /** Whether the sentence of the "transaction of" at [at], with [rest] after its amount, says that no money left. */
+    private fun foreignNotSpent(text: String, at: Int, rest: String): Boolean {
+        val before = text.substring(0, at)
+        val start = FOREIGN_SENTENCE_END.findAll(before).lastOrNull()?.let { it.range.last + 1 } ?: 0
+        val said = FOREIGN_ADVICE.find(rest)?.let { rest.substring(0, it.range.first) } ?: rest
+        return FOREIGN_NOT_SPENT_BEFORE.containsMatchIn(before.substring(start)) || FOREIGN_NOT_SPENT_AFTER.containsMatchIn(said)
+    }
+
+    /**
+     * Whether the sentence after the one that ends at [end] goes on about the same transaction ([FOREIGN_GOES_ON]) and says
+     * that no money left: "It was not permitted as international usage is off." A question says nothing ("Not authorised?").
+     */
+    private fun refusedNext(text: String, end: Int): Boolean {
+        val rest = text.substring(end)
+        val from = FOREIGN_GOES_ON.find(rest)?.range?.last?.plus(1) ?: return false
+        val stop = FOREIGN_SENTENCE_END.find(rest, maxOf(from, 1))
+        if (stop?.value == "?") return false
+        val next = rest.substring(0, stop?.range?.first ?: rest.length)
+        val said = FOREIGN_ADVICE.find(next)?.let { next.substring(0, it.range.first) } ?: next
+        return FOREIGN_NOT_SPENT_AFTER.containsMatchIn(said)
+    }
 
     /** "Received" is money in only when tied to an amount: "Received Rs.750", "Rs.25 Cashback received", "received your payment of INR". */
     private val RECEIVED = rx(
@@ -363,15 +473,43 @@ internal object Classifier {
     )
 
     /**
+     * Money that reached someone else's account: "credited to the beneficiary account", "to beneficiary A/c XX1234". A
+     * salary there is one the person paid (W14 review, BW14a-7).
+     */
+    private val TO_BENEFICIARY =
+        rx("\\bto\\s(?:the\\s|your\\s)?(?:beneficiary|payee)\\b|\\b(?:beneficiary|payee)(?:['’]s)?\\s(?:bank\\s)?(?:account|acct|a/c)\\b")
+
+    /** "Credited to RAMESH K A/c XX8812": an account named after someone (group 1), not "to your A/c" or "to HDFC Bank A/c". */
+    private val TO_SOMEONES_ACCOUNT = rx("\\bcredited\\s(?:to|in|into)\\s([^\\n.,;:]{2,40}?)(?:['’]s)?\\s(?:a/c|acct?|account)\\b")
+
+    /** Words that name the person's own account there: "your", "the", "salary", "savings", "linked". */
+    private val OWN_ACCOUNT_WORD =
+        rx("\\b(?:you|your|the|a|an|my|this|salary|payroll|savings?|sb|current|bank|linked|registered|primary|nre|nro|ppf|loan|card|wallet|a/c|acct?|account)\\b")
+
+    /** Money offered, not received: "get Rs 5,000 credited to your A/c", "win Rs 500 credited". */
+    private val OFFERED_CREDIT = rx("\\b(?:get|earn|win|avail|claim|enjoy)\\b$GAP{0,40}?$AMT$GAP{0,40}?\\bcredited\\b")
+
+    /** The digits of an account, as a bank prints them ("A/c XX1234", "**4521", "ending 4821"): an advert has none. */
+    private val ACCOUNT_DIGITS = rx("[x*•]\\s?\\d{3,}|\\bending\\s(?:in\\s|with\\s)?\\d{3,}|\\b(?:a/c|acct|account)\\s?(?:no\\.?\\s?)?\\d{3,}")
+
+    /**
      * What the money in of [text] says it is ([MoneyInKind]), or null for a debit and for money in that says nothing of
      * it. A salary word counts only when no word of another kind is in the message, so a refund of tax cut from a
-     * salary, a salary advance or interest paid into a salary account is never SALARY.
+     * salary, a salary advance or interest paid into a salary account is never SALARY. Nor is a salary the person paid to
+     * someone ([TO_BENEFICIARY], [TO_SOMEONES_ACCOUNT]) or an advert for salary accounts ([OFFERED_CREDIT], or an offer that
+     * names no account): SALARY is counted as income without asking, so it must be the person's own.
      */
     fun moneyIn(text: String, direction: Direction): MoneyInKind? {
         if (direction != Direction.CREDIT) return null
         NOT_INCOME_KINDS.firstOrNull { (_, words) -> words.containsMatchIn(text) }?.let { return it.first }
-        return if (saysSalary(text)) MoneyInKind.SALARY else null
+        return if (saysSalary(text) && !isSomeoneElsesOrOffered(text)) MoneyInKind.SALARY else null
     }
+
+    private fun isSomeoneElsesOrOffered(text: String): Boolean =
+        TO_BENEFICIARY.containsMatchIn(text) ||
+            TO_SOMEONES_ACCOUNT.findAll(text).any { !OWN_ACCOUNT_WORD.containsMatchIn(it.groupValues[1]) && Banks.fromText(it.groupValues[1]) == null } ||
+            OFFERED_CREDIT.containsMatchIn(text) ||
+            (PROMOTION_GATE.matches(text.lowercase(), text) && !ACCOUNT_DIGITS.containsMatchIn(text))
 
     /** Whether [text] holds a salary word ([SALARY]: never the name of a salary account). */
     fun saysSalary(text: String): Boolean = SALARY.containsMatchIn(text)
