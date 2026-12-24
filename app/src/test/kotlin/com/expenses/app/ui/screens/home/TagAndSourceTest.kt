@@ -37,9 +37,9 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * The top of Home's payment card and of its question "Is this income?" (1.0.0; design/spec/v1.0.0 F 157b, I 264b): at a
- * larger text size the source stays beside the tag while both fit with 8 between them, else it goes under the tag at the
- * start; at the normal size nothing moves. 292 and 252 are the insides of the card on a phone 360 and 320 wide.
+ * The top of Home's payment card and of its question "Is this income?" (1.0.0; design/spec/v1.0.0 A 11b, F 157b, I 264b):
+ * at every text size the source stays beside the tag while both fit with 8 between them, else it goes under the tag at the
+ * start. 292 and 252 are the insides of the card on a phone 360 and 320 wide.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w360dp-h2000dp-xhdpi")
@@ -214,21 +214,52 @@ class TagAndSourceTest {
         }
     }
 
-    /** At 100% and smaller nothing moves: a source that does not fit beside the tag takes more lines there. */
-    @Test fun atTheNormalTextSizeTheSourceStaysAtTheEnd() {
+    /** A 11b: the same rule at the normal text size and smaller. A short source stays beside the tag, a long one goes under. */
+    @Test fun atTheNormalTextSizeOnlyALongSourceGoesUnder() {
         show()
-        assertSameLine()
-        assertEquals(1, sourceNode().lines().lineCount)
+        listOf("••4521 · now", "Gmail · now", "PhonePe · now").forEach {
+            source = it
+            assertSameLine()
+            assertEquals(1, sourceNode().lines().lineCount)
+        }
+        listOf("••4521 · 12 min ago", "Google Pay · 12 min ago").forEach {
+            source = it
+            assertUnder()
+            assertEquals("on a line of its own", 1, sourceNode().lines().lineCount)
+            assertEquals(1, labelNode().lines().lineCount)
+        }
 
+        // A narrower phone leaves less room beside the tag.
+        width = 252.dp
+        source = "••4521 · now"
+        assertUnder()
+
+        width = 292.dp
+        fontScale = 0.85f
         source = "Google Pay · 12 min ago"
         assertSameLine()
-        assertTrue(sourceNode().lines().lineCount > 1)
+    }
 
-        width = 252.dp
-        assertSameLine()
+    /** A 11b on Home at the normal text size: one item for screen readers, which reads the same words as with a short source. */
+    @Test fun homesPaymentCardWithALongSource() {
+        val waiting = HomeSamples.f150PaymentWaiting
+        val content = waiting.content as HomeContent.Tracking
+        source = "••4521 · 12 min ago"
+        showHome(waiting.copy(content = content.copy(detected = content.detected?.copy(seenAt = SeenAt.MinutesAgo(12)))))
 
-        fontScale = 0.85f
-        assertSameLine()
+        assertTrue("under the tag", sourceNode().boundsInRoot.top >= labelNode().boundsInRoot.bottom)
+        val said = compose.onNode(hasText(source)).fetchSemanticsNode().config
+        assertEquals(listOf("PAYMENT DETECTED", source, "₹2,500 to Priya Nair"), said[SemanticsProperties.Text].map { it.text })
+    }
+
+    /** I 264 on Home at the normal text size: "Money in" is short, so the account and the time fit beside it. */
+    @Test fun homesQuestionAtTheNormalTextSize() {
+        showHome(HomeIncomeSamples.asksTwo)
+
+        val label = placed { it.words() == "MONEY IN" }.boundsInRoot
+        val source = placed { it.words()?.startsWith("••4521 · 9:05") == true }.boundsInRoot
+        assertEquals("one line", label.middle, source.middle, 1.5f)
+        assertTrue(source.left > label.right)
     }
 
     /** F 157b on Home: the tag on two lines, the source under it, and one item for screen readers that says each once. */

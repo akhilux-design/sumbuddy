@@ -42,8 +42,8 @@ import java.time.YearMonth
 /**
  * Part A wired into the app (1.0.0, S8; design/spec/v1.0.0 A 00 to A 19 and the H frames that show it), one entry per
  * drawn state, named after the design's number: "you-a00-you-payment-notifications-off", "you-a01-...-on",
- * "you-a19-you-needs-access-in-android", "home-a11-home-a-payment-from-a-notification", "home-a17-home-manual-mode-a-
- * payment-waiting", "review-a12-review-payments-from-a-notification", "payment-a14-expense-detail-from-a-notification",
+ * "you-a19-you-needs-access-in-android", "home-a11-home-a-payment-from-a-notification", "home-a11b-home-a-payment-with-a-
+ * long-source", "home-a17-home-manual-mode-a-payment-waiting", "review-a12-review-payments-from-a-notification", "payment-a14-expense-detail-from-a-notification",
  * "payment-a15-expense-detail-money-in-from-a-notification", "payment-a16-add-to-expenses-from-a-notification",
  * "you-a18-what-we-ve-read-payment-notifications-on" and "payment-h246-...". H 230, H 231 (whose "Chai Point" row reads
  * "Food · Google Pay") and H 233 moved to LentAndBorrowedHomePreviews.kt in 1.0.0 step S13b, with part E's rows. Not drawn
@@ -60,6 +60,8 @@ val payNotifWiringPreviews: List<PreviewEntry> = listOf(
     you("you-a00-on-no-apps-found", PayNotifStatus.NoAppsFound),
     you("you-a00-on-all-apps-off", PayNotifStatus.AllAppsOff),
     home("home-a11-home-a-payment-from-a-notification", PayNotifWiringSamples.homeA11),
+    // A 11b: a source that does not fit beside the tag stands under it.
+    home("home-a11b-home-a-payment-with-a-long-source", PayNotifWiringSamples.homeA11b),
     home("home-a17-home-manual-mode-a-payment-waiting", PayNotifWiringSamples.homeA17),
     PreviewEntry(name = "review-a12-review-payments-from-a-notification", fullScreen = true) {
         ReviewPaymentsScreen(state = PayNotifWiringSamples.reviewA12, onEvent = {}, reduceMotion = false)
@@ -117,6 +119,12 @@ private object PayNotifWiringSamples {
 
     /** A 11: the main design's Home and the payment from a Gmail notification. */
     val homeA11: HomeUiState = HomeSamples.default.copy(content = tracking.copy(detected = swiggyFromGmail))
+
+    /** A 11b: F 150's payment, read from a Google Pay notification 12 minutes ago. */
+    val homeA11b: HomeUiState = HomeSamples.f150PaymentWaiting.let { home ->
+        val content = home.content as HomeContent.Tracking
+        home.copy(content = content.copy(detected = content.detected?.copy(app = googlePay, seenAt = SeenAt.MinutesAgo(12))))
+    }
 
     /** A 17: manual mode (02-everyday/02) with A 11's card between the spent card and the tip. */
     val homeA17: HomeUiState = HomeSamples.manualMode.copy(
