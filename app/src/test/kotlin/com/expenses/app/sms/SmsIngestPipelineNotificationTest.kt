@@ -1,6 +1,7 @@
 package com.expenses.app.sms
 
 import com.expenses.app.data.category.Category
+import com.expenses.app.data.model.Account
 import com.expenses.app.data.model.AccountType
 import com.expenses.app.data.model.ExpenseScope
 import com.expenses.app.data.model.ExpenseStatus
@@ -260,6 +261,88 @@ class SmsIngestPipelineNotificationTest {
         assertEquals(3, count("expenses"))
     }
 
+    // ---- W14 review, BW14a-1: a payee the person changed stays when the bank's SMS comes ----
+
+    private suspend fun rename(id: Long, payee: String) =
+        assertTrue(test.expenses.editWaiting(id, payee, Category.FOOD, ExpenseScope.ME, note = null, alwaysThisCategory = false))
+
+    /** The person named the payment while it waited; the bank's SMS, live or read by a later scan, gives the rest only. */
+    @Test fun aPayeeThePersonTypedStaysWhenTheBankSmsComes() = runTest {
+        val read = pipeline.ingestNotification(post(PHONEPE, "k1", "Paid ₹450 to Swiggy", SWIGGY_FROM_HDFC, nov(16, 13, 1))).detected.single()
+        rename(read.id, "Lunch with Asha")
+
+        // Two days later the scan reads the SMS the phone got at 13:02.
+        pipeline.ingest(listOf(sms(1, HDFC, SWIGGY_BANK, nov(16, 13, 2)), sms(2, HDFC, TEA_1, nov(18, 9, 0))))
+
+        val row = test.expenses.get(read.id)!!
+        assertEquals("Lunch with Asha", row.counterparty)
+        assertNull(row.notificationApp)
+        assertEquals(HDFC, row.smsSender)
+        assertEquals("632045671234", row.referenceId)
+        assertEquals("4521", test.accounts.get(row.accountId!!)!!.last4)
+        assertEquals(2, count("expenses"))
+    }
+
+    @Test fun aNameTypedForAUpiIdStaysAndTheUpiIdComesFromTheBank() = runTest {
+        val read = pipeline.ingestNotification(post(GPAY, "k1", "Paid ₹500 to rahul.menon@okaxis", "", nov(16, 13, 0))).detected.single()
+        assertNull(read.counterparty)
+        rename(read.id, "Rahul, rent")
+
+        pipeline.ingest(listOf(sms(1, HDFC, bankSms("RAHUL MENON", REF_1), nov(16, 13, 1))))
+
+        val row = test.expenses.get(read.id)!!
+        assertEquals("Rahul, rent", row.counterparty)
+        assertEquals("rahul.menon@okaxis", row.counterpartyVpa)
+        assertEquals(REF_1, row.referenceId)
+    }
+
+    @Test fun aPayeeThePersonTookOffStaysOff() = runTest {
+        val read = pipeline.ingestNotification(post(GPAY, "k1", "Paid ₹500 to Uber", "", nov(16, 13, 0))).detected.single()
+        rename(read.id, "")
+
+        pipeline.ingest(listOf(sms(1, HDFC, UBER_BANK, nov(16, 13, 1))))
+
+        assertNull(test.expenses.get(read.id)!!.counterparty)
+    }
+
+    /** Another app's SMS keeps its text, so its payee is read again and compared. */
+    @Test fun aPayeeTypedOnAnotherAppsSmsStaysToo() = runTest {
+        val typed = pipeline.ingest(listOf(sms(1, APP_SMS, SWIGGY_APP, nov(16, 13, 1)))).detected.single()
+        rename(typed.id, "Lunch with Asha")
+        val untouched = pipeline.ingest(listOf(sms(2, APP_SMS, CHAI_APP, nov(16, 16, 0)))).detected.single()
+
+        pipeline.ingest(listOf(sms(3, HDFC, SWIGGY_BANK, nov(16, 13, 2)), sms(4, HDFC, CHAI_BANK, nov(16, 16, 1))))
+
+        assertEquals("Lunch with Asha", test.expenses.get(typed.id)!!.counterparty)
+        assertEquals("Chai Point Koramangala", test.expenses.get(untouched.id)!!.counterparty)
+        assertEquals(HDFC, test.expenses.get(untouched.id)!!.smsSender)
+    }
+
+    /** What nobody changed is the bank's to name: a UPI ID alone, another spelling, and a payment named after its card. */
+    @Test fun aPayeeNobodyChangedTakesTheBanksName() = runTest {
+        test.db.accountDao().insert(
+            Account(bank = "HDFC Bank", type = AccountType.CREDIT_CARD, last4 = "2217", displayName = "HDFC Millennia", firstSeenAt = nov(1)),
+        )
+        val rahul = pipeline.ingestNotification(post(GPAY, "k1", "Paid ₹500 to rahul.menon@okaxis", "", nov(16, 13, 0))).detected.single()
+        val card = pipeline.ingestNotification(
+            post(GPAY, "k2", "Payment successful", "Payment of ₹12,345 towards your HDFC Bank Credit Card XX2217 is successful.", nov(16, 15, 0)),
+        ).detected.single()
+        assertEquals("HDFC Millennia ••2217", card.counterparty)
+        val swiggy = pipeline.ingestNotification(post(PHONEPE, "k3", "Paid ₹450 to Swiggy Limited", "", nov(16, 17, 0))).detected.single()
+
+        pipeline.ingest(
+            listOf(
+                sms(1, HDFC, bankSms("RAHUL MENON", REF_1), nov(16, 13, 1)),
+                sms(2, HDFC, bankSms("CRED CLUB", REF_2).replace("Rs.500.00", "Rs.12345.00"), nov(16, 15, 1)),
+                sms(3, HDFC, SWIGGY_BANK, nov(16, 17, 1)),
+            ),
+        )
+
+        assertEquals("Rahul Menon", test.expenses.get(rahul.id)!!.counterparty)
+        assertEquals("Cred Club", test.expenses.get(card.id)!!.counterparty)
+        assertEquals("Swiggy", test.expenses.get(swiggy.id)!!.counterparty)
+    }
+
     @Test fun aBankSmsFirstMakesTheNotificationACopy() = runTest {
         pipeline.ingest(listOf(sms(1, HDFC, SWIGGY_BANK, nov(16, 13, 2))))
 
@@ -384,6 +467,7 @@ class SmsIngestPipelineNotificationTest {
         const val SWIGGY_FROM_HDFC = "From HDFC Bank a/c XX4521. UPI Ref 632045671234."
         const val SWIGGY_APP = "Paid Rs.450.00 to Swiggy via UPI. UPI Ref 632045671234."
         const val CHAI_APP = "Paid Rs.60.00 to Chai Point via UPI. UPI Ref 632045670001."
+        const val CHAI_BANK = "Sent Rs.60.00\nFrom HDFC Bank A/C *4521\nTo CHAI POINT KORAMANGALA\nOn 16/11/26\nRef 632045670001\nNot You?"
         const val TEA_1 = "Rs.20.00 debited from A/c XX4521 on 16-11-26 to VPA chai@ybl (UPI Ref No 632000000001). -HDFC Bank"
         const val HDFC_UPI_EMAIL = "You have done a UPI txn. Check details!\nDear Customer,\n\nRs.250.00 has been debited from " +
             "account **4521 to VPA rahul.menon@okaxis RAHUL MENON on 16-11-26. Your UPI transaction reference number is " +

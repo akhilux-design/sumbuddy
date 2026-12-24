@@ -193,8 +193,12 @@ class AppContainer(context: Context) {
     /** The phone's SMS inbox, read page by page. */
     val smsInbox: PagedSmsInbox by lazy { AndroidSmsInbox(appContext, dispatchers.io) }
 
-    /** Turns SMS into stored payments, card bills and review items. */
-    val ingestPipeline: IngestPipeline by lazy {
+    /**
+     * Stores what SMS and payment notifications give, one instance for both ([ingestPipeline], [notificationIngest]): a
+     * bank's SMS that rewrites a notification's payment must know what the notification said, so a payee the person changed
+     * since stays (W14 review, BW14a-1).
+     */
+    private val paymentIngest: SmsIngestPipeline by lazy {
         SmsIngestPipeline(
             parser = parser,
             transactions = transactions,
@@ -206,12 +210,16 @@ class AppContainer(context: Context) {
             clock = clock,
             parsing = dispatchers.default,
             parserZone = ZONE,
+            readNotifications = readNotifications,
             // 1.0.0 part I (spec-I.md b3 point 3): money in counts by itself only in rupees or an added currency.
             added = { settings.openCurrency.first().added },
             // W10 review (BW10-9): money from the person's own account is no salary.
             firstName = { OwnAccount.firstNameOf(settings.settings.first().userName) },
         )
     }
+
+    /** Turns SMS into stored payments, card bills and review items. */
+    val ingestPipeline: IngestPipeline get() = paymentIngest
 
     /** Removes, once per parser rules version, stored SMS rows the current parser no longer reads as payments. */
     val parserRulesCleanup: ParserRulesCleanup by lazy {
@@ -563,19 +571,10 @@ class AppContainer(context: Context) {
     // ---- 1.0.0 part A ingest (S6, build/keep/v1.0.0/spec.md b2, b5) ----
 
     /**
-     * Stores payments read from payment notifications: the SMS reader's rules, its own instance, with the notification
-     * parser and the read-once keys. Nothing of a notification's text is kept.
+     * Stores payments read from payment notifications: the SMS reader itself, with the notification parser and the
+     * read-once keys. Nothing of a notification's text is kept.
      */
-    val notificationIngest: NotificationIngest by lazy {
-        SmsIngestPipeline(
-            parser, transactions, expenses, accounts, cardBills, reviews, readSms, clock,
-            parsing = dispatchers.default, parserZone = ZONE, readNotifications = readNotifications,
-            // 1.0.0 part I (spec-I.md b3 point 3).
-            added = { settings.openCurrency.first().added },
-            // W10 review (BW10-9): money from the person's own account is no salary.
-            firstName = { OwnAccount.firstNameOf(settings.settings.first().userName) },
-        )
-    }
+    val notificationIngest: NotificationIngest get() = paymentIngest
 
     /** What runs after a notification payment was stored: the hooks, the card bill reminders, "Payment detected". */
     val newPaymentsFollowUp: NewPaymentsFollowUp by lazy {

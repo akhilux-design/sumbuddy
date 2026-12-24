@@ -95,7 +95,9 @@ import kotlinx.coroutines.withContext
  * live readers put it on the question list.
  *
  * @param notificationParser reads payment notifications ([ingestNotification]).
- * @param readNotifications which payment notifications were read; needed only by [ingestNotification].
+ * @param readNotifications which payment notifications were read: [ingestNotification] reads each post once by it, and a
+ * bank's SMS that rewrites a notification's payment knows by it what the notification said ([payeeChanged]). Null only in
+ * tests that read no notification.
  * @param parser the SMS parser.
  * @param transactions runs one batch as one transaction.
  * @param expenses where payments are stored.
@@ -394,9 +396,14 @@ class SmsIngestPipeline(
         stored: Expense? = null,
     ): MoneyInRead? {
         if (payment.direction != Direction.CREDIT) return null
-        val payer = if (stored == null) payment.counterparty else stored.counterparty
         val vpa = if (stored == null) payment.vpa else stored.counterpartyVpa
-        val rule = if (stored == null) expenses.incomeRuleFor(payer, vpa) else expenses.incomeRuleOf(stored)
+        // The payer as the bank names it, and as the stored row does: a "From" the person typed stays (bankVersionOf).
+        val payers = listOf(payment.counterparty, if (stored == null) payment.counterparty else stored.counterparty).distinct()
+        val rule = if (stored == null) {
+            expenses.incomeRuleFor(payment.counterparty, vpa)
+        } else {
+            expenses.incomeRuleOf(stored, readPayer = payment.counterparty)
+        }
         val byRule = rule?.isIncome == true
         return MoneyInRead(
             parsed = payment,
@@ -407,9 +414,9 @@ class SmsIngestPipeline(
             typedTwin = expenses.typedIncomeNear(payment.amountMinor, payment.currency, happenedAt) != null,
             salaryTwin = !byRule && payment.moneyIn == MoneyInKind.SALARY &&
                 expenses.hasSalaryNear(payment.amountMinor, payment.currency, happenedAt),
-            ownAccount = OwnAccount.looksLike(payer, vpa, firstName()),
+            ownAccount = firstName().let { mine -> payers.any { OwnAccount.looksLike(it, vpa, mine) } },
             settledUp = byRule && payment.currency == Expense.INR &&
-                expenses.settledAlready(payment.amountMinor, payer, vpa, happenedAt, except = stored?.id),
+                payers.any { expenses.settledAlready(payment.amountMinor, it, vpa, happenedAt, except = stored?.id) },
         )
     }
 
@@ -566,7 +573,8 @@ class SmsIngestPipeline(
      * exception: when the bank's SMS says the debit pays a credit card and the copy, not added yet, still has the
      * category the app guessed for it (not one the person chose), it becomes a Card bill payment, as a new row from
      * that SMS would (docs/card-bills.md D27). With no payee from either SMS, it is named after the card, as a new row
-     * is. A payment notification's row becomes an SMS payment in every way: its app is cleared (1.0.0, spec.md b5). An
+     * is. A payee the person changed on it, or took off, stays as they left it ([payeeChanged]; W14 review, BW14a-1):
+     * the UPI ID, reference and account still come from the bank. A payment notification's row becomes an SMS payment in every way: its app is cleared (1.0.0, spec.md b5). An
      * income category stays as any category does (1.0.0 part I); [storePayment] applies the income rule to a row that
      * has none.
      */
@@ -583,7 +591,11 @@ class SmsIngestPipeline(
             stored.status != ExpenseStatus.ADDED && stored.status !in ExpenseRepository.SET_ASIDE &&
             stored.categoryChoice == expenses.guessChoice(stored.counterparty, stored.counterpartyVpa)
         return (if (becomesCardBill) stored.withChoice(CategoryChoice(Category.CARD_BILL)) else stored).copy(
-            counterparty = payment.counterparty ?: stored.counterparty ?: paysCard?.let { cardPayee(it) },
+            counterparty = if (payeeChanged(stored)) {
+                stored.counterparty
+            } else {
+                payment.counterparty ?: stored.counterparty ?: paysCard?.let { cardPayee(it) }
+            },
             counterpartyVpa = payment.vpa ?: stored.counterpartyVpa,
             occurredAt = occurredAt(payment, sms.message.receivedAtMillis),
             paidWith = PaidWith.from(payment.channel),
@@ -599,9 +611,37 @@ class SmsIngestPipeline(
         )
     }
 
+    /**
+     * Whether the person changed who the payment [stored], not read from a bank's SMS, was paid to or came from, since it
+     * was read: its payee is not the one its report gives. A notification's text is not kept, but the hash of what it said
+     * is ([PostKeys.factsKey]), so what the row says now is hashed the same way; another SMS is read again from its kept
+     * text. False when neither is there (a switched-off account's SMS keeps no text), and for a payment named after the
+     * card it pays, whose report named nobody.
+     */
+    private suspend fun payeeChanged(stored: Expense): Boolean {
+        val receivedAt = stored.smsReceivedAt ?: return false
+        val namedAfterCard = stored.paysCardLast4 != null && stored.counterparty?.endsWith(cardDigits(stored.paysCardLast4)) == true
+        val payee = stored.counterparty.takeUnless { namedAfterCard }
+        val app = stored.notificationApp
+        if (app != null) {
+            val facts = readNotifications?.paymentFactsAt(app, receivedAt).orEmpty()
+            val now = PostKeys.factsKey(
+                stored.direction, stored.amountMinor, stored.currency, stored.referenceId, payee ?: stored.counterpartyVpa,
+            )
+            return facts.isNotEmpty() && now !in facts
+        }
+        val sender = stored.smsSender ?: return false
+        val text = stored.originalMessage ?: return false
+        val report = parser.readIgnoringSkips(SmsMessage(sender, text, receivedAt.toEpochMilli())) ?: return false
+        return report.counterparty != payee
+    }
+
     /** "HDFC Millennia ••2217": the known credit card with these digits, by the person's name for it or its bank. */
     private suspend fun cardPayee(last4: String): String? =
-        accounts.findCreditCard(last4)?.let { card -> (card.displayName ?: card.bank)?.let { "$it ••$last4" } }
+        accounts.findCreditCard(last4)?.let { card -> (card.displayName ?: card.bank)?.let { it + cardDigits(last4) } }
+
+    /** How a payee named after a card ends ([cardPayee]). */
+    private fun cardDigits(last4: String?): String = " ••$last4"
 
     private suspend fun storeCardBill(sms: InboxSms, bill: ParsedCardBill, batch: Batch) {
         val account = accountFor(bill.bank, AccountType.CREDIT_CARD, bill.cardLast4, batch)

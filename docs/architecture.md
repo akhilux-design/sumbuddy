@@ -539,8 +539,9 @@ fun interface NotificationIngest {
    the same reference). A stored row with the same sender and the same arrival time is the same message read again
    under a new provider id, and is a copy too. A dropped copy is `ReadSms(DUPLICATE)`. If the stored copy came from a
    non-bank sender and a new bank SMS reports the same payment, update the stored row in place with the bank SMS's
-   fields, keeping its id, status, category, note and scope. The stored row may have come from a notification (1.0.0):
-   the bank's SMS takes it over the same way and clears `notificationApp`.
+   fields, keeping its id, status, category, note, scope and a payee the person changed (told by reading a kept text
+   again, or by the hash of what a notification said). The stored row may have come from a notification (1.0.0): the
+   bank's SMS takes it over the same way and clears `notificationApp`.
 4. DEBIT → `Expense(status = DETECTED, source = SMS)`, never ADDED. CREDIT → `status = ADDED` (listed, never part of
    spending); it gets an income category when `IncomeAsk.countsAs` says so (the payer's rule, or the message's salary
    words from a bank), and is given back in `incomeAsks` when `IncomeAsk.asks` does. Category otherwise from

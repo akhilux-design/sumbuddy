@@ -870,6 +870,13 @@ interface ReadNotificationDao {
     )
     suspend fun repostOf(packageName: String, slotKey: String, factsKey: String?, after: Instant): ReadNotification?
 
+    /** The facts ([ReadNotification.factsKey]) of the posts of [packageName] at exactly [postedAt] that were stored as a payment. */
+    @Query(
+        "SELECT factsKey FROM read_notifications WHERE packageName = :packageName AND postedAt = :postedAt " +
+            "AND outcome = 'PAYMENT' AND factsKey IS NOT NULL",
+    )
+    suspend fun paymentFactsAt(packageName: String, postedAt: Instant): List<String>
+
     /** How many notifications were read, per outcome; emits again on every change. */
     @Query("SELECT outcome, COUNT(*) AS count FROM read_notifications GROUP BY outcome")
     fun observeCounts(): Flow<List<OutcomeCount>>

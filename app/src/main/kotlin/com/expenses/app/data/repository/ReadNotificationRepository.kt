@@ -31,6 +31,12 @@ class ReadNotificationRepository(private val dao: ReadNotificationDao) {
     suspend fun repostOf(packageName: String, slotKey: String, factsKey: String?, after: Instant): ReadNotification? =
         dao.repostOf(packageName, slotKey, factsKey, after)
 
+    /**
+     * The facts (`PostKeys.factsKey`) of the payments read from [packageName]'s notifications posted at [postedAt]: what
+     * a payment stored from one said when it was read, so a payee the person changed since can be told (W14 review).
+     */
+    suspend fun paymentFactsAt(packageName: String, postedAt: Instant): List<String> = dao.paymentFactsAt(packageName, postedAt)
+
     /** Records one notification as read with its outcome (step 6). Fails when that post is already recorded. */
     suspend fun record(row: ReadNotification) = dao.insert(row)
 

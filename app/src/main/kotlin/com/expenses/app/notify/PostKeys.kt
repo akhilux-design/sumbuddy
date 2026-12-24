@@ -1,5 +1,6 @@
 package com.expenses.app.notify
 
+import com.expenses.parser.Direction
 import com.expenses.parser.ParseResult
 import java.security.MessageDigest
 
@@ -36,14 +37,15 @@ object PostKeys {
      */
     fun factsKey(result: ParseResult): String? {
         val payment = (result as? ParseResult.Payment)?.payment ?: return null
-        return hash(
-            payment.direction.name,
-            payment.amountMinor.toString(),
-            payment.currency,
-            payment.referenceId.orEmpty(),
-            (payment.counterparty ?: payment.vpa).orEmpty(),
-        )
+        return factsKey(payment.direction, payment.amountMinor, payment.currency, payment.referenceId, payment.counterparty ?: payment.vpa)
     }
+
+    /**
+     * [factsKey] of a payment that says exactly this: a stored payment gives the key of the notification it was read from
+     * while nothing of it was changed. [payee] is the payee's name, else its UPI ID.
+     */
+    fun factsKey(direction: Direction, amountMinor: Long, currency: String, referenceId: String?, payee: String?): String =
+        hash(direction.name, amountMinor.toString(), currency, referenceId.orEmpty(), payee.orEmpty())
 
     private fun hash(vararg values: String): String {
         val digest = MessageDigest.getInstance("SHA-256")
