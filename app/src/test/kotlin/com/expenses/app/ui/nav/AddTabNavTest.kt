@@ -9,13 +9,16 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
@@ -28,6 +31,7 @@ import androidx.compose.ui.test.printToString
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
@@ -136,10 +140,11 @@ class AddTabNavTest {
 
     @After fun noWorkManager() = WorkManagerImpl.setDelegate(null)
 
-    private fun show() {
+    /** @param moving true with the animations on, as for most people. */
+    private fun show(moving: Boolean = false) {
         restore.setContent {
             CompositionLocalProvider(LocalViewModelStoreOwner provides process) {
-                AppTheme(dark = true, reducedMotion = true) {
+                AppTheme(dark = true, reducedMotion = !moving) {
                     val scope = rememberCoroutineScope()
                     val memory = remember { TabMemory(scope = scope) }
                     val open by remember { app.settings.openCurrency.map { it.code } }.collectAsState(null)
@@ -957,6 +962,124 @@ class AddTabNavTest {
     private fun AddExpenseViewModel.onEventOnMain(event: AddExpenseEvent) {
         compose.runOnUiThread { onEvent(event) }
         compose.waitForIdle()
+    }
+
+    // ---- While one tab still lies over the next (W12 review, BW12-4, BW12-5) ----
+
+    /** Lets [millis] of the animations pass, with what the app does meanwhile. */
+    private fun pass(millis: Long) {
+        repeat((millis / 16).toInt()) {
+            compose.mainClock.advanceTimeByFrame()
+            shadowOf(Looper.getMainLooper()).idle()
+        }
+    }
+
+    /** Touches the screen at [at] now, in the middle of an animation. */
+    private fun touch(at: Offset) = compose.onRoot().performTouchInput { click(at) }
+
+    private fun middleOf(node: SemanticsNodeInteraction): Offset = node.fetchSemanticsNode().boundsInRoot.center
+
+    /** Finding 4: Home shows after about 180 ms; the form lies over it, unseen, for 350. */
+    @Test fun aTapOnHomeNeverAddsTheDraftThatWasLeft() {
+        show(moving = true)
+        for (byBack in listOf(true, false)) for (after in listOf(32L, 176L, 208L, 256L, 320L)) {
+            tap(MainTab.Add)
+            if (form().amountText.isEmpty()) type("450", "Lunch")
+            val addButton = middleOf(button("Add to $month"))
+            val switch = middleOf(button("Income"))
+            compose.mainClock.autoAdvance = false
+            if (byBack) compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() } else touch(middleOf(tab("Home")))
+            pass(after)
+            assertTrue(on(Home::class))
+            touch(switch)
+            touch(addButton)
+            compose.mainClock.autoAdvance = true
+            compose.waitForIdle()
+            shadowOf(Looper.getMainLooper()).idle()
+            assertOn(MainTab.Home)
+            assertEquals("back: $byBack, after $after", 0, rows().size)
+            tap(MainTab.Add)
+            assertEquals("450", form().amountText)
+            assertEquals("Lunch", form().whatFor)
+            assertFalse(form().income)
+            back()
+        }
+    }
+
+    /** The same by a screen reader, which needs no touch: the form that was left does nothing. */
+    @Test fun aFormThatWasLeftDoesNothing() {
+        show(moving = true)
+        tap(MainTab.Add)
+        type("450", "Lunch")
+        val add = button("Add to $month").fetchSemanticsNode().config[SemanticsActions.OnClick].action!!
+        compose.mainClock.autoAdvance = false
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        pass(48)
+        compose.runOnUiThread { add() }
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+        shadowOf(Looper.getMainLooper()).idle()
+        assertOn(MainTab.Home)
+        assertEquals(0, rows().size)
+    }
+
+    /** Finding 5: Home, and the plus again at once. The bar of the Add tab takes the tap, but Home is what shows. */
+    @Test fun thePlusRightAfterHomeCameFromHome() {
+        show(moving = true)
+        for (after in listOf(32L, 160L, 256L, 336L)) {
+            tap(MainTab.Add)
+            val plus = middleOf(tab("Add"))
+            compose.mainClock.autoAdvance = false
+            touch(middleOf(tab("Home")))
+            pass(after)
+            assertTrue(on(Home::class))
+            touch(plus)
+            pass(48)
+            compose.mainClock.autoAdvance = true
+            assertOn(MainTab.Add)
+            waitForForm()
+            assertEquals("after $after", MainTab.Home, request().from)
+            added("450")
+            button("Done").performClick()
+            assertOn(MainTab.Home)
+        }
+    }
+
+    /** The same from another tab, with Home on its Family side: the form counts in Family (R20), and Back goes Home. */
+    @Test fun thePlusRightAfterYouAndHomeCountsInFamily() {
+        show(moving = true)
+        compose.runOnIdle { app.homeView.value = HomeView.Family }
+        for (after in listOf(32L, 256L)) {
+            tap(MainTab.You)
+            val plus = middleOf(tab("Add"))
+            compose.mainClock.autoAdvance = false
+            touch(middleOf(tab("Home")))
+            pass(after)
+            touch(plus)
+            pass(48)
+            compose.mainClock.autoAdvance = true
+            assertOn(MainTab.Add)
+            waitForForm()
+            assertEquals("after $after", AddRequest(request().number, from = MainTab.Home, family = true), request())
+            assertEquals(ExpenseScope.FAMILY, form().scope)
+            back()
+            assertOn(MainTab.Home)
+        }
+    }
+
+    /** Add is never the tab to go back to: asked so, the tab before it stays. */
+    @Test fun addIsNeverTheTabItWasOpenedFrom() {
+        show()
+        tap(MainTab.You)
+        tap(MainTab.Add)
+        compose.runOnUiThread {
+            nav.openLink(AppLink.Update())
+            nav.openAdd(MainTab.Add)
+        }
+        waitForForm()
+        assertEquals(AddRequest(number = 2, from = MainTab.You), request())
+        back()
+        assertOn(MainTab.You)
     }
 
     // ---- The ways in (R37 to R41) ----

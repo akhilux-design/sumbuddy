@@ -678,8 +678,14 @@ when the app was stopped in between. A form that is added, made fresh or gone de
 of a stopped app is there again only when Add opens; until then its photo waits for the sweep at the app's next start on
 a later day (`KeptPhotoSweep`).
 
-Back from the tab goes to the tab it was opened from (`openTab`), and the draft stays. Expense added opens above the
-tabs, in place of the Add tab; `returnTo` says where it leads:
+That tab is the one on top of the back stack as the plus is tapped, never the one whose bar took the tap: just after a
+tab change the bar of the tab that was left still lies over the new one's. A tab that was left takes no touches and its
+form no events, though it is drawn for a moment more (`MainScaffold`, `LocalMayNavigate`); else a tap on Home could add
+the kept draft with nobody seeing it.
+
+Back from the tab goes to the tab it was opened from (`backFromAdd`), and the draft stays. Home is uncovered by a pop
+that saves the Add tab, never opened as a tab: `openTab(Home)` would bring back a page that a link closed over it.
+Expense added opens above the tabs, in place of the Add tab; `returnTo` says where it leads:
 
 - **The name of a tab**, the one the Add tab was opened from: Done, Back and Undo all go there (`returnToTab`), and the
   expense's page opens over it.
@@ -691,6 +697,12 @@ Undo there does nothing in the page's first 0.8 seconds (`UNDO_AFTER_MILLIS`): i
 meant for a tab took the new row back. After a split typed in the tab, Done on Split. Sorted. and leaving Same split?
 go to that same tab (`leaveSplit`); Undo shows the form again with what was typed. `AppLink.AddExpense`, the launcher
 shortcut and the Quick Settings tile, opens the tab over Home, and does nothing while the form already shows.
+
+A page that says something is done (Expense added, Split. Sorted., Loan added, Loan repaid, Paid back, Balance cleared)
+is never saved with a tab: `openTab` and `openLink` drop it first (`dropFinished`), Split. Sorted. together with the form
+it was typed in, whose expense is that split now. Saved, the plus and quick add showed it again in place of the form. A
+split of a draft left half done is no such page: it comes back with the Add tab, over its form, until the draft's day ends
+(`SPLIT_DAY_KEY`), as people and parts were chosen on it.
 
 Every navigate-on-click goes through `rememberNavigateOnce()` (it runs only while the screen is resumed) and
 destinations that a double tap could stack use `launchSingleTop`; Back from a screen uses `navController.leave(entry)`.
@@ -738,7 +750,8 @@ follows no link: its screen was shown when the task began. `MainActivity` is `si
 with `NavController.openLink` once onboarding is done and Home is on the back stack. Before that a pay link
 (`AppLink.Join`) waits, also across recreation (the activity's saved state), so a friend who installed the app from
 the link lands on Join group after onboarding; other links are dropped. The screen opens on a fresh stack above Home,
-so Back from it goes to Home whatever was open before (the screens above Home are saved as a tab switch saves them).
+so Back from it goes to Home whatever was open before (the screens above Home are saved as a tab switch saves them, but
+for a finished page, which is dropped).
 `ExpensesApplication` removes a payment's notification as soon as it stops being DETECTED, wherever it was added or
 ignored. On the notification, Add opens Add to expenses and Split opens Split it (`SplitPayment`); only Ignore is
 handled in the background, by `PaymentActionReceiver`.

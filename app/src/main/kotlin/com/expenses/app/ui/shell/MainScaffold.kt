@@ -31,10 +31,14 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.expenses.app.ui.components.BottomNav
 import com.expenses.app.ui.components.BottomNavMotion
 import com.expenses.app.ui.components.MainTab
@@ -314,13 +318,17 @@ private fun StatusBarStrip() {
  * only, so nothing is measured or recomposed again while it fades). The content grows from 96% inside it, so the canvas
  * always covers the whole screen. It notes when the content first draws something. [modifier] hides it from screen
  * readers under a modal [TabOverlay].
+ *
+ * A tab that was left takes no touches ([noTouchesOnceLeft]).
  */
 @Composable
 private fun Page(page: TabPage, modifier: Modifier, content: @Composable () -> Unit) {
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
     Layout(
         content = content,
         modifier = modifier
             .graphicsLayer { alpha = page.alpha() }
+            .noTouchesOnceLeft(lifecycle)
             .background(AppTheme.colors.bgCanvas),
     ) { measurables, constraints ->
         val placeables = measurables.map { it.measure(constraints) }
@@ -336,6 +344,22 @@ private fun Page(page: TabPage, modifier: Modifier, content: @Composable () -> U
                     placeable.place(0, 0)
                 }
             }
+        }
+    }
+}
+
+/**
+ * Takes every touch once the screen of [lifecycle] was left for another tab. The NavHost keeps it drawn over that tab for
+ * [Motion.Duration.Cap], although its page has faded out by then: a tap meant for what the person sees reached the button
+ * or field that nobody sees (W12 review, build/keep/v1.0.0/questions.md BW12-4). A screen that is left is no longer
+ * started. One that a back swipe is uncovering is, so its taps count (`docs/motion.md` 3.9).
+ */
+private fun Modifier.noTouchesOnceLeft(lifecycle: Lifecycle): Modifier = pointerInput(lifecycle) {
+    awaitPointerEventScope {
+        while (true) {
+            // The first pass: before anything on the page sees the touch.
+            val event = awaitPointerEvent(PointerEventPass.Initial)
+            if (!lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) event.changes.forEach { it.consume() }
         }
     }
 }

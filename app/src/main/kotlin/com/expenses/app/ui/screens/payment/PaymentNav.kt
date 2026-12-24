@@ -61,6 +61,7 @@ import com.expenses.app.ui.nav.INCOME_COUNTED_KEY
 import com.expenses.app.ui.nav.LendPayment
 import com.expenses.app.ui.nav.LentPerson
 import com.expenses.app.ui.nav.LoanPage
+import com.expenses.app.ui.nav.LocalMayNavigate
 import com.expenses.app.ui.nav.NEW_CATEGORY_KEY
 import com.expenses.app.ui.nav.NewCategory
 import com.expenses.app.ui.nav.PayBack
@@ -520,12 +521,16 @@ private fun AddTabRoute(navController: NavController, contentPadding: PaddingVal
     }
     // Under the sheet's own: Back goes where the person came from and keeps the draft (R27, R28).
     BackHandler { if (navController.currentDestination?.hasRoute<AddTab>() == true) navController.backFromAdd(request.from) }
+    // A tab that was left is still drawn, unseen, while the next one covers it: nothing done there counts, or "Add to
+    // November" could add the kept draft with nobody seeing it (W12 review, BW12-4). The camera's and the picker's answers
+    // come in all the same, above.
+    val onTop = LocalMayNavigate.current
     // Not before the form is ready, or a draft of yesterday would show for a moment; the bar shows meanwhile.
     if (!ready) return
     AddExpenseScreen(
         state = state,
         onEvent = { event ->
-            when (event) {
+            if (onTop?.invoke() != false) when (event) {
                 // Split it for the typed expense; the form stays under it with the keyboard down (R23, R36).
                 AddExpenseEvent.Next -> viewModel.splitDraft()?.let { draft ->
                     once {

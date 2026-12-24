@@ -436,6 +436,11 @@ window lasts until the settle ends: taps were dropped up to 0.5 s after the fing
 measured with `adb shell input`, which adds its own delay. The NavHost builds the layer each screen is drawn in, and
 no simple way was found to let a touch through the screen leaving to the one beneath, so this stays.
 
+A tab that was left (tab to tab, 3.6) is drawn the same way for `Motion.Duration.Cap`, its page already faded out. Since
+1.0.0 `MainScaffold` takes every touch on such a page (its screen is no longer started), so a tap does nothing there
+either: before, it reached the unseen Add tab's button and added the kept draft. Its bar still takes taps, and the tab
+counted as showing is the one on top.
+
 Measured on emulator-5554 (`build/keep/motion-032/a-predictive-back/`): before, the last frames before the end move
 at about 4 progress per second (the linear track's speed) and then stop. After, the relay's frames go 0.37 at the
 finger's 0.7/s, up to 4.3/s, then 3.0, 2.1, 1.3, 0.5, 0.2, 0.07/s and rest at 1, about 300 ms to 0.995. Tab to tab,
