@@ -391,12 +391,23 @@ private class TabPage(private val memory: TabMemory?, private val active: MainTa
     /** The latest change by which this page leaves. */
     private var leaving: TabChange? = null
 
+    /** The change after [leaving] that brought this page back while it was still drawn; null while it has not. */
+    private var returning: TabChange? = null
+
     /** The page's alpha. Read while drawing. */
     fun alpha(): Float {
         val change = memory?.change
-        if (change != null && change.number > born && change.from == active) leaving = change
+        if (change != null && change.number > born) {
+            if (change.from == active) {
+                leaving = change
+                returning = null
+            } else if (change.to == active) {
+                returning = change
+            }
+        }
         val own = if (arriving && !under) progress.value else 1f
-        val gone = leaving?.takeIf { it.under }?.progress?.value ?: 0f
+        // Brought back, it fades in again from where it was: gone for good, only its dock showed (W12 review, BW12-5).
+        val gone = (leaving?.takeIf { it.under }?.progress?.value ?: 0f) * (1f - (returning?.progress?.value ?: 0f))
         return own * (1f - gone)
     }
 

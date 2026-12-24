@@ -154,6 +154,42 @@ class TabSwitchFramesTest {
         assertShows("Home", HOME)
     }
 
+    /**
+     * W12 review, BW12-5 (found on the emulator): a tab left for Home is still drawn when the person taps it again. Its page
+     * had faded out and stayed so: nothing but its dock showed until the tab was left once more.
+     */
+    @Test fun aTabTappedAgainRightAfterHomeShows() {
+        host()
+        for (after in listOf(1, 4, 8, 12, 20)) {
+            tap("Groups")
+            compose.mainClock.advanceTimeBy(SETTLE)
+            tap("Home")
+            val shown = frames(after).toMutableList()
+            tap("Groups")
+            shown += frames(FRAMES)
+            assertNoBlankFrame("Groups to Home and back after $after frames", shown)
+            assertShows("Groups, after $after frames", GROUPS)
+            // Left once more it fades out as before, and stays out.
+            tap("Home")
+            assertNoBlankFrame("and Home again", frames(FRAMES))
+            assertShows("Home, after $after frames", HOME)
+        }
+    }
+
+    /** The same with more taps inside the time the tab is kept: the last one is what shows, and it stays. */
+    @Test fun manyQuickTapsShowTheLastTab() {
+        host()
+        tap("Groups")
+        compose.mainClock.advanceTimeBy(SETTLE)
+        for (tab in listOf("Home", "Groups", "Home", "Groups")) {
+            tap(tab)
+            frames(5)
+        }
+        compose.mainClock.advanceTimeBy(SETTLE)
+        assertNoBlankFrame("after four quick taps", frames(FRAMES))
+        assertShows("Groups", GROUPS)
+    }
+
     @Test fun thePillMovesInTheFirstFrameAfterTheTap() {
         host()
         val before = groupsWidth()

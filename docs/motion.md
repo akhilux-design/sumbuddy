@@ -356,6 +356,8 @@ Call sites change from `x?.let { ChoiceDialog(...) }` to `AnimatedOverlay(x) { C
   in `TabMemory`, shared by both docks, and a tap starts it at once. A tab navigates while it is on top of the back
   stack (`LocalMayNavigate`), since the NavHost resumes it only when the old tab is gone (3.8). Remove animations swaps
   the tabs at once.
+- A tab tapped again while it is still drawn, right after a pop took the person to Home, fades in again from where it
+  was. (Until 1.0.0 it stayed faded out: only its dock showed, on an empty page, until another tab was opened.)
 - Changed in 1.0.0: five tabs, Add in the middle. The Add tab's dark circle lies under the pill and does not animate:
   the pill covers it, and passes over it on its way from one side to the other. No icon fades between two colours any
   more. The part of an icon that lies over the pill has the colour of text on the pill, the rest keeps its own, cut at
