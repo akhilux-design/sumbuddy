@@ -73,6 +73,7 @@
 - Card payments abroad show the sign of their own currency.
 - The first screen shows SumBuddy's own icon.
 - A payment you mark as lent or paid back is no longer listed twice for a moment.
+- Group changes made while a sync is ending are now sent right away.
 
 ## 0.4.0: money lent to friends
 

@@ -1,8 +1,9 @@
 # Project guide
 
-Android app "SumBuddy" (formerly the working name "Xpense") that tracks monthly expenses from bank SMS read on the
-phone and splits shared payments. Internal names keep "xpense" (application id, Worker, D1, Google Cloud project):
-see `docs/product.md`. The link host is `sumbuddy.pages.dev`; the old one, `xpense-pay.pages.dev`, sends links on to
+Android app "SumBuddy" (formerly the working name "Xpense") that tracks monthly expenses and splits shared
+payments. It reads bank SMS on the phone and, since 1.0.0, payment notifications and photos of a bill, beside what the
+person types in. Internal names keep "xpense" (application id, Worker, D1, Google Cloud project): see
+`docs/product.md`. The link host is `sumbuddy.pages.dev`; the old one, `xpense-pay.pages.dev`, sends links on to
 it and must stay. Read `docs/product.md` first: it holds decisions the design does not show.
 
 ## Build and run
@@ -12,7 +13,7 @@ The path to this folder contains spaces. Quote it in shell commands.
 ```bash
 export JAVA_HOME=/opt/homebrew/opt/openjdk@21
 export ANDROID_HOME=/opt/homebrew/share/android-commandlinetools
-./gradlew :parser:test            # SMS parser unit tests (JVM)
+./gradlew :parser:test            # SMS and notification parser unit tests (JVM)
 ./gradlew :app:assembleDebug      # build the app
 ./gradlew :splits:test            # split and balance maths (JVM)
 ./gradlew :splitwise:test         # Splitwise export reader (JVM)
@@ -37,7 +38,7 @@ Use `$ANDROID_HOME/platform-tools/adb`, not the Homebrew one.
 ## Layout
 
 - `app/` Android app, Kotlin and Jetpack Compose, package `com.expenses.app`.
-- `parser/` pure Kotlin module that turns SMS text into payments. No Android dependencies.
+- `parser/` pure Kotlin module that turns the text of bank SMS and payment notifications into payments. No Android dependencies.
 - `splits/` pure Kotlin module for split rounding and balances. It must give the same answers as the server (test vectors in `server/test/vectors/`).
 - `splitwise/` pure Kotlin module that reads a Splitwise export (CSV) into expenses, payments and balances for Import from Splitwise (`docs/splitwise-import.md` 4). No Android dependencies; the file never leaves the phone.
 - `server/` Cloudflare Worker (D1, Durable Objects, FCM push) for sign-in and splitting; `server/web/` is the friends' link page. Contract: `docs/server.md`.
@@ -56,7 +57,7 @@ Use `$ANDROID_HOME/platform-tools/adb`, not the Homebrew one.
 - Use theme tokens, never raw colour values, in screens and components.
 - Text is never smaller than 14sp. Touch targets are at least 48dp. State is never shown by colour alone.
 - Never use emoji as icons. Rows, tiles and empty states use the 3D icons; the bottom bar and top bar use the line icons.
-- SMS content never leaves the phone and is never written to logs.
+- The text of SMS, notifications and photos never leaves the phone and is never written to logs.
 - The app name appears only in `strings.xml` (`app_name`). Link host comes from `BuildConfig.LINK_HOST`.
 - Plus is not in version 1: do not build or show it.
 - Versions live in `gradle/libs.versions.toml`. AGP 9 has Kotlin built in: do not apply `org.jetbrains.kotlin.android`.
