@@ -45,6 +45,7 @@ suspend fun runNewPaymentsHooks(hooks: List<NewPaymentsHook>, result: IngestResu
         remaining = remaining.copy(
             detected = remaining.detected.filterNot { it.id in claimed },
             credits = remaining.credits.filterNot { it.id in claimed },
+            takenOver = remaining.takenOver.filterNot { it.id in claimed },
         )
     }
     return handled

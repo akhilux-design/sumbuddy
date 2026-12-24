@@ -427,7 +427,8 @@ reports, so 1.0.0 adds other ways to small payments. How the app reads SMS does 
   15 minutes are one payment, and the bank's SMS always wins. Two from the same app are one only when they print the
   same reference or are the same alert posted again, so two teas of ₹20 stay two.
 - **An email only asks** (owner, 2026-12-22): anyone can send an email that names a bank. A payment read from one is
-  never split, settled, matched to a Pay by UPI payment or counted as income by itself.
+  never split, settled, matched to a Pay by UPI payment or counted as income by itself. The bank's SMS or a payment
+  app's own alert of the same payment, when it comes after the email, does what it would have done alone.
 - **Quick add.** "Add expense" is one touch away without opening the app first: touch and hold the app's icon, or a
   Quick Settings tile. You > More has a "Quick add" sheet that adds the tile: Android asks on 13 and later, and before
   that the sheet shows the steps.

@@ -1,10 +1,13 @@
 package com.expenses.app.groups.match
 
+import android.Manifest
 import android.app.Application
 import android.app.Notification
+import android.app.NotificationManager
 import android.app.Person
 import android.os.Process
 import android.service.notification.StatusBarNotification
+import com.expenses.app.data.model.ExpenseStatus
 import com.expenses.app.data.repository.AccountRepository
 import com.expenses.app.data.repository.CardBillRepository
 import com.expenses.app.data.repository.ReadNotificationRepository
@@ -18,11 +21,20 @@ import com.expenses.app.groups.GroupsTestEnv
 import com.expenses.app.groups.M_ME
 import com.expenses.app.groups.M_RAHUL
 import com.expenses.app.groups.data.SettlementEntity
+import com.expenses.app.groups.split.AutoSplitter
+import com.expenses.app.ingest.InboxSms
 import com.expenses.app.ingest.NewPaymentsFollowUp
+import com.expenses.app.lend.LendMatcher
+import com.expenses.app.lend.LendRepository
+import com.expenses.app.lend.PersonChoice
 import com.expenses.app.notify.PaymentNotificationReader
 import com.expenses.app.sms.SmsIngestPipeline
+import com.expenses.parser.Direction
+import com.expenses.parser.SmsMessage
 import com.expenses.parser.SmsParser
+import com.expenses.splits.SplitMethod
 import java.time.Duration
+import java.time.YearMonth
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
@@ -30,17 +42,21 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 /**
- * A payment app's notification from the shade to a settled balance, through the listener's reader, the parser, the
- * ingest and the matcher (W14 review, BW14a-3 and BW14a-4): only a finished payment may settle, never a chat and never a
- * payment that failed. Every name and number is made up.
+ * A notification from the shade to a settled balance, through the listener's reader, the parser, the ingest and the
+ * hooks (W14 review): only a finished payment may settle, never a chat (BW14a-3) and never a payment that failed
+ * (BW14a-4) or is still under way; an email settles and splits nothing, and the bank's SMS or an app's own alert that
+ * comes after it does, as if it had come first (BW14a-13). Every name and number is made up.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class)
@@ -48,7 +64,10 @@ class SettleFromNotificationTest {
     private val clock = MovingClock(nov(16, 9, 0), TestClock.zone)
     private val env = GroupsTestEnv(clock)
     private val app: Application = RuntimeEnvironment.getApplication()
-    private val matcher = SettlementMatcher(app, env.groups, env.expenses, env.db.groupExtrasDao(), env.signedIn, clock)
+    private val loans = LendRepository(env.db.lendDao(), env.expenses, env.transactions, clock)
+    private val matcher = SettlementMatcher(
+        app, env.groups, env.expenses, env.db.groupExtrasDao(), env.signedIn, clock, loans::mayMatch, loans::hasLoansWith,
+    )
     private val pipeline = SmsIngestPipeline(
         parser = SmsParser(),
         transactions = env.transactions,
@@ -62,10 +81,16 @@ class SettleFromNotificationTest {
         readNotifications = ReadNotificationRepository(env.db.readNotificationDao()),
     )
     private val announced = ArrayList<Long>()
+    private val followUp = NewPaymentsFollowUp(
+        hooks = listOf(matcher, AutoSplitter(app, env.groups, env.expenses, env.signedIn, clock), LendMatcher(app, env.expenses, loans, clock)),
+        planCardBillReminders = {},
+        account = { null },
+        notify = { expense, _ -> announced += expense.id },
+    )
     private val reader = PaymentNotificationReader(
         settings = flowOf(AppSettings(onboardingDone = true, paymentNotificationsOn = true, paymentNotificationsSince = nov(16, 8))),
         ingest = pipeline,
-        followUp = NewPaymentsFollowUp(listOf(matcher), {}, { null }) { expense, _ -> announced += expense.id },
+        followUp = followUp,
         clock = clock,
         scope = TestScope(),
         isFound = { true },
@@ -76,10 +101,10 @@ class SettleFromNotificationTest {
 
     private suspend fun settlements(): List<SettlementEntity> = env.groups.observeGroup(G1).first()!!.settlements
 
-    private suspend fun posted(notification: Notification) {
+    private suspend fun posted(notification: Notification, packageName: String = GPAY) {
         @Suppress("DEPRECATION") // The only public constructor; Android builds these itself.
         val sbn = StatusBarNotification(
-            GPAY, GPAY, nextId++, null, Process.myUid(), 0, 0, notification, Process.myUserHandle(), clock.instant().toEpochMilli(),
+            packageName, packageName, nextId++, null, Process.myUid(), 0, 0, notification, Process.myUserHandle(), clock.instant().toEpochMilli(),
         )
         reader.read(sbn)
     }
@@ -121,6 +146,7 @@ class SettleFromNotificationTest {
 
         posted(alert("Google Pay", "Your payment of ₹1,200 to Rahul wasn't successful"))
         posted(alert("Google Pay", "Your payment of ₹1,200 to Rahul couldn’t be completed. Try again."))
+        posted(alert("Google Pay", "Payment of ₹1,200 to Rahul is being processed. We'll tell you when it's done"))
 
         assertTrue(settlements().isEmpty())
         assertTrue(waiting().isEmpty())
@@ -133,10 +159,240 @@ class SettleFromNotificationTest {
         assertTrue(waiting().isEmpty())
     }
 
+    // ---- An email first, then the bank's SMS of the same payment (BW14a-13) ----
+
+    /** HDFC's email that ₹1,200 came from Rahul, a minute before its SMS. */
+    private suspend fun emailFromRahul() {
+        posted(
+            alert(HDFC_MAIL, "Dear Customer,\n\nRs.1200.00 is successfully credited to your account **4521 by VPA rahul@okhdfc RAHUL MENON on 16-11-26."),
+            GMAIL,
+        )
+        clock.advance(Duration.ofMinutes(1))
+    }
+
+    private suspend fun bankSms(body: String) {
+        val sms = InboxSms(nextId.toLong(), SmsMessage("VM-HDFCBK", body, clock.instant().toEpochMilli()))
+        followUp.run(pipeline.ingest(listOf(sms)), clock.instant())
+        nextId++
+    }
+
+    private suspend fun smsFromRahul() =
+        bankSms("Rs 1,200.00 credited to HDFC Bank A/c XX4521 on 16-11-26 by UPI from RAHUL MENON. UPI Ref 632012340001. -HDFC Bank")
+
+    private suspend fun theCredit() = env.expenses.observeMonth(YearMonth.of(2026, 11)).first().map { it.expense }.single { it.direction == Direction.CREDIT }
+
+    private suspend fun rahulsBalance() = env.groups.observeGroup(G1).first()!!.members.single { it.member.id == M_RAHUL }.pairMinor
+
+    /** The question "Was this Rahul paying you back?" is in the shade. */
+    private fun asked(): Boolean = shadowOf(app.getSystemService(NotificationManager::class.java)).activeNotifications
+        .any { it.notification.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString() == "Was this Rahul paying you back?" }
+
+    @Test fun payByUpiSettlesWhenTheBankSmsComesAfterTheEmail() = runTest {
+        env.seedGroup()
+        env.groupExpense(G1, M_RAHUL, 240_000, listOf(M_ME, M_RAHUL))
+        matcher.startUpiPayment(G1, M_RAHUL, 120_000)
+        clock.advance(Duration.ofMinutes(2))
+
+        posted(alert(HDFC_MAIL, "Dear Customer,\n\nRs.1200.00 has been debited from account **4521 to VPA rahul@okhdfc RAHUL MENON on 16-11-26."), GMAIL)
+        val debit = waiting().single().expense.id
+        assertTrue(settlements().isEmpty())
+
+        clock.advance(Duration.ofMinutes(1))
+        bankSms("Sent Rs.1200.00\nFrom HDFC Bank A/C *4521\nTo RAHUL MENON\nOn 16/11/26\nRef 632012340002\nNot You?")
+
+        assertEquals(120_000L, settlements().single().amountMinor)
+        assertEquals(0L, rahulsBalance())
+        assertEquals(ExpenseStatus.IGNORED, env.expenses.get(debit)!!.status)
+        // "Payment detected" came once, with the email.
+        assertEquals(listOf(debit), announced)
+    }
+
+    @Test fun anAutomaticSplitIsMadeWhenTheBankSmsComesAfterTheEmail() = runTest {
+        env.seedGroup()
+        val rent = env.smsPayment(2_400_000, "Rent")
+        env.groups.splitPayment(rent, G1, SplitMethod.EQUAL, mapOf(M_ME to null, M_RAHUL to null), rememberRule = true, auto = true)
+
+        posted(alert(HDFC_MAIL, "Dear Customer,\n\nRs.24600.00 has been debited from account **4521 to VPA rent@ybl RENT on 16-11-26."), GMAIL)
+        val waits = waiting().single().expense
+        assertEquals("Rent", waits.counterparty)
+
+        clock.advance(Duration.ofMinutes(1))
+        bankSms("Sent Rs.24600.00\nFrom HDFC Bank A/C *4521\nTo RENT\nOn 16/11/26\nRef 632012340003\nNot You?")
+
+        val row = env.expenses.get(waits.id)!!
+        assertEquals(ExpenseStatus.ADDED, row.status)
+        assertEquals(1_230_000L, row.myShareMinor)
+        assertEquals(listOf(waits.id), announced)
+    }
+
+    @Test fun aFriendPayingBackSettlesWhenTheBankSmsComesAfterTheEmail() = runTest {
+        shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        rahulOwes()
+
+        emailFromRahul()
+        assertTrue(settlements().isEmpty())
+        assertTrue(asked())
+
+        smsFromRahul()
+
+        assertEquals(120_000L, settlements().single().amountMinor)
+        assertEquals(0L, rahulsBalance())
+        // The question is answered: "Rahul paid you ₹1,200" stands in its place.
+        assertFalse(asked())
+    }
+
+    /** "Yes, clear it" on the email's question cleared ₹1,200. Rahul owes the same again: the SMS is the money he paid. */
+    @Test fun moneyBackAlreadyAnsweredYesIsNotSettledAgain() = runTest {
+        rahulOwes()
+        emailFromRahul()
+        val match = CreditMatching.match(120_000, "Rahul Menon", null, CreditMatching.owingFriends(env.groups.observeGroupDetails().first()))
+        SettlementMatcher.settleCredit(env.groups, (match as CreditMatch.Clear).friend, theCredit(), clock.zone, env.expenses) {}
+        env.groupExpense(G1, M_ME, 240_000, listOf(M_ME, M_RAHUL))
+
+        smsFromRahul()
+
+        assertEquals(1, settlements().size)
+        assertEquals(120_000L, rahulsBalance())
+    }
+
+    /** "No, something else" on the email's question holds for the SMS of the same money. */
+    @Test fun moneyThePersonSaidNoToIsNotSettledByTheSms() = runTest {
+        rahulOwes()
+        emailFromRahul()
+        env.expenses.answerNotPaidBack(theCredit().id)
+
+        smsFromRahul()
+
+        assertTrue(settlements().isEmpty())
+        assertEquals("VM-HDFCBK", theCredit().smsSender)
+        // The mark goes with the row's first report: nothing of it is kept.
+        assertFalse(env.expenses.saidNotPaidBack(theCredit().id))
+    }
+
+    /** The person borrowed it: the SMS neither settles it nor asks. */
+    @Test fun moneyALoanUsesIsNotSettledByTheSms() = runTest {
+        rahulOwes()
+        emailFromRahul()
+        assertNotNull(loans.borrowPayment(theCredit().id, PersonChoice.Typed("Asha"), note = null))
+
+        smsFromRahul()
+
+        assertTrue(settlements().isEmpty())
+        assertEquals(120_000L, rahulsBalance())
+    }
+
+    // ---- An email first, then the payment app's own alert, with no SMS to come (second look) ----
+
+    private suspend fun emailToRahul() {
+        posted(alert(HDFC_MAIL, "Dear Customer,\n\nRs.1200.00 has been debited from account **4521 to VPA rahul@okhdfc RAHUL MENON on 16-11-26."), GMAIL)
+        clock.advance(Duration.ofMinutes(1))
+    }
+
+    @Test fun payByUpiSettlesWhenAnAppsAlertComesAfterTheEmail() = runTest {
+        env.seedGroup()
+        env.groupExpense(G1, M_RAHUL, 240_000, listOf(M_ME, M_RAHUL))
+        matcher.startUpiPayment(G1, M_RAHUL, 120_000)
+        clock.advance(Duration.ofMinutes(2))
+        emailToRahul()
+        val debit = waiting().single().expense.id
+        assertTrue(settlements().isEmpty())
+
+        posted(alert("You paid ₹1,200.00 to Rahul Menon"))
+
+        assertEquals(120_000L, settlements().single().amountMinor)
+        assertEquals(0L, rahulsBalance())
+        assertEquals(ExpenseStatus.IGNORED, env.expenses.get(debit)!!.status)
+        assertEquals(listOf(debit), announced)
+
+        // When the bank's SMS comes after all, it is the same payment: nothing settles or waits a second time.
+        clock.advance(Duration.ofMinutes(1))
+        bankSms("Sent Rs.1200.00\nFrom HDFC Bank A/C *4521\nTo RAHUL MENON\nOn 16/11/26\nRef 632012340002\nNot You?")
+        assertEquals(1, settlements().size)
+        assertEquals(ExpenseStatus.IGNORED, env.expenses.get(debit)!!.status)
+        assertTrue(waiting().isEmpty())
+    }
+
+    @Test fun anAutomaticSplitIsMadeWhenAnAppsAlertComesAfterTheEmail() = runTest {
+        env.seedGroup()
+        val rent = env.smsPayment(2_400_000, "Rent")
+        env.groups.splitPayment(rent, G1, SplitMethod.EQUAL, mapOf(M_ME to null, M_RAHUL to null), rememberRule = true, auto = true)
+        posted(alert(HDFC_MAIL, "Dear Customer,\n\nRs.24600.00 has been debited from account **4521 to VPA rent@ybl RENT on 16-11-26."), GMAIL)
+        val waits = waiting().single().expense
+        clock.advance(Duration.ofMinutes(1))
+
+        posted(alert("Paid ₹24,600 to Rent"), PHONEPE)
+
+        val row = env.expenses.get(waits.id)!!
+        assertEquals(ExpenseStatus.ADDED, row.status)
+        assertEquals(1_230_000L, row.myShareMinor)
+        assertEquals(PHONEPE, row.notificationApp)
+        assertEquals(listOf(waits.id), announced)
+    }
+
+    @Test fun aFriendPayingBackSettlesWhenAnAppsAlertComesAfterTheEmail() = runTest {
+        shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        rahulOwes()
+        emailFromRahul()
+        assertTrue(asked())
+
+        posted(alert("Rahul Menon paid you ₹1,200.00"))
+
+        assertEquals(120_000L, settlements().single().amountMinor)
+        assertEquals(0L, rahulsBalance())
+        assertFalse(asked())
+
+        // Rahul owes the same again: the bank's SMS of the money that settled it settles nothing more.
+        env.groupExpense(G1, M_ME, 240_000, listOf(M_ME, M_RAHUL))
+        clock.advance(Duration.ofMinutes(1))
+        smsFromRahul()
+        assertEquals(1, settlements().size)
+        assertEquals("VM-HDFCBK", theCredit().smsSender)
+    }
+
+    /** "No, something else" on the email's question holds for the app's alert, and for the SMS after it. */
+    @Test fun moneyThePersonSaidNoToIsNotSettledByAnAppsAlert() = runTest {
+        rahulOwes()
+        emailFromRahul()
+        env.expenses.answerNotPaidBack(theCredit().id)
+
+        posted(alert("Rahul Menon paid you ₹1,200.00"))
+        clock.advance(Duration.ofMinutes(1))
+        smsFromRahul()
+
+        assertTrue(settlements().isEmpty())
+        assertEquals(120_000L, rahulsBalance())
+    }
+
+    /** A payment app's own alert was looked at when it came: its SMS hands nothing to the hooks again. */
+    @Test fun theSmsOfAPaymentAppsAlertIsNotLookedAtAgain() = runTest {
+        env.seedGroup()
+        posted(alert("You paid ₹450.00 to Swiggy"))
+        clock.advance(Duration.ofMinutes(1))
+        val sms = InboxSms(90, SmsMessage("VM-HDFCBK", SWIGGY_SMS, clock.instant().toEpochMilli()))
+
+        val result = pipeline.ingest(listOf(sms))
+
+        assertTrue(result.takenOver.isEmpty())
+        assertEquals("VM-HDFCBK", waiting().single().expense.smsSender)
+
+        // One that named nobody is: only the SMS says whom a rule may be for.
+        posted(alert("You paid ₹90.00"))
+        clock.advance(Duration.ofMinutes(1))
+        val named = pipeline.ingest(
+            listOf(InboxSms(91, SmsMessage("VM-HDFCBK", SWIGGY_SMS.replace("450.00", "90.00").replace("71234", "71235"), clock.instant().toEpochMilli()))),
+        )
+        assertEquals(listOf("Swiggy"), named.takenOver.map { it.counterparty })
+        assertTrue(named.detected.isEmpty())
+    }
+
     private suspend fun waiting() = env.expenses.observeDetected().first()
 
     private companion object {
         const val GPAY = "com.google.android.apps.nbu.paisa.user"
+        const val PHONEPE = "com.phonepe.app"
+        const val GMAIL = "com.google.android.gm"
+        const val HDFC_MAIL = "HDFC Bank InstaAlerts"
         const val CHANNEL = "made-up"
+        const val SWIGGY_SMS = "Sent Rs.450.00\nFrom HDFC Bank A/C *4521\nTo SWIGGY\nOn 16/11/26\nRef 632045671234\nNot You?"
     }
 }

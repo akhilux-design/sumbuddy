@@ -193,6 +193,37 @@ class SmsIngestIncomeTest {
         assertEquals(8_500_000L, test.expenses.income())
     }
 
+    /** W14 review, second look: no SMS comes, and the bank's own app says it after the email. */
+    @Test fun theBanksAppCountsWhatItsEmailCouldNot() = runTest {
+        val email = pipeline.ingestNotification(post(GMAIL, "m1", "HDFC Bank InstaAlerts", SALARY_EMAIL, nov(2, 10, 0), AppKind.EMAIL)).credits.single()
+
+        val result = pipeline.ingestNotification(post(BANK_APP, "k1", "HDFC Bank", SALARY_APP, nov(2, 10, 1), AppKind.BANK_APP))
+
+        assertTrue(result.credits.isEmpty())
+        val row = test.expenses.get(email.id)!!
+        assertEquals(BANK_APP, row.notificationApp)
+        assertEquals(Category.SALARY, row.category)
+        assertEquals(8_500_000L, test.expenses.income())
+        // The SMS after both is the same money.
+        pipeline.ingest(listOf(sms(1, "VM-HDFCBK", SALARY_HDFC, nov(2, 10, 2))))
+        assertEquals(8_500_000L, test.expenses.income())
+        assertEquals("VM-HDFCBK", test.expenses.get(email.id)!!.smsSender)
+    }
+
+    /** Taken out of income on the email: the app's alert does not count it again, and nor does the SMS after it. */
+    @Test fun moneyTakenOutOfIncomeStaysOutAfterTheAppsAlertToo() = runTest {
+        val email = pipeline.ingestNotification(post(GMAIL, "m1", "HDFC Bank InstaAlerts", SALARY_EMAIL, nov(2, 10, 0), AppKind.EMAIL)).credits.single()
+        assertNotNull(test.expenses.countAsIncome(email.id, Category.SALARY, everyTime = false))
+        assertNotNull(test.expenses.notIncome(email.id, dontCountByItself = false))
+
+        pipeline.ingestNotification(post(BANK_APP, "k1", "HDFC Bank", SALARY_APP, nov(2, 10, 1), AppKind.BANK_APP))
+        assertEquals(BANK_APP, test.expenses.get(email.id)!!.notificationApp)
+        pipeline.ingest(listOf(sms(1, "VM-HDFCBK", SALARY_HDFC, nov(2, 10, 2))))
+
+        assertEquals(Category.OTHER, test.expenses.get(email.id)!!.category)
+        assertEquals(0L, test.expenses.income())
+    }
+
     @Test fun theBanksSmsNeverCountsMoneyMarkedAsBorrowed() = runTest {
         val email = pipeline.ingestNotification(post(GMAIL, "m1", "HDFC Bank InstaAlerts", SALARY_EMAIL, nov(2, 10, 0), AppKind.EMAIL)).credits.single()
         assertNotNull(test.loans.borrowPayment(email.id, PersonChoice.Typed("Sneha Rao"), null))

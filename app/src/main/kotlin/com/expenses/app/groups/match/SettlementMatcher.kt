@@ -42,7 +42,8 @@ import kotlinx.coroutines.flow.first
  *
  * Money read from an email app's notification (1.0.0, W3 deep review) is never settled by itself: a clear match is
  * asked about, and a debit never matches a pending UPI payment ([PaymentApps.readFromEmail]); anyone can send an email
- * that names a bank.
+ * that names a bank. When the bank's own SMS or an app's own alert of it comes, that is matched as any other
+ * ([IngestResult.takenOver]; W14 review, BW14a-13), unless the person answered the question meanwhile.
  *
  * When both people have the app, both phones see the payment: the payer's debit and the receiver's credit. Every
  * settlement matched from SMS takes an id both phones work out the same way (`GroupsRepository.recordSmsSettlement`),
@@ -104,7 +105,8 @@ class SettlementMatcher(
         if (!signedIn()) return emptySet()
         val handled = HashSet<Long>()
         val pending = extras.allPendingUpi().toMutableList()
-        for (debit in result.detected) {
+        val (takenOverCredits, takenOverDebits) = result.takenOver.partition { it.direction == Direction.CREDIT }
+        for (debit in result.detected + takenOverDebits) {
             if (pending.isEmpty()) break
             if (guard { matchDebit(debit, pending) } == true) handled += debit.id
         }
@@ -112,6 +114,9 @@ class SettlementMatcher(
         pending.filter { it.startedAt.isBefore(now.minus(UPI_WINDOW)) }.forEach { extras.deletePendingUpi(it.id) }
         for (credit in result.credits) {
             if (guard { matchCredit(credit) } == true) handled += credit.id
+        }
+        for (credit in takenOverCredits) {
+            if (guard { matchCredit(credit, takenOver = true) } == true) handled += credit.id
         }
         return handled
     }
@@ -185,8 +190,11 @@ class SettlementMatcher(
      * Settles, or asks about, the friend money in [credit] may be from. True when it settled. A credit older than
      * [CREDIT_WINDOW] (read late, when the app catches up) is left alone: it may have arrived before the debt existed.
      * So is money into an account the person switched off: the app keeps out of it, as it does everywhere else.
+     *
+     * @param takenOver the credit was asked about when an email said it, and the bank's SMS or an app's alert stands for
+     * it now ([IngestResult.takenOver]): it settles a clear match and takes the question away, and is never asked about again.
      */
-    private suspend fun matchCredit(credit: Expense): Boolean {
+    private suspend fun matchCredit(credit: Expense, takenOver: Boolean = false): Boolean {
         if (credit.direction != Direction.CREDIT || credit.currency != Expense.INR) return false
         if (expenses.observe(credit.id).first()?.account?.tracked == false) return false
         val at = credit.smsReceivedAt ?: credit.occurredAt
@@ -201,17 +209,18 @@ class SettlementMatcher(
         return when (match) {
             CreditMatch.None -> false
             is CreditMatch.Ask -> {
-                notifications.postAskRepaid(credit.id, shortName(match.friend.name, everyone), credit.amountMinor)
+                if (!takenOver) notifications.postAskRepaid(credit.id, shortName(match.friend.name, everyone), credit.amountMinor)
                 false
             }
             is CreditMatch.Clear -> {
                 // A friend with a loan either way may have lent it; an email can be made up (PaymentApps.readFromEmail).
                 if (hasLoansWith(match.friend.key) || PaymentApps.readFromEmail(credit)) {
-                    notifications.postAskRepaid(credit.id, shortName(match.friend.name, everyone), credit.amountMinor)
+                    if (!takenOver) notifications.postAskRepaid(credit.id, shortName(match.friend.name, everyone), credit.amountMinor)
                     return false
                 }
                 val settled = settleCredit(groups, match.friend, credit, clock.zone, expenses, forgetIncomeAsk)
                 if (settled.isEmpty()) return false
+                if (takenOver) notifications.cancelAsk(credit.id)
                 val largest = settled.maxBy { it.amountMinor }
                 notifications.postRepaid(
                     creditId = credit.id,

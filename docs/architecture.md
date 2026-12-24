@@ -571,7 +571,10 @@ Home's payment card offers "Review all N", which opens Review payments (swipe re
 order: money in Home may ask about goes on the question list, only when it was read live and arrived in the last 30
 days; the hooks run (settle up, automatic split, lend), and a payment one of them handled gets no "Payment detected";
 the card bill reminders are planned again when a bill or money in is new; then "Payment detected" is posted for each
-new waiting payment at most a day old.
+new waiting payment at most a day old. An email settles and splits nothing, so when the bank's SMS takes its row over
+(`IngestPipeline` step 3), or the alert of a payment app or a bank's app does ("Reading payment notifications"), the row is in `IngestResult.takenOver`: settle up and the automatic split look at it then, the
+lending question and "Payment detected" do not come a second time. Left out is money in a loan uses, that a settle-up
+may be already, or that the person answered "No, something else" about (a mark in `category_rules`, `IncomeRules`).
 
 ### Review payments and bulk Add
 
@@ -933,8 +936,9 @@ Part of 1.0.0, off until the person turns it on (docs/product.md "Small payments
   `NotificationParser` with made-up texts.
 - **Storing.** `SmsIngestPipeline.ingestNotification`, one transaction: a post read before stores nothing; the same
   alert posted again with the same facts within 10 minutes is a DUPLICATE; so is a payment a stored row already is
-  (`Duplicates.compare`: a notification never rewrites a stored row, a bank's SMS that comes later does). Anything
-  else is a new row, DETECTED for money out and ADDED for money in, with `notificationApp` and no text. It uses an
+  (`Duplicates.compare`: a notification never rewrites a stored row, a bank's SMS that comes later does), with one
+  exception: a waiting payment or money in that only an email said is taken over by the alert of a payment app or a bank's
+  app, unless that names another payee. It is updated in place, as a bank's SMS would. Anything else is a new row, DETECTED for money out and ADDED for money in, with `notificationApp` and no text. It uses an
   account only when the phone knows it already, and never makes one. What could not be read is counted (`UNREADABLE`)
   and not kept for Needs review, which would mean keeping its text. Then `NewPaymentsFollowUp`, as after an SMS.
 - An email or a payment app's notification is never enough for Home to ask "Is this income?", and an email never

@@ -123,6 +123,7 @@ private fun PaymentMatchRoute(navController: NavController, entry: NavBackStackE
             when (event) {
                 PaymentMatchEvent.Back -> navController.leave(entry)
                 PaymentMatchEvent.No -> {
+                    viewModel.onEvent(event)
                     GroupNotifications(context).cancelAsk(creditId)
                     navController.leave(entry)
                 }

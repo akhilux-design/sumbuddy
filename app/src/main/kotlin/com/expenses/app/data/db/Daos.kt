@@ -870,10 +870,13 @@ interface ReadNotificationDao {
     )
     suspend fun repostOf(packageName: String, slotKey: String, factsKey: String?, after: Instant): ReadNotification?
 
-    /** The facts ([ReadNotification.factsKey]) of the posts of [packageName] at exactly [postedAt] that were stored as a payment. */
+    /**
+     * The facts ([ReadNotification.factsKey]) of the payments the posts of [packageName] at exactly [postedAt] said: one
+     * stored as a payment, or a copy that took a stored payment over from an email (W14 review, second look).
+     */
     @Query(
         "SELECT factsKey FROM read_notifications WHERE packageName = :packageName AND postedAt = :postedAt " +
-            "AND outcome = 'PAYMENT' AND factsKey IS NOT NULL",
+            "AND outcome IN ('PAYMENT', 'DUPLICATE') AND factsKey IS NOT NULL",
     )
     suspend fun paymentFactsAt(packageName: String, postedAt: Instant): List<String>
 

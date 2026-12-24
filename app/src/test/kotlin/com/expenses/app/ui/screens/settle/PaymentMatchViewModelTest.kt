@@ -29,6 +29,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -229,6 +230,26 @@ class PaymentMatchViewModelTest {
         vm.onEvent(PaymentMatchEvent.Yes)
 
         assertEquals(PaymentMatchUiState.Cleared(G1, M_RAHUL, 120_000, app = GPAY), vm.state.first { it is PaymentMatchUiState.Cleared })
+    }
+
+    /**
+     * W14 review (BW14a-13): "No, something else" is remembered while the bank's SMS of the money may still come (it was
+     * read from an email or an app), so that SMS does not settle the balance. Nothing comes after the bank's own SMS.
+     */
+    @Test fun noIsRememberedUntilTheBanksSms() = runTest {
+        env.seedGroup()
+        env.groupExpense(G1, M_ME, 240_000, listOf(M_ME, M_RAHUL))
+        val fromEmail = fromNotification(env.smsCredit(120_000, "RAHUL MENON"), GMAIL)
+        val fromTheBank = env.smsCredit(120_001, "RAHUL MENON")
+
+        for (credit in listOf(fromEmail, fromTheBank)) viewModel(credit).onEvent(PaymentMatchEvent.No)
+
+        assertTrue(env.expenses.saidNotPaidBack(fromEmail))
+        assertFalse(env.expenses.saidNotPaidBack(fromTheBank))
+        assertTrue(env.groups.observeGroup(G1).first()!!.settlements.isEmpty())
+        // The mark is no payer rule, and the money in is what it was.
+        assertNull(env.expenses.incomeRuleOf(env.expenses.get(fromEmail)!!))
+        assertEquals(Category.OTHER, env.expenses.get(fromEmail)!!.category)
     }
 
     @Test fun aDebitIsNeverMoneyReceived() = runTest {

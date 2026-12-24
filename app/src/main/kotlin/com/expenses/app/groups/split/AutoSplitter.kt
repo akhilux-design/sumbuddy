@@ -26,7 +26,8 @@ import kotlinx.coroutines.flow.first
  * A payment is left alone (it waits for Add, Split or Ignore as usual) when:
  * - nobody is signed in;
  * - it is no longer a DETECTED rupee debit that is not split yet, when read again here;
- * - it was read from an email app's notification (1.0.0, W3 deep review): anyone can send an email that names a bank;
+ * - it was read from an email app's notification (1.0.0, W3 deep review): anyone can send an email that names a bank.
+ *   It is split when the bank's own SMS or an app's own alert of it comes while it still waits ([IngestResult.takenOver]);
  * - its merchant has no rule, or the rule asks each time;
  * - the rule's group is not on this phone any more, or one of the rule's people left it or was removed;
  * - the rule's parts do not fit this payment (fixed amounts that add up to another total).
@@ -50,9 +51,11 @@ class AutoSplitter(
     private val clock: Clock,
 ) : NewPaymentsHook {
     override suspend fun onNewPayments(result: IngestResult): Set<Long> {
-        if (result.detected.isEmpty() || !signedIn()) return emptySet()
+        // A payment an email reported first is split when the bank's SMS or an app's alert stands for it (W14 review, BW14a-13).
+        val payments = result.detected + result.takenOver.filter { it.direction == Direction.DEBIT }
+        if (payments.isEmpty() || !signedIn()) return emptySet()
         val split = LinkedHashSet<Long>()
-        for (detected in result.detected) {
+        for (detected in payments) {
             if (splitOne(detected.id)) split += detected.id
         }
         return split

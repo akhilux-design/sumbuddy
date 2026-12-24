@@ -166,9 +166,13 @@ class SmsIngestPipelineNotificationTest {
     @Test fun theSamePaymentFromTwoAppsIsStoredOnce() = runTest {
         pipeline.ingestNotification(post(GMAIL, "m1", "HDFC Bank InstaAlerts", HDFC_UPI_EMAIL, nov(16, 14, 20), AppKind.EMAIL))
         val app = pipeline.ingestNotification(post(GPAY, "k1", "Paid ₹250 to Rahul Menon", "", nov(16, 14, 21)))
+        val another = pipeline.ingestNotification(post(PHONEPE, "k2", "Paid ₹250 to Rahul Menon", "", nov(16, 14, 22)))
 
         assertEquals(1, app.duplicates)
-        assertEquals(GMAIL, test.expenses.observeDetected().first().single().expense.notificationApp)
+        assertEquals(1, another.duplicates)
+        assertTrue(another.takenOver.isEmpty())
+        // The app's own alert stands for the email; another app's changes nothing.
+        assertEquals(GPAY, test.expenses.observeDetected().first().single().expense.notificationApp)
     }
 
     @Test fun aLaterBankSmsRewritesTheRowAndItBecomesAnSmsPayment() = runTest {
@@ -341,6 +345,81 @@ class SmsIngestPipelineNotificationTest {
         assertEquals("Rahul Menon", test.expenses.get(rahul.id)!!.counterparty)
         assertEquals("Cred Club", test.expenses.get(card.id)!!.counterparty)
         assertEquals("Swiggy", test.expenses.get(swiggy.id)!!.counterparty)
+    }
+
+    // ---- W14 review, second look: an app's own alert takes over what only an email said ----
+
+    private suspend fun email(key: String, body: String, at: Instant) =
+        pipeline.ingestNotification(post(GMAIL, key, "HDFC Bank InstaAlerts", body, at, AppKind.EMAIL))
+
+    @Test fun anAppsAlertTakesOverAPaymentOnlyAnEmailSaid() = runTest {
+        val read = email("m1", upiEmail("swiggy@icici", "SWIGGY", REF_1), nov(16, 13, 0)).detected.single()
+
+        val result = pipeline.ingestNotification(post(PHONEPE, "k1", "Paid ₹500 to Swiggy Limited", "", nov(16, 13, 1)))
+
+        assertEquals(1, result.duplicates)
+        assertTrue(result.detected.isEmpty())
+        val row = test.expenses.get(read.id)!!
+        assertEquals(listOf(row), result.takenOver)
+        assertEquals(PHONEPE, row.notificationApp)
+        assertEquals(PHONEPE, row.smsSender)
+        assertEquals(nov(16, 13, 1), row.smsReceivedAt)
+        assertEquals("Swiggy Limited", row.counterparty)
+        // What only the email said stays: the UPI ID, the reference, how it was paid.
+        assertEquals("swiggy@icici", row.counterpartyVpa)
+        assertEquals(REF_1, row.referenceId)
+        assertEquals(PaidWith.UPI, row.paidWith)
+        assertEquals(1, count("expenses"))
+        assertEquals(mapOf(ReadOutcome.PAYMENT to 1, ReadOutcome.DUPLICATE to 1), counts())
+
+        // The payee nobody changed is the bank's to name when its SMS comes.
+        pipeline.ingest(listOf(sms(1, HDFC, bankSms("SWIGGY", REF_1), nov(16, 13, 2))))
+        assertEquals("Swiggy", test.expenses.get(read.id)!!.counterparty)
+        assertEquals(HDFC, test.expenses.get(read.id)!!.smsSender)
+    }
+
+    @Test fun aPayeeTypedOnAnEmailsPaymentStaysAfterTheAppsAlertAndTheSms() = runTest {
+        val read = email("m1", upiEmail("uber@axis", "UBER", REF_1), nov(16, 13, 0)).detected.single()
+        rename(read.id, "Taxi with Asha")
+
+        pipeline.ingestNotification(post(GPAY, "k1", "Paid ₹500 to Uber", "", nov(16, 13, 1)))
+        assertEquals("Taxi with Asha", test.expenses.get(read.id)!!.counterparty)
+        assertEquals(GPAY, test.expenses.get(read.id)!!.notificationApp)
+
+        pipeline.ingest(listOf(sms(1, HDFC, bankSms("UBER", REF_1), nov(16, 13, 2))))
+        assertEquals("Taxi with Asha", test.expenses.get(read.id)!!.counterparty)
+        assertEquals(HDFC, test.expenses.get(read.id)!!.smsSender)
+    }
+
+    /** A payment of its own by the same app, minutes later, is a payment too: the first alert took the email's row. */
+    @Test fun twoPaymentsAfterOneEmailAreTwo() = runTest {
+        email("m1", upiEmail("chaayos@icici", "CHAAYOS", REF_1), nov(16, 13, 0))
+
+        pipeline.ingestNotification(post(GPAY, "k1", "Paid ₹500 to Chaayos", "", nov(16, 13, 1)))
+        val second = pipeline.ingestNotification(post(GPAY, "k2", "Paid ₹500 to Chaayos", "", nov(16, 13, 9)))
+
+        assertEquals(1, second.detected.size)
+        assertEquals(2, count("expenses"))
+        assertEquals(0, count("expenses", "notificationApp = '$GMAIL'"))
+    }
+
+    @Test fun whatAnAppsAlertDoesNotTakeOver() = runTest {
+        // Another payee: the alert is dropped as a copy, as before.
+        val swiggy = email("m1", upiEmail("swiggy@icici", "SWIGGY", REF_1), nov(16, 9, 0)).detected.single()
+        assertTrue(pipeline.ingestNotification(post(GPAY, "k1", "Paid ₹500 to Zomato", "", nov(16, 9, 1))).takenOver.isEmpty())
+        assertEquals(swiggy, test.expenses.get(swiggy.id))
+
+        // One the person decided about.
+        val uber = email("m2", upiEmail("uber@axis", "UBER", REF_2), nov(16, 11, 0)).detected.single()
+        test.expenses.ignore(uber.id)
+        assertTrue(pipeline.ingestNotification(post(GPAY, "k2", "Paid ₹500 to Uber", "", nov(16, 11, 1))).takenOver.isEmpty())
+        assertEquals(GMAIL, test.expenses.get(uber.id)!!.notificationApp)
+
+        // Another email of it, and an email after the app's alert.
+        val chai = pipeline.ingestNotification(post(GPAY, "k3", "Paid ₹500 to Chaayos", "", nov(16, 15, 0))).detected.single()
+        assertTrue(email("m3", upiEmail("chaayos@icici", "CHAAYOS", REF_3), nov(16, 15, 1)).takenOver.isEmpty())
+        assertEquals(chai, test.expenses.get(chai.id))
+        assertEquals(3, count("expenses"))
     }
 
     @Test fun aBankSmsFirstMakesTheNotificationACopy() = runTest {

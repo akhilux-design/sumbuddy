@@ -685,6 +685,27 @@ class ExpenseRepository(
     /** Forgets [wasTakenOut] for money in [id]: the bank's SMS has it now, and no other report takes it over. */
     suspend fun forgetTakenOut(id: Long) = rules.delete(IncomeRules.takenOutKey(id))
 
+    /**
+     * "No, something else" on Money received (W14 review, BW14a-13): money in [id] is no friend paying back a group
+     * balance. Kept only for a row a bank's own SMS did not give: the bank's SMS, when it comes, would settle the balance
+     * by itself ([IncomeRules.notPaidBackKey]).
+     */
+    suspend fun answerNotPaidBack(id: Long) = transactions.run {
+        val row = expenses.get(id)
+        if (row != null && row.direction == Direction.CREDIT && row.source == ExpenseSource.SMS && !isBankSms(row)) {
+            rules.upsert(CategoryRule(IncomeRules.notPaidBackKey(id), Category.OTHER))
+        }
+    }
+
+    /** Whether the person said money in [id] is no friend paying back ([answerNotPaidBack]). */
+    suspend fun saidNotPaidBack(id: Long): Boolean = rules.get(IncomeRules.notPaidBackKey(id)) != null
+
+    /** Forgets [saidNotPaidBack] for money in [id]: the bank's SMS has it now. */
+    suspend fun forgetNotPaidBack(id: Long) = rules.delete(IncomeRules.notPaidBackKey(id))
+
+    /** Whether money in [id] is used by a loan already: borrowed with it, or a friend paid a loan back with it. */
+    suspend fun isMoneyInOfALoan(id: Long): Boolean = expenses.isRepaymentMoneyIn(id) || expenses.isLoanMoneyIn(id)
+
     /** The key of [wasTakenOut] for [row], in a list; none for a row a bank's own SMS gave, which nothing takes over. */
     private fun takenOutKeys(row: Expense): List<String> =
         if (row.source == ExpenseSource.SMS && !isBankSms(row)) listOf(IncomeRules.takenOutKey(row.id)) else emptyList()

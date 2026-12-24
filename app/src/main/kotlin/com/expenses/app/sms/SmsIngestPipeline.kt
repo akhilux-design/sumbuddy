@@ -2,6 +2,7 @@ package com.expenses.app.sms
 
 import com.expenses.app.data.category.Category
 import com.expenses.app.data.category.CategoryChoice
+import com.expenses.app.data.category.CategoryGuesser
 import com.expenses.app.data.income.IncomeAsk
 import com.expenses.app.data.income.MoneyInRead
 import com.expenses.app.data.income.MoneyInSource
@@ -83,7 +84,8 @@ import kotlinx.coroutines.withContext
  *
  * From 1.0.0 it also reads payment notifications ([ingestNotification], [NotificationIngest]; spec.md b5): a
  * notification payment is a row like an SMS payment with the app in `notificationApp` and no SMS id or text, and a later
- * bank SMS for the same payment rewrites it into an SMS payment.
+ * bank SMS for the same payment rewrites it into an SMS payment. An alert of a payment app or a bank's app takes a
+ * payment over that only an email said so far ([emailTakenOverBy]).
  *
  * Income (1.0.0 part I, build/keep/v1.0.0/spec-I.md b3): money in gets an income category when it is stored, Just me,
  * only when every guard of [IncomeAsk.countsAs] holds: read from a bank's own SMS or a payment app's or bank app's
@@ -199,21 +201,35 @@ class SmsIngestPipeline(
 
     /**
      * Stores a payment read from a notification (spec.md b5): a copy of a stored payment ([Duplicates.compare], the
-     * notification as the later report) is a DUPLICATE; otherwise a new row with the app in `notificationApp`, no SMS id
-     * and no text, and an account only when the phone already knows it.
+     * notification as the later report) is a DUPLICATE, which may take the stored one over when only an email said it
+     * ([emailTakenOverBy]); otherwise a new row with the app in `notificationApp`, no SMS id and no text, and an account
+     * only when the phone already knows it.
      */
     private suspend fun storeNotificationPayment(row: ReadNotification, payment: ParsedPayment): Pair<ReadOutcome, IngestResult> {
         val incoming = ReadPayment(Reporter.App(row.packageName), row.postedAt.toEpochMilli(), payment)
-        // A notification is never the bank's SMS, so it never rewrites a stored row: any pair that is one payment keeps
-        // the stored one.
-        // The stored report is the earlier one and a notification is never a bank's SMS: any match keeps the stored row.
-        if (storedCopies(incoming).any { (_, keep) -> keep != Keep.BOTH }) return ReadOutcome.DUPLICATE to IngestResult(duplicates = 1)
-
         val type = AccountType.from(payment.instrumentType)
         val account = if (payment.bank == null && payment.instrumentLast4 == null) {
             null
         } else {
             accounts.find(payment.bank, type, payment.instrumentLast4)
+        }
+        // The stored report is the earlier one and a notification is never the bank's SMS: any pair that is one payment
+        // keeps the stored row. One only an email said is this app's from now on.
+        val copies = storedCopies(incoming).filter { (_, keep) -> keep != Keep.BOTH }.map { it.first }
+        if (copies.isNotEmpty()) {
+            val email = emailTakenOverBy(row, payment, copies) ?: return ReadOutcome.DUPLICATE to IngestResult(duplicates = 1)
+            val rewritten = versionOf(email, payment, row.postedAt, account).copy(
+                paidWith = PaidWith.from(payment.channel).takeIf { it != PaidWith.OTHER } ?: email.paidWith,
+                smsSender = row.packageName,
+                lowConfidence = email.lowConfidence && payment.confidence == Confidence.LOW,
+                notificationApp = row.packageName,
+            )
+            val taken = takeOver(email, rewritten, payment, sourceOf(row.packageName), account, byBank = false)
+            return ReadOutcome.DUPLICATE to IngestResult(
+                duplicates = 1,
+                incomeAsks = listOf(taken.row).filter { taken.mayAsk },
+                takenOver = listOf(taken.row).filter { taken.hooksMayLook },
+            )
         }
         val paysCard = payment.paysCardLast4.takeIf { payment.direction == Direction.DEBIT }
         val happenedAt = occurredAt(payment, row.postedAt.toEpochMilli())
@@ -317,19 +333,10 @@ class SmsIngestPipeline(
         val replaced = bestToRewrite(copies.filter { (_, keep) -> keep == Keep.SECOND }.map { it.first }, payment, receivedAt)
         if (replaced != null) {
             val rewritten = bankVersionOf(replaced, sms, payment, receivedAt, account)
-            // 1.0.0 part I (spec-I.md b3): the bank's SMS may count money in that its first report could not (an email
-            // never counts by itself), or put it before Home's question. An income category it has stays.
-            val moneyIn = moneyInRead(
-                payment, sourceOf(message, payment), account?.type ?: AccountType.from(payment.instrumentType), rewritten.occurredAt,
-                stored = rewritten,
-            ).takeIf { stillPlainMoneyIn(replaced) }
-            // This row is the bank's now: no later report takes it over, so what the person took out stays out.
-            expenses.forgetTakenOut(replaced.id)
-            val income = moneyIn?.let(IncomeAsk::countsAs)
-            val counted = if (income == null) rewritten else rewritten.withChoice(CategoryChoice(income)).copy(scope = ExpenseScope.ME)
-            expenses.update(counted)
+            val taken = takeOver(replaced, rewritten, payment, sourceOf(message, payment), account, byBank = true)
             batch.stored(sms, ReadOutcome.PAYMENT)
-            if (moneyIn != null && income == null && mayAsk(moneyIn, receivedAt, account)) batch.incomeAsks += counted
+            if (taken.mayAsk) batch.incomeAsks += taken.row
+            if (taken.hooksMayLook) batch.takenOver += taken.row
             return
         }
 
@@ -380,6 +387,73 @@ class SmsIngestPipeline(
     }
 
     /**
+     * The payment only an email said so far that the alert [payment] of the app in [row] takes over, of its stored
+     * [copies], or null (W14 review, second look): once the bank SMS cut most payments get no SMS, so the email's row
+     * could settle, split or count nothing for good while the app's own alert, which may, was dropped as a copy.
+     *
+     * Only for an alert of a payment app or a bank's app, with every copy read from an email, and of these the one it most
+     * likely is ([bestToRewrite]). It must still wait, or be money in, and not name another payee: then it stays the
+     * email's, as before.
+     */
+    private suspend fun emailTakenOverBy(row: ReadNotification, payment: ParsedPayment, copies: List<Expense>): Expense? {
+        if (sourceOf(row.packageName).let { it != MoneyInSource.PAYMENT_APP && it != MoneyInSource.BANK_APP }) return null
+        if (!copies.all(PaymentApps::readFromEmail)) return null
+        val email = bestToRewrite(copies, payment, row.postedAt) ?: return null
+        val open = email.direction == Direction.CREDIT || email.status == ExpenseStatus.DETECTED
+        return email.takeIf { open && (!namesAnotherPayee(it, payment) || payeeChanged(it)) }
+    }
+
+    /** Whether [stored] and [payment] both name a payee and it is not the same one ([samePayee]). */
+    private fun namesAnotherPayee(stored: Expense, payment: ParsedPayment): Boolean {
+        val bothNamed = stored.counterparty != null && payment.counterparty != null
+        val bothIds = stored.counterpartyVpa != null && payment.vpa != null
+        return (bothNamed || bothIds) && !samePayee(stored, payment)
+    }
+
+    /**
+     * What a report that took a stored row over left ([takeOver]).
+     *
+     * @param row the row as it is stored now.
+     * @param mayAsk whether Home may ask "Is this income?" about it.
+     * @param hooksMayLook whether the hooks look at it ([IngestResult.takenOver]).
+     */
+    private class Takeover(val row: Expense, val mayAsk: Boolean, val hooksMayLook: Boolean)
+
+    /**
+     * Puts [rewritten] in the place of [stored], the same payment from an earlier report that could do less by itself.
+     *
+     * 1.0.0 part I (spec-I.md b3): the later report may count money in that its first could not (an email never counts by
+     * itself), or put it before Home's question. An income category it has stays.
+     *
+     * @param source what [payment] was read from.
+     * @param byBank whether that is the bank's SMS: no later report takes the row over then, so its marks ("Not income",
+     * "No, something else") go. An app's alert leaves them for the SMS that may still come.
+     */
+    private suspend fun takeOver(
+        stored: Expense,
+        rewritten: Expense,
+        payment: ParsedPayment,
+        source: MoneyInSource,
+        account: Account?,
+        byBank: Boolean,
+    ): Takeover {
+        val moneyIn = moneyInRead(
+            payment, source, account?.type ?: AccountType.from(payment.instrumentType), rewritten.occurredAt, stored = rewritten,
+        ).takeIf { stillPlainMoneyIn(stored) }
+        // Read before the row and its marks change: what its first report could not do by itself, this one may.
+        val hooksMayLook = hooksMayLook(stored, rewritten, account)
+        if (byBank) {
+            expenses.forgetTakenOut(stored.id)
+            expenses.forgetNotPaidBack(stored.id)
+        }
+        val income = moneyIn?.let(IncomeAsk::countsAs)
+        val counted = if (income == null) rewritten else rewritten.withChoice(CategoryChoice(income)).copy(scope = ExpenseScope.ME)
+        expenses.update(counted)
+        val mayAsk = moneyIn != null && income == null && mayAsk(moneyIn, counted.smsReceivedAt ?: counted.occurredAt, account)
+        return Takeover(counted, mayAsk, hooksMayLook)
+    }
+
+    /**
      * What the income rules ask about money in just read (1.0.0 part I, spec-I.md b3), or null for a payment: where it
      * was read from, the type of its account, whether its currency is added, the person's payer rule for its payer,
      * whether an income of its amount was typed by hand, or a salary of it counted, within 3 days of [happenedAt], whether
@@ -421,8 +495,8 @@ class SmsIngestPipeline(
     }
 
     /**
-     * Whether the stored row [stored], about to be rewritten by the bank's SMS, is money in the income rule may still
-     * decide: listed (ADDED), not income already, linked to neither a borrowed loan nor a repayment, and in the category
+     * Whether the stored row [stored], about to be rewritten by a later report ([takeOver]), is money in the income rule
+     * may still decide: listed (ADDED), not income already, linked to neither a borrowed loan nor a repayment, and in the category
      * the app guessed for it (not one the person chose). Nor is it when it was income and is not any more, when the person
      * said never to count its payer, or when it may be a friend paying back:
      * - "Not income" or a settle-up took it out of income ([ExpenseRepository.wasTakenOut]; W10 review, BW10-1).
@@ -439,6 +513,31 @@ class SmsIngestPipeline(
             rule != Category.OTHER && !(couldFollowARule(stored) && rule?.isIncome == true) &&
             !expenses.mayHaveSettledUp(stored)
     }
+
+    /**
+     * Whether the hooks look at the stored row [stored] once a later report made it [rewritten] ([IngestResult.takenOver];
+     * W14 review, BW14a-13), so an email that came first takes nothing away from the bank's SMS or an app's alert:
+     * - A payment that still waits, into an account not switched off, whose first report could not settle or split it: an
+     *   email ([PaymentApps.readFromEmail]), or one that named another payee, or none.
+     * - Money in first read from an email, listed, not income, not used by a loan, that the person did not say no to, and
+     *   that no settle-up matched from a message may be already ([ExpenseRepository.mayHaveSettledUp]).
+     *
+     * Any other row was looked at when it was first read: a split the person undid is not made again.
+     */
+    private suspend fun hooksMayLook(stored: Expense, rewritten: Expense, account: Account?): Boolean {
+        val into = account ?: stored.accountId?.let { accounts.get(it) }
+        if (into?.tracked == false) return false
+        val fromEmail = PaymentApps.readFromEmail(stored)
+        return when (stored.direction) {
+            Direction.DEBIT -> stored.status == ExpenseStatus.DETECTED &&
+                (fromEmail || ruleKey(stored) != ruleKey(rewritten))
+            Direction.CREDIT -> fromEmail && stored.status == ExpenseStatus.ADDED && !stored.category.isIncome &&
+                !expenses.isMoneyInOfALoan(stored.id) && !expenses.saidNotPaidBack(stored.id) && !expenses.mayHaveSettledUp(stored)
+        }
+    }
+
+    /** The key a rule for the payee of [payment] is kept under ("Do this every time"), or null when it names nobody. */
+    private fun ruleKey(payment: Expense): String? = payment.counterparty?.let(CategoryGuesser::merchantKey)?.takeIf { it.isNotEmpty() }
 
     /** Whether the report [stored] was read from counts by a payer rule: a payment app's or a bank app's, not an email or another SMS. */
     private fun couldFollowARule(stored: Expense): Boolean =
@@ -568,15 +667,9 @@ class SmsIngestPipeline(
         }
 
     /**
-     * The stored copy [stored] (from a sender that is not a bank) rewritten with the fields of the bank's SMS. The id,
-     * the person's decision (status), note, scope and share stay as they were, and so does the category, with one
-     * exception: when the bank's SMS says the debit pays a credit card and the copy, not added yet, still has the
-     * category the app guessed for it (not one the person chose), it becomes a Card bill payment, as a new row from
-     * that SMS would (docs/card-bills.md D27). With no payee from either SMS, it is named after the card, as a new row
-     * is. A payee the person changed on it, or took off, stays as they left it ([payeeChanged]; W14 review, BW14a-1):
-     * the UPI ID, reference and account still come from the bank. A payment notification's row becomes an SMS payment in every way: its app is cleared (1.0.0, spec.md b5). An
-     * income category stays as any category does (1.0.0 part I); [storePayment] applies the income rule to a row that
-     * has none.
+     * The stored copy [stored] (from a sender that is not a bank) rewritten with the fields of the bank's SMS
+     * ([versionOf]). A payment notification's row becomes an SMS payment in every way: its app is cleared (1.0.0, spec.md
+     * b5).
      */
     private suspend fun bankVersionOf(
         stored: Expense,
@@ -584,7 +677,27 @@ class SmsIngestPipeline(
         payment: ParsedPayment,
         receivedAt: Instant,
         account: Account?,
-    ): Expense {
+    ): Expense = versionOf(stored, payment, receivedAt, account).copy(
+        paidWith = PaidWith.from(payment.channel),
+        smsId = sms.providerId,
+        smsSender = sms.message.sender,
+        originalMessage = sms.message.body.takeIf { stored.status != ExpenseStatus.IGNORED && account?.tracked != false },
+        lowConfidence = payment.confidence == Confidence.LOW,
+        notificationApp = null,
+    )
+
+    /**
+     * The stored copy [stored] with what a later report of it says ([payment], arrived at [receivedAt] into [account]). The
+     * id, the person's decision (status), note, scope and share stay as they were, and so does the category, with one
+     * exception: when the report says the debit pays a credit card and the copy, not added yet, still has the
+     * category the app guessed for it (not one the person chose), it becomes a Card bill payment, as a new row from
+     * that report would (docs/card-bills.md D27). With no payee from either report, it is named after the card, as a new row
+     * is. A payee the person changed on it, or took off, stays as they left it ([payeeChanged]; W14 review, BW14a-1):
+     * the UPI ID, reference and account still come from the report. An income category stays as any category does (1.0.0
+     * part I); [takeOver] applies the income rule to a row that has none. Whose report it is, how it was paid and how sure
+     * it is are the caller's to set.
+     */
+    private suspend fun versionOf(stored: Expense, payment: ParsedPayment, receivedAt: Instant, account: Account?): Expense {
         val paysCard = payment.paysCardLast4.takeIf { payment.direction == Direction.DEBIT }
         // A payment the person added or set aside (lent, paying back, moved; plan-1.0.md 1.4) never becomes a card bill.
         val becomesCardBill = paysCard != null && stored.category != Category.CARD_BILL &&
@@ -597,17 +710,11 @@ class SmsIngestPipeline(
                 payment.counterparty ?: stored.counterparty ?: paysCard?.let { cardPayee(it) }
             },
             counterpartyVpa = payment.vpa ?: stored.counterpartyVpa,
-            occurredAt = occurredAt(payment, sms.message.receivedAtMillis),
-            paidWith = PaidWith.from(payment.channel),
+            occurredAt = occurredAt(payment, receivedAt.toEpochMilli()),
             accountId = account?.id ?: stored.accountId,
             referenceId = payment.referenceId ?: stored.referenceId,
-            smsId = sms.providerId,
-            smsSender = sms.message.sender,
             smsReceivedAt = receivedAt,
-            originalMessage = sms.message.body.takeIf { stored.status != ExpenseStatus.IGNORED && account?.tracked != false },
-            lowConfidence = payment.confidence == Confidence.LOW,
             paysCardLast4 = paysCard ?: stored.paysCardLast4,
-            notificationApp = null,
         )
     }
 
@@ -625,10 +732,11 @@ class SmsIngestPipeline(
         val app = stored.notificationApp
         if (app != null) {
             val facts = readNotifications?.paymentFactsAt(app, receivedAt).orEmpty()
-            val now = PostKeys.factsKey(
-                stored.direction, stored.amountMinor, stored.currency, stored.referenceId, payee ?: stored.counterpartyVpa,
-            )
-            return facts.isNotEmpty() && now !in facts
+            // A row this app took over from an email may have the email's reference, which its own alert did not print.
+            val now = listOf(stored.referenceId, null).distinct().map { reference ->
+                PostKeys.factsKey(stored.direction, stored.amountMinor, stored.currency, reference, payee ?: stored.counterpartyVpa)
+            }
+            return facts.isNotEmpty() && now.none { it in facts }
         }
         val sender = stored.smsSender ?: return false
         val text = stored.originalMessage ?: return false
@@ -700,6 +808,7 @@ class SmsIngestPipeline(
         val detected = ArrayList<Expense>()
         val credits = ArrayList<Expense>()
         val incomeAsks = ArrayList<Expense>()
+        val takenOver = ArrayList<Expense>()
         val newAccounts = ArrayList<Account>()
         val cardBills = ArrayList<CardBill>()
         val reviewItems = ArrayList<ReviewItem>()
@@ -734,6 +843,7 @@ class SmsIngestPipeline(
             detected = detected.toList(),
             credits = credits.toList(),
             incomeAsks = incomeAsks.toList(),
+            takenOver = takenOver.toList(),
             newAccounts = newAccounts.toList(),
             cardBills = cardBills.toList(),
             reviewItems = reviewItems.toList(),
@@ -767,6 +877,7 @@ operator fun IngestResult.plus(other: IngestResult): IngestResult = IngestResult
     detected = detected + other.detected,
     credits = credits + other.credits,
     incomeAsks = incomeAsks + other.incomeAsks,
+    takenOver = takenOver + other.takenOver,
     newAccounts = newAccounts + other.newAccounts,
     cardBills = cardBills + other.cardBills,
     reviewItems = reviewItems + other.reviewItems,

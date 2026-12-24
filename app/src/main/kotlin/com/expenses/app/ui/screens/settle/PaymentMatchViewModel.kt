@@ -21,13 +21,14 @@ import com.expenses.app.ui.format.shortName
 import com.expenses.parser.Direction
 import java.time.Clock
 import java.time.Duration
-import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** What the friend's balance on Money received is for. */
 sealed interface OwedFor {
@@ -101,7 +102,7 @@ sealed interface PaymentMatchEvent {
     /** "Yes, clear it". */
     data object Yes : PaymentMatchEvent
 
-    /** "No, something else": leaves, nothing changes. */
+    /** "No, something else": leaves; no balance changes. */
     data object No : PaymentMatchEvent
 }
 
@@ -136,11 +137,14 @@ class PaymentMatchViewModel(
             }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), PaymentMatchUiState.Loading)
 
-    /** Handles what the person did. Back and No are handled by the caller. */
+    /** Handles what the person did. The caller leaves the page on Back and No. */
     fun onEvent(event: PaymentMatchEvent) {
         when (event) {
             PaymentMatchEvent.Yes -> clear()
-            PaymentMatchEvent.Back, PaymentMatchEvent.No -> Unit
+            // Kept for the bank's SMS of money an email reported first: it does not settle what the person said no to
+            // (W14 review, BW14a-13). The page is left meanwhile, so the write is not stopped with it.
+            PaymentMatchEvent.No -> viewModelScope.launch { withContext(NonCancellable) { expenses.answerNotPaidBack(creditId) } }
+            PaymentMatchEvent.Back -> Unit
         }
     }
 

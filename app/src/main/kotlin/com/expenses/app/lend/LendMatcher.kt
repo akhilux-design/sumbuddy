@@ -22,7 +22,8 @@ import kotlinx.coroutines.flow.first
  * account the person did not switch off, whose SMS is at most a day old ([SettlementMatcher.CREDIT_WINDOW]), while a
  * loan is open in its currency ([LendMath.suggest]; 1.0.0, spec-G.md R3 and edge case 13: a $50 money in asks about a
  * dollar loan; W8 review, BW8-3). It
- * works signed out. It never writes a repayment and claims no payment. History scans do not run hooks, so older money
+ * works signed out. Money in an email reported first was asked about then, so it is not asked about again when the
+ * bank's SMS or an app's alert takes it over ([IngestResult.takenOver]). It never writes a repayment and claims no payment. History scans do not run hooks, so older money
  * in is marked from its Expense detail. Nothing of the SMS is shown, kept or logged.
  *
  * @param notify posts the notification of a credit ([LendNotifications.post] in the app).
