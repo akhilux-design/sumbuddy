@@ -53,8 +53,9 @@ private val CheckCardStroke = 1.5.dp
 
 /**
  * Needs review (design 02-everyday/19-needs-review): bank messages that could not be read for sure. The open one
- * is a card with the message, the amount (filled in when the text has one), "Paid to", Save and Not a spend; the
- * others are folded rows marked "Check this" that open when tapped. With nothing left, an empty state says so.
+ * is a card with the message, the amount (filled in when the text has one), "Paid to" ("From" for a message read as money
+ * that came in, design/spec/v1.0.0 G 228d), Save and Not a spend; the others are folded rows marked "Check this" that open
+ * when tapped. With nothing left, an empty state says so.
  *
  * @param state what to show; see [NeedsReviewUiState].
  * @param onEvent called with what the person did; see [NeedsReviewEvent].
@@ -184,7 +185,8 @@ private fun CheckCard(entry: ReviewEntry, form: ReviewForm, onEvent: (NeedsRevie
         AppInput(
             value = form.payee,
             onValueChange = { onEvent(NeedsReviewEvent.PayeeChanged(it)) },
-            label = stringResource(R.string.payment_input_paid_to),
+            // Money that came in is from someone, as on its own page and in its Edit (1.0.0, G 228d).
+            label = stringResource(if (isMoneyInMessage(entry.body)) R.string.payment_detail_from else R.string.payment_input_paid_to),
             modifier = Modifier.fillMaxWidth(),
             keyboardOptions = KeyboardOptions(
                 capitalization = KeyboardCapitalization.Words,

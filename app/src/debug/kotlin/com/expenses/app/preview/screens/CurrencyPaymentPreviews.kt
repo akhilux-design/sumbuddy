@@ -45,7 +45,8 @@ import java.time.LocalDateTime
  * Needs review with a message in dollars (G 228) and the export's Saved bar (G 212, scrolled to the end as 89). G 219
  * and H 245 are with the photo previews. Not drawn: "payment-g216-cents-cut" (decimals cut by a chip), "payment-g221-
  * keep-apart" (the question before Add US dollars), "payment-g228-not-added" and "payment-g228-another-currency" (b8).
- * Drawn since: "payment-g221c-a-refund-in-us-dollars-not-added", and "payment-g221-money-in-not-added" as G 221b.
+ * Drawn since: "payment-g221c-a-refund-in-us-dollars-not-added", "payment-g221-money-in-not-added" as G 221b, and
+ * "payment-g228d-needs-review-money-that-came-in".
  * Not drawn when built (W9 review): "payment-g221-money-in-not-added" (money in, in a currency not added, BW9-7),
  * "payment-g220-edit-us-dollars" (Edit with no Count it in, BW9-2) and "payment-g223-add-to-expenses-us-dollars" (Add
  * to expenses for a dollar payment, no Count it in, BW9-2).
@@ -105,6 +106,9 @@ val currencyPaymentPreviews: List<PreviewEntry> = listOf(
             state = DollarReview.withForm { it.copy(amountText = "", currency = Expense.INR, messageCurrency = "XXX") },
             onEvent = {},
         )
+    },
+    PreviewEntry(name = "payment-g228d-needs-review-money-that-came-in", fullScreen = true) {
+        NeedsReviewScreen(state = MoneyInReview, onEvent = {})
     },
     PreviewEntry(name = "stats-g212-statistics-export-us-dollars", fullScreen = true) {
         InUsd { StatsAtTheEnd() }
@@ -274,6 +278,21 @@ private val DollarReview: NeedsReviewUiState.Shown = (PaymentSamples.needsReview
         ),
     )
 }
+
+/** G 228d: SBI's message of money that came in, without its amount; the person typed ₹2,000. */
+private val MoneyInReview: NeedsReviewUiState.Shown = (PaymentSamples.needsReview as NeedsReviewUiState.Shown).copy(
+    items = listOf(
+        ReviewEntry(
+            id = 1,
+            sender = "VM-SBIINB",
+            body = "Your a/c no. XXXXXXXX7788 is credited by Rs. on 10-11-26 by a/c linked to mobile " +
+                "8XXXXXX456-KAVITA RAO (IMPS Ref no 631445612378). -SBI",
+            date = LocalDate.of(2026, 11, 10),
+            amountMinor = null,
+        ),
+    ),
+    form = ReviewForm(itemId = 1, amountText = "2,000", payee = "Kavita Rao", amountError = false, saving = false),
+)
 
 /** [this] with its form changed by [change]. */
 private fun NeedsReviewUiState.Shown.withForm(change: (ReviewForm) -> ReviewForm) = copy(form = form?.let(change))
