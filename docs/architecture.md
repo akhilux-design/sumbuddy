@@ -666,12 +666,27 @@ what a way in asks for is new each time. `openAdd` puts an `AddRequest` (a numbe
 from, whether a fresh form counts in Family, whether it opens on Income) under `ADD_REQUEST_KEY` on Home's entry and
 opens the tab; `AddExpenseViewModel.shown(request)` answers it. A form with an amount, a word or a photo in it is a
 draft and stays as it was left, also after Android stopped the app; an empty one starts fresh, in the open currency.
-No draft stays past the day it was made, past its currency, or past Add. The day is looked at on each opening and when
-the app comes back to the front (`AppContainer.foregrounds`). Everything stays in the tab's saved state and in the
-photo cache; nothing of it is in the database until Add, which stores it once even when the app was stopped in
-between. Expense added opens above the tabs, with `returnTo` for where Done, Back and Undo lead: Home, the tab the Add
-tab was opened from (`returnToTab`), or the page under it (`RETURN_UNDER`, Your month). `AppLink.AddExpense`, the
-launcher shortcut and the Quick Settings tile, opens the tab over Home, and does nothing while the form already shows.
+"Add income" moves a draft to Income only when it holds no photo and nothing a photo filled. No draft stays past the day
+it was made, past its currency, or past Add. The day is looked at on each opening and when the app comes back to the
+front (`AppContainer.foregrounds`), but not on the return from the form's own camera or photo picker. Everything stays
+in the tab's saved state and in the photo cache; nothing of it is in the database until Add, which stores it once even
+when the app was stopped in between. A form that is added, made fresh or gone deletes its photo from the cache. The form
+of a stopped app is there again only when Add opens; until then its photo waits for the sweep at the app's next start on
+a later day (`KeptPhotoSweep`).
+
+Back from the tab goes to the tab it was opened from (`openTab`), and the draft stays. Expense added opens above the
+tabs, in place of the Add tab; `returnTo` says where it leads:
+
+- **The name of a tab**, the one the Add tab was opened from: Done, Back and Undo all go there (`returnToTab`), and the
+  expense's page opens over it.
+- **`RETURN_UNDER`** (Your month's "+ Add income"): all three go to the page under it.
+- **Empty** (Add to expenses, and a group's own form): Done goes to Home, Back to the page under it; Undo reopens Add to
+  expenses for a payment read on the phone, and else goes to the page under it.
+
+Undo there does nothing in the page's first 0.8 seconds (`UNDO_AFTER_MILLIS`): it lies where the bar was, and a tap
+meant for a tab took the new row back. After a split typed in the tab, Done on Split. Sorted. and leaving Same split?
+go to that same tab (`leaveSplit`); Undo shows the form again with what was typed. `AppLink.AddExpense`, the launcher
+shortcut and the Quick Settings tile, opens the tab over Home, and does nothing while the form already shows.
 
 Every navigate-on-click goes through `rememberNavigateOnce()` (it runs only while the screen is resumed) and
 destinations that a double tap could stack use `launchSingleTop`; Back from a screen uses `navController.leave(entry)`.
@@ -928,13 +943,13 @@ Part of 1.0.0, off until the person turns it on (docs/product.md "Small payments
 Fill in from a photo on Add expense (1.0.0; docs/product.md "Photo entry"). Package `com.expenses.app.photo`; the
 form's part is `AddExpensePhotoRow.kt`, `PhotoSheet.kt` and `AddExpenseViewModel`.
 
-- **The files.** `PhotoFiles` has two folders in the app's private storage: `cacheDir/photos` for the photo in the
-  form (deleted with the form; what a stopped app left there goes at a later start) and `filesDir/expense-photos` for
-  one kept with an expense, at most 1,600 pixels on its long side, JPEG quality 80, written anew without its location
-  or camera data. File names are made here and nothing else is ever opened. "Take a photo" hands the camera app one
-  empty cache file through `PhotoFileProvider`, so the app has no camera permission; "Choose from your photos" uses
-  Android's photo picker, so it asks for no permission either. Deleting an expense deletes its photo, and
-  `KeptPhotoSweep` clears once a day what was left behind.
+- **The files.** `PhotoFiles` has two folders in the app's private storage: `cacheDir/photos` for the photo in the form
+  (deleted with the form; what a stopped app left there goes at its first start on a later day) and
+  `filesDir/expense-photos` for one kept with an expense, at most 1,600 pixels on its long side, JPEG quality 80,
+  written anew without its location or camera data. File names are made here and nothing else is ever opened. "Take a
+  photo" hands the camera app one empty cache file through `PhotoFileProvider`, so the app has no camera permission;
+  "Choose from your photos" uses Android's photo picker, so it asks for no permission either. Deleting an expense
+  deletes its photo, and `KeptPhotoSweep` clears once a day what was left behind.
 - **The reader.** `PhotoReader` is the interface, `MlKitPhotoReader` the only class that knows ML Kit. Nothing of ML
   Kit runs before `prepare()`, on the first tap of the photo row: its start-up provider is taken out of the manifest.
   `prepare()` asks Google Play services for the models, which it downloads once; `readiness` says where that is, or

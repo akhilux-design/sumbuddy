@@ -560,13 +560,17 @@ and `ui/screens/income/`.
 ## Add in the bar (decided 2026-12-23, 1.0.0)
 
 The bottom bar has five items: Home, Groups, Add, Activity, You. Add is a round plus in the middle. A tap opens Add
-expense in its own tab, with Expense | Income first, so one place adds both. Saving goes back to the tab the person
-came from. Leaving the tab keeps what was typed until it is added, the day ends or the app is closed. Home has no
-floating Add button. A group's Add expense, Your month's Add income and editing stay their own pages. With larger text
-or a narrow phone the bar shows icons alone; screen readers still say each tab's name.
+expense in its own tab, with Expense | Income first, so one place adds both. After saving, "Added to November" shows;
+its Done, Undo and Back lead to the tab the person came from, and so does Done after a split. Undo there works once the
+page has shown for 0.8 seconds: it lies where the bar was, and a tap meant for a tab must not take the new expense
+back. Back from the form goes to that tab too. Leaving the tab keeps what was typed until it is added, the day ends,
+its currency is removed or the app is closed; a form with no amount, no word and no photo starts afresh. Home has no
+floating Add button. A group's Add expense, Your month's Add income and editing stay their own pages. When one tab's
+name does not fit (larger text, a narrow phone) the bar shows icons alone on every tab; screen readers still say each
+tab's name.
 Keep this photo is on by default when a photo is in Add expense; the person's Off holds for that form, and a split
-never keeps its photo. A photo in a form left unfinished is deleted at the latest when the app is next opened on a
-later day.
+never keeps its photo. A photo in a form left unfinished is deleted with the form: when the app next comes to the front
+on a later day, or, if Android had stopped the app meanwhile, when the app next starts or Add next opens on a later day.
 
 ## Distribution and privacy (2026-11-20)
 
