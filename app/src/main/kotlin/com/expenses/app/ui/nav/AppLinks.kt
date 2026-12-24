@@ -101,19 +101,22 @@ fun AppLink.route(): Any = when (this) {
 /**
  * Opens [link] the way a notification or a link should: on a fresh stack above Home, so Back from it goes to Home
  * whatever screen was open before (the screens above Home are saved as a tab switch saves them). Before this, a
- * notification's Split opened on top of whatever was open, and Back went there.
+ * notification's Split opened on top of whatever was open, and Back went there. A finished page is dropped, not saved
+ * ([dropFinished]).
  *
  * Quick add ([AppLink.AddExpense]) while Add expense is already the screen on top, as the Add tab or a page, changes
  * nothing: the amount and whatever else was typed stay (spec b7, edge case 19). Otherwise it opens the Add tab as from Home
  * ([openAdd]; 1.0.0 part J, spec-J.md R41), never on Family.
  */
 fun NavController.openLink(link: AppLink) {
-    if (link == AppLink.Family) {
-        openFamilyMonth(keepScreens = true)
-        return
-    }
+    endBackSettles()
     if (link == AppLink.AddExpense) {
         if (currentDestination?.hasRoute<AddExpense>() != true) openAdd(from = MainTab.Home)
+        return
+    }
+    dropFinished()
+    if (link == AppLink.Family) {
+        openFamilyMonth(keepScreens = true)
         return
     }
     navigate(link.route()) {

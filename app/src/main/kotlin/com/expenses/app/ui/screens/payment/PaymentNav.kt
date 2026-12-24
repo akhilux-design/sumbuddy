@@ -67,14 +67,15 @@ import com.expenses.app.ui.nav.PayBack
 import com.expenses.app.ui.nav.RETURN_UNDER
 import com.expenses.app.ui.nav.RecurringSplitOffer
 import com.expenses.app.ui.nav.RepaidMatch
+import com.expenses.app.ui.nav.SPLIT_DAY_KEY
 import com.expenses.app.ui.nav.SplitPayment
 import com.expenses.app.ui.nav.SplitTyped
+import com.expenses.app.ui.nav.backFromAdd
 import com.expenses.app.ui.nav.homeEntry
 import com.expenses.app.ui.nav.isCurrent
 import com.expenses.app.ui.nav.leave
 import com.expenses.app.ui.nav.mainTab
 import com.expenses.app.ui.nav.openAdd
-import com.expenses.app.ui.nav.openTab
 import com.expenses.app.ui.nav.rememberNavigateOnce
 import com.expenses.app.ui.nav.returnToTab
 import com.expenses.app.ui.theme.LocalAppHaptics
@@ -518,7 +519,7 @@ private fun AddTabRoute(navController: NavController, contentPadding: PaddingVal
         }
     }
     // Under the sheet's own: Back goes where the person came from and keeps the draft (R27, R28).
-    BackHandler { if (navController.currentDestination?.hasRoute<AddTab>() == true) navController.openTab(request.from) }
+    BackHandler { if (navController.currentDestination?.hasRoute<AddTab>() == true) navController.backFromAdd(request.from) }
     // Not before the form is ready, or a draft of yesterday would show for a moment; the bar shows meanwhile.
     if (!ready) return
     AddExpenseScreen(
@@ -529,6 +530,8 @@ private fun AddTabRoute(navController: NavController, contentPadding: PaddingVal
                 AddExpenseEvent.Next -> viewModel.splitDraft()?.let { draft ->
                     once {
                         focusManager.clearFocus()
+                        // The split pages are the draft's: they stay as long as it does (openAdd).
+                        navController.currentBackStackEntry?.savedStateHandle?.set(SPLIT_DAY_KEY, state.today.toEpochDay())
                         navController.navigate(SplitTyped(draft.encode())) { launchSingleTop = true }
                     }
                 }

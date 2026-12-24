@@ -41,9 +41,11 @@ import androidx.work.Configuration
 import androidx.work.impl.WorkManagerImpl
 import com.expenses.app.ExpensesApplication
 import com.expenses.app.data.income.IncomeFixtures.moneyIn
+import com.expenses.app.data.category.Category
 import com.expenses.app.data.model.Expense
 import com.expenses.app.data.model.ExpenseScope
 import com.expenses.app.data.model.ExpenseSource
+import com.expenses.app.data.model.ExpenseStatus
 import com.expenses.app.data.settings.TrackingMode
 import com.expenses.app.di.AppContainer
 import com.expenses.app.ui.components.MainTab
@@ -709,6 +711,252 @@ class AddTabNavTest {
         assertFalse(on(SplitAdded::class))
         tap(MainTab.Add)
         assertEmptyForm()
+    }
+
+    // ---- Nothing finished comes back, and Back goes to the tab (W12 review, BW12-1, BW12-2) ----
+
+    /** A payment the phone detected, as its notification offers it. */
+    private fun detected(): Long = runBlocking {
+        app.expenses.insert(
+            Expense(
+                amountMinor = 25_000, currency = Expense.INR, direction = Direction.DEBIT, counterparty = "Swiggy",
+                category = Category.FOOD, occurredAt = clock.instant(), source = ExpenseSource.SMS, status = ExpenseStatus.DETECTED,
+            ),
+        )
+    }
+
+    private fun open(link: AppLink) {
+        compose.runOnUiThread { nav.openLink(link) }
+        compose.waitForIdle()
+    }
+
+    /** The Add expense tile or shortcut; the form is ready. */
+    private fun quickAdd() {
+        open(AppLink.AddExpense)
+        waitFor("the Add tab") { on(AddTab::class) }
+        waitForForm()
+        tab("Add").assertIsSelected()
+    }
+
+    /** BW12-1, finding 1 (1): a cold start, a detected payment added, the app left on Expense added, then the tile. */
+    @Test fun backFromQuickAddNeverShowsAFinishedExpenseAdded() {
+        for (stopped in listOf(false, true)) {
+            if (stopped) stopAndOpen() else show()
+            open(AppLink.Payment(detected()))
+            waitFor("Add to expenses") { on(AddToExpenses::class) && shows("Add to $month") }
+            add()
+            waitFor("Expense added") { on(ExpenseAdded::class) && shows("Done") }
+            leaveAndOpen()
+            if (stopped) stopAndOpen()
+            quickAdd()
+            assertEmptyForm()
+            back()
+            assertOn(MainTab.Home)
+            assertFalse(shows("Undo"))
+            // Nor by a tap on the open Home, nor from another tab.
+            tap(MainTab.Home)
+            tap(MainTab.You)
+            tap(MainTab.Home)
+        }
+        assertEquals("both stay added", 2, rows().size)
+    }
+
+    /** Findings 1 (3) and 6: a page of Home was closed by a link; Back from the plus shows the Home it was tapped on. */
+    @Test fun backToHomeNeverShowsAPageALinkClosed() {
+        val id = runBlocking { app.expenses.addManual(10_000, "Tea", Category.FOOD, clock.instant()) }
+        show()
+        for (visitYou in listOf(false, true)) {
+            if (visitYou) {
+                // Home reached through the bar: the page a link closed comes back with it, once, as in any tab.
+                tap(MainTab.You)
+                compose.runOnUiThread { nav.openTab(MainTab.Home) }
+                compose.waitForIdle()
+                back()
+                assertOn(MainTab.Home)
+            }
+            for (page in listOf(ExpenseDetail(id), MonthView.of(YearMonth.now(clock)))) {
+                compose.runOnUiThread { nav.navigate(page) }
+                compose.waitForIdle()
+                open(AppLink.Update())
+                back()
+                assertOn(MainTab.Home)
+                tap(MainTab.Add)
+                type("450", "Lunch")
+                back()
+                assertOn(MainTab.Home)
+                // The draft is kept all the same, also past another tab.
+                tap(MainTab.You)
+                tap(MainTab.Add)
+                assertEquals("450", form().amountText)
+                back()
+                assertOn(MainTab.You)
+                tap(MainTab.Add)
+                add()
+                waitFor("Expense added") { on(ExpenseAdded::class) && shows("Done") }
+                button("Done").performClick()
+                assertOn(MainTab.You)
+                back()
+                assertOn(MainTab.Home)
+            }
+        }
+    }
+
+    /** Finding 1: straight from a page of Home to the tile, then Back: Home, "whatever was open before". */
+    @Test fun backFromQuickAddOverAPageOfHomeIsHome() {
+        show()
+        compose.runOnUiThread { nav.navigate(MonthView.of(YearMonth.now(clock))) }
+        compose.waitForIdle()
+        quickAdd()
+        back()
+        assertOn(MainTab.Home)
+    }
+
+    /** Finding 1 (2): an income added on Your month, left on Expense added. The month is kept with its tab, the page is not. */
+    @Test fun expenseAddedOverYourMonthIsDropped() {
+        show()
+        for (from in listOf(MainTab.Home, MainTab.Activity)) {
+            tap(from)
+            compose.runOnUiThread { nav.navigate(MonthView.of(YearMonth.now(clock))) }
+            compose.waitForIdle()
+            compose.runOnUiThread { nav.navigate(AddExpense(income = true, day = LocalDate.now(clock).toEpochDay())) }
+            waitFor("the page") { on(AddExpense::class) && shows("Add income") }
+            amount().performTextInput("2000")
+            button("Add income").performClick()
+            waitFor("Expense added") { on(ExpenseAdded::class) && shows("Done") }
+            quickAdd()
+            back()
+            assertOn(MainTab.Home)
+            // The unfinished page under it comes back with its tab, as any page a link closed.
+            compose.runOnUiThread { nav.openTab(from) }
+            compose.waitForIdle()
+            assertTrue("$from: on ${nav.currentDestination?.route}", on(MonthView::class))
+            back()
+            tap(MainTab.Home)
+        }
+    }
+
+    /** Findings 2 and 8: Split. Sorted. over the Add tab's form, left without Done. */
+    @Test fun aFinishedSplitIsNeverSeenAgain() {
+        show()
+        // What closes the page, and what asks for the form next.
+        val ways = listOf<Pair<String, () -> Unit>>(
+            "the tile" to { quickAdd() },
+            "a link, then the plus" to {
+                open(AppLink.Update())
+                back()
+                tap(MainTab.Add)
+            },
+            "the family link, then the plus" to {
+                open(AppLink.Family)
+                tap(MainTab.Add)
+            },
+            "a stop, then the tile" to {
+                stopAndOpen()
+                quickAdd()
+            },
+            "a link, a stop, a day, then the plus" to {
+                open(AppLink.Update())
+                clock.ahead += Duration.ofDays(1)
+                stopAndOpen()
+                back()
+                tap(MainTab.Add)
+            },
+            "a day, then the tile" to {
+                leaveAndOpen(days = 1)
+                quickAdd()
+            },
+        )
+        for ((name, way) in ways) {
+            tap(MainTab.Activity)
+            tap(MainTab.Add)
+            type("450", "Lunch")
+            compose.runOnUiThread { nav.navigate(SplitAdded("split")) }
+            compose.waitForIdle()
+            way()
+            assertTrue("$name: on ${nav.currentDestination?.route}", on(AddTab::class))
+            assertEmptyForm()
+            assertEquals(name, MainTab.Home, request().from)
+            back()
+            assertOn(MainTab.Home)
+        }
+    }
+
+    /** The same over a page: a group's form is dropped with the split typed in it, and the group stays with its tab. */
+    @Test fun aFinishedSplitOfAPageTakesItsFormAlong() {
+        show()
+        val group = "a0000000-0000-4000-8000-000000000001"
+        tap(MainTab.Groups)
+        compose.runOnUiThread { nav.navigate(AddExpense(groupId = group)) }
+        waitFor("the page") { on(AddExpense::class) && shows("Split this") }
+        compose.runOnUiThread { nav.navigate(SplitAdded("split")) }
+        compose.waitForIdle()
+        quickAdd()
+        tap(MainTab.Groups)
+        assertOn(MainTab.Groups)
+    }
+
+    /** Every page that says something is done goes, over whatever page it lies on; what is under it stays. */
+    @Test fun noFinishedPageIsSavedWithItsTab() {
+        show()
+        val pages = listOf(ExpenseAdded(1), LoanAdded(1), LoanRepaid(1), PaidBack(1), BalanceCleared("g", "m", 100))
+        for (page in pages) for (link in listOf(AppLink.Update(), AppLink.Family, AppLink.AddExpense)) {
+            tap(MainTab.You)
+            compose.runOnUiThread {
+                nav.navigate(AccountsAndCards)
+                nav.navigate(page)
+                nav.openLink(link)
+                nav.openTab(MainTab.You)
+            }
+            compose.waitForIdle()
+            assertTrue("$page, $link: on ${nav.currentDestination?.route}", on(AccountsAndCards::class))
+            back()
+            tap(MainTab.Home)
+        }
+    }
+
+    /** Edge case 32: a split left half done is not finished. The same day the plus and quick add show it, over its form. */
+    @Test fun aSplitLeftHalfDoneComesBackTheSameDayOnly() {
+        show()
+        for (later in listOf(false, true)) for (link in listOf(false, true)) {
+            tap(MainTab.You)
+            tap(MainTab.Add)
+            type("450", "Lunch")
+            compose.onNode(hasText("Split this") and hasClickAction()).performScrollTo().performClick()
+            waitFor("the split's button") { shows("Next: choose split") }
+            button("Next: choose split").performClick()
+            // Signed out, Split it asks for sign-in first, over itself.
+            waitFor("Sign in") { on(SignIn::class) }
+            if (link) {
+                open(AppLink.Update())
+                back()
+            }
+            if (later) leaveAndOpen(days = 1)
+            compose.runOnUiThread { nav.openLink(AppLink.AddExpense) }
+            if (later) {
+                waitForForm()
+                assertTrue("on ${nav.currentDestination?.route}", on(AddTab::class))
+                assertEmptyForm()
+                back()
+                assertOn(MainTab.Home)
+            } else {
+                compose.waitForIdle()
+                assertTrue("on ${nav.currentDestination?.route}", on(SignIn::class))
+                back()
+                waitFor("the form") { on(AddTab::class) }
+                waitForForm()
+                assertEquals("450", form().amountText)
+                viewModel().onEventOnMain(AddExpenseEvent.SplitThisChanged(false))
+                add()
+                waitFor("Expense added") { on(ExpenseAdded::class) && shows("Done") }
+                button("Done").performClick()
+                assertOn(MainTab.Home)
+            }
+        }
+    }
+
+    private fun AddExpenseViewModel.onEventOnMain(event: AddExpenseEvent) {
+        compose.runOnUiThread { onEvent(event) }
+        compose.waitForIdle()
     }
 
     // ---- The ways in (R37 to R41) ----
