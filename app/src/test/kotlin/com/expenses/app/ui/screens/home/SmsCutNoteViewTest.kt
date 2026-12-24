@@ -108,7 +108,7 @@ class SmsCutNoteViewTest {
 
         compose.onNodeWithText("HEADS UP").assertIsDisplayed()
         compose.onNodeWithText(
-            "From January, many banks stop sending an SMS for payments of ₹500 or less. SumBuddy still reads every " +
+            "From January, some banks stop sending an SMS for payments of ₹500 or less. SumBuddy still reads every " +
                 "SMS that comes, so some small payments may not show up.",
         ).assertIsDisplayed()
         compose.onNodeWithText("Add an expense in two taps").assertIsDisplayed()
@@ -130,7 +130,7 @@ class SmsCutNoteViewTest {
         show(SmsCutNoteSamples.manualSheet)
 
         compose.onNodeWithText(
-            "From January, many banks stop sending an SMS for payments of ₹500 or less. These make adding small " +
+            "From January, some banks stop sending an SMS for payments of ₹500 or less. These make adding small " +
                 "payments quicker:",
         ).assertIsDisplayed()
         assertEquals(0, compose.onAllNodesWithText("SumBuddy still reads", substring = true).fetchSemanticsNodes().size)
@@ -140,7 +140,21 @@ class SmsCutNoteViewTest {
     @Test fun fromJanuaryTheSheetSaysSince() {
         show(SmsCutNoteSamples.sheetSinceJanuary)
 
-        compose.onNodeWithText("Since January, many banks no longer send an SMS", substring = true).assertIsDisplayed()
+        compose.onNodeWithText(
+            "Since January, some banks no longer send an SMS for payments of ₹500 or less. SumBuddy still reads every " +
+                "SMS that comes, so some small payments may not show up.",
+        ).assertIsDisplayed()
+    }
+
+    /** Not drawn: the manual mode's words from 1 Jan. */
+    @Test fun fromJanuaryTheManualSheetSaysSince() {
+        val since = checkNotNull(SmsCutNoteSamples.manualSheet.note).copy(date = NoteDate.SinceJanuary)
+        show(SmsCutNoteSamples.manualSheet.copy(note = since))
+
+        compose.onNodeWithText(
+            "Since January, some banks no longer send an SMS for payments of ₹500 or less. These make adding small " +
+                "payments quicker:",
+        ).assertIsDisplayed()
     }
 
     /** D 72 and D 73: the tick rows say "Done" in words; the tile's has nothing to tap, payment notifications' opens. */

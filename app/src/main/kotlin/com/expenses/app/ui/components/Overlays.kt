@@ -465,8 +465,8 @@ fun BottomSheet(
                         heading()
                         OnRaisedSurface { content() }
                     }
-                    // D 80: while the part above is cut, a hairline across the footer's top, and 24 under it, shows
-                    // there is more. When everything fits (D 76, D 78) the footer sits 16 under it, with no line.
+                    // D 76, D 80: while the part above is cut, a hairline across the footer's top, and 24 under it,
+                    // shows there is more. When everything fits (D 78) the footer sits 16 under it, with no line.
                     OnRaisedSurface {
                         Column(
                             modifier = Modifier.fillMaxWidth().lineWhileCut(scroll, below = Space.s24),

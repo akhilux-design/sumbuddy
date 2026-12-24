@@ -148,7 +148,7 @@ data class WaitingElsewhere(val count: Int, val currency: String?) {
 
 /**
  * Home's note about the banks' SMS for small payments (spec b9; design/spec/v1.0.0 D 70 to D 81): from January 2027
- * many banks stop sending an SMS for payments of ₹500 or less. The banner "Fewer SMS for small payments" / "₹500 or
+ * some banks stop sending an SMS for payments of ₹500 or less. The banner "Fewer SMS for small payments" / "₹500 or
  * less, from January" opens the note as a sheet ([sheet]) with the words for the date and the tracking mode, a row that
  * offers the Quick add tile, a row that offers payment notifications, and "Got it", which ends it for good.
  *
@@ -173,10 +173,10 @@ data class SmsCutNote(
 
 /** The words of the note follow the date (spec b9): the banks' change starts on 1 January 2027. */
 enum class NoteDate {
-    /** Before 1 Jan 2027: "₹500 or less, from January"; "From January, many banks stop sending ..." (D 70, D 78). */
+    /** Before 1 Jan 2027: "₹500 or less, from January"; "From January, some banks stop sending ..." (D 70, D 78). */
     FromJanuary,
 
-    /** From 1 Jan 2027: "₹500 or less, since January"; "Since January, many banks no longer send ..." (D 75). */
+    /** From 1 Jan 2027: "₹500 or less, since January"; "Since January, some banks no longer send ..." (D 75). */
     SinceJanuary,
 }
 

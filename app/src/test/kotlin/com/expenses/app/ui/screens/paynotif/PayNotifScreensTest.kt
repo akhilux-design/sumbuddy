@@ -79,6 +79,31 @@ class PayNotifScreensTest {
         compose.onAllNodesWithText(text, substring = true, useUnmergedTree = true).fetchSemanticsNodes().size
 
     /** A 14. */
+    /**
+     * The intro (A 02, A 21): "some banks", as not every bank stops, in the words for the date, and "The payment is
+     * kept", as more than its amount is.
+     */
+    private fun introSays(sinceJanuary: Boolean, first: String) {
+        compose.setContent {
+            AppTheme(dark = false) {
+                PayNotifIntroScreen(state = PayNotifIntroUiState(sinceJanuary = sinceJanuary, accessOff = false), onEvent = {})
+            }
+        }
+        assertEquals(
+            1,
+            count(
+                "$first an SMS for small payments. SumBuddy can also look for payments in notifications from a few apps. " +
+                    "It may catch only some: many apps post nothing when you pay.",
+            ),
+        )
+        assertEquals(1, count("The payment is kept. The notification's text is never stored or uploaded."))
+    }
+
+    @Test fun theIntroSaysSomeBanksStopFromJanuary() = introSays(sinceJanuary = false, first = "From January, some banks stop sending")
+
+    @Test fun theIntroSaysSomeBanksStoppedSinceJanuary() =
+        introSays(sinceJanuary = true, first = "Since January, some banks no longer send")
+
     @Test fun expenseDetailSaysWhereItCameFrom() {
         compose.setContent {
             AppTheme(dark = false) {

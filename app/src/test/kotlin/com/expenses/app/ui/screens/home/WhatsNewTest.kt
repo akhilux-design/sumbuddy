@@ -93,16 +93,17 @@ class WhatsNewTest {
     }
 
     /**
-     * 1.0.0's six notes (build/keep/v1.0.0/plan-1.0.md 2.6; design/spec/v1.0.0 D 76, G 229), in the plan's order, in its
-     * words and with its icons: what nothing else announces first (money you borrowed, other currencies, fill in from a
-     * photo), then Quick add, Payment notifications and the help.
+     * 1.0.0's seven notes (build/keep/v1.0.0/plan-1.0.md 2.6; design/spec/v1.0.0 D 76, G 229), in the plan's order, in
+     * the words the owner approved and with their icons: Income first, then what nothing else announces (money you
+     * borrowed, other currencies, fill in from a photo), then Quick add, Payment notifications and the help.
      */
-    @Test fun theSixNotesOf100FollowThePlan() {
+    @Test fun theSevenNotesOf100FollowThePlan() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         assertEquals(8, WhatsNew100.versionCode)
         assertEquals("1.0.0", WhatsNew100.versionName)
         assertEquals(
             listOf(
+                "Income" to "Add salary or pocket money with the plus in the bar. Home shows it beside what you spent.",
                 "Money you borrowed" to
                     "Mark money in as borrowed. A payment that gives it back is not spending: choose Lent or paid back on it.",
                 "Other currencies" to "Spend in another currency? Add it in You > Currency. It stays apart from your rupees.",
@@ -114,7 +115,15 @@ class WhatsNewTest {
             WhatsNew100.notes.map { context.getString(it.title) to context.getString(it.body) },
         )
         assertEquals(
-            listOf(AppIcon.Cash, AppIcon.Coins, AppIcon.Camera, AppIcon.Plus, AppIcon.Bell, AppIcon.Help),
+            listOf(
+                AppIcon.Sprout,
+                AppIcon.Cash,
+                AppIcon.Coins,
+                AppIcon.Camera,
+                AppIcon.Plus,
+                AppIcon.Bell,
+                AppIcon.Help,
+            ),
             WhatsNew100.notes.map { it.icon },
         )
         assertEquals(WhatsNew100Notes.InOrder, WhatsNew100.notes)
@@ -135,8 +144,9 @@ class WhatsNewTest {
     }
 
     /**
-     * The notes are short and plain: they never lead with SMS and never name Plus or anything paid. And a release must
-     * ship notes for itself or none: notes left for an older version would never show.
+     * The notes are short and plain: they never lead with SMS and never name Plus or anything paid (the "plus in the
+     * bar", in small letters, is the Add tab's sign). And a release must ship notes for itself or none: notes left for
+     * an older version would never show.
      */
     @Test fun theShippedNotesFollowTheRules() {
         val notes = ShippedWhatsNew ?: return
@@ -148,7 +158,7 @@ class WhatsNewTest {
         val lines = notes.notes.flatMap { listOf(context.getString(it.title), context.getString(it.body)) }
         assertFalse("the first note leads with SMS", lines.first().contains("SMS", ignoreCase = true))
         lines.forEach { line ->
-            assertFalse("\"$line\" names Plus", Regex("\\bplus\\b", RegexOption.IGNORE_CASE).containsMatchIn(line))
+            assertFalse("\"$line\" names Plus", Regex("\\bP(?i:lus)\\b").containsMatchIn(line))
             assertFalse("\"$line\" names a price", Regex("₹|\\bpaid plan\\b|\\bsubscri", RegexOption.IGNORE_CASE).containsMatchIn(line))
         }
     }

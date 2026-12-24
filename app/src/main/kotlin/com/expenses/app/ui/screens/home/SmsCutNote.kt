@@ -37,7 +37,7 @@ import java.time.ZoneId
 /** The banks' rule is India's: the date the words change on is read in India, whatever the phone's time zone. */
 internal val IndiaZone: ZoneId = ZoneId.of("Asia/Kolkata")
 
-/** The day many banks stop sending an SMS for payments of ₹500 or less (ICICI a week later; spec b9). */
+/** The day some banks stop sending an SMS for payments of ₹500 or less (ICICI a week later; spec b9). */
 internal val SmsCutStart: LocalDate = LocalDate.of(2027, 1, 1)
 
 /** Which words the note uses at [now]: "from January" before 1 Jan 2027 in India, "since January" from then on (D 75). */

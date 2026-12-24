@@ -55,9 +55,19 @@ val WhatsNew040: WhatsNew = WhatsNew(
 /**
  * 1.0.0's notes, one value each (build/keep/v1.0.0/plan-1.0.md 2.6; the sheet is design/spec/v1.0.0 D 76 at its top
  * and G 229 at its end, at the largest text). Their strings are `whats_new_1_0_0_<note>_title` and `_body` in
- * `strings_whats_new.xml`; the Words step (S19) gives them their last read before the release.
+ * `strings_whats_new.xml`.
  */
 object WhatsNew100Notes {
+    /**
+     * `sprout` "Income" / "Add salary or pocket money with the plus in the bar. Home shows it beside what you spent."
+     * (parts I and J).
+     */
+    val Income: WhatsNewNote = WhatsNewNote(
+        AppIcon.Sprout,
+        R.string.whats_new_1_0_0_income_title,
+        R.string.whats_new_1_0_0_income_body,
+    )
+
     /**
      * `cash` "Money you borrowed" / "Mark money in as borrowed. A payment that gives it back is not spending: choose
      * Lent or paid back on it." (part E).
@@ -107,17 +117,18 @@ object WhatsNew100Notes {
     )
 
     /**
-     * The six notes in the sheet's order (plan-1.0.md 2.6, PL4): what nothing else announces leads (money you
-     * borrowed, other currencies, fill in from a photo); then Quick add and Payment notifications, which the Home note
-     * already tells everyone about; then the help.
+     * The seven notes in the sheet's order (plan-1.0.md 2.6, PL4): Income first; then what nothing else announces
+     * (money you borrowed, other currencies, fill in from a photo); then Quick add and Payment notifications, which the
+     * Home note already tells everyone about; then the help.
      */
-    val InOrder: List<WhatsNewNote> = listOf(Borrowed, Currency, Photo, QuickAdd, PaymentNotifications, RestrictedHelp)
+    val InOrder: List<WhatsNewNote> =
+        listOf(Income, Borrowed, Currency, Photo, QuickAdd, PaymentNotifications, RestrictedHelp)
 }
 
 /**
  * 1.0.0's notes (versionCode 8): [WhatsNew100Notes.InOrder]. The bar reads "Updated to 1.0.0" (design/spec/v1.0.0
  * D 71) and the sheet "What's new in 1.0.0" (D 76); its heading and notes scroll above a pinned "Got it" when they are
- * taller than the room (G 229, the largest text).
+ * taller than the room, as on a phone 800 high (D 76) and at the largest text (G 229).
  */
 val WhatsNew100: WhatsNew = WhatsNew(versionCode = 8, versionName = "1.0.0", notes = WhatsNew100Notes.InOrder)
 

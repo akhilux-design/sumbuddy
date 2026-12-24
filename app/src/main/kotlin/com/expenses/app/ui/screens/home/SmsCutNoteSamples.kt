@@ -55,8 +55,8 @@ object SmsCutNoteSamples {
     val homeSinceJanuary: HomeUiState = sheetSinceJanuary.copy(note = note.copy(date = NoteDate.SinceJanuary))
 
     /**
-     * D 76 "What's new in 1.0.0": the sheet from See on D 71, at its top, with the six notes of plan-1.0.md 2.6. At
-     * Android's largest font size, scrolled to its end, it is G 229.
+     * D 76 "What's new in 1.0.0": the sheet from See on D 71, at its top, with the seven notes of plan-1.0.md 2.6,
+     * Income first. At Android's largest font size, scrolled to its end, it is G 229.
      */
     val whatsNewSheet: HomeUiState = homeAfterUpdate.copy(whatsNew = WhatsNewBar(WhatsNew100, sheetOpen = true))
 

@@ -18,8 +18,8 @@ import kotlinx.coroutines.flow.map
 /**
  * The intro (A 02, A 20, A 21, A 09).
  *
- * @param sinceJanuary true from 1 Jan 2027 in India: the body says "Since January, many banks no longer send ..."
- * (A 21) instead of "From January, many banks stop sending ..." (A 02), as Home's note does (D 75).
+ * @param sinceJanuary true from 1 Jan 2027 in India: the body says "Since January, some banks no longer send ..."
+ * (A 21) instead of "From January, some banks stop sending ..." (A 02), as Home's note does (D 75).
  * @param accessOff true while the feature is on but Android's notification access was taken away: the warning line of
  * A 09 shows above the buttons.
  */

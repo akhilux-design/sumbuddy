@@ -46,15 +46,15 @@
     <!-- The intro (A 02, A 20, A 21, A 09). %1$s is the app's name (app_name). -->
     <string name="paynotif_intro_title">Find payments in your notifications</string>
     <!-- Before 1 Jan 2027 in India (A 02). -->
-    <string name="paynotif_intro_body_from_january">From January, many banks stop sending an SMS for small payments. %1$s can also look for payments in notifications from a few apps. It may catch only some: many apps post nothing when you pay.</string>
+    <string name="paynotif_intro_body_from_january">From January, some banks stop sending an SMS for small payments. %1$s can also look for payments in notifications from a few apps. It may catch only some: many apps post nothing when you pay.</string>
     <!-- From 1 Jan 2027 in India (A 21). -->
-    <string name="paynotif_intro_body_since_january">Since January, many banks no longer send an SMS for small payments. %1$s can also look for payments in notifications from a few apps. It may catch only some: many apps post nothing when you pay.</string>
+    <string name="paynotif_intro_body_since_january">Since January, some banks no longer send an SMS for small payments. %1$s can also look for payments in notifications from a few apps. It may catch only some: many apps post nothing when you pay.</string>
     <string name="paynotif_intro_emails_title">Bank emails</string>
     <string name="paynotif_intro_emails_body">Alerts your bank sends to Gmail or Outlook.</string>
     <string name="paynotif_intro_apps_title">Payment and bank apps</string>
     <string name="paynotif_intro_apps_body">Google Pay, PhonePe, Paytm, BHIM, CRED, Amazon and your bank\'s app.</string>
     <string name="paynotif_intro_phone_title">Stays on this phone</string>
-    <string name="paynotif_intro_phone_body">Only the amount, who and when are kept. The notification\'s text is never stored or uploaded.</string>
+    <string name="paynotif_intro_phone_body">The payment is kept. The notification\'s text is never stored or uploaded.</string>
     <!-- %1$s is the app's name (app_name), twice. -->
     <string name="paynotif_intro_note">Next, Android shows Notification access. Turn %1$s on there. Android warns that it could read every notification: %1$s skips every app not listed here without reading it.</string>
     <string name="paynotif_intro_allow">Allow notification access</string>

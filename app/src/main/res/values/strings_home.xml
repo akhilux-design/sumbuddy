@@ -163,11 +163,11 @@
     <string name="home_note_banner_description">%1$s. %2$s. %3$s.</string>
     <string name="home_note_tag">Heads up</string>
     <!-- The note's words in SMS mode (D 78, D 75). %1$s is the app name. -->
-    <string name="home_note_body_sms_from_january">From January, many banks stop sending an SMS for payments of ₹500 or less. %1$s still reads every SMS that comes, so some small payments may not show up.</string>
-    <string name="home_note_body_sms_since_january">Since January, many banks no longer send an SMS for payments of ₹500 or less. %1$s still reads every SMS that comes, so some small payments may not show up.</string>
+    <string name="home_note_body_sms_from_january">From January, some banks stop sending an SMS for payments of ₹500 or less. %1$s still reads every SMS that comes, so some small payments may not show up.</string>
+    <string name="home_note_body_sms_since_january">Since January, some banks no longer send an SMS for payments of ₹500 or less. %1$s still reads every SMS that comes, so some small payments may not show up.</string>
     <!-- The note's words in manual mode (D 79, D 75). -->
-    <string name="home_note_body_manual_from_january">From January, many banks stop sending an SMS for payments of ₹500 or less. These make adding small payments quicker:</string>
-    <string name="home_note_body_manual_since_january">Since January, many banks no longer send an SMS for payments of ₹500 or less. These make adding small payments quicker:</string>
+    <string name="home_note_body_manual_from_january">From January, some banks stop sending an SMS for payments of ₹500 or less. These make adding small payments quicker:</string>
+    <string name="home_note_body_manual_since_january">Since January, some banks no longer send an SMS for payments of ₹500 or less. These make adding small payments quicker:</string>
     <!-- First row: offers the Quick add tile (D 78), then its tick once the tile is added (D 72). %1$s is the action's
          name (quickadd_action_label, "Add expense"). -->
     <string name="home_note_tile_title">Add an expense in two taps</string>

@@ -28,7 +28,9 @@
     <string name="whats_new_0_4_0_who_owes_title">Who still owes you</string>
     <string name="whats_new_0_4_0_who_owes_body">Your Lent list, on Home and under You.</string>
     <!-- The notes of 1.0.0 (build/keep/v1.0.0/plan-1.0.md 2.6; design/spec/v1.0.0 D 76, G 229), one pair per note:
-         whats_new_1_0_0_<note>_title and _body, in the sheet's order. The Words step (S19) reads them last. -->
+         whats_new_1_0_0_<note>_title and _body, in the sheet's order. The owner approved these words (23 Dec 2026). -->
+    <string name="whats_new_1_0_0_income_title">Income</string>
+    <string name="whats_new_1_0_0_income_body">Add salary or pocket money with the plus in the bar. Home shows it beside what you spent.</string>
     <string name="whats_new_1_0_0_borrowed_title">Money you borrowed</string>
     <string name="whats_new_1_0_0_borrowed_body">Mark money in as borrowed. A payment that gives it back is not spending: choose Lent or paid back on it.</string>
     <string name="whats_new_1_0_0_currency_title">Other currencies</string>

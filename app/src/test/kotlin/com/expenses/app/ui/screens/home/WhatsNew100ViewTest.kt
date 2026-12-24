@@ -30,8 +30,8 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * What's new in 1.0.0 over Home (design/spec/v1.0.0 D 76 at its top, G 229 at the largest text scrolled to its end):
- * the six notes of build/keep/v1.0.0/plan-1.0.md 2.6 in order, all in view at the default size with "Got it" right under
- * them, and at Android's largest font size the heading and notes scroll above a pinned "Got it" under a hairline.
+ * the seven notes of build/keep/v1.0.0/plan-1.0.md 2.6 in order, Income first. They are taller than the sheet, so the
+ * heading and notes scroll above a pinned "Got it" under a hairline, at the default size as at Android's largest.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w360dp-h800dp")
@@ -43,6 +43,7 @@ class WhatsNew100ViewTest {
     private val events = mutableListOf<HomeEvent>()
 
     private val titles = listOf(
+        "Income",
         "Money you borrowed",
         "Other currencies",
         "Fill in from a photo",
@@ -71,15 +72,30 @@ class WhatsNew100ViewTest {
     /** From the bottom of the scrolling heading and notes to the top of Got it, in dp. */
     private fun spaceAboveGotIt(): Float = (gotIt().getUnclippedBoundsInRoot().top - scrolling().getUnclippedBoundsInRoot().bottom).value
 
-    /** D 76: the heading, then the six notes in the plan's order, every one in view; Got it 16 under them, no line. */
-    @Test fun atTheDefaultSizeTheSixNotesFitInOrder() {
+    /**
+     * D 76: the heading, then the notes in the plan's order, Income first. The list is cut above Got it, so a hairline
+     * runs across Got it's top with 24 under it; the last note comes with a swipe, and Got it closes the sheet. The
+     * window is a phone's 800 without its status bar (46), under which the sheet ends; Robolectric has none.
+     */
+    @Config(qualifiers = "w360dp-h754dp")
+    @Test fun atTheDefaultSizeTheSevenNotesStartWithIncomeAndScroll() {
         show()
 
         compose.onNodeWithText("What's new in 1.0.0").assertIsDisplayed()
-        val tops = titles.map { compose.onNodeWithText(it).assertIsDisplayed().getUnclippedBoundsInRoot().top }
+        val tops = titles.map { compose.onNodeWithText(it).getUnclippedBoundsInRoot().top }
         assertEquals("the notes in plan-1.0.md 2.6's order", tops.sorted(), tops)
-        compose.onNodeWithText("Clear steps for SMS and notification access.").assertIsDisplayed()
-        assertEquals(16f, spaceAboveGotIt(), 0.5f)
+        compose.onNodeWithText("Income").assertIsDisplayed()
+        compose.onNodeWithText("Add salary or pocket money with the plus in the bar. Home shows it beside what you spent.")
+            .assertIsDisplayed()
+        compose.onNodeWithText("Payment notifications").assertIsDisplayed()
+        assertEquals(16f + 1f + 24f, spaceAboveGotIt(), 0.5f)
+        val last = compose.onNodeWithText("Clear steps for SMS and notification access.")
+        assertTrue("the last note is cut", last.getUnclippedBoundsInRoot().bottom > scrolling().getUnclippedBoundsInRoot().bottom)
+
+        repeat(2) { scrolling().performTouchInput { swipeUp() } }
+        last.assertIsDisplayed()
+        assertTrue("the last note ends above Got it", last.getUnclippedBoundsInRoot().bottom <= gotIt().getUnclippedBoundsInRoot().top)
+        assertTrue("the swipes tapped: $events", events.isEmpty())
 
         gotIt().performClick()
         assertEquals(listOf<HomeEvent>(HomeEvent.CloseWhatsNew), events)
