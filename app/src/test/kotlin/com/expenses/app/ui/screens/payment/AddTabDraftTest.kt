@@ -76,6 +76,9 @@ class AddTabDraftTest {
     private val tomorrow = today.plusDays(1)
     private var number = 0
 
+    /** What the settings keep of the forms that were added: the moment, and the row. */
+    private val addedForms = mutableMapOf<Long, Long>()
+
     /** Main is the test's own thread, as on a phone (AddIncomeViewModelTest). */
     private val main = StandardTestDispatcher()
 
@@ -107,6 +110,8 @@ class AddTabDraftTest {
                 ),
                 currencies = currencies,
                 foregrounds = foregrounds,
+                addedRow = { addedForms[it] },
+                rememberAdded = { at, id -> addedForms[at] = id },
             )
         }
         backgroundScope.launch { vm.state.collect {} }
@@ -640,6 +645,58 @@ class AddTabDraftTest {
             assertNull(kept.get<Long>("saving_at"))
             assertEquals("income $income", before + 1, rows().size)
         }
+    }
+
+    /** W12 review, BW12-7: the same, and the row was changed or taken away meanwhile. It was added all the same. */
+    @Test fun aStopAfterTheRowWasChangedIsAFreshFormToo() = runTest {
+        val changes = mapOf<String, suspend (Expense) -> Unit>(
+            "its amount" to { env.expenses.update(it.copy(amountMinor = 54_000)) },
+            "its date" to { env.expenses.update(it.copy(occurredAt = it.occurredAt.minusSeconds(3 * 86_400))) },
+            "ignored" to { env.expenses.ignore(it.id) },
+            "deleted" to { env.expenses.delete(it.id) },
+        )
+        for ((what, change) in changes) {
+            val saved = SavedStateHandle()
+            val slow = SlowFiles(files)
+            val vm = form(saved, photoFiles = slow)
+            vm.opens()
+            vm.typesLunch()
+            vm.pickBill()
+            vm.onEvent(AddExpenseEvent.Add)
+            val kept = saved.afterStop()
+            slow.keeping.complete(Unit)
+            val id = vm.state.first { it.addedId != null }.addedId!!
+            main.scheduler.runCurrent()
+            change(env.expenses.get(id)!!)
+            clock.at = clock.at.plusMinutes(1)
+
+            val again = form(kept)
+            val back = again.opens()
+            assertEquals(what, "", back.amountText)
+            assertEquals(what, "", back.whatFor)
+            assertFalse(what, back.saving)
+            assertNull(what, back.addedId)
+        }
+    }
+
+    /** The note could not be kept (a full phone): the expense is added, and its row is looked for as before. */
+    @Test fun aNoteThatCannotBeKeptCostsNothing() = runTest {
+        val broken = viewModels.keep {
+            AddExpenseViewModel(
+                null, env.expenses, env.groups, clock, SavedStateHandle(),
+                currencies = currencies, foregrounds = foregrounds,
+                addedRow = { throw java.io.IOException("no space") },
+                rememberAdded = { _, _ -> throw java.io.IOException("no space") },
+            )
+        }
+        backgroundScope.launch { broken.state.collect {} }
+        testScheduler.runCurrent()
+        broken.opens()
+        broken.typesLunch()
+        broken.does(AddExpenseEvent.Add)
+        broken.state.first { it.addedId != null }
+        main.scheduler.runCurrent()
+        assertEquals(1, rows().size)
     }
 
     /** The same amount added a minute before is another expense: only the very row counts. */

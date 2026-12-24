@@ -593,6 +593,9 @@ private fun addExpenseViewModel(pageOf: (SavedStateHandle) -> AddExpense?): AddE
             day = page?.day,
             // 1.0.0 part J (S26): the day is looked at each time the app comes to the front.
             foregrounds = app.foregrounds,
+            // W12 review (BW12-7): a form that was added is known as added, also after a stop and a change of its row.
+            addedRow = app.settings::rowOfAddedForm,
+            rememberAdded = app.settings::rememberAddedForm,
         )
     }
 }

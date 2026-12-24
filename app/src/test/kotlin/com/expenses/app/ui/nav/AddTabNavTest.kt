@@ -691,6 +691,34 @@ class AddTabNavTest {
         assertEquals(1, rows().size)
     }
 
+    /** W12 review, BW12-7: the same, and the row was corrected, moved to another day or deleted before the stop. */
+    @Test fun leftBeforeTheSaveEndedAndTheRowChangedNothingIsAddedTwice() {
+        val changes = listOf<suspend (Expense) -> Unit>(
+            { app.expenses.update(it.copy(amountMinor = 54_000)) },
+            { app.expenses.update(it.copy(occurredAt = it.occurredAt - Duration.ofDays(1))) },
+            { app.expenses.delete(it.id) },
+        )
+        for ((i, change) in changes.withIndex()) {
+            if (i == 0) show() else tap(MainTab.Home)
+            val before = rows().map { it.id }
+            tap(MainTab.Add)
+            type("450", "Lunch")
+            val viewModel = viewModel()
+            compose.runOnUiThread {
+                viewModel.onEvent(AddExpenseEvent.Add)
+                nav.openTab(MainTab.You)
+            }
+            waitFor("the row") { rows().size == before.size + 1 }
+            val row = rows().single { it.id !in before }
+            val typedAt = row.occurredAt.toEpochMilli()
+            waitFor("the note") { runBlocking { app.settings.rowOfAddedForm(typedAt) } == row.id }
+            runBlocking { change(row) }
+            stopAndOpen()
+            tap(MainTab.Add)
+            assertEmptyForm()
+        }
+    }
+
     // ---- The split (R23, R36) ----
 
     @Test fun doneAfterASplitGoesToTheTabAndUndoToTheForm() {

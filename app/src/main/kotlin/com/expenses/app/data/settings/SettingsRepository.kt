@@ -264,6 +264,23 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
     }
 
     /**
+     * Remembers that the form of Add expense typed at [typedAt] (epoch milliseconds) was added as the row [expenseId]
+     * (1.0.0 part J, spec-J.md R34a; W12 review, build/keep/v1.0.0/questions.md BW12-7). A form left before its save ended
+     * is kept by Android as it was then, and may come back after a stop; by this it knows it was added, whatever became of
+     * the row since. Only the moment and the row's id are kept, on this phone, for the last few forms.
+     */
+    suspend fun rememberAddedForm(typedAt: Long, expenseId: Long) {
+        store.edit { prefs ->
+            val others = prefs[ADDED_FORMS].orEmpty().split(',').filter { it.isNotEmpty() && it.substringBefore(':') != "$typedAt" }
+            prefs[ADDED_FORMS] = (others + "$typedAt:$expenseId").takeLast(ADDED_FORMS_KEPT).joinToString(",")
+        }
+    }
+
+    /** The row the form typed at [typedAt] was added as ([rememberAddedForm]), or null when nothing says it was. */
+    suspend fun rowOfAddedForm(typedAt: Long): Long? = store.data.first()[ADDED_FORMS].orEmpty().split(',')
+        .firstOrNull { it.substringBefore(':') == "$typedAt" }?.substringAfter(':')?.toLongOrNull()
+
+    /**
      * Home's question list (1.0.0 part I, build/keep/v1.0.0/spec-I.md b3, c1): the money in the app may ask "Is this
      * income?" about, newest arrival first. Only expense ids and arrival times are kept, on this phone. An entry leaves
      * when its question is answered, when its money in is counted, linked, ignored or deleted ([removeIncomeAsk]), and
@@ -351,6 +368,12 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
         val PHOTO_SWEEP_DAY = longPreferencesKey("photo_sweep_day")
         val CURRENT_CURRENCY = stringPreferencesKey("current_currency")
         val CURRENCIES = stringSetPreferencesKey("currencies")
+
+        /** W12 review (BW12-7): the last forms of Add expense that were added, `"<typedAtEpochMs>:<expenseId>"` each, by commas. */
+        val ADDED_FORMS = stringPreferencesKey("added_forms")
+
+        /** More than one: a page of its own may be adding while the Add tab's form is kept. */
+        const val ADDED_FORMS_KEPT = 8
 
         /** 1.0.0 part I (spec-I.md c1): Home's question list, `"<expenseId>:<arrivedAtEpochMs>"` each. */
         val INCOME_ASKS = stringSetPreferencesKey("income_asks")

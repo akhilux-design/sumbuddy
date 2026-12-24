@@ -211,4 +211,20 @@ class SettingsRepositoryTest {
         repo.pruneIncomeAsks(now.plusMillis(1))
         assertEquals(listOf(3L), repo.incomeAsks.first().map { it.expenseId })
     }
+
+    /** W12 review, BW12-7: which row a form of Add expense was added as, for the last few forms. */
+    @Test fun remembersTheLastFormsThatWereAdded() = runTest {
+        val repo = repository()
+        assertNull(repo.rowOfAddedForm(1_000))
+        repo.rememberAddedForm(1_000, 1)
+        repo.rememberAddedForm(100, 2)
+        assertEquals(1L, repo.rowOfAddedForm(1_000))
+        assertEquals(2L, repo.rowOfAddedForm(100))
+        assertNull("a part of a moment is not that moment", repo.rowOfAddedForm(10))
+        repo.rememberAddedForm(1_000, 3)
+        assertEquals(3L, repo.rowOfAddedForm(1_000))
+        repeat(20) { repo.rememberAddedForm(2_000L + it, 10L + it) }
+        assertNull("the oldest go", repo.rowOfAddedForm(1_000))
+        assertEquals(29L, repo.rowOfAddedForm(2_019))
+    }
 }

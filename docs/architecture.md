@@ -447,6 +447,8 @@ val incomeAsks: Flow<List<IncomeAskEntry>>      // Home's question list: ids of 
 suspend fun addIncomeAsk(expenseId: Long, arrivedAt: Instant)
 suspend fun removeIncomeAsk(expenseId: Long)
 suspend fun pruneIncomeAsks(now: Instant)       // at each start: questions older than 30 days
+suspend fun rememberAddedForm(typedAt: Long, expenseId: Long)   // Add expense: the last forms added, moment and row id only
+suspend fun rowOfAddedForm(typedAt: Long): Long?
 ```
 
 `AppSettings(userName: String?, onboardingDone: Boolean, trackingMode: TrackingMode?, trackingStartAt: Instant?,
@@ -674,7 +676,8 @@ draft and stays as it was left, also after Android stopped the app; an empty one
 it was made, past its currency, or past Add. The day is looked at on each opening and when the app comes back to the
 front (`AppContainer.foregrounds`), but not on the return from the form's own camera or photo picker. Everything stays
 in the tab's saved state and in the photo cache; nothing of it is in the database until Add, which stores it once even
-when the app was stopped in between. A form that is added, made fresh or gone deletes its photo from the cache. The form
+when the app was stopped in between: `SettingsRepository.rememberAddedForm` notes the moment and the row, as Android's
+copy of a tab left during the save never hears of it. A form that is added, made fresh or gone deletes its photo from the cache. The form
 of a stopped app is there again only when Add opens; until then its photo waits for the sweep at the app's next start on
 a later day (`KeptPhotoSweep`).
 

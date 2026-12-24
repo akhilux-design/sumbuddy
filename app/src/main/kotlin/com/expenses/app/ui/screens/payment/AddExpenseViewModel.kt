@@ -476,7 +476,13 @@ internal fun amountTextIn(text: String, currency: String, from: String = currenc
  * **Added once** (R34a). A form whose save started is never kept: once the row is written nothing of the form stays in
  * saved state and its photo is deleted, whichever screen shows by then. The moment of the tap is kept in saved state while
  * the save runs, so when Android stopped the app in between, the form looks for that very row: written, the form is as
- * added; not written, it is there again with what was typed.
+ * added; not written, it is there again with what was typed. What Android keeps of a tab is from the moment it was left,
+ * so a form left before its save ended comes back as still being added long after: [rememberAdded] notes the moment with
+ * the row's id outside the form, and [addedRow] finds it then, also when the row was changed or deleted since (W12 review,
+ * BW12-7).
+ *
+ * @param addedRow the id of the row that the form typed at a moment (epoch milliseconds) was added as, or null.
+ * @param rememberAdded keeps, for the moment a form was typed at, the id of its row.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class AddExpenseViewModel(
@@ -492,6 +498,8 @@ class AddExpenseViewModel(
     private val income: Boolean = false,
     private val day: Long? = null,
     private val foregrounds: StateFlow<Int> = MutableStateFlow(0),
+    private val addedRow: suspend (typedAt: Long) -> Long? = { null },
+    private val rememberAdded: suspend (typedAt: Long, expenseId: Long) -> Unit = { _, _ -> },
 ) : ViewModel() {
     /** True once the person picked a category; the guess from "What was it for?" then stops. */
     private var categoryChosenByHand = savedState[BY_HAND_KEY] ?: false
@@ -751,14 +759,15 @@ class AddExpenseViewModel(
     }
 
     /**
-     * The form comes back after Android stopped the app while it was being added at [savingAt] (R34a): its row is either
-     * there, by the very moment it was typed at, and the form is as added; or the save never got to it, and the form is
-     * as it was typed.
+     * The form comes back after Android stopped the app while it was being added at [savingAt] (R34a): its row was either
+     * written, and the form is as added; or the save never got to it, and the form is as it was typed. Written is what was
+     * noted then ([rememberAdded]), or, when the app was stopped before that, a row of the very moment it was typed at.
      */
     private suspend fun settle(savingAt: Long) {
         val now = form.value
         val amount = parseAmountMinor(now.amountText, now.currency)
-        val written = amount?.let { expenses.typedAt(Instant.ofEpochMilli(savingAt), it, now.currency) }
+        val written = noted { addedRow(savingAt) }
+            ?: amount?.let { expenses.typedAt(Instant.ofEpochMilli(savingAt), it, now.currency) }
         if (written != null) {
             added(written, photoNotKept = false, phoneFull = false)
         } else {
@@ -772,6 +781,15 @@ class AddExpenseViewModel(
         form.update { it.copy(saving = false, addedId = id, photoNotKept = photoNotKept, photoPhoneFull = phoneFull) }
         forget()
         dropPhotoFiles()
+    }
+
+    /** What [act] says of the forms that were added; null when it cannot be read or kept: the row itself is looked for then. */
+    private suspend fun <T> noted(act: suspend () -> T): T? = try {
+        act()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        null
     }
 
     /** Takes everything the form keeps out of saved state, but for its number. */
@@ -1074,17 +1092,20 @@ class AddExpenseViewModel(
 
     /**
      * Adds what [current] says (the form as it was at the tap; nothing done to it since counts), [amount] in its currency,
-     * at [occurredAt]: the income while the switch is on Income, else the expense.
+     * at [occurredAt]: the income while the switch is on Income, else the expense. The row is noted for [settle].
      */
     private suspend fun save(current: AddExpenseUiState, amount: Long, occurredAt: Instant) {
-        if (current.income) saveIncome(current, amount, occurredAt) else saveExpense(current, amount, occurredAt)
+        val id = if (current.income) saveIncome(current, amount, occurredAt) else saveExpense(current, amount, occurredAt)
+        // After Expense added is on its way: writing it down must not hold that up.
+        noted { rememberAdded(occurredAt.toEpochMilli(), id) }
     }
 
     /**
      * Adds the income [current] says (1.0.0 part I, spec-I.md b5): money in, in its income category, the person's own
      * whatever Count it in says. Nothing of the expense side goes with it: no photo, no split, no category of its own.
+     * Returns the row's id.
      */
-    private suspend fun saveIncome(current: AddExpenseUiState, amount: Long, occurredAt: Instant) {
+    private suspend fun saveIncome(current: AddExpenseUiState, amount: Long, occurredAt: Instant): Long {
         val id = expenses.addManual(
             amountMinor = amount,
             counterparty = current.whatFor,
@@ -1096,10 +1117,11 @@ class AddExpenseViewModel(
             direction = Direction.CREDIT,
         )
         added(id, photoNotKept = false, phoneFull = false)
+        return id
     }
 
-    /** Adds the expense [current] says, with its photo when Keep this photo is on. */
-    private suspend fun saveExpense(current: AddExpenseUiState, amount: Long, occurredAt: Instant) {
+    /** Adds the expense [current] says, with its photo when Keep this photo is on. Returns the row's id. */
+    private suspend fun saveExpense(current: AddExpenseUiState, amount: Long, occurredAt: Instant): Long {
         val tools = photoTools
         val copy = copying
         // Keep this photo (spec-F.md b9): a smaller copy without EXIF in the kept photos' folder, named by the row.
@@ -1136,6 +1158,7 @@ class AddExpenseViewModel(
         // Keep was on (it is unless turned off, OW-6) but the photo was not kept, for any reason: Expense added says so,
         // naming a full phone (b9; CL-4).
         added(id, photoNotKept = kept != null && kept !is KeepResult.Kept, phoneFull = kept == KeepResult.NoSpace)
+        return id
     }
 
     /**
