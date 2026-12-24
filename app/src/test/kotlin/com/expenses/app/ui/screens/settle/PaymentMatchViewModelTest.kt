@@ -9,12 +9,15 @@ import com.expenses.app.groups.M_ME
 import com.expenses.app.groups.M_ME2
 import com.expenses.app.groups.M_RAHUL
 import com.expenses.app.groups.M_RAHUL2
+import com.expenses.app.groups.RAHUL_USER
 import com.expenses.app.groups.data.SettleMethod
 import com.expenses.app.groups.match.groupExpense
 import com.expenses.app.groups.match.seedGoaWithRahul
 import com.expenses.app.groups.match.smsCredit
 import com.expenses.app.groups.match.smsDebit
 import com.expenses.app.groups.match.untrackedAccount
+import com.expenses.app.lend.LendRepository
+import com.expenses.app.lend.PersonChoice
 import com.expenses.app.notify.PaymentApps
 import com.expenses.app.ui.components.AvatarColor
 import java.time.Duration
@@ -230,6 +233,62 @@ class PaymentMatchViewModelTest {
         vm.onEvent(PaymentMatchEvent.Yes)
 
         assertEquals(PaymentMatchUiState.Cleared(G1, M_RAHUL, 120_000, app = GPAY), vm.state.first { it is PaymentMatchUiState.Cleared })
+    }
+
+    // ---- W14 review, BW14a-2 and BW14a-14: money in a loan uses is no friend settling up ----
+
+    private val loans by lazy { LendRepository(env.db.lendDao(), env.expenses, env.transactions, env.clock) }
+
+    private fun withLoans(creditId: Long) =
+        PaymentMatchViewModel(creditId, env.groups, env.expenses, env.clock, usedByLoan = loans.observeUsesMoneyIn(creditId))
+
+    private suspend fun settlements() = env.groups.observeGroup(G1).first()!!.settlements
+
+    /** Asked, then the person says Rahul lent it: the question is over, and "Yes, clear it" on a page left open settles nothing. */
+    @Test fun moneyThatWasBorrowedIsGoneUntilItIsNotBorrowed() = runTest {
+        env.seedGroup()
+        env.groupExpense(G1, M_ME, 240_000, listOf(M_ME, M_RAHUL))
+        val credit = env.smsCredit(120_000, "RAHUL MENON")
+        val vm = withLoans(credit)
+        // A page that does not know of the loan (the check in Yes stands alone).
+        val leftOpen = viewModel(credit)
+        backgroundScope.launch { vm.state.collect {} }
+        backgroundScope.launch { leftOpen.state.collect {} }
+        assertTrue(vm.settled() is PaymentMatchUiState.Shown)
+        assertTrue(leftOpen.settled() is PaymentMatchUiState.Shown)
+
+        val loan = loans.borrowPayment(credit, PersonChoice.Known(RAHUL_USER, "Rahul"), note = null)!!
+        assertEquals(PaymentMatchUiState.Gone, vm.state.first { it !is PaymentMatchUiState.Shown })
+        vm.onEvent(PaymentMatchEvent.Yes)
+        leftOpen.onEvent(PaymentMatchEvent.Yes)
+        assertTrue(settlements().isEmpty())
+        // Opened anew from the notification.
+        assertEquals(PaymentMatchUiState.Gone, withLoans(credit).also { again -> backgroundScope.launch { again.state.collect {} } }.settled())
+
+        // "Not borrowed": it may be Rahul settling up again.
+        loans.deleteLoan(loan)
+        vm.state.first { it is PaymentMatchUiState.Shown }
+        vm.onEvent(PaymentMatchEvent.Yes)
+        vm.state.first { it is PaymentMatchUiState.Cleared }
+        assertEquals(120_000L, settlements().single().amountMinor)
+    }
+
+    @Test fun moneyThatPaidALoanBackIsGoneUntilItIsNotARepayment() = runTest {
+        env.seedGroup()
+        env.groupExpense(G1, M_ME, 240_000, listOf(M_ME, M_RAHUL))
+        val lent = loans.lendPayment(env.smsPayment(120_000, "Rahul"), PersonChoice.Typed("Asha"), note = null)!!
+        val credit = env.smsCredit(120_000, "RAHUL MENON")
+        val vm = withLoans(credit)
+        backgroundScope.launch { vm.state.collect {} }
+        vm.state.first { it is PaymentMatchUiState.Shown }
+
+        assertNotNull(loans.repayFromCredit(credit, lent))
+        assertEquals(PaymentMatchUiState.Gone, vm.state.first { it !is PaymentMatchUiState.Shown })
+        vm.onEvent(PaymentMatchEvent.Yes)
+        assertTrue(settlements().isEmpty())
+
+        assertTrue(loans.unmarkCredit(credit))
+        assertTrue(vm.state.first { it is PaymentMatchUiState.Shown } is PaymentMatchUiState.Shown)
     }
 
     /**

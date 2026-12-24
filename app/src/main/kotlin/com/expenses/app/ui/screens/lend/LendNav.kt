@@ -1,5 +1,6 @@
 package com.expenses.app.ui.screens.lend
 
+import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -17,6 +18,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
 import com.expenses.app.di.appViewModel
 import com.expenses.app.groups.match.observeGroupDetails
+import com.expenses.app.groups.sync.GroupNotifications
 import com.expenses.app.lend.LendNotifications
 import com.expenses.app.lend.LendRemindShare
 import com.expenses.app.lend.LoanDirection
@@ -363,7 +365,7 @@ private fun BorrowPaymentRoute(navController: NavController, entry: NavBackStack
     LaunchedEffect(borrowed) {
         if (borrowed == null || !navController.isCurrent(entry)) return@LaunchedEffect
         haptics.confirm()
-        LendNotifications.cancel(context, creditId)
+        moneyInAnswered(context, creditId)
         navController.navigate(LoanAdded(borrowed.loanId)) { popUpTo<BorrowPayment> { inclusive = true } }
     }
     val refused = (state as? BorrowPaymentUiState.Form)?.refusedSubmits ?: 0
@@ -417,6 +419,16 @@ private fun LoanAddedRoute(navController: NavController, entry: NavBackStackEntr
 }
 
 /**
+ * A loan took money in [creditId] (borrowed, or a loan paid back): both questions about it are answered, "Money you
+ * lent" and the group's "Was this Rahul paying you back?" (W14 review, BW14a-2). "No, something else" and the ways on to
+ * another page leave the group's.
+ */
+internal fun moneyInAnswered(context: Context, creditId: Long) {
+    LendNotifications.cancel(context, creditId)
+    GroupNotifications(context).cancelAsk(creditId)
+}
+
+/**
  * Money received for a loan with its ViewModel (design/spec/screens/03-getting-paid-back 77, 81 to 84, 87, 89, 90).
  * Marking plays `haptic/confirm` and replaces the screen with Paid back (result); "Settling up in Flat 302" replaces it
  * with the group's Money received; 1.0.0, "Rahul lent me this" (spec-E.md E 111) replaces it with Borrowed from a friend,
@@ -446,7 +458,7 @@ private fun RepaidMatchRoute(navController: NavController, entry: NavBackStackEn
         when (state) {
             RepaidMatchUiState.Marked -> {
                 haptics.confirm()
-                LendNotifications.cancel(context, creditId)
+                moneyInAnswered(context, creditId)
                 navController.navigate(LoanRepaid(creditId)) { popUpTo<RepaidMatch> { inclusive = true } }
             }
             RepaidMatchUiState.OpenGroup -> {

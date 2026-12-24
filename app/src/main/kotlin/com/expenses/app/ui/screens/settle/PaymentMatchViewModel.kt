@@ -22,10 +22,12 @@ import com.expenses.parser.Direction
 import java.time.Clock
 import java.time.Duration
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -47,7 +49,7 @@ sealed interface PaymentMatchUiState {
     /** The payment and the groups are being read. */
     data object Loading : PaymentMatchUiState
 
-    /** The payment is gone, is not money in, or no longer matches what a friend owes. */
+    /** The payment is gone, is not money in, is used by a loan already, or no longer matches what a friend owes. */
     data object Gone : PaymentMatchUiState
 
     /**
@@ -112,6 +114,10 @@ sealed interface PaymentMatchEvent {
  * owe in (matched from the SMS, so confirmed at once) and opens All square. 1.0.0 part I
  * (build/keep/v1.0.0/spec-I.md b10): the money in then stops being income if it was counted, and leaves Home's question
  * list ([forgetIncomeAsk], `SettingsRepository.removeIncomeAsk` in the app).
+ *
+ * @param usedByLoan whether a loan uses the money in already: a friend paid a loan back with it, or the person borrowed
+ * it (`LendRepository.observeUsesMoneyIn` in the app; W14 review, BW14a-2). Then there is nothing to ask, and nothing is
+ * settled: the friend did not settle up with it. After "Not borrowed" or "Not a repayment" the question stands again.
  */
 class PaymentMatchViewModel(
     private val creditId: Long,
@@ -119,6 +125,7 @@ class PaymentMatchViewModel(
     private val expenses: ExpenseRepository,
     private val clock: Clock,
     private val forgetIncomeAsk: suspend (Long) -> Unit = {},
+    usedByLoan: Flow<Boolean> = flowOf(false),
 ) : ViewModel() {
     private val cleared = MutableStateFlow<PaymentMatchUiState.Cleared?>(null)
 
@@ -129,11 +136,11 @@ class PaymentMatchViewModel(
 
     /** The screen's state. */
     val state: StateFlow<PaymentMatchUiState> =
-        combine(expenses.observe(creditId), groups.observeGroupDetails(), cleared, clearing) { row, details, done, writing ->
+        combine(expenses.observe(creditId), groups.observeGroupDetails(), usedByLoan, cleared, clearing) { row, details, used, done, writing ->
             when {
                 done != null -> done
                 writing -> lastShown ?: PaymentMatchUiState.Loading
-                else -> shownOf(row, details).also { if (it is PaymentMatchUiState.Shown) lastShown = it }
+                else -> shownOf(row.takeUnless { used }, details).also { if (it is PaymentMatchUiState.Shown) lastShown = it }
             }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), PaymentMatchUiState.Loading)
 
@@ -202,6 +209,8 @@ class PaymentMatchViewModel(
         clearing.value = true
         viewModelScope.launch {
             try {
+                // A loan took it a moment ago: the page says so, and nothing is settled.
+                if (expenses.isMoneyInOfALoan(creditId)) return@launch
                 // 1.0.0 part I (spec-I.md b10): money in that clears a balance is never income, and is not asked about.
                 val settled = SettlementMatcher.settleCredit(groups, friend, credit, clock.zone, expenses, forgetIncomeAsk)
                 val largest = settled.maxByOrNull { it.amountMinor }

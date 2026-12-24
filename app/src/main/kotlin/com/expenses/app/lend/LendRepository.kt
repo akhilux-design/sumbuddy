@@ -699,6 +699,15 @@ class LendRepository(
         snapshot.map { it.creditRepayment(creditExpenseId) }.distinctUntilChanged()
 
     /**
+     * Whether a loan uses money in [creditId] already: a friend paid a lent loan back with it, or it was borrowed (W14
+     * review, BW14a-2). It is then no friend settling up a group: the group's question about it is over.
+     */
+    fun observeUsesMoneyIn(creditId: Long): Flow<Boolean> = snapshot.map { data ->
+        data.creditRepayment(creditId) != null ||
+            data.loans.any { it.expenseId == creditId && it.direction == LoanDirection.BORROWED }
+    }.distinctUntilChanged()
+
+    /**
      * 1.0.0 (spec-E.md E 119 to E 122): what paying-back payment [debitId] paid, and the lent loan made from its rest;
      * null while it pays nothing back.
      */
