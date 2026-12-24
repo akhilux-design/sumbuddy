@@ -152,19 +152,7 @@ fun AppInput(
     // says what is wrong by its red outline alone.
     val bring = remember { BringIntoViewRequester() }
     val height = remember { FieldHeight() }
-    LaunchedEffect(errorMessage) {
-        if (errorMessage != null) {
-            // The message opens down (Reveal), so follow it until the field stops growing. This only scrolls; no
-            // callback waits for it.
-            var last = -1
-            repeat(RevealFollowFrames) {
-                withFrameNanos { } // the message is laid out first
-                if (height.px == last) return@LaunchedEffect
-                last = height.px
-                bring.bringIntoView()
-            }
-        }
-    }
+    LaunchedEffect(errorMessage) { if (errorMessage != null) bring.followWhileGrowing(height) }
     // The last message stays while it closes.
     var lastMessage by remember { mutableStateOf(errorMessage.orEmpty()) }
     if (errorMessage != null) lastMessage = errorMessage
@@ -344,15 +332,29 @@ fun AppInputButton(
     }
 }
 
-/** Outline weight for each look. The weight is added to the padding, so it is part of the field's size. */
 /** How many frames at most a new error message is followed into view while it opens. */
 private const val RevealFollowFrames = 60
 
 /** The field's last measured height, kept outside the snapshot: it is only compared between frames. */
-private class FieldHeight {
+internal class FieldHeight {
     var px: Int = -1
 }
 
+/**
+ * Scrolls a field into view with the error message opening under it (`Reveal`): follows it until [height] stops growing.
+ * This only scrolls; no callback waits for it.
+ */
+internal suspend fun BringIntoViewRequester.followWhileGrowing(height: FieldHeight) {
+    var last = -1
+    repeat(RevealFollowFrames) {
+        withFrameNanos { } // the message is laid out first
+        if (height.px == last) return
+        last = height.px
+        bringIntoView()
+    }
+}
+
+/** Outline weight for each look. The weight is added to the padding, so it is part of the field's size. */
 private fun appInputStrokeWidth(look: AppInputState): Dp =
     if (look == AppInputState.Default) AppInputRestingStroke else AppInputActiveStroke
 

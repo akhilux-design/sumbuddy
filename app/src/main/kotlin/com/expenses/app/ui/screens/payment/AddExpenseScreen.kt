@@ -27,6 +27,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -38,6 +39,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -68,6 +70,8 @@ import com.expenses.app.ui.components.AppButton
 import com.expenses.app.ui.components.AppChip
 import com.expenses.app.ui.components.AppInput
 import com.expenses.app.ui.components.AppSwitch
+import com.expenses.app.ui.components.FieldHeight
+import com.expenses.app.ui.components.followWhileGrowing
 import com.expenses.app.ui.components.ButtonSize
 import com.expenses.app.ui.components.ButtonStyle
 import com.expenses.app.ui.components.SectionLabel
@@ -436,6 +440,10 @@ fun AddExpenseScreen(
  *
  * An amount set from outside (a photo's, or the form coming back) puts the cursor after it, so a focused amount is
  * typed on at its end; what the person types keeps their cursor where it is.
+ *
+ * An amount that is refused ([refusedSubmits] grows) is scrolled into view with its error, as [AppInput] does: the button
+ * that refused it stays in place under a form scrolled down, and the shake and the error were out of sight (W12 review,
+ * build/keep/v1.0.0/questions.md BW12-10). A form that comes back with an old refusal keeps its place.
  */
 @Composable
 internal fun AmountField(
@@ -481,9 +489,19 @@ internal fun AmountField(
         if (fromOutside) typed = shown
         if (typed.text == text) matched = text
     }
+    val bring = remember { BringIntoViewRequester() }
+    val height = remember { FieldHeight() }
+    var told by remember { mutableIntStateOf(refusedSubmits) }
+    LaunchedEffect(refusedSubmits) {
+        val refused = refusedSubmits > told
+        told = refusedSubmits
+        if (refused) bring.followWhileGrowing(height)
+    }
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .onSizeChanged { height.px = it.height }
+            .bringIntoViewRequester(bring)
             .padding(vertical = Space.s8),
         verticalArrangement = Arrangement.spacedBy(Space.s4),
         horizontalAlignment = Alignment.CenterHorizontally,

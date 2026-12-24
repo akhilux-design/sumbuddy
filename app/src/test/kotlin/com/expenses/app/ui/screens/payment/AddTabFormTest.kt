@@ -1,6 +1,7 @@
 package com.expenses.app.ui.screens.payment
 
 import android.view.View
+import androidx.compose.foundation.ScrollState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -14,6 +15,7 @@ import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -30,6 +32,7 @@ import com.expenses.app.ui.components.MainTab
 import com.expenses.app.ui.shell.MainScaffold
 import com.expenses.app.ui.theme.AppTheme
 import java.time.LocalDate
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -57,14 +60,15 @@ class AddTabFormTest {
     private val tapped = mutableListOf<MainTab>()
     private val empty = AddExpenseUiState.empty(LocalDate.of(2026, 11, 16)).copy(canTakePhoto = true)
     private var state by mutableStateOf(empty)
+    private var scroll = ScrollState(0)
 
-    private fun show(first: AddExpenseUiState = empty) {
+    private fun show(first: AddExpenseUiState = empty, moving: Boolean = false) {
         state = first
         compose.setContent {
-            AppTheme(dark = false, reducedMotion = true) {
+            AppTheme(dark = false, reducedMotion = !moving) {
                 view = LocalView.current
                 MainScaffold(active = MainTab.Add, onSelect = { tapped += it }) { padding ->
-                    AddExpenseScreen(state = state, onEvent = { events += it }, focusAmount = false, tab = padding)
+                    AddExpenseScreen(state = state, onEvent = { events += it }, focusAmount = false, tab = padding, scrollState = scroll)
                 }
             }
         }
@@ -174,6 +178,47 @@ class AddTabFormTest {
         compose.onNode(hasText("Income") and hasClickAction()).performClick()
         assertEquals(listOf<AddExpenseEvent>(AddExpenseEvent.SideChosen(income = true)), events)
         assertTrue(tapped.isEmpty())
+    }
+
+    /**
+     * W12 review, BW12-10: Add with no amount, from the form's end. The amount and its error come into view, between the
+     * title and the button, with the animations on and off; also for a second refusal, and for a fresh form after it.
+     */
+    @Test fun aRefusedAmountComesIntoView() = refusedFromTheEnd(moving = false)
+
+    @Test fun aRefusedAmountComesIntoViewWithItsShake() = refusedFromTheEnd(moving = true)
+
+    private fun refusedFromTheEnd(moving: Boolean) {
+        show(empty.copy(whatFor = "Lunch"), moving)
+        for (refusal in listOf(1, 2, 0, 1)) {
+            scrollToTheEnd()
+            state = state.copy(amountError = refusal > 0, refusedSubmits = refusal)
+            compose.waitForIdle()
+            if (refusal == 0) continue // a fresh form: nothing was refused in it yet
+            val error = compose.onNodeWithText("That does not look right.").getUnclippedBoundsInRoot()
+            val amount = compose.onNode(hasContentDescription("Amount") and hasSetTextAction()).getUnclippedBoundsInRoot()
+            val under = (STATUS + 48).dp
+            assertTrue("refusal $refusal: the amount at ${amount.top} is under the title", amount.top >= under)
+            assertTrue("the error at ${error.bottom} is above the button", error.bottom <= button("Add to November").getUnclippedBoundsInRoot().top)
+        }
+    }
+
+    /** A form that comes back, or is turned, with an amount refused before stays where it was. */
+    @Test fun anOldRefusalScrollsNothing() {
+        scroll = ScrollState(300)
+        show(empty.copy(whatFor = "Lunch", amountError = true, refusedSubmits = 1))
+        assertTrue("the form scrolls: ${scroll.maxValue}", scroll.maxValue > 300)
+        assertEquals(300, scroll.value)
+        // Something else of the form changes.
+        state = state.copy(whatFor = "Lunch at work")
+        compose.waitForIdle()
+        assertEquals(300, scroll.value)
+    }
+
+    private fun scrollToTheEnd() {
+        compose.runOnIdle { runBlocking { scroll.scrollTo(scroll.maxValue) } }
+        val amount = compose.onNode(hasContentDescription("Amount") and hasSetTextAction()).getUnclippedBoundsInRoot()
+        assertTrue("the amount is out of view: ${amount.bottom}", amount.bottom < (STATUS + 48).dp)
     }
 
     private companion object {
