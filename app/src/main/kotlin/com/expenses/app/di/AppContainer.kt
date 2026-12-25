@@ -616,8 +616,8 @@ class AppContainer(context: Context) {
     // ---- 1.0.0 part F4, kept photos (S15, build/keep/v1.0.0/spec-F.md b9, b10) ----
 
     /**
-     * The sweep at app start and on a new day: old photo cache files every time, and once a day the kept photos no expense
-     * names, and the names of kept photos whose files are gone.
+     * The sweep at app start and on a new day: old photo cache files every time, at the start also those of splits that were
+     * added, and once a day the kept photos no expense names, and the names of kept photos whose files are gone.
      */
     val keptPhotoSweep: KeptPhotoSweep by lazy {
         KeptPhotoSweep(
@@ -627,10 +627,11 @@ class AppContainer(context: Context) {
             lastDay = { settings.settings.first().photoSweepDay },
             rememberDay = { settings.setPhotoSweepDay(it) },
             clock = clock,
+            photoForUndo = { photoForms.photoForUndo(foregrounds) },
         )
     }
 
-    /** The open forms of Add expense that may still need a photo file. */
+    /** The open forms of Add expense that may still need a photo file, and the one Undo may bring back. */
     val photoForms: PhotoForms = PhotoForms()
 
     /**

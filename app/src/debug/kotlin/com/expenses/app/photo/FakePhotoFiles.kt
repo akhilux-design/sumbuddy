@@ -50,6 +50,18 @@ class FakePhotoFiles(private val dir: File) : PhotoFiles {
 
     override suspend fun sweepCache() = Unit
 
+    private val finished = mutableSetOf<String>()
+
+    override suspend fun setFinished(name: String, finished: Boolean) {
+        if (finished) this.finished += name else this.finished -= name
+    }
+
+    override suspend fun sweepFinished(except: String?) =
+        finished.filter { it != except }.forEach {
+            deleteFromCache(it)
+            finished -= it
+        }
+
     override suspend fun keep(name: String): KeepResult =
         keepResult ?: KeepResult.Kept(UUID.randomUUID().toString() + ".jpg").also { keptNames += it.fileName }
 

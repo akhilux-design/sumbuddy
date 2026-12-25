@@ -1,6 +1,7 @@
 package com.expenses.app.ui.nav
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
@@ -116,4 +117,5 @@ private fun AppNavGraph(
         // 1.0.0 part I (S21): the Count as income sheet, a dialog destination over money in's page and Home.
         incomeDestinations(navController)
     }
+    LaunchedEffect(navController) { navController.tellPagesShow() }
 }

@@ -11,6 +11,9 @@ import kotlinx.coroutines.sync.withLock
  * day than it last ran ([runOnANewDay]):
  * - each time, photo cache files last written before today go ([PhotoFiles.sweepCache]): a form's photo left by a
  *   process Android stopped, or by a draft in the Add tab when the app was closed (1.0.0 part J, spec-J.md R31);
+ * - at app start only, the photo of a split that was added goes on any day, as a split never keeps its photo
+ *   ([PhotoFiles.sweepFinished]): Android stopped the app on Split. Sorted. before its form could take the photo along. The
+ *   one photo that stays is that of a page that came back with its Undo ([photoForUndo]);
  * - at most once a day ([lastDay], [rememberDay]), every kept photo no expense names goes, except one written in the
  *   last hour, whose expense may be being added ([PhotoFiles.sweepKept]), and every expense that names a kept photo whose
  *   file is gone forgets it ([forgetPhotos]), so Expense detail never offers a photo that cannot be shown.
@@ -23,6 +26,8 @@ import kotlinx.coroutines.sync.withLock
  * @param lastDay the day of the last sweep of kept photos, or null before the first (`AppSettings.photoSweepDay`).
  * @param rememberDay stores the day of a sweep that finished (`SettingsRepository.setPhotoSweepDay`).
  * @param clock today, in the app's time zone.
+ * @param photoForUndo the photo of an added split whose page came back with its Undo, or null for none; waits until that is
+ * known (`PhotoForms.photoForUndo`).
  */
 class KeptPhotoSweep(
     private val files: PhotoFiles,
@@ -31,6 +36,7 @@ class KeptPhotoSweep(
     private val lastDay: suspend () -> LocalDate?,
     private val rememberDay: suspend (LocalDate) -> Unit,
     private val clock: Clock,
+    private val photoForUndo: suspend () -> String? = { null },
 ) {
     /** One sweep at a time: the one at app start and the one as the app comes to the front meet on a cold start. */
     private val sweeping = Mutex()
@@ -38,8 +44,15 @@ class KeptPhotoSweep(
     /** The day the photo cache was last swept in this process, or null before. */
     private var cacheSweptOn: LocalDate? = null
 
-    /** Sweeps the photo cache, then the kept photos once a day; true when the kept photos were swept this time. */
-    suspend fun run(): Boolean = sweeping.withLock { sweep() }
+    /**
+     * The sweep at app start: the photo cache, the kept photos once a day, and the photos of finished forms, also when the
+     * sweep before them failed. True when the kept photos were swept this time.
+     */
+    suspend fun run(): Boolean = try {
+        sweeping.withLock { sweep() }
+    } finally {
+        files.sweepFinished(except = photoForUndo())
+    }
 
     /**
      * [run] for the app coming to the front in a process that lives on: nothing on the day of the last sweep. Without it a

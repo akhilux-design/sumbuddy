@@ -6,6 +6,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -115,6 +116,9 @@ class AddTabNavTest {
     /** The ViewModels' home: a new one stands for a new process, which has none of the old ones. */
     private var process by mutableStateOf<ViewModelStoreOwner>(Process())
 
+    /** Counts the starts that brought no page back: each has a back stack of its own. */
+    private var freshStarts by mutableStateOf(0)
+
     private class Process : ViewModelStoreOwner {
         override val viewModelStore = ViewModelStore()
     }
@@ -151,7 +155,7 @@ class AddTabNavTest {
                     val memory = remember { TabMemory(scope = scope) }
                     val open by remember { app.settings.openCurrency.map { it.code } }.collectAsState(null)
                     CompositionLocalProvider(LocalTabMemory provides memory, LocalOpenCurrency provides (open ?: Expense.INR)) {
-                        nav = rememberNavController()
+                        nav = key(freshStarts) { rememberNavController() }
                         if (open != null) {
                             AppNavHost(nav, startAtOnboarding = false)
                             FollowTabs(nav, memory)
@@ -281,6 +285,20 @@ class AddTabNavTest {
     private fun interface OldProcess {
         fun clear()
     }
+
+    /** Android stopped the app, and the person opens it from its icon with nothing to go back to: Home shows. */
+    private fun openedAfresh(): OldProcess {
+        val old = process
+        compose.runOnIdle {
+            process = Process()
+            freshStarts++
+        }
+        waitFor("Home") { on(Home::class) }
+        return OldProcess { compose.runOnIdle { old.viewModelStore.clear() } }
+    }
+
+    /** What the start of the app's process does with photo files. */
+    private fun startSweeps() = runBlocking { app.keptPhotoSweep.run() }
 
     /** The app is left and opened again, [days] later. */
     private fun leaveAndOpen(days: Long = 0) = compose.runOnIdle {
@@ -867,6 +885,52 @@ class AddTabNavTest {
         compose.runOnUiThread { nav.leaveSplit(nav.currentBackStackEntry!!, undo = false, paymentId = null) }
         waitFor("the photo's end") { !photo.exists() }
         old.clear()
+    }
+
+    /**
+     * Android stopped the app on Split. Sorted. and nobody comes back to it: the split was added, so its photo goes at the
+     * next start, the same day too (PRIVACY.md, "Photos").
+     */
+    @Test fun aSplitsPhotoGoesAtTheNextStartOfTheSameDay() {
+        show()
+        tap(MainTab.Add)
+        type("450", "Lunch")
+        val photo = splitWithAPhoto { viewModel() }
+        val old = openedAfresh()
+        startSweeps()
+        assertFalse("the photo of a split that was added", photo.exists())
+        old.clear()
+    }
+
+    /** The page comes back with its Undo, which shows the form with its photo; so does the form, after another stop. */
+    @Test fun aSplitsPhotoStaysWhileItsPageComesBackWithUndo() {
+        show()
+        tap(MainTab.Add)
+        type("450", "Lunch")
+        val photo = splitWithAPhoto { viewModel() }
+        val old = openedAgain()
+        waitFor("Split. Sorted.") { on(SplitAdded::class) }
+        startSweeps()
+        assertTrue("Undo needs it", photo.exists())
+
+        compose.runOnUiThread { nav.leaveSplit(nav.currentBackStackEntry!!, undo = true, paymentId = null) }
+        assertOn(MainTab.Add)
+        waitForForm()
+        assertEquals(photo.name, form().photoName)
+        val undone = openedAgain()
+        assertOn(MainTab.Add)
+        waitForForm()
+        startSweeps()
+        assertTrue("the form is not finished", photo.exists())
+        assertEquals(photo.name, form().photoName)
+
+        // Not finished, so it may wait for a later day; then it goes.
+        clock.ahead += Duration.ofDays(1)
+        photosOnThisClock()
+        startSweeps()
+        assertFalse(photo.exists())
+        old.clear()
+        undone.clear()
     }
 
     /** Undo shows the form again, with its photo. */

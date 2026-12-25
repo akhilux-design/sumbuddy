@@ -292,6 +292,32 @@ class PhotoFilesTest {
         assertTrue(night.cacheFile(today.name)!!.exists())
     }
 
+    /** A finished photo goes at the sweep of a start, whatever its day; one taken back, or not finished, stays. */
+    @Test fun finishedPhotosGoAndOthersStay() = runTest {
+        val (added, undone, unfinished, page) = List(4) { files.newCameraFile()!!.name }
+        for (name in listOf(added, undone, page)) files.setFinished(name, finished = true)
+        files.setFinished(undone, finished = false)
+        assertTrue("a mark is no delete", files.cacheFile(added)!!.exists())
+
+        files.sweepFinished(except = page)
+        assertEquals(setOf(undone, unfinished, page), files.cacheDir.list()!!.filter { it.endsWith(".jpg") }.toSet())
+
+        // The mark of the page that came back is still there for the next start.
+        files.sweepFinished(except = null)
+        assertEquals(setOf(undone, unfinished), files.cacheDir.list()!!.toSet())
+    }
+
+    /** A mark goes with its photo, and a photo that is gone, or a name that is not ours, gets none. */
+    @Test fun aMarkNeverOutlivesItsPhoto() = runTest {
+        val photo = files.newCameraFile()!!.name
+        files.setFinished(photo, finished = true)
+        files.deleteFromCache(photo)
+        files.setFinished(photo, finished = true)
+        files.setFinished("../files", finished = true)
+        assertEquals(emptySet<String>(), files.cacheDir.list()!!.toSet())
+        assertFalse(File(root, "files.finished").exists())
+    }
+
     @Test fun deletingRemovesOnlyThatFile() = runTest {
         val a = files.newCameraFile()!!
         val b = files.newCameraFile()!!

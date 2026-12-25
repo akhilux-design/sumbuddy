@@ -9,6 +9,11 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -25,6 +30,7 @@ import org.robolectric.RobolectricTestRunner
  * once a sweep finished. On the real files ([DevicePhotoFiles] in a temporary folder) and an in-memory database; the
  * "photos" are a few made-up bytes. Now is Monday 16 Nov 2026, 15:30 in India.
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 class KeptPhotoSweepTest {
     private val zone = ZoneId.of("Asia/Kolkata")
@@ -151,6 +157,50 @@ class KeptPhotoSweepTest {
         sweep.runOnANewDay()
         assertFalse(late.exists())
         assertFalse(ofToday.exists())
+    }
+
+    /**
+     * The photo of a split that was added goes at the next start on any day, also when the sweep before it failed; the one
+     * Undo may bring back stays, and so does a photo of today whose form is not finished.
+     */
+    @Test fun theStartDeletesThePhotosOfAddedSplits() = runTest {
+        val (split, undo, form) = List(3) { cacheFile(now) }
+        files.setFinished(split.name, finished = true)
+        files.setFinished(undo.name, finished = true)
+        val failing = KeptPhotoSweep(
+            files, { throw IllegalStateException("database closed") }, {}, { day }, { day = it }, clock, photoForUndo = { undo.name },
+        )
+
+        sweep.runOnANewDay()
+        assertTrue("its page may still show in this process", split.exists())
+        day = null
+        assertTrue(runCatching { failing.run() }.isFailure)
+        assertFalse(split.exists())
+        assertTrue(undo.exists())
+        assertTrue(form.exists())
+
+        sweep.run()
+        assertFalse("nobody came back", undo.exists())
+        assertTrue(form.exists())
+    }
+
+    /** The start waits for the pages of an app that a person opens, however slow, and not for one nobody opens. */
+    @Test fun theStartKnowsWhetherAPageCameBack() = runTest {
+        val foregrounds = MutableStateFlow(0)
+        assertNull("a start for a message", PhotoForms().photoForUndo(foregrounds))
+        val waited = currentTime
+        assertTrue("$waited ms", waited in 1_000..10_000)
+
+        val forms = PhotoForms()
+        val asked = async { forms.photoForUndo(foregrounds) }
+        advanceTimeBy(1_000)
+        foregrounds.value = 1
+        advanceTimeBy(60_000)
+        assertFalse("the pages do not show yet", asked.isCompleted)
+        forms.pagesShow("photo.jpg")
+        assertEquals("photo.jpg", asked.await())
+        forms.pagesShow(null)
+        assertNull(forms.photoForUndo(foregrounds))
     }
 
     /** A start whose sweep failed is made up for as the app comes to the front. */

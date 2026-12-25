@@ -41,7 +41,7 @@ sealed interface KeepResult {
  * The files of photo entry (`spec-F.md` b4, b9, b10, (c)), all in the app's private storage, never backed up
  * (`allowBackup` is off) and never uploaded:
  * - **the photo cache** `cacheDir/photos/<uuid>.jpg`: the form's photo, from the camera or copied from the photo picker,
- *   deleted when the form closes and swept when a day old;
+ *   deleted when the form closes and swept when a day old, or at the next start once its split was added;
  * - **kept photos** `filesDir/expense-photos/<uuid>.jpg`: a photo kept with an expense, re-encoded smaller with no EXIF
  *   (no location, no camera data), deleted with the expense, and swept when no expense names it.
  *
@@ -67,6 +67,16 @@ interface PhotoFiles {
 
     /** Deletes the photo cache's file [name], if any. */
     suspend fun deleteFromCache(name: String)
+
+    /**
+     * Marks the photo cache's file [name] as one whose form is finished: its expense was added as a split, which never
+     * keeps its photo, and only Undo could still need it. With [finished] false the mark goes, as Undo shows the form
+     * again. The mark outlives the app's process.
+     */
+    suspend fun setFinished(name: String, finished: Boolean)
+
+    /** Deletes the photo cache files that are marked finished, of any day, but the one called [except]. */
+    suspend fun sweepFinished(except: String?)
 
     /**
      * Deletes photo cache files last written before today (at app start, and as the app comes to the front on a new day;
@@ -164,8 +174,37 @@ class DevicePhotoFiles(
     override suspend fun hasPhoto(name: String): Boolean = withContext(io) { cacheFile(name)?.let { it.isFile && it.length() > 0 } == true }
 
     override suspend fun deleteFromCache(name: String) {
-        withContext(io) { cacheFile(name)?.delete() }
+        withContext(io) {
+            val photo = cacheFile(name) ?: return@withContext
+            photo.delete()
+            markOf(photo).delete()
+        }
     }
+
+    override suspend fun setFinished(name: String, finished: Boolean) {
+        withContext(io) {
+            val photo = cacheFile(name) ?: return@withContext
+            try {
+                if (!finished) markOf(photo).delete() else if (photo.isFile) markOf(photo).createNewFile()
+            } catch (_: IOException) {
+                // A phone too full for an empty file: the photo goes with its form, or on a later day.
+            }
+        }
+    }
+
+    override suspend fun sweepFinished(except: String?) {
+        withContext(io) {
+            cacheDir.listFiles()?.filter { it.name.endsWith(FINISHED) }?.forEach { mark ->
+                val photo = mark.name.removeSuffix(FINISHED)
+                if (photo == except) return@forEach
+                File(cacheDir, photo).delete()
+                mark.delete()
+            }
+        }
+    }
+
+    /** The empty file beside [photo] that says its form is finished. */
+    private fun markOf(photo: File): File = File(cacheDir, photo.name + FINISHED)
 
     override suspend fun sweepCache() {
         withContext(io) {
@@ -248,6 +287,7 @@ class DevicePhotoFiles(
 
         private const val EXTENSION = ".jpg"
         private const val PARTIAL = ".part"
+        private const val FINISHED = ".finished"
         private const val MAX_PICKED_BYTES = 50L * 1024 * 1024
         private const val MIN_FREE_BYTES = 2L * 1024 * 1024
         private const val BUFFER_BYTES = 64 * 1024

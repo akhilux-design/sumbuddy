@@ -33,8 +33,10 @@ import com.expenses.app.ui.nav.SplitAdded
 import com.expenses.app.ui.nav.SplitPayment
 import com.expenses.app.ui.nav.SplitTyped
 import com.expenses.app.ui.nav.deletePhotoOfSplit
+import com.expenses.app.ui.nav.finishPhotoOfSplit
 import com.expenses.app.ui.nav.homeEntry
 import com.expenses.app.ui.nav.isCurrent
+import com.expenses.app.ui.nav.keepPhotoOfUndoneSplit
 import com.expenses.app.ui.nav.leave
 import com.expenses.app.ui.nav.rememberNavigateOnce
 import com.expenses.app.ui.nav.returnToTab
@@ -168,6 +170,7 @@ private fun SplitAddedRoute(navController: NavController, entry: NavBackStackEnt
         SplitAddedViewModel(route.groupExpenseId, typed, app.groups, app.expenses, prior)
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
+    LaunchedEffect(entry) { navController.finishPhotoOfSplit() }
     LaunchedEffect(state) {
         if (state == SplitAddedUiState.Undone) navController.leaveSplit(entry, undo = true, paymentId = null)
     }
@@ -229,7 +232,7 @@ internal fun NavController.leaveSplit(entry: NavBackStackEntry, undo: Boolean, p
             SplitAddedBelow.SAME_PAYMENT_FORM
         else -> SplitAddedBelow.OTHER
     }
-    if (!undo && below?.isTypedForm() == true) deletePhotoOfSplit(below)
+    if (below?.isTypedForm() == true) if (undo) keepPhotoOfUndoneSplit(below) else deletePhotoOfSplit(below)
     // 1.0.0 part J (S26, spec-J.md R36): Done after a split typed in the Add tab leaves its form too, for the tab the
     // person came from; Undo shows the form again, with what was typed.
     if (!undo && below?.destination?.hasRoute<AddTab>() == true) {

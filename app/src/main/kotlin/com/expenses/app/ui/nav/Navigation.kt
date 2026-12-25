@@ -14,12 +14,16 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import com.expenses.app.ExpensesApplication
 import com.expenses.app.data.model.Expense
+import com.expenses.app.di.AppContainer
+import com.expenses.app.photo.PhotoForms
 import com.expenses.app.ui.components.MainTab
 import com.expenses.app.ui.format.LocalOpenCurrency
 import com.expenses.app.ui.screens.home.HomeView
+import com.expenses.app.ui.screens.split.isTypedForm
 import com.expenses.app.ui.shell.MainScaffold
 import java.time.LocalDate
 import kotlin.reflect.KClass
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /**
@@ -146,9 +150,38 @@ const val SPLIT_PHOTO_KEY: String = "split_photo"
  */
 internal fun NavController.deletePhotoOfSplit(form: NavBackStackEntry) {
     val photo = form.savedStateHandle.get<String>(SPLIT_PHOTO_KEY) ?: return
-    val app = (context.applicationContext as? ExpensesApplication)?.container ?: return
+    val app = container ?: return
     app.appScope.launch { app.photoFiles.deleteFromCache(photo) }
 }
+
+/**
+ * Split. Sorted. shows over its form, so the split was added: from here on only its Undo needs the form's photo. Marked, the
+ * photo goes at the next start when Android stops the app here and nobody comes back to the page.
+ */
+internal suspend fun NavController.finishPhotoOfSplit() {
+    val photo = photoForUndo() ?: return
+    container?.photoFiles?.setFinished(photo, finished = true)
+}
+
+/** Undo of the split typed in [form]: the form is not finished any more, and neither is its photo. */
+internal fun NavController.keepPhotoOfUndoneSplit(form: NavBackStackEntry) {
+    val photo = form.savedStateHandle.get<String>(SPLIT_PHOTO_KEY) ?: return
+    val app = container ?: return
+    app.appScope.launch { app.photoFiles.setFinished(photo, finished = false) }
+}
+
+/** The photo that Undo on the page on top would bring back with its form: Split. Sorted. over a typed form. Else null. */
+internal fun NavController.photoForUndo(): String? =
+    if (currentDestination?.hasRoute<SplitAdded>() != true) null
+    else previousBackStackEntry?.takeIf { it.isTypedForm() }?.savedStateHandle?.get<String>(SPLIT_PHOTO_KEY)
+
+/** Tells the sweep of photo files what the app's pages came back to, once they show ([PhotoForms.pagesShow]). */
+internal suspend fun NavController.tellPagesShow() {
+    currentBackStackEntryFlow.first()
+    container?.photoForms?.pagesShow(photoForUndo())
+}
+
+private val NavController.container: AppContainer? get() = (context.applicationContext as? ExpensesApplication)?.container
 
 /** Closes the split pages above the Add tab's form when their draft is of another day than today. */
 private fun NavController.dropSplitOfAnotherDay() {

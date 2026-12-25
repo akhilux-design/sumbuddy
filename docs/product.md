@@ -603,7 +603,9 @@ name does not fit (larger text, a narrow phone) the bar shows icons alone on eve
 tab's name.
 Keep this photo is on by default when a photo is in Add expense; the person's Off holds for that form, and a split
 never keeps its photo. A photo in a form left unfinished is deleted with the form: when the app next comes to the front
-on a later day, also when Android had stopped the app meanwhile.
+on a later day, also when Android had stopped the app meanwhile. The photo of a split that was added goes as Split. Sorted.
+is left; when Android stopped the app on that page, it goes at the next start of the app on any day, unless the page comes
+back with its Undo.
 
 ## Distribution and privacy (2026-11-20)
 
