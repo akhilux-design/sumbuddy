@@ -511,6 +511,10 @@ is kept for groups, so loans say "still to come back" and "still to give back".
   the last 31 days), each marked as from the photo until it is changed. Only empty fields, or ones an earlier photo
   filled, are written; what the person typed stays. Paid by, Paid with, Split this and Count it in are never filled. A
   price printed on a pack is filled with a line that says to change it when less was paid.
+- **The amount is what was paid, or nothing.** It is the last sum the bill comes to, after discounts, taxes, wallets and
+  credits. When the bill's totals do not agree on one, or the last one could not be read, the amount stays empty: an empty
+  field is noticed, a wrong sum is not. The rules are held to the made-up bills in `SampleBills.kt`; a bill read wrongly
+  is added there first.
 - **No new permission.** "Take a photo" opens the phone's camera app and "Choose from your photos" Android's photo
   picker, which gives the app only the photo picked.
 - **Kept photos.** Keep this photo is on when a photo is in the form (2026-12-23, owner; the first version was off).

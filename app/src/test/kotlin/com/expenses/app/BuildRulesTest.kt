@@ -64,12 +64,12 @@ class BuildRulesTest {
 
     /**
      * The rupee sign is written in code only where marks are made (Money.kt, CurrencyInfo.kt); text has it in resources.
-     * ReceiptRules.kt only reads it: the sign printed on a bill, never shown.
+     * PrintedMoney.kt only reads it: the sign printed on a bill, never shown.
      */
     @Test fun theRupeeSignIsWrittenOnlyWhereMarksAreMade() {
         val allowed = setOf(
             "com/expenses/app/ui/format/Money.kt", "com/expenses/app/ui/format/CurrencyInfo.kt",
-            "com/expenses/app/photo/ReceiptRules.kt",
+            "com/expenses/app/photo/PrintedMoney.kt",
         )
         val wrong = kotlinSources().filter { (path, code) -> '\u20B9' in code && allowed.none { path.endsWith(it) } }.map { it.first }
         assertEquals(emptyList<String>(), wrong)

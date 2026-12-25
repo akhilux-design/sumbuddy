@@ -83,17 +83,56 @@ class ReceiptRulesTest {
         assertEquals(85_000L, read.amountMinor)
     }
 
-    @Test fun theOrderOfTrustRunsFromGrandTotalToTotal() = runTest {
-        val read = read(
-            photo {
-                line("SHARMA STORES")
-                row("Total", "500.00")
-                row("To Pay", "480.00")
-                row("Bill Amount", "470.00")
-                row("Net Payable", "460.00")
-            },
-        )
-        assertEquals(46_000L, read.amountMinor)
+    /** With nothing between them that says why, a sum with surer words wins: what is asked for, then the bill's, then a total. */
+    @Test fun surerWordsWinWhenNothingExplainsTheDifference() = runTest {
+        for (surer in listOf("Grand Total", "Bill Amount", "Net Amount", "Net Total", "To Pay", "Net Payable", "Amount Due")) {
+            assertEquals(surer, 47_000L, billOf("Total" to "500.00", surer to "470.00"))
+        }
+        assertEquals(46_000L, billOf("Bill Amount" to "470.00", "Net Payable" to "460.00"))
+        assertEquals(47_000L, billOf("Grand Total" to "470.00", "Total" to "448.00"))
+    }
+
+    /** Two sums that say the same and differ: nobody knows which was paid, unless the payment is one of them. */
+    @Test fun sumsThatDoNotAgreeLeaveTheAmountEmpty() = runTest {
+        assertNull(billOf("Total" to "420.00", "Total" to "380.00"))
+        assertNull(billOf("Net Payable" to "420.00", "Amount Payable" to "380.00"))
+        assertNull(billOf("Net Amount" to "420.00", "Total" to "480.00"))
+        assertEquals(38_000L, billOf("Total" to "420.00", "Total" to "380.00", "UPI" to "380.00"))
+        assertEquals(42_000L, billOf("Total" to "420.00", "Total" to "380.00", "Cash" to "500.00", "Change" to "80.00"))
+        // A surer sum settles it.
+        assertEquals(40_000L, billOf("Total" to "420.00", "Total" to "380.00", "Grand Total" to "400.00"))
+    }
+
+    /** The last sum is there, but its number could not be read: the one above it is not what was paid. */
+    @Test fun aLastSumThatCouldNotBeReadLeavesTheAmountEmpty() = runTest {
+        suspend fun lost(vararg rows: Pair<String, String>, last: String): Long? =
+            read(photo { line("SHARMA STORES"); rows.forEach { (label, value) -> row(label, value) }; line(last) }).amountMinor
+        assertNull(lost("Bill Total" to "480.00", last = "To Pay"))
+        assertNull(lost("Total" to "500.00", "Discount" to "50.00", last = "Net Payable"))
+        assertNull(lost("Total" to "500.00", "GST 5%" to "25.00", last = "Thank you"))
+        assertNull(lost("Total" to "500.00", "Discount" to "50.00", last = "Thank you"))
+        assertNull(lost("Bill Total" to "480.00", "Wallet" to "50.00", last = "Thank you"))
+        // Only told: a tax in the total, savings, a sentence that names a sum, and a sum less sure than the one read.
+        assertEquals(45_000L, lost("Total" to "450.00", "GST 5%" to "21.43", last = "Thank you"))
+        assertEquals(45_000L, lost("Total" to "450.00", "You saved" to "50.00", last = "I agree to pay the above total amount"))
+        assertEquals(45_000L, lost("Grand Total" to "450.00", last = "Total"))
+        // What was paid settles it.
+        assertEquals(48_000L, lost("Bill Total" to "480.00", "UPI" to "480.00", last = "To Pay"))
+    }
+
+    /** What was paid and what the bill comes to do not agree, and nothing on the bill says why. */
+    @Test fun aPaymentThatContradictsTheBillLeavesTheAmountEmpty() = runTest {
+        assertNull(billOf("Total" to "980.00", "UPI" to "900.00"))
+        assertNull(billOf("Total" to "980.00", "Paid by card" to "1,080.00"))
+        assertNull(billOf("Total" to "980.00", "Cash" to "1,000.00", "Change" to "120.00"))
+        assertNull(billOf("Total" to "980.00", "Balance" to "480.00"))
+        assertEquals(98_000L, billOf("Total" to "980.00", "Cash" to "1,000.00"))
+        assertEquals(98_000L, billOf("Total" to "980.00", "VISA" to "4242"))
+    }
+
+    @Test fun aNumberTooLongForMoneyIsNoAmount() = runTest {
+        assertNull(billOf("Total" to "123456789012345678901234567890.00"))
+        assertEquals(45_000L, billOf("Total" to "99999999999999999.99", "Grand Total" to "450.00"))
     }
 
     @Test fun theNumberOnTheTotalLineItselfCounts() = runTest {
@@ -154,17 +193,10 @@ class ReceiptRulesTest {
         assertEquals(94_000L, read.amountMinor)
     }
 
-    @Test fun ofTwoTotalsTheLargestThatIsNotAfterCashWins() = runTest {
-        val read = read(
-            photo {
-                line("SHARMA STORES")
-                row("Total", "420.00")
-                row("Total", "380.00")
-                row("Cash Tendered", "500.00")
-                row("Total", "500.00")
-            },
-        )
-        assertEquals(42_000L, read.amountMinor)
+    /** The cash given has a total of its own on some bills. It says nothing about which of two sums above it is the bill's. */
+    @Test fun theTotalOfTheCashGivenIsNotTheBills() = runTest {
+        assertEquals(42_000L, billOf("Total" to "420.00", "Cash Tendered" to "500.00", "Total" to "500.00"))
+        assertNull(billOf("Total" to "420.00", "Total" to "380.00", "Cash Tendered" to "500.00", "Total" to "500.00"))
     }
 
     @Test fun aLoneTotalAfterACashDiscountOrCounterLineIsStillTheTotal() = runTest {
@@ -242,9 +274,12 @@ class ReceiptRulesTest {
 
     /** A total in whole rupees beside its tax, which is printed with paise: the tax is not the total (second look). */
     @Test fun aTaxBesideAWholeRupeeTotalIsNotTheTotal() = runTest {
-        assertEquals(45_000L, totalOf("Total", "450", "22.50"))
-        assertEquals(45_000L, totalOf("Total 450", "22.50"))
-        assertEquals(45_000L, totalOf("Total", "450", "11.25", "11.25"))
+        assertEquals(45_000L, totalOf("Total", "450", "21.43"))
+        assertEquals(45_000L, totalOf("Total 450", "21.43"))
+        assertEquals(45_000L, totalOf("Total", "450", "10.71", "10.72"))
+        // 22.50 is 5% of 450: a tax on top of it, so the bill comes to more.
+        assertNull(totalOf("Total", "450", "22.50"))
+        assertNull(totalOf("Total", "428.57", "10.71", "10.71"))
         assertEquals(47_250L, totalOf("Total", "450", "11.25", "11.25", "472.50"))
         assertEquals(45_000L, totalOf("Total", "3", "21.43", "450"))
         assertEquals(45_000L, totalOf("Total", "450", "0.00"))
