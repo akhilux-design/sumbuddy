@@ -22,6 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -30,7 +31,10 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.constrainHeight
+import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
 import com.expenses.app.ui.components.core.AppText
 import com.expenses.app.ui.components.core.EdgeHeight
@@ -90,8 +94,9 @@ fun SectionLabel(text: String, modifier: Modifier = Modifier) {
  * search button on Activity (v0.3.3 73).
  * @param currencyTag 1.0.0: the code of the open currency ("USD") while it is not rupees, else null
  * ([com.expenses.app.ui.format.currencyTag]). It shows as a Neutral [Tag] 8 after the title, centred on it (G 206,
- * build/keep/v1.0.0/plan-1.0.md 2.7); screen readers read one heading, "Activity, US dollars". Null draws the header
- * exactly as before.
+ * build/keep/v1.0.0/plan-1.0.md 2.7), or 4 under it, as on a [TopBar], when both do not fit on one line beside the
+ * buttons (a narrow phone, a large text size); screen readers read one heading, "Activity, US dollars". Null draws the
+ * header exactly as before.
  * @param actionDescription 1.0.0 part I (build/keep/v1.0.0/spec-I.md b12): what screen readers say for the button in
  * place of [actionLabel] ("Add expense or income" for Activity's "+ Add"); null reads the label.
  */
@@ -118,19 +123,17 @@ fun TabHeader(
             )
         } else {
             val spoken = currencyHeading(title, currencyTag)
-            Row(
+            TextWithTag(
+                text = { AppText(text = title, style = style, color = AppTheme.colors.textPrimary) },
+                tag = { Tag(label = currencyTag, tone = TagTone.Neutral) },
+                under = Space.s4,
                 modifier = Modifier
                     .weight(1f)
                     .clearAndSetSemantics {
                         heading()
                         contentDescription = spoken
                     },
-                horizontalArrangement = Arrangement.spacedBy(Space.s8),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                AppText(text = title, style = style, modifier = Modifier.weight(1f, fill = false), color = AppTheme.colors.textPrimary)
-                Tag(label = currencyTag, tone = TagTone.Neutral)
-            }
+            )
         }
         if (extraAction != null) {
             extraAction()
@@ -144,6 +147,50 @@ fun TabHeader(
                 style = ButtonStyle.Secondary,
                 size = ButtonSize.Medium,
             )
+        }
+    }
+}
+
+/**
+ * [text] and a [Tag] on one line, both centred on it and 8dp apart or more; or, when they do not both fit on it whole, the
+ * tag under the text, at its start and [under] below it, so no word of the text breaks for the tag's sake.
+ *
+ * @param tagAtEnd true puts the tag at the end of the line, as wide as it is given ("CATEGORY ... FROM PHOTO"); false
+ * right after the text.
+ */
+@Composable
+internal fun TextWithTag(
+    text: @Composable () -> Unit,
+    tag: @Composable () -> Unit,
+    under: Dp,
+    modifier: Modifier = Modifier,
+    tagAtEnd: Boolean = false,
+) {
+    Layout(contents = listOf(text, tag), modifier = modifier) { (texts, tags), constraints ->
+        val gap = Space.s8.roundToPx()
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val onOneLine = texts.single().maxIntrinsicWidth(Constraints.Infinity) + gap + tags.single().maxIntrinsicWidth(Constraints.Infinity) <=
+            constraints.maxWidth
+        val tagPart = tags.single().measure(loose)
+        if (onOneLine) {
+            val textPart = texts.single().measure(loose.copy(maxWidth = constraints.maxWidth - gap - tagPart.width))
+            val width = if (tagAtEnd) constraints.maxWidth else constraints.constrainWidth(textPart.width + gap + tagPart.width)
+            val height = constraints.constrainHeight(maxOf(textPart.height, tagPart.height))
+            layout(width, height) {
+                textPart.placeRelative(0, Alignment.CenterVertically.align(textPart.height, height))
+                tagPart.placeRelative(
+                    if (tagAtEnd) width - tagPart.width else textPart.width + gap,
+                    Alignment.CenterVertically.align(tagPart.height, height),
+                )
+            }
+        } else {
+            val textPart = texts.single().measure(loose)
+            val tagTop = textPart.height + under.roundToPx()
+            val width = if (tagAtEnd) constraints.maxWidth else constraints.constrainWidth(maxOf(textPart.width, tagPart.width))
+            layout(width, constraints.constrainHeight(tagTop + tagPart.height)) {
+                textPart.placeRelative(0, 0)
+                tagPart.placeRelative(0, tagTop)
+            }
         }
     }
 }

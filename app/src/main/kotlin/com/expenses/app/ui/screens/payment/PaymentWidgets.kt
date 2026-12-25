@@ -54,6 +54,7 @@ import com.expenses.app.ui.components.SurfaceCard
 import com.expenses.app.ui.components.SurfaceCardStyle
 import com.expenses.app.ui.components.Tag
 import com.expenses.app.ui.components.TagTone
+import com.expenses.app.ui.components.TextWithTag
 import com.expenses.app.ui.components.TitleBar
 import com.expenses.app.ui.components.TopBar
 import com.expenses.app.ui.components.core.AppText
@@ -205,7 +206,8 @@ internal fun AmountHeader(
  * @param onMore opens the full list (Choose category), or null to show every category here.
  * @param customCategories the person's own categories: every one is a chip without [onMore], and the chosen one's name
  * is read from here. One chosen that is not here (deleted meanwhile) shows as Other.
- * @param tag 1.0.0 part F (S14): a Blue Tag at the end of the label's line, 24 high ("FROM PHOTO", F 166), or null.
+ * @param tag 1.0.0 part F (S14): a Blue Tag at the end of the label's line, 24 high ("FROM PHOTO", F 166), or 8 under the
+ * label, at its start, when both do not fit on one line (a large text size); null for none.
  * Screen readers do not read it: the chosen chip says it instead ([selectedState]).
  * @param selectedState what screen readers say for the chosen chip in place of "selected" ("Selected, from your photo"),
  * or null.
@@ -228,14 +230,13 @@ internal fun CategoryPicker(
     if (tag == null) {
         SectionLabel(text = stringResource(R.string.payment_label_category))
     } else {
-        Row(
+        TextWithTag(
+            text = { SectionLabel(text = stringResource(R.string.payment_label_category)) },
+            tag = { Tag(label = tag, tone = TagTone.Blue, modifier = Modifier.clearAndSetSemantics {}) },
+            under = Space.s8,
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            SectionLabel(text = stringResource(R.string.payment_label_category))
-            Tag(label = tag, tone = TagTone.Blue, modifier = Modifier.clearAndSetSemantics {})
-        }
+            tagAtEnd = true,
+        )
     }
     val chosenState = selectedState?.let { words -> Modifier.semantics { stateDescription = words } } ?: Modifier
     if (onMore == null) {
