@@ -3,6 +3,7 @@ package com.expenses.app.sms
 import com.expenses.app.data.category.Category
 import com.expenses.app.data.model.Account
 import com.expenses.app.data.model.AccountType
+import com.expenses.app.data.model.Expense
 import com.expenses.app.data.model.ExpenseScope
 import com.expenses.app.data.model.ExpenseStatus
 import com.expenses.app.data.model.PaidWith
@@ -347,6 +348,89 @@ class SmsIngestPipelineNotificationTest {
         assertEquals("Swiggy", test.expenses.get(swiggy.id)!!.counterparty)
     }
 
+    // ---- W14 review, BW14-5: the category of a payment whose first report named nobody ----
+
+    private suspend fun paidNobody(key: String, at: Instant): Expense =
+        pipeline.ingestNotification(post(GPAY, key, "Payment successful", "₹500 paid.", at)).detected.single()
+
+    /** The app's alert named nobody, so it was guessed as Other. The bank's SMS names the payee: the guess is made again. */
+    @Test fun aPayeeTheBanksSmsNamesGivesTheRowItsCategory() = runTest {
+        test.expenses.rememberCategory("Suresh Kumar", Category.RENT_AND_BILLS, ExpenseScope.FAMILY)
+        val food = paidNobody("k1", nov(16, 9, 0))
+        val bill = paidNobody("k2", nov(16, 12, 0))
+        val rent = paidNobody("k3", nov(16, 15, 0))
+        val nobodyKnown = paidNobody("k4", nov(16, 18, 0))
+        assertEquals(Category.OTHER, food.category)
+
+        pipeline.ingest(
+            listOf(
+                sms(1, HDFC, bankSms("SWIGGY", REF_1), nov(16, 9, 1)),
+                sms(2, HDFC, bankSms("CRED Club", REF_2), nov(16, 12, 1)),
+                sms(3, HDFC, bankSms("SURESH KUMAR", REF_3), nov(16, 15, 1)),
+                sms(4, HDFC, bankSms("QWERTY LLP", "632045670004"), nov(16, 18, 1)),
+            ),
+        )
+
+        assertEquals(4, count("expenses"))
+        assertEquals(Category.FOOD, test.expenses.get(food.id)!!.category)
+        assertEquals(Category.CARD_BILL, test.expenses.get(bill.id)!!.category)
+        // "Do this every time" gives the category and Family, as a payment read from the SMS alone gets them.
+        assertEquals(Category.RENT_AND_BILLS, test.expenses.get(rent.id)!!.category)
+        assertEquals(ExpenseScope.FAMILY, test.expenses.get(rent.id)!!.scope)
+        assertEquals(Category.OTHER, test.expenses.get(nobodyKnown.id)!!.category)
+        assertEquals("Qwerty LLP", test.expenses.get(nobodyKnown.id)!!.counterparty)
+    }
+
+    /** What the person decided stays: a category they chose, a payee they typed, and a payment they added. */
+    @Test fun aCategoryThePersonChoseOrAnAddedPaymentIsNotGuessedAgain() = runTest {
+        val chosen = paidNobody("k1", nov(16, 9, 0))
+        test.expenses.setCategory(chosen.id, Category.SHOPPING)
+        val added = paidNobody("k2", nov(16, 12, 0))
+        test.expenses.add(added.id, Category.OTHER)
+        val typed = paidNobody("k3", nov(16, 15, 0))
+        assertTrue(test.expenses.editWaiting(typed.id, "Asha", Category.OTHER, ExpenseScope.ME, note = null, alwaysThisCategory = false))
+
+        pipeline.ingest(
+            listOf(
+                sms(1, HDFC, bankSms("SWIGGY", REF_1), nov(16, 9, 1)),
+                sms(2, HDFC, bankSms("SWIGGY", REF_2), nov(16, 12, 1)),
+                sms(3, HDFC, bankSms("SWIGGY", REF_3), nov(16, 15, 1)),
+            ),
+        )
+
+        assertEquals(3, count("expenses"))
+        assertEquals(Category.SHOPPING, test.expenses.get(chosen.id)!!.category)
+        assertEquals(Category.OTHER, test.expenses.get(added.id)!!.category)
+        assertEquals(Category.OTHER, test.expenses.get(typed.id)!!.category)
+        assertEquals("Asha", test.expenses.get(typed.id)!!.counterparty)
+    }
+
+    /** An alert that pays a card's bill but prints no digits is a Card bill payment too, from the first report on. */
+    @Test fun aCardBillPaidWithNoDigitsIsACardBillPayment() = runTest {
+        val alerts = listOf(
+            "Payment successful" to "₹12,345 paid towards your HDFC credit card bill",
+            "HDFC Bank" to "Your HDFC Bank credit card bill payment of ₹12,345 is successful",
+            "Payment successful" to "₹12,345 paid to HDFC Bank Credit Card",
+        )
+        for ((index, alert) in alerts.withIndex()) {
+            val row = pipeline.ingestNotification(post(CRED, "k$index", alert.first, alert.second, nov(16, 9 + index, 0))).detected.single()
+            assertEquals("alert $index", Category.CARD_BILL, row.category)
+            assertNull("alert $index", row.paysCardLast4)
+        }
+        val spent = pipeline.ingestNotification(post(CRED, "k9", "Payment successful", "₹500 paid to Swiggy using HDFC Bank Credit Card", nov(16, 20, 0)))
+        assertEquals(Category.FOOD, spent.detected.single().category)
+    }
+
+    /** W14 review (BW14-25): one card payment is one waiting row, though the shop's receipt names the bank and prints the sum too. */
+    @Test fun aShopsReceiptBesideTheBanksEmailIsNoPayment() = runTest {
+        email("m1", "Rs.4500.00 is debited from your HDFC Bank Credit Card ending 4521 towards MAKEMYTRIP on 16 Nov, 2026 at 10:12:33.", nov(16, 10, 13))
+        val receipt = "Booking confirmed\n\nYou have paid INR 4,500 using HDFC Bank Credit Card."
+        pipeline.ingestNotification(post(GMAIL, "m2", "MakeMyTrip", receipt, nov(16, 10, 14), AppKind.EMAIL))
+
+        assertEquals(1, count("expenses", "status = 'DETECTED'"))
+        assertEquals(mapOf(ReadOutcome.PAYMENT to 1, ReadOutcome.SKIPPED to 1), counts())
+    }
+
     // ---- W14 review, second look: an app's own alert takes over what only an email said ----
 
     private suspend fun email(key: String, body: String, at: Instant) =
@@ -532,6 +616,7 @@ class SmsIngestPipelineNotificationTest {
         const val GPAY = "com.google.android.apps.nbu.paisa.user"
         const val PHONEPE = "com.phonepe.app"
         const val GMAIL = "com.google.android.gm"
+        const val CRED = "com.dreamplug.androidapp"
         const val HDFC = "VM-HDFCBK"
         const val APP_SMS = "VM-GPAYIN"
         const val SWIGGY_BANK = "Sent Rs.450.00\nFrom HDFC Bank A/C *4521\nTo SWIGGY\nOn 16/11/26\nRef 632045671234\n" +

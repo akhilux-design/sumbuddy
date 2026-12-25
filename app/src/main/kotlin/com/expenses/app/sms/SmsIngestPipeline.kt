@@ -237,7 +237,7 @@ class SmsIngestPipeline(
         val moneyIn = moneyInRead(payment, sourceOf(row.packageName), account?.type ?: type, happenedAt)
         val income = moneyIn?.let(IncomeAsk::countsAs)
         val guess = when {
-            paysCard != null -> CategoryChoice(Category.CARD_BILL)
+            paysCardBill(payment) -> CategoryChoice(Category.CARD_BILL)
             income != null -> CategoryChoice(income)
             else -> expenses.guessChoice(payment.counterparty, payment.vpa)
         }
@@ -688,10 +688,14 @@ class SmsIngestPipeline(
 
     /**
      * The stored copy [stored] with what a later report of it says ([payment], arrived at [receivedAt] into [account]). The
-     * id, the person's decision (status), note, scope and share stay as they were, and so does the category, with one
-     * exception: when the report says the debit pays a credit card and the copy, not added yet, still has the
-     * category the app guessed for it (not one the person chose), it becomes a Card bill payment, as a new row from
-     * that report would (docs/card-bills.md D27). With no payee from either report, it is named after the card, as a new row
+     * id, the person's decision (status), note, scope and share stay as they were, and so does the category, with two
+     * exceptions, both only for a copy that still has the category the app guessed for it (not one the person chose):
+     * - When the report says the debit pays a credit card and the copy is not added yet, it becomes a Card bill payment, as a
+     *   new row from that report would (docs/card-bills.md D27).
+     * - When the report names the payee of a payment that still waits, its category and who it is shared with are guessed
+     *   again, as for a new row ([guessedAgain]; W14 review, BW14-5).
+     *
+     * With no payee from either report, it is named after the card, as a new row
      * is. A payee the person changed on it, or took off, stays as they left it ([payeeChanged]; W14 review, BW14a-1):
      * the UPI ID, reference and account still come from the report. An income category stays as any category does (1.0.0
      * part I); [takeOver] applies the income rule to a row that has none. Whose report it is, how it was paid and how sure
@@ -700,22 +704,44 @@ class SmsIngestPipeline(
     private suspend fun versionOf(stored: Expense, payment: ParsedPayment, receivedAt: Instant, account: Account?): Expense {
         val paysCard = payment.paysCardLast4.takeIf { payment.direction == Direction.DEBIT }
         // A payment the person added or set aside (lent, paying back, moved; plan-1.0.md 1.4) never becomes a card bill.
-        val becomesCardBill = paysCard != null && stored.category != Category.CARD_BILL &&
-            stored.status != ExpenseStatus.ADDED && stored.status !in ExpenseRepository.SET_ASIDE &&
-            stored.categoryChoice == expenses.guessChoice(stored.counterparty, stored.counterpartyVpa)
-        return (if (becomesCardBill) stored.withChoice(CategoryChoice(Category.CARD_BILL)) else stored).copy(
-            counterparty = if (payeeChanged(stored)) {
-                stored.counterparty
-            } else {
-                payment.counterparty ?: stored.counterparty ?: paysCard?.let { cardPayee(it) }
-            },
-            counterpartyVpa = payment.vpa ?: stored.counterpartyVpa,
+        val guessed = stored.categoryChoice == expenses.guessChoice(stored.counterparty, stored.counterpartyVpa)
+        val becomesCardBill = paysCardBill(payment) && stored.category != Category.CARD_BILL && guessed &&
+            stored.status != ExpenseStatus.ADDED && stored.status !in ExpenseRepository.SET_ASIDE
+        val changed = payeeChanged(stored)
+        val payee = if (changed) stored.counterparty else payment.counterparty ?: stored.counterparty ?: paysCard?.let { cardPayee(it) }
+        val vpa = payment.vpa ?: stored.counterpartyVpa
+        val told = when {
+            becomesCardBill -> stored.withChoice(CategoryChoice(Category.CARD_BILL))
+            guessed && !changed && stored.direction == Direction.DEBIT && stored.status == ExpenseStatus.DETECTED ->
+                guessedAgain(stored, payee, vpa)
+            else -> stored
+        }
+        return told.copy(
+            counterparty = payee,
+            counterpartyVpa = vpa,
             occurredAt = occurredAt(payment, receivedAt.toEpochMilli()),
             accountId = account?.id ?: stored.accountId,
             referenceId = payment.referenceId ?: stored.referenceId,
             smsReceivedAt = receivedAt,
             paysCardLast4 = paysCard ?: stored.paysCardLast4,
         )
+    }
+
+    /** Whether the debit [payment] pays a credit card's bill ([ParsedPayment.paysCardBill]), with the card's digits or without. */
+    private fun paysCardBill(payment: ParsedPayment): Boolean = payment.paysCardBill && payment.direction == Direction.DEBIT
+
+    /**
+     * The waiting payment [stored] with the category guessed for [payee] and [vpa], which a later report of it says, and with who
+     * a payment to them is shared with ("Do this every time") when it still has what the app guessed. An app's alert often
+     * names nobody, so the row would stay Other for good while the bank's SMS says "SWIGGY". A payee the app knows no
+     * category for changes nothing.
+     */
+    private suspend fun guessedAgain(stored: Expense, payee: String?, vpa: String?): Expense {
+        if (payee == stored.counterparty && vpa == stored.counterpartyVpa) return stored
+        val choice = expenses.guessChoice(payee, vpa).takeUnless { it == CategoryChoice(Category.OTHER) } ?: stored.categoryChoice
+        // Family is rupees only (scopeFor).
+        val scopeGuessed = stored.currency == Expense.INR && stored.scope == expenses.guessScope(stored.counterparty, stored.counterpartyVpa)
+        return stored.withChoice(choice).copy(scope = if (scopeGuessed) expenses.guessScope(payee, vpa) else stored.scope)
     }
 
     /**
