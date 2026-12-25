@@ -1,5 +1,6 @@
 package com.expenses.app.ui.nav
 
+import android.net.Uri
 import android.os.Looper
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
@@ -263,12 +264,22 @@ class AddTabNavTest {
     }
 
     /** Android stopped the app in the background and the person opens it again. */
-    private fun stopAndOpen() {
+    private fun stopAndOpen() = openedAgain().clear()
+
+    /**
+     * The same, as it is on a phone: nothing tells the old process's ViewModels that they are gone. They are returned, to be
+     * cleared once the test has seen what the new process does by itself.
+     */
+    private fun openedAgain(): OldProcess {
         val old = process
         compose.runOnIdle { process = Process() }
         restore.emulateSavedInstanceStateRestore()
-        compose.runOnIdle { old.viewModelStore.clear() }
         waitFor("a screen") { nav.currentDestination != null }
+        return OldProcess { compose.runOnIdle { old.viewModelStore.clear() } }
+    }
+
+    private fun interface OldProcess {
+        fun clear()
     }
 
     /** The app is left and opened again, [days] later. */
@@ -795,6 +806,86 @@ class AddTabNavTest {
         assertFalse(on(SplitAdded::class))
         tap(MainTab.Add)
         assertEmptyForm()
+    }
+
+    /** A photo comes into the form, and the typed split goes on over it to Split. Sorted., which stands on its form. */
+    private fun splitWithAPhoto(of: () -> AddExpenseViewModel): File {
+        val uri = Uri.parse("content://photos/bill")
+        shadowOf(RuntimeEnvironment.getApplication().contentResolver).registerInputStreamSupplier(uri) { byteArrayOf(1, 2, 3).inputStream() }
+        of().onEventOnMain(AddExpenseEvent.PhotoPicked(uri.toString()))
+        waitFor("the photo") { of().state.value.photoName != null }
+        val photo = app.photoFiles.cacheFile(of().state.value.photoName!!)!!
+        assertTrue(photo.exists())
+        if (!of().state.value.splitThis) of().onEventOnMain(AddExpenseEvent.SplitThisChanged(true))
+        waitFor("the split's button") { shows("Next: choose split") }
+        button("Next: choose split").performClick()
+        // Signed out, Split it asks for sign-in first; what matters is the form under Split. Sorted.
+        waitFor("Sign in") { on(SignIn::class) }
+        val inTheTab = runCatching { nav.getBackStackEntry<AddTab>() }.isSuccess
+        compose.runOnUiThread {
+            nav.navigate(SplitAdded("split")) { if (inTheTab) popUpTo<AddTab>() else popUpTo<AddExpense>() }
+        }
+        waitFor("Split. Sorted.") { on(SplitAdded::class) && nav.previousBackStackEntry!!.isTypedForm() }
+        return photo
+    }
+
+    /**
+     * W14 review, BW14-34: a photo used for a split goes with its form (PRIVACY.md), also when Android stopped the app on
+     * Split. Sorted., where the form under it has no ViewModel that knows the photo.
+     */
+    @Test fun aSplitsPhotoGoesWithItsFormAfterAStopToo() {
+        show()
+        val ways = listOf<Pair<String, () -> Unit>>(
+            "Done" to { compose.runOnUiThread { nav.leaveSplit(nav.currentBackStackEntry!!, undo = false, paymentId = null) } },
+            "another tab" to { compose.runOnUiThread { nav.openTab(MainTab.You) } },
+            "a link" to { open(AppLink.Family) },
+        )
+        for ((name, way) in ways) {
+            tap(MainTab.Add)
+            type("450", "Lunch")
+            val photo = splitWithAPhoto { viewModel() }
+            val old = openedAgain()
+            waitFor("Split. Sorted.") { on(SplitAdded::class) }
+            assertTrue("$name: still there for Undo", photo.exists())
+            way()
+            waitFor("$name: the photo's end") { !photo.exists() }
+            assertFalse(on(SplitAdded::class))
+            old.clear()
+            tap(MainTab.Home)
+        }
+    }
+
+    /** The same over a page of its own: a group's Add expense. */
+    @Test fun aSplitsPhotoGoesWithItsPageAfterAStopToo() {
+        show()
+        compose.runOnUiThread { nav.navigate(AddExpense(groupId = "a0000000-0000-4000-8000-000000000001")) }
+        waitFor("the page") { on(AddExpense::class) && shows("Split this") }
+        amount().performTextInput("450")
+        val photo = splitWithAPhoto { viewModel(nav.getBackStackEntry<AddExpense>()) }
+        val old = openedAgain()
+        waitFor("Split. Sorted.") { on(SplitAdded::class) }
+        compose.runOnUiThread { nav.leaveSplit(nav.currentBackStackEntry!!, undo = false, paymentId = null) }
+        waitFor("the photo's end") { !photo.exists() }
+        old.clear()
+    }
+
+    /** Undo shows the form again, with its photo. */
+    @Test fun undoOfASplitKeepsItsPhoto() {
+        show()
+        tap(MainTab.Add)
+        type("450", "Lunch")
+        val photo = splitWithAPhoto { viewModel() }
+        val old = openedAgain()
+        waitFor("Split. Sorted.") { on(SplitAdded::class) }
+        compose.runOnUiThread { nav.leaveSplit(nav.currentBackStackEntry!!, undo = true, paymentId = null) }
+        assertOn(MainTab.Add)
+        waitForForm()
+        Thread.sleep(300)
+        compose.waitForIdle()
+        assertEquals("450", form().amountText)
+        assertEquals(photo.name, form().photoName)
+        assertTrue(photo.exists())
+        old.clear()
     }
 
     // ---- Nothing finished comes back, and Back goes to the tab (W12 review, BW12-1, BW12-2) ----

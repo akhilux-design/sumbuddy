@@ -32,6 +32,7 @@ import com.expenses.app.ui.nav.SignInGate
 import com.expenses.app.ui.nav.SplitAdded
 import com.expenses.app.ui.nav.SplitPayment
 import com.expenses.app.ui.nav.SplitTyped
+import com.expenses.app.ui.nav.deletePhotoOfSplit
 import com.expenses.app.ui.nav.homeEntry
 import com.expenses.app.ui.nav.isCurrent
 import com.expenses.app.ui.nav.leave
@@ -228,6 +229,7 @@ internal fun NavController.leaveSplit(entry: NavBackStackEntry, undo: Boolean, p
             SplitAddedBelow.SAME_PAYMENT_FORM
         else -> SplitAddedBelow.OTHER
     }
+    if (!undo && below?.isTypedForm() == true) deletePhotoOfSplit(below)
     // 1.0.0 part J (S26, spec-J.md R36): Done after a split typed in the Add tab leaves its form too, for the tab the
     // person came from; Undo shows the form again, with what was typed.
     if (!undo && below?.destination?.hasRoute<AddTab>() == true) {

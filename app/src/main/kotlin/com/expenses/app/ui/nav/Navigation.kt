@@ -20,6 +20,7 @@ import com.expenses.app.ui.screens.home.HomeView
 import com.expenses.app.ui.shell.MainScaffold
 import java.time.LocalDate
 import kotlin.reflect.KClass
+import kotlinx.coroutines.launch
 
 /**
  * Opens a main tab the way a bottom navigation should: one copy of each tab on the back stack, Home at the bottom,
@@ -57,7 +58,10 @@ internal fun NavController.dropFinished() {
     if (top.hasRoute<SplitAdded>()) {
         popBackStack()
         val form = currentDestination
-        if (form != null && (form.hasRoute<AddTab>() || form.hasRoute<AddExpense>() || form.hasRoute<AddToExpenses>())) popBackStack()
+        if (form != null && (form.hasRoute<AddTab>() || form.hasRoute<AddExpense>() || form.hasRoute<AddToExpenses>())) {
+            currentBackStackEntry?.let(::deletePhotoOfSplit)
+            popBackStack()
+        }
     } else if (FinishedPages.any { top.hasRoute(it) }) {
         popBackStack()
     }
@@ -127,6 +131,24 @@ fun NavController.openAdd(from: MainTab, family: Boolean = false, income: Boolea
 
 /** The saved state key under which the Add tab's entry keeps the day its draft went on to Split it, as an epoch day. */
 const val SPLIT_DAY_KEY: String = "split_day"
+
+/**
+ * The saved state key under which a form of Add expense, in the Add tab or a page of its own, keeps the name of its photo in
+ * the photo cache when it goes on to Split it; null for none.
+ */
+const val SPLIT_PHOTO_KEY: String = "split_photo"
+
+/**
+ * Deletes the photo of [form], a form of Add expense whose expense is a split now, as the form is left for good: a split
+ * never keeps its photo (PRIVACY.md, "Photos"). The form's ViewModel does so too when it is cleared; but after Android
+ * stopped the app on Split. Sorted. the form under it has none until it shows again, and nothing knew the photo any more
+ * (W14 review, BW14-34). Never on Undo or Back, which show the form again. Call it before the form is popped.
+ */
+internal fun NavController.deletePhotoOfSplit(form: NavBackStackEntry) {
+    val photo = form.savedStateHandle.get<String>(SPLIT_PHOTO_KEY) ?: return
+    val app = (context.applicationContext as? ExpensesApplication)?.container ?: return
+    app.appScope.launch { app.photoFiles.deleteFromCache(photo) }
+}
 
 /** Closes the split pages above the Add tab's form when their draft is of another day than today. */
 private fun NavController.dropSplitOfAnotherDay() {

@@ -69,6 +69,7 @@ import com.expenses.app.ui.nav.RETURN_UNDER
 import com.expenses.app.ui.nav.RecurringSplitOffer
 import com.expenses.app.ui.nav.RepaidMatch
 import com.expenses.app.ui.nav.SPLIT_DAY_KEY
+import com.expenses.app.ui.nav.SPLIT_PHOTO_KEY
 import com.expenses.app.ui.nav.SplitPayment
 import com.expenses.app.ui.nav.SplitTyped
 import com.expenses.app.ui.nav.backFromAdd
@@ -536,7 +537,10 @@ private fun AddTabRoute(navController: NavController, contentPadding: PaddingVal
                     once {
                         focusManager.clearFocus()
                         // The split pages are the draft's: they stay as long as it does (openAdd).
-                        navController.currentBackStackEntry?.savedStateHandle?.set(SPLIT_DAY_KEY, state.today.toEpochDay())
+                        navController.currentBackStackEntry?.savedStateHandle?.run {
+                            set(SPLIT_DAY_KEY, state.today.toEpochDay())
+                            set(SPLIT_PHOTO_KEY, state.photoName)
+                        }
                         navController.navigate(SplitTyped(draft.encode())) { launchSingleTop = true }
                     }
                 }
@@ -629,7 +633,10 @@ private fun AddExpenseRoute(navController: NavController, entry: NavBackStackEnt
                 AddExpenseEvent.Back -> navController.leave(entry)
                 // Split it for the typed expense; Add expense stays under it and leaves with Split. Sorted.'s Done.
                 AddExpenseEvent.Next -> viewModel.splitDraft()?.let { draft ->
-                    once { navController.navigate(SplitTyped(draft.encode())) { launchSingleTop = true } }
+                    once {
+                        entry.savedStateHandle[SPLIT_PHOTO_KEY] = state.photoName
+                        navController.navigate(SplitTyped(draft.encode())) { launchSingleTop = true }
+                    }
                 }
                 else -> viewModel.onEvent(event)
             }
