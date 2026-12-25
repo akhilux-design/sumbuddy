@@ -6,17 +6,12 @@ import java.util.Currency
 /** What an amount in the text stands for, judged from the words that govern it. */
 internal enum class AmountKind { PLAIN, BALANCE, LIMIT }
 
-/**
- * @param codeAfter true for the number and then a foreign code ("12.50 USD", 1.0.0), false for a token first or a bare
- * number.
- */
 internal data class Amount(
     val minor: Long,
     val currency: String,
     val kind: AmountKind,
     val start: Int,
     val end: Int,
-    val codeAfter: Boolean = false,
 )
 
 /**
@@ -67,6 +62,16 @@ internal object Amounts {
     private val SENTENCE_START = Regex("[.!?;]\\s+(?!(?:Rs|INR)\\b)(?=[A-Z][a-z]{2,})")
     private const val CONTEXT = 60
 
+    /** SBI's UPI alerts: "debited by 320.0 on date 16Nov26", "credited by 1200.00", always with decimals and never a time. */
+    private val PRINTED_BARE = Regex(
+        "\\b(debited|credited)\\s+by\\s+\\d[\\d,]{0,15}\\.\\d{1,2}(?![\\d/-])(?!\\.\\d)(?!\\s?[ap]\\.?m\\b)",
+        RegexOption.IGNORE_CASE,
+    )
+
+    /** Where [text] says that a bare amount was debited or credited (group 1 the word), or null. */
+    fun printedBare(text: String): MatchResult? =
+        PRINTED_BARE.find(text)?.takeIf { Classifier.isDone(text, it.range.first) }
+
     /** Every currency amount in the text, in order, each tagged as plain, balance or limit. */
     fun all(text: String): List<Amount> {
         val result = ArrayList<Amount>()
@@ -78,7 +83,7 @@ internal object Amounts {
             val minor = minorOf(if (tokenFirst) match.groupValues[2] else match.groupValues[3], currency) ?: continue
             val start = match.range.first
             val end = match.range.last + 1
-            result += Amount(minor, currency, kindOf(text, maxOf(previousEnd, start - CONTEXT), start), start, end, codeAfter = !tokenFirst)
+            result += Amount(minor, currency, kindOf(text, maxOf(previousEnd, start - CONTEXT), start), start, end)
             previousEnd = end
         }
         return result
@@ -99,18 +104,22 @@ internal object Amounts {
     }
 
     /**
-     * The payment amount: the first plain amount, preferring a rupee amount when a foreign one is printed with it.
-     * Falls back to a bare number after "debited by" when no currency is printed. A code after a number later in the
-     * text ("debited by 320.0 ... trf to 7 PEN SHOP", a payee's name) does not outweigh that bare number before it:
-     * the bare number in rupees is the payment.
+     * The payment amount: the first plain amount, preferring a rupee amount when a foreign one is printed with it, but for one of an
+     * offer ("USD 45 debited from your Forex Card ... Earn 5 points per Rs 100 spent" is USD 45).
+     * Falls back to a bare number after "debited by" when no currency is printed; no foreign amount outweighs it. SBI's "debited by
+     * 320.0" ([printedBare]) is the payment whatever else is printed: a payee's name ("trf to THE $1 STORE", "trf to 7 PEN SHOP") or an
+     * offer ("Get $5 off", "Earn 1 point per Rs 100 spent").
      */
     fun payment(text: String, amounts: List<Amount>): Amount? {
         val plain = amounts.filter { it.kind == AmountKind.PLAIN && it.minor > 0 }
-        val chosen = plain.firstOrNull { it.currency == "INR" }?.takeIf { plain.first().currency != "INR" }
-            ?: plain.firstOrNull()
-        if (chosen != null && !chosen.codeAfter) return chosen
-        val bare = bareAmount(text)?.takeIf { chosen == null || it.start < chosen.start }
-        return bare ?: chosen
+        val first = plain.firstOrNull()
+        val chosen = if (first == null || first.currency == MoneySigns.INR) {
+            first
+        } else {
+            plain.firstOrNull { it.currency == MoneySigns.INR && !Classifier.isOffered(text, it) } ?: first
+        }
+        if (chosen != null && chosen.currency == MoneySigns.INR && printedBare(text) == null) return chosen
+        return bareAmount(text) ?: chosen
     }
 
     /** The bare number after "debited by" or "credited by" ([BARE_AMOUNT]) in rupees, or null. */
@@ -122,7 +131,12 @@ internal object Amounts {
         return Amount(minor, "INR", AmountKind.PLAIN, group.first, group.last + 1)
     }
 
-    fun balance(amounts: List<Amount>): Long? = amounts.firstOrNull { it.kind == AmountKind.BALANCE }?.minor
+    /**
+     * The balance printed beside a payment in [currency]. Beside rupees only one in rupees is a balance: "debited from your Amazon Pay
+     * balance for £1 SHOP. Updated balance Rs 500" is Rs 500.
+     */
+    fun balance(amounts: List<Amount>, currency: String): Long? =
+        amounts.firstOrNull { it.kind == AmountKind.BALANCE && (currency != MoneySigns.INR || it.currency == currency) }?.minor
 
     private fun currencyCode(token: String): String = MoneySigns.currencyOf(token) ?: token.uppercase()
 

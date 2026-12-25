@@ -44,8 +44,10 @@ internal object Classifier {
     fun withoutSafetyFooters(text: String): String = text.replace(SAFETY_FOOTER, " ")
 
     private const val CODE_WORD =
-        "(?:otp|one[ -]?time[ -]?(?:pass(?:word|code)|pin)|passcode" +
-            "|(?:verification|authentication|auth|secure|security|3d\\s?secure|safe\\s?key|confirmation)\\s+code)"
+        "(?:otp|one[ -]?time[ -]?pass(?:word|code)|(?:verification|authentication|auth|secure|security|3d\\s?secure|confirmation)\\s+code|passcode)"
+
+    /** Names of a code that banks also print in the footer of a payment ("we never ask for your One Time PIN"). */
+    private const val PIN_WORD = "(?:one[ -]?time[ -]?pin|safe\\s?key\\s+code)"
 
     /** Any character inside one sentence: a full stop counts as the end only when a space or line break follows ("Rs.300" stays). */
     private const val GAP = "(?:[^.\\n]|\\.(?=\\S))"
@@ -53,11 +55,19 @@ internal object Classifier {
     private val OTP = rx(
         "\\b$CODE_WORD\\b\\s?(?:\\(\\s?otp\\s?\\)\\s?)?(?:is|:|-|for|of)(?![a-z])" +
             "|\\b\\d{4,8}\\s(?:is\\s)?(?:the\\s|your\\s){0,2}$CODE_WORD\\b" +
-            "|\\b(?:otp|one[ -]?time[ -]?(?:pass(?:word|code)|pin))\\s?[-:]?\\s?(?:is\\s?)?\\d{4,8}\\b" +
+            "|\\botp\\s?[-:]?\\s?(?:is\\s?)?\\d{4,8}\\b" +
             "|\\b$CODE_WORD\\b[^.\\n]{0,30}\\bis\\s?:?\\s?\\d{4,8}\\b" +
-            // "OTP to authorise transaction of USD 20.00 at STEAM on ICICI Bank Card XX9012 is 482913": past the amount's dot.
-            "|\\b$CODE_WORD\\b\\s?(?:\\(\\s?otp\\s?\\)\\s?)?to\\b$GAP{0,160}\\bis\\s?:?\\s?\\d{4,8}\\b" +
             "|\\bis\\s+your\\s+$CODE_WORD\\b",
+    )
+
+    /**
+     * A one-time code in words 0.4.0 did not know ([PIN_WORD]), or far from its number ("OTP to authorise transaction of USD
+     * 20.00 at STEAM on ICICI Bank Card XX9012 is 482913"). It counts only with the code itself beside it, and never in a
+     * message that says money was debited or spent: there the words are a footer's ([earlySkip]).
+     */
+    private val OTHER_OTP = rx(
+        "\\b$PIN_WORD\\b\\s?[-:]?\\s?(?:is\\s?:?\\s?)?\\d{4,8}\\b|\\b\\d{4,8}\\sis\\s(?:the\\s|your\\s){0,2}$PIN_WORD\\b" +
+            "|\\b(?:$CODE_WORD|$PIN_WORD)\\b\\s?(?:\\(\\s?otp\\s?\\)\\s?)?(?:to|for)\\b$GAP{0,160}\\bis\\s?:?\\s?\\d{4,8}\\b",
     )
 
     private val PROMOTION = rx(
@@ -65,9 +75,7 @@ internal object Classifier {
             "|\\b\\d{1,2}\\s?%\\s?(?:instant\\s)?(?:off|discount|cashback)\\b|\\bconvert\\b.{0,80}\\bemis?\\b" +
             "|\\b(?:get|win|earn)\\b.{0,25}\\b(?:cashback|rewards?|prizes?|scratch card)\\b|\\bmissed call\\b|\\bcoupon\\b" +
             "|\\b(?:instant|personal|pre-?approved|quick)\\s+(?:personal\\s+)?loan\\b|\\bloan\\s+of\\s+up\\s?to\\b" +
-            "|\\brefer(?:\\s+a)?\\s+friends?\\b|\\breferral\\b|\\bhurry\\b|\\blimited period\\b|\\bknow more\\b|\\bclick here\\b" +
-            // "Get $10 off on every $100 spent", "Rs 100 off on Rs 1,000 spent".
-            "|(?<![A-Za-z])${MoneySigns.TOKEN}\\.?\\s?\\d[\\d,]{0,15}(?:\\.\\d{1,2})?(?:/-)?\\s(?:instant\\s|extra\\s)?off\\son\\s(?:every\\b|each\\b|${MoneySigns.TOKEN}\\.?\\s?\\d)",
+            "|\\brefer(?:\\s+a)?\\s+friends?\\b|\\breferral\\b|\\bhurry\\b|\\blimited period\\b|\\bknow more\\b|\\bclick here\\b",
     )
 
     private val FAILED = rx(
@@ -100,10 +108,11 @@ internal object Classifier {
         fun matches(lower: String, text: String): Boolean = find(lower, text) != null
     }
 
-    private val OTP_GATE = Gated(OTP, "otp", "pass", "code", "pin")
+    private val OTP_GATE = Gated(OTP, "otp", "pass", "code")
+    private val OTHER_OTP_GATE = Gated(OTHER_OTP, "otp", "pass", "code", "pin")
     private val PROMOTION_GATE = Gated(
         PROMOTION, "approved", "t&c", "t & c", "offer", "apply now", "use code", "flat", "%", "convert", "get", "win", "earn",
-        "missed call", "coupon", "loan", "refer", "hurry", "limited period", "know more", "click here", " off on",
+        "missed call", "coupon", "loan", "refer", "hurry", "limited period", "know more", "click here",
     )
     private val FAILED_GATE = Gated(FAILED, "fail", "declin", "success", "could not", "process", "reject", "time", "reversed")
     private val REQUEST_GATE = Gated(REQUEST, "request", "mandate", "autopay", "standing", "umn")
@@ -214,21 +223,54 @@ internal object Classifier {
             (ON_BEFORE.containsMatchIn(before) && SPENT_WOULD_GIVE.containsMatchIn(text.substring(amount.last + 1)))
     }
 
+    /** What stands before or after an amount to get or to spend first: "get Rs 250", "up to Rs 750", "Rs 100 off", "Rs 50 cashback". */
+    private val OFFERED_BEFORE = rx(
+        "\\b(?:get|earn|win|save|avail|flat|extra|up ?to|worth|spend|shop|min(?:imum|\\.)?|above|over|below) (?:(?:a|an|for|up ?to|flat|extra|instant) ){0,2}$" +
+            "|\\b(?:cash ?-?back|discount|rewards?|vouchers?|coupons?) (?:of|worth) (?:up ?to )?$",
+    )
+    private val OFFERED_AFTER = rx("^(?: ?/-)? ?(?:(?:instant|extra|flat) )?(?:off|cash ?-?back|discount|rewards?|vouchers?|coupons?|points|or more|and above)\\b")
+
+    /** True when [amount] is a rate ([isRate]) or one of an offer: to get, or to spend first. Not "Rs 50 cashback credited". */
+    fun isOffered(text: String, amount: Amount): Boolean {
+        val at = amount.start until amount.end
+        if (isRate(text, at)) return true
+        val offered = OFFERED_AFTER.containsMatchIn(text.substring(amount.end)) ||
+            OFFERED_BEFORE.containsMatchIn(text.substring(maxOf(0, amount.start - BEFORE_REACH), amount.start))
+        return offered && completedBeside(text, listOf(at), Amounts.spans(text).filter { isRate(text, it) }.toList()) == null
+    }
+
+    /** True when every amount [text] prints is an offer's, so "spent" beside a rate is no payment's word. */
+    private fun printsOnlyOffers(text: String): Boolean =
+        Amounts.all(text).filter { it.kind == AmountKind.PLAIN }.all { isOffered(text, it) }
+
+    /** "Get $10 off on every $100 spent", "Rs 100 off on Rs 1,000 spent", and no other amount. */
+    private fun isRewardForSpending(text: String): Boolean = Amounts.spans(text).any { isRate(text, it) } && printsOnlyOffers(text)
+
     /**
-     * The first completed action tied to an amount ("Rs.450 debited", "Paid Rs 20"; never to a rate, [isRate]), or null. A word
-     * after a rate is the rate's: "spent" of "$10 off on every $100 spent" says nothing of the $10 (W14, BW14-8).
+     * The first completed action tied to an amount ("Rs.450 debited", "Paid Rs 20"), or null. The word beside a rate ([isRate]) is
+     * the last to count, and not at all in a message with no other amount than an offer's: "spent" of "$10 off on every $100
+     * spent" is no payment. After a payment ("Purchase of Rs.450.00 at SWIGGY ... 2 points for every Rs.100 spent") it counts, as
+     * it did before 1.0.0: the purchase's own words are not all in [PAST]. So does "debited by 320.0", an amount with no sign.
      */
     fun completedAction(text: String): Completed? {
         HINDI_PAST.find(text)?.let { return Completed(it.range.first, "debited") }
         val amounts = Amounts.spans(text).toList()
-        for ((index, amount) in amounts.withIndex()) {
-            if (isRate(text, amount)) continue
+        val rates = amounts.filter { isRate(text, it) }
+        completedBeside(text, amounts, rates)?.let { return it }
+        Amounts.printedBare(text)?.let { return Completed(it.range.first, it.groupValues[1].lowercase()) }
+        return if (rates.isEmpty() || printsOnlyOffers(text)) null else completedBeside(text, amounts, emptyList())
+    }
+
+    /** The first completed action tied to one of [amounts] but [rates]. A word after a rate is the rate's own. */
+    private fun completedBeside(text: String, amounts: List<IntRange>, rates: List<IntRange>): Completed? {
+        for (amount in amounts) {
+            if (amount in rates) continue
             val before = text.substring(maxOf(0, amount.first - BEFORE_REACH), amount.first)
             PAST_BEFORE_AMOUNT.find(before)?.let { m ->
                 val at = amount.first - before.length + m.range.first
                 if (isDone(text, at)) return Completed(at, m.groupValues[1].lowercase())
             }
-            val next = amounts.getOrNull(index + 1)?.takeIf { isRate(text, it) }?.first ?: text.length
+            val next = rates.firstOrNull { it.first > amount.last }?.first ?: text.length
             var after = text.substring(amount.last + 1, minOf(next, amount.last + 1 + AFTER_REACH))
             SENTENCE_END.find(after)?.let { after = after.substring(0, it.range.first) }
             for (m in PAST_WORD.findAll(after)) {
@@ -253,8 +295,8 @@ internal object Classifier {
         val lower = text.lowercase()
         val strong = completed?.strong == true
         return when {
-            OTP_GATE.matches(lower, text) -> SkipReason.OTP
-            completed == null && PROMOTION_GATE.matches(lower, text) -> SkipReason.PROMOTION
+            OTP_GATE.matches(lower, text) || (completed == null && OTHER_OTP_GATE.matches(lower, text)) -> SkipReason.OTP
+            completed == null && (PROMOTION_GATE.matches(lower, text) || isRewardForSpending(text)) -> SkipReason.PROMOTION
             FAILED_GATE.matches(lower, text) -> SkipReason.FAILED
             !strong && REQUEST_GATE.matches(lower, text) && !WAS_DEBITED.containsMatchIn(text) -> SkipReason.REQUEST
             else -> null
@@ -287,8 +329,8 @@ internal object Classifier {
 
     /**
      * Debit words of banks abroad, read only with an amount in another currency: "was charged $45.00", "A transaction
-     * of EUR 45,00", "USD 30.00 charged" (spec-G.md b8). A rupee message with these words reads as before 1.0.0 ("Rs
-     * 412.00 charged to your Simpl account" is not a payment). Runs only when the text says "charged" or "transaction".
+     * of EUR 45,00", "USD 30.00 charged" (spec-G.md b8). A message whose amount is in rupees reads as before 1.0.0 ("Rs 412.00
+     * charged to your Simpl account" is not a payment, [foreignDebit]). Runs only when the text says "charged" or "transaction".
      */
     private val FOREIGN_DEBIT = rx(
         "\\b(?:charged|transaction\\s+of)\\s+(?:an?\\s+amount\\s+of\\s+)?$FOREIGN_AMT" +
@@ -349,7 +391,7 @@ internal object Classifier {
     private val NEGATED_BEFORE = Regex("n['’]t\\s$")
 
     /** A word for a one-time code of any name, and a number that can be one: not a card's or account's digits, a year or an amount. */
-    private val ANY_CODE_WORD = rx("(?<!\\bwithout\\s)(?<!\\bwithout\\san\\s)(?<!\\bno\\s)\\b(?:$CODE_WORD|code|pin(?=\\s?(?:is\\s|[:-]\\s?)?\\d{4,8}\\b)|(?<=\\d\\sis\\syour\\s)pin)\\b")
+    private val ANY_CODE_WORD = rx("(?<!\\bwithout\\s)(?<!\\bwithout\\san\\s)(?<!\\bno\\s)\\b(?:$CODE_WORD|$PIN_WORD|code|pin(?=\\s?(?:is\\s|[:-]\\s?)?\\d{4,8}\\b)|(?<=\\d\\sis\\syour\\s)pin)\\b")
     private val CODE_NUMBER = rx(
         "(?<![\\w.,/:*#-])(?<!\\b(?:ending|ends|card|acct|account|a/c|block)\\s)(?<!\\b(?:ending|ends)\\s(?:in|with)\\s)(?!20\\d\\d\\b)" +
             "(?<!${MoneySigns.FOREIGN_TOKEN}\\s)(?<!\\b(?:Rs|INR)\\s)\\d{4,8}(?![\\w/-])(?![.,:]\\d)",
@@ -385,7 +427,9 @@ internal object Classifier {
     private val WOULD_COST = rx("\\b(?:will|shall|would|may)\\s(?:attract|incur|be\\s(?:charged|levied))\\b")
 
     /**
-     * Where the first foreign debit word ([FOREIGN_DEBIT]) starts, leaving out:
+     * Where the foreign debit word ([FOREIGN_DEBIT]) of the amount that is read starts, or null. Beside another amount such a word
+     * says nothing of the payment: "Your transaction of USD 49.99 at STEAM was charged twice. We have credited Rs.4,150.00" is money
+     * in, by the rupees' own word. Left out are:
      * - a threshold, a fee that would be charged or a tariff ([THRESHOLD_AFTER], [FEE_CONDITION], [WOULD_COST]; W14, BW14-8);
      * - one followed in its sentence by money coming back or in ([FOREIGN_MONEY_BACK], not hypothetical or negated): those
      *   words only name the amount, so a foreign refund, reversal or credit reads as money in, as before 1.0.0;
@@ -395,6 +439,7 @@ internal object Classifier {
      */
     private fun foreignDebit(text: String): Int? = FOREIGN_DEBIT.findAll(text).firstOrNull { match ->
         val at = match.range.first
+        if (Amounts.payment(text, Amounts.all(text))?.start !in match.range) return@firstOrNull false
         if (!isDone(text, at) || NEGATED_BEFORE.containsMatchIn(text.substring(maxOf(0, at - NOT_DONE_REACH), at))) return@firstOrNull false
         val after = match.range.last + 1
         val end = FOREIGN_SENTENCE_END.find(text, after)?.range?.first ?: text.length
@@ -460,6 +505,7 @@ internal object Classifier {
     // ---- a purchase offered as EMIs ----
 
     private const val EMI = "[A-Za-z]*EMIs?\\b"
+    private const val MONTHS = "jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec"
 
     /**
      * A sentence that tells the person to turn an amount into EMIs: "Convert your Rs 12,000 spent at CROMA into EMIs", "Turn
@@ -472,21 +518,35 @@ internal object Classifier {
             "|pay\\s$AMT\\sspent\\b$GAP{0,120}?\\b(?:in|with|via)\\b)$GAP{0,30}?\\b$EMI",
     )
 
-    /** "Your purchase of Rs 12,000 at CROMA has been converted to EMI". */
-    private val PURCHASE_CONVERTED =
-        rx("\\b(?:purchase|spend|transaction|txn|payment)s?\\sof\\s$AMT$GAP{0,140}?\\bconverted\\s(?:in)?to\\b$GAP{0,30}?\\b$EMI")
+    /**
+     * "Your purchase of Rs 12,000 at CROMA has been converted to EMI" (group 1), "... is eligible for SmartEMI": it speaks of a
+     * purchase that had its own message. Only with "your": "Purchase of Rs.12,000 at CROMA is successful & eligible for EMI" is that
+     * message.
+     */
+    private val YOUR_PURCHASE = rx(
+        "\\byour\\s(?:[A-Za-z]+\\s){0,2}(?:purchase|spend|transaction|txn|payment)s?\\sof\\s$AMT$GAP{0,140}?" +
+            "\\b(?:(converted\\s(?:in)?to)|eligible\\sfor)\\b$GAP{0,30}?\\b$EMI",
+    )
 
-    /** "Your purchase of Rs 12,000 at CROMA is eligible for SmartEMI". The purchase's own alert that says so prints its date ([Dates]). */
-    private val FOR_EMI = rx("$AMT$GAP{0,140}?\\b(?:eligible\\sfor|converted\\s(?:in)?to)\\b$GAP{0,30}?\\b$EMI")
+    /** "Rs 12,000 spent at CROMA?", then "Convert it to EMI": a question that names no card and no day. */
     private val EMI_AFTER = rx("^\\?\\s?(?:convert|turn|split|change|pay)\\b[^.!?\\n]{0,40}?\\b$EMI")
+
+    /** A day in the forms [Dates] does not read: "16-Nov", "16th Nov 2026", "Nov 16". */
+    private val DAY = rx(
+        "\\b(?:\\d{1,2}(?:st|nd|rd|th)?[\\s-]?(?:$MONTHS)[a-z]*|(?:$MONTHS)[a-z]*\\s\\d{1,2}(?:st|nd|rd|th)?)\\b",
+    )
+
+    private val WENT_THROUGH = rx("\\b(?:successful(?:ly)?|approved)\\b")
 
     /** Money left an account in the amount's sentence: "Auto Pay of Rs 2,500 debited from A/c XX4521 to BAJAJ FINANCE EMI" is an EMI paid. */
     private val TAKEN = rx("\\b(?:debited|deducted|withdrawn|auto-?\\s?pay|from\\s(?:your\\s)?(?:a/c|acct?|account))\\b")
 
     /**
      * True for a bank's offer to turn a purchase into EMIs, which comes hours or days after the purchase and is none of its own.
-     * Only the sentence of the amount counts: a real alert may end with "Convert to EMI". Never when that sentence says that
-     * money was taken ([TAKEN]).
+     * It is one only when its sentence starts with "Convert" or "Turn" ([TO_EMI]), speaks of "your purchase of" the amount that is
+     * read ([YOUR_PURCHASE]; with its day or "successful" it is the purchase itself, unless it was converted), or asks ([EMI_AFTER]). Whatever else
+     * a message says of EMIs, "Rs 12,000 spent on ICICI Bank Card XX4521 at CROMA, eligible for EMI" and "INR 2,100 paid by Card
+     * XX4521 as EMI 1 of 6" are payments. Never when that sentence says that money was taken ([TAKEN]).
      */
     fun isEmiOffer(text: String): Boolean {
         if (!text.contains("emi", ignoreCase = true)) return false
@@ -494,8 +554,11 @@ internal object Classifier {
         val at = Sentences.around(text, amount.start)
         val sentence = text.substring(at)
         if (TAKEN.containsMatchIn(sentence)) return false
-        return TO_EMI.containsMatchIn(sentence) || PURCHASE_CONVERTED.containsMatchIn(sentence) ||
-            (FOR_EMI.containsMatchIn(sentence) && Dates.first(sentence) == null) || EMI_AFTER.containsMatchIn(text.substring(at.last + 1))
+        if (TO_EMI.containsMatchIn(sentence)) return true
+        val itself = Dates.first(sentence) != null || DAY.containsMatchIn(sentence) || WENT_THROUGH.containsMatchIn(sentence)
+        val yours = YOUR_PURCHASE.findAll(sentence).firstOrNull { amount.start - at.first in it.range }
+        if (yours != null && (!itself || yours.groups[1] != null)) return true
+        return !itself && !ACCOUNT_DIGITS.containsMatchIn(text) && EMI_AFTER.containsMatchIn(text.substring(at.last + 1))
     }
 
     /** Direction from the earliest action word that is not hypothetical or negated, or null when the text has none. */

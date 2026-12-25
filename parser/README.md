@@ -44,12 +44,15 @@ optional two-letter operator prefix and hyphen (`VM-HDFCBK`) and an optional suf
   read. A decimal comma is read only in another currency: one comma with one or two digits after it at the end, and
   no dot (`€45,00` is 45.00 euros); every other comma groups digits, and rupees read as before (`Rs 12,50` is 1,250
   rupees). A number before a code is not an amount when it continues a date or time (`16-11-26 USD`, `10:15 USD`) or
-  when the code starts the next amount (`2026 USD 12.50` is USD 12.50). A bare number after "debited by" or
-  "credited by" (SBI UPI's "debited by 320.0") stays rupees when a code after a later number is part of the payee's
-  name ("trf to 7 PEN SHOP" is not 7 Peruvian soles).
+  when the code starts the next amount (`2026 USD 12.50` is USD 12.50). The number a bank writes without a sign
+  after "debited by" or "credited by" (SBI UPI's "debited by 320.0", always with a point) is the payment in rupees,
+  whatever else the message prints: a shop's name ("trf to THE $1 STORE", "trf to 7 PEN SHOP") or an offer ("Earn 1
+  reward point per Rs 100 spent") never takes its place. A balance beside rupees is read in rupees only.
 - **Debit words of banks abroad (1.0.0):** "charged" and "transaction of" are debit words only with an amount in
-  another currency ("was charged $45.00", "USD 18.00 charged", "A transaction of EUR 45,00"). With rupees they read as
-  before ("Rs 412.00 charged to your Simpl account" is not a payment). They only name the amount, so money coming
+  another currency ("was charged $45.00", "USD 18.00 charged", "A transaction of EUR 45,00"), and only when that amount is
+  the one read: beside a rupee amount they say nothing ("Rs.4,560 credited ... Refund for your transaction of USD 54.60"
+  is money in). With rupees they read as before ("Rs 412.00 charged to your Simpl account" is not a payment). They only
+  name the amount, so money coming
   back or in later in the same sentence wins: "Transaction of USD 100.00 credited", "USD 50.00 charged ... has been
   refunded" and "A transaction of USD 25.00 ... has been reversed" are money in, as before 1.0.0. Nor is "transaction
   of" money out when its sentence says it did not happen or is still to be approved ("was not permitted", "did not go
@@ -62,7 +65,11 @@ optional two-letter operator prefix and hyphen (`VM-HDFCBK`) and an optional suf
   change: a foreign bank's letters-only sender is read, a phone number is not.
 - **A rate is not a payment (1.0.0):** an amount right after "every", "each", "per" or "when" ("on every $1 spent", "per Rs 150
   spent", "when $50 spent"), after "points /", or in "On $500 spent you save", is not a finished payment, so an advert that says it with "T&C" or "cashback"
-  is `Skipped(PROMOTION)`. A real payment that ends with such an offer has its own amount first.
+  is `Skipped(PROMOTION)`. A payment beside such an offer is read as in 0.4.0 ("INR 450 spent ... Earn 2 points per
+  Rs.100 spent"): the offer's amount is neither the payment's nor a reason to skip it.
+- **One-time codes** are the words of 0.4.0. "One Time PIN" and "SafeKey code" (1.0.0) count only with the code itself
+  beside them, and only when no payment is finished: "Verified by OTP" or "If you did not use a One Time PIN, call us"
+  under a card payment says nothing of it.
 - `counterparty` is cleaned for display: no "VPA", no reference numbers, no trailing punctuation.
   Text in ALL CAPS becomes Title Case (`SWIGGY` becomes `Swiggy`). Null when the message does not say. For money in,
   HDFC's narration `NEFT Cr-<IFSC>-<payer>-<your name>-<reference>` (or with no name, and `RTGS Cr-` in the same
@@ -148,7 +155,9 @@ optional two-letter operator prefix and hyphen (`VM-HDFCBK`) and an optional suf
 - A message with a debit or credit word is never `BALANCE_INFO`; `BALANCE_INFO` is only for messages with no such word.
 - A bank's offer to turn a purchase into EMIs ("Convert your Rs.12,000 spent at CROMA ... into EMIs", "Rs 12,000 spent at
   CROMA? Convert it to EMI", "Your recent purchase of ... is eligible for SmartEMI") is a `PROMOTION`: the purchase had
-  its own message. Only the amount's sentence counts, so an alert that ends with "Convert to EMI: <link>" is a payment.
+  its own message. "Eligible for EMI" makes an offer only when the message tells of no purchase of its own: not when it
+  prints the day, says the purchase was successful or approved, or that an instalment was taken. An alert that ends with
+  "Convert to EMI: <link>" or "is eligible for EMI, SMS EMI to ..." is a payment, as in 0.4.0.
 - An amount that is a rate, a threshold or a tariff is not a payment, in rupees or another currency: "$10 off on every
   $100 spent", "USD 50 or more ... will attract 3.5% markup", "USD 99 charged only if spends are under USD 1000".
 - `occurredAtMillis` needs a printed date with a year; a time alone or a day and month alone leaves it null.
@@ -183,10 +192,10 @@ during testing on a phone should be added here (with names and numbers changed) 
 
 ### SMS that 0.4.0 read
 
-`src/test/resources/sms-0.4.0.json` holds 445 made-up SMS in the styles of the banks, cards, wallets and billers, each with
+`src/test/resources/sms-0.4.0.json` holds 496 made-up SMS in the styles of the banks, cards, wallets and billers, each with
 what 0.4.0's own classes gave for it (`in040`). `SmsAsIn040Test` reads them all again: every field must be the same, but
 for the messages the test names, each with today's reading and the reason (an offer 0.4.0 took for a payment, a payer
-income needs, another currency, SBI Card's autopay). Never change `in040`; to allow a new difference, name it in the test.
+income needs, another currency, SBI Card's autopay, the amount of an offer read as the payment's). Never change `in040`; to allow a new difference, name it in the test.
 
 ## Product decisions (2026-11-17)
 

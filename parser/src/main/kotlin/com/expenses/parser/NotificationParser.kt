@@ -166,7 +166,7 @@ class NotificationParser(private val zone: ZoneId = ZoneId.of("Asia/Kolkata")) {
             instrumentLast4 = instrument.last4,
             channel = channel,
             referenceId = Parties.reference(whole) ?: REFERENCE_IS.find(whole)?.groupValues?.get(1)?.takeIf { DIGITS4.containsMatchIn(it) },
-            balanceMinor = Amounts.balance(Amounts.all(whole)),
+            balanceMinor = Amounts.balance(Amounts.all(whole), amount.currency),
             occurredAtMillis = occurredAt(whole, notification.postedAtMillis),
             confidence = if (payeeRead || (paidFrom != null && instrument.last4 != null)) Confidence.HIGH else Confidence.LOW,
             paysCardLast4 = card,

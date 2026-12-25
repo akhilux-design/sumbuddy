@@ -13,7 +13,7 @@ import java.io.File
 import java.time.OffsetDateTime
 
 /**
- * No change of the reader may lose an SMS that 0.4.0 read. src/test/resources/sms-0.4.0.json holds 445 made-up messages in the
+ * No change of the reader may lose an SMS that 0.4.0 read. src/test/resources/sms-0.4.0.json holds 496 made-up messages in the
  * styles of the banks, cards, wallets and billers of India, each with what the reader of 0.4.0 gave for it ("in040", every
  * field it read), found by running that version's own classes. Today's reader must give the same, field by field.
  *
@@ -82,13 +82,22 @@ class SmsAsIn040Test {
     @Test
     fun aPaymentOf040IsSkippedTodayOnlyWhenItWasAnOffer() {
         val lost = messages.filter { it.in040["type"] == "Payment" && parser.parse(it.message) !is ParseResult.Payment }.map { it.id }
-        assertEquals(ALLOWED.filterValues { it.why == Why.OFFER_READ_AS_A_PAYMENT }.keys, lost.toSet())
+        assertEquals(ALLOWED.filterValues { it.why == Why.OFFER_READ_AS_A_PAYMENT || it.why == Why.CODE_READ_AS_A_PAYMENT }.keys, lost.toSet())
     }
 
     /** Why a message may read otherwise than in 0.4.0. */
     private enum class Why {
         /** An advert or an offer that 0.4.0 listed as a payment: the money never moved, or had its own SMS. */
         OFFER_READ_AS_A_PAYMENT,
+
+        /** A one-time code that 0.4.0 listed as a payment: it did not know "One Time PIN". */
+        CODE_READ_AS_A_PAYMENT,
+
+        /** The same payment with its own amount, where 0.4.0 read one of an offer or of a shop's name. */
+        RIGHT_AMOUNT,
+
+        /** SBI's "debited by 48.0" is a payment, whatever is offered after it. */
+        PAYMENT_BEFORE_AN_OFFER,
 
         /** Skipped then and now, under a truer reason. */
         SKIPPED_FOR_ANOTHER_REASON,
@@ -122,6 +131,19 @@ class SmsAsIn040Test {
             "hdfc-emi-offer-7" to OFFER_THEN_TOO, "icici-emi-offer-4" to OFFER_THEN_TOO, "idfc-emi-offer" to OFFER_THEN_TOO,
             "sbicard-emi" to OFFER_THEN_TOO,
             "icici-otp-2" to Allowed(Why.SKIPPED_FOR_ANOTHER_REASON, "reason" to "OTP"),
+            "spk-1" to Allowed(Why.SKIPPED_FOR_ANOTHER_REASON, "reason" to "OTP"),
+            "code-1" to Allowed(Why.CODE_READ_AS_A_PAYMENT, "type" to "Skipped", "reason" to "OTP"),
+            // "Debited by 320.0 ... trf from USD 5 STORE", "Earn 1 reward point per Rs 100 spent" beside "debited by 48.0" or "USD 45.00".
+            "bare-shop-5" to Allowed(Why.RIGHT_AMOUNT, "amountMinor" to "32000", "currency" to "INR"),
+            "bare-offer-1" to Allowed(Why.RIGHT_AMOUNT, "amountMinor" to "4800"),
+            "bare-offer-3" to Allowed(Why.RIGHT_AMOUNT, "amountMinor" to "4800", "currency" to "INR"),
+            "fx-rate-1" to Allowed(Why.RIGHT_AMOUNT, "amountMinor" to "4500", "currency" to "USD"),
+            "fx-rate-2" to Allowed(Why.RIGHT_AMOUNT, "amountMinor" to "1200", "currency" to "USD"),
+            "bare-offer-2" to Allowed(
+                Why.PAYMENT_BEFORE_AN_OFFER, "type" to "Payment", "direction" to "DEBIT", "amountMinor" to "4800", "currency" to "INR",
+                "counterparty" to "Swiggy", "bank" to "State Bank of India", "instrumentType" to "BANK_ACCOUNT", "instrumentLast4" to "4521",
+                "channel" to "UPI", "referenceId" to "632112345678", "occurredAtMillis" to "1794767400000", "confidence" to "HIGH",
+            ),
             "hdfc-neft-credit-1" to Allowed(Why.PAYER_NAMED, "counterparty" to "Acme Technologies Pvt Ltd"),
             "hdfc-neft-credit-2" to Allowed(Why.PAYER_NAMED, "counterparty" to "Harbor Labs"),
             "fx-4" to Allowed(
