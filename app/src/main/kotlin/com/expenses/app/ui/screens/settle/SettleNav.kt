@@ -42,6 +42,14 @@ fun NavGraphBuilder.settleDestinations(navController: NavController) {
     composable<RemindOnWhatsApp> { entry -> RemindRoute(navController, entry) }
 }
 
+/**
+ * Opens a UPI app on the payment [uri], in a task of its own: a notification tapped while the person pays closes what
+ * stands over the app in the app's task ([com.expenses.app.MainActivity.openLinkIntent]), and that is never the UPI app
+ * (W14 review, BW14-33). Nothing waits for its result.
+ */
+internal fun upiIntent(uri: String): Intent =
+    Intent(Intent.ACTION_VIEW, uri.toUri()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
 @Composable
 private fun SettleUpRoute(navController: NavController, entry: NavBackStackEntry) {
     val viewModel = appViewModel { app ->
@@ -58,7 +66,7 @@ private fun SettleUpRoute(navController: NavController, entry: NavBackStackEntry
     CollectSettleEffects(viewModel.effectFlow) { effect ->
         when (effect) {
             is SettleUpEffect.OpenUpi -> try {
-                context.startActivity(Intent(Intent.ACTION_VIEW, effect.uri.toUri()))
+                context.startActivity(upiIntent(effect.uri))
             } catch (_: ActivityNotFoundException) {
                 viewModel.onEvent(SettleUpEvent.UpiAppMissing)
             }

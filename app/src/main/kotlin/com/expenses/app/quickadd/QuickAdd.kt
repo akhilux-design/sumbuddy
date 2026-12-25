@@ -41,12 +41,14 @@ object QuickAdd {
 
     /**
      * The intent the shortcut and the tile start: [ACTION_ADD_EXPENSE] to [MainActivity], in the app's own task (a new
-     * one when the app is not open), and delivered to the open activity when it is on top (single top).
+     * one when the app is not open), and delivered to the open activity (single top), also when another app's camera or
+     * photo picker stands over it: that one closes (clear top), so there is never a second activity whose Back leads into
+     * the camera (W14 review, BW14-33).
      */
     fun addExpenseIntent(context: Context): Intent =
         Intent(ACTION_ADD_EXPENSE)
             .setClass(context, MainActivity::class.java)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
 
     /**
      * Publishes the launcher shortcut "Add expense" (B 30), on every app start, as a dynamic shortcut: it then always

@@ -57,7 +57,8 @@ import kotlinx.serialization.json.Json
  *   [QuickAdd.ACTION_ADD_EXPENSE], which opens Add expense ([AppLink.AddExpense]) once onboarding is done; before that
  *   the app opens where it was.
  *
- * The activity is single top, so a tap while the app is open arrives in [onNewIntent]. A start from Recents carries
+ * The activity is single top, so a tap while the app is open arrives in [onNewIntent], and the app's own intents clear what
+ * stands over it (a camera), so it is there once. A start from Recents carries
  * the intent that first started the task; its link was handled then, so it is not followed again.
  */
 class MainActivity : ComponentActivity() {
@@ -208,6 +209,9 @@ class MainActivity : ComponentActivity() {
          * two PendingIntents made from different links stay apart whatever request codes their callers pick, and
          * `FLAG_UPDATE_CURRENT` on one never rewrites another's extras. The same link gives the same data. The data is
          * a digest of the link, so a token or an id never shows in the system's own log of started activities.
+         *
+         * It goes to the open activity, and what another app shows over it in the app's own task (the camera, the photo
+         * picker) closes, as for [QuickAdd.addExpenseIntent].
          */
         fun openLinkIntent(context: Context, link: AppLink): Intent {
             val json = LinkJson.encodeToString(AppLink.serializer(), link)
@@ -215,7 +219,7 @@ class MainActivity : ComponentActivity() {
                 .setComponent(ComponentName(context, NOTIFICATION_TARGET))
                 .setData(linkIdentity(json))
                 .putExtra(EXTRA_LINK, json)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         }
 
         /** `app-link:open#<digest>`: the scheme part is what logs print; the digest is in the fragment, which they do not. */

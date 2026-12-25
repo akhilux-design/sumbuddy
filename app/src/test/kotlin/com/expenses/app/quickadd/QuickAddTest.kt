@@ -44,6 +44,9 @@ class QuickAddTest {
         assertEquals(context.packageName, intent.component?.packageName)
         assertEquals(AppLink.AddExpense, MainActivity.linkOf(intent))
         assertTrue(intent.flags and Intent.FLAG_ACTIVITY_NEW_TASK != 0)
+        // W14 review, BW14-33: over the camera or the photo picker the app is brought back, never opened a second time.
+        assertTrue(intent.flags and Intent.FLAG_ACTIVITY_CLEAR_TOP != 0)
+        assertTrue(intent.flags and Intent.FLAG_ACTIVITY_SINGLE_TOP != 0)
     }
 
     /** The one label names the shortcut, the tile and the sentences of the Quick add sheet. */

@@ -12,6 +12,7 @@ import com.expenses.app.quickadd.QuickAdd
 import com.expenses.app.quickadd.QuickAddTileService
 import com.expenses.app.ui.nav.AppLink
 import com.expenses.app.ui.nav.PayLinks
+import com.expenses.app.ui.screens.settle.upiIntent
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -66,6 +67,22 @@ class LinkDeliveryTest {
         assertTrue(MainActivity.openLinkIntent(context, AppLink.Group("g1")).filterEquals(intents[3]))
     }
 
+    /**
+     * W14 review, BW14-33: a notification tapped while the camera or the photo picker shows over the app comes to the open
+     * activity and closes them; without clear top Android started a second one, whose Back led into the camera.
+     */
+    @Test fun aNotificationComesToTheOpenActivity() {
+        val flags = MainActivity.openLinkIntent(context, AppLink.Group("g1")).flags
+        for (flag in listOf(Intent.FLAG_ACTIVITY_NEW_TASK, Intent.FLAG_ACTIVITY_CLEAR_TOP, Intent.FLAG_ACTIVITY_SINGLE_TOP)) {
+            assertTrue(flags and flag != 0)
+        }
+    }
+
+    /** So the UPI app a payment opened in stays open then: it is in a task of its own. */
+    @Test fun theUpiAppIsNotOverTheAppInItsTask() {
+        assertTrue(upiIntent("upi://pay?pa=a@b").flags and Intent.FLAG_ACTIVITY_NEW_TASK != 0)
+    }
+
     @Test fun theIntentDataHoldsNoTokenOrId() {
         val data = MainActivity.openLinkIntent(context, AppLink.Join(token)).data!!
         assertFalse(data.toString().contains(token))
@@ -91,6 +108,7 @@ class LinkDeliveryTest {
         assertEquals(MainActivity::class.java.name, quickAdd.component?.className)
         assertTrue(quickAdd.flags and Intent.FLAG_ACTIVITY_NEW_TASK != 0)
         assertTrue(quickAdd.flags and Intent.FLAG_ACTIVITY_SINGLE_TOP != 0)
+        assertTrue(quickAdd.flags and Intent.FLAG_ACTIVITY_CLEAR_TOP != 0)
         // Recents brings back the task's first intent: its Add expense was already shown, so nothing opens again.
         assertNull(MainActivity.linkOf(Intent(quickAdd).addFlags(Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY)))
         val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setClass(context, MainActivity::class.java)
