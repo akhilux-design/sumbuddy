@@ -8,9 +8,9 @@ data class SmsMessage(
     val receivedAtMillis: Long,
 )
 
-/** The kind of a listed app whose notifications are read (1.0.0, build/keep/v1.0.0/spec.md b1 and b3). */
+/** The kind of a listed app whose notifications are read (1.0.0). */
 enum class AppKind {
-    /** Gmail, Outlook: read only when the email names a bank ([Banks.fromText]). */
+    /** Gmail, Outlook: read only when a bank sent the email ([Banks.fromEmailSender]). */
     EMAIL,
 
     /** Google Pay, PhonePe, Paytm, BHIM, Amazon Pay, CRED: never a bank by itself. */
@@ -19,6 +19,12 @@ enum class AppKind {
     /** A bank's own app: its bank is [AppNotification.bankHint]. */
     BANK_APP,
 }
+
+/**
+ * A payment app whose payment alerts are known word for word ([PlainForms]). Paytm, CRED, Amazon Pay and the banks' apps are
+ * not among them: nobody has shown the exact words they post.
+ */
+enum class KnownApp { GOOGLE_PAY, PHONEPE, BHIM }
 
 /**
  * One notification of a listed app, as read in memory by the app's listener. Nothing here is stored, logged or sent
@@ -34,6 +40,11 @@ data class AppNotification(
     val text: String,
     /** When the app posted it, epoch millis. */
     val postedAtMillis: Long,
+    /**
+     * The known apps this one is: at most one, by its package. Empty for every other app, whose alerts are never plain
+     * ([ParsedPayment.plain]). Only the test app of a debug build is all of them.
+     */
+    val knownAs: Set<KnownApp> = emptySet(),
 ) {
     /** Leaves the title and text out, so a stray log line or crash report cannot carry them. */
     override fun toString(): String = "AppNotification(kind=$kind, bankHint=$bankHint, postedAtMillis=$postedAtMillis)"
@@ -44,7 +55,7 @@ enum class Direction { DEBIT, CREDIT }
 enum class Channel { UPI, CARD, NET_BANKING, IMPS, NEFT, RTGS, ATM, WALLET, AUTOPAY, CHEQUE, UNKNOWN }
 
 /**
- * What a money in says it is, from its words (1.0.0, part I: build/keep/v1.0.0/spec-I.md b2, b3). A hint only: the app
+ * What a money in says it is, from its words (1.0.0). A hint only: the app
  * reads it when it stores the payment and never stores it. Only money in gets one; a debit never does, whatever it says
  * ("salary" paid to staff).
  */
@@ -147,6 +158,13 @@ data class ParsedPayment(
      * notification ("₹12,345 paid towards your HDFC credit card bill").
      */
     val paysCardBill: Boolean = paysCardLast4 != null,
+    /**
+     * True when it is sure what the message says, so the payment may do something by itself: settle a friend's debt or a
+     * started Pay by UPI, be split by "Do this every time", count as income. So for every SMS that is read, as before 1.0.0,
+     * and for a payment app's alert that is one of the known forms, word for word ([PlainForms]). Every other notification
+     * that reads as a payment is listed, and waits or asks.
+     */
+    val plain: Boolean = false,
 )
 
 /** A credit card bill or statement notice. Shown in the card bill view and used for reminders. */

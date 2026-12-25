@@ -1,6 +1,6 @@
 package com.expenses.parser
 
-/** Who reported a payment the phone read (1.0.0, build/keep/v1.0.0/spec.md b4). */
+/** Who reported a payment the phone read (1.0.0). */
 sealed interface Reporter {
     /** An SMS whose header [Banks.fromSender] knows. */
     data object BankSms : Reporter
@@ -60,7 +60,7 @@ object Duplicates {
     const val DEFAULT_WINDOW_MILLIS: Long = 15 * 60 * 1000
 
     /**
-     * Whether [earlier] and [later] are one payment, and which report to keep (spec.md b4). Not the same direction,
+     * Whether [earlier] and [later] are one payment, and which report to keep. Not the same direction,
      * currency and amount, or neither the same reference nor within [windowMillis]: [Keep.BOTH]. Otherwise:
      *
      * - A bank SMS and a bank SMS: one payment only with the same reference ([Keep.FIRST]), else [Keep.BOTH], because

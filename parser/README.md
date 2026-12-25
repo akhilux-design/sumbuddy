@@ -181,6 +181,13 @@ case, spaces and punctuation. Every case `id` is unique across all files.
 The samples are written from knowledge of common formats, not copied from real inboxes. Real messages found
 during testing on a phone should be added here (with names and numbers changed) whenever the parser gets one wrong.
 
+### SMS that 0.4.0 read
+
+`src/test/resources/sms-0.4.0.json` holds 445 made-up SMS in the styles of the banks, cards, wallets and billers, each with
+what 0.4.0's own classes gave for it (`in040`). `SmsAsIn040Test` reads them all again: every field must be the same, but
+for the messages the test names, each with today's reading and the reason (an offer 0.4.0 took for a payment, a payer
+income needs, another currency, SBI Card's autopay). Never change `in040`; to allow a new difference, name it in the test.
+
 ## Product decisions (2026-11-17)
 
 - **UPI Lite:** a top-up only moves the user's own money, so it is `Skipped(SELF_TRANSFER)`. Each spend paid from
@@ -243,7 +250,27 @@ again in memory (`readIgnoringSkips` gives the same kind) when a page needs it. 
 list (`PaymentApps`; `docs/product.md` "Small payments after the bank SMS cut"): `AppKind.EMAIL` (Gmail, Outlook),
 `PAYMENT_APP` (Google Pay, PhonePe, Paytm, BHIM, Amazon Pay, CRED) and `BANK_APP` (a bank's own app, with its bank as
 `bankHint`). It reads with the SMS readers, with these differences (the KDoc of `NotificationParser` is the full
-list):
+list).
+
+**Plain alerts.** An alert may do something by itself in the app (settle a balance, settle a started Pay by UPI, be split
+by "Do this every time", count as income) only when it is plain: the whole notification, title and text, is one of the
+known forms of its own app, word for word (`PlainForms`; the app says which app it is with `AppNotification.knownAs`). The
+names, the amount, the digits, the UPI ID and the reference are the only free parts, and only lines that say nothing about
+money may follow ("Tap to view.", "UPI Ref 632012345678", "From your HDFC Bank account 4521", "Note: ..."). Then
+`ParsedPayment.plain` is true. It is also true for every SMS, which acts as in 0.4.0, and never for an email. The forms:
+
+| App | Title | Text |
+|---|---|---|
+| Google Pay | `Rahul Menon paid you ₹200.00` | `Tap to view.`, `Payment from PhonePe` or `Sent using Paytm UPI` |
+| Google Pay | `Payment successful` | `Payment for Autopay of ₹149.00 to NETFLIX was successful. Tap to view.` |
+| PhonePe | `Money received` | `RAHUL MENON has sent ₹300 to your bank account HDFC Bank-4521` |
+| BHIM | `Bharat Interface for Money` | `Received INR 300 in your HDFC Bank account(XX4521) from RAHUL MENON (rahul@okaxis). For further details, please check the transaction history on your BHIM app.` |
+
+No form is known of a payment sent to a person, nor of a bank's own app. To add one, get the exact title and text from a
+phone; never write a form from memory, and never loosen one so that a text nobody has seen fits it.
+
+Every other alert that reads as a payment is still listed (`plain` false): it waits or is asked about, as an email does.
+So the rules below only decide whether an alert is listed:
 
 - No sender gate. An email is read only when a bank sent it: its title (the sender's name, or the domain of an address
   shown instead) names one (`Banks.fromEmailSender`). What the text names says nothing, since receipts name banks too;
@@ -251,12 +278,14 @@ list):
   using Paytm UPI") or a friend's email naming PhonePe is skipped. No biller rule: "Payment successful" is the payment.
 - A sentence that asks ("Has Rahul paid you ₹1,200 yet?", "Salary credited?", "₹12,000 spent at CROMA?") says nothing
   moved, and is left out before the alert is read; "Not you?" and "Thank them?" after a payment are not such a question.
-- What stands after a finished payment that names its amount and other side is another matter: cashback that is pending, a
-  friend's request, a mandate, an earlier attempt that failed. Only a next sentence that goes on about it ("It is pending",
-  "Status: failed") counts.
+- "Failed", "pending" and "requested" count anywhere in the alert, also in a line of their own under a payment that reads as
+  done ("₹1,200 paid to Rahul", then "Status: Pending"). They do not count in a sentence that clearly speaks of something
+  else: cashback or a reward, an earlier attempt, another payment with an amount and a name of its own, a friend's request,
+  or what happens if a payment fails.
+- "Rs." and "Re." before a number end no sentence.
 - Money that reached someone else is money out, to them: "₹1,200 received by Rahul", "Rahul Menon has received ₹500 from
   you". "₹20,000 credited to Suresh Kumar's bank account" tells of a payment that had its own alert: `NOT_FINANCIAL`.
-- "Transferred to X" is money out and "transferred to your account" money in; between the person's own accounts it is a
+- "Transferred to X" is money out; "transferred to your account" and "transferred from X" are money in, from X; between the person's own accounts it is a
   `SELF_TRANSFER`. "Paying ₹1,200 to ..." is under way, not paid.
 - A note a friend writes ("₹450 received from Rahul Menon", then "Note: food order") does not make it a biller's receipt.
 - Reminders and recaps are none: "Time to pay rent" above "You paid ₹12,000 to ... last month", "₹1,240 due 28 Dec",
@@ -296,5 +325,8 @@ list):
 - Only the first 300 characters of the title and 3,000 of the text are read, cut at a space, so a long email stays
   quick to read. `AppNotification.toString()` leaves the title and text out.
 
-Samples: `src/test/resources/notifications.json` (same `expect` keys as the SMS samples; each case has `kind`,
-`bankHint`, `title`, `text` and `postedAt`), made up from the apps' formats, never a real notification.
+Samples, all with made-up names and numbers, never a real notification: `src/test/resources/alerts-known.json` (the wordings
+seen on real phones and in the banks' emails), `alerts-other.json` and `notifications.json` (wordings made up in the apps'
+styles, payments and what is none). They have the `expect` keys of the SMS samples and `moneyIn` and `plain`; each case has
+`kind`, `bankHint`, `app` (which known app posted it), `title`, `text` and `postedAt`. A case that does not say `plain`
+expects an alert that is not.

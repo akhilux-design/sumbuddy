@@ -13,7 +13,7 @@ import java.time.OffsetDateTime
 
 /**
  * What a money in says it is ([ParsedPayment.moneyIn]), HDFC's "NEFT Cr-" payer and the channel of bank transfers in
- * (1.0.0, part I: build/keep/v1.0.0/spec-I.md (e), S20). Cases by id are the samples of src/test/resources; every other
+ * (1.0.0). Cases by id are the samples of src/test/resources; every other
  * message is made up in the banks' and apps' formats, never a real person's. Failures name cases by id, never by text.
  */
 class MoneyInKindTest {
@@ -37,6 +37,26 @@ class MoneyInKindTest {
         assertEquals(MoneyInKind.SALARY, payment.moneyIn)
         assertNull(payment.bank)
         assertEquals(Confidence.LOW, payment.confidence)
+    }
+
+    /** The salary in one sentence and its amount in the next, with or without "Rs." and a space. */
+    @Test
+    fun aSalaryWhoseAmountStandsInTheNextSentenceIsSalary() {
+        val bodies = listOf(
+            "Your salary has been credited! Amount: Rs 50,000. Avl Bal: Rs 60,000. -HDFC Bank",
+            "Salary for Nov 2026 credited. INR 85,000 - ACME CORP",
+            "Dear Customer, salary credited. Rs. 50,000 in your a/c. Avl Bal Rs. 61,200. -HDFC Bank",
+            "Rs. 87,000 credited to your account towards salary for Nov",
+        )
+        for ((index, body) in bodies.withIndex()) assertEquals("salary $index", MoneyInKind.SALARY, read("VM-HDFCBK", body).moneyIn)
+        val adverts = listOf(
+            "Your salary is credited! Rs 10,000 FD at 7.5% p.a. on the app",
+            "Salary credited! Rs. 999 - pay for a card that gives more",
+            "Your salary has been credited! Grow it: Rs 5,000 SIP from today",
+        )
+        for ((index, body) in adverts.withIndex()) {
+            assertTrue("advert $index", (sms.parse(SmsMessage("VM-HDFCBK", body, 0L)) as? ParseResult.Payment)?.payment?.moneyIn != MoneyInKind.SALARY)
+        }
     }
 
     @Test

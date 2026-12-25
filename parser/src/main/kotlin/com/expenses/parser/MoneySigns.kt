@@ -2,7 +2,7 @@ package com.expenses.parser
 
 /**
  * The money signs and currency codes the app reads, in one table, so a bank SMS, a payment notification and a
- * photographed bill name a currency the same way (1.0.0, build/keep/v1.0.0/plan-1.0.md 1.5 items 3 and 4).
+ * photographed bill name a currency the same way (1.0.0).
  *
  * - Rupees: "₹", "₨", "Rs", "INR" and "Rupees", in any case.
  * - "$" is US dollars unless it is glued to a prefix: "US$" US dollars, "S$" Singapore dollars, "A$" and "AU$"

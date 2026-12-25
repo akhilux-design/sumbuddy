@@ -82,7 +82,7 @@ internal object Parties {
 
     /** Where a name ends: a known following word, a digit, punctuation, any symbol or emoji, or the end of the text. */
     private const val END =
-        "(?=\\s(?:(?:on|in|into|your|via|using|thru|through|from|ref|refno|upi|imps|neft|rtgs|txn|avl|avbl|dated|has|is|was|for|with|at|by|credited|debited|if|not|info|IST)\\b|\\d)" +
+        "(?=\\s(?:(?:on|in|into|your|via|using|thru|through|from|ref|refno|upi|imps|neft|rtgs|txn|avl|avbl|dated|has|is|was|for|with|at|by|credited|debited|if|not|info|IST|against\\se-?mandate)\\b|\\d)" +
             "|(?<!\\b\\p{L})(?<!\\b$HONORIFIC)\\s?\\.(?!$TLD)|\\s?[,;:(\\n/]|\\s-\\s|\\s?[^\\p{L}\\p{M}\\p{N}&'’\\-.\\s]|\\s?$)"
 
     private val MANDATE_FOR = rx("\\bmandate\\s+for\\s+$NAME$END")

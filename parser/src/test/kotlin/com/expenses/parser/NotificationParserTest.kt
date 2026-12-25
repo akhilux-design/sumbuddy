@@ -17,10 +17,14 @@ import java.time.OffsetDateTime
 import java.time.ZoneId
 
 /**
- * Runs every case in src/test/resources/notifications.json through [NotificationParser] (1.0.0, spec.md b3), with the
- * expectations of the SMS samples (parser/README.md, "Test samples"), and the rules that need code. Every notification
- * is made up: names, numbers and wording follow the apps' formats, never a real person's notification. Failures name
- * cases by id only, never by their text.
+ * Runs every case of three files of src/test/resources through [NotificationParser], with the expectations of the SMS
+ * samples (parser/README.md, "Test samples"), and the rules that need code:
+ *
+ * - alerts-known.json: the wordings seen on real phones and in real emails, the plain forms first ([PlainForms]).
+ * - alerts-other.json and notifications.json: made-up wordings in the apps' styles, payments and what is none.
+ *
+ * Every name, number and reference is made up. A payment is not plain unless its case says so. Failures name cases by id
+ * only, never by their text.
  */
 class NotificationParserTest {
     private val zone = ZoneId.of("Asia/Kolkata")
@@ -33,8 +37,8 @@ class NotificationParserTest {
     fun notificationsMatchTheirExpectations() {
         val errors = mutableListOf<String>()
         val cases = loadCases(errors)
-        if (errors.isNotEmpty()) fail("Malformed notifications.json (${errors.size} problems):\n" + errors.joinToString("\n"))
-        assertTrue("No cases found", cases.size >= 30)
+        if (errors.isNotEmpty()) fail("Malformed cases (${errors.size} problems):\n" + errors.joinToString("\n"))
+        assertTrue("No cases found", cases.size >= 400)
 
         val failures = mutableListOf<String>()
         for (case in cases) {
@@ -194,9 +198,13 @@ class NotificationParserTest {
     // ---- loading and comparison (the format of the SMS samples, with the notification's own fields) ----
 
     private fun loadCases(errors: MutableList<String>): List<Case> {
-        val url = javaClass.classLoader.getResource("notifications.json") ?: error("notifications.json is not on the test classpath")
-        val root = Json.parseToJsonElement(File(url.toURI()).readText()) as? JsonArray ?: error("top level must be an array")
         val seen = HashSet<String>()
+        return listOf("notifications.json", "alerts-known.json", "alerts-other.json").flatMap { loadFile(it, seen, errors) }
+    }
+
+    private fun loadFile(file: String, seen: MutableSet<String>, errors: MutableList<String>): List<Case> {
+        val url = javaClass.classLoader.getResource(file) ?: error("$file is not on the test classpath")
+        val root = Json.parseToJsonElement(File(url.toURI()).readText()) as? JsonArray ?: error("top level must be an array")
         return root.mapIndexedNotNull { index, element ->
             val obj = element as? JsonObject ?: run { errors += "[$index] must be an object"; return@mapIndexedNotNull null }
             val unknown = obj.keys - CASE_KEYS
@@ -218,7 +226,8 @@ class NotificationParserTest {
             }
             val unknownExpect = expect.keys - allowed - "type"
             if (unknownExpect.isNotEmpty()) errors += "$id: unknown expect keys $unknownExpect"
-            Case(id, AppNotification(kind, obj.string("bankHint"), title, text, postedAt.toInstant().toEpochMilli()), expect)
+            val knownAs = obj.string("app")?.let { name -> setOf(KnownApp.valueOf(name)) }.orEmpty()
+            Case(id, AppNotification(kind, obj.string("bankHint"), title, text, postedAt.toInstant().toEpochMilli(), knownAs), expect)
         }
     }
 
@@ -236,10 +245,11 @@ class NotificationParserTest {
             is ParseResult.Skipped -> mapOf("reason" to result.reason.name)
             else -> emptyMap()
         }
-        return expect.filterKeys { it != "type" }.mapNotNull { (key, expected) ->
+        val wrong = expect.filterKeys { it != "type" }.mapNotNull { (key, expected) ->
             val value = actual[key]
             if (matches(key, expected, value)) null else "$key: expected $expected, actual ${value ?: "null"}"
         }
+        return if (actual["plain"] == true && "plain" !in expect) wrong + "plain: expected false" else wrong
     }
 
     private fun matches(key: String, expected: JsonElement, actual: Any?): Boolean {
@@ -270,6 +280,8 @@ class NotificationParserTest {
         "confidence" to p.confidence.name,
         "paysCardLast4" to p.paysCardLast4,
         "paysCardBill" to p.paysCardBill,
+        "moneyIn" to p.moneyIn?.name,
+        "plain" to p.plain,
     )
 
     private fun describe(result: ParseResult): String = when (result) {
@@ -284,10 +296,11 @@ class NotificationParserTest {
     private fun JsonObject.string(key: String): String? = (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.content
 
     private companion object {
-        val CASE_KEYS = setOf("id", "kind", "bankHint", "title", "text", "postedAt", "expect")
+        val CASE_KEYS = setOf("id", "kind", "bankHint", "app", "title", "text", "postedAt", "expect")
         val PAYMENT_KEYS = setOf(
             "direction", "amountMinor", "currency", "counterparty", "vpa", "bank", "instrumentType",
             "instrumentLast4", "channel", "referenceId", "balanceMinor", "occurredAt", "confidence", "paysCardLast4", "paysCardBill",
+            "moneyIn", "plain",
         )
     }
 }

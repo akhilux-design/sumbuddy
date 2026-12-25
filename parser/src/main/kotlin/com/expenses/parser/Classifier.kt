@@ -239,6 +239,12 @@ internal object Classifier {
     }
 
     /**
+     * Money that left under a mandate, too far from its amount for [completedAction]: "Trxn. of Rs.649.00 at NETFLIX against E-mandate
+     * registered by you at merchant has been debited to your SBI Credit Card ending 7788".
+     */
+    private val WAS_DEBITED = rx("\\bagainst\\se-?mandate\\b[^.\\n]{0,80}\\bhas\\sbeen\\s(?:successfully\\s)?debited\\b")
+
+    /**
      * The skip that applies before any card bill or payment is read, or null. [text] has its safety footers removed;
      * [completed] is [completedAction] of it. A completed payment is not a promotion because it mentions an offer,
      * and a strong bank word ("debited") outweighs a mandate or request mention.
@@ -250,7 +256,7 @@ internal object Classifier {
             OTP_GATE.matches(lower, text) -> SkipReason.OTP
             completed == null && PROMOTION_GATE.matches(lower, text) -> SkipReason.PROMOTION
             FAILED_GATE.matches(lower, text) -> SkipReason.FAILED
-            !strong && REQUEST_GATE.matches(lower, text) -> SkipReason.REQUEST
+            !strong && REQUEST_GATE.matches(lower, text) && !WAS_DEBITED.containsMatchIn(text) -> SkipReason.REQUEST
             else -> null
         }
     }
@@ -455,29 +461,41 @@ internal object Classifier {
 
     private const val EMI = "[A-Za-z]*EMIs?\\b"
 
-    /** "Convert your Rs 12,000 spent at CROMA into EMIs", "Turn your Rs 12,000 purchase into easy EMIs". */
-    private val TO_EMI = rx("\\b(?:convert|turn|split|change|break|pay)\\b$GAP{0,60}?$AMT$GAP{0,120}?\\b(?:into|to|in|as|with|via)\\b$GAP{0,30}?\\b$EMI")
-
-    /** "Your purchase of Rs 12,000 at CROMA is eligible for SmartEMI", or "has been converted to EMI". */
-    private val PURCHASE_FOR_EMI = rx(
-        "\\b(?:purchase|spend|transaction|txn|payment)s?\\sof\\s$AMT$GAP{0,140}?\\b(?:eligible\\sfor|converted\\s(?:in)?to)\\b$GAP{0,30}?\\b$EMI",
+    /**
+     * A sentence that tells the person to turn an amount into EMIs: "Convert your Rs 12,000 spent at CROMA into EMIs", "Turn
+     * your Rs 12,000 purchase into easy EMIs", "Pay Rs 12,000 spent at CROMA in easy EMIs". It starts with that word, after a
+     * greeting at most.
+     */
+    private val TO_EMI = rx(
+        "^\\s*(?:dear\\s[^,\\n]{1,40},\\s?|(?:hi|hello)\\b[^,\\n]{0,40},\\s?)?(?:now\\s|please\\s|just\\s)?" +
+            "(?:(?:convert|turn|split|change)\\b$GAP{0,60}?$AMT$GAP{0,120}?\\b(?:into|to|in|as|with|via)\\b" +
+            "|pay\\s$AMT\\sspent\\b$GAP{0,120}?\\b(?:in|with|via)\\b)$GAP{0,30}?\\b$EMI",
     )
 
-    /** The same of an amount that was spent; a real alert that goes on so prints its date ([Dates]). */
-    private val SPENT_FOR_EMI = rx("$AMT$GAP{0,140}?\\b(?:eligible\\sfor|converted\\s(?:in)?to)\\b$GAP{0,30}?\\b$EMI")
+    /** "Your purchase of Rs 12,000 at CROMA has been converted to EMI". */
+    private val PURCHASE_CONVERTED =
+        rx("\\b(?:purchase|spend|transaction|txn|payment)s?\\sof\\s$AMT$GAP{0,140}?\\bconverted\\s(?:in)?to\\b$GAP{0,30}?\\b$EMI")
+
+    /** "Your purchase of Rs 12,000 at CROMA is eligible for SmartEMI". The purchase's own alert that says so prints its date ([Dates]). */
+    private val FOR_EMI = rx("$AMT$GAP{0,140}?\\b(?:eligible\\sfor|converted\\s(?:in)?to)\\b$GAP{0,30}?\\b$EMI")
     private val EMI_AFTER = rx("^\\?\\s?(?:convert|turn|split|change|pay)\\b[^.!?\\n]{0,40}?\\b$EMI")
 
+    /** Money left an account in the amount's sentence: "Auto Pay of Rs 2,500 debited from A/c XX4521 to BAJAJ FINANCE EMI" is an EMI paid. */
+    private val TAKEN = rx("\\b(?:debited|deducted|withdrawn|auto-?\\s?pay|from\\s(?:your\\s)?(?:a/c|acct?|account))\\b")
+
     /**
-     * True for a bank's offer to turn a purchase into EMIs, which comes hours or days after the purchase and is none of its own
-     * (W14, BW14-27). Only the sentence of the amount counts: a real alert may end with "Convert to EMI".
+     * True for a bank's offer to turn a purchase into EMIs, which comes hours or days after the purchase and is none of its own.
+     * Only the sentence of the amount counts: a real alert may end with "Convert to EMI". Never when that sentence says that
+     * money was taken ([TAKEN]).
      */
     fun isEmiOffer(text: String): Boolean {
         if (!text.contains("emi", ignoreCase = true)) return false
         val amount = Amounts.payment(text, Amounts.all(text)) ?: return false
         val at = Sentences.around(text, amount.start)
         val sentence = text.substring(at)
-        return TO_EMI.containsMatchIn(sentence) || PURCHASE_FOR_EMI.containsMatchIn(sentence) ||
-            (SPENT_FOR_EMI.containsMatchIn(sentence) && Dates.first(sentence) == null) || EMI_AFTER.containsMatchIn(text.substring(at.last + 1))
+        if (TAKEN.containsMatchIn(sentence)) return false
+        return TO_EMI.containsMatchIn(sentence) || PURCHASE_CONVERTED.containsMatchIn(sentence) ||
+            (FOR_EMI.containsMatchIn(sentence) && Dates.first(sentence) == null) || EMI_AFTER.containsMatchIn(text.substring(at.last + 1))
     }
 
     /** Direction from the earliest action word that is not hypothetical or negated, or null when the text has none. */
@@ -560,10 +578,11 @@ internal object Classifier {
     }
 
     /**
-     * Whether the amount that is read is the salary's (W14, BW14-3): an advert may open with it ("Your salary is credited! Make it
-     * grow: open an FD of Rs 10,000", "Salary credited? Pay Rs 999 for"). The salary word stands in the amount's sentence, or
-     * that sentence says that money came, or the message prints the account's digits. Never when the salary is in a question, or
-     * when the words before the amount tell the person to do something with it.
+     * Whether the amount that is read is the salary's: an advert may open with it ("Your salary is credited! Make it grow: open
+     * an FD of Rs 10,000", "Salary credited? Pay Rs 999 for"). The salary word stands in the amount's sentence, or that
+     * sentence says that money came, or is nothing but the amount ("Your salary has been credited! Amount: Rs 50,000."), or the
+     * message prints the account's digits. Never when the salary is in a question, or when the words before the amount tell the
+     * person to do something with it.
      */
     private fun isSalarysAmount(text: String): Boolean {
         val amount = Amounts.payment(text, Amounts.all(text)) ?: return false
@@ -572,8 +591,12 @@ internal object Classifier {
         if (TO_DO_BEFORE.containsMatchIn(text.substring(at.first, amount.start))) return false
         val salaries = SALARY.findAll(text).toList()
         if (salaries.all { Sentences.end(text, it.range.last + 1)?.value == "?" }) return false
-        return salaries.any { it.range.first in at } || MONEY_CAME.containsMatchIn(sentence) || ACCOUNT_DIGITS.containsMatchIn(text)
+        return salaries.any { it.range.first in at } || MONEY_CAME.containsMatchIn(sentence) || AMOUNT_ALONE.matches(sentence) ||
+            ACCOUNT_DIGITS.containsMatchIn(text)
     }
+
+    /** A sentence that is only the amount, its label and who paid it: "Amount: Rs 50,000", "INR 85,000 - ACME CORP". */
+    private val AMOUNT_ALONE = Regex("\\s*(?i:(?:amount|amt)\\s?[:-]?\\s?)?(?i:$AMT)(?:\\s?[-–]\\s?\\p{Lu}[\\p{Lu}\\d &.'-]*)?\\s*")
 
     /** What an advert asks the person to do, before its amount: "Invest", "open an FD of", "Start a SIP from", "Pay". Not "pay for Nov of". */
     private val TO_DO_BEFORE = rx(
