@@ -6,9 +6,11 @@ package com.expenses.parser
  * add lines of a short list that say nothing about money ([QUIET]). Then the form itself is the reading
  * ([ParsedPayment.plain]), and none of [NotificationParser]'s rules is asked.
  *
- * Each form was seen on a real phone, and no app is known to say anything else in the same words. Anything else that
- * reads as a payment is still listed, but does nothing by itself: a text nobody has seen may be an offer, a question or
- * someone else's payment that the rules read wrongly. To add a form, get the exact title and text from a phone first.
+ * Each form is one that other open-source projects report as read off a real phone; none was checked on a phone for this
+ * app yet, and an app may change its words at any time. A changed wording only stops being plain. Anything else that reads
+ * as a payment is still listed, but does nothing by itself: a text nobody has reported may be an offer, a question or
+ * someone else's payment that the rules read wrongly. So no form is widened by likeness ("Sent using PhonePe UPI" has no
+ * source). To add one, get the exact title and text from a phone first.
  *
  * - **Google Pay**, money in: "Rahul Menon paid you ₹200.00", then "Tap to view.", "Payment from PhonePe" or "Sent using
  *   Paytm UPI". An autopay that ran: "Payment successful", then "Payment for Autopay of ₹149.00 to NETFLIX was successful.
@@ -81,27 +83,24 @@ internal object PlainForms {
     private const val DIGITS = "(?:X{1,8}|\\*{1,8})?(\\d{2,4})"
     private const val UPI_ID = "([A-Za-z0-9._-]{2,64}@[A-Za-z][A-Za-z0-9.]{1,30})"
 
-    /** The apps money comes from, in Google Pay's second line. */
-    private const val PAYERS_APP = "(?:PhonePe|Paytm|BHIM|Google Pay|Amazon Pay|CRED|WhatsApp)(?: UPI)?"
-
     private val FORMS = listOf(
         Form(
             KnownApp.GOOGLE_PAY, Direction.CREDIT, Channel.UPI,
-            Regex("$NAME paid you Rs $NUMBER"), Regex("Tap to view\\.?|(?:Payment from|Sent using) $PAYERS_APP\\.?"),
+            Regex("$NAME paid you Rs $NUMBER"), Regex("Tap to view\\.?|Payment from PhonePe|Sent using Paytm UPI"),
         ) { title, _ -> Facts(amount = title[2], name = title[1]) },
         Form(
             KnownApp.GOOGLE_PAY, Direction.DEBIT, Channel.AUTOPAY,
-            Regex("Payment successful"), Regex("Payment for Autopay of Rs $NUMBER to $NAME was successful\\.(?: Tap to view\\.?)?"),
+            Regex("Payment successful"), Regex("Payment for Autopay of Rs $NUMBER to $NAME was successful\\. Tap to view\\.?"),
         ) { _, line -> Facts(amount = line[1], name = line[2]) },
         Form(
             KnownApp.PHONEPE, Direction.CREDIT, Channel.UPI,
-            Regex("Money received"), Regex("$NAME has sent Rs $NUMBER to your bank account $BANK ?- ?$DIGITS\\.?"),
+            Regex("Money received"), Regex("$NAME has sent Rs $NUMBER to your bank account $BANK-$DIGITS\\.?"),
         ) { _, line -> Facts(amount = line[2], name = line[1], bank = line[3], digits = line[4]) },
         Form(
             KnownApp.BHIM, Direction.CREDIT, Channel.UPI,
             Regex("Bharat Interface for Money"),
             Regex(
-                "Received (?:INR|Rs) $NUMBER in your $BANK account ?\\($DIGITS\\) from $NAME \\($UPI_ID\\)\\." +
+                "Received INR $NUMBER in your $BANK account ?\\($DIGITS\\) from $NAME \\($UPI_ID\\)\\." +
                     " For further details, please check the transaction history on your BHIM app\\.?",
             ),
         ) { _, line -> Facts(amount = line[1], name = line[4], bank = line[2], digits = line[3], vpa = line[5]) },

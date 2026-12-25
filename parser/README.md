@@ -266,8 +266,10 @@ money may follow ("Tap to view.", "UPI Ref 632012345678", "From your HDFC Bank a
 | PhonePe | `Money received` | `RAHUL MENON has sent ₹300 to your bank account HDFC Bank-4521` |
 | BHIM | `Bharat Interface for Money` | `Received INR 300 in your HDFC Bank account(XX4521) from RAHUL MENON (rahul@okaxis). For further details, please check the transaction history on your BHIM app.` |
 
-No form is known of a payment sent to a person, nor of a bank's own app. To add one, get the exact title and text from a
-phone; never write a form from memory, and never loosen one so that a text nobody has seen fits it.
+The forms are the ones other open-source projects report as read off a real phone. None was checked on a phone for this app
+yet; if an app changes its words, its alert is listed and asks. No form is known of a payment sent to a person, nor of a
+bank's own app. To add one, get the exact title and text from a phone; never write a form from memory, and never loosen one
+so that a text nobody has reported fits it ("Sent using PhonePe UPI" is not plain).
 
 Every other alert that reads as a payment is still listed (`plain` false): it waits or is asked about, as an email does.
 So the rules below only decide whether an alert is listed:
@@ -326,7 +328,7 @@ So the rules below only decide whether an alert is listed:
   quick to read. `AppNotification.toString()` leaves the title and text out.
 
 Samples, all with made-up names and numbers, never a real notification: `src/test/resources/alerts-known.json` (the wordings
-seen on real phones and in the banks' emails), `alerts-other.json` and `notifications.json` (wordings made up in the apps'
+other open-source projects report from phones and from the banks' emails), `alerts-other.json` and `notifications.json` (wordings made up in the apps'
 styles, payments and what is none). They have the `expect` keys of the SMS samples and `moneyIn` and `plain`; each case has
 `kind`, `bankHint`, `app` (which known app posted it), `title`, `text` and `postedAt`. A case that does not say `plain`
 expects an alert that is not.

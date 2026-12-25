@@ -20,7 +20,8 @@ import java.time.ZoneId
  * Runs every case of three files of src/test/resources through [NotificationParser], with the expectations of the SMS
  * samples (parser/README.md, "Test samples"), and the rules that need code:
  *
- * - alerts-known.json: the wordings seen on real phones and in real emails, the plain forms first ([PlainForms]).
+ * - alerts-known.json: the wordings other open-source projects report from phones and emails, the plain forms first
+ *   ([PlainForms]).
  * - alerts-other.json and notifications.json: made-up wordings in the apps' styles, payments and what is none.
  *
  * Every name, number and reference is made up. A payment is not plain unless its case says so. Failures name cases by id

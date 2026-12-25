@@ -105,6 +105,20 @@ class PlainFormsTest {
         }
     }
 
+    /** Close to a known form, but nobody has reported it: it is listed and asks. */
+    @Test
+    fun aWordingWithoutASourceIsNotPlain() {
+        val title = "Rahul Menon paid you ₹200.00"
+        val seconds = listOf(
+            "Sent using PhonePe UPI", "Sent using Google Pay UPI", "Sent using Paytm", "Payment from Paytm", "Payment from PhonePe UPI",
+            "Payment from CRED", "",
+        )
+        for (second in seconds) assertFalse(second, isPlain(setOf(KnownApp.GOOGLE_PAY), title, second))
+        assertFalse(isPlain(setOf(KnownApp.GOOGLE_PAY), "Payment successful", "Payment for Autopay of ₹149.00 to NETFLIX was successful."))
+        assertFalse(isPlain(setOf(KnownApp.PHONEPE), "Money received", "RAHUL MENON has sent ₹300 to your bank account HDFC Bank - 4521"))
+        assertFalse(isPlain(setOf(KnownApp.BHIM), forms[5].title, forms[5].text.replace("INR 300", "₹300")))
+    }
+
     @Test
     fun theAmountIsReadToThePaiseAndNothingElsePasses() {
         fun amount(printed: String) = (parse(setOf(KnownApp.GOOGLE_PAY), "Rahul Menon paid you $printed", "Tap to view.") as? ParseResult.Payment)?.payment
