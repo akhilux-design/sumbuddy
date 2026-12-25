@@ -188,7 +188,7 @@ object ReceiptRules {
         maxMinor: Long = MAX_AMOUNT_MINOR,
         ownChoice: suspend (name: String) -> CategoryChoice? = { null },
     ): PhotoRead {
-        val lines = text.lines.filter { it.text.isNotBlank() }.sortedWith(compareBy<PhotoLine> { it.top }.thenBy { it.left })
+        val lines = PhotoTilt.straight(text.lines.filter { it.text.isNotBlank() }).sortedWith(compareBy<PhotoLine> { it.top }.thenBy { it.left })
         val infos = lines.map(::LineInfo)
         val allText = PhotoWords.normalised(lines.joinToString("\n") { it.text })
         val fuel = FUEL.containsMatchIn(allText) || (MOTOR_SPIRIT.containsMatchIn(allText) && LITRES.containsMatchIn(allText))

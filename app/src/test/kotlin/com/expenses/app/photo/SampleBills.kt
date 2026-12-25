@@ -1,5 +1,9 @@
 package com.expenses.app.photo
 
+import kotlin.math.cos
+import kotlin.math.roundToInt
+import kotlin.math.sin
+
 /**
  * A made-up bill in the layout of a real one, and the amount a person paying it would type.
  *
@@ -21,38 +25,58 @@ class SampleBill(
     override fun toString(): String = name
 }
 
-/** How the reader may hand over a bill's rows: each layout gives the same amount. */
-enum class SampleLayout {
+/**
+ * How the reader may hand over a bill's rows: each layout gives the same amount.
+ *
+ * @param turn how far the photo is turned, in degrees, above 0 when its right side is lower.
+ */
+enum class SampleLayout(private val turn: Double = 0.0) {
     /** A label and its number are two lines of text, side by side. */
     COLUMNS,
 
-    /** A row is one line of text. */
+    /** A row is one line of text, its words one space apart as the reader gives them. */
     ONE_LINE,
 
-    /** Columns in a photo held a little askew: what is further right is lower. */
-    ASKEW,
+    /** Columns in a photo held a little askew. */
+    ASKEW(0.7),
+
+    /** Columns in a photo held so far askew that a number is level with the label of the row below, or above, its own. */
+    TURNED_RIGHT(2.5),
+    TURNED_LEFT(-3.0),
     ;
 
     /** The lines of [bill] with their boxes, on a photo 1,200 wide. */
-    fun lay(bill: SampleBill): PhotoText {
-        val lines = mutableListOf<PhotoLine>()
-        bill.text.trimIndent().lines().filter { it.isNotBlank() }.forEachIndexed { row, printed ->
-            val top = 100 + row * 44
+    fun lay(bill: SampleBill): PhotoText = PhotoText(
+        bill.text.trimIndent().lines().filter { it.isNotBlank() }.flatMapIndexed { row, printed ->
             val cells = printed.split('|').map(String::trim).filter(String::isNotEmpty)
-            if (this == ONE_LINE || cells.size == 1) {
-                val text = cells.joinToString("  ")
-                lines += PhotoLine(text, 100, top, 100 + 14 * text.length, top + 32)
-                return@forEachIndexed
-            }
-            // The first column starts at the left edge, the last ends at the right one, the others stand between.
-            cells.forEachIndexed { i, text ->
-                val left = if (i == 0) 100 else 100 + 1000 * i / cells.size + 100
-                val lower = if (this == ASKEW) 12 * i / (cells.size - 1) else 0
-                lines += PhotoLine(text, left, top + lower, left + 10 * text.length, top + lower + 32)
-            }
+            lay(if (this == ONE_LINE) listOf(cells.joinToString(" ")) else cells, top = 200 + row * 56)
+        },
+    )
+
+    /** The first cell starts at the left edge and the last ends at the right one, as on a printed roll. */
+    private fun lay(cells: List<String>, top: Int): List<PhotoLine> {
+        val letter = minOf(22.0, 1000.0 / cells.sumOf { it.length + 1 })
+        val gap = if (cells.size == 1) 0.0 else (1080 - letter * cells.sumOf { it.length }) / (cells.size - 1)
+        var left = 60.0
+        return cells.map { text ->
+            turnedLine(text, left, top.toDouble(), left + letter * text.length, top + 38.0, turn).also { left += letter * text.length + gap }
         }
-        return PhotoText(lines)
     }
+}
+
+/** A line of text on a photo turned by [turn] degrees about its top left corner: the box around it is wider and higher. */
+fun turnedLine(text: String, left: Double, top: Double, right: Double, bottom: Double, turn: Double, angle: Float? = null): PhotoLine {
+    val sin = sin(Math.toRadians(turn))
+    val cos = cos(Math.toRadians(turn))
+    val corners = listOf(left to top, right to top, right to bottom, left to bottom).map { (x, y) -> x * cos - y * sin to x * sin + y * cos }
+    return PhotoLine(
+        text,
+        corners.minOf { it.first }.roundToInt(),
+        corners.minOf { it.second }.roundToInt(),
+        corners.maxOf { it.first }.roundToInt(),
+        corners.maxOf { it.second }.roundToInt(),
+        angle,
+    )
 }
 
 /**
@@ -817,6 +841,7 @@ object SampleBills {
             "cafe, how many things before the total", "720.00",
             """
             CHAI JUNCTION
+            Thali | 3 | 720.00
             Total | 3 | 720.00
             """,
         ),

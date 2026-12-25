@@ -88,8 +88,10 @@ class PhotoText(val lines: List<PhotoLine>, val labels: List<PhotoLabel> = empty
 /**
  * One line of text read from a photo, with its box in pixels of the upright photo (left and top included, right and
  * bottom not).
+ *
+ * @param angle how far the line is turned, in degrees, above 0 when its right end is lower; null when not known.
  */
-class PhotoLine(val text: String, val left: Int, val top: Int, val right: Int, val bottom: Int) {
+class PhotoLine(val text: String, val left: Int, val top: Int, val right: Int, val bottom: Int, val angle: Float? = null) {
     /** The box's height: the size of the line's letters. */
     val height: Int get() = (bottom - top).coerceAtLeast(0)
 

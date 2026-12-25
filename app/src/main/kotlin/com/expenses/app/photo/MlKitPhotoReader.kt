@@ -1,6 +1,7 @@
 package com.expenses.app.photo
 
 import android.content.Context
+import android.graphics.Point
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import com.google.android.gms.common.ConnectionResult
@@ -22,6 +23,7 @@ import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.TextRecognizer
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import java.io.File
+import kotlin.math.atan2
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -176,15 +178,22 @@ class MlKitPhotoReader(
             return (progress.bytesDownloaded * 100 / total).toInt().coerceIn(0, 100)
         }
 
-        /** ML Kit's answer as the app's own [PhotoText]: every line with its box, every label with its confidence. */
+        /** ML Kit's answer as the app's own [PhotoText]: every line with its box and angle, every label with its confidence. */
         fun photoTextOf(text: Text, labels: List<ImageLabel>): PhotoText = PhotoText(
             lines = text.textBlocks.flatMap { block ->
                 block.lines.mapNotNull { line ->
                     val box = line.boundingBox ?: return@mapNotNull null
-                    PhotoLine(line.text, box.left, box.top, box.right, box.bottom)
+                    PhotoLine(line.text, box.left, box.top, box.right, box.bottom, line.cornerPoints?.let(::angleOf))
                 }
             },
             labels = labels.map { PhotoLabel(it.text, it.confidence) },
         )
+
+        /** How far a line is turned, from its [corners]: top left and top right first. In the box's own pixels, unlike ML Kit's angle. */
+        private fun angleOf(corners: Array<Point>): Float? {
+            if (corners.size < 2 || corners[0] == corners[1]) return null
+            val (start, end) = corners
+            return Math.toDegrees(atan2((end.y - start.y).toDouble(), (end.x - start.x).toDouble())).toFloat()
+        }
     }
 }
