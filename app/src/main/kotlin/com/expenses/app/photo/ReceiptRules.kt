@@ -72,8 +72,8 @@ data class PhotoRead(
  *
  * - **Amount of a bill:** the last sum it comes to, after discounts, taxes, wallets and credits ([BillTotal]); empty when
  *   its lines do not agree on one. What the words of a line mean is in [BillWords].
- * - **Amount of a pack, tag or strip** (no total line at all): "MRP", then the one amount with a money sign, but never the
- *   cash given or the change below it; marked [PhotoRead.printedPrice].
+ * - **Amount of a pack, tag or strip** (no total line at all): "MRP", then the one amount with a money sign, never on a photo
+ *   with a bill's lines or other amounts; marked [PhotoRead.printedPrice].
  * - **Numbers** ([PrintedMoney]): "₹1,234.50", "Rs.1,234/-", "1234.00", "12,50 €", Indian grouping "1,23,456", paise
  *   kept. Never a date, a time, a phone number, a GSTIN, a bill, invoice or batch number. Not filled when 0 or above the
  *   form's maximum.
@@ -229,19 +229,21 @@ object ReceiptRules {
     }
 
     /**
-     * A pack's printed price: its largest "MRP", else the one amount with a money sign. Two of those are a bill whose total
-     * could not be read, or a menu: nobody knows which was paid. The cash given, and the change below it, are no price.
+     * A pack's printed price: its largest "MRP", else the one amount with a money sign. Not on a bill whose total could not be
+     * read: there the one sign may stand beside a fee, a tax or what was saved, so a line with words of a bill gives no price,
+     * and neither does a photo with other amounts of money in it.
      */
     private fun packAmount(entries: List<BillEntry>): BillSum? {
-        val prices = entries.filterNot { BillWords.mentions(it.label, PRICE_IGNORED) }
-        prices.filter { BillWords.mentions(it.label, PRICE_KEYS) }
-            .mapNotNull { entry -> entry.amounts.firstOrNull()?.let { BillSum(it.value, it.currency ?: entry.currencyNamed) } }
-            .maxByOrNull { it.value }?.let { return it }
-        return prices.takeWhile { !(it.means(LineMeaning.PAID) && it.amounts.isNotEmpty() && BillWords.isCash(it.label)) }
-            .filterNot { it.means(LineMeaning.OTHER) }
-            .flatMap { it.amounts }.filter { it.signed && !it.negative }
-            .map { BillSum(it.value, it.currency) }
-            .distinctBy { it.value.stripTrailingZeros() to it.currency }.singleOrNull()
+        val prices = entries.filterNot { BillWords.mentions(it.label, PRICE_IGNORED) || BillWords.isOnlyTold(it.label) || it.amounts.isEmpty() }
+        if (entries.none { it.means(LineMeaning.PAID) && it.amounts.isNotEmpty() }) {
+            prices.filter { BillWords.mentions(it.label, PRICE_KEYS) }
+                .map { entry -> entry.amounts.first().let { BillSum(it.value, it.currency ?: entry.currencyNamed) } }
+                .maxByOrNull { it.value }?.let { return it }
+        }
+        val money = prices.filterNot { it.means(LineMeaning.OTHER) }.flatMap { entry -> entry.amounts.filter { it.looksLikeMoney }.map { entry to it } }
+        if (money.any { (entry, _) -> entry.meaning != null && !entry.means(LineMeaning.SUM) }) return null
+        return money.map { (_, it) -> it }.distinctBy { it.value.stripTrailingZeros() to it.currency }.singleOrNull()
+            ?.takeIf { it.signed && !it.negative }?.let { BillSum(it.value, it.currency) }
     }
 
     /**

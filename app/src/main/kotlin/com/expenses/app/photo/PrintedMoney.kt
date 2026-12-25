@@ -14,6 +14,7 @@ import java.util.Currency
  * @param negative true when a minus is printed right before it ("-₹50.00").
  * @param byCode true when its currency is a three-letter code of another one ("USD 12.50", "45.00 AED").
  * @param dashed true when it ends as whole rupees do ("720/-").
+ * @param grouped true when its thousands are set apart ("1,250").
  */
 internal class PrintedMoney(
     val value: BigDecimal,
@@ -23,17 +24,24 @@ internal class PrintedMoney(
     val negative: Boolean,
     val byCode: Boolean,
     val dashed: Boolean,
+    val grouped: Boolean,
 ) {
     val signed: Boolean get() = currency != null
 
     /** A bare whole number of at most 3 digits, as the 3 in "Total  3  720.00": it may be how many things were bought. */
     val mayBeACount: Boolean get() = !signed && !dashed && !negative && value.scale() == 0 && value.precision() <= COUNT_DIGITS
 
+    /** True when it is printed as an amount of money, not as a number of days, an id or litres: "₹50", "50/-", "1,250", "50.00". */
+    val looksLikeMoney: Boolean get() = signed || dashed || grouped || value.scale() >= 2
+
     /** The amount in minor units of [currency] (ISO 4217's decimals), or null when it is printed with more decimals. */
     fun minorIn(currency: String): Long? = minorOf(value, currency)
 
     /** Reads amounts out of printed text. */
     companion object {
+        private val THOUSAND = BigDecimal(1000)
+        private const val GROUP_MARKS = ",'’"
+
         /** The most digits a number of things bought has. */
         private const val COUNT_DIGITS = 3
 
@@ -49,6 +57,9 @@ internal class PrintedMoney(
          */
         private const val SIGN_AFTER = "(?:[A-Z]{1,3}\\$|[$€£¥₹₨]|(?i:rupees|rs)(?![\\p{L}]))(?!\\s?[.:]?\\s?\\p{N})"
 
+        /** A number the reader put a space in, after its comma or its point: "1, 276.00", "1,24, 500.00", "276. 50". */
+        private const val SPACED = "\\d{1,3}(?: ?, ?\\d{2})* ?, ?\\d{3}(?:\\. ?\\d{2})?(?!\\p{N})|\\d{2,}\\. \\d{2}(?!\\p{N})"
+
         /** Over a thousand as euro bills ("1.234,50", "1 234,50") and Swiss ones ("1'234.50") print it. */
         private const val GROUPED_ABROAD =
             "\\d{1,3}(?:\\.\\d{3})+,\\d{2}|\\d{1,3}(?:[ \\u00A0\\u202F]\\d{3})+,\\d{2}|\\d{1,3}(?:['’]\\d{3})+(?:\\.\\d{2})?"
@@ -60,7 +71,7 @@ internal class PrintedMoney(
         private val AMOUNT = Regex(
             "(?<![\\p{L}\\p{N}.,+\\-−])(?<!\\p{N}[:/])([\\-−])?" +
                 "(?:($TOKEN)\\s?[.:]?\\s?(?:/-\\s?)?)?([\\-−])?" +
-                "(?<!\\p{N})(?<!\\p{N}[.,])($GROUPED_ABROAD|\\d(?:[\\d,]*\\d)?(?:\\.\\d{1,3})?)" +
+                "(?<!\\p{N})(?<!\\p{N}[.,])($GROUPED_ABROAD|$SPACED|\\d(?:[\\d,]*\\d)?(?:\\.\\d{1,3})?)" +
                 "(?:\\s?/-)?(?:\\s?($SIGN_AFTER|[A-Z]{3}(?![\\p{L}])))?" +
                 "(?![\\p{N}\\p{L}])(?![.,:/\\-]\\p{N})(?!\\s?%)",
         )
@@ -103,7 +114,7 @@ internal class PrintedMoney(
             val tokenBefore = match.groups[2]?.value
             val number = match.groups[4] ?: return null
             val tokenAfter = match.groups[5]?.value
-            val value = decimalOf(number.value) ?: return null
+            val value = decimalOf(if (ABROAD.matches(number.value)) number.value else number.value.replace(" ", "")) ?: return null
             val before = tokenBefore?.let(::currencyOfToken)
             val after = tokenAfter?.let(::currencyOfToken)
             // A code after the number that names no currency ("420.00 GST") stays in the next label.
@@ -118,6 +129,7 @@ internal class PrintedMoney(
                 negative = match.groups[1] != null || match.groups[3] != null,
                 byCode = currency != null && currency != MoneySigns.INR && printed != null && CODE.matches(printed),
                 dashed = match.value.substring(number.range.last + 1 - match.range.first).trimStart().startsWith("/-"),
+                grouped = value >= THOUSAND && number.value.any { it in GROUP_MARKS },
             )
         }
 

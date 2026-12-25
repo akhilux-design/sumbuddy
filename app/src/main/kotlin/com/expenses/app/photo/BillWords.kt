@@ -70,12 +70,12 @@ internal object BillWords {
     )
     private val BILL = listOf(
         "grand total", "g total", "gr total", "grandtotal", "net amount", "net amt", "nett amount", "nett total", "net total",
-        "bill amount", "bill amt", "bill total", "bill value", "total bill", "final total", "final amount", "final bill",
+        "net bill", "bill amount", "bill amt", "bill total", "bill value", "total bill", "final total", "final amount", "final bill",
         "final price", "order total", "order amount", "invoice total", "invoice amount", "invoice value",
     )
     private val ASKED = listOf(
         "to pay", "payable", "to be paid", "please pay", "you pay", "amount due", "amt due", "total due", "due amount",
-        "net due", "payment due", "zu zahlen", "a pagar", "da pagare", "net à payer", "net a payer", "te betalen",
+        "net due", "payment due", "net pay", "nett pay", "zu zahlen", "a pagar", "da pagare", "net à payer", "net a payer", "te betalen",
     )
     private val GROSS = listOf("gross")
     private val AMOUNT = listOf("amount", "amt", "fare")
@@ -134,21 +134,22 @@ internal object BillWords {
     /** What a line below the total only tells: what was saved, and what is in the total already. */
     private val ONLY_TOLD = listOf(
         "savings", "saving", "saved", "save", "saves", "includes", "included", "including", "incl", "inclusive", "of which",
-        "dont", "di cui",
+        "dont", "di cui", "you got",
     )
     private val OLD_DEBT = listOf("previous", "prev", "old balance", "last balance")
 
     /** The words of a label that is a sum and nothing else ("Grand Total", "Amount to be paid"). */
     private val SUM_ALONE = setOf(
         "total", "tot", "grand", "g", "gr", "net", "nett", "amount", "amt", "bill", "final", "to", "pay", "payable", "due",
-        "invoice", "order", "be", "paid", "rs", "inr",
+        "invoice", "order", "be", "paid", "rs", "inr", "for", "by", "before",
+        "balance", "bal",
     )
 
     /** How many, how heavy, loyalty points, and debts and balances that are not this bill's. */
     private val NOT_THE_BILL = listOf(
         "qty", "quantity", "items", "item s", "nos", "pcs", "pieces", "units", "covers", "guests", "weight", "wt", "km",
         "points", "point", "pts", "reward", "rewards", "earn", "earned", "opening", "closing", "available", "wallet balance",
-        "card balance", "account balance", "per", "each", "suggested", "if", "mrp", "rate", "volume", "vol", "density", "after",
+        "card balance", "account balance", "current balance", "new balance", "per", "each", "suggested", "if", "mrp", "rate", "volume", "vol", "density", "after",
         "late",
     ) + OLD_DEBT
 
@@ -159,8 +160,29 @@ internal object BillWords {
     private val PRICE = listOf("price")
     private val FUEL_SALE = listOf("sale")
 
+    /** What only holds for some bills or some days: "Return within 7 days", "Free delivery above Rs. 500", "Cash counter 3". */
+    private val CONDITION = listOf(
+        "within", "above", "below", "over", "beyond", "till", "until", "upto", "up to", "valid", "days", "day", "not", "no",
+        "minimum", "min", "counter", "buy", "get", "win", "next", "allowed", "accepted", "applicable", "subject",
+    )
+
+    /** What is printed with its price and not asked for. */
+    private val WAIVED = listOf("free", "waived", "waived off")
+
+    /** Words that may end a sum: "Total 420 only". */
+    private val AFTER_A_SUM = listOf("only", "net", "each")
+    private val TIP = listOf("tip", "tips", "gratuity")
+
+    /** What the taxes of a bill are worked out on: a sum that may leave out what is not taxed. */
+    private val TAX_BASE = listOf("taxable", "assessable", "netto", "imponible", "base amount", "base amt")
+
+    private val TABLE = listOf("details", "detail", "summary", "breakup", "break up", "analysis", "table", "wise", "split")
+
     /** Points and coins that were turned into money off this bill. */
     private val TURNED_IN = listOf("redeemed", "redeem", "redemption", "discount")
+
+    /** A deposit asked for with the rent, unlike one that was paid before. */
+    private val TO_COME_BACK = listOf("refundable", "security deposit", "caution deposit")
 
     /** A food pack's own totals ("Total Fat 12 g") and a weight: no bill has them. */
     private val PACK_TOTAL = listOf(
@@ -179,6 +201,16 @@ internal object BillWords {
         "\\bafter (?:all )?(?:tax|taxes|gst|vat|discounts?|disc|rounding|round off|savings|offers?|coupon|advance|credits?|wallet)\\b",
     )
 
+    private const val MONTH = "(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|" +
+        "oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)"
+    private const val YEAR = "(?:\\d{4}|\\d{2})(?![\\p{N}.,])"
+
+    /** "28 Dec 2026", "28-Dec", "Dec 28, 2026", "December 2026": the numbers of a date are no money. */
+    private val NAMED_DATE = Regex(
+        "(?<!\\p{N})(?:\\d{1,2}(?:st|nd|rd|th)?[\\s\\-./,]*)?(?<!\\p{L})$MONTH\\b\\.?(?:[\\s\\-./]*\\d{1,2},(?=\\s*\\d{4}))?(?:[\\s\\-./,']*$YEAR)?",
+        RegexOption.IGNORE_CASE,
+    )
+
     /** Words whose numbers are never money: ids, phone numbers, licences, batches. */
     const val ID_WORDS: String = "gstin|gst no|gst in|fssai|cin|pan|tin|batch|b no|mfg|mfd|lic|licence|license|d l no|txn|" +
         "transaction id|ref|rrn|tid|mid|terminal|approval|auth code|card no|a c no|account no|ph|phone|tel|mob|" +
@@ -189,14 +221,17 @@ internal object BillWords {
     private val ID = Regex("\\b(?:$ID_WORDS)\\b|(?<!(?:net|grand|final) )\\b(?:$NUMBERED_WORDS|memo)(?: no| number| id)?$")
 
     /** What a number of things bought is followed by: "3 items", "3 Item(s)", "12 pcs". */
-    private const val THINGS = "items?(?: s)?|qty|quantity|nos|pcs|pieces?|units?|pkts?|packets?|products?|articles?"
+    private const val THINGS = "items?(?: s)?|qty|quantity|nos|pcs|pieces?|units?|pkts?|packets?|products?|articles?|guests?|covers?"
     private val THINGS_FIRST = Regex("^(?:$THINGS)\\b\\s*")
     private val MEASURE_FIRST = Regex("^(?:g|gm|gms|kg|mg|ml|l|ltr|oz|lb|cm|km)\\b\\s*")
     private val COUNTED_FIRST = Regex("^(?:$THINGS|points?|pts)\\b\\s*")
 
+    private const val WORD_TOTAL = "total"
+    private const val WORD_SUB_TOTAL = "subtotal"
+
     /** What [label] (normalised) says about its number, or null when it says nothing the bill's sum needs. */
     fun meaningOf(label: String, fuel: Boolean): LabelMeaning? {
-        val words = withoutPassing(label)
+        val words = withoutPassing(repaired(label))
         val total = mentions(words, TOTAL)
         val amount = mentions(words, AMOUNT)
         return when {
@@ -204,10 +239,11 @@ internal object BillWords {
             total && mentions(words, PACK_TOTAL) -> LabelMeaning(LineMeaning.OTHER)
             mentions(words, OWED) -> LabelMeaning(LineMeaning.OTHER, ofAll = total)
             mentions(words, STEP) -> sum(SumRank.STEP)
+            mentions(words, TO_COME_BACK) -> LabelMeaning(LineMeaning.MORE)
             mentions(words, TURNED_IN) -> LabelMeaning(LineMeaning.LESS, ofAll = total)
             mentions(words, NOT_THE_BILL) -> LabelMeaning(LineMeaning.OTHER)
             !total && mentions(words, PRICE) && !mentions(words, BILL) -> LabelMeaning(LineMeaning.OTHER)
-            mentions(words, ROUND) && !(total && mentions(words, ROUNDED)) -> LabelMeaning(LineMeaning.ROUND)
+            mentions(words, ROUND) && !((total || amount) && mentions(words, ROUNDED)) -> LabelMeaning(LineMeaning.ROUND)
             mentions(words, CARD) -> LabelMeaning(LineMeaning.PAID, ofAll = total)
             mentions(words, LESS) -> LabelMeaning(LineMeaning.LESS, ofAll = total)
             mentions(words, TAX) -> LabelMeaning(LineMeaning.MORE, ofAll = total)
@@ -218,7 +254,7 @@ internal object BillWords {
             mentions(words, PAID) || words.trim() in PAID_ALONE ->
                 LabelMeaning(LineMeaning.PAID, ofAll = total || amount || mentions(words, listOf("you")))
             mentions(words, BILL) || words.trim() in NET_ALONE -> sum(SumRank.BILL)
-            total && mentions(words, ROUNDED) -> sum(SumRank.BILL)
+            mentions(words, ROUNDED) -> sum(SumRank.BILL)
             (total || amount) && AFTER.containsMatchIn(label) -> sum(SumRank.BILL)
             mentions(words, GROSS) -> sum(SumRank.GROSS)
             total -> sum(SumRank.TOTAL)
@@ -239,6 +275,9 @@ internal object BillWords {
     /** True for "Return", which may be goods as well as money. */
     fun mayBeGoodsBack(label: String): Boolean = mentions(label, listOf("return", "returned"))
 
+    /** True for "Refund", which below the money given is the change. */
+    fun isRefund(label: String): Boolean = mentions(label, listOf("refund"))
+
     /** True for savings and taxes that are only told, not taken off or added below the total they are in. */
     fun isOnlyTold(label: String): Boolean = mentions(label, ONLY_TOLD)
 
@@ -249,14 +288,62 @@ internal object BillWords {
     fun isAnOldDebt(label: String): Boolean = mentions(label, OLD_DEBT)
 
     /** True when [label] says it is a sum and nothing else ("Grand Total", "Amount to pay"), not a sentence that names one. */
-    fun isBareSum(label: String): Boolean = label.split(' ').all { it in SUM_ALONE }
+    fun isBareSum(label: String): Boolean = withoutPassing(label).split(' ').all { it.all(Char::isDigit) || it in SUM_ALONE }
 
     /** True when [line] (normalised) is a bill's total line, whatever stands beside it: never a shop's name, never on a pack. */
-    fun isTotalLine(line: String): Boolean =
-        listOf(TOTAL, SUB_TOTAL, BILL, ASKED).any { mentions(line, it) } && !mentions(line, PACK_TOTAL)
+    fun isTotalLine(line: String): Boolean {
+        val words = repaired(line)
+        return listOf(TOTAL, SUB_TOTAL, BILL, ASKED).any { mentions(words, it) } && !mentions(words, PACK_TOTAL)
+    }
 
-    /** True when [label] heads a table of taxes: "GST Details", "HSN", "Taxable". */
-    fun namesTaxes(label: String): Boolean = mentions(label, TAX) || mentions(label, listOf("taxable", "hsn"))
+    /** [words] with a misread "total" put right: the word every bill turns on is often read as "T0TAL", "Tota" or "Iotal". */
+    fun repaired(words: String): String = words.split(' ').joinToString(" ") { word ->
+        val letters = if (word.any(Char::isLetter)) word.replace('0', 'o').replace('1', 'l') else word
+        when {
+            isAlmost(letters, WORD_TOTAL) -> WORD_TOTAL
+            isAlmost(letters, WORD_SUB_TOTAL) -> WORD_SUB_TOTAL
+            else -> word
+        }
+    }
+
+    /** "Totals" and "tot" are words of their own. */
+    private fun isAlmost(word: String, other: String): Boolean = word == other || (word !in TOTAL && isOneOff(word, other))
+
+    /** True when [a] is [b] but for one letter or digit read wrongly, left out or put in. */
+    fun isOneOff(a: String, b: String): Boolean {
+        val longer = if (a.length >= b.length) a else b
+        val shorter = if (a.length >= b.length) b else a
+        if (a == b || longer.length - shorter.length > 1) return false
+        val same = longer.zip(shorter).takeWhile { (one, other) -> one == other }.size
+        val skip = if (longer.length == shorter.length) 1 else 0
+        return longer.drop(same + 1) == shorter.drop(same + skip)
+    }
+
+    /** [text] without the dates written with a month's name. */
+    fun withoutDates(text: String): String = NAMED_DATE.replace(text, " ")
+
+    /** True for "Bill" alone: a bill's number, or what it comes to when the number beside it is money. */
+    fun isBill(label: String): Boolean = label == "bill"
+
+    /** True for a line that tells what holds under some condition, so its number says nothing about this bill. */
+    fun isACondition(label: String): Boolean = mentions(label, CONDITION)
+
+    /** True when the number before [words] is a price that is not asked for: "25 FREE". */
+    fun isWaived(words: String): Boolean = words in WAIVED
+
+    /** True for words that may stand after a sum without counting it. */
+    fun endsASum(words: String): Boolean = words in AFTER_A_SUM
+
+    fun isTip(label: String): Boolean = mentions(label, TIP)
+
+    /** True for "Taxable value", which may be less than all that was bought. */
+    fun isATaxBase(label: String): Boolean = mentions(label, TAX_BASE)
+
+    /** True for a tax ("CGST 2.5%"). */
+    fun namesTaxes(label: String): Boolean = mentions(label, TAX)
+
+    /** True when [label], with no number beside it, heads a table of taxes: "GST Details", "HSN", "Taxable". */
+    fun headsATaxTable(label: String): Boolean = mentions(label, TAX_BASE + "hsn") || (namesTaxes(label) && mentions(label, TABLE))
 
     /** [words] without a tax or a discount they only name in passing ("Incl. GST"). */
     fun withoutPassing(words: String): String = IN_PASSING.replace(AFTER.replace(words, " "), " ")
@@ -264,8 +351,11 @@ internal object BillWords {
     /** [words] without the things the number before them counts ("items", "pcs"), or null when it counts none. */
     fun withoutThings(words: String): String? = THINGS_FIRST.withoutIn(words)
 
-    /** [words] without the measure of the number before them ("500 ml", "12 g"), or null when it measures nothing. */
-    fun withoutMeasure(words: String): String? = MEASURE_FIRST.withoutIn(words)
+    /**
+     * [words] without the measure of the number before them ("500 ml", "12 g"), or null when it measures nothing. After an amount
+     * of money ([ofMoney]) one letter is no measure: the border of a table is often read as "l".
+     */
+    fun withoutMeasure(words: String, ofMoney: Boolean): String? = MEASURE_FIRST.withoutIn(words)?.takeUnless { ofMoney && words.length - it.trim().length < 2 }
 
     /** [withoutThings], or loyalty points, when no other number follows: then the number before is no money at all. */
     fun withoutCounted(words: String): String? = COUNTED_FIRST.withoutIn(words)
@@ -277,7 +367,4 @@ internal object BillWords {
         val padded = " $text "
         return words.any { padded.contains(" $it ") }
     }
-
-    /** True for "Net Total" and "Net Amount": after the discount, but on some bills before the tax. */
-    fun isNet(label: String): Boolean = mentions(label, listOf("net", "nett"))
 }

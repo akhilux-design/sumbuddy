@@ -2372,5 +2372,6 @@ object SampleBills {
         ),
     )
 
-    val all: List<SampleBill> = shops + apps + restaurants + pharmacies + travel + slips + abroad + others + later + ordinary
+    val all: List<SampleBill> = shops + apps + restaurants + pharmacies + travel + slips + abroad + others + later + ordinary +
+        HardBills.all + LaterBills.all
 }

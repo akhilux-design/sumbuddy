@@ -72,24 +72,23 @@ class ReceiptRulesTest {
         assertFalse(read.foundNothing)
     }
 
-    @Test fun aGrandTotalIsTrustedBeforeATotal() = runTest {
-        val read = read(
-            photo {
-                line("SHARMA STORES")
-                row("Total", "900.00")
-                row("Grand Total", "850.00")
-            },
-        )
-        assertEquals(85_000L, read.amountMinor)
+    @Test fun aGrandTotalIsTheAmountWhenTheBillLeadsToIt() = runTest {
+        assertEquals(85_000L, billOf("Total" to "900.00", "Discount" to "50.00", "Grand Total" to "850.00"))
+        assertEquals(85_000L, billOf("Discount" to "50.00", "Total" to "900.00", "Grand Total" to "850.00"))
+        assertEquals(85_000L, billOf("Total" to "900.00", "Grand Total" to "850.00", "UPI" to "850.00"))
     }
 
-    /** With nothing between them that says why, a sum with surer words wins: what is asked for, then the bill's, then a total. */
-    @Test fun surerWordsWinWhenNothingExplainsTheDifference() = runTest {
+    /** One of the two was misread, or a line between them was: words alone do not say which. */
+    @Test fun surerWordsDoNotWinWhenNothingExplainsTheDifference() = runTest {
         for (surer in listOf("Grand Total", "Bill Amount", "Net Amount", "Net Total", "To Pay", "Net Payable", "Amount Due")) {
-            assertEquals(surer, 47_000L, billOf("Total" to "500.00", surer to "470.00"))
+            assertNull(surer, billOf("Total" to "500.00", surer to "470.00"))
+            assertEquals(surer, 47_000L, billOf("Total" to "500.00", "Discount" to "30.00", surer to "470.00"))
+            assertEquals(surer, 47_000L, billOf("Total" to "500.00", surer to "470.00", "UPI" to "470.00"))
         }
-        assertEquals(46_000L, billOf("Bill Amount" to "470.00", "Net Payable" to "460.00"))
-        assertEquals(47_000L, billOf("Grand Total" to "470.00", "Total" to "448.00"))
+        assertNull(billOf("Bill Amount" to "470.00", "Net Payable" to "460.00"))
+        assertNull(billOf("Grand Total" to "470.00", "Total" to "448.00"))
+        // The sum before tax, with the taxes it was worked out from told below.
+        assertEquals(47_000L, billOf("Grand Total" to "470.00", "Total" to "447.62", "CGST" to "11.19", "SGST" to "11.19"))
     }
 
     /** Two sums that say the same and differ: nobody knows which was paid, unless the payment is one of them. */
@@ -99,8 +98,9 @@ class ReceiptRulesTest {
         assertNull(billOf("Net Amount" to "420.00", "Total" to "480.00"))
         assertEquals(38_000L, billOf("Total" to "420.00", "Total" to "380.00", "UPI" to "380.00"))
         assertEquals(42_000L, billOf("Total" to "420.00", "Total" to "380.00", "Cash" to "500.00", "Change" to "80.00"))
-        // A surer sum settles it.
-        assertEquals(40_000L, billOf("Total" to "420.00", "Total" to "380.00", "Grand Total" to "400.00"))
+        // A third one does not settle it, unless it is the two together.
+        assertNull(billOf("Total" to "420.00", "Total" to "380.00", "Grand Total" to "400.00"))
+        assertEquals(80_000L, billOf("Total" to "420.00", "Total" to "380.00", "Grand Total" to "800.00"))
     }
 
     /** The last sum is there, but its number could not be read: the one above it is not what was paid. */
@@ -248,7 +248,10 @@ class ReceiptRulesTest {
         assertEquals(72_000L, totalOf("Total", "3", "720.00"))
         assertEquals(42_000L, totalOf("Total 3", "420.00"))
         assertEquals(42_000L, totalOf("Total", "3", "₹420"))
-        assertEquals(42_000L, totalOf("Total", "3 420.00"))
+        // "3 420.00" may be 3,420.00 whose comma was read as a space: what stands above tells, or nothing does.
+        assertNull(totalOf("Total", "3 420.00"))
+        assertEquals(42_000L, billOf("Rice" to "300.00", "Dal" to "120.00", "Total" to "3 420.00"))
+        assertEquals(342_000L, billOf("Rice" to "3,000.00", "Dal" to "420.00", "Total" to "3 420.00"))
         assertEquals(4_500L, totalOf("Total 3", "US$45.00"))
         assertEquals(4_500L, totalOf("Total 3 US$45.00"))
         assertEquals(4_000L, totalOf("Total 2 Rs. 40"))
@@ -269,7 +272,8 @@ class ReceiptRulesTest {
         assertEquals(45_000L, totalOf("Total 450 Items 3"))
         assertEquals(45_000L, totalOf("Total 450.00 Items 3"))
         assertEquals(45_000L, totalOf("Total: 450", "Items: 3"))
-        assertEquals(45_000L, totalOf("Total 450.00 3 items", "500.00"))
+        // Two amounts of money in the total's row, and nothing that says which was paid.
+        assertNull(totalOf("Total 450.00 3 items", "500.00"))
     }
 
     /** A total in whole rupees beside its tax, which is printed with paise: the tax is not the total (second look). */
@@ -286,7 +290,8 @@ class ReceiptRulesTest {
         assertEquals(72_000L, totalOf("Total", "720/-", "12.00"))
         assertEquals(72_000L, totalOf("Total 720/-", "34.29"))
         assertEquals(72_000L, totalOf("Total ₹", "720", "12.00"))
-        assertEquals(72_000L, totalOf("Total", "720", "34.29", "685.71"))
+        // 720.00 with 34.29 of tax in it, or less 34.29: the bill looks the same.
+        assertNull(totalOf("Total", "720", "34.29", "685.71"))
         assertEquals(75_000L, totalOf("Total", "750", "45.00"))
         // "/-" ends an amount of money: what is right of it is another column's.
         assertEquals(72_000L, totalOf("Total 720/-", "1250"))

@@ -1,12 +1,26 @@
 package com.expenses.app.photo
 
+import java.math.BigDecimal
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 
-/** One label of a bill with the amounts printed after it: "Total" and 450.00. */
-internal class BillEntry(val label: String, var currencyNamed: String?, val meaning: LabelMeaning?) {
-    val amounts: MutableList<PrintedMoney> = mutableListOf()
+/**
+ * One number of a bill's row.
+ *
+ * @param joined what it is when the space before it stands for a lost comma or for nothing ("1 276.00" and "1,27 6.00" are
+ * 1,276.00), or null when nothing before it may belong to it.
+ */
+internal class BillNumber(val money: PrintedMoney, val joined: BigDecimal?) {
+    /** True for a bare small number that words follow: "2 Tickets", "7 days". It counts something. */
+    var worded: Boolean = false
+}
+
+/** One label of a bill with the numbers printed after it, in its [row]: "Total" and 450.00. */
+internal class BillEntry(val row: Int, val label: String, var currencyNamed: String?, val meaning: LabelMeaning?) {
+    val numbers: MutableList<BillNumber> = mutableListOf()
+
+    val amounts: List<PrintedMoney> get() = numbers.map { it.money }
 
     /** True when its only number says how many things or points there are: "Total 3 items". */
     var counted: Boolean = false
@@ -18,24 +32,26 @@ internal class BillEntry(val label: String, var currencyNamed: String?, val mean
 }
 
 /**
- * The lines of a photo as a bill's rows: each label with its amounts, top to bottom and left to right. A label and its
+ * The lines of a photo as a bill's rows: each label with its numbers, top to bottom and left to right. A label and its
  * number may be two lines of text side by side, or one line, or the number may stand alone below its label ("AMOUNT" above
  * "Rs. 760.00").
  *
- * How many things were bought, printed before what they cost ("Total 3 items 420.00"), is no amount.
+ * A number belongs to the last label before it in its row, and a label that waits for a sum keeps waiting past words it does
+ * not know ("Total (2 Tickets)", "Total | in rupees"). Which of a row's numbers is its amount is [BillTotal]'s question.
  */
 internal class BillRows(lines: List<PhotoLine>, private val fuel: Boolean) {
-    /** Every label with its amounts, in the order a person reads them. */
+    /** Every label with its numbers, in the order a person reads them. */
     val entries: List<BillEntry>
 
     init {
         val rows = rowsOf(lines)
-        val parsed = rows.map { Row().read(it) }
-        for (i in 0 until rows.lastIndex) takeFromBelow(rows[i], parsed[i], rows[i + 1], parsed[i + 1])
-        entries = parsed.flatten()
+        val parsed = rows.mapIndexed { i, cells -> Row(i).read(cells) }
+        takeFromBelow(rows, parsed)
+        val suggested = parsed.filterIndexed { i, entries -> namesATipAndASum(entries) && rows[i].any { '%' in it.text } }
+        entries = parsed.filterNot { it in suggested }.flatten()
     }
 
-    /** The lines of one row each, by neighbours, so a photo held a little askew keeps its rows. */
+    /** The lines of one row each, by neighbours, so a creased bill keeps its rows. */
     private fun rowsOf(lines: List<PhotoLine>): List<List<PhotoLine>> {
         val rows = mutableListOf<MutableList<PhotoLine>>()
         for (line in lines.sortedWith(compareBy<PhotoLine> { it.left }.thenBy { it.top })) {
@@ -52,72 +68,99 @@ internal class BillRows(lines: List<PhotoLine>, private val fuel: Boolean) {
         return smaller > 0 && (min(a.bottom, b.bottom) - max(a.top, b.top)) * 2 >= smaller
     }
 
-    /** Reads one row, cell by cell. */
-    private inner class Row {
-        val entries = mutableListOf<BillEntry>()
+    /** "18%: (Tip $4.23 Total $29.95)": what the bill would come to with a tip, not what it is. */
+    private fun namesATipAndASum(entries: List<BillEntry>): Boolean =
+        entries.any { BillWords.isTip(it.label) } && entries.any { it.means(LineMeaning.SUM) }
 
-        /** The label whose number is still to come, in a column to its right. */
+    /** Reads one row, cell by cell. */
+    private inner class Row(private val index: Int) {
+        private val entries = mutableListOf<BillEntry>()
+
+        /** The last label of the row: the next number is its. */
         private var open: BillEntry? = null
+        private var labels = 0
 
         fun read(cells: List<PhotoLine>): List<BillEntry> {
-            cells.forEach { readCell(it.text) }
-            if (entries.size > 1 && entries.all { it.amounts.isEmpty() }) entries.forEach { it.heading = true }
+            cells.forEach { readCell(BillWords.withoutDates(it.text)) }
+            if (labels > 1 && entries.all { it.numbers.isEmpty() }) entries.forEach { it.heading = true }
             return entries
         }
 
         private fun readCell(text: String) {
-            var own: BillEntry? = null // the label of the amount before, in this cell
-            var before: PrintedMoney? = null
+            var before: BillNumber? = null
+            var end = 0
             for (money in PrintedMoney.allIn(text)) {
-                val raw = text.substring((before?.end ?: 0).coerceAtMost(money.start), money.start)
-                val words = wordsOf(raw).let { words -> before.countOf(words, BillWords::withoutThings) ?: words }
-                // Tax that is in the number ("Incl. GST 420") is no label, and neither is a currency's name.
-                val entry = if (hasLabel(words)) add(words, raw) else own ?: open ?: countBefore() ?: add("", raw)
-                entry.amounts += money
-                if (entry !== open) {
-                    own = entry
-                    if (endsTheRow(entry)) open = null
-                }
-                before = money
+                val between = text.substring(end.coerceAtMost(money.start), money.start)
+                readWords(between, before, numberFollows = true)
+                before = BillNumber(money, joined(before, between, money) ?: rejoined(before, between, money, text)).also(::take)
+                end = money.end
             }
-            readRest(text.substring((before?.end ?: 0).coerceAtMost(text.length)), before, own)
+            readWords(text.substring(end.coerceAtMost(text.length)), before, numberFollows = false)
         }
 
-        /** The words after a cell's last number: a label whose number is in the next cell, or what the number counts. */
-        private fun readRest(raw: String, before: PrintedMoney?, own: BillEntry?) {
+        /** "1 276.00": 1,276.00 whose comma was read as a space, or one thing for 276.00. */
+        private fun joined(before: BillNumber?, between: String, money: PrintedMoney): BigDecimal? {
+            val thousands = before?.money?.takeIf { it.mayBeACount && between == " " && !money.signed && !money.negative } ?: return null
+            return BigDecimal("${thousands.value}${money.value}").takeIf { money.value.precision() - money.value.scale() == 3 }
+        }
+
+        /** "1,27 6.00": 1,276.00 with a space in it, when the two halves make a number whose commas are right. */
+        private fun rejoined(before: BillNumber?, between: String, money: PrintedMoney, text: String): BigDecimal? {
+            val start = before?.money?.takeIf { between == " " && !money.signed } ?: return null
+            val half = text.substring(start.start, start.end)
+            return PrintedMoney.allIn(half + text.substring(money.start, money.end)).singleOrNull()?.takeIf { ',' in half && it.grouped }?.value
+        }
+
+        private fun take(number: BillNumber) {
+            val entry = open?.takeUnless(::isDone) ?: BillEntry(index, "", null, null).also { entries += it }
+            entry.numbers += number
+            open = entry
+        }
+
+        /** True when the next number of the row is not [entry]'s: "720/-" ends an amount, and "Items: 3" says all it has to. */
+        private fun isDone(entry: BillEntry): Boolean =
+            entry.numbers.isNotEmpty() && (entry.means(LineMeaning.OTHER) || entry.amounts.last().dashed)
+
+        /** The words between two numbers of a cell, or after its last one. */
+        private fun readWords(raw: String, before: BillNumber?, numberFollows: Boolean) {
             var words = wordsOf(raw)
-            val counted = before.countOf(words, BillWords::withoutCounted) ?: before?.let { BillWords.withoutMeasure(words) }
-            if (counted != null) {
-                words = counted
-                (own ?: open)?.let { entry ->
-                    entry.amounts.remove(before)
-                    if (entry.amounts.isEmpty()) {
-                        entry.counted = true
-                        open = entry
-                    }
+            if (before != null) {
+                val things = if (!before.money.mayBeACount) null else if (numberFollows) BillWords.withoutThings(words) else BillWords.withoutCounted(words)
+                val rest = things ?: BillWords.withoutMeasure(words, ofMoney = before.money.looksLikeMoney)
+                if (rest != null) {
+                    words = rest
+                    if (things == null || !numberFollows) forget(before)
                 }
             }
-            if (!hasWords(words)) {
+            if (!hasLabel(words)) {
                 // A sign in a column of its own ("Total" | "$" | "12.50").
-                PrintedMoney.currencyNamedIn(raw)?.let { open?.currencyNamed = it }
+                PrintedMoney.currencyNamedIn(raw)?.let { sign -> open?.takeIf { it.numbers.isEmpty() }?.currencyNamed = sign }
                 return
             }
-            val next = newEntry(words, raw)
-            val waiting = open?.takeIf { it.amounts.isEmpty() && it.meaning != null }
+            val meaning = BillWords.meaningOf(words, fuel)
+            if (before != null && BillWords.isWaived(words)) return forget(before)
+            if (before?.money?.mayBeACount == true && meaning == null && !BillWords.endsASum(words)) {
+                before.worded = true
+                return
+            }
+            startLabel(BillEntry(index, words, PrintedMoney.currencyNamedIn(raw), meaning))
+        }
+
+        private fun startLabel(next: BillEntry) {
+            labels++
+            val waiting = open?.takeIf { it.numbers.isEmpty() && it.meaning != null }
             if (waiting != null && (next.meaning == null || (waiting.means(LineMeaning.SUM) && !endsTheRow(next)))) return
             entries += next
             open = next
         }
 
-        /** [words] without what this amount counts, by [without]; null when it counts nothing. */
-        private fun PrintedMoney?.countOf(words: String, without: (String) -> String?): String? =
-            if (this?.mayBeACount == true) without(words) else null
-
-        /** The label before, when its number may be how many things were bought ("Total 3" | "420.00"). */
-        private fun countBefore(): BillEntry? =
-            entries.lastOrNull()?.takeIf { entry -> entry.amounts.isNotEmpty() && entry.amounts.all { it.mayBeACount } }
-
-        private fun add(words: String, raw: String): BillEntry = newEntry(words, raw).also { entries += it }
+        /** [number] is no amount: it says how many things there are, or what is not asked for. */
+        private fun forget(number: BillNumber) {
+            open?.let { entry ->
+                entry.numbers.remove(number)
+                if (entry.numbers.isEmpty()) entry.counted = true
+            }
+        }
     }
 
     /** True when [entry] is the row's next field, not a part of the total's: "Cash 500.00", never "GST 21.00" or "Items 3". */
@@ -126,26 +169,40 @@ internal class BillRows(lines: List<PhotoLine>, private val fuel: Boolean) {
         else -> true
     }
 
-    /** "AMOUNT" with nothing beside it takes the one number that stands alone in the row right below. */
-    private fun takeFromBelow(row: List<PhotoLine>, entries: List<BillEntry>, below: List<PhotoLine>, entriesBelow: List<BillEntry>) {
-        val cell = row.singleOrNull() ?: return
-        val cellBelow = below.singleOrNull()?.takeIf { it.top - cell.bottom <= 2 * cell.height } ?: return
-        val label = entries.singleOrNull()?.takeIf { it.amounts.isEmpty() && it.means(LineMeaning.SUM) } ?: return
-        val number = entriesBelow.singleOrNull()?.takeIf { it.label.isEmpty() && it.amounts.size == 1 } ?: return
-        if (cellBelow.left < cell.right && cell.left < cellBelow.right) label.amounts += number.amounts
+    /**
+     * "AMOUNT" with nothing beside it takes the one number that stands alone in the row right below, unless one stands alone
+     * right above it too: some screens print a value above its name, and nothing here says which way round this one is.
+     */
+    private fun takeFromBelow(rows: List<List<PhotoLine>>, parsed: List<List<BillEntry>>) {
+        val taken = mutableSetOf<Int>()
+        fun loneNumber(row: Int): BillEntry? = parsed.getOrNull(row)?.singleOrNull()
+            ?.takeIf { rows[row].size == 1 && row !in taken && it.label.isEmpty() && it.numbers.size == 1 }
+        for (i in rows.indices) {
+            val label = parsed[i].singleOrNull()?.takeIf { rows[i].size == 1 && it.numbers.isEmpty() && !it.counted } ?: continue
+            if (!namesAnAmount(label)) continue
+            val number = loneNumber(i + 1)?.takeIf { areClose(rows[i].single(), rows[i + 1].single()) } ?: continue
+            if (loneNumber(i - 1) != null && areClose(rows[i - 1].single(), rows[i].single())) continue
+            label.numbers += number.numbers
+            number.numbers.clear()
+            taken += i + 1
+        }
     }
 
-    private fun newEntry(words: String, raw: String): BillEntry =
-        BillEntry(words, PrintedMoney.currencyNamedIn(raw), BillWords.meaningOf(words, fuel))
+    private fun namesAnAmount(label: BillEntry): Boolean = when (label.meaning?.meaning) {
+        LineMeaning.SUM, LineMeaning.MORE, LineMeaning.LESS, LineMeaning.ROUND -> true
+        LineMeaning.PAID -> label.meaning.ofAll
+        else -> false
+    }
+
+    private fun areClose(above: PhotoLine, below: PhotoLine): Boolean =
+        below.top - above.bottom <= 2 * above.height && below.left < above.right && above.left < below.right
 
     /** [raw] normalised, without the letters of a sign ("US$"). */
-    private fun wordsOf(raw: String): String = PhotoWords.normalised(LETTERS_DOLLAR.replace(raw, " "))
+    private fun wordsOf(raw: String): String = BillWords.repaired(PhotoWords.normalised(LETTERS_DOLLAR.replace(raw, " ")))
 
-    /** True when [words] hold a word that is no currency's: "cash", never "rs" or "usd". */
-    private fun hasWords(words: String): Boolean =
-        words.split(' ').any { word -> word.any(Char::isLetter) && PrintedMoney.currencyOfToken(word.uppercase()) == null }
-
-    private fun hasLabel(words: String): Boolean = hasWords(BillWords.withoutPassing(words))
+    /** True when [words] name something: a tax in the number ("Incl. GST 420"), a currency and a stray letter do not. */
+    private fun hasLabel(words: String): Boolean = BillWords.withoutPassing(words).split(' ')
+        .filter { PrintedMoney.currencyOfToken(it.uppercase()) == null }.sumOf { it.count(Char::isLetter) } >= 2
 
     private companion object {
         /** "US$", "S$": the letters are the sign's, not a word of the label. */
