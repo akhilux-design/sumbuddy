@@ -848,7 +848,7 @@
     "title": "Payment processing",
     "text": "Your payment of ₹1,200 to Rahul Menon is in progress. We'll let you know when it's completed.",
     "postedAt": "2026-11-16T18:30:00+05:30",
-    "expect": { "type": "skipped", "reason": "NOT_FINANCIAL" }
+    "expect": { "type": "skipped", "reason": "REQUEST" }
   },
   {
     "id": "under-way-processing",
@@ -857,7 +857,7 @@
     "title": "Google Pay",
     "text": "Your payment of ₹1,200 to Rahul Menon is processing. We'll notify you when it's complete.",
     "postedAt": "2026-11-16T18:31:00+05:30",
-    "expect": { "type": "skipped", "reason": "NOT_FINANCIAL" }
+    "expect": { "type": "skipped", "reason": "REQUEST" }
   },
   {
     "id": "under-way-once-it-is-paid",
@@ -866,7 +866,7 @@
     "title": "Google Pay",
     "text": "Your payment of ₹1,200 to Rahul Menon is processing. We will notify you once it is paid.",
     "postedAt": "2026-11-16T18:32:00+05:30",
-    "expect": { "type": "skipped", "reason": "NOT_FINANCIAL" }
+    "expect": { "type": "skipped", "reason": "REQUEST" }
   },
   {
     "id": "under-way-being-sent",

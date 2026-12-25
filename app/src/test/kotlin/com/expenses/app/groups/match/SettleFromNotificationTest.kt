@@ -177,13 +177,44 @@ class SettleFromNotificationTest {
         assertEquals(listOf("Rahul", "Rahul"), waiting().map { it.expense.counterparty })
     }
 
-    /** What a friend's note says ("food order", "not paid") is theirs: the money is his, and the alert is as plain as without it. */
-    @Test fun aFriendsMoneyWithANoteSettles() = runTest {
+    /** No source shows a line under a known form, so with one the alert only asks, whatever it says. */
+    @Test fun aFriendsMoneyWithANoteAsks() = runTest {
+        shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
         rahulOwes()
 
-        posted(alert("Rahul paid you ₹1,200.00", "Tap to view.\nNote: food order, not paid before"))
+        posted(alert("Rahul paid you ₹1,200.00", "Tap to view.\nNote: food order"))
 
-        assertEquals(120_000L, settlements().single().amountMinor)
+        assertTrue(settlements().isEmpty())
+        assertEquals(1, moneyIn().size)
+        assertTrue(asked())
+    }
+
+    /** A line that says that the payment failed, is pending or was taken back is said of the payment, whoever wrote it. */
+    @Test fun aKnownAlertWhoseNoteSaysThatNothingArrivedSettlesNothing() = runTest {
+        rahulOwes()
+        posted(alert("Rahul paid you ₹1,200.00", "Tap to view.\nNote: Payment failed. Money was returned to Rahul"))
+        clock.advance(Duration.ofMinutes(20))
+        posted(alert("Rahul paid you ₹1,200.00", "Tap to view.\nNote: This payment is pending. It may take up to 3 days to reach your bank account"))
+        clock.advance(Duration.ofMinutes(20))
+        posted(alert("Rahul paid you ₹1,200.00", "Payment from PhonePe\nMessage: The payment was reversed by the bank"))
+        clock.advance(Duration.ofMinutes(20))
+        val credit = "RAHUL MENON has sent ₹1,200 to your bank account HDFC Bank-4521"
+        posted(alert("Money received", "$credit\nNote: This credit is pending with your bank and may be returned"), PHONEPE)
+
+        assertTrue(settlements().isEmpty())
+        assertTrue(moneyIn().isEmpty())
+        assertEquals(120_000L, rahulsBalance())
+    }
+
+    /** A sentence in capitals where the payer's name belongs is no name. */
+    @Test fun aSentenceInPlaceOfTheNameSettlesNothing() = runTest {
+        rahulOwes()
+        for (name in listOf("Rahul Hasn't", "Remind Rahul", "Suppose Rahul", "Everyone Except Rahul")) {
+            plainFromRahul(name)
+            clock.advance(Duration.ofMinutes(20))
+        }
+        assertTrue(settlements().isEmpty())
+        assertEquals(120_000L, rahulsBalance())
     }
 
     /**

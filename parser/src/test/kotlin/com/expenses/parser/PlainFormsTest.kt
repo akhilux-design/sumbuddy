@@ -69,24 +69,30 @@ class PlainFormsTest {
         }
     }
 
+    /** No source shows a second line under any form, and a note may say that the payment failed: then the alert asks. */
     @Test
-    fun linesThatSayNothingOfMoneyMayFollow() {
-        val quiet = listOf("Tap to view", "UPI Ref 632012345678", "UPI Ref No. 632012345678", "Note: pending rent, not paid yet", "Message: failed exam party")
+    fun aLineOfItsOwnMakesItAsk() {
+        val lines = listOf(
+            "Tap to view", "UPI Ref 632012345678", "From your HDFC Bank account 4521", "Note: food order", "Message: happy birthday",
+            "Note: Payment failed. Money was returned to Rahul", "Note: This payment is pending. It may take up to 3 days to reach your bank account",
+            "Message: The payment was reversed by the bank", "Note: This credit is pending with your bank and may be returned",
+        )
         for ((index, form) in forms.withIndex()) {
-            for (line in quiet) assertTrue("form $index, $line", isPlain(setOf(form.app), form.title, "${form.text}\n$line"))
+            for (line in lines) assertFalse("form $index, $line", isPlain(setOf(form.app), form.title, "${form.text}\n$line"))
         }
-        val read = (parse(setOf(KnownApp.GOOGLE_PAY), forms[0].title, "Tap to view.\nUPI Ref 632012345678") as ParseResult.Payment).payment
-        assertEquals("632012345678", read.referenceId)
+        // A note about something else: the payment is still listed.
+        val read = (parse(setOf(KnownApp.GOOGLE_PAY), forms[0].title, "Tap to view.\nNote: food order") as ParseResult.Payment).payment
+        assertEquals(20_000L, read.amountMinor)
+        assertEquals("Rahul Menon", read.counterparty)
     }
 
+    /** UPI Lite is the person's own money: an autopay that tops it up is no payment, plain or not. */
     @Test
-    fun theAccountTheMoneyLeftIsReadOnlyOfAPaymentMade() {
-        val from = "From your HDFC Bank account 4521"
-        val autopay = (parse(setOf(KnownApp.GOOGLE_PAY), forms[3].title, "${forms[3].text}\n$from") as ParseResult.Payment).payment
-        assertTrue(autopay.plain)
-        assertEquals("HDFC Bank", autopay.bank)
-        assertEquals("4521", autopay.instrumentLast4)
-        assertFalse(isPlain(setOf(KnownApp.GOOGLE_PAY), forms[0].title, "Tap to view.\n$from"))
+    fun anAutopayToUpiLiteIsNoPayment() {
+        for (name in listOf("UPI Lite", "UPI LITE", "your UPI Lite", "UPI Lite account")) {
+            val read = parse(setOf(KnownApp.GOOGLE_PAY), "Payment successful", "Payment for Autopay of ₹1,000.00 to $name was successful. Tap to view.")
+            assertEquals(name, ParseResult.Skipped(SkipReason.SELF_TRANSFER), read)
+        }
     }
 
     /** The payer chooses the name an app shows: one that is a sentence or holds money makes the alert ask. */
@@ -95,12 +101,17 @@ class PlainFormsTest {
         val names = listOf(
             "Rs 500 Rahul", "₹500 Rahul", "INR Rahul", "Has Rahul", "Nobody", "When Rahul", "Rahul has not", "Rahul Menon has", "You", "Reminder: Rahul",
             "Rahul paid you ₹900.00 and Anita", "Ask rahul if he", "Request from Rahul", "Google Pay • Rahul", "A".repeat(80), "",
+            // A sentence in capitals names someone in the end, and says that nothing was paid, or by someone else.
+            "Rahul Hasn't", "Rahul Hasn’t", "RAHUL HASN'T", "Rahul Hasnt", "Rahul Didn't", "Remind Rahul", "Suppose Meera", "Everyone Except Meera",
+            "Unless Meera", "Pretend Rahul", "Imagine Rahul", "Ask Rahul", "Tell Rahul", "Anyone But Rahul", "Rahul Almost", "Rahul Nearly", "Rahul Says He",
+            "Rahul Must", "Rahul Could", "Rahul Should", "Rahul Wants To", "Rahul Owes", "Rahul Refused, Meera", "Rahul's Friend", "Wait Till Rahul", "Hi, Rahul",
+            "Rahul Only", "Rahul And Meera", "Meera Or Rahul", "Payment From Rahul",
         )
         for (name in names) {
             assertFalse("Google Pay: $name", isPlain(setOf(KnownApp.GOOGLE_PAY), "$name paid you ₹200.00", "Tap to view."))
             assertFalse("PhonePe: $name", isPlain(setOf(KnownApp.PHONEPE), "Money received", "$name has sent ₹300 to your bank account HDFC Bank-4521"))
         }
-        for (name in listOf("Rahul Menon", "RAHUL MENON 2", "Dr. S. D'Souza", "M/S CHAI & CO", "राहुल मेनन", "7 Eleven Store")) {
+        for (name in listOf("Rahul Menon", "RAHUL MENON 2", "Dr. S. D'Souza", "M/S CHAI & CO", "राहुल मेनन", "7 Eleven Store", "RAHUL A", "K VENKATESH", "Shaun O'Brien", "MD IRFAN", "Sai Ram")) {
             assertTrue(name, isPlain(setOf(KnownApp.GOOGLE_PAY), "$name paid you ₹200.00", "Tap to view."))
         }
     }

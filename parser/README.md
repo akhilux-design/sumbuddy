@@ -264,8 +264,9 @@ list).
 **Plain alerts.** An alert may do something by itself in the app (settle a balance, settle a started Pay by UPI, be split
 by "Do this every time", count as income) only when it is plain: the whole notification, title and text, is one of the
 known forms of its own app, word for word (`PlainForms`; the app says which app it is with `AppNotification.knownAs`). The
-names, the amount, the digits, the UPI ID and the reference are the only free parts, and only lines that say nothing about
-money may follow ("Tap to view.", "UPI Ref 632012345678", "From your HDFC Bank account 4521", "Note: ..."). Then
+names, the amount, the digits and the UPI ID are the only free parts. One line more, a note included, and the alert is not
+plain: no source shows such a line, and it may say that the payment failed. Nor is it when the name holds a word of a
+sentence or of money ("Remind Rahul paid you ₹200.00", "Rahul Hasn't paid you ₹200.00", "UPI Lite"). Then
 `ParsedPayment.plain` is true. It is also true for every SMS, which acts as in 0.4.0, and never for an email. The forms:
 
 | App | Title | Text |
@@ -292,12 +293,14 @@ So the rules below only decide whether an alert is listed:
 - "Failed", "pending" and "requested" count anywhere in the alert, also in a line of their own under a payment that reads as
   done ("₹1,200 paid to Rahul", then "Status: Pending"). They do not count in a sentence that clearly speaks of something
   else: cashback or a reward, an earlier attempt, another payment with an amount and a name of its own, a friend's request,
-  or what happens if a payment fails.
+  what happens if a payment fails, or a thing in a friend's note ("for the pending electricity bill", "Failed movie plan refund").
+  "Payment is processing", "On hold", "In progress" and "your bank is yet to confirm" count as pending, "Transaction reversed" and
+  "Money was returned" under a payment as failed.
 - "Rs." and "Re." before a number end no sentence.
 - Money that reached someone else is money out, to them: "₹1,200 received by Rahul", "Rahul Menon has received ₹500 from
-  you". "₹20,000 credited to Suresh Kumar's bank account" tells of a payment that had its own alert: `NOT_FINANCIAL`.
+  you", "Refunded ₹450 to Rahul Menon". "₹20,000 credited to Suresh Kumar's bank account" tells of a payment that had its own alert: `NOT_FINANCIAL`.
 - "Transferred to X" is money out; "transferred to your account" and "transferred from X" are money in, from X; between the person's own accounts it is a
-  `SELF_TRANSFER`. "Paying ₹1,200 to ..." is under way, not paid.
+  `SELF_TRANSFER`, and so is an autopay to UPI Lite. "Paying ₹1,200 to ..." is under way, not paid.
 - A note a friend writes ("₹450 received from Rahul Menon", then "Note: food order") does not make it a biller's receipt.
 - Reminders and recaps are none: "Time to pay rent" above "You paid ₹12,000 to ... last month", "₹1,240 due 28 Dec",
   "Your 2026 rewind", and "₹500 paid by Rahul Menon" (a group's news).
@@ -307,23 +310,25 @@ So the rules below only decide whether an alert is listed:
   direction and the amount, so an email footer with offers, T&C or "failed transactions" does not.
 - "Rahul Menon paid you", "sent you ₹50" or "sent you money" (not "sent you a reminder" nor "a message"), "received"
   (tied to the person or the amount) and "credited to your" are money in; "paid", "sent", "debited", "spent",
-  "payment (or recharge) ... successful" are money out, besides every SMS word. The name before "paid you" is read on the
+  "payment (or recharge, or autopay of ...) ... successful", "payment of ... has been made to" and "transaction of ... has been
+  processed" are money out, besides every SMS word. The name before "paid you" is read on the
   same line only: under a chat's sender, "Paid you ₹1,200" names nobody.
 - A payment that did not happen is `Skipped(FAILED)` in an app's words too: "wasn't successful", "couldn't be completed",
   "not completed", "didn't go through", "haven't paid", "no money was debited". "If you haven't made this payment" and
   "Didn't make this payment?" say nothing of it, nor do "not done by you" and a tip ("Never pay anyone to receive money").
   "Complete your payment", "complete it before" and "get it done" are not a finished payment.
-- A payment still under way is no payment yet: "is being processed", "almost done", "scheduled successfully", "We'll tell you
+- A payment still under way is no payment yet: "is processing", "is being processed", "almost done", "scheduled successfully", "We'll tell you
   when it's done" and "stopped before it completed" are taken out before the alert is read, or never make it one, so
   "Paid ₹500 to Swiggy. Your cashback is being processed." is still read.
-- Only the person's own payment: "Rahul Menon paid ₹900 for Dinner" (a payment app's group news) and "You spent ₹24,310
+- Only the person's own payment: "Rahul Menon paid ₹900 for Dinner", "Rahul marked ₹450 as paid" (a payment app's group news), what is
+  left of a daily limit and "You spent ₹24,310
   across 42 payments", "₹24,310 spent this month" or "You paid ₹24,310 in November" are `Skipped(NOT_FINANCIAL)`; "Get
   ₹5,00,000 credited", "Pay ₹500 and get ₹50" and "₹5,00,000 credited to your account in 10 minutes" are
   `Skipped(PROMOTION)` when they print no other amount. A summary or a total beside a payment that says where the money
   went ("Paid ₹180 to Zepto", then "Check your December summary") says nothing of it. A line that starts with what was
   paid or a known biller ("Toll paid ₹85", "Netflix paid ₹199"), or says it left the person's own account, is theirs.
 - Skipped as SMS are (OTP, offers, failed, requests and "pending", upcoming, self transfers, balances, points), plus
-  cashback or a reward won ("You won ₹25 cashback") as `REWARD_POINTS`. A card statement or due reminder is
+  cashback or a reward won ("You won ₹25 cashback") and points given for spending ("500 points on ₹25,000 spent") as `REWARD_POINTS`. A card statement or due reminder is
   `Skipped(BALANCE_INFO)`: card bills are not read from notifications.
 - No amount: `Unreadable`, and so is "Sensitive notification content hidden". An amount in another currency is read.
 - Bank: the one the text names, else the bank app's `bankHint`; a payment app named in the text (Amazon Pay, Paytm,
