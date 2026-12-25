@@ -142,6 +142,11 @@ data class ParsedPayment(
     val paysCardLast4: String? = null,
     /** What this money in says it is ([MoneyInKind]); null for every debit and for money in that says none of it. */
     val moneyIn: MoneyInKind? = null,
+    /**
+     * True when this debit pays a credit card's bill: with the card's digits ([paysCardLast4]), or without them in a
+     * notification ("₹12,345 paid towards your HDFC credit card bill").
+     */
+    val paysCardBill: Boolean = paysCardLast4 != null,
 )
 
 /** A credit card bill or statement notice. Shown in the card bill view and used for reminders. */

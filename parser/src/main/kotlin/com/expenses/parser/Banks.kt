@@ -140,6 +140,18 @@ object Banks {
         "CRED" to CRED,
     ).map { (pattern, name) -> Regex("(?<![A-Za-z0-9@.])(?:$pattern)(?![A-Za-z0-9])", RegexOption.IGNORE_CASE) to name }
 
+    /** An email address (group 1 its domain), and what separates the words of one. */
+    private val ADDRESS = Regex("[^\\s@<]+@([^\\s@>]+)")
+    private val ADDRESS_MARKS = Regex("[._-]")
+
+    /**
+     * The bank that sent an email, from [title] (its sender's name), or null when no bank did. The sender may be shown by
+     * the address alone ("credit_cards@icicibank.com"), of which only the domain counts, or by a part of it
+     * ("cbsalerts.sbi"). A payment app is not a bank here.
+     */
+    fun fromEmailSender(title: String): String? =
+        fromText(title.replace(ADDRESS) { it.groupValues[1] }.replace(ADDRESS_MARKS, " "), PAYMENT_APPS)
+
     private val PREFIX = Regex("^[A-Z]{2}-")
     private val SUFFIX = Regex("-[STPG]$")
     private val BARE_PREFIX = Regex("^[A-Z]{2}(?=[A-Z0-9]{6}$)")

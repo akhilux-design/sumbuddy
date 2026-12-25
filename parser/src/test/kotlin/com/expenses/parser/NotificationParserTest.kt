@@ -76,11 +76,14 @@ class NotificationParserTest {
     }
 
     @Test
-    fun anEmailIsReadOnlyWhenItNamesABank() {
+    fun anEmailIsReadOnlyWhenABankSentIt() {
         val fromAPerson = parse(AppKind.EMAIL, "Anita Rao", "Rs.500.00 has been debited from account **4521 on 16-11-26.")
         assertEquals(ParseResult.Skipped(SkipReason.NOT_FINANCIAL), fromAPerson)
         val fromABank = parse(AppKind.EMAIL, "Axis Bank Alerts", "Rs.500.00 has been debited from account **4521 on 16-11-26.")
         assertTrue(fromABank is ParseResult.Payment)
+        // What the text names says nothing: a shop's receipt and a friend's words name a bank too (W14 review, BW14-25).
+        val receipt = parse(AppKind.EMAIL, "MakeMyTrip", "You have paid INR 4,500 using HDFC Bank Credit Card.")
+        assertEquals(ParseResult.Skipped(SkipReason.NOT_FINANCIAL), receipt)
     }
 
     @Test
@@ -266,6 +269,7 @@ class NotificationParserTest {
         "occurredAt" to p.occurredAtMillis,
         "confidence" to p.confidence.name,
         "paysCardLast4" to p.paysCardLast4,
+        "paysCardBill" to p.paysCardBill,
     )
 
     private fun describe(result: ParseResult): String = when (result) {
@@ -283,7 +287,7 @@ class NotificationParserTest {
         val CASE_KEYS = setOf("id", "kind", "bankHint", "title", "text", "postedAt", "expect")
         val PAYMENT_KEYS = setOf(
             "direction", "amountMinor", "currency", "counterparty", "vpa", "bank", "instrumentType",
-            "instrumentLast4", "channel", "referenceId", "balanceMinor", "occurredAt", "confidence", "paysCardLast4",
+            "instrumentLast4", "channel", "referenceId", "balanceMinor", "occurredAt", "confidence", "paysCardLast4", "paysCardBill",
         )
     }
 }

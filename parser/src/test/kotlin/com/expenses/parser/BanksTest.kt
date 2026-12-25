@@ -45,4 +45,15 @@ class BanksTest {
         assertEquals(Banks.HDFC, result.payment.bank)
         assertEquals("4521", result.payment.instrumentLast4)
     }
+
+    /** W14 review (BW14-25): the sender decides whether an email is a bank's, by its name or by its address alone. */
+    @Test fun anEmailsSenderIsABankByItsNameOrItsAddress() {
+        assertEquals(Banks.HDFC, Banks.fromEmailSender("HDFC Bank InstaAlerts"))
+        assertEquals("Axis Bank", Banks.fromEmailSender("alerts@axisbank.com"))
+        assertEquals(Banks.ICICI, Banks.fromEmailSender("credit_cards@icicibank.com"))
+        assertEquals(Banks.SBI, Banks.fromEmailSender("cbsalerts.sbi"))
+        for (other in listOf("MakeMyTrip", "Anita Rao", "Paytm", "noreply@phonepe.com", "hdfcbank.fan@gmail.com", "")) {
+            assertNull(other, Banks.fromEmailSender(other))
+        }
+    }
 }

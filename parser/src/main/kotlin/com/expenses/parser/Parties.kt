@@ -109,18 +109,24 @@ internal object Parties {
     private val INSTRUMENT_WORD = rx("\\b(?:card|a/c|acct|account|wallet)\\b")
     private val HONORIFIC_ONLY = rx("^$HONORIFIC\\.?$")
 
-    fun counterparty(text: String, direction: Direction): String? {
+    /**
+     * The payee or payer [text] names, or null.
+     *
+     * @param notAName more first words that show a capture is no name, for text with prose around the payment (a notification's).
+     * @param wide false for one sentence out of more text: "on X" is left to the whole ("on Visa. Paid to RAHUL").
+     */
+    fun counterparty(text: String, direction: Direction, notAName: Regex? = null, wide: Boolean = true): String? {
         if (direction == Direction.CREDIT) creditNarrationPayer(text)?.let { return it }
         val narration = SLASH_NARRATION.find(text)?.groupValues?.get(2) ?: DASH_NARRATION.find(text)?.groupValues?.get(2)
         if (narration != null) return clean(narration.substringBefore(" - ").substringBefore("/"))
         val patterns = when (direction) {
-            Direction.DEBIT -> listOf(MANDATE_FOR, ICICI_CREDITED, TRANSFER, TO, AT, TOWARDS, ON)
+            Direction.DEBIT -> listOfNotNull(MANDATE_FOR, ICICI_CREDITED, TRANSFER, TO, AT, TOWARDS, ON.takeIf { wide })
             Direction.CREDIT -> listOf(REFUND_FROM, LINKED_MOBILE, TRANSFER, FROM, AT, BY)
         }
         for (pattern in patterns) {
             for (match in pattern.findAll(text)) {
                 val name = match.groupValues[1].trim()
-                if (NOT_A_NAME.containsMatchIn(name) || isOwnInstrument(name)) continue
+                if (NOT_A_NAME.containsMatchIn(name) || notAName?.containsMatchIn(name) == true || isOwnInstrument(name)) continue
                 if (isPartOfVpa(text, match.groups[1]!!.range.last + 1)) continue
                 clean(name)?.let { return it }
             }

@@ -146,6 +146,11 @@ optional two-letter operator prefix and hyphen (`VM-HDFCBK`) and an optional suf
   reminder a payment already made when no money moved in the message. "Reversal of" a failed payment arriving as its
   own credit is a `Payment`.
 - A message with a debit or credit word is never `BALANCE_INFO`; `BALANCE_INFO` is only for messages with no such word.
+- A bank's offer to turn a purchase into EMIs ("Convert your Rs.12,000 spent at CROMA ... into EMIs", "Rs 12,000 spent at
+  CROMA? Convert it to EMI", "Your recent purchase of ... is eligible for SmartEMI") is a `PROMOTION`: the purchase had
+  its own message. Only the amount's sentence counts, so an alert that ends with "Convert to EMI: <link>" is a payment.
+- An amount that is a rate, a threshold or a tariff is not a payment, in rupees or another currency: "$10 off on every
+  $100 spent", "USD 50 or more ... will attract 3.5% markup", "USD 99 charged only if spends are under USD 1000".
 - `occurredAtMillis` needs a printed date with a year; a time alone or a day and month alone leaves it null.
 
 ## Test samples
@@ -224,7 +229,9 @@ again in memory (`readIgnoringSkips` gives the same kind) when a page needs it. 
   "SALARY SB A/C", or "Salary Savings XX7788" with no account word. A payslip's "salary advice" is still a salary word.
 - `SALARY` is counted as income without asking, so it must be the person's own: a salary "credited to the beneficiary
   account", "to payee account" or to an account named after someone ("to RAMESH K A/c XX8812") is one they paid, and an advert ("Move your salary to ... and get Rs 5,000 credited", or a salary word with an
-  offer or "T&C" and no account digits) is none. Both still read as money in with no kind.
+  offer or "T&C" and no account digits) is none. Both still read as money in with no kind. The amount must be the
+  salary's too: "Your salary is credited! Make it grow: open an FD of Rs 10,000" and "Salary credited to your account?
+  Pay Rs 999 for ..." are none, by the words before the amount or the question mark.
 - A debit never gets a kind, whatever it says ("Info: SALARY NOV" paid to staff).
 - A notification's kind comes from its alert (the title and the paragraphs up to the amount), so an email footer's
   loan offer or interest rates do not change it.
@@ -238,9 +245,24 @@ list (`PaymentApps`; `docs/product.md` "Small payments after the bank SMS cut"):
 `bankHint`). It reads with the SMS readers, with these differences (the KDoc of `NotificationParser` is the full
 list):
 
-- No sender gate. An email is read only when its title (the sender's name) or text names a bank (`Banks.fromText`);
+- No sender gate. An email is read only when a bank sent it: its title (the sender's name, or the domain of an address
+  shown instead) names one (`Banks.fromEmailSender`). What the text names says nothing, since receipts name banks too;
   any other email is `Skipped(NOT_FINANCIAL)`. A payment app is not a bank here either, so a shop's receipt ("paid
   using Paytm UPI") or a friend's email naming PhonePe is skipped. No biller rule: "Payment successful" is the payment.
+- A sentence that asks ("Has Rahul paid you ₹1,200 yet?", "Salary credited?", "₹12,000 spent at CROMA?") says nothing
+  moved, and is left out before the alert is read; "Not you?" and "Thank them?" after a payment are not such a question.
+- What stands after a finished payment that names its amount and other side is another matter: cashback that is pending, a
+  friend's request, a mandate, an earlier attempt that failed. Only a next sentence that goes on about it ("It is pending",
+  "Status: failed") counts.
+- Money that reached someone else is money out, to them: "₹1,200 received by Rahul", "Rahul Menon has received ₹500 from
+  you". "₹20,000 credited to Suresh Kumar's bank account" tells of a payment that had its own alert: `NOT_FINANCIAL`.
+- "Transferred to X" is money out and "transferred to your account" money in; between the person's own accounts it is a
+  `SELF_TRANSFER`. "Paying ₹1,200 to ..." is under way, not paid.
+- A note a friend writes ("₹450 received from Rahul Menon", then "Note: food order") does not make it a biller's receipt.
+- Reminders and recaps are none: "Time to pay rent" above "You paid ₹12,000 to ... last month", "₹1,240 due 28 Dec",
+  "Your 2026 rewind", and "₹500 paid by Rahul Menon" (a group's news).
+- The payee is read from the amount's own sentence first, then from the alert, then from the rest, without the words of an
+  email around it ("This is to inform you that", "To check your limit", "Tap to convert to EMI").
 - The title and the paragraphs (blank-line separated) up to the first that prints an amount decide the skips, the
   direction and the amount, so an email footer with offers, T&C or "failed transactions" does not.
 - "Rahul Menon paid you", "sent you ₹50" or "sent you money" (not "sent you a reminder" nor "a message"), "received"
@@ -266,7 +288,8 @@ list):
 - No amount: `Unreadable`, and so is "Sensitive notification content hidden". An amount in another currency is read.
 - Bank: the one the text names, else the bank app's `bankHint`; a payment app named in the text (Amazon Pay, Paytm,
   PhonePe, CRED) is never the bank. A payment towards a credit card's bill whose only card is the one paid ("Payment
-  of ₹12,345 towards your HDFC Bank Credit Card XX4521") sets `paysCardLast4`, not the card paid with.
+  of ₹12,345 towards your HDFC Bank Credit Card XX4521") sets `paysCardLast4`, not the card paid with. `paysCardBill` is
+  true for it, and also when no digits are printed ("₹12,345 paid towards your HDFC credit card bill").
 - Channel UPI for a payment app's notification that prints no other way. Confidence HIGH with a payee (name, UPI
   address or the card paid) or a bank with last digits. `occurredAtMillis` is always set: the printed date and time,
   else the post time (a printed date alone on the day it was posted gives the post time).

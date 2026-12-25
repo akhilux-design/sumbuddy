@@ -138,12 +138,72 @@ class SettleFromNotificationTest {
         assertEquals(M_RAHUL, settlements().single().fromMemberId)
     }
 
+    /** W14 review (BW14-1): a question or a reminder about the money is not the money. The alert itself may end with one. */
+    @Test fun aQuestionAboutAFriendsPaymentSettlesNothing() = runTest {
+        rahulOwes()
+
+        posted(alert("Has Rahul paid you ₹1,200 yet?", "Send a reminder"))
+        posted(alert("Has Rahul paid you?", "₹1,200 for Dinner"))
+        posted(alert("Waiting for Rahul", "We will tell you when Rahul has paid you ₹1,200"))
+        posted(alert("Did you get it?", "Rahul paid you ₹1,200?"))
+
+        assertTrue(settlements().isEmpty())
+        assertEquals(120_000L, rahulsBalance())
+        assertTrue(moneyIn().isEmpty())
+
+        clock.advance(Duration.ofMinutes(20))
+        posted(alert("Rahul paid you ₹1,200", "Thank them?"))
+        assertEquals(120_000L, settlements().single().amountMinor)
+    }
+
+    /** W14 review (BW14-2): what the person paid a friend, told by who got it, never pays that friend's debt. */
+    @Test fun moneyAFriendReceivedFromThePersonSettlesNothing() = runTest {
+        rahulOwes()
+
+        posted(alert("₹1,200 received by Rahul", "From your HDFC Bank account 4521"))
+        clock.advance(Duration.ofMinutes(20))
+        posted(alert("Rahul has received ₹1,200 from you"))
+        clock.advance(Duration.ofMinutes(20))
+        posted(alert("Your payment is delivered", "₹1,200 credited to Rahul's bank account"))
+
+        assertTrue(settlements().isEmpty())
+        assertEquals(120_000L, rahulsBalance())
+        assertTrue(moneyIn().isEmpty())
+        assertEquals(listOf("Rahul", "Rahul"), waiting().map { it.expense.counterparty })
+    }
+
+    /** W14 review (BW14-7): what a friend's note says ("food order") does not make the money a biller's receipt. */
+    @Test fun aFriendsMoneyWithANoteSettles() = runTest {
+        rahulOwes()
+
+        posted(alert("₹1,200 received from Rahul", "Note: food order"))
+
+        assertEquals(120_000L, settlements().single().amountMinor)
+    }
+
+    /** W14 review (BW14-4): cashback that is still to come takes nothing from the payment that went through. */
+    @Test fun aFinishedPaymentSettlesThoughItsCashbackIsPending() = runTest {
+        env.seedGroup()
+        env.groupExpense(G1, M_RAHUL, 240_000, listOf(M_ME, M_RAHUL))
+        matcher.startUpiPayment(G1, M_RAHUL, 120_000)
+        clock.advance(Duration.ofMinutes(2))
+
+        posted(alert("Payment of ₹1,200 to Rahul is successful", "₹20 cashback is pending"))
+
+        assertEquals(120_000L, settlements().single().amountMinor)
+        assertEquals(M_ME, settlements().single().fromMemberId)
+        assertTrue(waiting().isEmpty())
+    }
+
     @Test fun aFailedPaymentSettlesNothingAndTheOneThatGoesThroughDoes() = runTest {
         env.seedGroup()
         env.groupExpense(G1, M_RAHUL, 240_000, listOf(M_ME, M_RAHUL))
         matcher.startUpiPayment(G1, M_RAHUL, 120_000)
         clock.advance(Duration.ofMinutes(2))
 
+        // Under way, then it failed (BW14-23).
+        posted(alert("Paying ₹1,200 to Rahul...", "Please wait"))
+        posted(alert("Payment failed", "₹1,200 to Rahul"))
         posted(alert("Google Pay", "Your payment of ₹1,200 to Rahul wasn't successful"))
         posted(alert("Google Pay", "Your payment of ₹1,200 to Rahul couldn’t be completed. Try again."))
         posted(alert("Google Pay", "Payment of ₹1,200 to Rahul is being processed. We'll tell you when it's done"))
@@ -180,6 +240,8 @@ class SettleFromNotificationTest {
         bankSms("Rs 1,200.00 credited to HDFC Bank A/c XX4521 on 16-11-26 by UPI from RAHUL MENON. UPI Ref 632012340001. -HDFC Bank")
 
     private suspend fun theCredit() = env.expenses.observeMonth(YearMonth.of(2026, 11)).first().map { it.expense }.single { it.direction == Direction.CREDIT }
+
+    private suspend fun moneyIn() = env.expenses.observeMonth(YearMonth.of(2026, 11)).first().map { it.expense }.filter { it.direction == Direction.CREDIT }
 
     private suspend fun rahulsBalance() = env.groups.observeGroup(G1).first()!!.members.single { it.member.id == M_RAHUL }.pairMinor
 
@@ -223,6 +285,32 @@ class SettleFromNotificationTest {
         assertEquals(ExpenseStatus.ADDED, row.status)
         assertEquals(1_230_000L, row.myShareMinor)
         assertEquals(listOf(waits.id), announced)
+    }
+
+    /**
+     * W14 review (BW14-24): the payee is the shop in every wording of the bank, not a piece of its sentence ("inform you that",
+     * "convert to EMI"), so the rule for that payee is found.
+     */
+    @Test fun anAutomaticSplitIsMadeWhateverSentenceTheBankWritesAround() = runTest {
+        env.seedGroup()
+        val rent = env.smsPayment(2_400_000, "Rent")
+        env.groups.splitPayment(rent, G1, SplitMethod.EQUAL, mapOf(M_ME to null, M_RAHUL to null), rememberRule = true, auto = true)
+
+        val mail = "Dear Customer,\n\nWe're writing to inform you that Rs.24600.00 has been debited from your account ending 4521 towards RENT on 16-11-26."
+        posted(alert(HDFC_MAIL, mail), GMAIL)
+        val waits = waiting().single().expense
+        assertEquals("Rent", waits.counterparty)
+        clock.advance(Duration.ofMinutes(1))
+        posted(alert("You paid ₹24,600.00 to Rent"))
+        assertEquals(ExpenseStatus.ADDED, env.expenses.get(waits.id)!!.status)
+        assertEquals(1_230_000L, env.expenses.get(waits.id)!!.myShareMinor)
+
+        // The bank app's own alert, alone.
+        clock.advance(Duration.ofHours(1))
+        posted(alert("HDFC Bank", "Rs.24600.00 spent on HDFC Bank Card x4521 at RENT on 16-11-26. Tap to convert to EMI"), HDFC_APP)
+        assertTrue(waiting().isEmpty())
+        val shares = env.expenses.observeMonth(YearMonth.of(2026, 11)).first().map { it.expense }.filter { it.amountMinor == 2_460_000L }
+        assertEquals(listOf(1_230_000L, 1_230_000L), shares.map { it.myShareMinor })
     }
 
     @Test fun aFriendPayingBackSettlesWhenTheBankSmsComesAfterTheEmail() = runTest {
@@ -391,6 +479,7 @@ class SettleFromNotificationTest {
         const val GPAY = "com.google.android.apps.nbu.paisa.user"
         const val PHONEPE = "com.phonepe.app"
         const val GMAIL = "com.google.android.gm"
+        const val HDFC_APP = "com.snapwork.hdfc"
         const val HDFC_MAIL = "HDFC Bank InstaAlerts"
         const val CHANNEL = "made-up"
         const val SWIGGY_SMS = "Sent Rs.450.00\nFrom HDFC Bank A/C *4521\nTo SWIGGY\nOn 16/11/26\nRef 632045671234\nNot You?"

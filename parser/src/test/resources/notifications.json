@@ -1254,5 +1254,833 @@
     "text": "₹24,310 spent. Here is your November summary",
     "postedAt": "2026-11-16T19:15:00+05:30",
     "expect": { "type": "skipped", "reason": "NOT_FINANCIAL" }
+  },
+  {
+    "id": "asks-has-paid-you-yet",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Has Rahul paid you ₹1,200 yet?",
+    "text": "Send a reminder",
+    "postedAt": "2026-11-16T10:15:00+05:30",
+    "expect": { "type": "skipped", "reason": "UPCOMING" }
+  },
+  {
+    "id": "asks-has-paid-you-amount-below",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Has Rahul paid you?",
+    "text": "₹1,200 for Dinner",
+    "postedAt": "2026-11-16T10:15:00+05:30",
+    "expect": { "type": "skipped", "reason": "NOT_FINANCIAL" }
+  },
+  {
+    "id": "waiting-tells-when-he-has-paid-you",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Waiting for Rahul",
+    "text": "We will tell you when Rahul has paid you ₹1,200",
+    "postedAt": "2026-11-16T10:15:00+05:30",
+    "expect": { "type": "skipped", "reason": "NOT_FINANCIAL" }
+  },
+  {
+    "id": "asks-did-you-get-it",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Did you get it?",
+    "text": "Rahul paid you ₹1,200?",
+    "postedAt": "2026-11-16T10:15:00+05:30",
+    "expect": { "type": "skipped", "reason": "NOT_FINANCIAL" }
+  },
+  {
+    "id": "asks-have-you-received",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Have you received ₹1,200 from Rahul Menon?",
+    "text": "",
+    "postedAt": "2026-11-16T10:15:00+05:30",
+    "expect": { "type": "skipped", "reason": "NOT_FINANCIAL" }
+  },
+  {
+    "id": "paid-you-then-asks-to-thank",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Rahul Menon paid you ₹1,200",
+    "text": "Thank them?",
+    "postedAt": "2026-11-16T10:15:00+05:30",
+    "expect": { "type": "payment", "direction": "CREDIT", "amountMinor": 120000, "currency": "INR", "counterparty": "Rahul Menon" }
+  },
+  {
+    "id": "will-smith-paid-you",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Will Smith paid you ₹500",
+    "text": "",
+    "postedAt": "2026-11-16T10:15:00+05:30",
+    "expect": { "type": "payment", "direction": "CREDIT", "amountMinor": 50000, "currency": "INR", "counterparty": "Will Smith" }
+  },
+  {
+    "id": "received-by-a-person-is-money-out",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "₹1,200 received by Rahul",
+    "text": "From your HDFC Bank account 4521",
+    "postedAt": "2026-11-16T10:15:00+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 120000, "currency": "INR", "counterparty": "Rahul" }
+  },
+  {
+    "id": "payment-received-by-a-person-is-money-out",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Payment of ₹1,200 received by Rahul",
+    "text": "UPI Ref 635512340000",
+    "postedAt": "2026-11-16T10:15:00+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 120000, "currency": "INR", "counterparty": "Rahul", "referenceId": "635512340000" }
+  },
+  {
+    "id": "has-received-from-you-is-money-out",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Rahul Menon has received ₹500 from you",
+    "text": "",
+    "postedAt": "2026-11-16T10:15:00+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 50000, "currency": "INR", "counterparty": "Rahul Menon" }
+  },
+  {
+    "id": "has-received-your-money-is-money-out",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Money delivered",
+    "text": "Rahul Menon has received your ₹500",
+    "postedAt": "2026-11-16T10:15:00+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 50000, "currency": "INR", "counterparty": "Rahul Menon" }
+  },
+  {
+    "id": "received-your-payment-is-money-out",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Rahul Menon received your payment",
+    "text": "₹500",
+    "postedAt": "2026-11-16T10:15:00+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 50000, "currency": "INR", "counterparty": "Rahul Menon" }
+  },
+  {
+    "id": "landlord-has-received-from-you",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Your landlord has received ₹12,000 from you",
+    "text": "",
+    "postedAt": "2026-11-16T10:15:00+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 1200000, "currency": "INR", "counterparty": null }
+  },
+  {
+    "id": "credited-to-someone-elses-account",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Your rent is delivered",
+    "text": "₹20,000 credited to Suresh Kumar's bank account",
+    "postedAt": "2026-11-16T10:15:00+05:30",
+    "expect": { "type": "skipped", "reason": "NOT_FINANCIAL" }
+  },
+  {
+    "id": "you-received-is-money-in",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "You received ₹1,200 from Rahul Menon",
+    "text": "",
+    "postedAt": "2026-11-16T10:15:00+05:30",
+    "expect": { "type": "payment", "direction": "CREDIT", "amountMinor": 120000, "currency": "INR", "counterparty": "Rahul Menon" }
+  },
+  {
+    "id": "received-from-is-money-in",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "₹1,200 received from Rahul Menon",
+    "text": "",
+    "postedAt": "2026-11-16T10:15:00+05:30",
+    "expect": { "type": "payment", "direction": "CREDIT", "amountMinor": 120000, "currency": "INR", "counterparty": "Rahul Menon" }
+  },
+  {
+    "id": "credited-to-your-account-from-a-person",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "₹1,200 credited to your account",
+    "text": "From Rahul Menon",
+    "postedAt": "2026-11-16T10:15:00+05:30",
+    "expect": { "type": "payment", "direction": "CREDIT", "amountMinor": 120000, "currency": "INR", "counterparty": "Rahul Menon" }
+  },
+  {
+    "id": "received-by-upi-is-money-in",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "₹1,200 received by UPI from Rahul Menon",
+    "text": "",
+    "postedAt": "2026-11-16T10:15:00+05:30",
+    "expect": { "type": "payment", "direction": "CREDIT", "amountMinor": 120000, "currency": "INR", "counterparty": "Rahul Menon" }
+  },
+  {
+    "id": "advert-salary-credited-invest",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Salary credited?",
+    "text": "Invest ₹5,000 in mutual funds today",
+    "postedAt": "2026-11-16T10:15:00+05:30",
+    "expect": { "type": "skipped", "reason": "NOT_FINANCIAL" }
+  },
+  {
+    "id": "advert-salary-credited-start-a-sip",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Salary credited?",
+    "text": "Start a SIP from ₹500 before it's gone",
+    "postedAt": "2026-11-16T10:15:00+05:30",
+    "expect": { "type": "skipped", "reason": "NOT_FINANCIAL" }
+  },
+  {
+    "id": "paid-then-cashback-is-pending",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Google Pay",
+    "text": "Payment of ₹450.00 to Zepto is successful. ₹10 cashback is pending and will be credited in 3 days",
+    "postedAt": "2026-11-16T10:15:00+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 45000, "currency": "INR", "counterparty": "Zepto" }
+  },
+  {
+    "id": "paid-then-a-pending-request",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "₹450 paid to Swiggy",
+    "text": "1 pending request from Rahul. Tap to pay",
+    "postedAt": "2026-11-16T10:15:00+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 45000, "currency": "INR", "counterparty": "Swiggy" }
+  },
+  {
+    "id": "autopay-paid-then-mandate-created-on",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "AutoPay: ₹450 paid to Netflix",
+    "text": "Mandate created on 1 Nov 2026",
+    "postedAt": "2026-11-16T10:15:00+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 45000, "currency": "INR", "counterparty": "Netflix", "occurredAt": "2026-11-16T10:15:00+05:30" }
+  },
+  {
+    "id": "paid-then-add-money-to-wallet",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "₹450 paid to Swiggy",
+    "text": "Add money to wallet for faster payments",
+    "postedAt": "2026-11-16T10:15:00+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 45000, "currency": "INR", "counterparty": "Swiggy", "channel": "UPI", "instrumentType": "UNKNOWN" }
+  },
+  {
+    "id": "paid-you-then-pending-dues",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Rahul Menon paid you ₹450.00",
+    "text": "pending dues",
+    "postedAt": "2026-11-16T10:15:00+05:30",
+    "expect": { "type": "payment", "direction": "CREDIT", "amountMinor": 45000, "currency": "INR", "counterparty": "Rahul Menon" }
+  },
+  {
+    "id": "paid-then-an-earlier-attempt-failed",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "₹450 paid to Swiggy",
+    "text": "An earlier attempt failed",
+    "postedAt": "2026-11-16T10:15:00+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 45000, "currency": "INR", "counterparty": "Swiggy" }
+  },
+  {
+    "id": "payment-is-pending",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Google Pay",
+    "text": "Payment of ₹500 to Swiggy is pending",
+    "postedAt": "2026-11-16T10:15:00+05:30",
+    "expect": { "type": "skipped", "reason": "REQUEST" }
+  },
+  {
+    "id": "payment-successful-asks-then-pending",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Payment successful? pending",
+    "text": "₹500 to Swiggy",
+    "postedAt": "2026-11-16T10:15:00+05:30",
+    "expect": { "type": "skipped", "reason": "REQUEST" }
+  },
+  {
+    "id": "paid-then-its-status-is-pending",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "₹500 paid to Swiggy",
+    "text": "Status: pending",
+    "postedAt": "2026-11-16T10:15:00+05:30",
+    "expect": { "type": "skipped", "reason": "REQUEST" }
+  },
+  {
+    "id": "paid-then-it-is-pending",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Google Pay",
+    "text": "₹500 paid to Swiggy. It is pending",
+    "postedAt": "2026-11-16T10:15:00+05:30",
+    "expect": { "type": "skipped", "reason": "REQUEST" }
+  },
+  {
+    "id": "paid-then-payment-failed",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "₹500 paid to Swiggy",
+    "text": "Payment failed",
+    "postedAt": "2026-11-16T10:15:00+05:30",
+    "expect": { "type": "skipped", "reason": "FAILED" }
+  },
+  {
+    "id": "card-bill-paid-no-digits",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Payment successful",
+    "text": "₹12,345 paid towards your HDFC credit card bill",
+    "postedAt": "2026-11-16T10:15:00+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 1234500, "currency": "INR", "counterparty": null, "paysCardBill": true, "paysCardLast4": null }
+  },
+  {
+    "id": "card-bill-payment-of-a-bank-app",
+    "kind": "BANK_APP",
+    "bankHint": "HDFC Bank",
+    "title": "HDFC Bank",
+    "text": "Your HDFC Bank credit card bill payment of ₹12,345 is successful",
+    "postedAt": "2026-11-16T10:15:00+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 1234500, "currency": "INR", "counterparty": null, "paysCardBill": true }
+  },
+  {
+    "id": "card-bill-paid-to-the-card",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "CRED",
+    "text": "₹12,345 paid to HDFC Bank Credit Card XX4521",
+    "postedAt": "2026-11-16T10:15:00+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 1234500, "currency": "INR", "counterparty": null, "paysCardBill": true, "paysCardLast4": "4521", "instrumentLast4": null }
+  },
+  {
+    "id": "paid-by-card-is-no-card-bill",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "PhonePe",
+    "text": "Payment of ₹500 to Swiggy using HDFC Bank Credit Card XX4521 successful",
+    "postedAt": "2026-11-16T10:15:00+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 50000, "currency": "INR", "counterparty": "Swiggy", "paysCardBill": false, "paysCardLast4": null, "instrumentLast4": "4521" }
+  },
+  {
+    "id": "spent-by-card-then-pay-your-card-bill",
+    "kind": "EMAIL",
+    "bankHint": null,
+    "title": "HDFC Bank InstaAlerts",
+    "text": "Rs.349.00 is debited from your HDFC Bank Credit Card ending 4521 towards SWIGGY on 16-11-26.\n\nPay your credit card bill on time to avoid charges.",
+    "postedAt": "2026-11-16T10:15:00+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 34900, "currency": "INR", "counterparty": "Swiggy", "paysCardBill": false, "instrumentLast4": "4521" }
+  },
+  {
+    "id": "email-thank-you-for-using-hdfc-card",
+    "kind": "EMAIL",
+    "bankHint": null,
+    "title": "HDFC Bank InstaAlerts",
+    "text": "Thank you for using your HDFC Bank Credit Card ending 4521 for Rs 1299.00 at MYNTRA on 20-12-2026 10:12:33",
+    "postedAt": "2026-12-20T10:15:00+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 129900, "currency": "INR", "counterparty": "Myntra", "instrumentLast4": "4521", "instrumentType": "CREDIT_CARD", "occurredAt": "2026-12-20T10:12:33+05:30" }
+  },
+  {
+    "id": "email-thank-you-for-using-axis-card",
+    "kind": "EMAIL",
+    "bankHint": null,
+    "title": "Axis Bank Alerts",
+    "text": "Thank you for using your credit card no. XX7788 for INR 1200 at DECATHLON on 20-12-2026 10:12:33 IST",
+    "postedAt": "2026-12-20T10:15:00+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 120000, "currency": "INR", "counterparty": "Decathlon", "instrumentLast4": "7788", "bank": "Axis Bank", "occurredAt": "2026-12-20T10:12:33+05:30" }
+  },
+  {
+    "id": "email-transaction-is-approved",
+    "kind": "EMAIL",
+    "bankHint": null,
+    "title": "IndusInd Bank",
+    "text": "The transaction on your IndusInd Bank Credit Card ending 1234 for INR 500.00 on 20-12-2026 10:12:33 am at ZOMATO is Approved. Available Limit: INR 50,000.00",
+    "postedAt": "2026-12-20T10:15:00+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 50000, "currency": "INR", "counterparty": "Zomato", "instrumentLast4": "1234", "occurredAt": "2026-12-20T10:12:33+05:30" }
+  },
+  {
+    "id": "email-transaction-has-been-approved",
+    "kind": "EMAIL",
+    "bankHint": null,
+    "title": "Kotak Mahindra Bank",
+    "text": "Your transaction of Rs.500.00 at ZOMATO using Kotak Bank Card XX1102 on 19-DEC-26 has been approved.",
+    "postedAt": "2026-12-20T10:15:00+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 50000, "currency": "INR", "counterparty": "Zomato", "instrumentLast4": "1102", "occurredAt": "2026-12-19T00:00:00+05:30" }
+  },
+  {
+    "id": "email-you-have-made-a-payment",
+    "kind": "EMAIL",
+    "bankHint": null,
+    "title": "ICICI Bank",
+    "text": "You have made a payment of Rs 450.00 to SWIGGY from your account XX812 on 19-Dec-26",
+    "postedAt": "2026-12-20T10:15:00+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 45000, "currency": "INR", "counterparty": "Swiggy", "instrumentLast4": "812", "occurredAt": "2026-12-19T00:00:00+05:30" }
+  },
+  {
+    "id": "email-transaction-not-approved",
+    "kind": "EMAIL",
+    "bankHint": null,
+    "title": "Kotak Mahindra Bank",
+    "text": "Your transaction of Rs.500.00 at ZOMATO using Kotak Bank Card XX1102 has not been approved.",
+    "postedAt": "2026-11-16T10:15:00+05:30",
+    "expect": { "type": "skipped", "reason": "FAILED" }
+  },
+  {
+    "id": "email-thank-you-then-an-offer",
+    "kind": "EMAIL",
+    "bankHint": null,
+    "title": "HDFC Bank",
+    "text": "Thank you for using your card. Get Rs 500 cashback on your next spend at MYNTRA",
+    "postedAt": "2026-11-16T10:15:00+05:30",
+    "expect": { "type": "skipped", "reason": "PROMOTION" }
+  },
+  {
+    "id": "received-with-a-note-food-order",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "₹450 received from Rahul Menon",
+    "text": "Note: food order",
+    "postedAt": "2026-11-16T10:15:00+05:30",
+    "expect": { "type": "payment", "direction": "CREDIT", "amountMinor": 45000, "currency": "INR", "counterparty": "Rahul Menon" }
+  },
+  {
+    "id": "received-with-a-note-electricity-bill",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "₹450 received from Rahul Menon",
+    "text": "For electricity bill",
+    "postedAt": "2026-11-16T10:15:00+05:30",
+    "expect": { "type": "payment", "direction": "CREDIT", "amountMinor": 45000, "currency": "INR", "counterparty": "Rahul Menon" }
+  },
+  {
+    "id": "received-with-a-message-invoice",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "₹450 received from Rahul Menon",
+    "text": "Message: invoice 22",
+    "postedAt": "2026-11-16T10:15:00+05:30",
+    "expect": { "type": "payment", "direction": "CREDIT", "amountMinor": 45000, "currency": "INR", "counterparty": "Rahul Menon" }
+  },
+  {
+    "id": "youve-received-for-food-order",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "You've received ₹450",
+    "text": "From Rahul Menon for food order",
+    "postedAt": "2026-11-16T10:15:00+05:30",
+    "expect": { "type": "payment", "direction": "CREDIT", "amountMinor": 45000, "currency": "INR", "counterparty": "Rahul Menon" }
+  },
+  {
+    "id": "we-have-received-your-payment-for-bill",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Airtel",
+    "text": "We have received your payment of ₹999 for bill 1234",
+    "postedAt": "2026-11-16T10:15:00+05:30",
+    "expect": { "type": "skipped", "reason": "NOT_FINANCIAL" }
+  },
+  {
+    "id": "premium-received",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "LIC",
+    "text": "Premium of ₹8,214 received",
+    "postedAt": "2026-11-16T10:15:00+05:30",
+    "expect": { "type": "skipped", "reason": "NOT_FINANCIAL" }
+  },
+  {
+    "id": "payment-received-for-order",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Payment received for order 123",
+    "text": "₹999",
+    "postedAt": "2026-11-16T10:15:00+05:30",
+    "expect": { "type": "skipped", "reason": "NOT_FINANCIAL" }
+  },
+  {
+    "id": "time-to-pay-rent",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Time to pay rent",
+    "text": "You paid ₹12,000 to Suresh Kumar last month",
+    "postedAt": "2026-11-16T10:15:00+05:30",
+    "expect": { "type": "skipped", "reason": "NOT_FINANCIAL" }
+  },
+  {
+    "id": "pay-again-last-paid-in-october",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Pay your Airtel bill again",
+    "text": "You paid ₹999 to Airtel on 20 Oct",
+    "postedAt": "2026-11-16T10:15:00+05:30",
+    "expect": { "type": "skipped", "reason": "NOT_FINANCIAL" }
+  },
+  {
+    "id": "bill-is-here-last-month-you-paid",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Bill for electricity is here",
+    "text": "₹1,240 due 28 Dec. Last month you paid ₹1,120",
+    "postedAt": "2026-11-16T10:15:00+05:30",
+    "expect": { "type": "skipped", "reason": "NOT_FINANCIAL" }
+  },
+  {
+    "id": "rewind-of-the-year",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Your 2026 rewind is here",
+    "text": "You paid ₹3,45,000 to 214 people",
+    "postedAt": "2026-11-16T10:15:00+05:30",
+    "expect": { "type": "skipped", "reason": "NOT_FINANCIAL" }
+  },
+  {
+    "id": "paid-by-a-friend-in-a-group",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "₹500 paid by Rahul Menon",
+    "text": "Group: Goa trip",
+    "postedAt": "2026-11-16T10:15:00+05:30",
+    "expect": { "type": "skipped", "reason": "NOT_FINANCIAL" }
+  },
+  {
+    "id": "paid-by-you",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "₹500 paid by you to Rahul Menon",
+    "text": "",
+    "postedAt": "2026-11-16T10:15:00+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 50000, "currency": "INR", "counterparty": "Rahul Menon" }
+  },
+  {
+    "id": "paid-by-upi",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "₹500 paid by UPI to Rahul Menon",
+    "text": "",
+    "postedAt": "2026-11-16T10:15:00+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 50000, "currency": "INR", "counterparty": "Rahul Menon" }
+  },
+  {
+    "id": "paid-by-card-at-a-shop",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "₹500 paid by card at Swiggy",
+    "text": "",
+    "postedAt": "2026-11-16T10:15:00+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 50000, "currency": "INR", "counterparty": "Swiggy" }
+  },
+  {
+    "id": "paid-by-a-bank-card-at-a-shop",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "₹500 paid by HDFC Bank Card XX4521 at Swiggy",
+    "text": "",
+    "postedAt": "2026-11-16T10:15:00+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 50000, "currency": "INR", "counterparty": "Swiggy", "instrumentLast4": "4521" }
+  },
+  {
+    "id": "rent-paid-then-you-paid",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Rent paid",
+    "text": "You paid ₹12,000 to Suresh Kumar on 16 Nov",
+    "postedAt": "2026-11-16T10:15:00+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 1200000, "currency": "INR", "counterparty": "Suresh Kumar" }
+  },
+  {
+    "id": "paying-please-wait",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Paying ₹1,200 to Rahul Menon...",
+    "text": "Please wait",
+    "postedAt": "2026-11-16T10:15:00+05:30",
+    "expect": { "type": "skipped", "reason": "NOT_FINANCIAL" }
+  },
+  {
+    "id": "finish-paying",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Finish paying ₹1,200 to Rahul Menon",
+    "text": "",
+    "postedAt": "2026-11-16T10:15:00+05:30",
+    "expect": { "type": "skipped", "reason": "NOT_FINANCIAL" }
+  },
+  {
+    "id": "still-paying",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Still paying ₹1,200 to Rahul Menon?",
+    "text": "",
+    "postedAt": "2026-11-16T10:15:00+05:30",
+    "expect": { "type": "skipped", "reason": "NOT_FINANCIAL" }
+  },
+  {
+    "id": "how-was-paying",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "How was your experience paying ₹1,200 to Rahul Menon?",
+    "text": "",
+    "postedAt": "2026-11-16T10:15:00+05:30",
+    "expect": { "type": "skipped", "reason": "NOT_FINANCIAL" }
+  },
+  {
+    "id": "paying-then-paid",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Paying ₹1,200 to Rahul Menon",
+    "text": "Successful",
+    "postedAt": "2026-11-16T10:15:00+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 120000, "currency": "INR", "counterparty": "Rahul Menon" }
+  },
+  {
+    "id": "thanks-for-paying-from-account",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "PhonePe",
+    "text": "Thanks for paying Rs.1,999.00 from A/c XX4521 to AIRTEL",
+    "postedAt": "2026-11-16T10:15:00+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 199900, "currency": "INR", "counterparty": "Airtel" }
+  },
+  {
+    "id": "email-to-inform-you-that-card-spend",
+    "kind": "EMAIL",
+    "bankHint": null,
+    "title": "SBI Card",
+    "text": "Dear Cardholder,\n\nThis is to inform you that, Rs.1,099.00 spent on your SBI Credit Card ending 6789 at CROMA on 16/11/26.",
+    "postedAt": "2026-11-16T10:15:00+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 109900, "currency": "INR", "counterparty": "Croma" }
+  },
+  {
+    "id": "email-writing-to-inform-you-that",
+    "kind": "EMAIL",
+    "bankHint": null,
+    "title": "HDFC Bank InstaAlerts",
+    "text": "Dear Customer,\n\nWe're writing to inform you that Rs.249.00 is debited from your HDFC Bank Credit Card ending 4521 towards SWIGGY on 16 Nov, 2026 at 10:12:33.",
+    "postedAt": "2026-11-16T10:15:00+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 24900, "currency": "INR", "counterparty": "Swiggy" }
+  },
+  {
+    "id": "email-footer-to-check-your-limit",
+    "kind": "EMAIL",
+    "bankHint": null,
+    "title": "HDFC Bank InstaAlerts",
+    "text": "Dear Customer,\n\nRs.249.00 is debited from your HDFC Bank Credit Card ending 4521 towards SWIGGY on 16 Nov, 2026 at 10:12:33.\n\nTo check your available limit, log in to NetBanking.",
+    "postedAt": "2026-11-16T10:15:00+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 24900, "currency": "INR", "counterparty": "Swiggy", "channel": "CARD" }
+  },
+  {
+    "id": "bank-app-tap-to-convert-to-emi",
+    "kind": "BANK_APP",
+    "bankHint": "HDFC Bank",
+    "title": "HDFC Bank",
+    "text": "Rs.349.00 spent on HDFC Bank Card XX4521 at NETFLIX on 16-11-26. Tap to convert to EMI",
+    "postedAt": "2026-11-16T10:15:00+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 34900, "currency": "INR", "counterparty": "Netflix" }
+  },
+  {
+    "id": "paid-at-tap-to-view",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Paid ₹180 at Chai Point",
+    "text": "Tap to view details",
+    "postedAt": "2026-11-16T10:15:00+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 18000, "currency": "INR", "counterparty": "Chai Point" }
+  },
+  {
+    "id": "paid-tap-to-rate",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "Paid ₹180 at Chai Point",
+    "text": "Tap to rate your experience",
+    "postedAt": "2026-11-16T10:15:00+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 18000, "currency": "INR", "counterparty": "Chai Point" }
+  },
+  {
+    "id": "axis-narration-then-a-sentence",
+    "kind": "EMAIL",
+    "bankHint": null,
+    "title": "Axis Bank Alerts",
+    "text": "Dear Customer,\n\nINR 500.00 has been debited from A/c no. XX8812 on 16-11-26 10:12:33. Info: UPI/P2M/635512341234/DECATHLON. If this transaction was not initiated by you: SMS BLOCKALL 8812 to 919951860002.",
+    "postedAt": "2026-11-16T10:15:00+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 50000, "currency": "INR", "counterparty": "Decathlon", "referenceId": "635512341234" }
+  },
+  {
+    "id": "email-shop-receipt-names-a-bank",
+    "kind": "EMAIL",
+    "bankHint": null,
+    "title": "MakeMyTrip",
+    "text": "Booking confirmed\n\nYou have paid INR 4,500 using HDFC Bank Credit Card.",
+    "postedAt": "2026-11-16T10:15:00+05:30",
+    "expect": { "type": "skipped", "reason": "NOT_FINANCIAL" }
+  },
+  {
+    "id": "email-friend-names-a-bank",
+    "kind": "EMAIL",
+    "bankHint": null,
+    "title": "Anita Rao",
+    "text": "Hi, I paid ₹1,200 for the table. Please send your share to my HDFC Bank account.",
+    "postedAt": "2026-11-16T10:15:00+05:30",
+    "expect": { "type": "skipped", "reason": "NOT_FINANCIAL" }
+  },
+  {
+    "id": "email-sender-shown-by-its-address",
+    "kind": "EMAIL",
+    "bankHint": null,
+    "title": "alerts@axisbank.com",
+    "text": "INR 500.00 spent on credit card no. XX7788 at DECATHLON on 16-11-26",
+    "postedAt": "2026-11-16T10:15:00+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 50000, "currency": "INR", "counterparty": "Decathlon", "bank": "Axis Bank", "vpa": null }
+  },
+  {
+    "id": "email-sender-credit-cards-address",
+    "kind": "EMAIL",
+    "bankHint": null,
+    "title": "credit_cards@icicibank.com",
+    "text": "Your ICICI Bank Credit Card XX9012 has been used for a transaction of INR 180.00 on Nov 16, 2026 at 09:10:11. Info: SWIGGY.",
+    "postedAt": "2026-11-16T10:15:00+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 18000, "currency": "INR", "counterparty": "Swiggy", "bank": "ICICI Bank", "vpa": null }
+  },
+  {
+    "id": "you-have-transferred-via-imps",
+    "kind": "BANK_APP",
+    "bankHint": "HDFC Bank",
+    "title": "HDFC Bank",
+    "text": "You have successfully transferred ₹5,000 to SURESH KUMAR (XX8812) via IMPS",
+    "postedAt": "2026-11-16T10:15:00+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 500000, "currency": "INR", "counterparty": "Suresh Kumar", "channel": "IMPS" }
+  },
+  {
+    "id": "your-fund-transfer-was-successful",
+    "kind": "BANK_APP",
+    "bankHint": "State Bank of India",
+    "title": "YONO SBI",
+    "text": "Your fund transfer of Rs.5,000.00 to SURESH KUMAR was successful. Ref no 635512341234",
+    "postedAt": "2026-11-16T10:15:00+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 500000, "currency": "INR", "counterparty": "Suresh Kumar", "referenceId": "635512341234" }
+  },
+  {
+    "id": "imps-transfer-successful",
+    "kind": "BANK_APP",
+    "bankHint": "Axis Bank",
+    "title": "Axis Bank",
+    "text": "IMPS transfer of INR 5,000 to SURESH KUMAR successful",
+    "postedAt": "2026-11-16T10:15:00+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 500000, "currency": "INR", "counterparty": "Suresh Kumar", "channel": "IMPS" }
+  },
+  {
+    "id": "transferred-successfully-to",
+    "kind": "BANK_APP",
+    "bankHint": "Axis Bank",
+    "title": "Axis Bank",
+    "text": "INR 5,000 transferred successfully to SURESH KUMAR",
+    "postedAt": "2026-11-16T10:15:00+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 500000, "currency": "INR", "counterparty": "Suresh Kumar" }
+  },
+  {
+    "id": "money-transferred",
+    "kind": "BANK_APP",
+    "bankHint": "Kotak Mahindra Bank",
+    "title": "Kotak",
+    "text": "Money transferred! Rs.5,000 to SURESH KUMAR from A/c XX1102",
+    "postedAt": "2026-11-16T10:15:00+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 500000, "currency": "INR", "counterparty": "Suresh Kumar", "instrumentLast4": "1102" }
+  },
+  {
+    "id": "you-transferred",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "You transferred ₹5,000 to Suresh Kumar",
+    "text": "",
+    "postedAt": "2026-11-16T10:15:00+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 500000, "currency": "INR", "counterparty": "Suresh Kumar" }
+  },
+  {
+    "id": "transferred-from-your-account-to",
+    "kind": "EMAIL",
+    "bankHint": null,
+    "title": "HDFC Bank",
+    "text": "Rs.5,000.00 has been transferred from your account XX4521 to SURESH KUMAR via IMPS",
+    "postedAt": "2026-11-16T10:15:00+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 500000, "currency": "INR", "counterparty": "Suresh Kumar", "instrumentLast4": "4521" }
+  },
+  {
+    "id": "transferred-to-your-account-is-money-in",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "₹500 transferred to your bank account by Rahul Menon",
+    "text": "",
+    "postedAt": "2026-11-16T10:15:00+05:30",
+    "expect": { "type": "payment", "direction": "CREDIT", "amountMinor": 50000, "currency": "INR", "counterparty": "Rahul Menon" }
+  },
+  {
+    "id": "transferred-between-own-accounts",
+    "kind": "PAYMENT_APP",
+    "bankHint": null,
+    "title": "₹500 transferred to your Kotak account from your HDFC Bank account",
+    "text": "",
+    "postedAt": "2026-11-16T10:15:00+05:30",
+    "expect": { "type": "skipped", "reason": "SELF_TRANSFER" }
+  },
+  {
+    "id": "fund-transfer-failed",
+    "kind": "BANK_APP",
+    "bankHint": "HDFC Bank",
+    "title": "HDFC Bank",
+    "text": "Your fund transfer of Rs.5,000.00 to SURESH KUMAR was not successful",
+    "postedAt": "2026-11-16T10:15:00+05:30",
+    "expect": { "type": "skipped", "reason": "FAILED" }
+  },
+  {
+    "id": "emi-offer-convert",
+    "kind": "BANK_APP",
+    "bankHint": "HDFC Bank",
+    "title": "HDFC Bank",
+    "text": "Convert your Rs.12,000 spent at CROMA on Credit Card XX4521 into EMIs. Tap to apply",
+    "postedAt": "2026-11-16T10:15:00+05:30",
+    "expect": { "type": "skipped", "reason": "PROMOTION" }
+  },
+  {
+    "id": "emi-offer-turn",
+    "kind": "BANK_APP",
+    "bankHint": "Axis Bank",
+    "title": "Axis Bank",
+    "text": "Turn your Rs 12,000 purchase at CROMA into easy EMIs",
+    "postedAt": "2026-11-16T10:15:00+05:30",
+    "expect": { "type": "skipped", "reason": "PROMOTION" }
+  },
+  {
+    "id": "emi-offer-asks",
+    "kind": "BANK_APP",
+    "bankHint": "HDFC Bank",
+    "title": "HDFC Bank",
+    "text": "Rs 12,000 spent at CROMA? Convert it to EMI at 14% p.a.",
+    "postedAt": "2026-11-16T10:15:00+05:30",
+    "expect": { "type": "skipped", "reason": "PROMOTION" }
+  },
+  {
+    "id": "emi-offer-eligible",
+    "kind": "EMAIL",
+    "bankHint": null,
+    "title": "HDFC Bank",
+    "text": "Your recent purchase of Rs.12,000 at CROMA on your HDFC Bank Credit Card ending 4521 is eligible for SmartEMI.",
+    "postedAt": "2026-11-16T10:15:00+05:30",
+    "expect": { "type": "skipped", "reason": "PROMOTION" }
+  },
+  {
+    "id": "spent-then-convert-to-emi",
+    "kind": "BANK_APP",
+    "bankHint": "HDFC Bank",
+    "title": "HDFC Bank",
+    "text": "Rs.12000.00 spent on HDFC Bank Card x4521 at CROMA on 2026-11-16. Convert to EMI: https://hdfc.bank/x",
+    "postedAt": "2026-11-16T10:15:00+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 1200000, "currency": "INR", "counterparty": "Croma" }
   }
 ]
