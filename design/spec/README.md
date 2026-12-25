@@ -103,6 +103,10 @@ Numbers below are short for a file: `02/303` is `screens/02-everyday/303-...`.
   a fresh dump. `flow.md` matches `3:2` card by card (30 lanes, 447 rows, 1,013 cards).
 - **Times.** `02/410`, `411`, `412`, `434` and `435` show a time as "11:20 am", older screens as "9:12". Both are right: the
   app writes a time in the phone's own form, 12 or 24 hours.
+- **After the merge (25 Dec).** Needs review says "Skip" where it said "Not a spend": the button on `02/19`, `107`, `446`
+  to `448` and `464`, the line above it there and on `02/83` ("or skip it"), and the line in the card of `02/447`. Groups in
+  US dollars (`02/460`) has the 52 high header of `02/39` and `113`, so the card starts at the same height. The page `v1.0.0`
+  keeps the old words and height. `02/19`, `83` and `107` come on top of the 138 changed in place.
 
 ### What no picture shows
 

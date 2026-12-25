@@ -155,7 +155,7 @@
         "c": [
           {
             "t": "TEXT",
-            "n": "We couldn't read 2 messages for sure. Type the amount to add one, or mark it as not a spend.",
+            "n": "We couldn't read 2 messages for sure. Type the amount to add one, or skip it.",
             "x": 16,
             "y": 8,
             "w": 328,
@@ -167,7 +167,7 @@
             "fill": [
               "color/text/secondary"
             ],
-            "text": "We couldn't read 2 messages for sure. Type the amount to add one, or mark it as not a spend.",
+            "text": "We couldn't read 2 messages for sure. Type the amount to add one, or skip it.",
             "style": "Body/M"
           },
           {
@@ -444,12 +444,12 @@
                     "comp": "Button",
                     "variant": "Style=Secondary, Size=Medium, State=Default",
                     "props": {
-                      "Label": "Not a spend"
+                      "Label": "Skip"
                     },
                     "texts": [
                       {
                         "n": "Label",
-                        "text": "Not a spend",
+                        "text": "Skip",
                         "style": "Button",
                         "fill": [
                           "color/text/primary"

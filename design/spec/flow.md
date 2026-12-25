@@ -351,7 +351,7 @@ A payment is read from SMS and the user decides what it is.
 
 ### Branch: If the message cannot be read confidently
 
-1. `SCREEN` `V3` **Needs review list** - User types the amount to add it, or marks it as not a spend.
+1. `SCREEN` `V3` **Needs review list** - User types the amount to add it, or skips it.
 2. `SCREEN` `NEW` **Result note** - Says it was added, listed as money in, or already counted.
 3. `OUTCOME` `NEW` **All sorted** - Nothing left to review.
 
@@ -859,7 +859,7 @@ Experimental, and off unless turned on. Payments are read from bank emails and f
 - `LATER` **Fill in from the second alert** - When two apps report one payment, take the account, payee or reference the first one lacked.
 - `LATER` **Card bills from statement emails** - Read the bill from the bank's statement email.
 - `LATER` **More listed apps** - Slice, Jupiter, Fi, MobiKwik, PayZapp and YONO Lite, once their texts are known.
-- `LATER` **A debug screen** - For the owner only: what each app's notification gave, never its text, to tune the reading.
+- `LATER` **A debug screen** - What each app's notification gave, never its text, to tune the reading.
 
 ## 02F Quick add
 
@@ -1009,7 +1009,7 @@ Money in from a friend can be marked as borrowed. It stays money in, is never sp
 
 ### Branch: Where it shows
 
-- `SCREEN` `1.0` **Activity (income row)** - "Borrowed from Sneha", "Not spending". The tiles do not change.
+- `SCREEN` `1.0` **Activity (income row)** - "Borrowed from Rahul", "Not spending". The tiles do not change.
 - `SCREEN` `1.0` **Home (lent and borrowed, GROUPS)** - LATEST starts with the borrowed money in (lane 05C).
 
 ## 02I Fill in from a photo
@@ -1202,7 +1202,7 @@ Money coming in, typed or read, shown beside what you spent. Me only and per cur
 ### Branch: On the Family side
 
 - `SCREEN` `1.0` **Home (family)** - No Income line: income is yours alone. The plus, tapped here, opens Add with Family chosen.
-- `SCREEN` `1.0` **Home (family month)** - FAMILY SPENT IN NOVEMBER, with no ring and no Income line.
+- `SCREEN` `1.0` **Home (family month)** - FAMILY SPENT IN NOVEMBER, no Income line.
 
 ### Branch: Add income, other states
 
@@ -2378,7 +2378,7 @@ Spending in another currency is kept apart from rupees. Nothing is converted. Gr
 ### Branch: Payments already read
 
 1. `SCREEN` `1.0` **Add a currency (keep apart?, card payments move)** - "3 card payments in US dollars from your bank messages move here."
-2. `OUTCOME` `1.0` **Home (US dollars, card payments moved)** - With their own dates. The waiting one offers Add, Ignore and Lent to a friend; no Split.
+2. `OUTCOME` `1.0` **Home (US dollars, card payments moved)** - The waiting one offers Add, Ignore and Lent to a friend; no Split.
 
 ### Branch: Back to rupees
 
