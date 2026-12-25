@@ -116,6 +116,7 @@ private fun PayBackHeaderBlock(header: PayBackHeader, paidTo: Boolean) {
                 },
             ),
             tone = if (header.typed || header.app != null) TagTone.Purple else TagTone.Blue,
+            maxLines = 2,
         )
         AppText(
             text = formatMoney(header.amountMinor, header.currency),

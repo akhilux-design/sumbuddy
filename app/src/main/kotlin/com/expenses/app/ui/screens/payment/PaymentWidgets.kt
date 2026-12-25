@@ -176,7 +176,7 @@ internal fun AmountHeader(
         verticalArrangement = Arrangement.spacedBy(Space.s4),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Tag(label = tag, tone = tagTone)
+        Tag(label = tag, tone = tagTone, maxLines = 2)
         AppText(
             text = amount,
             style = AppTheme.type.amountL,

@@ -187,7 +187,7 @@ internal fun MoneyReceivedHeader(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         if (app != null) {
-            Tag(label = stringResource(R.string.paynotif_tag), tone = TagTone.Purple)
+            Tag(label = stringResource(R.string.paynotif_tag), tone = TagTone.Purple, maxLines = 2)
         } else {
             Tag(label = stringResource(R.string.settle_match_tag), tone = TagTone.Blue)
         }

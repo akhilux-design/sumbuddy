@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -21,6 +22,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
@@ -32,6 +34,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -82,7 +85,7 @@ internal val SubtleStroke = 1.5.dp
 /** Stroke of the card and of the stamp while dragging (Figma 2). */
 private val StampStroke = 2.dp
 
-/** The fixed height of the card's top slot, which holds the tag or the stamp. */
+/** The height of the card's top slot, which holds the tag or the stamp; taller only for a tag of two lines at a large text size. */
 private val TopSlotHeight = 40.dp
 
 /** The 3D category icon in the chip. */
@@ -291,42 +294,40 @@ fun SwipeCard(
 
 /**
  * The 40dp slot at the top: the tag at rest ("From SMS", or "From a notification" when [fromNotification], 1.0.0 part
- * A), the stamp at the start (Add) or the end (Ignore) while dragging. The stamp pops when [armed] turns true.
+ * A), the stamp at the start (Add) or the end (Ignore) while dragging. The stamp pops when [armed] turns true. While it
+ * shows, the tag keeps its place unseen, so the card does not change its height under the finger.
  */
 @Composable
 private fun TopSlot(stamp: SwipeStamp, armed: Boolean, fromNotification: Boolean) {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(TopSlotHeight),
-        contentAlignment = when (stamp) {
-            SwipeStamp.None -> Alignment.Center
-            SwipeStamp.Add -> Alignment.CenterStart
-            SwipeStamp.Ignore -> Alignment.CenterEnd
-        },
-    ) {
+    Box(modifier = Modifier.fillMaxWidth().heightIn(min = TopSlotHeight), contentAlignment = Alignment.Center) {
+        Tag(
+            label = stringResource(if (fromNotification) R.string.paynotif_tag else R.string.review_from_sms),
+            modifier = if (stamp == SwipeStamp.None) Modifier else Modifier.alpha(0f).clearAndSetSemantics {},
+            tone = if (fromNotification) TagTone.Purple else TagTone.Blue,
+            maxLines = 2,
+        )
         when (stamp) {
-            SwipeStamp.None -> if (fromNotification) {
-                Tag(label = stringResource(R.string.paynotif_tag), tone = TagTone.Purple)
-            } else {
-                Tag(label = stringResource(R.string.review_from_sms), tone = TagTone.Blue)
+            SwipeStamp.None -> Unit
+            SwipeStamp.Add -> Box(modifier = Modifier.matchParentSize(), contentAlignment = Alignment.CenterStart) {
+                Stamp(
+                    icon = AppIcon.Check,
+                    label = stringResource(R.string.review_add),
+                    fill = AppTheme.colors.brandSoft,
+                    stroke = AppTheme.colors.brandPrimary,
+                    content = AppTheme.colors.textBrand,
+                    armed = armed,
+                )
             }
-            SwipeStamp.Add -> Stamp(
-                icon = AppIcon.Check,
-                label = stringResource(R.string.review_add),
-                fill = AppTheme.colors.brandSoft,
-                stroke = AppTheme.colors.brandPrimary,
-                content = AppTheme.colors.textBrand,
-                armed = armed,
-            )
-            SwipeStamp.Ignore -> Stamp(
-                icon = AppIcon.Ban,
-                label = stringResource(R.string.review_ignore),
-                fill = AppTheme.colors.statusNegativeSoft,
-                stroke = AppTheme.colors.statusNegative,
-                content = AppTheme.colors.statusNegative,
-                armed = armed,
-            )
+            SwipeStamp.Ignore -> Box(modifier = Modifier.matchParentSize(), contentAlignment = Alignment.CenterEnd) {
+                Stamp(
+                    icon = AppIcon.Ban,
+                    label = stringResource(R.string.review_ignore),
+                    fill = AppTheme.colors.statusNegativeSoft,
+                    stroke = AppTheme.colors.statusNegative,
+                    content = AppTheme.colors.statusNegative,
+                    armed = armed,
+                )
+            }
         }
     }
 }
