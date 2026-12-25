@@ -423,6 +423,9 @@ class ParserRulesCleanupTest {
                 nov(10),
             ),
             storeAsParsed(11, "VM-HDFCBK", "Move your salary to HDFC Bank and get Rs 5,000 credited to your A/c. T&C apply.", nov(11)),
+            // BW14-3: adverts that open with the salary and then print an amount to spend.
+            storeAsParsed(12, "VM-HDFCBK", "Your salary is credited! Make it grow: open an FD of Rs 10,000 at 7.1% p.a. -HDFC Bank", nov(12)),
+            storeAsParsed(13, "VM-AXISBK", "Salary credited to your Axis Bank account? Pay Rs 999 for a year of free lounge access", nov(13)),
             // A friend paying a loan back, whatever the note of the transfer says.
             storeAsParsed(7, SALARY_SENDER, salarySms(), nov(7)).also { assertNotNull(test.loans.repayFromCredit(it.id, loan)) },
         )

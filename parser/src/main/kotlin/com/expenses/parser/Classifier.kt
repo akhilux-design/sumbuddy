@@ -65,7 +65,9 @@ internal object Classifier {
             "|\\b\\d{1,2}\\s?%\\s?(?:instant\\s)?(?:off|discount|cashback)\\b|\\bconvert\\b.{0,80}\\bemis?\\b" +
             "|\\b(?:get|win|earn)\\b.{0,25}\\b(?:cashback|rewards?|prizes?|scratch card)\\b|\\bmissed call\\b|\\bcoupon\\b" +
             "|\\b(?:instant|personal|pre-?approved|quick)\\s+(?:personal\\s+)?loan\\b|\\bloan\\s+of\\s+up\\s?to\\b" +
-            "|\\brefer(?:\\s+a)?\\s+friends?\\b|\\breferral\\b|\\bhurry\\b|\\blimited period\\b|\\bknow more\\b|\\bclick here\\b",
+            "|\\brefer(?:\\s+a)?\\s+friends?\\b|\\breferral\\b|\\bhurry\\b|\\blimited period\\b|\\bknow more\\b|\\bclick here\\b" +
+            // "Get $10 off on every $100 spent", "Rs 100 off on Rs 1,000 spent".
+            "|(?<![A-Za-z])${MoneySigns.TOKEN}\\.?\\s?\\d[\\d,]{0,15}(?:\\.\\d{1,2})?(?:/-)?\\s(?:instant\\s|extra\\s)?off\\son\\s(?:every\\b|each\\b|${MoneySigns.TOKEN}\\.?\\s?\\d)",
     )
 
     private val FAILED = rx(
@@ -101,7 +103,7 @@ internal object Classifier {
     private val OTP_GATE = Gated(OTP, "otp", "pass", "code", "pin")
     private val PROMOTION_GATE = Gated(
         PROMOTION, "approved", "t&c", "t & c", "offer", "apply now", "use code", "flat", "%", "convert", "get", "win", "earn",
-        "missed call", "coupon", "loan", "refer", "hurry", "limited period", "know more", "click here",
+        "missed call", "coupon", "loan", "refer", "hurry", "limited period", "know more", "click here", " off on",
     )
     private val FAILED_GATE = Gated(FAILED, "fail", "declin", "success", "could not", "process", "reject", "time", "reversed")
     private val REQUEST_GATE = Gated(REQUEST, "request", "mandate", "autopay", "standing", "umn")
@@ -198,26 +200,36 @@ internal object Classifier {
      */
     private val RATE_BEFORE = rx("\\b(?:every|each|per|when|if|once)\\s$|(?:points?|pts|miles|coins?|%)\\s?/\\s?$")
     private val ON_BEFORE = rx("\\bon\\s$")
+
+    /** "$10 off on $100 spent", "5% cashback on Rs 1,000 spent": the amount to spend for a reward. */
+    private val REWARD_ON_BEFORE = rx("\\b(?:off|cashback|discount)\\son\\s$")
+    private const val RATE_REACH = 16
+
     /** "On $500 spent you save Rs 1,475": what a spend would give. */
     private val SPENT_WOULD_GIVE = rx("^\\s?spent,?\\s(?:you\\s)?(?:save|earn|get|win)\\b")
 
     private fun isRate(text: String, amount: IntRange): Boolean {
-        val before = text.substring(maxOf(0, amount.first - NOT_DONE_REACH), amount.first)
-        return RATE_BEFORE.containsMatchIn(before) ||
+        val before = text.substring(maxOf(0, amount.first - RATE_REACH), amount.first)
+        return RATE_BEFORE.containsMatchIn(before) || REWARD_ON_BEFORE.containsMatchIn(before) ||
             (ON_BEFORE.containsMatchIn(before) && SPENT_WOULD_GIVE.containsMatchIn(text.substring(amount.last + 1)))
     }
 
-    /** The first completed action tied to an amount ("Rs.450 debited", "Paid Rs 20"; never to a rate, [isRate]), or null. */
+    /**
+     * The first completed action tied to an amount ("Rs.450 debited", "Paid Rs 20"; never to a rate, [isRate]), or null. A word
+     * after a rate is the rate's: "spent" of "$10 off on every $100 spent" says nothing of the $10 (W14, BW14-8).
+     */
     fun completedAction(text: String): Completed? {
         HINDI_PAST.find(text)?.let { return Completed(it.range.first, "debited") }
-        for (amount in Amounts.spans(text)) {
+        val amounts = Amounts.spans(text).toList()
+        for ((index, amount) in amounts.withIndex()) {
             if (isRate(text, amount)) continue
             val before = text.substring(maxOf(0, amount.first - BEFORE_REACH), amount.first)
             PAST_BEFORE_AMOUNT.find(before)?.let { m ->
                 val at = amount.first - before.length + m.range.first
                 if (isDone(text, at)) return Completed(at, m.groupValues[1].lowercase())
             }
-            var after = text.substring(amount.last + 1, minOf(text.length, amount.last + 1 + AFTER_REACH))
+            val next = amounts.getOrNull(index + 1)?.takeIf { isRate(text, it) }?.first ?: text.length
+            var after = text.substring(amount.last + 1, minOf(next, amount.last + 1 + AFTER_REACH))
             SENTENCE_END.find(after)?.let { after = after.substring(0, it.range.first) }
             for (m in PAST_WORD.findAll(after)) {
                 if (isDone(text, amount.last + 1 + m.range.first)) return Completed(amount.first, m.groupValues[1].lowercase())
@@ -357,8 +369,18 @@ internal object Classifier {
     private val APPROVAL_CODE = receiptCode("appr(?:oval)?|merchant")
     private val RECEIPT_CODE = receiptCode("appr(?:oval)?|merchant|auth(?:ori[sz]ation)?|confirmation")
 
+    /** After the amount: it is a threshold ("USD 50 or more", "USD 50 and above"), not one that was paid. */
+    private val THRESHOLD_AFTER = rx("^\\s?(?:(?:or|and|&)\\s?(?:more|above|higher|over)\\b|\\+)")
+
+    /** After "USD 5 charged": when a fee would be ("only if", "when", "on balance below USD 100"). Not "if not you". */
+    private val FEE_CONDITION = rx("^\\s(?:(?:only\\s)?(?:if|when|unless|for\\severy|per)\\b(?!\\snot\\b)|on\\s$GAP{0,40}?\\b(?:below|under|above|over)\\s$FOREIGN_AMT)")
+
+    /** A sentence of a tariff: "will attract 3.5% markup", "will be charged". */
+    private val WOULD_COST = rx("\\b(?:will|shall|would|may)\\s(?:attract|incur|be\\s(?:charged|levied))\\b")
+
     /**
      * Where the first foreign debit word ([FOREIGN_DEBIT]) starts, leaving out:
+     * - a threshold, a fee that would be charged or a tariff ([THRESHOLD_AFTER], [FEE_CONDITION], [WOULD_COST]; W14, BW14-8);
      * - one followed in its sentence by money coming back or in ([FOREIGN_MONEY_BACK], not hypothetical or negated): those
      *   words only name the amount, so a foreign refund, reversal or credit reads as money in, as before 1.0.0;
      * - a "transaction of" whose sentence says it did not happen, or is still to be approved ([foreignNotSpent]), or the next
@@ -371,6 +393,8 @@ internal object Classifier {
         val after = match.range.last + 1
         val end = FOREIGN_SENTENCE_END.find(text, after)?.range?.first ?: text.length
         val rest = text.substring(after, end)
+        if (THRESHOLD_AFTER.containsMatchIn(rest) || WOULD_COST.containsMatchIn(rest)) return@firstOrNull false
+        if (match.value.endsWith("charged", ignoreCase = true) && FEE_CONDITION.containsMatchIn(rest)) return@firstOrNull false
         if (FOREIGN_MONEY_BACK.findAll(rest).any { isDone(text, after + it.range.first) }) return@firstOrNull false
         !match.value.startsWith("transaction", ignoreCase = true) || !(foreignNotSpent(text, at, rest) || refusedNext(text, end))
     }?.range?.first?.takeUnless { holdsCode(text) }
@@ -425,6 +449,35 @@ internal object Classifier {
             },
         ).minOrNull()
         return Sides(debit, credit)
+    }
+
+    // ---- a purchase offered as EMIs ----
+
+    private const val EMI = "[A-Za-z]*EMIs?\\b"
+
+    /** "Convert your Rs 12,000 spent at CROMA into EMIs", "Turn your Rs 12,000 purchase into easy EMIs". */
+    private val TO_EMI = rx("\\b(?:convert|turn|split|change|break|pay)\\b$GAP{0,60}?$AMT$GAP{0,120}?\\b(?:into|to|in|as|with|via)\\b$GAP{0,30}?\\b$EMI")
+
+    /** "Your purchase of Rs 12,000 at CROMA is eligible for SmartEMI", or "has been converted to EMI". */
+    private val PURCHASE_FOR_EMI = rx(
+        "\\b(?:purchase|spend|transaction|txn|payment)s?\\sof\\s$AMT$GAP{0,140}?\\b(?:eligible\\sfor|converted\\s(?:in)?to)\\b$GAP{0,30}?\\b$EMI",
+    )
+
+    /** The same of an amount that was spent; a real alert that goes on so prints its date ([Dates]). */
+    private val SPENT_FOR_EMI = rx("$AMT$GAP{0,140}?\\b(?:eligible\\sfor|converted\\s(?:in)?to)\\b$GAP{0,30}?\\b$EMI")
+    private val EMI_AFTER = rx("^\\?\\s?(?:convert|turn|split|change|pay)\\b[^.!?\\n]{0,40}?\\b$EMI")
+
+    /**
+     * True for a bank's offer to turn a purchase into EMIs, which comes hours or days after the purchase and is none of its own
+     * (W14, BW14-27). Only the sentence of the amount counts: a real alert may end with "Convert to EMI".
+     */
+    fun isEmiOffer(text: String): Boolean {
+        if (!text.contains("emi", ignoreCase = true)) return false
+        val amount = Amounts.payment(text, Amounts.all(text)) ?: return false
+        val at = Sentences.around(text, amount.start)
+        val sentence = text.substring(at)
+        return TO_EMI.containsMatchIn(sentence) || PURCHASE_FOR_EMI.containsMatchIn(sentence) ||
+            (SPENT_FOR_EMI.containsMatchIn(sentence) && Dates.first(sentence) == null) || EMI_AFTER.containsMatchIn(text.substring(at.last + 1))
     }
 
     /** Direction from the earliest action word that is not hypothetical or negated, or null when the text has none. */
@@ -497,13 +550,36 @@ internal object Classifier {
      * it. A salary word counts only when no word of another kind is in the message, so a refund of tax cut from a
      * salary, a salary advance or interest paid into a salary account is never SALARY. Nor is a salary the person paid to
      * someone ([TO_BENEFICIARY], [TO_SOMEONES_ACCOUNT]) or an advert for salary accounts ([OFFERED_CREDIT], or an offer that
-     * names no account): SALARY is counted as income without asking, so it must be the person's own.
+     * names no account): SALARY is counted as income without asking, so it must be the person's own, and the amount read must
+     * be the salary's ([isSalarysAmount]).
      */
     fun moneyIn(text: String, direction: Direction): MoneyInKind? {
         if (direction != Direction.CREDIT) return null
         NOT_INCOME_KINDS.firstOrNull { (_, words) -> words.containsMatchIn(text) }?.let { return it.first }
-        return if (saysSalary(text) && !isSomeoneElsesOrOffered(text)) MoneyInKind.SALARY else null
+        return if (saysSalary(text) && !isSomeoneElsesOrOffered(text) && isSalarysAmount(text)) MoneyInKind.SALARY else null
     }
+
+    /**
+     * Whether the amount that is read is the salary's (W14, BW14-3): an advert may open with it ("Your salary is credited! Make it
+     * grow: open an FD of Rs 10,000", "Salary credited? Pay Rs 999 for"). The salary word stands in the amount's sentence, or
+     * that sentence says that money came, or the message prints the account's digits. Never when the salary is in a question, or
+     * when the words before the amount tell the person to do something with it.
+     */
+    private fun isSalarysAmount(text: String): Boolean {
+        val amount = Amounts.payment(text, Amounts.all(text)) ?: return false
+        val at = Sentences.around(text, amount.start)
+        val sentence = text.substring(at)
+        if (TO_DO_BEFORE.containsMatchIn(text.substring(at.first, amount.start))) return false
+        val salaries = SALARY.findAll(text).toList()
+        if (salaries.all { Sentences.end(text, it.range.last + 1)?.value == "?" }) return false
+        return salaries.any { it.range.first in at } || MONEY_CAME.containsMatchIn(sentence) || ACCOUNT_DIGITS.containsMatchIn(text)
+    }
+
+    /** What an advert asks the person to do, before its amount: "Invest", "open an FD of", "Start a SIP from", "Pay". Not "pay for Nov of". */
+    private val TO_DO_BEFORE = rx(
+        "(?:^|[:;,!–-]\\s?|\\b(?:and|to|now|please|or)\\s)\\W*(?:invest|open|start|book|buy|shop|spend|upgrade|apply|activate|save|deposit|pay(?!\\s(?:of|for|slip|roll|day|date)\\b))\\b",
+    )
+    private val MONEY_CAME = rx("\\b(?:credited|received|deposited)\\b|\\bin\\s(?:to\\s)?your\\s(?:[A-Za-z]+\\s){0,3}(?:a/c|acct?|account)\\b")
 
     private fun isSomeoneElsesOrOffered(text: String): Boolean =
         TO_BENEFICIARY.containsMatchIn(text) ||

@@ -26,6 +26,7 @@ class SmsParser(private val zone: ZoneId = ZoneId.of("Asia/Kolkata")) {
             }
             return ParseResult.Skipped(reason)
         }
+        if (Classifier.isEmiOffer(skipText)) return ParseResult.Skipped(SkipReason.PROMOTION)
         if (Classifier.isSelfTransfer(skipText)) return ParseResult.Skipped(SkipReason.SELF_TRANSFER)
 
         // Biller and merchant receipts duplicate the bank's SMS for the same payment: only the bank's one counts.

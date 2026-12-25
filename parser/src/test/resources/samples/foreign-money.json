@@ -488,5 +488,33 @@
     "body": "Auth code 482913 for transaction of USD 20.00 at STEAM on HDFC Bank Card XX4521.",
     "receivedAt": "2026-12-12T12:39:00+05:30",
     "expect": { "type": "skipped", "reason": "NOT_FINANCIAL" }
+  },
+  {
+    "id": "fx-tariff-will-attract-a-markup",
+    "sender": "VM-HDFCBK",
+    "body": "International transaction of USD 50 or more on card XX4521 will attract 3.5% markup from 1 Jan 2027",
+    "receivedAt": "2026-12-20T10:15:00+05:30",
+    "expect": { "type": "skipped", "reason": "NOT_FINANCIAL" }
+  },
+  {
+    "id": "fx-tariff-fee-charged-only-if",
+    "sender": "VM-HDFCBK",
+    "body": "Annual fee of USD 99 charged only if spends are under USD 1000",
+    "receivedAt": "2026-12-20T10:15:00+05:30",
+    "expect": { "type": "skipped", "reason": "NOT_FINANCIAL" }
+  },
+  {
+    "id": "fx-spend-then-an-offer-in-dollars",
+    "sender": "VM-ICICIB",
+    "body": "USD 20.00 spent on ICICI Bank Card XX9012 on 20-Dec-26 at STEAM. Get $10 off on every $100 spent.",
+    "receivedAt": "2026-12-20T10:15:00+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 2000, "currency": "USD", "counterparty": "Steam" }
+  },
+  {
+    "id": "fx-charged-if-not-you-is-a-payment",
+    "sender": "VM-HDFCBK",
+    "body": "USD 45.00 charged on card XX4521 at NETFLIX if not you call 1800",
+    "receivedAt": "2026-12-20T10:15:00+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 4500, "currency": "USD", "counterparty": "Netflix" }
   }
 ]

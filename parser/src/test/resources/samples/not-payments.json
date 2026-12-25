@@ -507,5 +507,68 @@
     "body": "Get 5% off when Rs 500 spent on your HDFC Bank Card. T&C apply",
     "receivedAt": "2026-12-12T12:35:00+05:30",
     "expect": { "type": "skipped", "reason": "PROMOTION" }
+  },
+  {
+    "id": "promo-dollars-off-on-every-100-dollars-spent",
+    "sender": "VM-HDFCBK",
+    "body": "Get $10 off on every $100 spent with HDFC Bank Card 4521. T&C apply.",
+    "receivedAt": "2026-12-20T10:15:00+05:30",
+    "expect": { "type": "skipped", "reason": "PROMOTION" }
+  },
+  {
+    "id": "promo-shop-and-get-dollars-off",
+    "sender": "VM-HDFCBK",
+    "body": "Shop at AMAZON.COM and get $10 off on every $100 spent with HDFC Bank Card 4521",
+    "receivedAt": "2026-12-20T10:15:00+05:30",
+    "expect": { "type": "skipped", "reason": "PROMOTION" }
+  },
+  {
+    "id": "promo-dollar-cashback-on-every-100-dollars-spent-abroad",
+    "sender": "VM-HDFCBK",
+    "body": "Get $10 cashback on every $100 spent abroad with HDFC Bank Card 4521. T&C apply.",
+    "receivedAt": "2026-12-20T10:15:00+05:30",
+    "expect": { "type": "skipped", "reason": "PROMOTION" }
+  },
+  {
+    "id": "promo-rupees-off-on-every-1000-rupees-spent",
+    "sender": "VM-HDFCBK",
+    "body": "Get Rs 100 off on every Rs 1000 spent with HDFC Bank Card 4521. T&C apply.",
+    "receivedAt": "2026-12-20T10:15:00+05:30",
+    "expect": { "type": "skipped", "reason": "PROMOTION" }
+  },
+  {
+    "id": "emi-offer-convert-sms",
+    "sender": "VM-HDFCBK",
+    "body": "Convert your Rs.12,000 spent at CROMA on Credit Card XX4521 into EMIs. Tap to apply",
+    "receivedAt": "2026-12-20T10:15:00+05:30",
+    "expect": { "type": "skipped", "reason": "PROMOTION" }
+  },
+  {
+    "id": "emi-offer-turn-sms",
+    "sender": "VM-AXISBK",
+    "body": "Turn your Rs 12,000 purchase at CROMA into easy EMIs",
+    "receivedAt": "2026-12-20T10:15:00+05:30",
+    "expect": { "type": "skipped", "reason": "PROMOTION" }
+  },
+  {
+    "id": "emi-offer-asks-sms",
+    "sender": "VM-HDFCBK",
+    "body": "Rs 12,000 spent at CROMA? Convert it to EMI at 14% p.a.",
+    "receivedAt": "2026-12-20T10:15:00+05:30",
+    "expect": { "type": "skipped", "reason": "PROMOTION" }
+  },
+  {
+    "id": "emi-offer-eligible-sms",
+    "sender": "VM-HDFCBK",
+    "body": "Your recent purchase of Rs.12,000 at CROMA on your HDFC Bank Credit Card ending 4521 is eligible for SmartEMI.",
+    "receivedAt": "2026-12-20T10:15:00+05:30",
+    "expect": { "type": "skipped", "reason": "PROMOTION" }
+  },
+  {
+    "id": "spent-then-convert-to-emi-sms",
+    "sender": "VM-HDFCBK",
+    "body": "Rs.12000.00 spent on HDFC Bank Card x4521 at CROMA on 2026-12-20. Convert to EMI: https://hdfc.bank/x",
+    "receivedAt": "2026-12-20T10:15:00+05:30",
+    "expect": { "type": "payment", "direction": "DEBIT", "amountMinor": 1200000, "currency": "INR", "counterparty": "Croma" }
   }
 ]

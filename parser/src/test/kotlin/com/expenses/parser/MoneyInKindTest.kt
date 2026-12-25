@@ -110,6 +110,28 @@ class MoneyInKindTest {
         assertEquals(MoneyInKind.SALARY, read("VM-HDFCBK", salary).moneyIn)
     }
 
+    /**
+     * W14 review (BW14-3): an advert may open with the salary and then print an amount of its own, to spend. The amount that is
+     * counted as income must be the salary's.
+     */
+    @Test
+    fun anAdvertsAmountAfterTheSalaryIsNotASalary() {
+        val adverts = listOf(
+            "Your salary is credited! Make it grow: open an FD of Rs 10,000 at 7.1% p.a. -HDFC Bank",
+            "Salary credited to your HDFC Bank account? Pay Rs 999 for a year of free lounge access",
+            "Salary credited! Invest Rs 5,000 today in a SIP from your A/c XX4521",
+            "Your salary is credited. Now book a holiday from Rs 9,999 with HDFC Bank",
+        )
+        for ((index, body) in adverts.withIndex()) assertNull("advert $index", read("VM-HDFCBK", body).moneyIn)
+        val salaries = listOf(
+            "Your salary has been credited. INR 85,000.00 in A/c XX4521 on 30-11-26. -HDFC Bank",
+            "Your salary is here! Rs 85,000 credited. Invest Rs 5,000 in SIP today. -HDFC Bank",
+            "INR 85,000.00 credited to your A/c XX4521 towards SALARY NOV 2026. Avl bal INR 90,000",
+            "Pay for Nov: salary of Rs 85,000.00 credited to A/c XX4521",
+        )
+        for ((index, body) in salaries.withIndex()) assertEquals("salary $index", MoneyInKind.SALARY, read("VM-HDFCBK", body).moneyIn)
+    }
+
     @Test
     fun aWordCountsOnlyWhole() {
         val cafe = "Rs 1,500.00 credited to A/c XX4521 on 02-12-26 by UPI from INTERESTING TIMES CAFE. -Axis Bank"
