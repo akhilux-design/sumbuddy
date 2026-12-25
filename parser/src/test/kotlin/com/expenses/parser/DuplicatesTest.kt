@@ -1,6 +1,9 @@
 package com.expenses.parser
 
+import java.time.Instant
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class DuplicatesTest {
@@ -133,5 +136,21 @@ class DuplicatesTest {
         assertEquals(Reporter.OtherSms, Reporter.ofSms("VM-SWIGGY"))
         assertEquals("VM-HDFCBK", bankCopy.sms.sender)
         assertEquals(bankCopy.sms.receivedAtMillis, bankCopy.atMillis)
+    }
+
+    /** Only two UPI references of about that day tell two payments apart; an id of the app's or the shop's own says nothing. */
+    @Test fun twoUpiReferencesAreTwoPayments() {
+        val at = Instant.parse("2026-11-16T09:00:00Z").toEpochMilli()
+        assertTrue(Duplicates.areTwoUpiPayments("632011112222", "632099990001", at))
+        // Around midnight the two may begin with different days.
+        assertTrue(Duplicates.areTwoUpiPayments("631911112222", "632011112222", at))
+        for ((a, b) in listOf(
+            "632011112222" to "632011112222", "632011112222" to null, null to null, "632011112222" to "778812349901",
+            "632011112222" to "T2511161305123456789012", "632011112222" to "SW778812349", "778812349901" to "778812349902", "632011112222" to "610011112222",
+        )) {
+            assertFalse("$a, $b", Duplicates.areTwoUpiPayments(a, b, at) || Duplicates.areTwoUpiPayments(b, a, at))
+        }
+        val newYear = Instant.parse("2026-12-31T20:00:00Z").toEpochMilli()
+        assertTrue(Duplicates.areTwoUpiPayments("636511112222", "700111112222", newYear))
     }
 }

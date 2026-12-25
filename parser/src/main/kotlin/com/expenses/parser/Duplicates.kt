@@ -1,5 +1,8 @@
 package com.expenses.parser
 
+import java.time.Instant
+import java.time.ZoneId
+
 /** Who reported a payment the phone read (1.0.0). */
 sealed interface Reporter {
     /** An SMS whose header [Banks.fromSender] knows. */
@@ -102,6 +105,24 @@ object Duplicates {
         }
         return items.filterIndexed { index, _ -> !drop[index] }
     }
+
+    /**
+     * Whether two reports of about the time [atMillis] that print the references [a] and [b] are of two payments: both are UPI
+     * references and not the same. Any other pair says nothing: an app or a shop prints an id of its own ("Txn ID
+     * 778812349901", "T2511161305...") beside the UPI reference the bank prints for the same payment.
+     *
+     * A UPI reference is 12 digits and begins with the last digit of the year and the day of the year ("6320..." on 16
+     * November 2026); a day either way is taken as well.
+     */
+    fun areTwoUpiPayments(a: String?, b: String?, atMillis: Long): Boolean {
+        if (a == null || b == null || a == b) return false
+        val day = Instant.ofEpochMilli(atMillis).atZone(INDIA).toLocalDate()
+        val starts = (-1L..1L).map { day.plusDays(it) }.map { "${it.year % 10}${it.dayOfYear.toString().padStart(3, '0')}" }
+        return listOf(a, b).all { reference -> UPI_REFERENCE.matches(reference) && starts.any(reference::startsWith) }
+    }
+
+    private val UPI_REFERENCE = Regex("\\d{12}")
+    private val INDIA = ZoneId.of("Asia/Kolkata")
 
     private fun couldBeOne(a: ReadPayment, b: ReadPayment, windowMillis: Long): Boolean {
         val p = a.payment

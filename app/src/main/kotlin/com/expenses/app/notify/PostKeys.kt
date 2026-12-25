@@ -20,13 +20,13 @@ object PostKeys {
     private const val HEX = "0123456789abcdef"
 
     /**
-     * This one post: the notification's [notificationKey], its `Notification.when` ([whenMillis]) and its facts
-     * ([factsKey]). The very same post seen again (a listener reconnect, `getActiveNotifications`) gives the same key
+     * This one post: the notification's [notificationKey], its `Notification.when` ([whenMillis]), its facts ([factsKey])
+     * and whether it is [plain], which an update of it may be though it says the same and keeps its time. The very same post seen again (a listener reconnect, `getActiveNotifications`) gives the same key
      * while the parser reads it the same way; the pipeline also knows the post by its [slotKey] and post time, which do
      * not hang on the parser (W3 deep review).
      */
-    fun postKey(notificationKey: String, whenMillis: Long, factsKey: String?): String =
-        hash(notificationKey, whenMillis.toString(), factsKey.orEmpty())
+    fun postKey(notificationKey: String, whenMillis: Long, factsKey: String?, plain: Boolean = false): String =
+        hash(notificationKey, whenMillis.toString(), factsKey.orEmpty(), if (plain) "plain" else "")
 
     /** The alert's place in the shade: the notification's [notificationKey] alone, the same when the app updates it. */
     fun slotKey(notificationKey: String): String = hash(notificationKey)

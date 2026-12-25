@@ -40,11 +40,12 @@ import kotlinx.coroutines.flow.first
  *   is posted (a tap opens Money received) and nothing is settled. Money into an account the person switched off is
  *   left alone.
  *
- * Only a payment that may act by itself settles anything ([IngestResult.actsAlone]; 1.0.0): one from an SMS, or from an
+ * Only a payment that may act by itself settles a friend's debt ([IngestResult.actsAlone]; 1.0.0): one from an SMS, or from an
  * alert that is one of the known forms. Money read from an email, which anyone can send, or from any other alert is
  * asked about even when the match is clear, and such a debit never matches a pending UPI payment. When the bank's own
  * SMS or a plain alert of it comes, that is matched as any other ([IngestResult.takenOver]), unless the person answered
- * the question meanwhile.
+ * the question meanwhile. An SMS that may be a payment stored before ([IngestResult.again]) asks too, or, for a pending UPI
+ * payment, must name the friend.
  *
  * When both people have the app, both phones see the payment: the payer's debit and the receiver's credit. Every
  * settlement matched from SMS takes an id both phones work out the same way (`GroupsRepository.recordSmsSettlement`),
@@ -109,11 +110,13 @@ class SettlementMatcher(
         val (takenOverCredits, takenOverDebits) = result.takenOver.partition { it.direction == Direction.CREDIT }
         for (debit in result.detected + takenOverDebits) {
             if (pending.isEmpty()) break
-            if (guard { result.actsAlone(debit) && matchDebit(debit, pending) } == true) handled += debit.id
+            if (guard { result.isSure(debit) && matchDebit(debit, pending, mustNameThem = debit.id in result.again) } == true) handled += debit.id
         }
         val now = clock.instant()
         pending.filter { it.startedAt.isBefore(now.minus(UPI_WINDOW)) }.forEach { extras.deletePendingUpi(it.id) }
         for (credit in result.credits) {
+            // It may be money the person said is no friend paying back.
+            if (guard { result.again[credit.id].orEmpty().any { expenses.saidNotPaidBack(it) } } == true) continue
             if (guard { matchCredit(credit, actsAlone = result.actsAlone(credit)) } == true) handled += credit.id
         }
         for (credit in takenOverCredits) {
@@ -125,9 +128,12 @@ class SettlementMatcher(
     /**
      * Settles the pending UPI payment [debit] is, if any. True when it did. Only a payment that may be UPI counts: a
      * card, ATM, wallet or bank transfer SMS never shows a UPI ID, and taking it would hide real spending for good. The
-     * caller asks [IngestResult.actsAlone] first.
+     * caller asks [IngestResult.isSure] first.
+     *
+     * @param mustNameThem whether only a payment that names the friend counts, not just one of the amount: [debit] may be a
+     * payment stored before ([IngestResult.again]), and that one may have been to a shop.
      */
-    private suspend fun matchDebit(debit: Expense, pending: MutableList<PendingUpiEntity>): Boolean {
+    private suspend fun matchDebit(debit: Expense, pending: MutableList<PendingUpiEntity>, mustNameThem: Boolean): Boolean {
         if (debit.direction != Direction.DEBIT || debit.currency != Expense.INR) return false
         if (debit.paidWith !in MAY_BE_UPI) return false
         val at = debit.smsReceivedAt ?: debit.occurredAt
@@ -144,6 +150,7 @@ class SettlementMatcher(
             val smsVpa = debit.counterpartyVpa?.trim()?.takeIf { it.isNotEmpty() }
             val friendVpa = friend.upiId?.trim()?.takeIf { it.isNotEmpty() }
             if (smsVpa != null && friendVpa != null && !smsVpa.equals(friendVpa, ignoreCase = true)) continue
+            if (mustNameThem && !CreditMatching.nameMatches(listOf(friend.name), listOf(friend.upiId), debit.counterparty, debit.counterpartyVpa)) continue
             val me = detail.group.myMemberId
             if (detail.settlements.any { it.isFriendsSmsRecordOf(row, me) }) {
                 // The friend's phone recorded this repayment from its money-in SMS first, and this phone has it: the

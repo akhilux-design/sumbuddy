@@ -167,7 +167,7 @@ object CreditMatching {
         nameMatches(friend.transfers.map { it.name }, friend.transfers.map { it.upiId }, counterparty, counterpartyVpa)
 
     /** [nameMatches] for a friend known by [names] and [upiIds], one of each per group. */
-    private fun nameMatches(names: List<String>, upiIds: List<String?>, counterparty: String?, counterpartyVpa: String?): Boolean {
+    fun nameMatches(names: List<String>, upiIds: List<String?>, counterparty: String?, counterpartyVpa: String?): Boolean {
         val vpa = counterpartyVpa?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }
         if (vpa != null && upiIds.any { it?.trim()?.lowercase() == vpa }) return true
         val smsWords = words(counterparty) + words(vpa?.substringBefore('@'))
@@ -202,6 +202,22 @@ object CreditMatching {
             ofFriend.groupBy { it.day }.values.count { day -> day.size > 1 && day.sumOf { it.amountMinor } == amountMinor }
         paid > earlier.count { nameMatches(names, upiIds, it.counterparty, it.counterpartyVpa) }
     }
+
+    /**
+     * Whether money in of [amountMinor] from [counterparty] or [counterpartyVpa] may be what one of [settled] was matched
+     * from: a settle-up of exactly that amount by whoever paid it (the person may have said that it was this friend, whatever name
+     * it has), several of one friend and day that add up to it, or one of no more than it by the friend it names. What
+     * another friend settled the same day says nothing of it.
+     *
+     * @param settled the settle-ups to the person matched from a message and dated within a day of the money in.
+     */
+    fun mayHaveSettled(amountMinor: Long, counterparty: String?, counterpartyVpa: String?, settled: List<SettledUp>): Boolean =
+        settled.groupBy { personKeyOf(it.member) }.values.any { ofFriend ->
+            ofFriend.any { it.amountMinor == amountMinor } ||
+                ofFriend.groupBy { it.day }.values.any { day -> day.sumOf { it.amountMinor } == amountMinor } ||
+                (ofFriend.any { it.amountMinor <= amountMinor } &&
+                    nameMatches(ofFriend.map { it.member.name }, ofFriend.map { it.member.upiId }, counterparty, counterpartyVpa))
+        }
 
     private fun words(text: String?): Set<String> =
         text.orEmpty().lowercase().split(WORD_SPLIT).filter { it.length >= MIN_WORD }.toSet()

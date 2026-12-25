@@ -220,7 +220,9 @@ income needs, another currency, SBI Card's autopay, the amount of an offer read 
   and `Duplicates.compare(earlier, later)` gives `Keep.BOTH`, `FIRST` or `SECOND`; `keepBankCopies` uses it, so SMS
   against SMS gives exactly the answers above. Two notifications of the same app are one payment only with the same
   reference (two ₹20 teas stay two); a notification and an SMS that is not a bank's, or two different apps, keep the
-  first; a bank SMS wins in either order.
+  first; a bank SMS wins in either order. The app asks more of a pair with a notification in it (`docs/architecture.md`):
+  `Duplicates.areTwoUpiPayments` tells two payments from one by their UPI references, and by nothing else that is printed
+  as an id.
 
 ## Money in: what it says it is (1.0.0)
 

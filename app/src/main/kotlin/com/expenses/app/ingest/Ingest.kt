@@ -85,6 +85,9 @@ interface IngestPipeline {
  * settle and split look at them ([NewPaymentsHook]).
  * @param plain 1.0.0: the ids of the payments above that were read from a plain alert
  * ([com.expenses.parser.ParsedPayment.plain]). Ask [actsAlone], not this.
+ * @param again 1.0.0: the payments above that may be ones stored before, by the ids of those. A bank's SMS and an app's
+ * alert of one payment can come more than 15 minutes apart, or name its payer in two ways, and then nothing tells one
+ * payment from two. It is listed as a payment of its own, and waits or is asked about ([actsAlone]).
  * @param newAccounts accounts seen for the first time.
  * @param cardBills card bills stored or updated.
  * @param reviewItems new Needs review items.
@@ -110,13 +113,21 @@ data class IngestResult(
     val incomeAsks: List<Expense> = emptyList(),
     val takenOver: List<Expense> = emptyList(),
     val plain: Set<Long> = emptySet(),
+    val again: Map<Long, List<Long>> = emptyMap(),
 ) {
     /**
-     * Whether [expense], one of the payments of this result, may do something by itself: settle a friend's balance or a
-     * started Pay by UPI, or be split by "Do this every time". An SMS may, as before 1.0.0. A payment read from a
-     * notification may only when its alert is plain; every other one waits or is asked about.
+     * Whether [expense], one of the payments of this result, may do something by itself: settle a friend's balance or be
+     * split by "Do this every time". An SMS may, as before 1.0.0, and a payment read from a notification only when its
+     * alert is plain; neither may when it can be a payment that was stored before ([again]). Every other one waits or is
+     * asked about.
      */
-    fun actsAlone(expense: Expense): Boolean = expense.notificationApp == null || expense.id in plain
+    fun actsAlone(expense: Expense): Boolean = isSure(expense) && expense.id !in again
+
+    /**
+     * Whether the report [expense] was read from says for sure that it happened: an SMS or a plain alert. That is enough
+     * for a Pay by UPI the person started when the payment names the friend, for it can be settled only once.
+     */
+    fun isSure(expense: Expense): Boolean = expense.notificationApp == null || expense.id in plain
 }
 
 /**
@@ -155,7 +166,8 @@ class NotificationPost(
  *   account only when the phone already knows it (never made). A copy that is plain takes the row over when no report of
  *   it so far could act by itself (an email, an alert that is not plain): it is updated in place, as the bank's SMS
  *   would, and is in [IngestResult.takenOver] when the hooks may look at it. A debit waits (DETECTED), a credit is
- *   ADDED. A payment in another currency is Just me.
+ *   ADDED. A payment in another currency is Just me. Money in an alert says another payer sent is no copy, and nor is a
+ *   sure report of a payment whose alert the person ignored: what they ignored may not have gone through.
  * - Unreadable: only counted (UNREADABLE); no Needs review item, which would keep text. Skipped or a card bill:
  *   SKIPPED.
  * - Every post read leaves exactly one [com.expenses.app.data.model.ReadNotification] row: hashes and the outcome.

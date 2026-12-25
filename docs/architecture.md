@@ -522,6 +522,9 @@ data class IngestResult(
     val duplicates: Int, val skipped: Int, val alreadyRead: Int,
     val firstRead: List<SmsTimes>,   // times of the messages this call marked read itself, oldest first
     val incomeAsks: List<Expense>,   // the credits Home may ask "Is this income?" about
+    val takenOver: List<Expense>,    // stored rows a sure report stands for now ("What acts by itself", below)
+    val plain: Set<Long>,            // which of the rows a plain alert gave
+    val again: Map<Long, List<Long>>, // rows that may be payments stored before, with the ids of those
 )
 
 class NotificationPost(val packageName: String, val notificationKey: String, val whenMillis: Long, val notification: AppNotification)
@@ -545,7 +548,12 @@ fun interface NotificationIngest {
    non-bank sender and a new bank SMS reports the same payment, update the stored row in place with the bank SMS's
    fields, keeping its id, status, category, note, scope and a payee the person changed (told by reading a kept text
    again, or by the hash of what a notification said). The stored row may have come from a notification (1.0.0): the
-   bank's SMS takes it over the same way and clears `notificationApp`.
+   bank's SMS takes it over the same way and clears `notificationApp`; so does any other SMS when that row could only
+   ask, for the app does not know every bank's header. Of several rows it takes the one with its reference, else its
+   payee, else the nearest in time; never one with another UPI reference (`Duplicates.areTwoUpiPayments`: 12 digits that
+   begin with the year and day; an id of the app's or the shop's own says nothing). A row the person ignored, whose alert
+   could only ask, is not taken over: that alert may have been of a payment that did not go through, so the SMS gives a new
+   row, in `again`.
 4. DEBIT → `Expense(status = DETECTED, source = SMS)`, never ADDED. CREDIT → `status = ADDED` (listed, never part of
    spending); it gets an income category when `IncomeAsk.countsAs` says so (the payer's rule, or the message's salary
    words from a bank), and is given back in `incomeAsks` when `IncomeAsk.asks` does. Category otherwise from
@@ -579,12 +587,16 @@ new waiting payment at most a day old.
 
 **What acts by itself.** `IngestResult.actsAlone(expense)` is the one place that says it, and settle up and the automatic
 split ask it: true for an SMS, and for a notification only when its alert is plain (`ParsedPayment.plain`, a form known word
-for word; parser/README.md "Payment notifications"). `IncomeAsk.countsAs` asks the same of the reading. Every other
+for word; parser/README.md "Payment notifications"), and for neither when it may be a payment stored before (`again`): an
+alert and another report of the same amount up to 12 hours apart whose payees do not tell them apart
+(`SmsIngestPipeline.seenBefore`). A Pay by UPI the person started is settled by such an SMS all the same, once, when the
+payment names the friend. `IncomeAsk.countsAs` asks the same of the reading. Every other
 notification payment waits or is asked about. When the bank's SMS (`IngestPipeline` step 3) or a plain alert ("Reading
 payment notifications") later stands for such a row, the row is in `IngestResult.takenOver`: settle up and the automatic
 split look at it then; the lending question and "Payment detected" do not come a second time. Left out is a payment that
-was split before and undone (`grp_link_priors`), money in a loan uses, that a settle-up may be already, or that the person
-answered "No, something else" about (a mark in `category_rules`, `IncomeRules`).
+was split before and undone (`grp_link_priors`) or that the person edited (another payee or category, or a note), and money
+in that a loan uses, that a settle-up with the same friend or of its amount may be already, or that the person answered
+"No, something else" about (a mark in `category_rules`, `IncomeRules`).
 
 ### Review payments and bulk Add
 
@@ -962,7 +974,10 @@ Part of 1.0.0, off until the person turns it on (docs/product.md "Small payments
   alert posted again with the same facts within 10 minutes is a DUPLICATE; so is a payment a stored row already is
   (`Duplicates.compare`: a notification never rewrites a stored row, a bank's SMS that comes later does), with one
   exception: a waiting payment or money in that could only ask so far (`PAYMENT_UNSURE`) is taken over by a plain alert,
-  unless that names another payee. It is updated in place, as a bank's SMS would. Anything else is a new row, DETECTED for
+  unless that names another payee; an alert its app completes in place ("Tap to view." comes a moment after the title) takes
+  its own row over so. It is updated in place, as a bank's SMS would. No copy is money in that a plain alert says another
+  payer sent (or any payment app's alert beside another payment app's), an alert with another UPI reference, or a plain
+  alert after one the person ignored. Anything else is a new row, DETECTED for
   money out and ADDED for money in, with `notificationApp` and no text. It uses an account only when the phone knows it
   already, and never makes one. What could not be read is counted (`UNREADABLE`) and not kept for Needs review, which would
   mean keeping its text. Then `NewPaymentsFollowUp`, as after an SMS.

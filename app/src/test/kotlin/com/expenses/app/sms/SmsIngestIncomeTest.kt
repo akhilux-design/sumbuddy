@@ -231,6 +231,30 @@ class SmsIngestIncomeTest {
         assertEquals(200_100L, test.expenses.income())
     }
 
+    /** The bank's SMS of money an alert told of more than 15 minutes before counts it only when nothing did, and nobody said no. */
+    @Test fun aLateSmsCountsNoMoneyASecondTime() = runTest {
+        test.expenses.moneyIn(100, nov(1), payer = "Sunita Sharma").let { test.expenses.countAsIncome(it, Category.POCKET_MONEY, everyTime = true) }
+        fun ofDay(day: Int, text: String = UPI_FROM_SUNITA) = text.replace("09-11-26", "%02d-11-26".format(day)).replace("6320123400", "63201234%02d".format(day))
+
+        // Counted by the payer's rule with the alert.
+        pipeline.ingestNotification(post(GPAY, "k1", "Sunita Sharma paid you ₹2,000.00", "Tap to view.", nov(9, 8, 40)))
+        assertEquals(200_100L, test.expenses.income())
+        val late = pipeline.ingest(listOf(sms(1, "VM-HDFCBK", ofDay(9), nov(9, 9, 0))))
+        assertEquals(Category.OTHER, late.credits.single().category)
+        assertTrue(late.incomeAsks.isEmpty())
+
+        // Taken out of income by the person.
+        val out = pipeline.ingestNotification(post(GPAY, "k2", "Sunita Sharma paid you ₹2,000.00", "Tap to view.", nov(11, 8, 40))).credits.single()
+        test.expenses.notIncome(out.id, dontCountByItself = false)
+        pipeline.ingest(listOf(sms(2, "VM-HDFCBK", ofDay(11), nov(11, 9, 0))))
+        assertEquals(200_100L, test.expenses.income())
+
+        // The first report could not count it: the SMS does.
+        pipeline.ingestNotification(post(GMAIL, "m1", "HDFC Bank InstaAlerts", ofDay(13, UPI_EMAIL), nov(13, 8, 40), AppKind.EMAIL))
+        pipeline.ingest(listOf(sms(3, "VM-HDFCBK", ofDay(13), nov(13, 9, 0))))
+        assertEquals(400_100L, test.expenses.income())
+    }
+
     /** The same words with one more are not the known alert: listed, not counted, until the bank's SMS. */
     @Test fun aPayersRuleDoesNotCountAnAlertThatIsNotPlain() = runTest {
         test.expenses.moneyIn(100, nov(1), payer = "Sunita Sharma").let { test.expenses.countAsIncome(it, Category.POCKET_MONEY, everyTime = true) }

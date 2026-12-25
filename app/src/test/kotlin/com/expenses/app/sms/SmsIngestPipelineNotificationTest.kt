@@ -532,17 +532,21 @@ class SmsIngestPipelineNotificationTest {
         assertTrue(autopay("k1", "Zomato", nov(16, 9, 1)).takenOver.isEmpty())
         assertEquals(swiggy, test.expenses.get(swiggy.id))
 
-        // One the person decided about.
+        // One the person ignored: the row stays as it was, and the payment that was made is one of its own.
         val uber = email("m2", upiEmail("uber@axis", "UBER", REF_2), nov(16, 11, 0)).detected.single()
         test.expenses.ignore(uber.id)
-        assertTrue(autopay("k2", "Uber", nov(16, 11, 1)).takenOver.isEmpty())
+        val paid = autopay("k2", "Uber", nov(16, 11, 1))
+        assertTrue(paid.takenOver.isEmpty())
+        assertEquals(mapOf(paid.detected.single().id to listOf(uber.id)), paid.again)
+        assertFalse(paid.actsAlone(paid.detected.single()))
         assertEquals(GMAIL, test.expenses.get(uber.id)!!.notificationApp)
+        assertEquals(ExpenseStatus.IGNORED, test.expenses.get(uber.id)!!.status)
 
         // An email after the plain alert.
         val chai = autopay("k3", "Chaayos", nov(16, 15, 0)).detected.single()
         assertTrue(email("m3", upiEmail("chaayos@icici", "CHAAYOS", REF_3), nov(16, 15, 1)).takenOver.isEmpty())
         assertEquals(chai, test.expenses.get(chai.id))
-        assertEquals(3, count("expenses"))
+        assertEquals(4, count("expenses"))
     }
 
     @Test fun aBankSmsFirstMakesTheNotificationACopy() = runTest {
@@ -557,8 +561,8 @@ class SmsIngestPipelineNotificationTest {
     }
 
     @Test fun aNotificationAndAPaymentAppsSmsKeepTheFirst() = runTest {
-        // The notification first: the app's SMS is the copy, whichever app sent it.
-        pipeline.ingestNotification(post(PHONEPE, "k1", "Paid ₹450 to Swiggy", "", nov(16, 13, 1)))
+        // A plain alert first: the app's SMS is the copy, whichever app sent it.
+        autopay("k1", "Swiggy", nov(16, 13, 1), amount = "450.00")
         val appSms = pipeline.ingest(listOf(sms(1, APP_SMS, SWIGGY_APP, nov(16, 13, 2))))
         assertEquals(1, appSms.duplicates)
 
@@ -567,6 +571,48 @@ class SmsIngestPipelineNotificationTest {
         val notification = pipeline.ingestNotification(post(GPAY, "k2", "Paid ₹60 to Chai Point", "", nov(16, 15, 1)))
         assertEquals(1, notification.duplicates)
         assertEquals(2, count("expenses"))
+
+        // An alert that may only ask first: the SMS stands for it, and the bank's SMS for that one.
+        val asks = pipeline.ingestNotification(post(PHONEPE, "k3", "Paid ₹500 to Uber", "", nov(16, 17, 0))).detected.single()
+        assertEquals("UPI", asks.paidWith.name)
+        val taken = pipeline.ingest(listOf(sms(3, APP_SMS, "Rs.500.00 paid to Uber. Ref no 5567781234. Thank you.", nov(16, 17, 1))))
+        assertEquals(listOf(asks.id), taken.takenOver.map { it.id })
+        assertTrue(taken.actsAlone(taken.takenOver.single()))
+        assertEquals(APP_SMS, test.expenses.get(asks.id)!!.smsSender)
+        assertEquals("UPI", test.expenses.get(asks.id)!!.paidWith.name)
+        pipeline.ingest(listOf(sms(4, HDFC, UBER_BANK, nov(16, 17, 2))))
+        assertEquals(HDFC, test.expenses.get(asks.id)!!.smsSender)
+        assertEquals(3, count("expenses"))
+    }
+
+    /** An id of the app's or the shop's own beside the bank's UPI reference is one payment, as in 0.4.0. */
+    @Test fun anIdOfTheAppsOwnIsNoOtherPayment() = runTest {
+        val first = listOf(
+            APP_SMS to "Paid Rs.450.00 to Swiggy via UPI. Txn ID 778812349901.",
+            "VM-LAZYPY" to "Rs.450.00 paid to Swiggy. Ref no 5567781234. Thank you.",
+            "VM-SWIGGY" to "Paid Rs.450.00 for your order. Txn ID SW778812349.",
+        )
+        for ((index, report) in first.withIndex()) {
+            pipeline.ingest(listOf(sms(10L + index, report.first, report.second, nov(16, 9 + index, 0))))
+            pipeline.ingest(listOf(sms(20L + index, HDFC, SWIGGY_BANK.replace("71234", "7123$index"), nov(16, 9 + index, 1))))
+            assertEquals(report.second, index + 1, count("expenses"))
+        }
+        pipeline.ingestNotification(post(PHONEPE, "k1", "Paid ₹450 to Swiggy", "Transaction ID: T2511161305123456789012", nov(16, 13, 0)))
+        pipeline.ingest(listOf(sms(30, HDFC, SWIGGY_BANK.replace("71234", "71239"), nov(16, 13, 1))))
+        assertEquals(4, count("expenses"))
+        assertEquals(4, count("expenses", "smsSender = '$HDFC'"))
+    }
+
+    /** Two payees, each with an id of its app's own: the bank's SMS finds the row of its payee, whatever the ids. */
+    @Test fun thePayeeFindsTheRowWhenTheIdsSayNothing() = runTest {
+        pipeline.ingest(listOf(sms(1, APP_SMS, "Paid Rs.500.00 to Uber via UPI. Txn ID 778812349901.", nov(16, 13, 0))))
+        pipeline.ingest(listOf(sms(2, HDFC, bankSms("UBER INDIA", REF_1), nov(16, 13, 1))))
+        val uber = test.expenses.observeDetected().first().single().expense
+        pipeline.ingestNotification(post(PHONEPE, "k1", "Paid ₹500 to Swiggy", "UPI Ref $REF_2", nov(16, 13, 3)))
+        assertEquals(2, count("expenses"))
+        pipeline.ingest(listOf(sms(3, HDFC, bankSms("SWIGGY", REF_2), nov(16, 13, 4))))
+        assertEquals(REF_1, test.expenses.get(uber.id)!!.referenceId)
+        assertEquals(2, count("expenses", "smsSender = '$HDFC'"))
     }
 
     @Test fun noAccountIsEverMadeButAKnownOneIsUsed() = runTest {

@@ -746,14 +746,15 @@ class ExpenseRepository(
     }
 
     /**
-     * Whether money in [credit] may be what a friend's settle-up was matched from (spec-I.md b10): a settle-up to the
-     * person read from a message, of no more than its amount, dated within a day of it. The settle-up keeps no link to
-     * the money in, so the SMS reader asks this before it lets the bank's SMS count, or ask about, a row it already
-     * stored from another report; [countAsIncome] by a tap does not.
+     * Whether money in [credit] may be what a friend's settle-up was matched from: one read from a message and dated
+     * within a day of it, with the same friend or of its amount ([CreditMatching.mayHaveSettled]). The settle-up keeps no
+     * link to the money in, so the SMS reader asks this before it lets the bank's SMS settle, count, or ask about, a row
+     * it already stored from another report; [countAsIncome] by a tap does not.
      */
     suspend fun mayHaveSettledUp(credit: Expense): Boolean {
         val day = (credit.smsReceivedAt ?: credit.occurredAt).atZone(clock.zone).toLocalDate()
-        return expenses.hasSettleUpFromMessage(credit.amountMinor, day.minusDays(1), day.plusDays(1))
+        val settled = expenses.settleUpsFromMessages(day.minusDays(1), day.plusDays(1))
+        return CreditMatching.mayHaveSettled(credit.amountMinor, credit.counterparty, credit.counterpartyVpa, settled)
     }
 
     /**

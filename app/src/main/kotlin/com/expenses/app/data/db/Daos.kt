@@ -434,16 +434,16 @@ interface ExpenseDao {
     suspend fun isLoanMoneyIn(id: Long): Boolean
 
     /**
-     * True when a settle-up of at most [amountMinor] paid to the person was matched from a message and is dated from
-     * [from] to [to] (both included). A settle-up keeps no link to the money in it was matched from (1.0.0 part I,
-     * spec-I.md b10), so this is how the reader knows that money it is about to rewrite may be a friend paying back.
+     * The settle-ups paid to the person that were matched from a message and are dated from [from] to [to] (both
+     * included), with who paid each, undone ones too. A settle-up keeps no link to the money in it was matched from
+     * (1.0.0), so this is how the reader knows that money it is about to rewrite may be a friend paying back.
      */
     @Query(
-        "SELECT EXISTS(SELECT 1 FROM grp_settlements s JOIN grp_groups g ON g.id = s.groupId " +
-            "WHERE s.matchedFromSms = 1 AND s.toMemberId = g.myMemberId AND s.amountMinor <= :amountMinor " +
-            "AND s.occurredOn >= :from AND s.occurredOn <= :to)",
+        "SELECT m.*, s.amountMinor AS settledMinor, s.occurredOn AS settledOn FROM grp_settlements s " +
+            "JOIN grp_groups g ON g.id = s.groupId JOIN grp_members m ON m.id = s.fromMemberId " +
+            "WHERE s.matchedFromSms = 1 AND s.toMemberId = g.myMemberId AND s.occurredOn >= :from AND s.occurredOn <= :to",
     )
-    suspend fun hasSettleUpFromMessage(amountMinor: Long, from: LocalDate, to: LocalDate): Boolean
+    suspend fun settleUpsFromMessages(from: LocalDate, to: LocalDate): List<SettledUp>
 
     /**
      * True when the person's own payment [id] was linked to a split before, still there or undone meanwhile

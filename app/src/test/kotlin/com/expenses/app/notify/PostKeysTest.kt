@@ -40,6 +40,7 @@ class PostKeysTest {
         assertNotEquals(PostKeys.postKey(key, 1_000L, facts), PostKeys.postKey(key, 2_000L, facts))
         val otherFacts = PostKeys.factsKey(ParseResult.Payment(payment(amountMinor = 6_000)))
         assertNotEquals(PostKeys.postKey(key, 1_000L, facts), PostKeys.postKey(key, 1_000L, otherFacts))
+        assertNotEquals(PostKeys.postKey(key, 1_000L, facts), PostKeys.postKey(key, 1_000L, facts, plain = true))
         assertNotEquals(PostKeys.slotKey(key), PostKeys.slotKey("$key-2"))
     }
 
