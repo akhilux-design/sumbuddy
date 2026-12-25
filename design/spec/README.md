@@ -569,6 +569,49 @@ sometimes with other sample data. B 40 is not a screen but the tile's and the sh
 | J 304 | `02-everyday/364-add-expense-filled-from-a-photo-split-on-photo-not-kept` |
 | J 305 | `01-onboarding/10-nothing-found` |
 
+## Website for 1.0.0, 2026-12-25
+
+The Figma page "Website", on both boards, in the same eight frames as for 0.4.0 (below). Numbers are Dark / Light.
+
+- **Pictures of the app.** Home, Month and Family month are the new captures of 1.0.0, the same files as
+  `assets/site/screens/`: Home with income in the spent card and the plus in the bar, Your month with its Income line,
+  Family month without the ring. Only the image fill of the `Picture/...` layers changed, not their frame, crop or
+  radius:
+  - Home, in the hero: Desktop `908:5471` / `908:5490`, Phone `908:5480` / `908:5499`
+  - "A look inside", Desktop: Home `908:5472` / `908:5491`, Month `908:5476` / `908:5495`, Family month `908:5478` /
+    `908:5497`
+  - "A look inside", Phone: Home `908:5481` / `908:5500`, Month `908:5485` / `908:5504`, Family month `908:5487` /
+    `908:5506`. The row runs past the screen's edge, so the last two do not show in the PNGs.
+  - Review payments, Statistics, A card bill, Group and Import from Splitwise look the same in 1.0.0 and stay.
+- **What SumBuddy does** has nine cards, three rows of three on Desktop (384 wide): Spending by category, Spent and
+  income, You decide each payment; Card bills, Split with friends, Lent and borrowed; Fill in from a photo, Family
+  month, Import from Splitwise. New are Spent and income (`Icon/sprout` 3D; Desktop `1485:1441` / `1485:1718`, Phone
+  `1485:1569` / `1485:1846`) and Fill in from a photo (`Icon/camera` 3D; Desktop `1485:1478` / `1485:1755`, Phone
+  `1485:1612` / `1485:1889`). "Lent and borrowed" was "Money lent to friends".
+- **Private by default**, "Stays on your phone", has five Info Rows. New are Payment notifications (`Icon/bell`; Desktop
+  `1485:1509` / `1485:1786`, Phone `1485:1643` / `1485:1920`) and Photos of bills (`Icon/camera`; Desktop `1485:1531` /
+  `1485:1808`, Phone `1485:1665` / `1485:1942`).
+- **Privacy** follows `PRIVACY.md`. New items: Payment notifications, Income, Currencies, Photos and Google ML Kit. The
+  whole edge under "In short" shows.
+- **The hero's heading** breaks as on the site: "Expenses and splits, / added for you" on Desktop, "Expenses and /
+  splits, added / for you" on Phone. Figma draws the font a little narrower than the browser, so the text has a max
+  width (520 and 312) in place of a line break in the words. The site needs neither.
+- **Phone edges.** The phones in the hero, and on Desktop in "A look inside", are 1 or 2 px larger than the frames
+  around them, which cut their outline. Clip content is off on those frames (`Hero row`, `Shot/...`, `Row` and `Wrap`),
+  so the outline is whole, as on the site.
+- **Sizes.** Home 1440 x 5650 and 360 x 8695, Privacy 1440 x 7203 and 360 x 14585. The Light board stays 200 below the
+  taller Dark board. Privacy Desktop's height is odd, so its half-size PNG is 3,601 high.
+- Exported: the JSON outline and both PNGs of `07-website/00` to `03`. `04-skip-link-focus` did not change.
+- **Checked:** every text of the eight frames equals `index.html`, `_includes/` and `PRIVACY.md` word for word (the
+  policy with Jekyll's curly quotes). Light has the same layers, sizes and texts as Dark. Against the page just before
+  the new pictures, only the pictures, the heading and the phones' edges differ in the Home frames.
+
+Waits for the release day:
+
+- "Last updated: 5 December 2026" becomes the day of the release, in `PRIVACY.md` and in the four Privacy frames
+  (Desktop `523:5081` / `532:5987`, Phone `523:5278` / `532:6184`). Then export the four PNGs of `02` and `03` again.
+- The version line under the buttons already says 1.0.0 in Figma. The live site says 0.4.0 until the APK is out.
+
 ## Website for 0.4.0, 2026-12-05
 
 The Figma page "Website", on both boards, in Home Desktop and Phone (Dark `504:6`, `504:530`; Light `532:5104`,
