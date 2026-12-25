@@ -588,8 +588,8 @@ new waiting payment at most a day old.
 **What acts by itself.** `IngestResult.actsAlone(expense)` is the one place that says it, and settle up and the automatic
 split ask it: true for an SMS, and for a notification only when its alert is plain (`ParsedPayment.plain`, a form known word
 for word; parser/README.md "Payment notifications"), and for neither when it may be a payment stored before (`again`): an
-alert and another report of the same amount up to 12 hours apart whose payees do not tell them apart
-(`SmsIngestPipeline.seenBefore`). A Pay by UPI the person started is settled by such an SMS all the same, once, when the
+alert and another report of the same amount up to 12 hours apart whose payees do not tell them apart, or a plain alert
+minutes after one of the same app that could only ask (`SmsIngestPipeline.seenBefore`). A Pay by UPI the person started is settled by such an SMS all the same, once, when the
 payment names the friend. `IncomeAsk.countsAs` asks the same of the reading. Every other
 notification payment waits or is asked about. When the bank's SMS (`IngestPipeline` step 3) or a plain alert ("Reading
 payment notifications") later stands for such a row, the row is in `IngestResult.takenOver`: settle up and the automatic

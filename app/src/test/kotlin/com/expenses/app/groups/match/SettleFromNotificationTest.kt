@@ -711,6 +711,15 @@ class SettleFromNotificationTest {
         clock.advance(Duration.ofMinutes(2))
         sentSms("649.00", "NETFLIX")
         assertEquals("VM-HDFCBK", waiting().single().expense.smsSender)
+
+        // The same app's own alert, one after the other: an autopay under way, ignored, and then done.
+        env.expenses.ignore(waiting().single().expense.id)
+        clock.advance(Duration.ofDays(1))
+        posted(alert("₹649 paid to Netflix"))
+        env.expenses.ignore(waiting().single().expense.id)
+        clock.advance(Duration.ofMinutes(2))
+        posted(alert("Payment successful", "Payment for Autopay of ₹649.00 to Netflix was successful. Tap to view."))
+        assertEquals(GPAY, waiting().single().expense.notificationApp)
     }
 
     /** Who a payment is from or to is the person's to say: after they changed it, no later report settles or splits it. */
@@ -767,6 +776,20 @@ class SettleFromNotificationTest {
         creditSms("450.00", "PRIYA NAIR", "632012340005")
         assertEquals(2, settlements().size)
         assertEquals(setOf("Priya Nair", "Rahul Menon"), moneyIn().map { it.counterparty }.toSet())
+        assertEquals(2, moneyIn().size)
+    }
+
+    /** Many banks name nobody: Priya's row keeps the name her alert gave it, and Rahul's money is his own all the same. */
+    @Test fun anSmsThatNamesNobodyDoesNotHideTheNextFriend() = runTest {
+        env.seedGroup()
+        env.groupExpense(G1, M_ME, 135_000, listOf(M_ME, M_RAHUL, M_PRIYA))
+        posted(alert("Priya Nair paid you ₹450.00", "Tap to view."))
+        clock.advance(Duration.ofMinutes(1))
+        bankSms("Rs 450.00 credited to HDFC Bank A/c XX4521 on 16-11-26 by UPI. UPI Ref 632012340005. -HDFC Bank")
+        assertEquals("Priya Nair" to "VM-HDFCBK", moneyIn().single().let { it.counterparty to it.smsSender })
+        clock.advance(Duration.ofMinutes(4))
+        posted(alert("Rahul Menon paid you ₹450.00", "Tap to view."))
+        assertEquals(setOf(M_PRIYA, M_RAHUL), settlements().map { it.fromMemberId }.toSet())
         assertEquals(2, moneyIn().size)
     }
 

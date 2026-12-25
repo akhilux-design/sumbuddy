@@ -54,7 +54,8 @@ interface SmsInbox {
  *   with the same rules: the bank's SMS wins; two bank SMS are one payment only with the same reference. A copy is
  *   marked read as DUPLICATE. When the stored copy came from a sender that is not a bank and a new bank SMS reports
  *   the same payment, the stored row is updated in place with the bank SMS's fields, keeping its id, status,
- *   category, note and scope, and the new message is marked read as PAYMENT. No new row is created.
+ *   category, note and scope, and the new message is marked read as PAYMENT. No new row is created. An alert that may
+ *   only ask is updated so by any SMS, not just a bank's, unless the person ignored it (1.0.0).
  * - A DEBIT is stored with status DETECTED, never ADDED: the person decides with Add, Split or Ignore. A CREDIT is
  *   stored ADDED (it is listed but never counts as spending). The category comes from
  *   [com.expenses.app.data.repository.ExpenseRepository.guessCategory]; `occurredAt` is the date printed in the SMS,

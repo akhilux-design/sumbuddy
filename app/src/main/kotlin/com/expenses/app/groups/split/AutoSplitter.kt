@@ -26,8 +26,8 @@ import kotlinx.coroutines.flow.first
  * - nobody is signed in;
  * - it is no longer a DETECTED rupee debit that is not split yet, when read again here;
  * - it may not act by itself ([IngestResult.actsAlone]; 1.0.0): an email, which anyone can send, or an alert that is not
- *   one of the known forms. It is split when the bank's own SMS or a plain alert of it comes while it still waits
- *   ([IngestResult.takenOver]);
+ *   one of the known forms, or a payment that may be one stored before ([IngestResult.again]). An email's or alert's is
+ *   split when the bank's own SMS or a plain alert of it comes while it still waits ([IngestResult.takenOver]);
  * - its merchant has no rule, or the rule asks each time;
  * - the rule's group is not on this phone any more, or one of the rule's people left it or was removed;
  * - the rule's parts do not fit this payment (fixed amounts that add up to another total).

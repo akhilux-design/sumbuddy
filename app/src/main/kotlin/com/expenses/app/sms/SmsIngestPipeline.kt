@@ -58,6 +58,7 @@ import java.time.LocalTime
 import java.time.ZoneId
 import java.util.Collections
 import java.util.IdentityHashMap
+import kotlin.math.absoluteValue
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 
@@ -688,7 +689,8 @@ class SmsIngestPipeline(
      * - Within 15 minutes it is a copy, unless an app's alert says that somebody else sent the money
      *   ([fromAnotherPayer]), or the person ignored an alert that may only ask and a sure report comes now: that alert may
      *   have been of a payment that did not go through, and this is the one that did.
-     * - Further apart, up to [SEEN_WINDOW], it may be the same payment, when its payee does not tell the two apart.
+     * - Further apart, up to [SEEN_WINDOW], it may be the same payment, when its payee does not tell the two apart. So may a
+     *   plain alert be that of the same app's alert minutes before it that could only ask.
      *
      * @param completes when the alert [incoming] completes was posted, or null: the payment of that post is always a copy.
      */
@@ -712,8 +714,13 @@ class SmsIngestPipeline(
                 earlier.reporter !is Reporter.App && incoming.reporter !is Reporter.App -> copies += row to keep
                 completes != null && earlier.reporter == incoming.reporter && row.smsReceivedAt == completes -> copies += row to Keep.FIRST
                 Duplicates.areTwoUpiPayments(row.referenceId, payment.referenceId, incoming.atMillis) -> Unit
-                // Two alerts of one app are two payments; any other two this far apart may be one.
-                keep == Keep.BOTH -> if (earlier.reporter != incoming.reporter && !tellsApart(row, payment)) maybe += row
+                // Two alerts of one app are two payments, but a plain one may say that the payment of the one minutes before
+                // it was made. Any other two this far apart may be one.
+                keep == Keep.BOTH -> {
+                    val minutesBefore = (incoming.atMillis - earlier.atMillis).absoluteValue <= Duplicates.DEFAULT_WINDOW_MILLIS
+                    val mayBeOne = earlier.reporter != incoming.reporter || (payment.plain && minutesBefore && couldOnlyAsk(row))
+                    if (mayBeOne && !tellsApart(row, payment)) maybe += row
+                }
                 payment.plain && row.status == ExpenseStatus.IGNORED && couldOnlyAsk(row) -> if (!tellsApart(row, payment)) maybe += row
                 fromAnotherPayer(row, incoming) -> if (tellsApart(row, payment)) otherPayers += row else maybe += row
                 else -> copies += row to keep
@@ -727,7 +734,7 @@ class SmsIngestPipeline(
      * word in common. A payee the person changed says nothing of what the report said.
      */
     private suspend fun tellsApart(stored: Expense, payment: ParsedPayment): Boolean =
-        namesAnotherPayee(stored, payment) && !sharesAWord(stored, payment) && !payeeChanged(stored)
+        namesAnotherPayee(stored, payment) && !sharesAWord(stored, payment) && !payeeChanged(stored, nameless = false)
 
     /**
      * Whether [incoming] is an app's alert of money somebody else sent than the one [stored] names: two friends often pay
@@ -738,7 +745,7 @@ class SmsIngestPipeline(
         val app = (incoming.reporter as? Reporter.App)?.packageName ?: return false
         if (incoming.payment.direction != Direction.CREDIT || !namesAnotherPayee(stored, incoming.payment)) return false
         val twoPaymentApps = listOf(app, stored.notificationApp).all { PaymentApps.of(it)?.kind == AppKind.PAYMENT_APP }
-        return (incoming.payment.plain || twoPaymentApps) && !payeeChanged(stored)
+        return (incoming.payment.plain || twoPaymentApps) && !payeeChanged(stored, nameless = false)
     }
 
     /**
@@ -867,8 +874,11 @@ class SmsIngestPipeline(
      * is ([PostKeys.factsKey]), so what the row says now is hashed the same way; another SMS is read again from its kept
      * text. False when neither is there (a switched-off account's SMS keeps no text), and for a payment named after the
      * card it pays, whose report named nobody.
+     *
+     * @param nameless the answer for a payee on a row whose SMS names nobody: the person typed it, or an alert the SMS took
+     * the row over from gave it.
      */
-    private suspend fun payeeChanged(stored: Expense): Boolean {
+    private suspend fun payeeChanged(stored: Expense, nameless: Boolean = true): Boolean {
         val receivedAt = stored.smsReceivedAt ?: return false
         val namedAfterCard = stored.paysCardLast4 != null && stored.counterparty?.endsWith(cardDigits(stored.paysCardLast4)) == true
         val payee = stored.counterparty.takeUnless { namedAfterCard }
@@ -884,7 +894,7 @@ class SmsIngestPipeline(
         val sender = stored.smsSender ?: return false
         val text = stored.originalMessage ?: return false
         val report = parser.readIgnoringSkips(SmsMessage(sender, text, receivedAt.toEpochMilli())) ?: return false
-        return report.counterparty != payee
+        return report.counterparty != payee && (report.counterparty != null || nameless)
     }
 
     /** "HDFC Millennia ••2217": the known credit card with these digits, by the person's name for it or its bank. */
