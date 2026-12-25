@@ -120,7 +120,12 @@ class TagAndSourceTest {
         // The glyphs stand in the middle of their line boxes, which the layout counts (designLineHeight); the tag has 4
         // under its label.
         val lines = sourceNode().lines()
-        val height = lines.lineCount * with(lines.layoutInput.density) { lines.layoutInput.style.lineHeight.toPx() }
+        val style = lines.layoutInput.style
+        // A larger text is drawn on lines as much higher as its letters are (AppText; W14 review, BW14-12).
+        val line = with(lines.layoutInput.density) {
+            if (fontScale > 1f) ceil(style.fontSize.toPx() * style.lineHeight.value / style.fontSize.value) else style.lineHeight.toPx()
+        }
+        val height = lines.lineCount * line
         assertEquals("8 under the tag", label.bottom + px(4) + px(8), source.middle - height / 2, 1.5f)
         assertEquals("both start at the card's edge", card().left, source.left, 1f)
         assertEquals("both start at the card's edge", card().left + px(8), label.left, 1f)

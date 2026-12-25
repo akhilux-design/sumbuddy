@@ -60,6 +60,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.offset
 import com.expenses.app.R
 import com.expenses.app.ui.components.core.EdgeHeight
+import com.expenses.app.ui.components.core.drawnLineHeight
 import com.expenses.app.ui.icons.TintedIcon
 import com.expenses.app.ui.motion.PressIndication
 import com.expenses.app.ui.motion.rememberPressDrop
@@ -418,7 +419,7 @@ internal fun rememberBottomNavItems(labels: List<String>): BottomNavItems {
     return remember(measurer, density, style, labels) {
         val names = labels.map { measurer.measure(it, style, softWrap = false, maxLines = 1) }
         // One line as the design counts it (AppText does the same): the style's line height, not the font's own.
-        val line = with(density) { style.lineHeight.roundToPx() }
+        val line = density.drawnLineHeight(style)
         val drawn = names.maxOf { it.size.height }
         BottomNavItems(density, names, if (line in 1..drawn) line else drawn)
     }

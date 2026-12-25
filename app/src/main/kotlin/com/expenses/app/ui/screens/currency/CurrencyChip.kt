@@ -33,6 +33,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import com.expenses.app.ui.components.core.AppText
+import com.expenses.app.ui.components.core.drawnLineHeight
 import com.expenses.app.ui.components.touchOverhang
 import com.expenses.app.ui.format.CurrencyInfo
 import com.expenses.app.ui.motion.fadingAlpha
@@ -180,7 +181,7 @@ private fun SmallCurrencyTile(code: String, onBrand: Boolean) {
         if (drawn != null) {
             // As high as a line of the typed signs' text, so the circle grows with the text size just as theirs does.
             val style = AppTheme.type.bodyMStrong
-            val line = with(LocalDensity.current) { style.lineHeight.toDp() }
+            val line = with(LocalDensity.current) { drawnLineHeight(style).toDp() }
             Box(modifier = Modifier.height(line), contentAlignment = Alignment.Center) {
                 CurrencySignImage(drawn, style = style, heightInText = DrawnSignHeight, container = maxOf(SmallTileSize, line))
             }
