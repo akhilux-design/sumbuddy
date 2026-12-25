@@ -706,6 +706,9 @@ class ExpenseRepository(
     /** Whether money in [id] is used by a loan already: borrowed with it, or a friend paid a loan back with it. */
     suspend fun isMoneyInOfALoan(id: Long): Boolean = expenses.isRepaymentMoneyIn(id) || expenses.isLoanMoneyIn(id)
 
+    /** Whether payment [id] was split before, by a rule or by hand, even when that split was undone: no rule splits it again. */
+    suspend fun wasSplit(id: Long): Boolean = expenses.wasSplit(id)
+
     /** The key of [wasTakenOut] for [row], in a list; none for a row a bank's own SMS gave, which nothing takes over. */
     private fun takenOutKeys(row: Expense): List<String> =
         if (row.source == ExpenseSource.SMS && !isBankSms(row)) listOf(IncomeRules.takenOutKey(row.id)) else emptyList()
@@ -729,15 +732,17 @@ class ExpenseRepository(
     }
 
     /**
-     * Whether Home's question about money in [id] still stands (spec-I.md b3): it can still be counted
-     * ([incomeRefusal] null), it is still listed (its account not switched off), its payer still has no payer rule
-     * either way, and no income of its amount was typed within 3 days of it. One that fails is dropped from the list.
+     * Whether Home's question about money in [id] still stands: it can still be counted ([incomeRefusal] null), it is
+     * still listed (its account not switched off), its payer still has no payer rule either way, and within 3 days of it no
+     * income of its amount was typed and no salary of its amount counted (a bank app's alert is asked about, and the
+     * bank's SMS of the same salary may come too late to be read as one payment). One that fails is dropped from the list.
      */
     suspend fun incomeAskStands(id: Long, added: Set<String> = setOf(Expense.INR)): Boolean = transactions.run {
         val row = expenses.getWithAccount(id)
         row != null && incomeRefusalNow(id, added) == null && row.account?.tracked != false &&
             incomeRuleOf(row.expense) == null &&
-            typedIncomeNear(row.expense.amountMinor, row.expense.currency, row.expense.occurredAt) == null
+            typedIncomeNear(row.expense.amountMinor, row.expense.currency, row.expense.occurredAt) == null &&
+            !hasSalaryNear(row.expense.amountMinor, row.expense.currency, row.expense.occurredAt)
     }
 
     /**

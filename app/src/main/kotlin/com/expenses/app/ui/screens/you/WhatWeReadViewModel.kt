@@ -57,7 +57,7 @@ class WhatWeReadViewModel(
                 .map { it.toUsedMessage() },
             today = LocalDate.now(clock),
             skipped = counts.byOutcome[ReadOutcome.SKIPPED] ?: 0,
-            paymentNotificationsFound = (notifications[ReadOutcome.PAYMENT] ?: 0)
+            paymentNotificationsFound = ((notifications[ReadOutcome.PAYMENT] ?: 0) + (notifications[ReadOutcome.PAYMENT_UNSURE] ?: 0))
                 .takeIf { notificationsOn || notifications.values.any { it > 0 } },
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), null)

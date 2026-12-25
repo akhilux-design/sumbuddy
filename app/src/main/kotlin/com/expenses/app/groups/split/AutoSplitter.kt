@@ -8,7 +8,6 @@ import com.expenses.app.groups.data.GroupsRepository
 import com.expenses.app.groups.data.SplitRule
 import com.expenses.app.ingest.IngestResult
 import com.expenses.app.ingest.NewPaymentsHook
-import com.expenses.app.notify.PaymentApps
 import com.expenses.app.sms.PaymentNotifications
 import com.expenses.parser.Direction
 import com.expenses.splits.SplitMath
@@ -26,8 +25,9 @@ import kotlinx.coroutines.flow.first
  * A payment is left alone (it waits for Add, Split or Ignore as usual) when:
  * - nobody is signed in;
  * - it is no longer a DETECTED rupee debit that is not split yet, when read again here;
- * - it was read from an email app's notification (1.0.0, W3 deep review): anyone can send an email that names a bank.
- *   It is split when the bank's own SMS or an app's own alert of it comes while it still waits ([IngestResult.takenOver]);
+ * - it may not act by itself ([IngestResult.actsAlone]; 1.0.0): an email, which anyone can send, or an alert that is not
+ *   one of the known forms. It is split when the bank's own SMS or a plain alert of it comes while it still waits
+ *   ([IngestResult.takenOver]);
  * - its merchant has no rule, or the rule asks each time;
  * - the rule's group is not on this phone any more, or one of the rule's people left it or was removed;
  * - the rule's parts do not fit this payment (fixed amounts that add up to another total).
@@ -51,21 +51,20 @@ class AutoSplitter(
     private val clock: Clock,
 ) : NewPaymentsHook {
     override suspend fun onNewPayments(result: IngestResult): Set<Long> {
-        // A payment an email reported first is split when the bank's SMS or an app's alert stands for it (W14 review, BW14a-13).
+        // A payment that could only wait is split when the bank's SMS or a plain alert stands for it.
         val payments = result.detected + result.takenOver.filter { it.direction == Direction.DEBIT }
         if (payments.isEmpty() || !signedIn()) return emptySet()
         val split = LinkedHashSet<Long>()
         for (detected in payments) {
-            if (splitOne(detected.id)) split += detected.id
+            if (splitOne(detected.id, result)) split += detected.id
         }
         return split
     }
 
-    /** Splits payment [expenseId] by its merchant's automatic rule; true when it was split. */
-    private suspend fun splitOne(expenseId: Long): Boolean {
+    /** Splits payment [expenseId] of [result] by its merchant's automatic rule; true when it was split. */
+    private suspend fun splitOne(expenseId: Long, result: IngestResult): Boolean {
         val payment = expenses.get(expenseId)?.takeIf(::isWaitingDebit) ?: return false
-        // An email can be made up: it waits for the person instead (PaymentApps.readFromEmail).
-        if (PaymentApps.readFromEmail(payment)) return false
+        if (!result.actsAlone(payment)) return false
         val rule = groups.splitRuleFor(payment.counterparty).first()?.takeIf { it.auto } ?: return false
         if (!fits(rule, payment)) return false
         val groupExpenseId = try {

@@ -71,23 +71,24 @@ interface IngestPipeline {
 }
 
 /**
- * What one [IngestPipeline.ingest] call stored.
+ * What one [IngestPipeline.ingest] or [NotificationIngest.ingestNotification] call stored.
  *
  * @param detected new DETECTED debits, oldest first; each needs a "payment detected" notification.
  * @param credits new credits stored as ADDED (refunds, cashback, money received).
- * @param incomeAsks 1.0.0 part I (build/keep/v1.0.0/spec-I.md b3): the new credits Home may ask "Is this income?" about,
+ * @param incomeAsks 1.0.0: the new credits Home may ask "Is this income?" about,
  * among [credits]: a company's bank transfer of ₹1,000 or more that did not count by itself
  * ([com.expenses.app.data.income.IncomeAsk.asks]). Only the live readers put them on the question list
  * ([NewPaymentsFollowUp]); a history scan ignores them.
- * @param takenOver 1.0.0 (W14 review, BW14a-13): payments stored before from a report that could not act by itself, which
- * the bank's SMS now stands for: a debit that still waits, or money in, first read from an email, or a waiting debit
- * whose payee only the SMS names. An alert of a payment app or a bank's app stands for an email's payment the same way.
- * They are not new, so nothing announces them again: only the hooks that settle and
- * split look at them ([NewPaymentsHook]).
+ * @param takenOver 1.0.0: payments stored before from a report that could not act by itself, which a sure report now stands
+ * for: a debit that still waits, or money in, first read from an email or from an alert that is not plain, or a waiting
+ * debit whose payee only the bank's SMS names. They are not new, so nothing announces them again: only the hooks that
+ * settle and split look at them ([NewPaymentsHook]).
+ * @param plain 1.0.0: the ids of the payments above that were read from a plain alert
+ * ([com.expenses.parser.ParsedPayment.plain]). Ask [actsAlone], not this.
  * @param newAccounts accounts seen for the first time.
  * @param cardBills card bills stored or updated.
  * @param reviewItems new Needs review items.
- * @param duplicates messages dropped as a second report of one payment, and an alert that took an email's payment over.
+ * @param duplicates messages dropped as a second report of one payment, and an alert that took a stored payment over.
  * @param skipped messages that were not about a payment and were not stored.
  * @param alreadyRead messages ignored because they had been read before, by an earlier call or by another reader
  * while this call ran.
@@ -108,10 +109,18 @@ data class IngestResult(
     val firstRead: List<SmsTimes> = emptyList(),
     val incomeAsks: List<Expense> = emptyList(),
     val takenOver: List<Expense> = emptyList(),
-)
+    val plain: Set<Long> = emptySet(),
+) {
+    /**
+     * Whether [expense], one of the payments of this result, may do something by itself: settle a friend's balance or a
+     * started Pay by UPI, or be split by "Do this every time". An SMS may, as before 1.0.0. A payment read from a
+     * notification may only when its alert is plain; every other one waits or is asked about.
+     */
+    fun actsAlone(expense: Expense): Boolean = expense.notificationApp == null || expense.id in plain
+}
 
 /**
- * One notification of a listed app, as the listener read it in memory (1.0.0, part A; build/keep/v1.0.0/spec.md b2).
+ * One notification of a listed app, as the listener read it in memory (1.0.0).
  * It is handed straight to [NotificationIngest.ingestNotification] and never kept: not in WorkManager, an Intent,
  * saved state or a file. [toString] leaves out the key and the text, so a stray log line or crash report cannot carry
  * them.
@@ -136,17 +145,17 @@ class NotificationPost(
 }
 
 /**
- * Turns a payment notification into a stored payment, or only remembers it was read (1.0.0, part A; spec.md b5).
+ * Turns a payment notification into a stored payment, or only remembers it was read (1.0.0).
  *
  * Contract for [ingestNotification], one transaction per notification:
  * - The same post read before ([com.expenses.app.data.repository.ReadNotificationRepository.wasRead]): nothing happens.
  * - The same alert posted again with the same facts at most 10 minutes later: DUPLICATE, nothing stored.
  * - A payment is compared with the stored payments read by the phone ([com.expenses.parser.Duplicates.compare]): a copy
  *   is DUPLICATE; otherwise a new row with the app's package in `notificationApp`, no SMS id and no text, and an
- *   account only when the phone already knows it (never made). A copy from a payment app or a bank's app takes the row
- *   over when only an email said it: it is updated in place, as the bank's SMS would, and is in
- *   [IngestResult.takenOver] when the hooks may look at it. A debit waits (DETECTED), a credit is ADDED. A payment in
- *   another currency is Just me.
+ *   account only when the phone already knows it (never made). A copy that is plain takes the row over when no report of
+ *   it so far could act by itself (an email, an alert that is not plain): it is updated in place, as the bank's SMS
+ *   would, and is in [IngestResult.takenOver] when the hooks may look at it. A debit waits (DETECTED), a credit is
+ *   ADDED. A payment in another currency is Just me.
  * - Unreadable: only counted (UNREADABLE); no Needs review item, which would keep text. Skipped or a card bill:
  *   SKIPPED.
  * - Every post read leaves exactly one [com.expenses.app.data.model.ReadNotification] row: hashes and the outcome.

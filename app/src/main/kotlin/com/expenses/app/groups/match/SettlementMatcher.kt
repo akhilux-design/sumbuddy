@@ -27,7 +27,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 
 /**
- * Settling up from SMS, on this phone only (docs/server.md 9.5; design 03-getting-paid-back/02 and 03, flow lane 05):
+ * Settling up from SMS and known alerts, on this phone only (docs/server.md 9.5; design 03-getting-paid-back/02 and 03, flow lane 05):
  *
  * - **Pay by UPI**: a UPI debit (or one whose SMS names no channel; never card, ATM, wallet or bank transfer) of
  *   exactly the amount of a pending UPI payment (`grp_pending_upi`, made by [startUpiPayment] when Settle up opened
@@ -40,10 +40,11 @@ import kotlinx.coroutines.flow.first
  *   is posted (a tap opens Money received) and nothing is settled. Money into an account the person switched off is
  *   left alone.
  *
- * Money read from an email app's notification (1.0.0, W3 deep review) is never settled by itself: a clear match is
- * asked about, and a debit never matches a pending UPI payment ([PaymentApps.readFromEmail]); anyone can send an email
- * that names a bank. When the bank's own SMS or an app's own alert of it comes, that is matched as any other
- * ([IngestResult.takenOver]; W14 review, BW14a-13), unless the person answered the question meanwhile.
+ * Only a payment that may act by itself settles anything ([IngestResult.actsAlone]; 1.0.0): one from an SMS, or from an
+ * alert that is one of the known forms. Money read from an email, which anyone can send, or from any other alert is
+ * asked about even when the match is clear, and such a debit never matches a pending UPI payment. When the bank's own
+ * SMS or a plain alert of it comes, that is matched as any other ([IngestResult.takenOver]), unless the person answered
+ * the question meanwhile.
  *
  * When both people have the app, both phones see the payment: the payer's debit and the receiver's credit. Every
  * settlement matched from SMS takes an id both phones work out the same way (`GroupsRepository.recordSmsSettlement`),
@@ -108,27 +109,26 @@ class SettlementMatcher(
         val (takenOverCredits, takenOverDebits) = result.takenOver.partition { it.direction == Direction.CREDIT }
         for (debit in result.detected + takenOverDebits) {
             if (pending.isEmpty()) break
-            if (guard { matchDebit(debit, pending) } == true) handled += debit.id
+            if (guard { result.actsAlone(debit) && matchDebit(debit, pending) } == true) handled += debit.id
         }
         val now = clock.instant()
         pending.filter { it.startedAt.isBefore(now.minus(UPI_WINDOW)) }.forEach { extras.deletePendingUpi(it.id) }
         for (credit in result.credits) {
-            if (guard { matchCredit(credit) } == true) handled += credit.id
+            if (guard { matchCredit(credit, actsAlone = result.actsAlone(credit)) } == true) handled += credit.id
         }
         for (credit in takenOverCredits) {
-            if (guard { matchCredit(credit, takenOver = true) } == true) handled += credit.id
+            if (guard { matchCredit(credit, actsAlone = result.actsAlone(credit), takenOver = true) } == true) handled += credit.id
         }
         return handled
     }
 
     /**
      * Settles the pending UPI payment [debit] is, if any. True when it did. Only a payment that may be UPI counts: a
-     * card, ATM, wallet or bank transfer SMS never shows a UPI ID, and taking it would hide real spending for good.
+     * card, ATM, wallet or bank transfer SMS never shows a UPI ID, and taking it would hide real spending for good. The
+     * caller asks [IngestResult.actsAlone] first.
      */
     private suspend fun matchDebit(debit: Expense, pending: MutableList<PendingUpiEntity>): Boolean {
         if (debit.direction != Direction.DEBIT || debit.currency != Expense.INR) return false
-        // An email can be made up: it waits for the person instead (PaymentApps.readFromEmail).
-        if (PaymentApps.readFromEmail(debit)) return false
         if (debit.paidWith !in MAY_BE_UPI) return false
         val at = debit.smsReceivedAt ?: debit.occurredAt
         for (row in pending.sortedBy { it.startedAt }) {
@@ -191,10 +191,11 @@ class SettlementMatcher(
      * [CREDIT_WINDOW] (read late, when the app catches up) is left alone: it may have arrived before the debt existed.
      * So is money into an account the person switched off: the app keeps out of it, as it does everywhere else.
      *
-     * @param takenOver the credit was asked about when an email said it, and the bank's SMS or an app's alert stands for
-     * it now ([IngestResult.takenOver]): it settles a clear match and takes the question away, and is never asked about again.
+     * @param actsAlone whether a clear match settles; else it is asked about ([IngestResult.actsAlone]).
+     * @param takenOver the credit was asked about when an email or an alert that is not plain said it, and a sure report
+     * stands for it now ([IngestResult.takenOver]): it settles a clear match and takes the question away, and is never asked about again.
      */
-    private suspend fun matchCredit(credit: Expense, takenOver: Boolean = false): Boolean {
+    private suspend fun matchCredit(credit: Expense, actsAlone: Boolean, takenOver: Boolean = false): Boolean {
         if (credit.direction != Direction.CREDIT || credit.currency != Expense.INR) return false
         if (expenses.observe(credit.id).first()?.account?.tracked == false) return false
         val at = credit.smsReceivedAt ?: credit.occurredAt
@@ -213,8 +214,8 @@ class SettlementMatcher(
                 false
             }
             is CreditMatch.Clear -> {
-                // A friend with a loan either way may have lent it; an email can be made up (PaymentApps.readFromEmail).
-                if (hasLoansWith(match.friend) || PaymentApps.readFromEmail(credit)) {
+                // A friend with a loan either way may have lent it; words nobody knows for sure settle nothing.
+                if (!actsAlone || hasLoansWith(match.friend)) {
                     if (!takenOver) notifications.postAskRepaid(credit.id, shortName(match.friend.name, everyone), credit.amountMinor)
                     return false
                 }

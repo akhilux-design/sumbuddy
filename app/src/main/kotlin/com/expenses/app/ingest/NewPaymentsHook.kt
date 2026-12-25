@@ -6,8 +6,8 @@ import kotlin.coroutines.cancellation.CancellationException
  * Something that runs on this phone right after new SMS were read by `IncomingSmsWorker`, before its "Payment
  * detected" notifications are posted. Splitting uses it twice (docs/server.md 9.4, 9.5): a payment or money received
  * that matches a balance with a friend settles it, and a payment to a merchant with an automatic split rule is split
- * at once. Nothing here sends SMS text anywhere; only a settlement or a group expense the rules allow goes to the
- * server.
+ * at once, both only for a payment that may act by itself ([IngestResult.actsAlone]). Nothing here sends SMS text
+ * anywhere; only a settlement or a group expense the rules allow goes to the server.
  *
  * Hooks run one after the other ([runNewPaymentsHooks]). Each sees only the payments no earlier hook handled, so one
  * payment is never handled twice (a repayment matched by the settlement matcher is not also split as spending). Every

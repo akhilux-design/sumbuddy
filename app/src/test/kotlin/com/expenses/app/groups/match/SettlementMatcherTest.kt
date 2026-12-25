@@ -495,15 +495,29 @@ class SettlementMatcherTest {
         assertTrue(posted.opens(AppLink.MoneyReceived(credit)))
     }
 
-    /** A payment app's own notification ("Rahul Menon paid you ₹1,200") still settles, as an SMS does (decision 4). */
-    @Test fun moneyReadFromAPaymentAppsNotificationStillSettles() = runTest {
+    /** A payment app's plain alert ("Rahul Menon paid you ₹1,200", word for word as the app writes it) settles, as an SMS does. */
+    @Test fun moneyReadFromAPlainAlertStillSettles() = runTest {
         env.seedGroup()
         env.groupExpense(G1, M_ME, 240_000, listOf(M_ME, M_RAHUL))
         val credit = fromNotification(env.smsCredit(120_000, "Rahul Menon"), GPAY)
 
-        assertEquals(setOf(credit), matcher.onNewPayments(credits(credit)))
+        assertEquals(setOf(credit), matcher.onNewPayments(credits(credit).copy(plain = setOf(credit))))
         assertEquals(1, settlements().size)
         assertEquals("Rahul paid you ₹1,200", notifications().single().title())
+    }
+
+    /** An alert the app does not know for sure is only asked about, whichever app posted it, however clear the match. */
+    @Test fun moneyReadFromAnyOtherAlertIsAskedAboutNeverSettled() = runTest {
+        env.seedGroup()
+        env.groupExpense(G1, M_ME, 240_000, listOf(M_ME, M_RAHUL))
+        val credit = fromNotification(env.smsCredit(120_000, "Rahul Menon"), GPAY)
+
+        assertTrue(matcher.onNewPayments(credits(credit)).isEmpty())
+
+        assertTrue(settlements().isEmpty())
+        val posted = notifications().single()
+        assertEquals("Was this Rahul paying you back?", posted.title())
+        assertTrue(posted.opens(AppLink.MoneyReceived(credit)))
     }
 
     /**
@@ -515,25 +529,27 @@ class SettlementMatcherTest {
         env.groupExpense(G1, M_ME, 240_000, listOf(M_ME, M_RAHUL))
         val credit = fromNotification(env.smsCredit(120_000, "Rahul Menon"), GPAY)
 
-        assertEquals(setOf(credit), matcher.onNewPayments(credits(credit)))
+        assertEquals(setOf(credit), matcher.onNewPayments(credits(credit).copy(plain = setOf(credit))))
 
         val posted = notifications().single()
         assertTrue(posted.opens(AppLink.AllSquare(G1, M_RAHUL, 120_000, app = GPAY)))
         assertFalse(posted.opens(AppLink.AllSquare(G1, M_RAHUL, 120_000)))
     }
 
-    /** A debit read from an email never settles a Pay by UPI: it waits for the person. */
-    @Test fun aDebitReadFromAnEmailNeverSettlesPayByUpi() = runTest {
+    /** A debit read from an email, or from an alert that is not plain, never settles a Pay by UPI: it waits for the person. */
+    @Test fun aDebitThatMayOnlyAskNeverSettlesPayByUpi() = runTest {
         payingRahul()
-        clock.advance(Duration.ofMinutes(10))
-        val debit = fromNotification(env.smsDebit(120_000, "rahul@okhdfc", clock.instant()), GMAIL)
+        for (app in listOf(GMAIL, GPAY)) {
+            clock.advance(Duration.ofMinutes(10))
+            val debit = fromNotification(env.smsDebit(120_000, "rahul@okhdfc", clock.instant()), app)
 
-        assertTrue(matcher.onNewPayments(debits(debit)).isEmpty())
+            assertTrue(matcher.onNewPayments(debits(debit)).isEmpty())
 
-        assertTrue(settlements().isEmpty())
-        assertEquals(ExpenseStatus.DETECTED, env.expenses.get(debit)!!.status)
-        assertEquals(1, extras.allPendingUpi().size)
-        assertTrue(notifications().isEmpty())
+            assertTrue(settlements().isEmpty())
+            assertEquals(ExpenseStatus.DETECTED, env.expenses.get(debit)!!.status)
+            assertEquals(1, extras.allPendingUpi().size)
+            assertTrue(notifications().isEmpty())
+        }
     }
 
     @Test fun moneyNobodyOwesIsLeftAlone() = runTest {

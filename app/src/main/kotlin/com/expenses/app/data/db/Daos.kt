@@ -446,6 +446,13 @@ interface ExpenseDao {
     suspend fun hasSettleUpFromMessage(amountMinor: Long, from: LocalDate, to: LocalDate): Boolean
 
     /**
+     * True when the person's own payment [id] was linked to a split before, still there or undone meanwhile
+     * (`grp_link_priors` keeps how it was before the first link).
+     */
+    @Query("SELECT EXISTS(SELECT 1 FROM grp_link_priors WHERE expenseId = :id)")
+    suspend fun wasSplit(id: Long): Boolean
+
+    /**
      * Every settle-up paid to the person that is not deleted and dated from [from] to [to] (both included), with who
      * paid it, matched from a message or marked by hand by either of the two (W10 review, BW10-10).
      */
@@ -872,13 +879,20 @@ interface ReadNotificationDao {
 
     /**
      * The facts ([ReadNotification.factsKey]) of the payments the posts of [packageName] at exactly [postedAt] said: one
-     * stored as a payment, or a copy that took a stored payment over from an email (W14 review, second look).
+     * stored as a payment, or a copy that took a stored payment over from an alert that could only ask.
      */
     @Query(
         "SELECT factsKey FROM read_notifications WHERE packageName = :packageName AND postedAt = :postedAt " +
-            "AND outcome IN ('PAYMENT', 'DUPLICATE') AND factsKey IS NOT NULL",
+            "AND outcome IN ('PAYMENT', 'PAYMENT_UNSURE', 'DUPLICATE') AND factsKey IS NOT NULL",
     )
     suspend fun paymentFactsAt(packageName: String, postedAt: Instant): List<String>
+
+    /** True when a post of [packageName] at exactly [postedAt] gave a payment that may only ask ([ReadOutcome.PAYMENT_UNSURE]). */
+    @Query(
+        "SELECT EXISTS(SELECT 1 FROM read_notifications WHERE packageName = :packageName AND postedAt = :postedAt " +
+            "AND outcome = 'PAYMENT_UNSURE')",
+    )
+    suspend fun isUnsureAt(packageName: String, postedAt: Instant): Boolean
 
     /** How many notifications were read, per outcome; emits again on every change. */
     @Query("SELECT outcome, COUNT(*) AS count FROM read_notifications GROUP BY outcome")

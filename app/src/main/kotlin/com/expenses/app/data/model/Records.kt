@@ -144,7 +144,14 @@ enum class ReadOutcome {
     SKIPPED,
 
     /**
-     * 1.0.0 (payment notifications, build/keep/v1.0.0/spec.md b5): a notification that looked like a payment but could
+     * 1.0.0: a payment stored as an [Expense] from an email, or from an alert that is not one of the known forms
+     * ([com.expenses.parser.ParsedPayment.plain]). It waits or is asked about: nothing settles, splits or counts it by
+     * itself until the bank's SMS or a known alert stands for the same payment. Never an SMS outcome.
+     */
+    PAYMENT_UNSURE,
+
+    /**
+     * 1.0.0: a notification that looked like a payment but could
      * not be read. Only counted; nothing else is stored, not even a [ReviewItem] (it would keep text). Never an SMS
      * outcome.
      */

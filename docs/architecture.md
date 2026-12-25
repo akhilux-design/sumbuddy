@@ -166,8 +166,8 @@ sides and two currencies are never added together.
 ### `ReadSms` (table `read_sms`)
 
 `smsId: Long`, `receivedAt: Instant`, `sender: String` (primary key: all three), `readAt: Instant`,
-`outcome: ReadOutcome` (`PAYMENT, CARD_BILL, REVIEW, DUPLICATE, SKIPPED`, and `UNREADABLE`, which only a notification
-gets). No text. A message is named by `SmsKey(smsId, receivedAt, sender)`: the SMS provider gives the id of a deleted
+`outcome: ReadOutcome` (`PAYMENT, CARD_BILL, REVIEW, DUPLICATE, SKIPPED`, and `PAYMENT_UNSURE` and `UNREADABLE`, which
+only a notification gets). No text. A message is named by `SmsKey(smsId, receivedAt, sender)`: the SMS provider gives the id of a deleted
 newest message to the next one, and new ids after an SMS restore, so the id alone is not enough.
 `ReadCounts(byOutcome)` gives `total`, `used` (PAYMENT + CARD_BILL + REVIEW) and `notStored`.
 
@@ -178,7 +178,8 @@ newest message to the next one, and new ids after an SMS restore, so the id alon
 every notification of a listed app that was read, so none is read twice. No text and no Android key: `PostKeys` makes
 the three keys as SHA-256 hashes (the first 32 characters), because a notification's key can hold an account name.
 `postKey` names this one post, `slotKey` the place in the shade it updates, `factsKey` what was read from it (null
-when nothing was).
+when nothing was). `PAYMENT_UNSURE` is a payment stored from an email or an alert that is not plain: the row that names
+its app and post time (`notificationApp`, `smsReceivedAt`) could only ask so far, so a sure report of it may still act.
 
 ### `CategoryRule` (table `category_rules`)
 
@@ -415,6 +416,7 @@ fun observeCounts(): Flow<ReadCounts>
 suspend fun wasRead(packageName: String, postKey: String): Boolean
 suspend fun wasReadAt(packageName: String, slotKey: String, postedAt: Instant): Boolean   // the same post, read by an older parser
 suspend fun repostOf(packageName: String, slotKey: String, factsKey: String?, after: Instant): ReadNotification?
+suspend fun isUnsureAt(packageName: String, postedAt: Instant): Boolean   // the payment stored from that post may only ask
 suspend fun record(row: ReadNotification)
 fun observeCounts(): Flow<Map<ReadOutcome, Int>>              // what the Payment notifications page says it found
 ```
@@ -573,10 +575,16 @@ Home's payment card offers "Review all N", which opens Review payments (swipe re
 order: money in Home may ask about goes on the question list, only when it was read live and arrived in the last 30
 days; the hooks run (settle up, automatic split, lend), and a payment one of them handled gets no "Payment detected";
 the card bill reminders are planned again when a bill or money in is new; then "Payment detected" is posted for each
-new waiting payment at most a day old. An email settles and splits nothing, so when the bank's SMS takes its row over
-(`IngestPipeline` step 3), or the alert of a payment app or a bank's app does ("Reading payment notifications"), the row is in `IngestResult.takenOver`: settle up and the automatic split look at it then, the
-lending question and "Payment detected" do not come a second time. Left out is money in a loan uses, that a settle-up
-may be already, or that the person answered "No, something else" about (a mark in `category_rules`, `IncomeRules`).
+new waiting payment at most a day old.
+
+**What acts by itself.** `IngestResult.actsAlone(expense)` is the one place that says it, and settle up and the automatic
+split ask it: true for an SMS, and for a notification only when its alert is plain (`ParsedPayment.plain`, a form known word
+for word; parser/README.md "Payment notifications"). `IncomeAsk.countsAs` asks the same of the reading. Every other
+notification payment waits or is asked about. When the bank's SMS (`IngestPipeline` step 3) or a plain alert ("Reading
+payment notifications") later stands for such a row, the row is in `IngestResult.takenOver`: settle up and the automatic
+split look at it then; the lending question and "Payment detected" do not come a second time. Left out is a payment that
+was split before and undone (`grp_link_priors`), money in a loan uses, that a settle-up may be already, or that the person
+answered "No, something else" about (a mark in `category_rules`, `IncomeRules`).
 
 ### Review payments and bulk Add
 
@@ -947,18 +955,19 @@ Part of 1.0.0, off until the person turns it on (docs/product.md "Small payments
   text put together in memory and handed to `NotificationIngest`. It never goes through WorkManager, an intent or a
   file.
 - **The apps.** `PaymentApps` is a fixed list of 13 packages in the code, each with its `AppKind` (email, payment app
-  or bank app) and, for a bank's app, the bank; a debug build adds Android's shell, for trying it with
-  `adb shell cmd notification post`. The manifest's `<queries>` names the same 13. Adding one needs both, and tests of
+  or bank app), for a bank's app the bank, and for the three with known alerts `knownAs`; a debug build adds Android's
+  shell, for trying it with `adb shell cmd notification post`. The manifest's `<queries>` names the same 13. Adding one needs both, and tests of
   `NotificationParser` with made-up texts.
 - **Storing.** `SmsIngestPipeline.ingestNotification`, one transaction: a post read before stores nothing; the same
   alert posted again with the same facts within 10 minutes is a DUPLICATE; so is a payment a stored row already is
   (`Duplicates.compare`: a notification never rewrites a stored row, a bank's SMS that comes later does), with one
-  exception: a waiting payment or money in that only an email said is taken over by the alert of a payment app or a bank's
-  app, unless that names another payee. It is updated in place, as a bank's SMS would. Anything else is a new row, DETECTED for money out and ADDED for money in, with `notificationApp` and no text. It uses an
-  account only when the phone knows it already, and never makes one. What could not be read is counted (`UNREADABLE`)
-  and not kept for Needs review, which would mean keeping its text. Then `NewPaymentsFollowUp`, as after an SMS.
-- An email or a payment app's notification is never enough for Home to ask "Is this income?", and an email never
-  counts as income by itself (`IncomeAsk`).
+  exception: a waiting payment or money in that could only ask so far (`PAYMENT_UNSURE`) is taken over by a plain alert,
+  unless that names another payee. It is updated in place, as a bank's SMS would. Anything else is a new row, DETECTED for
+  money out and ADDED for money in, with `notificationApp` and no text. It uses an account only when the phone knows it
+  already, and never makes one. What could not be read is counted (`UNREADABLE`) and not kept for Needs review, which would
+  mean keeping its text. Then `NewPaymentsFollowUp`, as after an SMS.
+- An email or a payment app's notification is never enough for Home to ask "Is this income?", and only a plain
+  alert counts as income by itself (`IncomeAsk`). A bank app's alert may be asked about.
 
 ## Reading a photo
 

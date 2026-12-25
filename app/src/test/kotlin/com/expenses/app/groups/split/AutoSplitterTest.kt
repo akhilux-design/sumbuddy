@@ -94,6 +94,19 @@ class AutoSplitterTest {
         assertTrue(autoSplitNotifications().isEmpty())
     }
 
+    /** Nor is one from a payment app's alert, unless that alert is plain. */
+    @Test fun aPaymentFromAnAlertIsSplitOnlyWhenItIsPlain() = runTest {
+        automaticRent()
+        val sms = env.expenses.get(env.smsPayment(2_400_300, "Rent"))!!
+        env.expenses.update(sms.copy(notificationApp = GPAY, smsSender = GPAY, smsId = null, originalMessage = null))
+
+        assertEquals(emptySet<Long>(), splitter.onNewPayments(newPayments(sms.id)))
+        assertEquals(ExpenseStatus.DETECTED, env.expenses.get(sms.id)!!.status)
+
+        assertEquals(setOf(sms.id), splitter.onNewPayments(newPayments(sms.id).copy(plain = setOf(sms.id))))
+        assertEquals(ExpenseStatus.ADDED, env.expenses.get(sms.id)!!.status)
+    }
+
     @Test fun aRuleThatAsksEachTimeDoesNothing() = runTest {
         env.seedGroup()
         env.groups.splitPayment(env.smsPayment(2_400_000, "Rent"), G1, SplitMethod.EQUAL, everyone, rememberRule = true, auto = false)
@@ -163,5 +176,6 @@ class AutoSplitterTest {
 
     private companion object {
         const val GMAIL = "com.google.android.gm"
+        const val GPAY = "com.google.android.apps.nbu.paisa.user"
     }
 }

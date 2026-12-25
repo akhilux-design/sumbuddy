@@ -60,7 +60,7 @@ data class PayNotifCounts(val found: Int = 0, val already: Int = 0, val unreadab
     companion object {
         /** The counts out of [byOutcome]; outcomes never seen count 0. */
         fun of(byOutcome: Map<ReadOutcome, Int>): PayNotifCounts = PayNotifCounts(
-            found = byOutcome[ReadOutcome.PAYMENT] ?: 0,
+            found = (byOutcome[ReadOutcome.PAYMENT] ?: 0) + (byOutcome[ReadOutcome.PAYMENT_UNSURE] ?: 0),
             already = byOutcome[ReadOutcome.DUPLICATE] ?: 0,
             unreadable = byOutcome[ReadOutcome.UNREADABLE] ?: 0,
         )

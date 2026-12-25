@@ -135,7 +135,8 @@ class PayNotifViewModelTest {
         val vm = settingsScreen(settings())
         assertTrue(vm.shown().counts.nothing)
 
-        counts.value = mapOf(ReadOutcome.PAYMENT to 5, ReadOutcome.DUPLICATE to 3, ReadOutcome.UNREADABLE to 2, ReadOutcome.SKIPPED to 40)
+        // Three known alerts and two that only ask: five payments found.
+        counts.value = mapOf(ReadOutcome.PAYMENT to 3, ReadOutcome.PAYMENT_UNSURE to 2, ReadOutcome.DUPLICATE to 3, ReadOutcome.UNREADABLE to 2, ReadOutcome.SKIPPED to 40)
 
         assertEquals(PayNotifCounts(found = 5, already = 3, unreadable = 2), vm.shown { !it.counts.nothing }.counts)
     }

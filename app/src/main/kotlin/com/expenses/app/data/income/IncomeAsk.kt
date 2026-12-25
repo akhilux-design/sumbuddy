@@ -12,7 +12,7 @@ import com.expenses.parser.ParsedPayment
 import java.time.Duration
 import java.time.Instant
 
-/** Where money in was read from, as far as income cares (build/keep/v1.0.0/spec-I.md b3, points 1 and 2). */
+/** Where money in was read from, as far as income cares. */
 enum class MoneyInSource {
     /** A bank's own SMS that names the bank, read with confidence. */
     BANK_SMS,
@@ -96,23 +96,25 @@ object IncomeAsk {
     }
 
     /**
-     * The income category money in gets by itself when it is stored, or null for plain money in (b3, the first list):
-     * [mayCountByItself] holds, and either the payer rule names an income category, or the message says salary and no
+     * The income category money in gets by itself when it is stored, or null for money in that is only listed:
+     * [mayCountByItself] holds, its message may act by itself ([ParsedPayment.plain]: any SMS, or an alert of a known
+     * form), and either the payer rule names an income category, or the message says salary and no
      * payer rule says "never by itself" ([Category.OTHER]); salary words give [Category.SALARY]. A payer rule wins over
      * the words. Two more never count by themselves (W10 review): by a payer rule, money whose settle-up is recorded
      * already (a friend paying back, BW10-10); by salary words, money from the person's own account (a salary moved on,
      * BW10-9). A rule the person made for their own account still counts: the sheet warned them.
      */
     fun countsAs(read: MoneyInRead): Category? = when {
-        !mayCountByItself(read) -> null
+        !mayCountByItself(read) || !read.parsed.plain -> null
         read.payerRule?.isIncome == true -> read.payerRule.takeUnless { read.settledUp }
         read.payerRule == null && read.parsed.moneyIn == MoneyInKind.SALARY && !read.ownAccount -> Category.SALARY
         else -> null
     }
 
     /**
-     * Whether Home asks "Is this income?" about money in (b3, the second list): [mayCountByItself] holds and it did not
-     * count by itself; it came from a bank's SMS or a bank app's notification (never a payment app's: those are UPI);
+     * Whether Home asks "Is this income?" about money in: [mayCountByItself] holds and it did not count by itself (a bank
+     * app's alert never does, and may be asked about); it came from a bank's SMS or a bank app's notification (never a
+     * payment app's: those are UPI);
      * by NEFT, IMPS or RTGS (so in rupees); of ₹1,000 or more; from a payer whose name reads as a shop's or company's
      * and is not a bank's; with no payer rule either way; read [live] (the receiver or the listener, never a history
      * scan); and it [arrivedAt] within the last 30 days of [now].

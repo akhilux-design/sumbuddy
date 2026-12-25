@@ -433,10 +433,16 @@ reports, so 1.0.0 adds other ways to small payments. How the app reads SMS does 
 - **One payment, one row.** A notification and an SMS, or the notifications of two apps, with the same amount within
   15 minutes are one payment, and the bank's SMS always wins. Two from the same app are one only when they print the
   same reference or are the same alert posted again, so two teas of ₹20 stay two.
+- **Only an alert known word for word acts by itself.** An alert settles a balance, is split by "Yes, every month" or counts as
+  income without a question only when the whole of it, title and text, is one of a short list of known forms: money in on
+  Google Pay, PhonePe and BHIM, and an autopay on Google Pay. Every other alert that reads as a payment, a bank app's
+  included, is listed and does what an email does: it waits, or the app asks. A wrong reading then costs a tap, never money
+  that is shared or counted. When the bank's SMS or a known alert of the same payment comes later, it does what it would
+  have done alone, once, and never against what the person answered or undid meanwhile. SMS work as in 0.4.0. No known
+  form tells of a payment sent to a person, so only the bank's SMS settles a started Pay by UPI by itself.
 - **An email only asks** (owner, 2026-12-22): anyone can send an email that names a bank. A payment read from one is
   never split, settled, matched to a Pay by UPI payment or counted as income by itself. It is read only when its sender
-  is named as a bank, so a shop's receipt or a friend's email is not. The bank's SMS or a payment
-  app's own alert of the same payment, when it comes after the email, does what it would have done alone.
+  is named as a bank, so a shop's receipt or a friend's email is not.
 - **Quick add.** "Add expense" is one touch away without opening the app first: touch and hold the app's icon, or a
   Quick Settings tile. You > More has a "Quick add" sheet that adds the tile: Android asks on 13 and later, and before
   that the sheet shows the steps.

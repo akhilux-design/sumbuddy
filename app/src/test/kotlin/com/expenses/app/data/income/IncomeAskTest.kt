@@ -32,10 +32,11 @@ class IncomeAskTest {
         direction: Direction = Direction.CREDIT,
         currency: String = "INR",
         vpa: String? = null,
+        plain: Boolean = true,
     ) = ParsedPayment(
         direction = direction, amountMinor = amountMinor, currency = currency, counterparty = payer, vpa = vpa, bank = "HDFC Bank",
         instrumentType = InstrumentType.BANK_ACCOUNT, instrumentLast4 = "4521", channel = channel, referenceId = null,
-        balanceMinor = null, occurredAtMillis = null, confidence = Confidence.HIGH, moneyIn = hint,
+        balanceMinor = null, occurredAtMillis = null, confidence = Confidence.HIGH, moneyIn = hint, plain = plain,
     )
 
     private fun read(
@@ -51,6 +52,17 @@ class IncomeAskTest {
     ) = MoneyInRead(parsed, source, accountType, currencyAdded, payerRule, typedTwin, salaryTwin, ownAccount, settledUp)
 
     private fun asks(read: MoneyInRead, live: Boolean = true, arrivedAt: Instant = now) = IncomeAsk.asks(read, live, arrivedAt, now)
+
+    /** An alert that is not one of the known forms counts nothing, by a rule or by its words; a bank app's may be asked about. */
+    @Test fun anAlertThatIsNotPlainCountsNothingAndIsAskedAbout() {
+        for (source in listOf(MoneyInSource.BANK_APP, MoneyInSource.PAYMENT_APP)) {
+            assertNull(IncomeAsk.countsAs(read(parsed(plain = false), source, payerRule = Category.GIFT)))
+            assertNull(IncomeAsk.countsAs(read(parsed(plain = false, hint = MoneyInKind.SALARY), source)))
+            assertEquals(Category.GIFT, IncomeAsk.countsAs(read(parsed(), source, payerRule = Category.GIFT)))
+        }
+        assertTrue(asks(read(parsed(plain = false, hint = MoneyInKind.SALARY), MoneyInSource.BANK_APP)))
+        assertTrue(asks(read(parsed(plain = false), MoneyInSource.BANK_APP)))
+    }
 
     // ---- Home's question ----
 

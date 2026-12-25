@@ -13,6 +13,7 @@ import com.expenses.app.data.repository.TestDatabase
 import com.expenses.app.data.repository.nov
 import com.expenses.app.ingest.InboxSms
 import com.expenses.app.ingest.NotificationPost
+import com.expenses.app.notify.PaymentApps
 import com.expenses.parser.AppKind
 import com.expenses.parser.AppNotification
 import com.expenses.parser.Direction
@@ -68,7 +69,9 @@ class SmsIngestPipelineNotificationTest {
         assertEquals(PaidWith.UPI, debit.paidWith)
         assertEquals(nov(16, 9, 12), debit.smsReceivedAt)
         assertEquals(debit, test.expenses.get(debit.id))
-        assertEquals(mapOf(ReadOutcome.PAYMENT to 1), counts())
+        // Listed and waiting, but not one of the known forms: it may do nothing by itself.
+        assertFalse(result.actsAlone(debit))
+        assertEquals(mapOf(ReadOutcome.PAYMENT_UNSURE to 1), counts())
     }
 
     @Test fun moneyInIsAddedAsSmsMoneyInIs() = runTest {
@@ -78,6 +81,9 @@ class SmsIngestPipelineNotificationTest {
         assertEquals(Direction.CREDIT, credit.direction)
         assertEquals(ExpenseStatus.ADDED, credit.status)
         assertTrue(result.detected.isEmpty())
+        // Google Pay's own words, whole: it may act.
+        assertTrue(result.actsAlone(credit))
+        assertEquals(mapOf(ReadOutcome.PAYMENT to 1), counts())
     }
 
     @Test fun anUnreadableNotificationIsOnlyCounted() = runTest {
@@ -137,7 +143,7 @@ class SmsIngestPipelineNotificationTest {
 
         assertEquals(1, repost.duplicates)
         assertEquals(1, count("expenses"))
-        assertEquals(mapOf(ReadOutcome.PAYMENT to 1, ReadOutcome.DUPLICATE to 1), counts())
+        assertEquals(mapOf(ReadOutcome.PAYMENT_UNSURE to 1, ReadOutcome.DUPLICATE to 1), counts())
     }
 
     @Test fun theSamePlaceLaterWithNewFactsIsANewPayment() = runTest {
@@ -172,8 +178,9 @@ class SmsIngestPipelineNotificationTest {
         assertEquals(1, app.duplicates)
         assertEquals(1, another.duplicates)
         assertTrue(another.takenOver.isEmpty())
-        // The app's own alert stands for the email; another app's changes nothing.
-        assertEquals(GPAY, test.expenses.observeDetected().first().single().expense.notificationApp)
+        // None of the three is sure, so the first report keeps the row.
+        assertTrue(app.takenOver.isEmpty())
+        assertEquals(GMAIL, test.expenses.observeDetected().first().single().expense.notificationApp)
     }
 
     @Test fun aLaterBankSmsRewritesTheRowAndItBecomesAnSmsPayment() = runTest {
@@ -428,45 +435,74 @@ class SmsIngestPipelineNotificationTest {
         pipeline.ingestNotification(post(GMAIL, "m2", "MakeMyTrip", receipt, nov(16, 10, 14), AppKind.EMAIL))
 
         assertEquals(1, count("expenses", "status = 'DETECTED'"))
-        assertEquals(mapOf(ReadOutcome.PAYMENT to 1, ReadOutcome.SKIPPED to 1), counts())
+        assertEquals(mapOf(ReadOutcome.PAYMENT_UNSURE to 1, ReadOutcome.SKIPPED to 1), counts())
     }
 
-    // ---- W14 review, second look: an app's own alert takes over what only an email said ----
+    // ---- A plain alert takes over what could only ask so far ----
 
     private suspend fun email(key: String, body: String, at: Instant) =
         pipeline.ingestNotification(post(GMAIL, key, "HDFC Bank InstaAlerts", body, at, AppKind.EMAIL))
 
-    @Test fun anAppsAlertTakesOverAPaymentOnlyAnEmailSaid() = runTest {
+    @Test fun aPlainAlertTakesOverAPaymentOnlyAnEmailSaid() = runTest {
         val read = email("m1", upiEmail("swiggy@icici", "SWIGGY", REF_1), nov(16, 13, 0)).detected.single()
 
-        val result = pipeline.ingestNotification(post(PHONEPE, "k1", "Paid ₹500 to Swiggy Limited", "", nov(16, 13, 1)))
+        val result = autopay("k1", "Swiggy Limited", nov(16, 13, 1))
 
         assertEquals(1, result.duplicates)
         assertTrue(result.detected.isEmpty())
         val row = test.expenses.get(read.id)!!
         assertEquals(listOf(row), result.takenOver)
-        assertEquals(PHONEPE, row.notificationApp)
-        assertEquals(PHONEPE, row.smsSender)
+        assertTrue(result.actsAlone(row))
+        assertEquals(GPAY, row.notificationApp)
+        assertEquals(GPAY, row.smsSender)
         assertEquals(nov(16, 13, 1), row.smsReceivedAt)
         assertEquals("Swiggy Limited", row.counterparty)
-        // What only the email said stays: the UPI ID, the reference, how it was paid.
+        // What only the email said stays: the UPI ID and the reference.
         assertEquals("swiggy@icici", row.counterpartyVpa)
         assertEquals(REF_1, row.referenceId)
-        assertEquals(PaidWith.UPI, row.paidWith)
         assertEquals(1, count("expenses"))
-        assertEquals(mapOf(ReadOutcome.PAYMENT to 1, ReadOutcome.DUPLICATE to 1), counts())
+        assertEquals(mapOf(ReadOutcome.PAYMENT_UNSURE to 1, ReadOutcome.DUPLICATE to 1), counts())
 
-        // The payee nobody changed is the bank's to name when its SMS comes.
-        pipeline.ingest(listOf(sms(1, HDFC, bankSms("SWIGGY", REF_1), nov(16, 13, 2))))
-        assertEquals("Swiggy", test.expenses.get(read.id)!!.counterparty)
+        // The payee nobody changed is the bank's to name when its SMS comes. The alert could act, so the SMS hands nothing on.
+        val sms = pipeline.ingest(listOf(sms(1, HDFC, bankSms("SWIGGY LIMITED", REF_1), nov(16, 13, 2))))
+        assertTrue(sms.takenOver.isEmpty())
+        assertEquals("Swiggy Limited", test.expenses.get(read.id)!!.counterparty)
         assertEquals(HDFC, test.expenses.get(read.id)!!.smsSender)
+    }
+
+    /** The same after an alert of an app that is not one of the known forms: a plain one stands for it, once. */
+    @Test fun aPlainAlertTakesOverAnAlertThatIsNot() = runTest {
+        val read = pipeline.ingestNotification(post(PHONEPE, "k1", "Paid ₹500 to Netflix", "", nov(16, 13, 0))).detected.single()
+
+        val first = autopay("k2", "Netflix", nov(16, 13, 1))
+        assertEquals(listOf(read.id), first.takenOver.map { it.id })
+        assertTrue(first.actsAlone(first.takenOver.single()))
+
+        // Another report of it, sure or not, changes nothing any more.
+        assertEquals(1, pipeline.ingestNotification(post(PHONEPE, "k3", "₹500 paid to Netflix", "", nov(16, 13, 2))).duplicates)
+        assertEquals(GPAY, test.expenses.get(read.id)!!.notificationApp)
+        assertEquals(1, count("expenses"))
+    }
+
+    /** The bank's SMS of a payment whose alert could only ask is looked at by the hooks; only once, and not when it was split before. */
+    @Test fun theBanksSmsStandsForAnAlertThatIsNotPlain() = runTest {
+        val read = pipeline.ingestNotification(post(GPAY, "k1", "Paid ₹500 to Swiggy", "", nov(16, 13, 0))).detected.single()
+
+        val sms = pipeline.ingest(listOf(sms(1, HDFC, bankSms("SWIGGY", REF_1), nov(16, 13, 1))))
+        assertEquals(listOf(read.id), sms.takenOver.map { it.id })
+        assertTrue(sms.actsAlone(sms.takenOver.single()))
+        assertTrue(sms.detected.isEmpty())
+        // The same SMS read again by another reader or under another id: nothing.
+        assertTrue(pipeline.ingest(listOf(sms(1, HDFC, bankSms("SWIGGY", REF_1), nov(16, 13, 1)))).takenOver.isEmpty())
+        assertTrue(pipeline.ingest(listOf(sms(9, HDFC, bankSms("SWIGGY", REF_1), nov(16, 13, 2)))).takenOver.isEmpty())
+        assertEquals(1, count("expenses"))
     }
 
     @Test fun aPayeeTypedOnAnEmailsPaymentStaysAfterTheAppsAlertAndTheSms() = runTest {
         val read = email("m1", upiEmail("uber@axis", "UBER", REF_1), nov(16, 13, 0)).detected.single()
         rename(read.id, "Taxi with Asha")
 
-        pipeline.ingestNotification(post(GPAY, "k1", "Paid ₹500 to Uber", "", nov(16, 13, 1)))
+        autopay("k1", "Uber", nov(16, 13, 1))
         assertEquals("Taxi with Asha", test.expenses.get(read.id)!!.counterparty)
         assertEquals(GPAY, test.expenses.get(read.id)!!.notificationApp)
 
@@ -475,32 +511,35 @@ class SmsIngestPipelineNotificationTest {
         assertEquals(HDFC, test.expenses.get(read.id)!!.smsSender)
     }
 
-    /** A payment of its own by the same app, minutes later, is a payment too: the first alert took the email's row. */
-    @Test fun twoPaymentsAfterOneEmailAreTwo() = runTest {
+    /** Two payments of one amount to one payee, minutes apart, each with its email and its alert, are two. */
+    @Test fun twoPaymentsWithTheirEmailsAreTwo() = runTest {
         email("m1", upiEmail("chaayos@icici", "CHAAYOS", REF_1), nov(16, 13, 0))
-
         pipeline.ingestNotification(post(GPAY, "k1", "Paid ₹500 to Chaayos", "", nov(16, 13, 1)))
-        val second = pipeline.ingestNotification(post(GPAY, "k2", "Paid ₹500 to Chaayos", "", nov(16, 13, 9)))
+        pipeline.ingestNotification(post(GPAY, "k2", "Paid ₹500 to Chaayos", "", nov(16, 13, 9)))
+        email("m2", upiEmail("chaayos@icici", "CHAAYOS", REF_2), nov(16, 13, 10))
+        assertEquals(2, count("expenses", "status = 'DETECTED'"))
 
-        assertEquals(1, second.detected.size)
-        assertEquals(2, count("expenses"))
-        assertEquals(0, count("expenses", "notificationApp = '$GMAIL'"))
+        // The alerts first, then the emails.
+        pipeline.ingestNotification(post(GPAY, "k3", "Paid ₹500 to Chaayos", "", nov(16, 17, 1)))
+        pipeline.ingestNotification(post(GPAY, "k4", "Paid ₹500 to Chaayos", "", nov(16, 17, 9)))
+        email("m3", upiEmail("chaayos@icici", "CHAAYOS", REF_3), nov(16, 17, 10))
+        assertEquals(4, count("expenses", "status = 'DETECTED'"))
     }
 
-    @Test fun whatAnAppsAlertDoesNotTakeOver() = runTest {
-        // Another payee: the alert is dropped as a copy, as before.
+    @Test fun whatAPlainAlertDoesNotTakeOver() = runTest {
+        // Another payee: the alert is dropped as a copy.
         val swiggy = email("m1", upiEmail("swiggy@icici", "SWIGGY", REF_1), nov(16, 9, 0)).detected.single()
-        assertTrue(pipeline.ingestNotification(post(GPAY, "k1", "Paid ₹500 to Zomato", "", nov(16, 9, 1))).takenOver.isEmpty())
+        assertTrue(autopay("k1", "Zomato", nov(16, 9, 1)).takenOver.isEmpty())
         assertEquals(swiggy, test.expenses.get(swiggy.id))
 
         // One the person decided about.
         val uber = email("m2", upiEmail("uber@axis", "UBER", REF_2), nov(16, 11, 0)).detected.single()
         test.expenses.ignore(uber.id)
-        assertTrue(pipeline.ingestNotification(post(GPAY, "k2", "Paid ₹500 to Uber", "", nov(16, 11, 1))).takenOver.isEmpty())
+        assertTrue(autopay("k2", "Uber", nov(16, 11, 1)).takenOver.isEmpty())
         assertEquals(GMAIL, test.expenses.get(uber.id)!!.notificationApp)
 
-        // Another email of it, and an email after the app's alert.
-        val chai = pipeline.ingestNotification(post(GPAY, "k3", "Paid ₹500 to Chaayos", "", nov(16, 15, 0))).detected.single()
+        // An email after the plain alert.
+        val chai = autopay("k3", "Chaayos", nov(16, 15, 0)).detected.single()
         assertTrue(email("m3", upiEmail("chaayos@icici", "CHAAYOS", REF_3), nov(16, 15, 1)).takenOver.isEmpty())
         assertEquals(chai, test.expenses.get(chai.id))
         assertEquals(3, count("expenses"))
@@ -552,7 +591,7 @@ class SmsIngestPipelineNotificationTest {
 
         assertTrue(result.detected.isEmpty())
         assertEquals(1, count("expenses", "notificationApp = '$PHONEPE' AND status = 'DETECTED'"))
-        assertEquals(mapOf(ReadOutcome.PAYMENT to 1), counts())
+        assertEquals(mapOf(ReadOutcome.PAYMENT_UNSURE to 1), counts())
     }
 
     @Test fun aPaymentInAnotherCurrencyIsAlwaysJustMe() = runTest {
@@ -590,8 +629,15 @@ class SmsIngestPipelineNotificationTest {
             packageName = packageName,
             notificationKey = key,
             whenMillis = at.toEpochMilli(),
-            notification = AppNotification(kind = kind, bankHint = null, title = title, text = text, postedAtMillis = at.toEpochMilli()),
+            notification = AppNotification(
+                kind = kind, bankHint = null, title = title, text = text, postedAtMillis = at.toEpochMilli(),
+                knownAs = PaymentApps.of(packageName)!!.knownAs,
+            ),
         )
+
+    /** Google Pay's alert of an autopay, word for word: the one payment made whose alert is plain. */
+    private suspend fun autopay(key: String, payee: String, at: Instant, amount: String = "500.00") =
+        pipeline.ingestNotification(post(GPAY, key, "Payment successful", "Payment for Autopay of ₹$amount to $payee was successful. Tap to view.", at))
 
     private fun sms(id: Long, sender: String, body: String, at: Instant) =
         InboxSms(providerId = id, message = SmsMessage(sender = sender, body = body, receivedAtMillis = at.toEpochMilli()))

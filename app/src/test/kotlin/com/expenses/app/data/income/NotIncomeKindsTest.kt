@@ -34,6 +34,7 @@ import com.expenses.app.lend.PersonChoice
 import com.expenses.app.sms.SmsIngestPipeline
 import com.expenses.parser.AppKind
 import com.expenses.parser.AppNotification
+import com.expenses.parser.KnownApp
 import com.expenses.parser.SmsMessage
 import com.expenses.parser.SmsParser
 import java.time.Instant
@@ -224,7 +225,7 @@ class NotIncomeKindsTest {
         val read = pipeline.ingestNotification(
             NotificationPost(
                 "com.google.android.apps.nbu.paisa.user", "k1", at.toEpochMilli(),
-                AppNotification(AppKind.PAYMENT_APP, null, "Rahul paid you ₹1,200.00", "Tap to view.", at.toEpochMilli()),
+                AppNotification(AppKind.PAYMENT_APP, null, "Rahul paid you ₹1,200.00", "Tap to view.", at.toEpochMilli(), setOf(KnownApp.GOOGLE_PAY)),
             ),
         )
         assertEquals(120_000L, expenses.income())

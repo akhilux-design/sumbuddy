@@ -2041,13 +2041,16 @@ it through personal rows:
   payment may already count in full.
 - **Recurring rule** (`grp_split_rules.auto`): a new DETECTED payment whose merchant key has an auto rule is split by
   `IngestPipeline`'s caller right after detection, with a notification ("Split with Flat 302") as flow lane 03 says;
-  the expense has `auto = true`. Since 1.0.0 a payment read from an email is never split by itself: it waits.
+  the expense has `auto = true`. Since 1.0.0 a payment read from a notification is split by itself only when
+  its alert is one of the known forms (`docs/product.md`); one from an email or any other alert waits, until the bank's
+  SMS or a known alert of it comes.
 
 ### 9.5 Settling up on the phone
 
 Since 1.0.0 a payment the app read from a payment notification (`docs/product.md` "Small payments after the bank SMS
 cut") goes through the same matching, so "SMS" below stands for both. Two things are never settled by themselves any
-more: a payment read from an email, since anyone can send one (a debit waits, and a credit is asked about), and money
+more: a payment read from an email, since anyone can send one, or from an alert that is not one of the known forms (a
+debit waits, and a credit is asked about, until the bank's SMS or a known alert of it comes), and money
 in from a friend with a loan either way, lent or borrowed (it is asked about; the loan's friend is known by the same key,
 the phone number they were added by, or the first name). Only rupees are matched.
 

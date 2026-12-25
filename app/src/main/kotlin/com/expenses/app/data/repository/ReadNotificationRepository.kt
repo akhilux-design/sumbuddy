@@ -37,6 +37,12 @@ class ReadNotificationRepository(private val dao: ReadNotificationDao) {
      */
     suspend fun paymentFactsAt(packageName: String, postedAt: Instant): List<String> = dao.paymentFactsAt(packageName, postedAt)
 
+    /**
+     * True when the payment stored from [packageName]'s notification posted at [postedAt] may only ask
+     * ([ReadOutcome.PAYMENT_UNSURE]): a later report of it that is sure then does what this one could not.
+     */
+    suspend fun isUnsureAt(packageName: String, postedAt: Instant): Boolean = dao.isUnsureAt(packageName, postedAt)
+
     /** Records one notification as read with its outcome (step 6). Fails when that post is already recorded. */
     suspend fun record(row: ReadNotification) = dao.insert(row)
 

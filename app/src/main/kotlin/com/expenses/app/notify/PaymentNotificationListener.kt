@@ -156,7 +156,7 @@ class PaymentNotificationReader(
         if (app.packageName in now.paymentNotificationsAppsOff) return null
         // 4. Not a group summary, not ongoing, not a foreground service's. Nor a chat of a payment or bank app: that is a
         // person's own words, and "paid you ₹1,200" in it is no alert (W14 review, BW14a-3). An email is a message by
-        // nature and settles nothing by itself (PaymentApps.readFromEmail), so a mail app's notification is still read.
+        // nature and settles nothing by itself (IngestResult.actsAlone), so a mail app's notification is still read.
         val notification = sbn.notification ?: return null
         if (notification.flags and SKIPPED_FLAGS != 0) return null
         if (app.kind != AppKind.EMAIL && isChat(notification)) return null
@@ -182,6 +182,7 @@ class PaymentNotificationReader(
                 title = title,
                 text = text,
                 postedAtMillis = sbn.postTime,
+                knownAs = app.knownAs,
             ),
         )
     }
