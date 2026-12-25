@@ -173,7 +173,7 @@ class NotificationParser(private val zone: ZoneId = ZoneId.of("Asia/Kolkata")) {
             confidence = if (payeeRead || (paidFrom != null && instrument.last4 != null)) Confidence.HIGH else Confidence.LOW,
             paysCardLast4 = card,
             paysCardBill = card != null || paysBill,
-            moneyIn = Classifier.moneyIn(alert, direction),
+            moneyIn = Classifier.moneyIn(alert, direction, channel),
         )
     }
 

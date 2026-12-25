@@ -62,15 +62,20 @@ internal object Amounts {
     private val SENTENCE_START = Regex("[.!?;]\\s+(?!(?:Rs|INR)\\b)(?=[A-Z][a-z]{2,})")
     private const val CONTEXT = 60
 
-    /** SBI's UPI alerts: "debited by 320.0 on date 16Nov26", "credited by 1200.00", always with decimals and never a time. */
+    /** SBI's UPI alerts: "debited by 320.0 on date 16Nov26", "credited by 1200.00". Always with decimals; a time, hours or a rate is none. */
     private val PRINTED_BARE = Regex(
-        "\\b(debited|credited)\\s+by\\s+\\d[\\d,]{0,15}\\.\\d{1,2}(?![\\d/-])(?!\\.\\d)(?!\\s?[ap]\\.?m\\b)",
+        "\\b(debited|credited)\\s+by\\s+\\d[\\d,]{0,15}\\.\\d{1,2}(?![\\d/-])(?!\\.\\d)(?!\\s?(?:%|(?:[ap]\\.?m|hrs?|hours?|percent|p\\.?a)\\b))",
         RegexOption.IGNORE_CASE,
     )
 
-    /** Where [text] says that a bare amount was debited or credited (group 1 the word), or null. */
-    fun printedBare(text: String): MatchResult? =
-        PRINTED_BARE.find(text)?.takeIf { Classifier.isDone(text, it.range.first) }
+    /**
+     * Where [text] says that a bare amount was debited or credited (group 1 the word), or null. Only when it is the first payment the
+     * message speaks of ([Classifier.startsWithPayment]); a shop's name or an offer before it changes nothing ("Your card can pay up
+     * to USD 500 abroad").
+     */
+    fun printedBare(text: String): MatchResult? = PRINTED_BARE.find(text)?.takeIf { bare ->
+        Classifier.isDone(text, bare.range.first) && !Classifier.startsWithPayment(text.substring(0, bare.range.first))
+    }
 
     /** Every currency amount in the text, in order, each tagged as plain, balance or limit. */
     fun all(text: String): List<Amount> {
@@ -104,22 +109,20 @@ internal object Amounts {
     }
 
     /**
-     * The payment amount: the first plain amount, preferring a rupee amount when a foreign one is printed with it, but for one of an
-     * offer ("USD 45 debited from your Forex Card ... Earn 5 points per Rs 100 spent" is USD 45).
-     * Falls back to a bare number after "debited by" when no currency is printed; no foreign amount outweighs it. SBI's "debited by
-     * 320.0" ([printedBare]) is the payment whatever else is printed: a payee's name ("trf to THE $1 STORE", "trf to 7 PEN SHOP") or an
-     * offer ("Get $5 off", "Earn 1 point per Rs 100 spent").
+     * The payment amount: the first plain amount, preferring a rupee amount when a foreign one is printed with it ("used for USD 45.00
+     * at STEAM for INR 3,800.00"), but for one an offer in another sentence promises ("USD 45 debited from your Forex Card ... Earn 5
+     * points per Rs 100 spent" is USD 45).
+     * Falls back to a bare number after "debited by" when no currency is printed. SBI's "debited by 320.0" ([printedBare]) comes
+     * before what is printed after it: a payee's name ("trf to THE $1 STORE", "trf to 7 PEN SHOP") or an offer ("Get $5 off", "Earn 1
+     * point per Rs 100 spent").
      */
     fun payment(text: String, amounts: List<Amount>): Amount? {
         val plain = amounts.filter { it.kind == AmountKind.PLAIN && it.minor > 0 }
-        val first = plain.firstOrNull()
-        val chosen = if (first == null || first.currency == MoneySigns.INR) {
-            first
-        } else {
-            plain.firstOrNull { it.currency == MoneySigns.INR && !Classifier.isOffered(text, it) } ?: first
-        }
-        if (chosen != null && chosen.currency == MoneySigns.INR && printedBare(text) == null) return chosen
-        return bareAmount(text) ?: chosen
+        val first = plain.firstOrNull() ?: return bareAmount(text)
+        if (printedBare(text) != null) return bareAmount(text) ?: first
+        if (first.currency == MoneySigns.INR) return first
+        val sentence = Sentences.around(text, first.start)
+        return plain.firstOrNull { it.currency == MoneySigns.INR && (it.start in sentence || !Classifier.isOffersOwn(text, it)) } ?: first
     }
 
     /** The bare number after "debited by" or "credited by" ([BARE_AMOUNT]) in rupees, or null. */

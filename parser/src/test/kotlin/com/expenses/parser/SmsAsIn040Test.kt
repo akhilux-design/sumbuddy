@@ -13,7 +13,7 @@ import java.io.File
 import java.time.OffsetDateTime
 
 /**
- * No change of the reader may lose an SMS that 0.4.0 read. src/test/resources/sms-0.4.0.json holds 496 made-up messages in the
+ * No change of the reader may lose an SMS that 0.4.0 read. src/test/resources/sms-0.4.0.json holds 534 made-up messages in the
  * styles of the banks, cards, wallets and billers of India, each with what the reader of 0.4.0 gave for it ("in040", every
  * field it read), found by running that version's own classes. Today's reader must give the same, field by field.
  *
@@ -157,6 +157,11 @@ class SmsAsIn040Test {
                 "channel" to "CARD", "occurredAtMillis" to "1794767400000", "confidence" to "HIGH",
             ),
             "sbicard-emandate" to Allowed(
+                Why.PAID_UNDER_A_MANDATE, "type" to "Payment", "direction" to "DEBIT", "amountMinor" to "64900", "currency" to "INR",
+                "counterparty" to "Netflix", "bank" to "SBI Card", "instrumentType" to "CREDIT_CARD", "instrumentLast4" to "7788",
+                "channel" to "AUTOPAY", "confidence" to "HIGH",
+            ),
+            "sbicard-emandate-2" to Allowed(
                 Why.PAID_UNDER_A_MANDATE, "type" to "Payment", "direction" to "DEBIT", "amountMinor" to "64900", "currency" to "INR",
                 "counterparty" to "Netflix", "bank" to "SBI Card", "instrumentType" to "CREDIT_CARD", "instrumentLast4" to "7788",
                 "channel" to "AUTOPAY", "confidence" to "HIGH",

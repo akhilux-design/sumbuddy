@@ -92,6 +92,23 @@ class MoneyInKindTest {
         assertEquals(MoneyInKind.SALARY, read("VM-AXISBK", salary).moneyIn)
     }
 
+    /** A friend's note says "salary" too, and SALARY is counted unasked: money in by UPI never is one, nor by a word in a note. */
+    @Test
+    fun aSalaryInAFriendsNoteIsNotOne() {
+        val bodies = listOf(
+            "INR 2,000.00 credited to A/c no. XX4521 on 16-11-26 at 10:00:00 IST. Info - UPI/P2A/632012340001/RAHUL MENON/maid salary",
+            "Dear Customer, your A/c XX4521 is credited by Rs.2,000.00 on 16-11-26 from RAHUL MENON. UPI Ref 632012340001. Remarks: salary of cook",
+            "Rs.2,000.00 credited to HDFC Bank A/c XX4521 on 16-11-26 from RAHUL MENON (UPI 632012340001). Note: driver salary half",
+            "INR 2,000.00 credited to A/c no. XX4521 on 16-11-26. Info - IMPS/P2A/632012340001/RAHUL MENON/maid salary",
+            "Rs.2,000.00 credited to A/c XX4521 on 16-11-26 from RAHUL MENON. Remarks: driver salary half",
+        )
+        for ((index, body) in bodies.withIndex()) assertNull("message $index", read("VM-HDFCBK", body).moneyIn)
+        val byNeft = "Rs 85,000.00 credited to A/c XX4521 on 30-11-26 by NEFT from ACME TECHNOLOGIES PVT LTD. Remarks: SALARY NOV. -HDFC Bank"
+        assertEquals(MoneyInKind.SALARY, read("VM-HDFCBK", byNeft).moneyIn)
+        val byImps = "Rs 85,000.00 credited to A/c XX4521 on 30-11-26. Info: IMPS-632012340001-ACME TECHNOLOGIES-SALARY NOV. -HDFC Bank"
+        assertEquals(MoneyInKind.SALARY, read("VM-HDFCBK", byImps).moneyIn)
+    }
+
     /** W14 review (BW14a-7): SALARY is counted as income unasked, so a salary the person paid to someone is never one. */
     @Test
     fun aSalaryCreditedToABeneficiaryIsNotThePersonsSalary() {

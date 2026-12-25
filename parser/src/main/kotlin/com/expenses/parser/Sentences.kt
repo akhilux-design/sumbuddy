@@ -5,10 +5,10 @@ internal object Sentences {
     /**
      * Where a sentence or line ends: "!", "?", a line break, or a full stop before a space or the end ("₹1.50" goes on). Not
      * the "?" of a web address, nor the stop of "no. XX7788", "Mr. Rao", "DR. MARTENS" or an initial ("S. Kumar"), nor that
-     * of "Rs. 450" and "Re. 1".
+     * of "Rs. 450", "Re. 1" and "INR. 450".
      */
     private val END = Regex(
-        "[!\\n]|\\?(?![\\p{L}\\p{N}=&%/_-])|(?<!\\b(?:\\p{L}|no|mr|mrs|ms|dr|st|smt|shri|jr|sr))\\.(?!\\S)(?!(?<=\\b(?:rs|re)\\.)\\s\\d)",
+        "[!\\n]|\\?(?![\\p{L}\\p{N}=&%/_-])|(?<!\\b(?:\\p{L}|no|mr|mrs|ms|dr|st|smt|shri|jr|sr))\\.(?!\\S)(?!(?<=\\b(?:rs|re|inr)\\.)\\s\\d)",
         RegexOption.IGNORE_CASE,
     )
 

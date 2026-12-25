@@ -89,7 +89,7 @@ class SmsParser(private val zone: ZoneId = ZoneId.of("Asia/Kolkata")) {
                 direction = direction,
                 amountMinor = amount.minor,
                 currency = amount.currency,
-                counterparty = if (channel == Channel.ATM) null else Parties.counterparty(text, direction),
+                counterparty = if (channel == Channel.ATM) null else Parties.counterparty(Classifier.debitedUnderMandate(text) ?: text, direction),
                 vpa = Parties.vpa(text, direction),
                 bank = bank,
                 instrumentType = instrument.type,
@@ -100,7 +100,7 @@ class SmsParser(private val zone: ZoneId = ZoneId.of("Asia/Kolkata")) {
                 occurredAtMillis = date?.let { Dates.toMillis(it.dateTime, zone) },
                 confidence = confidence,
                 paysCardLast4 = Instruments.paidCard(text, instrument, direction),
-                moneyIn = Classifier.moneyIn(text, direction),
+                moneyIn = Classifier.moneyIn(text, direction, channel),
                 plain = true,
             ),
         )

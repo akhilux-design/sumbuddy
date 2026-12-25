@@ -47,29 +47,26 @@ optional two-letter operator prefix and hyphen (`VM-HDFCBK`) and an optional suf
   when the code starts the next amount (`2026 USD 12.50` is USD 12.50). The number a bank writes without a sign
   after "debited by" or "credited by" (SBI UPI's "debited by 320.0", always with a point) is the payment in rupees,
   whatever else the message prints: a shop's name ("trf to THE $1 STORE", "trf to 7 PEN SHOP") or an offer ("Earn 1
-  reward point per Rs 100 spent") never takes its place. A balance beside rupees is read in rupees only.
-- **Debit words of banks abroad (1.0.0):** "charged" and "transaction of" are debit words only with an amount in
-  another currency ("was charged $45.00", "USD 18.00 charged", "A transaction of EUR 45,00"), and only when that amount is
-  the one read: beside a rupee amount they say nothing ("Rs.4,560 credited ... Refund for your transaction of USD 54.60"
-  is money in). With rupees they read as before ("Rs 412.00 charged to your Simpl account" is not a payment). They only
-  name the amount, so money coming
-  back or in later in the same sentence wins: "Transaction of USD 100.00 credited", "USD 50.00 charged ... has been
-  refunded" and "A transaction of USD 25.00 ... has been reversed" are money in, as before 1.0.0. Nor is "transaction
-  of" money out when its sentence says it did not happen or is still to be approved ("was not permitted", "did not go
-  through", "has been cancelled", "is blocked", "is on hold", "needs your approval"; "Approve", "Did you attempt a",
-  "Your dispute for", "We have blocked a" before it), or the next sentence about it does ("It was not permitted",
-  "Status: Not permitted"), nor when the message holds a one-time code in any words ("482913 is the code for your
-  transaction of USD 20.00"): `Skipped`, as before 1.0.0. The code on a finished payment's receipt ("approved. Auth code
-  482913", "Approval Code: 048291") is not one. The dot of "DR. MARTENS" or "ST. REGIS" ends no sentence. What to do next ("if not authorised by you,
-  call", "to block the card") says nothing of the payment. "Purchase" was a debit word already. The sender gate does not
-  change: a foreign bank's letters-only sender is read, a phone number is not.
-- **A rate is not a payment (1.0.0):** an amount right after "every", "each", "per" or "when" ("on every $1 spent", "per Rs 150
-  spent", "when $50 spent"), after "points /", or in "On $500 spent you save", is not a finished payment, so an advert that says it with "T&C" or "cashback"
-  is `Skipped(PROMOTION)`. A payment beside such an offer is read as in 0.4.0 ("INR 450 spent ... Earn 2 points per
-  Rs.100 spent"): the offer's amount is neither the payment's nor a reason to skip it.
+  reward point per Rs 100 spent") never takes its place. It is none when a payment stands
+  before it, or when it is a time or a rate ("Rs 5,000.00 debited ... Beneficiary is credited by 17.30 hrs"). A balance beside rupees is read in rupees only.
+- **Debit words of banks abroad (1.0.0):** "charged" and "transaction of" are debit words only with an amount in another currency
+  ("was charged $45.00", "USD 18.00 charged", "A transaction of EUR 45,00"), only when that amount is the one read, and only when no
+  word that 0.4.0 knew gives a direction: "Transaction of USD 100.00 credited", "USD 50.00 charged ... has been refunded" and
+  "Card XX4521 was charged USD 45.00. This has now been refunded" are money in, as before 1.0.0. They say what a payment is, not
+  that it happened. So the message is `Skipped`, as before 1.0.0, when it says anywhere that the money did not leave or asks for
+  something ("was not permitted", "did not go through", "has been cancelled", "is on hold", "needs your approval", "Status: Not
+  permitted"), or holds a one-time code in any words ("482913 is the code for your transaction of USD 20.00"). The code on a
+  finished payment's receipt ("approved. Auth code 482913", "Approval Code: 048291") is not one, and what to do next ("if not
+  authorised by you, call", "to block the card") says nothing of the payment. With rupees these words read as before ("Rs 412.00
+  charged to your Simpl account" is not a payment). The sender gate does not change: a foreign bank's letters-only sender is read, a
+  phone number is not.
+- **A rate is not a payment (1.0.0):** an amount to spend for a reward ("on every $1 spent", "per Rs 150 spent", "points when $50
+  spent", "On $500 spent you save"), always with "spent" after it, is no finished payment. A message that prints only such amounts
+  and what they give ("Get $10 off on every $100 spent") is `Skipped(PROMOTION)`. With any other amount it reads as in 0.4.0: "INR 450
+  spent ... Earn 2 points per Rs.100 spent" and "Rs 450 spent at EACH & EVERY" are payments.
 - **One-time codes** are the words of 0.4.0. "One Time PIN" and "SafeKey code" (1.0.0) count only with the code itself
-  beside them, and only when no payment is finished: "Verified by OTP" or "If you did not use a One Time PIN, call us"
-  under a card payment says nothing of it.
+  beside them, and only before the message's first amount: "SafeKey code 482913 was used" or "If you did not use a One Time PIN, call
+  us" under a card payment says nothing of it.
 - `counterparty` is cleaned for display: no "VPA", no reference numbers, no trailing punctuation.
   Text in ALL CAPS becomes Title Case (`SWIGGY` becomes `Swiggy`). Null when the message does not say. For money in,
   HDFC's narration `NEFT Cr-<IFSC>-<payer>-<your name>-<reference>` (or with no name, and `RTGS Cr-` in the same
@@ -155,8 +152,9 @@ optional two-letter operator prefix and hyphen (`VM-HDFCBK`) and an optional suf
 - A message with a debit or credit word is never `BALANCE_INFO`; `BALANCE_INFO` is only for messages with no such word.
 - A bank's offer to turn a purchase into EMIs ("Convert your Rs.12,000 spent at CROMA ... into EMIs", "Rs 12,000 spent at
   CROMA? Convert it to EMI", "Your recent purchase of ... is eligible for SmartEMI") is a `PROMOTION`: the purchase had
-  its own message. "Eligible for EMI" makes an offer only when the message tells of no purchase of its own: not when it
-  prints the day, says the purchase was successful or approved, or that an instalment was taken. An alert that ends with
+  its own message. It makes an offer only when the message tells of no purchase of its own: not when another sentence says that
+  money moved, when an instalment was taken, or when it prints the purchase's day or says that it was successful or approved (but
+  "has been converted to EMI" always is one). An alert that ends with
   "Convert to EMI: <link>" or "is eligible for EMI, SMS EMI to ..." is a payment, as in 0.4.0.
 - An amount that is a rate, a threshold or a tariff is not a payment, in rupees or another currency: "$10 off on every
   $100 spent", "USD 50 or more ... will attract 3.5% markup", "USD 99 charged only if spends are under USD 1000".
@@ -192,10 +190,11 @@ during testing on a phone should be added here (with names and numbers changed) 
 
 ### SMS that 0.4.0 read
 
-`src/test/resources/sms-0.4.0.json` holds 496 made-up SMS in the styles of the banks, cards, wallets and billers, each with
+`src/test/resources/sms-0.4.0.json` holds 534 made-up SMS in the styles of the banks, cards, wallets and billers, each with
 what 0.4.0's own classes gave for it (`in040`). `SmsAsIn040Test` reads them all again: every field must be the same, but
 for the messages the test names, each with today's reading and the reason (an offer 0.4.0 took for a payment, a payer
-income needs, another currency, SBI Card's autopay, the amount of an offer read as the payment's). Never change `in040`; to allow a new difference, name it in the test.
+income needs, another currency, SBI Card's autopay, the amount of an offer read as the payment's). Never change `in040`; to allow a new
+difference, name it in the test.
 
 ## Product decisions (2026-11-17)
 
@@ -245,6 +244,8 @@ again in memory (`readIgnoringSkips` gives the same kind) when a page needs it. 
 - A salary or payroll account ("credited to your Salary A/c XX4521 by UPI from ...") is the account's kind, not a
   salary word, however the bank names it: "Salary Account", "Salary Acc", "Salary-A/c", "Salary Savings A/c",
   "SALARY SB A/C", or "Salary Savings XX7788" with no account word. A payslip's "salary advice" is still a salary word.
+- Money in by UPI is never `SALARY`: friends type "salary of cook" or "maid salary" in its note. Nor does the word count in a note
+  ("Remarks: ...", "IMPS/P2A/632012340001/RAHUL MENON/maid salary"), but by NEFT and RTGS, where the employer types it.
 - `SALARY` is counted as income without asking, so it must be the person's own: a salary "credited to the beneficiary
   account", "to payee account" or to an account named after someone ("to RAMESH K A/c XX8812") is one they paid, and an advert ("Move your salary to ... and get Rs 5,000 credited", or a salary word with an
   offer or "T&C" and no account digits) is none. Both still read as money in with no kind. The amount must be the
