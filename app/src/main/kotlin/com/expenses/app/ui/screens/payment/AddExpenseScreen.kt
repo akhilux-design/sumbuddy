@@ -165,6 +165,8 @@ fun AddExpenseScreen(
         PaymentPage(
             title = stringResource(if (state.income) R.string.income_add_title else R.string.payment_manual_title),
             onBack = { onEvent(AddExpenseEvent.Back) },
+            // While the photo sheet is open, screen readers see only the sheet (in the Add tab the scaffold sees to it too).
+            modifier = if (state.sheet != null) Modifier.clearAndSetSemantics {} else Modifier,
             tab = tab,
             titleSpoken = stringResource(R.string.payment_manual_title_family).takeIf { state.countsInFamily },
             scrollState = scrollState,

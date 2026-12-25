@@ -44,6 +44,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import com.expenses.app.R
 import com.expenses.app.ui.components.AppChip
@@ -111,7 +112,10 @@ fun StatsScreen(
 ) {
     ExportMessageEffects(state.exportMessage, listState, onEvent)
     Box(modifier = modifier.fillMaxSize().background(AppTheme.colors.bgCanvas)) {
-        Column(modifier = Modifier.fillMaxSize().safeDrawingPadding()) {
+        val sheet = state.sheet
+        // While a sheet is open, screen readers see only the sheet.
+        val covered = if (sheet != null) Modifier.clearAndSetSemantics {} else Modifier
+        Column(modifier = covered.fillMaxSize().safeDrawingPadding()) {
             TopBar(
                 title = stringResource(R.string.stats_title),
                 // 1.0.0 part G5 (questions.md CL-8): the figures' currency.
@@ -157,7 +161,6 @@ fun StatsScreen(
                 }
             }
         }
-        val sheet = state.sheet
         if (sheet != null) BackHandler { onEvent(StatsEvent.CloseSheet) }
         AnimatedOverlay(sheet as? StatsSheet.Scope) { ScopeSheet(state, onEvent, overlay = this) }
         AnimatedOverlay(sheet as? StatsSheet.Dates) { dates -> DatesSheet(dates, state, onEvent, overlay = this) }

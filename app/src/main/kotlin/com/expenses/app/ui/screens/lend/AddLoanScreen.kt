@@ -79,7 +79,8 @@ fun AddLoanScreen(state: AddLoanUiState, onEvent: (LoanFormEvent) -> Unit, modif
     PaymentPage(
         title = stringResource(R.string.lend_form_add_title),
         onBack = { events(LoanFormEvent.Back) },
-        modifier = modifier,
+        // While the money in sheet is open, screen readers see only the sheet.
+        modifier = if (shown.pickingMoneyIn) modifier.clearAndSetSemantics {} else modifier,
         footer = {
             AppButton(
                 label = stringResource(R.string.lend_form_add),

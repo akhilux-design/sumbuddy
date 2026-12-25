@@ -190,8 +190,8 @@ class StatsScreenTest {
             exists("1 to 27 Nov 2026", "Dates", "Whose expenses", "42 expenses", "One row each", "Share", "Save to Downloads")
             exists("Each row has the date, payee, category, amount, your share, account and note. Bank messages are never in the file.")
         }
-        // The sheet's title and the button under it.
-        compose.onAllNodesWithText("Export as CSV").assertCountEquals(2)
+        // The sheet's title; the button under it is on the page, which screen readers do not see meanwhile (BW14-29).
+        compose.onAllNodesWithText("Export as CSV").assertCountEquals(1)
         compose.onNodeWithText("Share").assertHeightIsAtLeast(48.dp).performClick()
         compose.onNodeWithText("Save to Downloads").assertHeightIsAtLeast(48.dp).performClick()
         assertEquals(listOf(StatsEvent.ShareExport, StatsEvent.SaveExport), events)

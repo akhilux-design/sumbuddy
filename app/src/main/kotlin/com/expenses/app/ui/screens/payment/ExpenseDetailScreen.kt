@@ -160,7 +160,16 @@ fun ExpenseDetailScreen(
                         ExpenseStatus.LENT -> LentView(shown, events, modifier, canOpenLoan, photo)
                         // 1.0.0 part E2 (S12, E 121): a payment paying back money borrowed has its own page too.
                         ExpenseStatus.GAVE_BACK -> GaveBackView(shown, events, modifier, canOpenLoan, canOpenPerson, photo)
-                        else -> DetailView(shown, events, modifier, canOpenLoan, canOpenPerson, photo, scrollState)
+                        else -> DetailView(
+                            shown,
+                            events,
+                            // While "Moved to which currency?" is open, screen readers see only the sheet.
+                            if (shown.choosingMoveTo) modifier.clearAndSetSemantics {} else modifier,
+                            canOpenLoan,
+                            canOpenPerson,
+                            photo,
+                            scrollState,
+                        )
                     }
                 } else {
                     val current = transition.targetState == EnterExitState.Visible
@@ -194,7 +203,8 @@ fun ExpenseDetailScreen(
         AnimatedOverlay((state as? ExpenseDetailUiState.Shown)?.takeIf { it.confirmingNotGaveBack }) { shown ->
             shown.gaveBack?.let { NotGaveBackQuestion(it, shown.details, onEvent, overlay = this) }
         }
-        // 1.0.0 part G (S18, G 227): "Moved to which currency?".
+        // 1.0.0 part G (S18, G 227): "Moved to which currency?". Back closes it, as a tap on the scrim does.
+        if ((state as? ExpenseDetailUiState.Shown)?.choosingMoveTo == true) BackHandler { onEvent(ExpenseDetailEvent.DismissMoveTo) }
         AnimatedOverlay((state as? ExpenseDetailUiState.Shown)?.takeIf { it.choosingMoveTo }?.moveTo) { codes ->
             MovedToSheet(codes, onEvent, overlay = this)
         }
@@ -1137,7 +1147,8 @@ private fun DetailEdit(
  * for everyone" and "Keep it"; otherwise "Delete this expense?" with "Delete" and "Keep it" in the same dialog.
  *
  * 1.0.0 part F4 (spec-F.md b10): with a kept photo ([hasPhoto]) the body ends "Its photo is deleted from this phone."
- * A typed payment in the family month no longer says "The bank message stays on your phone.": it has none.
+ * A typed payment in the family month no longer says "The bank message stays on your phone.": it has none, and neither has
+ * one read from a notification (its text is never kept), nor an income of either kind. Only a bank's SMS stays.
  */
 @Composable
 private fun DeleteQuestion(
@@ -1149,13 +1160,14 @@ private fun DeleteQuestion(
     income: Boolean = false,
 ) {
     val month = monthName(details.month)
+    // Only a bank SMS has a bank message that stays on the phone.
+    val fromBankSms = details.source == ExpenseSource.SMS && details.app == null
     if (income) {
-        // 1.0.0 part I (I 294): "Delete this income?"; only a bank SMS has a bank message that stays on the phone.
-        val read = details.source == ExpenseSource.SMS && details.app == null
+        // 1.0.0 part I (I 294): "Delete this income?".
         ChoiceDialog(
             icon = AppIcon.Trash,
             title = stringResource(R.string.income_delete_title),
-            body = stringResource(if (read) R.string.income_delete_body_read else R.string.income_delete_body, month),
+            body = stringResource(if (fromBankSms) R.string.income_delete_body_read else R.string.income_delete_body, month),
             confirmLabel = stringResource(R.string.income_delete_confirm),
             dismissLabel = stringResource(R.string.income_delete_keep),
             onConfirm = { onEvent(ExpenseDetailEvent.ConfirmDelete) },
@@ -1191,10 +1203,10 @@ private fun DeleteQuestion(
             stringResource(
                 when {
                     // Shared in the family month: it leaves that too (06-family/26).
-                    details.inFamilyMonth && details.source == ExpenseSource.SMS -> R.string.payment_detail_delete_family_body
+                    details.inFamilyMonth && fromBankSms -> R.string.payment_detail_delete_family_body
                     // 1.0.0 (S15): a typed one has no bank message to keep (not drawn).
                     details.inFamilyMonth -> R.string.payment_detail_delete_family_body_typed
-                    details.source == ExpenseSource.SMS -> R.string.payment_detail_confirm_body
+                    fromBankSms -> R.string.payment_detail_confirm_body
                     else -> R.string.payment_detail_confirm_body_manual
                 },
                 month,
