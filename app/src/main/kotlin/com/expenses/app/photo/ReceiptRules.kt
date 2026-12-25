@@ -75,7 +75,8 @@ data class PhotoRead(
  * and labels a [PhotoReader] found to the values of a [PhotoRead]. Pure Kotlin, no Android; tested with made-up text only.
  *
  * - **Amount of a bill:** the number on, or right of, the first total line in the order of trust of [BILL_KEYS]; lines
- *   about tax, discounts, savings, round off, change, quantities and the like are left out ([BILL_IGNORED]). Several of
+ *   about tax, discounts, savings, round off, change, quantities and the like are left out ([BILL_IGNORED]), and so are the
+ *   money given and an old balance while the bill has another total ([OTHER_SUMS]; W14 review, BW14-9). Several of
  *   the same trust: the largest that is not below a "Tendered" or "Cash" line. How many things were bought, printed
  *   before what they cost ("Total  3  720.00", "Total 3 items  420.00"), is not the total, and neither is the tax after it
  *   ("Total  450  22.50"). A fuel slip also trusts "Amount" and "Sale", never "Rate" or "Volume".
@@ -100,16 +101,25 @@ object ReceiptRules {
     /** The longest "What was it for?" a photo fills. */
     const val NAME_LIMIT: Int = 40
 
+    private val TOTAL: List<String> = listOf("total")
+
+    /** What is left after the discount, or, on some bills abroad, before the tax: then a larger total stands below it. */
+    private const val NET_TOTAL = "net total"
+
+    /** A total before the discount. */
+    private const val GROSS_TOTAL = "gross total"
+
     /** The total lines, most trusted first; the words of one entry are the same trust. */
     private val BILL_KEYS: List<List<String>> = listOf(
         listOf("grand total"),
-        listOf("net amount", "net amt"),
+        listOf("net amount", "net amt", NET_TOTAL),
         listOf("net payable"),
         listOf("amount payable", "amt payable", "payable amount"),
         listOf("total amount", "total amt"),
-        listOf("bill amount", "bill amt"),
+        listOf("bill amount", "bill amt", "bill total", "final total"),
         listOf("to pay"),
-        listOf("total"),
+        TOTAL,
+        listOf(GROSS_TOTAL),
     )
 
     /** Every word of a total line: such a line is never a shop's name. */
@@ -122,8 +132,18 @@ object ReceiptRules {
     private val BILL_IGNORED: List<String> = listOf(
         "gst", "cgst", "sgst", "igst", "utgst", "cess", "tax", "taxes", "vat", "discount", "disc", "savings", "saving",
         "saved", "you save", "round off", "roundoff", "rounding", "change", "tendered", "qty", "quantity", "item s",
-        "items", "nos", "pcs", "sub total", "mrp", "points", "point", "pts", "reward", "rewards",
+        "items", "nos", "pcs", "sub total", "mrp", "points", "point", "pts", "reward", "rewards", "weight", "wt",
     )
+
+    /**
+     * Sums beside the bill's: the money given ("Total Paid 500.00" above "Return 50.00") and what was owed before ("Total
+     * Outstanding Balance"). Such a line is the total only when the bill has no other.
+     */
+    private val OTHER_SUMS: List<String> =
+        listOf("paid", "received", "payment", "outstanding", "balance", "previous", "due from")
+
+    /** "Balance to pay" after an advance is what this bill asks for. */
+    private val BALANCE_TO_PAY = Regex("\\bbalance\\b(?=\\s+(?:amount\\s+|amt\\s+)?(?:to pay|payable)\\b)")
 
     /** What a number of things bought is followed by: "3 items", "3 Item(s)", "12 pcs". */
     private const val THINGS = "items?(?: s)?|qty|quantity|nos|pcs|pieces?|units?|pkts?|packets?|products?|articles?"
@@ -454,8 +474,9 @@ object ReceiptRules {
         val ignored = if (fuel) BILL_IGNORED + FUEL_IGNORED else BILL_IGNORED
         val tender = cashLine(infos, TENDER_LINE)?.index
         var totalLineExists = false
-        for (keys in levels) {
-            val found = totals(infos, keys, ignored)
+        for (left in listOf(ignored + OTHER_SUMS, ignored)) for (keys in levels) {
+            var found = totals(infos, keys, if (keys === TOTAL) left + GROSS_TOTAL else left)
+            if (NET_TOTAL in keys) found = found.filterNot { net -> isBeforeTax(net, infos, left) }
             if (found.isEmpty()) continue
             totalLineExists = true
             // Of several of the same trust, none after the cash given (b8); one alone is the total wherever it is.
@@ -464,6 +485,11 @@ object ReceiptRules {
         }
         return BillAmount(null, totalLineExists || infos.any { info -> !info.isId && hasKey(info.rest, levels.flatten(), ignored) })
     }
+
+    /** Whether [net] is a "Net Total" that a larger "Total" follows ("Net Total 10.00", "VAT 2.00", "Total 12.00"). */
+    private fun isBeforeTax(net: Candidate, infos: List<LineInfo>, ignored: List<String>): Boolean =
+        mentions(infos[net.line].normalised, listOf(NET_TOTAL)) &&
+            totals(infos, TOTAL, ignored + listOf(NET_TOTAL, GROSS_TOTAL)).any { it.line > net.line && it.value > net.value }
 
     /** The first line that [words] say is cash given, with its amount on it or right of it, or null. */
     private fun cashLine(infos: List<LineInfo>, vararg words: Regex): LineInfo? = infos.firstOrNull { info ->
@@ -554,7 +580,7 @@ object ReceiptRules {
     /** True when [label] (normalised) holds one of [keys] as whole words and none of [ignored]. */
     private fun hasKey(label: String, keys: List<String>, ignored: List<String>): Boolean {
         if (label.isEmpty() || !mentions(label, keys)) return false
-        return !mentions(INCLUSIVE.replace(label, " "), ignored)
+        return !mentions(BALANCE_TO_PAY.replace(INCLUSIVE.replace(label, " "), " "), ignored)
     }
 
     /** True when [text] (normalised) holds one of [words] as whole words. */

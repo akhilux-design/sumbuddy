@@ -101,6 +101,39 @@ class ReceiptRulesTest {
         assertEquals(123_450L, read.amountMinor)
     }
 
+    private suspend fun billOf(vararg rows: Pair<String, String>): Long? =
+        read(photo { line("SHARMA STORES"); rows.forEach { (label, value) -> row(label, value) } }).amountMinor
+
+    /** W14 review (BW14-9): after a discount the last total is the bill's, however it is called. */
+    @Test fun aTotalAfterTheDiscountIsTheBillsNotTheOneBeforeIt() = runTest {
+        assertEquals(95_000L, billOf("Gross Total" to "1,165.00", "Discount" to "215.00", "Net Total" to "950.00"))
+        assertEquals(95_000L, billOf("Total" to "1,165.00", "Less: Discount" to "215.00", "Bill Total" to "950.00"))
+        assertEquals(95_000L, billOf("Total" to "1,165.00", "Discount" to "215.00", "Final Total" to "950.00"))
+        assertEquals(95_000L, billOf("Gross Total" to "1,165.00", "Discount" to "215.00", "Total" to "950.00"))
+        assertEquals(116_500L, billOf("Gross Total" to "1,165.00"))
+        // A net total before the tax, as bills abroad print it.
+        assertEquals(1_200L, billOf("Net Total" to "10.00", "VAT" to "2.00", "Total" to "12.00"))
+    }
+
+    /** W14 review (BW14-9): the money given, an old balance and a weight have a "total" of their own. */
+    @Test fun theMoneyGivenAnOldBalanceAndAWeightAreNotTheTotal() = runTest {
+        assertEquals(45_000L, billOf("Total" to "450.00", "Total Outstanding Balance" to "12,450.00"))
+        assertEquals(45_000L, billOf("TOTAL" to "450.00", "Total Paid" to "500.00", "Return" to "50.00"))
+        assertEquals(45_000L, billOf("Total" to "450.00", "Total Received" to "500.00"))
+        assertEquals(45_000L, billOf("Total" to "450.00", "Total Payment" to "500.00"))
+        assertEquals(45_000L, billOf("Total Weight" to "1250", "Total" to "450.00"))
+    }
+
+    /** The same words on a bill's only total, or on what it asks for, still give the amount. */
+    @Test fun aLoneTotalPaidAndABalanceToPayAreTheAmount() = runTest {
+        assertEquals(32_000L, billOf("Total Paid" to "320.00"))
+        assertEquals(124_000L, billOf("Total Outstanding" to "1,240.00"))
+        assertEquals(70_000L, billOf("Total" to "1,000.00", "Advance" to "300.00", "Balance to pay" to "700.00"))
+        assertEquals(145_000L, billOf("Previous Balance" to "500.00", "Total" to "950.00", "Total Amount Payable" to "1,450.00"))
+        // Not a pack: the price of one thing on a bill whose total could not be read is never the amount.
+        assertNull(read(photo { line("SHARMA STORES"); line("MRP 120.00"); line("Total Paid") }).amountMinor)
+    }
+
     @Test fun taxDiscountRoundOffChangeAndQuantityLinesAreLeftOut() = runTest {
         val read = read(
             photo {
