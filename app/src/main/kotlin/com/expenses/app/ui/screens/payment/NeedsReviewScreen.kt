@@ -54,7 +54,7 @@ private val CheckCardStroke = 1.5.dp
 /**
  * Needs review (design 02-everyday/19-needs-review): bank messages that could not be read for sure. The open one
  * is a card with the message, the amount (filled in when the text has one), "Paid to" ("From" for a message read as money
- * that came in, design/spec/v1.0.0 G 228d), Save and Not a spend; the others are folded rows marked "Check this" that open
+ * that came in, design/spec/v1.0.0 G 228d), Save and Skip; the others are folded rows marked "Check this" that open
  * when tapped. With nothing left, an empty state says so.
  *
  * @param state what to show; see [NeedsReviewUiState].
@@ -142,7 +142,7 @@ fun NeedsReviewScreen(
     }
 }
 
-/** The open message: the tag, the text in quotes, the two fields and Save / Not a spend. */
+/** The open message: the tag, the text in quotes, the two fields and Save / Skip. */
 @Composable
 private fun CheckCard(entry: ReviewEntry, form: ReviewForm, onEvent: (NeedsReviewEvent) -> Unit) {
     val shape = RoundedCornerShape(Radius.lg)
@@ -194,10 +194,10 @@ private fun CheckCard(entry: ReviewEntry, form: ReviewForm, onEvent: (NeedsRevie
             ),
         )
         val notAdded = form.messageCurrency?.takeIf { !form.canSave }
-        val notASpend: @Composable (Modifier) -> Unit = { buttonModifier ->
+        val skip: @Composable (Modifier) -> Unit = { buttonModifier ->
             AppButton(
-                label = stringResource(R.string.payment_review_not_a_spend),
-                onClick = { onEvent(NeedsReviewEvent.NotASpend) },
+                label = stringResource(R.string.payment_review_skip),
+                onClick = { onEvent(NeedsReviewEvent.Skip) },
                 modifier = buttonModifier,
                 style = ButtonStyle.Secondary,
                 size = ButtonSize.Medium,
@@ -216,7 +216,7 @@ private fun CheckCard(entry: ReviewEntry, form: ReviewForm, onEvent: (NeedsRevie
                     size = ButtonSize.Medium,
                     enabled = !form.saving,
                 )
-                notASpend(Modifier.fillMaxWidth())
+                skip(Modifier.fillMaxWidth())
             }
         } else {
             Row(horizontalArrangement = Arrangement.spacedBy(Space.s12)) {
@@ -227,7 +227,7 @@ private fun CheckCard(entry: ReviewEntry, form: ReviewForm, onEvent: (NeedsRevie
                     size = ButtonSize.Medium,
                     enabled = !form.saving,
                 )
-                notASpend(Modifier.weight(1f))
+                skip(Modifier.weight(1f))
             }
         }
     }
@@ -235,7 +235,7 @@ private fun CheckCard(entry: ReviewEntry, form: ReviewForm, onEvent: (NeedsRevie
 
 /**
  * 1.0.0 part G (S18; spec-G.md b8, edge case 20): "This message is in US dollars.", with "Add US dollars to keep it, or
- * ignore it." when it is not added, or "This message is in another currency." for a sign the app cannot name.
+ * skip it." when it is not added, or "This message is in another currency." for a sign the app cannot name.
  */
 @Composable
 private fun reviewCurrencyLine(code: String, canSave: Boolean): String = when {

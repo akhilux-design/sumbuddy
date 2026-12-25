@@ -111,6 +111,18 @@ class NeedsReviewCurrencyTest {
         assertEquals(2_500L, row.amountMinor)
     }
 
+    /** Skip leaves the message out, whichever way the money went: nothing is stored and the list has one less. */
+    @Test fun skipLeavesTheMessageOut() = runTest {
+        message("Your a/c no. XXXXXXXX7788 is credited by Rs. on 15-11-26 by a/c linked to mobile 8XXXXXX456 (IMPS Ref no 631445612378)")
+        val vm = review()
+        vm.form()
+
+        vm.does(NeedsReviewEvent.Skip)
+
+        assertTrue(test.reviews.observeOpen().first { it.isEmpty() }.isEmpty())
+        assertTrue(test.expenses.observeLatest(10).first().isEmpty())
+    }
+
     @Test fun inACurrencyNotAddedSaveStoresNothingAndAddAsksFirst() = runTest {
         added.value = setOf(Expense.INR)
         message("Card XX4521 used for USD 25.00 at TEST STORE on 15-11-26")

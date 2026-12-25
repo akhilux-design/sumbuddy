@@ -70,7 +70,7 @@ data class CardBill(
  * @param body the SMS text; empty once resolved.
  * @param receivedAt when the SMS arrived.
  * @param hint what the parser could not read ("amount"), or null.
- * @param resolved true once the person fixed it or said it is not a spend.
+ * @param resolved true once the person fixed it or skipped it.
  */
 @Entity(
     tableName = "review_items",

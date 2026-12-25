@@ -169,6 +169,8 @@ private fun LazyListScope.otherCurrencyContent(currency: String, onEvent: (Group
                 title = stringResource(R.string.groups_title),
                 actionLabel = null,
                 onAction = {},
+                // The height of the tab's other headers, so the title and the card stay in place when the currency changes.
+                modifier = Modifier.heightIn(min = HeaderHeight),
                 currencyTag = currencyTag(currency),
             )
         }
@@ -180,6 +182,7 @@ private fun LazyListScope.otherCurrencyContent(currency: String, onEvent: (Group
                 icon = AppIcon.Users,
                 title = stringResource(R.string.currency_groups_title),
                 body = stringResource(R.string.currency_groups_body),
+                modifier = Modifier.padding(top = PartGap),
                 action = {
                     AppButton(
                         label = stringResource(R.string.currency_groups_switch, CurrencyInfo.of(Expense.INR).mark.trim()),

@@ -1,9 +1,14 @@
 package com.expenses.app.ui.screens.groups
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.height
 import com.expenses.app.ui.theme.AppTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -62,6 +67,23 @@ class GroupsScreenTest {
 
         compose.onNodeWithText("across 2 friends", useUnmergedTree = true).assertExists()
         compose.onNodeWithText("across 0 groups", useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    /** Opening US dollars moves neither the title nor the card under it: both start where the tab's other states have them. */
+    @Test fun theTitleAndTheCardStayInPlaceInAnotherCurrency() {
+        var currency by mutableStateOf("INR")
+        compose.setContent {
+            AppTheme(dark = false) { GroupsScreen(state = GroupsSamples.couldNotLoad, onEvent = {}, currency = currency) }
+        }
+        fun top(text: String) = compose.onNodeWithText(text, useUnmergedTree = true).getUnclippedBoundsInRoot().let { it.top.value to it.height.value }
+        val title = top("Groups")
+        val card = top("Could not load your groups")
+
+        currency = "USD"
+        compose.waitForIdle()
+
+        assertEquals(title, top("Groups"))
+        assertEquals(card.first, top("Groups are in rupees for now").first, 0.5f)
     }
 
     @Test fun noGroupsYetOffersNewGroup() {

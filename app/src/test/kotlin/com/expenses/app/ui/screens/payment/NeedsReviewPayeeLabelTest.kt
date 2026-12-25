@@ -31,7 +31,7 @@ class NeedsReviewPayeeLabelTest {
     private fun assertLabel(shown: String, notShown: String) {
         compose.onNodeWithText(shown).assertIsDisplayed()
         compose.onNodeWithText(notShown).assertDoesNotExist()
-        listOf("Amount", "Save", "Not a spend").forEach { compose.onNodeWithText(it).assertIsDisplayed() }
+        listOf("Amount", "Save", "Skip").forEach { compose.onNodeWithText(it).assertIsDisplayed() }
     }
 
     @Test fun moneyInIsFromSomeone() {

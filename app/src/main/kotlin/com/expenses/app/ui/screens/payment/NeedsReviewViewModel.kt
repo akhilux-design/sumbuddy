@@ -147,8 +147,8 @@ sealed interface NeedsReviewEvent {
     /** "Save": add the open message as an expense. */
     data object Save : NeedsReviewEvent
 
-    /** "Not a spend": the open message is not an expense. */
-    data object NotASpend : NeedsReviewEvent
+    /** "Skip": the open message is left out, as neither spending nor money in. */
+    data object Skip : NeedsReviewEvent
 
     /** The back button. */
     data object Back : NeedsReviewEvent
@@ -265,7 +265,7 @@ class NeedsReviewViewModel(
             is NeedsReviewEvent.AmountChanged -> editOpen { it.copy(amountText = event.text, amountError = false) }
             is NeedsReviewEvent.PayeeChanged -> editOpen { it.copy(payee = event.text) }
             NeedsReviewEvent.Save -> save()
-            NeedsReviewEvent.NotASpend -> notASpend()
+            NeedsReviewEvent.Skip -> skip()
             NeedsReviewEvent.Back -> Unit
             NeedsReviewEvent.AddCurrency -> askAddCurrency()
             NeedsReviewEvent.ConfirmAddCurrency -> confirmAddCurrency()
@@ -359,7 +359,7 @@ class NeedsReviewViewModel(
         }
     }
 
-    private fun notASpend() {
+    private fun skip() {
         val form = (state.value as? NeedsReviewUiState.Shown)?.form ?: return
         if (form.saving) return
         viewModelScope.launch {

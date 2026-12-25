@@ -203,7 +203,7 @@ class CurrencyPaymentScreenTest {
                 onEvent = { reviewEvents += it },
             )
         }
-        shows("This message is in US dollars. Add US dollars to keep it, or ignore it.")
+        shows("This message is in US dollars. Add US dollars to keep it, or skip it.")
         hides("Save")
         compose.onNode(hasText("Add US dollars") and hasClickAction()).performScrollTo().performClick()
         assertEquals(listOf<NeedsReviewEvent>(NeedsReviewEvent.AddCurrency), reviewEvents)

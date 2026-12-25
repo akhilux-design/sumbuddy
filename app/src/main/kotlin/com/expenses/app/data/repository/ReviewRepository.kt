@@ -22,7 +22,7 @@ class ReviewRepository(private val items: ReviewDao) {
     /** Stores a new item and returns its id. */
     suspend fun add(item: ReviewItem): Long = items.insert(item)
 
-    /** Marks an item resolved (fixed or "Not a spend") and clears its SMS text. */
+    /** Marks an item resolved (fixed or "Skip") and clears its SMS text. */
     suspend fun resolve(id: Long) = items.resolve(id)
 
     /** Deletes the items whose SMS arrived before [before]. */

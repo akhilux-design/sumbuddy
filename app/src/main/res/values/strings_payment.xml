@@ -201,14 +201,14 @@
     <!-- Needs review (19) -->
     <string name="payment_review_title">Needs review</string>
     <plurals name="payment_review_intro">
-        <item quantity="one">We couldn\'t read %1$d message for sure. Type the amount to add it, or mark it as not a spend.</item>
-        <item quantity="other">We couldn\'t read %1$d messages for sure. Type the amount to add one, or mark it as not a spend.</item>
+        <item quantity="one">We couldn\'t read %1$d message for sure. Type the amount to add it, or skip it.</item>
+        <item quantity="other">We couldn\'t read %1$d messages for sure. Type the amount to add one, or skip it.</item>
     </plurals>
     <string name="payment_review_check_this">Check this</string>
     <!-- The SMS text in quotes. -->
     <string name="payment_review_quote">\"%1$s\"</string>
     <string name="payment_review_save">Save</string>
-    <string name="payment_review_not_a_spend">Not a spend</string>
+    <string name="payment_review_skip">Skip</string>
     <string name="payment_review_amount_unknown">Amount?</string>
     <string name="payment_review_amount_placeholder">₹0</string>
     <!-- Shown after a message was added: "Added ₹1,200 to November." -->
@@ -285,7 +285,7 @@
          currency's name for many. -->
     <string name="payment_review_currency_line">This message is in %1$s.</string>
     <!-- The same, when that currency is not added: Save gives way to "Add US dollars". -->
-    <string name="payment_review_currency_not_added">This message is in %1$s. Add %1$s to keep it, or ignore it.</string>
+    <string name="payment_review_currency_not_added">This message is in %1$s. Add %1$s to keep it, or skip it.</string>
     <!-- A sign the app cannot name ("¥", edge case 20). -->
     <string name="payment_review_currency_unknown">This message is in another currency.</string>
 </resources>
