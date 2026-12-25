@@ -15,6 +15,8 @@ spending, left to ignore it. `Stamp=Add` and `Stamp=Ignore` are the dragging sta
 - `Stamp`: None (default, resting), Add (dragged right), Ignore (dragged left)
 - Since 0.3.3: `Count it in` (text, default "Family"), `Note` (text, default "Friday dinner"), `Show count it in`
   (on/off, default off), `Show note` (on/off, default off), `Show split` (on/off, default on). See "0.3.3" below.
+- Since 1.0.0: `Show hint` (on/off, default off) and `Hint` (text, default "You borrowed ₹3,000 from Sneha on 2 Nov.").
+  See "1.0.0" below.
 
 **Structure:** one column, 328 wide, hugging its height (413 to 414; 437 with a two-line payee), children centred. From
 the top:
@@ -73,3 +75,8 @@ The 0.3.3 card (`Swipe Card (0.3.3)` on the v0.3.3 page) was folded into this se
   details" fills the width.
 - The category chip still opens Choose category. Screens: `02-everyday/34` (Review payments) and `171` to `180`; `35`
   to `37` and `127` show the same card while dragging, under the Add all sheet and with a UPI ID payee.
+
+## 1.0.0
+- `Amount` can end with a line of help, `Hint`, 4 under the payee: Body/M, `color/text/secondary`, centred, 285 wide.
+  `Show hint` turns it on when the payment is to someone the person borrowed from, so it may be the money paid back.
+  The card is 24 higher then. Off by default, and in the picture. Screen: `02-everyday/325`.

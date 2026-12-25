@@ -3,7 +3,7 @@
   "group": "Group/02 Everyday",
   "index": 15,
   "darkId": "36:750",
-  "lightId": "914:75298",
+  "lightId": "1715:260057",
   "tree": {
     "t": "FRAME",
     "n": "Add expense",
@@ -155,10 +155,74 @@
         "clip": true,
         "c": [
           {
+            "t": "INSTANCE",
+            "n": "Photo row",
+            "x": 16,
+            "y": 8,
+            "w": 328,
+            "h": 68,
+            "lay": "row",
+            "gap": 8,
+            "pad": [
+              12,
+              12,
+              12,
+              12
+            ],
+            "main": "MIN",
+            "cross": "CENTER",
+            "gapVar": "space/8",
+            "size": [
+              "FILL",
+              "HUG"
+            ],
+            "r": 16,
+            "fill": [
+              "color/bg/surface"
+            ],
+            "clip": true,
+            "comp": "Photo Row",
+            "variant": "Photo=None",
+            "props": {
+              "Thumb": "Sample Photo / Kind=Bill, Size=Thumb",
+              "Show chevron": true,
+              "Icon": "Icon/camera / Style=3D",
+              "Subtitle": "Best with a bill or price tag",
+              "Title": "Fill in from a photo"
+            },
+            "texts": [
+              {
+                "n": "Title",
+                "text": "Fill in from a photo",
+                "style": "Title",
+                "fill": [
+                  "color/text/primary"
+                ]
+              },
+              {
+                "n": "Subtitle",
+                "text": "Best with a bill or price tag",
+                "style": "Body/M",
+                "fill": [
+                  "color/text/secondary"
+                ]
+              }
+            ],
+            "nested": [
+              {
+                "n": "Icon/camera",
+                "w": 30,
+                "h": 30,
+                "comp": "Icon/camera",
+                "variant": "Style=3D"
+              }
+            ]
+          },
+          {
             "t": "FRAME",
             "n": "Amount",
             "x": 16,
-            "y": 8,
+            "y": 88,
             "w": 328,
             "h": 92,
             "lay": "col",
@@ -219,7 +283,7 @@
             "t": "INSTANCE",
             "n": "Input",
             "x": 16,
-            "y": 112,
+            "y": 192,
             "w": 328,
             "h": 86,
             "lay": "col",
@@ -240,6 +304,7 @@
             "comp": "Input",
             "variant": "State=Focused",
             "props": {
+              "Show helper": false,
               "Helper": "That does not look right.",
               "Value": "Dinner at Truffles",
               "Label": "What was it for?"
@@ -267,7 +332,7 @@
             "t": "TEXT",
             "n": "Paid by",
             "x": 16,
-            "y": 210,
+            "y": 290,
             "w": 57,
             "h": 16,
             "size": [
@@ -285,7 +350,7 @@
             "t": "FRAME",
             "n": "Paid by",
             "x": 16,
-            "y": 238,
+            "y": 318,
             "w": 328,
             "h": 36,
             "lay": "row",
@@ -442,7 +507,7 @@
             "t": "TEXT",
             "n": "Paid with",
             "x": 16,
-            "y": 286,
+            "y": 366,
             "w": 78,
             "h": 16,
             "size": [
@@ -460,7 +525,7 @@
             "t": "FRAME",
             "n": "Paid with",
             "x": 16,
-            "y": 314,
+            "y": 394,
             "w": 328,
             "h": 36,
             "lay": "row",
@@ -617,7 +682,7 @@
             "t": "INSTANCE",
             "n": "Setting Row",
             "x": 16,
-            "y": 362,
+            "y": 442,
             "w": 328,
             "h": 84,
             "lay": "row",
@@ -685,7 +750,7 @@
             "t": "TEXT",
             "n": "Category label",
             "x": 16,
-            "y": 458,
+            "y": 538,
             "w": 81,
             "h": 16,
             "size": [
@@ -703,7 +768,7 @@
             "t": "FRAME",
             "n": "Category",
             "x": 16,
-            "y": 486,
+            "y": 566,
             "w": 328,
             "h": 132,
             "lay": "row",
@@ -1132,7 +1197,7 @@
             "t": "TEXT",
             "n": "Date label",
             "x": 16,
-            "y": 630,
+            "y": 710,
             "w": 38,
             "h": 16,
             "size": [
@@ -1150,7 +1215,7 @@
             "t": "INSTANCE",
             "n": "Setting Row",
             "x": 16,
-            "y": 658,
+            "y": 738,
             "w": 328,
             "h": 68,
             "lay": "row",

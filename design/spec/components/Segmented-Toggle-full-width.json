@@ -1,0 +1,753 @@
+{
+  "name": "Segmented Toggle (full width)",
+  "id": "1217:45546",
+  "properties": {
+    "Left#1217:0": {
+      "type": "TEXT",
+      "defaultValue": "Lent"
+    },
+    "Right#1217:5": {
+      "type": "TEXT",
+      "defaultValue": "Borrowed"
+    },
+    "Selected": {
+      "type": "VARIANT",
+      "defaultValue": "Left",
+      "variantOptions": [
+        "Left",
+        "Right"
+      ]
+    },
+    "State": {
+      "type": "VARIANT",
+      "defaultValue": "Default",
+      "variantOptions": [
+        "Default",
+        "Disabled"
+      ]
+    }
+  },
+  "tree": {
+    "t": "COMPONENT_SET",
+    "n": "Segmented Toggle (full width)",
+    "x": 0,
+    "y": 452,
+    "w": 378,
+    "h": 298,
+    "lay": "col",
+    "gap": 24,
+    "pad": [
+      24,
+      24,
+      24,
+      24
+    ],
+    "main": "MIN",
+    "cross": "MIN",
+    "gapVar": "space/24",
+    "size": [
+      "HUG",
+      "HUG"
+    ],
+    "r": 16,
+    "stroke": [
+      "color/border/subtle"
+    ],
+    "sw": 1,
+    "dash": [
+      6,
+      6
+    ],
+    "clip": true,
+    "c": [
+      {
+        "t": "COMPONENT",
+        "n": "Selected=Left, State=Default",
+        "x": 25,
+        "y": 25,
+        "w": 328,
+        "h": 44,
+        "lay": "row",
+        "gap": 0,
+        "pad": [
+          4,
+          4,
+          4,
+          4
+        ],
+        "main": "MIN",
+        "cross": "CENTER",
+        "size": [
+          "FIXED",
+          "HUG"
+        ],
+        "r": 999,
+        "fill": [
+          "color/bg/surface-raised"
+        ],
+        "stroke": [
+          "color/border/subtle"
+        ],
+        "sw": 1.5,
+        "c": [
+          {
+            "t": "FRAME",
+            "n": "Selected",
+            "x": 6,
+            "y": 6,
+            "w": 158.5,
+            "h": 33,
+            "lay": "col",
+            "gap": 0,
+            "pad": [
+              0,
+              0,
+              5,
+              0
+            ],
+            "main": "MIN",
+            "cross": "MIN",
+            "size": [
+              "FILL",
+              "HUG"
+            ],
+            "clip": true,
+            "c": [
+              {
+                "t": "FRAME",
+                "n": "Pill",
+                "x": 0,
+                "y": 0,
+                "w": 158.5,
+                "h": 28,
+                "lay": "row",
+                "gap": 0,
+                "pad": [
+                  4,
+                  12,
+                  4,
+                  12
+                ],
+                "main": "CENTER",
+                "cross": "CENTER",
+                "size": [
+                  "FILL",
+                  "HUG"
+                ],
+                "r": 999,
+                "fill": [
+                  "color/brand/primary"
+                ],
+                "fx": [
+                  "DROP_SHADOW(0,5,0,color/brand/edge)"
+                ],
+                "clip": true,
+                "c": [
+                  {
+                    "t": "TEXT",
+                    "n": "Left label",
+                    "x": 64,
+                    "y": 4,
+                    "w": 30,
+                    "h": 20,
+                    "size": [
+                      "HUG",
+                      "HUG"
+                    ],
+                    "fill": [
+                      "color/text/on-brand"
+                    ],
+                    "text": "Lent",
+                    "style": "Body/M Strong"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "t": "FRAME",
+            "n": "Segment",
+            "x": 164,
+            "y": 8,
+            "w": 158.5,
+            "h": 28,
+            "lay": "row",
+            "gap": 0,
+            "pad": [
+              4,
+              0,
+              4,
+              0
+            ],
+            "main": "CENTER",
+            "cross": "CENTER",
+            "size": [
+              "FILL",
+              "HUG"
+            ],
+            "r": 999,
+            "clip": true,
+            "c": [
+              {
+                "t": "TEXT",
+                "n": "Right label",
+                "x": 47,
+                "y": 4,
+                "w": 65,
+                "h": 20,
+                "size": [
+                  "HUG",
+                  "HUG"
+                ],
+                "fill": [
+                  "color/text/secondary"
+                ],
+                "text": "Borrowed",
+                "style": "Body/M Strong"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "t": "COMPONENT",
+        "n": "Selected=Right, State=Default",
+        "x": 25,
+        "y": 93,
+        "w": 328,
+        "h": 44,
+        "lay": "row",
+        "gap": 0,
+        "pad": [
+          4,
+          4,
+          4,
+          4
+        ],
+        "main": "MIN",
+        "cross": "CENTER",
+        "size": [
+          "FIXED",
+          "HUG"
+        ],
+        "r": 999,
+        "fill": [
+          "color/bg/surface-raised"
+        ],
+        "stroke": [
+          "color/border/subtle"
+        ],
+        "sw": 1.5,
+        "c": [
+          {
+            "t": "FRAME",
+            "n": "Segment",
+            "x": 6,
+            "y": 8,
+            "w": 158.5,
+            "h": 28,
+            "lay": "row",
+            "gap": 0,
+            "pad": [
+              4,
+              0,
+              4,
+              0
+            ],
+            "main": "CENTER",
+            "cross": "CENTER",
+            "size": [
+              "FILL",
+              "HUG"
+            ],
+            "r": 999,
+            "clip": true,
+            "c": [
+              {
+                "t": "TEXT",
+                "n": "Left label",
+                "x": 64,
+                "y": 4,
+                "w": 30,
+                "h": 20,
+                "size": [
+                  "HUG",
+                  "HUG"
+                ],
+                "fill": [
+                  "color/text/secondary"
+                ],
+                "text": "Lent",
+                "style": "Body/M Strong"
+              }
+            ]
+          },
+          {
+            "t": "FRAME",
+            "n": "Selected",
+            "x": 164,
+            "y": 6,
+            "w": 158.5,
+            "h": 33,
+            "lay": "col",
+            "gap": 0,
+            "pad": [
+              0,
+              0,
+              5,
+              0
+            ],
+            "main": "MIN",
+            "cross": "MIN",
+            "size": [
+              "FILL",
+              "HUG"
+            ],
+            "clip": true,
+            "c": [
+              {
+                "t": "FRAME",
+                "n": "Pill",
+                "x": 0,
+                "y": 0,
+                "w": 158.5,
+                "h": 28,
+                "lay": "row",
+                "gap": 0,
+                "pad": [
+                  4,
+                  12,
+                  4,
+                  12
+                ],
+                "main": "CENTER",
+                "cross": "CENTER",
+                "size": [
+                  "FILL",
+                  "HUG"
+                ],
+                "r": 999,
+                "fill": [
+                  "color/brand/primary"
+                ],
+                "fx": [
+                  "DROP_SHADOW(0,5,0,color/brand/edge)"
+                ],
+                "clip": true,
+                "c": [
+                  {
+                    "t": "TEXT",
+                    "n": "Right label",
+                    "x": 47,
+                    "y": 4,
+                    "w": 65,
+                    "h": 20,
+                    "size": [
+                      "HUG",
+                      "HUG"
+                    ],
+                    "fill": [
+                      "color/text/on-brand"
+                    ],
+                    "text": "Borrowed",
+                    "style": "Body/M Strong"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "t": "COMPONENT",
+        "n": "Selected=Left, State=Disabled",
+        "x": 25,
+        "y": 161,
+        "w": 328,
+        "h": 44,
+        "lay": "row",
+        "gap": 0,
+        "pad": [
+          4,
+          4,
+          4,
+          4
+        ],
+        "main": "MIN",
+        "cross": "CENTER",
+        "size": [
+          "FIXED",
+          "HUG"
+        ],
+        "r": 999,
+        "fill": [
+          "color/bg/surface-raised"
+        ],
+        "stroke": [
+          "color/border/subtle"
+        ],
+        "sw": 1.5,
+        "c": [
+          {
+            "t": "FRAME",
+            "n": "Selected",
+            "x": 6,
+            "y": 6,
+            "w": 158.5,
+            "h": 33,
+            "lay": "col",
+            "gap": 0,
+            "pad": [
+              2,
+              0,
+              3,
+              0
+            ],
+            "main": "MIN",
+            "cross": "MIN",
+            "size": [
+              "FILL",
+              "HUG"
+            ],
+            "clip": true,
+            "c": [
+              {
+                "t": "FRAME",
+                "n": "Pill",
+                "x": 0,
+                "y": 2,
+                "w": 158.5,
+                "h": 28,
+                "lay": "row",
+                "gap": 4,
+                "pad": [
+                  4,
+                  12,
+                  4,
+                  12
+                ],
+                "main": "CENTER",
+                "cross": "CENTER",
+                "gapVar": "space/4",
+                "size": [
+                  "FILL",
+                  "HUG"
+                ],
+                "r": 999,
+                "fill": [
+                  "color/bg/on-raised"
+                ],
+                "clip": true,
+                "c": [
+                  {
+                    "t": "INSTANCE",
+                    "n": "Lock",
+                    "x": 54,
+                    "y": 6,
+                    "w": 16,
+                    "h": 16,
+                    "size": [
+                      "FIXED",
+                      "FIXED"
+                    ],
+                    "comp": "Icon/lock",
+                    "variant": "Style=Line",
+                    "c": [
+                      {
+                        "t": "VECTOR",
+                        "n": "Vector",
+                        "x": 2,
+                        "y": 7,
+                        "w": 12,
+                        "h": 7.3,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "stroke": [
+                          "color/text/secondary"
+                        ],
+                        "sw": 2
+                      },
+                      {
+                        "t": "VECTOR",
+                        "n": "Vector",
+                        "x": 5,
+                        "y": 1,
+                        "w": 6.7,
+                        "h": 6,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "stroke": [
+                          "color/text/secondary"
+                        ],
+                        "sw": 2
+                      }
+                    ]
+                  },
+                  {
+                    "t": "TEXT",
+                    "n": "Left label",
+                    "x": 74,
+                    "y": 4,
+                    "w": 30,
+                    "h": 20,
+                    "size": [
+                      "HUG",
+                      "HUG"
+                    ],
+                    "fill": [
+                      "color/text/secondary"
+                    ],
+                    "text": "Lent",
+                    "style": "Body/M Strong"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "t": "FRAME",
+            "n": "Segment",
+            "x": 164,
+            "y": 8,
+            "w": 158.5,
+            "h": 28,
+            "lay": "row",
+            "gap": 0,
+            "pad": [
+              4,
+              0,
+              4,
+              0
+            ],
+            "main": "CENTER",
+            "cross": "CENTER",
+            "size": [
+              "FILL",
+              "HUG"
+            ],
+            "r": 999,
+            "clip": true,
+            "c": [
+              {
+                "t": "TEXT",
+                "n": "Right label",
+                "x": 47,
+                "y": 4,
+                "w": 65,
+                "h": 20,
+                "size": [
+                  "HUG",
+                  "HUG"
+                ],
+                "fill": [
+                  "color/text/tertiary"
+                ],
+                "text": "Borrowed",
+                "style": "Body/M Strong"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "t": "COMPONENT",
+        "n": "Selected=Right, State=Disabled",
+        "x": 25,
+        "y": 229,
+        "w": 328,
+        "h": 44,
+        "lay": "row",
+        "gap": 0,
+        "pad": [
+          4,
+          4,
+          4,
+          4
+        ],
+        "main": "MIN",
+        "cross": "CENTER",
+        "size": [
+          "FIXED",
+          "HUG"
+        ],
+        "r": 999,
+        "fill": [
+          "color/bg/surface-raised"
+        ],
+        "stroke": [
+          "color/border/subtle"
+        ],
+        "sw": 1.5,
+        "c": [
+          {
+            "t": "FRAME",
+            "n": "Segment",
+            "x": 6,
+            "y": 8,
+            "w": 158.5,
+            "h": 28,
+            "lay": "row",
+            "gap": 0,
+            "pad": [
+              4,
+              0,
+              4,
+              0
+            ],
+            "main": "CENTER",
+            "cross": "CENTER",
+            "size": [
+              "FILL",
+              "HUG"
+            ],
+            "r": 999,
+            "clip": true,
+            "c": [
+              {
+                "t": "TEXT",
+                "n": "Left label",
+                "x": 64,
+                "y": 4,
+                "w": 30,
+                "h": 20,
+                "size": [
+                  "HUG",
+                  "HUG"
+                ],
+                "fill": [
+                  "color/text/tertiary"
+                ],
+                "text": "Lent",
+                "style": "Body/M Strong"
+              }
+            ]
+          },
+          {
+            "t": "FRAME",
+            "n": "Selected",
+            "x": 164,
+            "y": 6,
+            "w": 158.5,
+            "h": 33,
+            "lay": "col",
+            "gap": 0,
+            "pad": [
+              2,
+              0,
+              3,
+              0
+            ],
+            "main": "MIN",
+            "cross": "MIN",
+            "size": [
+              "FILL",
+              "HUG"
+            ],
+            "clip": true,
+            "c": [
+              {
+                "t": "FRAME",
+                "n": "Pill",
+                "x": 0,
+                "y": 2,
+                "w": 158.5,
+                "h": 28,
+                "lay": "row",
+                "gap": 4,
+                "pad": [
+                  4,
+                  12,
+                  4,
+                  12
+                ],
+                "main": "CENTER",
+                "cross": "CENTER",
+                "gapVar": "space/4",
+                "size": [
+                  "FILL",
+                  "HUG"
+                ],
+                "r": 999,
+                "fill": [
+                  "color/bg/on-raised"
+                ],
+                "clip": true,
+                "c": [
+                  {
+                    "t": "INSTANCE",
+                    "n": "Lock",
+                    "x": 37,
+                    "y": 6,
+                    "w": 16,
+                    "h": 16,
+                    "size": [
+                      "FIXED",
+                      "FIXED"
+                    ],
+                    "comp": "Icon/lock",
+                    "variant": "Style=Line",
+                    "c": [
+                      {
+                        "t": "VECTOR",
+                        "n": "Vector",
+                        "x": 2,
+                        "y": 7,
+                        "w": 12,
+                        "h": 7.3,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "stroke": [
+                          "color/text/secondary"
+                        ],
+                        "sw": 2
+                      },
+                      {
+                        "t": "VECTOR",
+                        "n": "Vector",
+                        "x": 5,
+                        "y": 1,
+                        "w": 6.7,
+                        "h": 6,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "stroke": [
+                          "color/text/secondary"
+                        ],
+                        "sw": 2
+                      }
+                    ]
+                  },
+                  {
+                    "t": "TEXT",
+                    "n": "Right label",
+                    "x": 57,
+                    "y": 4,
+                    "w": 65,
+                    "h": 20,
+                    "size": [
+                      "HUG",
+                      "HUG"
+                    ],
+                    "fill": [
+                      "color/text/secondary"
+                    ],
+                    "text": "Borrowed",
+                    "style": "Body/M Strong"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

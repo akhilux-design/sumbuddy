@@ -280,6 +280,7 @@
             "comp": "Input",
             "variant": "State=Default",
             "props": {
+              "Show helper": false,
               "Helper": "That does not look right.",
               "Value": "Priya Nair",
               "Label": "Paid to"
@@ -678,6 +679,7 @@
             "comp": "Input",
             "variant": "State=Default",
             "props": {
+              "Show helper": false,
               "Helper": "That does not look right.",
               "Value": "What was it for?",
               "Label": "Note (optional)"

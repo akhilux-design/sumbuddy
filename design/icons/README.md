@@ -1,10 +1,8 @@
 # Icons
 
-60 icons, each in two styles. 58 are from the Figma design system (Design System page, block "Icons"; `medical`, `sun`,
-`moon`, `download`, `pet`, `gift`, `fuel` and `school` came with 0.3.3; `half`, for a loan that is part repaid, came
-with 0.4.0 and is on the Design System page since the merge of 5 Dec 2026). Two are new in 1.0.0 and are on the Figma
-page `v1.0.0` (Group/01 New components and icons) until that page is merged: `camera` (Fill in from a photo) and `coins`
-(other currencies).
+60 icons, each in two styles, all from the Figma design system (Design System page, block "Icons"). `medical`, `sun`,
+`moon`, `download`, `pet`, `gift`, `fuel` and `school` came with 0.3.3; `half`, for a loan that is part repaid, with
+0.4.0; `camera` (Fill in from a photo) and `coins` (other currencies) with 1.0.0.
 
 | Style | SVG source | Android drawable | Size | Colour |
 |---|---|---|---|---|
@@ -38,7 +36,7 @@ search, sparkle, split, sprout, sun, target, trash, user, user_plus, users, wifi
 `currency/aed.svg`, `sar.svg` and `omr.svg` are the official signs of the UAE dirham (Unicode U+20C3), the Saudi riyal
 (U+20C1) and the Omani rial (U+20C4). They are not icons: no font has them yet, so the app draws them on currency tiles
 (`DrawnCurrencySign`; amounts keep the code, "AED 1,240"). One colour, tinted in code, each with its own proportions.
-In Figma: `Currency Sign`, page `v1.0.0`, Group/01. After changing one:
+In Figma: `Currency Sign` on the Design System page (`../spec/components/Currency-Sign.md`). After changing one:
 
 ```bash
 python3 design/tools/gen_currency_signs.py

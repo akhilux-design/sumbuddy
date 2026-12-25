@@ -3,7 +3,7 @@
   "group": "Group/02 Everyday",
   "index": 20,
   "darkId": "36:802",
-  "lightId": "80:1847",
+  "lightId": "1724:168112",
   "tree": {
     "t": "FRAME",
     "n": "Groups",
@@ -188,10 +188,12 @@
               "HUG"
             ],
             "comp": "Balance Card",
-            "variant": "Tone=Positive, State=Default",
+            "variant": "Tone=Positive, State=Default, Income line=Inline",
             "props": {
+              "Show income": false,
               "Caption": "across 3 groups",
               "Amount": "₹1,550",
+              "Income": "+₹85,000",
               "Label": "OVERALL YOU ARE OWED"
             },
             "texts": [
@@ -716,7 +718,7 @@
           "HUG"
         ],
         "comp": "Bottom Nav",
-        "variant": "Active=Groups",
+        "variant": "Active=Groups, Names=Shown",
         "texts": [
           {
             "n": "Label",
@@ -737,10 +739,20 @@
           },
           {
             "n": "Tab/Groups",
-            "w": 114,
+            "w": 106,
             "h": 53,
             "comp": "Bottom Nav Pill",
-            "variant": "Tab=Groups, State=Default"
+            "variant": "Tab=Groups, State=Default",
+            "props": {
+              "Name": true
+            }
+          },
+          {
+            "n": "Tab/Add",
+            "w": 48,
+            "h": 48,
+            "comp": "Bottom Nav Add",
+            "variant": "State=Default"
           },
           {
             "n": "Tab/Activity",

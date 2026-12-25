@@ -14,6 +14,10 @@
       "type": "TEXT",
       "defaultValue": "That does not look right."
     },
+    "Show helper#1597:61": {
+      "type": "BOOLEAN",
+      "defaultValue": false
+    },
     "State": {
       "type": "VARIANT",
       "defaultValue": "Default",

@@ -1,0 +1,265 @@
+{
+  "name": "Warning Line",
+  "id": "1174:96538",
+  "properties": {
+    "Text#1174:6": {
+      "type": "TEXT",
+      "defaultValue": "Needs access in Android"
+    },
+    "Style": {
+      "type": "VARIANT",
+      "defaultValue": "Line",
+      "variantOptions": [
+        "Line",
+        "Subtitle"
+      ]
+    }
+  },
+  "tree": {
+    "t": "COMPONENT_SET",
+    "n": "Warning Line",
+    "x": 0,
+    "y": 36,
+    "w": 378,
+    "h": 114,
+    "lay": "col",
+    "gap": 24,
+    "pad": [
+      24,
+      24,
+      24,
+      24
+    ],
+    "main": "MIN",
+    "cross": "MIN",
+    "gapVar": "space/24",
+    "size": [
+      "HUG",
+      "HUG"
+    ],
+    "r": 16,
+    "stroke": [
+      "color/border/subtle"
+    ],
+    "sw": 1,
+    "dash": [
+      6,
+      6
+    ],
+    "clip": true,
+    "c": [
+      {
+        "t": "COMPONENT",
+        "n": "Style=Line",
+        "x": 25,
+        "y": 25,
+        "w": 328,
+        "h": 20,
+        "lay": "row",
+        "gap": 8,
+        "pad": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "main": "MIN",
+        "cross": "MIN",
+        "gapVar": "space/8",
+        "size": [
+          "FIXED",
+          "HUG"
+        ],
+        "c": [
+          {
+            "t": "INSTANCE",
+            "n": "Alert",
+            "x": 0,
+            "y": 0,
+            "w": 20,
+            "h": 20,
+            "size": [
+              "FIXED",
+              "FIXED"
+            ],
+            "comp": "Icon/alert",
+            "variant": "Style=Line",
+            "c": [
+              {
+                "t": "VECTOR",
+                "n": "Vector",
+                "x": 1,
+                "y": 2,
+                "w": 17.4,
+                "h": 15,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "stroke": [
+                  "color/text/warning"
+                ],
+                "sw": 1.6666666269302368
+              },
+              {
+                "t": "VECTOR",
+                "n": "Vector",
+                "x": 10,
+                "y": 8,
+                "w": 0,
+                "h": 3.3,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "stroke": [
+                  "color/text/warning"
+                ],
+                "sw": 1.6666666269302368
+              },
+              {
+                "t": "VECTOR",
+                "n": "Vector",
+                "x": 10,
+                "y": 14,
+                "w": 0,
+                "h": 0,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "stroke": [
+                  "color/text/warning"
+                ],
+                "sw": 1.6666666269302368
+              }
+            ]
+          },
+          {
+            "t": "TEXT",
+            "n": "Text",
+            "x": 28,
+            "y": 0,
+            "w": 300,
+            "h": 20,
+            "size": [
+              "FILL",
+              "HUG"
+            ],
+            "fill": [
+              "color/text/warning"
+            ],
+            "text": "Needs access in Android",
+            "style": "Body/M"
+          }
+        ]
+      },
+      {
+        "t": "COMPONENT",
+        "n": "Style=Subtitle",
+        "x": 25,
+        "y": 69,
+        "w": 240,
+        "h": 20,
+        "lay": "row",
+        "gap": 4,
+        "pad": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "main": "MIN",
+        "cross": "MIN",
+        "gapVar": "space/4",
+        "size": [
+          "FIXED",
+          "FIXED"
+        ],
+        "c": [
+          {
+            "t": "INSTANCE",
+            "n": "Alert",
+            "x": 0,
+            "y": 0,
+            "w": 16,
+            "h": 16,
+            "size": [
+              "FIXED",
+              "FIXED"
+            ],
+            "comp": "Icon/alert",
+            "variant": "Style=Line",
+            "c": [
+              {
+                "t": "VECTOR",
+                "n": "Vector",
+                "x": 1,
+                "y": 2,
+                "w": 14,
+                "h": 12,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "stroke": [
+                  "color/text/warning"
+                ],
+                "sw": 1.3333333730697632
+              },
+              {
+                "t": "VECTOR",
+                "n": "Vector",
+                "x": 8,
+                "y": 6,
+                "w": 0,
+                "h": 2.7,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "stroke": [
+                  "color/text/warning"
+                ],
+                "sw": 1.3333333730697632
+              },
+              {
+                "t": "VECTOR",
+                "n": "Vector",
+                "x": 8,
+                "y": 11,
+                "w": 0,
+                "h": 0,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "stroke": [
+                  "color/text/warning"
+                ],
+                "sw": 1.3333333730697632
+              }
+            ]
+          },
+          {
+            "t": "TEXT",
+            "n": "Text",
+            "x": 20,
+            "y": 0,
+            "w": 220,
+            "h": 18,
+            "size": [
+              "FILL",
+              "HUG"
+            ],
+            "fill": [
+              "color/text/warning"
+            ],
+            "text": "Needs access in Android",
+            "style": "Caption"
+          }
+        ]
+      }
+    ]
+  }
+}

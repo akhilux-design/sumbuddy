@@ -29,3 +29,7 @@ Figma node 47:49. Files: `Segmented-Toggle.json` (full dump), `Segmented-Toggle.
 - Pressed adds one layer on top of everything else, `Pressed overlay`: inside the unselected `Segment` (the label area, 68 x 28 for "Family" or 45 x 28 for "Me"), radius 999 (`radius/full`), absolute (it stretches with its parent), layer opacity 10% (`op` 0.1) with fill `color/text/primary`. Nothing else changes.
 - The raised `Pill` does not press: tapping the chosen side does nothing. The touch area is taller than the segment, but the overlay stays on the label area.
 - Motion: the overlay fades in over 50 ms, stays until 100 ms after the touch and fades out over 150 ms; a cancelled press fades out over 100 ms. No movement, no scale, no ripple and no haptic. `docs/motion.md` calls this colour `state/pressed`; it is not a Figma variable, so the layer uses `color/text/primary` at 10% layer opacity, which is what the plan defines it as. Screens always use `State=Default`: Pressed is drawn only here.
+
+## As wide as its column (added in 1.0.0)
+Lent | Borrowed and Expense | Income use `Segmented-Toggle-full-width.md`: the same look with two equal sides, and a
+locked state.

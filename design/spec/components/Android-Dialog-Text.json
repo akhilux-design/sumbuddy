@@ -1,0 +1,170 @@
+{
+  "name": "Android Dialog/Text",
+  "id": "1175:97115",
+  "properties": {
+    "Title#1175:7": {
+      "type": "TEXT",
+      "defaultValue": "Restricted setting"
+    },
+    "Body#1175:8": {
+      "type": "TEXT",
+      "defaultValue": "For your security, this setting is currently unavailable."
+    },
+    "Show body#1175:9": {
+      "type": "BOOLEAN",
+      "defaultValue": true
+    },
+    "Show icon#1175:10": {
+      "type": "BOOLEAN",
+      "defaultValue": false
+    },
+    "Icon#1175:11": {
+      "type": "INSTANCE_SWAP",
+      "defaultValue": "106:367",
+      "defaultName": "Icon/message / Style=3D"
+    },
+    "Button 1#1175:12": {
+      "type": "TEXT",
+      "defaultValue": "OK"
+    },
+    "Button 2#1175:13": {
+      "type": "TEXT",
+      "defaultValue": "Learn more"
+    },
+    "Show button 2#1175:14": {
+      "type": "BOOLEAN",
+      "defaultValue": false
+    }
+  },
+  "tree": {
+    "t": "COMPONENT",
+    "n": "Android Dialog/Text",
+    "x": 0,
+    "y": 36,
+    "w": 328,
+    "h": 190,
+    "lay": "col",
+    "gap": 16,
+    "pad": [
+      24,
+      24,
+      24,
+      24
+    ],
+    "main": "MIN",
+    "cross": "MIN",
+    "gapVar": "space/16",
+    "size": [
+      "FIXED",
+      "HUG"
+    ],
+    "r": 32,
+    "fill": [
+      "color/bg/surface-raised"
+    ],
+    "c": [
+      {
+        "t": "TEXT",
+        "n": "Title",
+        "x": 24,
+        "y": 24,
+        "w": 280,
+        "h": 22,
+        "size": [
+          "FILL",
+          "HUG"
+        ],
+        "fill": [
+          "color/text/primary"
+        ],
+        "text": "Restricted setting",
+        "style": "Title"
+      },
+      {
+        "t": "TEXT",
+        "n": "Body",
+        "x": 24,
+        "y": 62,
+        "w": 280,
+        "h": 40,
+        "size": [
+          "FILL",
+          "HUG"
+        ],
+        "fill": [
+          "color/text/secondary"
+        ],
+        "text": "For your security, this setting is currently unavailable.",
+        "style": "Body/M"
+      },
+      {
+        "t": "FRAME",
+        "n": "Buttons",
+        "x": 24,
+        "y": 118,
+        "w": 280,
+        "h": 48,
+        "lay": "row",
+        "gap": 8,
+        "pad": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "main": "MAX",
+        "cross": "CENTER",
+        "gapVar": "space/8",
+        "size": [
+          "FILL",
+          "HUG"
+        ],
+        "clip": true,
+        "c": [
+          {
+            "t": "FRAME",
+            "n": "Button 1",
+            "x": 232,
+            "y": 0,
+            "w": 48,
+            "h": 48,
+            "lay": "row",
+            "gap": 0,
+            "pad": [
+              0,
+              12,
+              0,
+              12
+            ],
+            "main": "CENTER",
+            "cross": "CENTER",
+            "size": [
+              "HUG",
+              "HUG"
+            ],
+            "clip": true,
+            "c": [
+              {
+                "t": "TEXT",
+                "n": "Label",
+                "x": 13,
+                "y": 14,
+                "w": 23,
+                "h": 20,
+                "size": [
+                  "HUG",
+                  "HUG"
+                ],
+                "fill": [
+                  "color/text/brand"
+                ],
+                "text": "OK",
+                "style": "Button"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -286,6 +286,7 @@
                 "comp": "Input",
                 "variant": "State=Default",
                 "props": {
+                  "Show helper": false,
                   "Helper": "That does not look right.",
                   "Value": "₹1,200",
                   "Label": "Amount"
@@ -334,6 +335,7 @@
                 "comp": "Input",
                 "variant": "State=Focused",
                 "props": {
+                  "Show helper": false,
                   "Helper": "That does not look right.",
                   "Value": "Rahul Menon",
                   "Label": "Paid to"

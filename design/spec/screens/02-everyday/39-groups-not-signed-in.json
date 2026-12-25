@@ -3,7 +3,7 @@
   "group": "Group/02 Everyday",
   "index": 39,
   "darkId": "166:10834",
-  "lightId": "166:11003",
+  "lightId": "1724:168665",
   "tree": {
     "t": "FRAME",
     "n": "Groups (not signed in)",
@@ -335,7 +335,7 @@
           "HUG"
         ],
         "comp": "Bottom Nav",
-        "variant": "Active=Groups",
+        "variant": "Active=Groups, Names=Shown",
         "texts": [
           {
             "n": "Label",
@@ -356,10 +356,20 @@
           },
           {
             "n": "Tab/Groups",
-            "w": 114,
+            "w": 106,
             "h": 53,
             "comp": "Bottom Nav Pill",
-            "variant": "Tab=Groups, State=Default"
+            "variant": "Tab=Groups, State=Default",
+            "props": {
+              "Name": true
+            }
+          },
+          {
+            "n": "Tab/Add",
+            "w": 48,
+            "h": 48,
+            "comp": "Bottom Nav Add",
+            "variant": "State=Default"
           },
           {
             "n": "Tab/Activity",

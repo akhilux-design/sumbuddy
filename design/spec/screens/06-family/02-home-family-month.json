@@ -2,8 +2,8 @@
   "name": "Home (family month)",
   "group": "Group/06 Family",
   "index": 2,
-  "darkId": "907:122724",
-  "lightId": "913:58709",
+  "darkId": "1655:110455",
+  "lightId": "1706:133348",
   "tree": {
     "t": "FRAME",
     "n": "Home (family month)",
@@ -291,10 +291,12 @@
               "HUG"
             ],
             "comp": "Balance Card",
-            "variant": "Tone=Positive, State=Default",
+            "variant": "Tone=Positive, State=Default, Income line=Inline",
             "props": {
+              "Show income": false,
               "Caption": "Arjun and Meera · 64 expenses",
               "Amount": "₹42,300",
+              "Income": "+₹85,000",
               "Label": "FAMILY SPENT IN NOVEMBER"
             },
             "texts": [
@@ -852,96 +854,6 @@
                 "variant": "Style=3D"
               }
             ]
-          },
-          {
-            "t": "FRAME",
-            "n": "Month ring",
-            "x": 260,
-            "y": 82,
-            "w": 64,
-            "h": 64,
-            "size": [
-              "FIXED",
-              "FIXED"
-            ],
-            "abs": true,
-            "c": [
-              {
-                "t": "ELLIPSE",
-                "n": "Share 57%",
-                "x": 0,
-                "y": 0,
-                "w": 64,
-                "h": 64,
-                "size": [
-                  "FIXED",
-                  "FIXED"
-                ],
-                "fill": [
-                  "color/text/on-brand"
-                ]
-              },
-              {
-                "t": "ELLIPSE",
-                "n": "Share 23%",
-                "x": 0,
-                "y": 0,
-                "w": 64,
-                "h": 64,
-                "size": [
-                  "FIXED",
-                  "FIXED"
-                ],
-                "fill": [
-                  "color/text/on-brand"
-                ]
-              },
-              {
-                "t": "ELLIPSE",
-                "n": "Share 11%",
-                "x": 0,
-                "y": 0,
-                "w": 64,
-                "h": 64,
-                "size": [
-                  "FIXED",
-                  "FIXED"
-                ],
-                "fill": [
-                  "color/text/on-brand"
-                ]
-              },
-              {
-                "t": "ELLIPSE",
-                "n": "Share 6%",
-                "x": 0,
-                "y": 0,
-                "w": 64,
-                "h": 64,
-                "size": [
-                  "FIXED",
-                  "FIXED"
-                ],
-                "fill": [
-                  "color/text/on-brand"
-                ]
-              },
-              {
-                "t": "ELLIPSE",
-                "n": "Share 3%",
-                "x": 0,
-                "y": 0,
-                "w": 64,
-                "h": 64,
-                "size": [
-                  "FIXED",
-                  "FIXED"
-                ],
-                "fill": [
-                  "color/text/on-brand"
-                ]
-              }
-            ]
           }
         ]
       },
@@ -967,7 +879,7 @@
           "HUG"
         ],
         "comp": "Bottom Nav",
-        "variant": "Active=Home",
+        "variant": "Active=Home, Names=Shown",
         "texts": [
           {
             "n": "Label",
@@ -981,10 +893,13 @@
         "nested": [
           {
             "n": "Tab/Home",
-            "w": 104,
+            "w": 96,
             "h": 53,
             "comp": "Bottom Nav Pill",
-            "variant": "Tab=Home, State=Default"
+            "variant": "Tab=Home, State=Default",
+            "props": {
+              "Name": true
+            }
           },
           {
             "n": "Tab/Groups",
@@ -992,6 +907,13 @@
             "h": 48,
             "comp": "Bottom Nav Icon",
             "variant": "Tab=Groups, State=Default"
+          },
+          {
+            "n": "Tab/Add",
+            "w": 48,
+            "h": 48,
+            "comp": "Bottom Nav Add",
+            "variant": "State=Default"
           },
           {
             "n": "Tab/Activity",

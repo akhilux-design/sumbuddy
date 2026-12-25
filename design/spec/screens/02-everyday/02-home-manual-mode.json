@@ -2,8 +2,8 @@
   "name": "Home (manual mode)",
   "group": "Group/02 Everyday",
   "index": 2,
-  "darkId": "42:1227",
-  "lightId": "914:69648",
+  "darkId": "1655:112256",
+  "lightId": "1715:144178",
   "tree": {
     "t": "FRAME",
     "n": "Home (manual mode)",
@@ -270,11 +270,11 @@
           },
           {
             "t": "INSTANCE",
-            "n": "Balance Card",
+            "n": "Balance Card (Spent and Income)",
             "x": 16,
             "y": 68,
             "w": 328,
-            "h": 145,
+            "h": 195,
             "lay": "col",
             "gap": 0,
             "pad": [
@@ -290,10 +290,12 @@
               "HUG"
             ],
             "comp": "Balance Card",
-            "variant": "Tone=Positive, State=Default",
+            "variant": "Tone=Positive, State=Default, Income line=Inline",
             "props": {
+              "Show income": true,
               "Caption": "added by hand",
               "Amount": "₹200",
+              "Income": "+₹2,000",
               "Label": "SPENT IN NOVEMBER"
             },
             "texts": [
@@ -321,6 +323,22 @@
                 "fill": [
                   "color/text/on-brand"
                 ]
+              },
+              {
+                "n": "Income label",
+                "text": "Income",
+                "style": "Body/M Strong",
+                "fill": [
+                  "color/text/secondary"
+                ]
+              },
+              {
+                "n": "Income amount",
+                "text": "+₹2,000",
+                "style": "Amount/M",
+                "fill": [
+                  "color/text/primary"
+                ]
               }
             ]
           },
@@ -328,7 +346,7 @@
             "t": "FRAME",
             "n": "Auto-tracking tip (edge wrapper)",
             "x": 16,
-            "y": 225,
+            "y": 275,
             "w": 328,
             "h": 230,
             "lay": "col",
@@ -592,7 +610,7 @@
             "t": "TEXT",
             "n": "Latest",
             "x": 16,
-            "y": 467,
+            "y": 517,
             "w": 55,
             "h": 16,
             "size": [
@@ -610,7 +628,7 @@
             "t": "INSTANCE",
             "n": "Expense Row",
             "x": 16,
-            "y": 495,
+            "y": 545,
             "w": 328,
             "h": 68,
             "lay": "row",
@@ -684,73 +702,6 @@
                 "variant": "Style=3D"
               }
             ]
-          },
-          {
-            "t": "INSTANCE",
-            "n": "Button",
-            "x": 16,
-            "y": 575,
-            "w": 328,
-            "h": 57,
-            "lay": "col",
-            "gap": 0,
-            "pad": [
-              0,
-              0,
-              5,
-              0
-            ],
-            "main": "MIN",
-            "cross": "MIN",
-            "size": [
-              "FILL",
-              "HUG"
-            ],
-            "comp": "Button",
-            "variant": "Style=Primary, Size=Large, State=Default",
-            "props": {
-              "Label": "Add expense"
-            },
-            "texts": [
-              {
-                "n": "Label",
-                "text": "Add expense",
-                "style": "Button",
-                "fill": [
-                  "color/text/on-brand"
-                ]
-              }
-            ]
-          },
-          {
-            "t": "FRAME",
-            "n": "Month ring",
-            "x": 260,
-            "y": 86,
-            "w": 64,
-            "h": 64,
-            "size": [
-              "FIXED",
-              "FIXED"
-            ],
-            "abs": true,
-            "c": [
-              {
-                "t": "ELLIPSE",
-                "n": "Share 100%",
-                "x": 0,
-                "y": 0,
-                "w": 64,
-                "h": 64,
-                "size": [
-                  "FIXED",
-                  "FIXED"
-                ],
-                "fill": [
-                  "color/text/on-brand"
-                ]
-              }
-            ]
           }
         ]
       },
@@ -776,7 +727,7 @@
           "HUG"
         ],
         "comp": "Bottom Nav",
-        "variant": "Active=Home",
+        "variant": "Active=Home, Names=Shown",
         "texts": [
           {
             "n": "Label",
@@ -790,10 +741,13 @@
         "nested": [
           {
             "n": "Tab/Home",
-            "w": 104,
+            "w": 96,
             "h": 53,
             "comp": "Bottom Nav Pill",
-            "variant": "Tab=Home, State=Default"
+            "variant": "Tab=Home, State=Default",
+            "props": {
+              "Name": true
+            }
           },
           {
             "n": "Tab/Groups",
@@ -801,6 +755,13 @@
             "h": 48,
             "comp": "Bottom Nav Icon",
             "variant": "Tab=Groups, State=Default"
+          },
+          {
+            "n": "Tab/Add",
+            "w": 48,
+            "h": 48,
+            "comp": "Bottom Nav Add",
+            "variant": "State=Default"
           },
           {
             "n": "Tab/Activity",

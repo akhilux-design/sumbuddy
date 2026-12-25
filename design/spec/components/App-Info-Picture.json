@@ -1,0 +1,309 @@
+{
+  "name": "App Info Picture",
+  "id": "1185:16148",
+  "properties": {},
+  "tree": {
+    "t": "COMPONENT",
+    "n": "App Info Picture",
+    "x": 0,
+    "y": 36,
+    "w": 244,
+    "h": 76,
+    "lay": "col",
+    "gap": 4,
+    "pad": [
+      4,
+      8,
+      4,
+      8
+    ],
+    "main": "MIN",
+    "cross": "MIN",
+    "gapVar": "space/4",
+    "size": [
+      "FIXED",
+      "HUG"
+    ],
+    "r": 16,
+    "fill": [
+      "color/bg/surface-raised"
+    ],
+    "clip": true,
+    "c": [
+      {
+        "t": "FRAME",
+        "n": "Top of App info",
+        "x": 8,
+        "y": 4,
+        "w": 228,
+        "h": 32,
+        "lay": "row",
+        "gap": 0,
+        "pad": [
+          0,
+          0,
+          0,
+          8
+        ],
+        "main": "SPACE_BETWEEN",
+        "cross": "CENTER",
+        "size": [
+          "FILL",
+          "HUG"
+        ],
+        "clip": true,
+        "c": [
+          {
+            "t": "TEXT",
+            "n": "App info",
+            "x": 8,
+            "y": 6,
+            "w": 57,
+            "h": 20,
+            "size": [
+              "HUG",
+              "HUG"
+            ],
+            "fill": [
+              "color/text/primary"
+            ],
+            "text": "App info",
+            "style": "Body/M Strong"
+          },
+          {
+            "t": "FRAME",
+            "n": "More (⋮), ringed",
+            "x": 196,
+            "y": 0,
+            "w": 32,
+            "h": 32,
+            "lay": "col",
+            "gap": 3,
+            "pad": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "main": "CENTER",
+            "cross": "CENTER",
+            "size": [
+              "FIXED",
+              "FIXED"
+            ],
+            "r": 999,
+            "fill": [
+              "color/brand/soft"
+            ],
+            "stroke": [
+              "color/brand/primary"
+            ],
+            "sw": 2,
+            "clip": true,
+            "c": [
+              {
+                "t": "ELLIPSE",
+                "n": "Dot",
+                "x": 14,
+                "y": 7,
+                "w": 4,
+                "h": 4,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "fill": [
+                  "color/text/primary"
+                ]
+              },
+              {
+                "t": "ELLIPSE",
+                "n": "Dot",
+                "x": 14,
+                "y": 14,
+                "w": 4,
+                "h": 4,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "fill": [
+                  "color/text/primary"
+                ]
+              },
+              {
+                "t": "ELLIPSE",
+                "n": "Dot",
+                "x": 14,
+                "y": 21,
+                "w": 4,
+                "h": 4,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "fill": [
+                  "color/text/primary"
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "t": "FRAME",
+        "n": "Menu",
+        "x": 8,
+        "y": 40,
+        "w": 228,
+        "h": 32,
+        "lay": "row",
+        "gap": 0,
+        "pad": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "main": "MAX",
+        "cross": "MIN",
+        "size": [
+          "FILL",
+          "HUG"
+        ],
+        "clip": true,
+        "c": [
+          {
+            "t": "FRAME",
+            "n": "Allow restricted settings (menu item)",
+            "x": 10,
+            "y": 0,
+            "w": 218,
+            "h": 32,
+            "lay": "row",
+            "gap": 8,
+            "pad": [
+              4,
+              8,
+              4,
+              12
+            ],
+            "main": "MIN",
+            "cross": "CENTER",
+            "gapVar": "space/8",
+            "size": [
+              "HUG",
+              "HUG"
+            ],
+            "r": 12,
+            "fill": [
+              "color/bg/on-raised"
+            ],
+            "stroke": [
+              "color/brand/primary"
+            ],
+            "sw": 2,
+            "clip": true,
+            "c": [
+              {
+                "t": "TEXT",
+                "n": "Allow restricted settings",
+                "x": 14,
+                "y": 6,
+                "w": 166,
+                "h": 20,
+                "size": [
+                  "HUG",
+                  "HUG"
+                ],
+                "fill": [
+                  "color/text/primary"
+                ],
+                "text": "Allow restricted settings",
+                "style": "Body/M Strong"
+              },
+              {
+                "t": "INSTANCE",
+                "n": "Icon",
+                "x": 188,
+                "y": 6,
+                "w": 20,
+                "h": 20,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "comp": "Icon/pointer",
+                "variant": "Style=3D",
+                "c": [
+                  {
+                    "t": "FRAME",
+                    "n": "Art",
+                    "x": 0,
+                    "y": 0,
+                    "w": 20,
+                    "h": 20,
+                    "size": [
+                      "FIXED",
+                      "FIXED"
+                    ],
+                    "c": [
+                      {
+                        "t": "VECTOR",
+                        "n": "cr2.2_0",
+                        "x": 5,
+                        "y": 2,
+                        "w": 10.8,
+                        "h": 16.1,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "r": 1.100000023841858,
+                        "fill": [
+                          "#1D58A6"
+                        ]
+                      },
+                      {
+                        "t": "VECTOR",
+                        "n": "cr2.2_1",
+                        "x": 4,
+                        "y": 2,
+                        "w": 10.8,
+                        "h": 16.1,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "r": 1.100000023841858,
+                        "fill": [
+                          "GRADIENT_LINEAR(#86CBFB,#429EE8,#2B7BD0)"
+                        ]
+                      },
+                      {
+                        "t": "VECTOR",
+                        "n": "Vector (Stroke)",
+                        "x": 5,
+                        "y": 3,
+                        "w": 0.4,
+                        "h": 11,
+                        "op": 0.5,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "fill": [
+                          "#FFFFFF"
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

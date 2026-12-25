@@ -2,8 +2,8 @@
   "name": "Home (start fresh)",
   "group": "Group/02 Everyday",
   "index": 1,
-  "darkId": "42:1170",
-  "lightId": "914:69567",
+  "darkId": "1655:112041",
+  "lightId": "1715:143972",
   "tree": {
     "t": "FRAME",
     "n": "Home (start fresh)",
@@ -270,11 +270,11 @@
           },
           {
             "t": "INSTANCE",
-            "n": "Balance Card",
+            "n": "Balance Card (Spent and Income)",
             "x": 16,
             "y": 68,
             "w": 328,
-            "h": 145,
+            "h": 195,
             "lay": "col",
             "gap": 0,
             "pad": [
@@ -290,10 +290,12 @@
               "HUG"
             ],
             "comp": "Balance Card",
-            "variant": "Tone=Positive, State=Default",
+            "variant": "Tone=Positive, State=Default, Income line=Inline",
             "props": {
+              "Show income": true,
               "Caption": "nothing yet",
               "Amount": "₹0",
+              "Income": "₹0",
               "Label": "SPENT IN NOVEMBER"
             },
             "texts": [
@@ -321,6 +323,22 @@
                 "fill": [
                   "color/text/on-brand"
                 ]
+              },
+              {
+                "n": "Income label",
+                "text": "Income",
+                "style": "Body/M Strong",
+                "fill": [
+                  "color/text/secondary"
+                ]
+              },
+              {
+                "n": "Income amount",
+                "text": "₹0",
+                "style": "Amount/M",
+                "fill": [
+                  "color/text/primary"
+                ]
               }
             ]
           },
@@ -328,7 +346,7 @@
             "t": "FRAME",
             "n": "Empty state",
             "x": 16,
-            "y": 225,
+            "y": 275,
             "w": 328,
             "h": 244,
             "lay": "col",
@@ -468,7 +486,7 @@
           "HUG"
         ],
         "comp": "Bottom Nav",
-        "variant": "Active=Home",
+        "variant": "Active=Home, Names=Shown",
         "texts": [
           {
             "n": "Label",
@@ -482,10 +500,13 @@
         "nested": [
           {
             "n": "Tab/Home",
-            "w": 104,
+            "w": 96,
             "h": 53,
             "comp": "Bottom Nav Pill",
-            "variant": "Tab=Home, State=Default"
+            "variant": "Tab=Home, State=Default",
+            "props": {
+              "Name": true
+            }
           },
           {
             "n": "Tab/Groups",
@@ -493,6 +514,13 @@
             "h": 48,
             "comp": "Bottom Nav Icon",
             "variant": "Tab=Groups, State=Default"
+          },
+          {
+            "n": "Tab/Add",
+            "w": 48,
+            "h": 48,
+            "comp": "Bottom Nav Add",
+            "variant": "State=Default"
           },
           {
             "n": "Tab/Activity",

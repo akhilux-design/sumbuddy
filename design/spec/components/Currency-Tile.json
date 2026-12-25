@@ -1,0 +1,498 @@
+{
+  "name": "Currency Tile",
+  "id": "1199:118938",
+  "properties": {
+    "Mark#1199:0": {
+      "type": "TEXT",
+      "defaultValue": "$"
+    },
+    "Size": {
+      "type": "VARIANT",
+      "defaultValue": "Regular",
+      "variantOptions": [
+        "Regular",
+        "Small"
+      ]
+    },
+    "On": {
+      "type": "VARIANT",
+      "defaultValue": "Card",
+      "variantOptions": [
+        "Card",
+        "Raised",
+        "Brand"
+      ]
+    },
+    "Sign": {
+      "type": "VARIANT",
+      "defaultValue": "Text",
+      "variantOptions": [
+        "Text",
+        "Drawn"
+      ]
+    }
+  },
+  "tree": {
+    "t": "COMPONENT_SET",
+    "n": "Currency Tile",
+    "x": 0,
+    "y": 36,
+    "w": 506,
+    "h": 90,
+    "lay": "row",
+    "gap": 24,
+    "pad": [
+      24,
+      24,
+      24,
+      24
+    ],
+    "main": "MIN",
+    "cross": "CENTER",
+    "gapVar": "space/24",
+    "size": [
+      "HUG",
+      "HUG"
+    ],
+    "r": 16,
+    "stroke": [
+      "color/border/subtle"
+    ],
+    "sw": 1,
+    "dash": [
+      6,
+      6
+    ],
+    "clip": true,
+    "c": [
+      {
+        "t": "COMPONENT",
+        "n": "Size=Regular, On=Card, Sign=Text",
+        "x": 25,
+        "y": 25,
+        "w": 40,
+        "h": 40,
+        "lay": "row",
+        "gap": 0,
+        "pad": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "main": "CENTER",
+        "cross": "CENTER",
+        "size": [
+          "FIXED",
+          "FIXED"
+        ],
+        "r": 12,
+        "fill": [
+          "color/bg/surface-raised"
+        ],
+        "clip": true,
+        "c": [
+          {
+            "t": "TEXT",
+            "n": "Mark",
+            "x": 14,
+            "y": 8,
+            "w": 13,
+            "h": 24,
+            "size": [
+              "HUG",
+              "HUG"
+            ],
+            "fill": [
+              "color/text/primary"
+            ],
+            "text": "$",
+            "style": "Heading/M",
+            "align": "CENTER"
+          }
+        ]
+      },
+      {
+        "t": "COMPONENT",
+        "n": "Size=Regular, On=Raised, Sign=Text",
+        "x": 89,
+        "y": 25,
+        "w": 40,
+        "h": 40,
+        "lay": "row",
+        "gap": 0,
+        "pad": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "main": "CENTER",
+        "cross": "CENTER",
+        "size": [
+          "FIXED",
+          "FIXED"
+        ],
+        "r": 12,
+        "fill": [
+          "color/bg/on-raised"
+        ],
+        "clip": true,
+        "c": [
+          {
+            "t": "TEXT",
+            "n": "Mark",
+            "x": 14,
+            "y": 8,
+            "w": 13,
+            "h": 24,
+            "size": [
+              "HUG",
+              "HUG"
+            ],
+            "fill": [
+              "color/text/primary"
+            ],
+            "text": "$",
+            "style": "Heading/M",
+            "align": "CENTER"
+          }
+        ]
+      },
+      {
+        "t": "COMPONENT",
+        "n": "Size=Small, On=Raised, Sign=Text",
+        "x": 153,
+        "y": 29,
+        "w": 32,
+        "h": 32,
+        "lay": "row",
+        "gap": 0,
+        "pad": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "main": "CENTER",
+        "cross": "CENTER",
+        "size": [
+          "FIXED",
+          "FIXED"
+        ],
+        "r": 999,
+        "fill": [
+          "color/bg/on-raised"
+        ],
+        "clip": true,
+        "c": [
+          {
+            "t": "TEXT",
+            "n": "Mark",
+            "x": 12,
+            "y": 6,
+            "w": 9,
+            "h": 20,
+            "size": [
+              "HUG",
+              "HUG"
+            ],
+            "fill": [
+              "color/text/primary"
+            ],
+            "text": "$",
+            "style": "Body/M Strong",
+            "align": "CENTER"
+          }
+        ]
+      },
+      {
+        "t": "COMPONENT",
+        "n": "Size=Small, On=Brand, Sign=Text",
+        "x": 209,
+        "y": 29,
+        "w": 32,
+        "h": 32,
+        "lay": "row",
+        "gap": 0,
+        "pad": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "main": "CENTER",
+        "cross": "CENTER",
+        "size": [
+          "FIXED",
+          "FIXED"
+        ],
+        "r": 999,
+        "fill": [
+          "color/brand/soft"
+        ],
+        "clip": true,
+        "c": [
+          {
+            "t": "TEXT",
+            "n": "Mark",
+            "x": 12,
+            "y": 6,
+            "w": 9,
+            "h": 20,
+            "size": [
+              "HUG",
+              "HUG"
+            ],
+            "fill": [
+              "color/text/primary"
+            ],
+            "text": "$",
+            "style": "Body/M Strong",
+            "align": "CENTER"
+          }
+        ]
+      },
+      {
+        "t": "COMPONENT",
+        "n": "Size=Regular, On=Card, Sign=Drawn",
+        "x": 265,
+        "y": 25,
+        "w": 40,
+        "h": 40,
+        "lay": "row",
+        "gap": 0,
+        "pad": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "main": "CENTER",
+        "cross": "CENTER",
+        "size": [
+          "FIXED",
+          "FIXED"
+        ],
+        "r": 12,
+        "fill": [
+          "color/bg/surface-raised"
+        ],
+        "clip": true,
+        "c": [
+          {
+            "t": "INSTANCE",
+            "n": "Currency Sign",
+            "x": 10,
+            "y": 13,
+            "w": 20,
+            "h": 14,
+            "size": [
+              "FIXED",
+              "FIXED"
+            ],
+            "comp": "Currency Sign",
+            "variant": "Code=AED, Size=Regular",
+            "c": [
+              {
+                "t": "VECTOR",
+                "n": "Sign",
+                "x": 2,
+                "y": 0,
+                "w": 16.1,
+                "h": 14,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "fill": [
+                  "color/text/primary"
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "t": "COMPONENT",
+        "n": "Size=Regular, On=Raised, Sign=Drawn",
+        "x": 329,
+        "y": 25,
+        "w": 40,
+        "h": 40,
+        "lay": "row",
+        "gap": 0,
+        "pad": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "main": "CENTER",
+        "cross": "CENTER",
+        "size": [
+          "FIXED",
+          "FIXED"
+        ],
+        "r": 12,
+        "fill": [
+          "color/bg/on-raised"
+        ],
+        "clip": true,
+        "c": [
+          {
+            "t": "INSTANCE",
+            "n": "Currency Sign",
+            "x": 10,
+            "y": 13,
+            "w": 20,
+            "h": 14,
+            "size": [
+              "FIXED",
+              "FIXED"
+            ],
+            "comp": "Currency Sign",
+            "variant": "Code=AED, Size=Regular",
+            "c": [
+              {
+                "t": "VECTOR",
+                "n": "Sign",
+                "x": 2,
+                "y": 0,
+                "w": 16.1,
+                "h": 14,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "fill": [
+                  "color/text/primary"
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "t": "COMPONENT",
+        "n": "Size=Small, On=Raised, Sign=Drawn",
+        "x": 393,
+        "y": 29,
+        "w": 32,
+        "h": 32,
+        "lay": "row",
+        "gap": 0,
+        "pad": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "main": "CENTER",
+        "cross": "CENTER",
+        "size": [
+          "FIXED",
+          "FIXED"
+        ],
+        "r": 999,
+        "fill": [
+          "color/bg/on-raised"
+        ],
+        "clip": true,
+        "c": [
+          {
+            "t": "INSTANCE",
+            "n": "Currency Sign",
+            "x": 7,
+            "y": 10,
+            "w": 18,
+            "h": 12,
+            "size": [
+              "FIXED",
+              "FIXED"
+            ],
+            "comp": "Currency Sign",
+            "variant": "Code=AED, Size=Small",
+            "c": [
+              {
+                "t": "VECTOR",
+                "n": "Sign",
+                "x": 2,
+                "y": 0,
+                "w": 13.8,
+                "h": 12,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "fill": [
+                  "color/text/primary"
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "t": "COMPONENT",
+        "n": "Size=Small, On=Brand, Sign=Drawn",
+        "x": 449,
+        "y": 29,
+        "w": 32,
+        "h": 32,
+        "lay": "row",
+        "gap": 0,
+        "pad": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "main": "CENTER",
+        "cross": "CENTER",
+        "size": [
+          "FIXED",
+          "FIXED"
+        ],
+        "r": 999,
+        "fill": [
+          "color/brand/soft"
+        ],
+        "clip": true,
+        "c": [
+          {
+            "t": "INSTANCE",
+            "n": "Currency Sign",
+            "x": 7,
+            "y": 10,
+            "w": 18,
+            "h": 12,
+            "size": [
+              "FIXED",
+              "FIXED"
+            ],
+            "comp": "Currency Sign",
+            "variant": "Code=AED, Size=Small",
+            "c": [
+              {
+                "t": "VECTOR",
+                "n": "Sign",
+                "x": 2,
+                "y": 0,
+                "w": 13.8,
+                "h": 12,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "fill": [
+                  "color/text/primary"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

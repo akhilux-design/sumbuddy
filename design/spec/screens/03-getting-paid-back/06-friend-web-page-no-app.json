@@ -281,8 +281,10 @@
               "HUG"
             ],
             "comp": "Balance Card",
-            "variant": "Tone=Negative, State=Default",
+            "variant": "Tone=Negative, State=Default, Income line=Inline",
             "props": {
+              "Show income": false,
+              "Income": "+₹85,000",
               "Caption": "Swiggy · 16 Nov · Flat 302",
               "Amount": "₹150",
               "Label": "YOUR SHARE"

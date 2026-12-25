@@ -322,16 +322,18 @@
                 "comp": "Swipe Card",
                 "variant": "Stamp=Ignore",
                 "props": {
-                  "Note": "Friday dinner",
-                  "Count it in": "Family",
+                  "Hint": "You borrowed ₹3,000 from Sneha on 2 Nov.",
                   "Show split": true,
                   "Show note": false,
+                  "Note": "Friday dinner",
+                  "When": "Today, 9:12 pm",
+                  "Count it in": "Family",
                   "Category icon": "Icon/food / Style=3D",
+                  "Account": "HDFC Credit Card ••4521",
+                  "Show hint": false,
                   "Show count it in": false,
                   "Payee": "Swiggy",
-                  "When": "Today, 9:12 pm",
                   "Category": "Food",
-                  "Account": "HDFC Credit Card ••4521",
                   "Amount": "₹450"
                 },
                 "texts": [

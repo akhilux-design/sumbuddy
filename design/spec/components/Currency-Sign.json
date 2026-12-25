@@ -1,0 +1,262 @@
+{
+  "name": "Currency Sign",
+  "id": "1314:74286",
+  "properties": {
+    "Code": {
+      "type": "VARIANT",
+      "defaultValue": "AED",
+      "variantOptions": [
+        "AED",
+        "SAR",
+        "OMR"
+      ]
+    },
+    "Size": {
+      "type": "VARIANT",
+      "defaultValue": "Regular",
+      "variantOptions": [
+        "Regular",
+        "Small"
+      ]
+    }
+  },
+  "tree": {
+    "t": "COMPONENT_SET",
+    "n": "Currency Sign",
+    "x": 0,
+    "y": 36,
+    "w": 284,
+    "h": 64,
+    "lay": "row",
+    "gap": 24,
+    "pad": [
+      24,
+      24,
+      24,
+      24
+    ],
+    "main": "MIN",
+    "cross": "CENTER",
+    "gapVar": "space/24",
+    "size": [
+      "HUG",
+      "HUG"
+    ],
+    "r": 16,
+    "stroke": [
+      "color/border/subtle"
+    ],
+    "sw": 1,
+    "dash": [
+      6,
+      6
+    ],
+    "clip": true,
+    "c": [
+      {
+        "t": "COMPONENT",
+        "n": "Code=AED, Size=Regular",
+        "x": 25,
+        "y": 25,
+        "w": 20,
+        "h": 14,
+        "size": [
+          "FIXED",
+          "FIXED"
+        ],
+        "c": [
+          {
+            "t": "VECTOR",
+            "n": "Sign",
+            "x": 2,
+            "y": 0,
+            "w": 16.1,
+            "h": 14,
+            "size": [
+              "FIXED",
+              "FIXED"
+            ],
+            "fill": [
+              "color/text/primary"
+            ]
+          }
+        ]
+      },
+      {
+        "t": "COMPONENT",
+        "n": "Code=AED, Size=Small",
+        "x": 69,
+        "y": 26,
+        "w": 18,
+        "h": 12,
+        "size": [
+          "FIXED",
+          "FIXED"
+        ],
+        "c": [
+          {
+            "t": "VECTOR",
+            "n": "Sign",
+            "x": 2,
+            "y": 0,
+            "w": 13.8,
+            "h": 12,
+            "size": [
+              "FIXED",
+              "FIXED"
+            ],
+            "fill": [
+              "color/text/primary"
+            ]
+          }
+        ]
+      },
+      {
+        "t": "COMPONENT",
+        "n": "Code=SAR, Size=Regular",
+        "x": 111,
+        "y": 25,
+        "w": 20,
+        "h": 14,
+        "size": [
+          "FIXED",
+          "FIXED"
+        ],
+        "c": [
+          {
+            "t": "VECTOR",
+            "n": "Sign",
+            "x": 11,
+            "y": 11,
+            "w": 5.2,
+            "h": 2.6,
+            "size": [
+              "FIXED",
+              "FIXED"
+            ],
+            "fill": [
+              "color/text/primary"
+            ]
+          },
+          {
+            "t": "VECTOR",
+            "n": "Sign",
+            "x": 4,
+            "y": 0,
+            "w": 12.5,
+            "h": 12.9,
+            "size": [
+              "FIXED",
+              "FIXED"
+            ],
+            "fill": [
+              "color/text/primary"
+            ]
+          }
+        ]
+      },
+      {
+        "t": "COMPONENT",
+        "n": "Code=SAR, Size=Small",
+        "x": 155,
+        "y": 26,
+        "w": 18,
+        "h": 12,
+        "size": [
+          "FIXED",
+          "FIXED"
+        ],
+        "c": [
+          {
+            "t": "VECTOR",
+            "n": "Sign",
+            "x": 10,
+            "y": 10,
+            "w": 4.4,
+            "h": 2.2,
+            "size": [
+              "FIXED",
+              "FIXED"
+            ],
+            "fill": [
+              "color/text/primary"
+            ]
+          },
+          {
+            "t": "VECTOR",
+            "n": "Sign",
+            "x": 4,
+            "y": 0,
+            "w": 10.7,
+            "h": 11.1,
+            "size": [
+              "FIXED",
+              "FIXED"
+            ],
+            "fill": [
+              "color/text/primary"
+            ]
+          }
+        ]
+      },
+      {
+        "t": "COMPONENT",
+        "n": "Code=OMR, Size=Regular",
+        "x": 197,
+        "y": 25,
+        "w": 20,
+        "h": 14,
+        "size": [
+          "FIXED",
+          "FIXED"
+        ],
+        "c": [
+          {
+            "t": "VECTOR",
+            "n": "Sign",
+            "x": 1,
+            "y": 2,
+            "w": 18.2,
+            "h": 9.6,
+            "size": [
+              "FIXED",
+              "FIXED"
+            ],
+            "fill": [
+              "color/text/primary"
+            ]
+          }
+        ]
+      },
+      {
+        "t": "COMPONENT",
+        "n": "Code=OMR, Size=Small",
+        "x": 241,
+        "y": 26,
+        "w": 18,
+        "h": 12,
+        "size": [
+          "FIXED",
+          "FIXED"
+        ],
+        "c": [
+          {
+            "t": "VECTOR",
+            "n": "Sign",
+            "x": 1,
+            "y": 2,
+            "w": 15.6,
+            "h": 8.2,
+            "size": [
+              "FIXED",
+              "FIXED"
+            ],
+            "fill": [
+              "color/text/primary"
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

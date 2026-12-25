@@ -3,7 +3,7 @@
   "group": "Group/02 Everyday",
   "index": 34,
   "darkId": "1089:78739",
-  "lightId": "1098:88165",
+  "lightId": "1715:257514",
   "tree": {
     "t": "FRAME",
     "n": "Review payments",
@@ -321,15 +321,17 @@
                 "comp": "Swipe Card",
                 "variant": "Stamp=None",
                 "props": {
-                  "Note": "Friday dinner",
+                  "Show hint": false,
                   "Show split": true,
-                  "Count it in": "Family",
+                  "Note": "Friday dinner",
                   "Show count it in": false,
-                  "Category icon": "Icon/box / Style=3D",
+                  "Count it in": "Family",
+                  "Category icon": "Icon/plus / Style=3D",
                   "Amount": "₹2,500",
                   "Category": "Other",
                   "Show note": false,
                   "When": "Today, 9:12 am",
+                  "Hint": "You borrowed ₹3,000 from Sneha on 2 Nov.",
                   "Payee": "Priya Nair",
                   "Account": "HDFC Bank ••4521"
                 },
@@ -448,7 +450,7 @@
                     "n": "Icon",
                     "w": 32,
                     "h": 32,
-                    "comp": "Icon/box",
+                    "comp": "Icon/plus",
                     "variant": "Style=3D"
                   },
                   {

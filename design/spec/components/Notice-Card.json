@@ -1,0 +1,1004 @@
+{
+  "name": "Notice Card",
+  "id": "1174:96412",
+  "properties": {
+    "Title#1174:0": {
+      "type": "TEXT",
+      "defaultValue": "Fewer SMS for small payments"
+    },
+    "Body#1174:1": {
+      "type": "TEXT",
+      "defaultValue": "From January, some banks stop sending an SMS for payments of ₹500 or less. SumBuddy still reads every SMS that comes, so some small payments may not show up."
+    },
+    "Rows#1174:2": {
+      "type": "BOOLEAN",
+      "defaultValue": true
+    },
+    "Row 1 chevron#1174:3": {
+      "type": "BOOLEAN",
+      "defaultValue": true
+    },
+    "Row 2 chevron#1174:4": {
+      "type": "BOOLEAN",
+      "defaultValue": true
+    },
+    "Got it#1174:5": {
+      "type": "BOOLEAN",
+      "defaultValue": true
+    }
+  },
+  "tree": {
+    "t": "COMPONENT",
+    "n": "Notice Card",
+    "x": 0,
+    "y": 36,
+    "w": 328,
+    "h": 464,
+    "lay": "col",
+    "gap": 0,
+    "pad": [
+      0,
+      0,
+      5,
+      0
+    ],
+    "main": "MIN",
+    "cross": "MIN",
+    "size": [
+      "FIXED",
+      "HUG"
+    ],
+    "clip": true,
+    "c": [
+      {
+        "t": "FRAME",
+        "n": "Card",
+        "x": 0,
+        "y": 0,
+        "w": 328,
+        "h": 459,
+        "lay": "col",
+        "gap": 12,
+        "pad": [
+          16,
+          16,
+          16,
+          16
+        ],
+        "main": "MIN",
+        "cross": "MIN",
+        "gapVar": "space/12",
+        "size": [
+          "FILL",
+          "HUG"
+        ],
+        "r": 24,
+        "fill": [
+          "color/bg/surface-raised"
+        ],
+        "stroke": [
+          "color/accent/yellow"
+        ],
+        "sw": 2,
+        "fx": [
+          "DROP_SHADOW(0,5,0,color/accent/yellow-edge)"
+        ],
+        "clip": true,
+        "c": [
+          {
+            "t": "INSTANCE",
+            "n": "Tag",
+            "x": 18,
+            "y": 18,
+            "w": 90,
+            "h": 24,
+            "lay": "row",
+            "gap": 0,
+            "pad": [
+              4,
+              8,
+              4,
+              8
+            ],
+            "main": "CENTER",
+            "cross": "CENTER",
+            "size": [
+              "HUG",
+              "HUG"
+            ],
+            "r": 8,
+            "fill": [
+              "color/accent/yellow"
+            ],
+            "comp": "Tag",
+            "variant": "Tone=Yellow",
+            "props": {
+              "Label": "Heads up"
+            },
+            "texts": [
+              {
+                "n": "Label",
+                "text": "Heads up",
+                "style": "Label",
+                "textCase": "UPPER",
+                "fill": [
+                  "color/text/on-brand"
+                ]
+              }
+            ],
+            "c": [
+              {
+                "t": "TEXT",
+                "n": "Label",
+                "x": 8,
+                "y": 4,
+                "w": 74,
+                "h": 16,
+                "size": [
+                  "HUG",
+                  "HUG"
+                ],
+                "fill": [
+                  "color/text/on-brand"
+                ],
+                "text": "Heads up",
+                "style": "Label",
+                "textCase": "UPPER"
+              }
+            ]
+          },
+          {
+            "t": "FRAME",
+            "n": "Text",
+            "x": 18,
+            "y": 54,
+            "w": 292,
+            "h": 132,
+            "lay": "col",
+            "gap": 4,
+            "pad": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "main": "MIN",
+            "cross": "MIN",
+            "gapVar": "space/4",
+            "size": [
+              "FILL",
+              "HUG"
+            ],
+            "clip": true,
+            "c": [
+              {
+                "t": "TEXT",
+                "n": "Title",
+                "x": 0,
+                "y": 0,
+                "w": 292,
+                "h": 48,
+                "size": [
+                  "FILL",
+                  "HUG"
+                ],
+                "fill": [
+                  "color/text/primary"
+                ],
+                "text": "Fewer SMS for small payments",
+                "style": "Heading/M"
+              },
+              {
+                "t": "TEXT",
+                "n": "Body",
+                "x": 0,
+                "y": 52,
+                "w": 292,
+                "h": 80,
+                "size": [
+                  "FILL",
+                  "HUG"
+                ],
+                "fill": [
+                  "color/text/secondary"
+                ],
+                "text": "From January, some banks stop sending an SMS for payments of ₹500 or less. SumBuddy still reads every SMS that comes, so some small payments may not show up.",
+                "style": "Body/M"
+              }
+            ]
+          },
+          {
+            "t": "FRAME",
+            "n": "Rows",
+            "x": 18,
+            "y": 198,
+            "w": 292,
+            "h": 182,
+            "lay": "col",
+            "gap": 12,
+            "pad": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "main": "MIN",
+            "cross": "MIN",
+            "gapVar": "space/12",
+            "size": [
+              "FILL",
+              "HUG"
+            ],
+            "clip": true,
+            "c": [
+              {
+                "t": "FRAME",
+                "n": "Opens 1",
+                "x": 0,
+                "y": 0,
+                "w": 292,
+                "h": 86,
+                "lay": "row",
+                "gap": 8,
+                "pad": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "main": "MIN",
+                "cross": "CENTER",
+                "gapVar": "space/8",
+                "size": [
+                  "FILL",
+                  "HUG"
+                ],
+                "clip": true,
+                "c": [
+                  {
+                    "t": "INSTANCE",
+                    "n": "Info Row",
+                    "x": 0,
+                    "y": 0,
+                    "w": 260,
+                    "h": 86,
+                    "lay": "row",
+                    "gap": 12,
+                    "pad": [
+                      0,
+                      0,
+                      0,
+                      0
+                    ],
+                    "main": "MIN",
+                    "cross": "CENTER",
+                    "gapVar": "space/12",
+                    "size": [
+                      "FILL",
+                      "HUG"
+                    ],
+                    "comp": "Info Row",
+                    "variant": "State=Default",
+                    "props": {
+                      "Icon": "Icon/plus / Style=3D",
+                      "Subtitle": "Put Add expense in your Quick Settings.",
+                      "Title": "Add an expense in two taps"
+                    },
+                    "texts": [
+                      {
+                        "n": "Title",
+                        "text": "Add an expense in two taps",
+                        "style": "Title",
+                        "fill": [
+                          "color/text/primary"
+                        ]
+                      },
+                      {
+                        "n": "Subtitle",
+                        "text": "Put Add expense in your Quick Settings.",
+                        "style": "Body/M",
+                        "fill": [
+                          "color/text/secondary"
+                        ]
+                      }
+                    ],
+                    "nested": [
+                      {
+                        "n": "Icon",
+                        "w": 30,
+                        "h": 30,
+                        "comp": "Icon/plus",
+                        "variant": "Style=3D"
+                      }
+                    ],
+                    "c": [
+                      {
+                        "t": "FRAME",
+                        "n": "Icon bubble",
+                        "x": 0,
+                        "y": 21,
+                        "w": 44,
+                        "h": 44,
+                        "lay": "row",
+                        "gap": 0,
+                        "pad": [
+                          0,
+                          0,
+                          0,
+                          0
+                        ],
+                        "main": "CENTER",
+                        "cross": "CENTER",
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "r": 12,
+                        "fill": [
+                          "color/bg/on-raised"
+                        ],
+                        "clip": true,
+                        "c": [
+                          {
+                            "t": "INSTANCE",
+                            "n": "Icon",
+                            "x": 7,
+                            "y": 7,
+                            "w": 30,
+                            "h": 30,
+                            "size": [
+                              "FIXED",
+                              "FIXED"
+                            ],
+                            "comp": "Icon/plus",
+                            "variant": "Style=3D",
+                            "c": [
+                              {
+                                "t": "FRAME",
+                                "n": "Art",
+                                "x": 0,
+                                "y": 0,
+                                "w": 30,
+                                "h": 30,
+                                "size": [
+                                  "FIXED",
+                                  "FIXED"
+                                ],
+                                "c": [
+                                  {
+                                    "t": "VECTOR",
+                                    "n": "cr4_0",
+                                    "x": 3,
+                                    "y": 4,
+                                    "w": 24.8,
+                                    "h": 24.4,
+                                    "size": [
+                                      "FIXED",
+                                      "FIXED"
+                                    ],
+                                    "r": 2,
+                                    "fill": [
+                                      "GRADIENT_LINEAR(#2F9C60,#1E7646)"
+                                    ]
+                                  },
+                                  {
+                                    "t": "VECTOR",
+                                    "n": "cr4_1",
+                                    "x": 3,
+                                    "y": 2,
+                                    "w": 24.8,
+                                    "h": 24.4,
+                                    "size": [
+                                      "FIXED",
+                                      "FIXED"
+                                    ],
+                                    "r": 2,
+                                    "fill": [
+                                      "GRADIENT_LINEAR(#AEEACA,#52BD82,#2F9C60)"
+                                    ]
+                                  },
+                                  {
+                                    "t": "VECTOR",
+                                    "n": "Vector",
+                                    "x": 13,
+                                    "y": 3,
+                                    "w": 4.2,
+                                    "h": 0.6,
+                                    "op": 0.5,
+                                    "size": [
+                                      "FIXED",
+                                      "FIXED"
+                                    ],
+                                    "fill": [
+                                      "#FFFFFF"
+                                    ]
+                                  },
+                                  {
+                                    "t": "VECTOR",
+                                    "n": "Vector",
+                                    "x": 4,
+                                    "y": 11,
+                                    "w": 6.1,
+                                    "h": 0.6,
+                                    "op": 0.45,
+                                    "size": [
+                                      "FIXED",
+                                      "FIXED"
+                                    ],
+                                    "fill": [
+                                      "#FFFFFF"
+                                    ]
+                                  },
+                                  {
+                                    "t": "VECTOR",
+                                    "n": "Vector",
+                                    "x": 20,
+                                    "y": 11,
+                                    "w": 6.1,
+                                    "h": 0.6,
+                                    "op": 0.45,
+                                    "size": [
+                                      "FIXED",
+                                      "FIXED"
+                                    ],
+                                    "fill": [
+                                      "#FFFFFF"
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "t": "FRAME",
+                        "n": "Text",
+                        "x": 56,
+                        "y": 0,
+                        "w": 204,
+                        "h": 86,
+                        "lay": "col",
+                        "gap": 2,
+                        "pad": [
+                          0,
+                          0,
+                          0,
+                          0
+                        ],
+                        "main": "MIN",
+                        "cross": "MIN",
+                        "gapVar": "space/2",
+                        "size": [
+                          "FILL",
+                          "HUG"
+                        ],
+                        "clip": true,
+                        "c": [
+                          {
+                            "t": "TEXT",
+                            "n": "Title",
+                            "x": 0,
+                            "y": 0,
+                            "w": 204,
+                            "h": 44,
+                            "size": [
+                              "FILL",
+                              "HUG"
+                            ],
+                            "fill": [
+                              "color/text/primary"
+                            ],
+                            "text": "Add an expense in two taps",
+                            "style": "Title"
+                          },
+                          {
+                            "t": "TEXT",
+                            "n": "Subtitle",
+                            "x": 0,
+                            "y": 46,
+                            "w": 204,
+                            "h": 40,
+                            "size": [
+                              "FILL",
+                              "HUG"
+                            ],
+                            "fill": [
+                              "color/text/secondary"
+                            ],
+                            "text": "Put Add expense in your Quick Settings.",
+                            "style": "Body/M"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "t": "FRAME",
+                    "n": "Chevron right",
+                    "x": 268,
+                    "y": 31,
+                    "w": 24,
+                    "h": 24,
+                    "size": [
+                      "FIXED",
+                      "FIXED"
+                    ],
+                    "clip": true,
+                    "c": [
+                      {
+                        "t": "VECTOR",
+                        "n": "Vector",
+                        "x": 9,
+                        "y": 6,
+                        "w": 6,
+                        "h": 12,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "stroke": [
+                          "color/text/secondary"
+                        ],
+                        "sw": 2
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "t": "FRAME",
+                "n": "Opens 2",
+                "x": 0,
+                "y": 98,
+                "w": 292,
+                "h": 84,
+                "lay": "row",
+                "gap": 8,
+                "pad": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "main": "MIN",
+                "cross": "CENTER",
+                "gapVar": "space/8",
+                "size": [
+                  "FILL",
+                  "HUG"
+                ],
+                "clip": true,
+                "c": [
+                  {
+                    "t": "INSTANCE",
+                    "n": "Info Row",
+                    "x": 0,
+                    "y": 0,
+                    "w": 260,
+                    "h": 84,
+                    "lay": "row",
+                    "gap": 12,
+                    "pad": [
+                      0,
+                      0,
+                      0,
+                      0
+                    ],
+                    "main": "MIN",
+                    "cross": "CENTER",
+                    "gapVar": "space/12",
+                    "size": [
+                      "FILL",
+                      "HUG"
+                    ],
+                    "comp": "Info Row",
+                    "variant": "State=Default",
+                    "props": {
+                      "Icon": "Icon/bell / Style=3D",
+                      "Subtitle": "Experimental: payments from bank emails and app notifications.",
+                      "Title": "Try payment notifications"
+                    },
+                    "texts": [
+                      {
+                        "n": "Title",
+                        "text": "Try payment notifications",
+                        "style": "Title",
+                        "fill": [
+                          "color/text/primary"
+                        ]
+                      },
+                      {
+                        "n": "Subtitle",
+                        "text": "Experimental: payments from bank emails and app notifications.",
+                        "style": "Body/M",
+                        "fill": [
+                          "color/text/secondary"
+                        ]
+                      }
+                    ],
+                    "nested": [
+                      {
+                        "n": "Icon",
+                        "w": 30,
+                        "h": 30,
+                        "comp": "Icon/bell",
+                        "variant": "Style=3D"
+                      }
+                    ],
+                    "c": [
+                      {
+                        "t": "FRAME",
+                        "n": "Icon bubble",
+                        "x": 0,
+                        "y": 20,
+                        "w": 44,
+                        "h": 44,
+                        "lay": "row",
+                        "gap": 0,
+                        "pad": [
+                          0,
+                          0,
+                          0,
+                          0
+                        ],
+                        "main": "CENTER",
+                        "cross": "CENTER",
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "r": 12,
+                        "fill": [
+                          "color/bg/on-raised"
+                        ],
+                        "clip": true,
+                        "c": [
+                          {
+                            "t": "INSTANCE",
+                            "n": "Icon",
+                            "x": 7,
+                            "y": 7,
+                            "w": 30,
+                            "h": 30,
+                            "size": [
+                              "FIXED",
+                              "FIXED"
+                            ],
+                            "comp": "Icon/bell",
+                            "variant": "Style=3D",
+                            "c": [
+                              {
+                                "t": "FRAME",
+                                "n": "Art",
+                                "x": 0,
+                                "y": 0,
+                                "w": 30,
+                                "h": 30,
+                                "size": [
+                                  "FIXED",
+                                  "FIXED"
+                                ],
+                                "c": [
+                                  {
+                                    "t": "VECTOR",
+                                    "n": "Vector",
+                                    "x": 13,
+                                    "y": 24,
+                                    "w": 4.7,
+                                    "h": 4.7,
+                                    "size": [
+                                      "FIXED",
+                                      "FIXED"
+                                    ],
+                                    "fill": [
+                                      "GRADIENT_LINEAR(#CF9A26,#A77A18)"
+                                    ]
+                                  },
+                                  {
+                                    "t": "VECTOR",
+                                    "n": "Vector",
+                                    "x": 13,
+                                    "y": 1,
+                                    "w": 3.6,
+                                    "h": 3.6,
+                                    "size": [
+                                      "FIXED",
+                                      "FIXED"
+                                    ],
+                                    "fill": [
+                                      "GRADIENT_RADIAL(#FCDD82,#EEBB3E,#CF9A26)"
+                                    ]
+                                  },
+                                  {
+                                    "t": "VECTOR",
+                                    "n": "Vector",
+                                    "x": 4,
+                                    "y": 4,
+                                    "w": 22.4,
+                                    "h": 19.9,
+                                    "size": [
+                                      "FIXED",
+                                      "FIXED"
+                                    ],
+                                    "fill": [
+                                      "GRADIENT_RADIAL(#FCDD82,#EEBB3E,#CF9A26)"
+                                    ]
+                                  },
+                                  {
+                                    "t": "VECTOR",
+                                    "n": "Vector",
+                                    "x": 3,
+                                    "y": 22,
+                                    "w": 23.4,
+                                    "h": 3,
+                                    "size": [
+                                      "FIXED",
+                                      "FIXED"
+                                    ],
+                                    "fill": [
+                                      "#A77A18"
+                                    ]
+                                  },
+                                  {
+                                    "t": "VECTOR",
+                                    "n": "Vector",
+                                    "x": 3,
+                                    "y": 21,
+                                    "w": 23.4,
+                                    "h": 3,
+                                    "size": [
+                                      "FIXED",
+                                      "FIXED"
+                                    ],
+                                    "fill": [
+                                      "GRADIENT_LINEAR(#EEBB3E,#CF9A26)"
+                                    ]
+                                  },
+                                  {
+                                    "t": "VECTOR",
+                                    "n": "Vector",
+                                    "x": 5,
+                                    "y": 22,
+                                    "w": 20.2,
+                                    "h": 0.6,
+                                    "op": 0.5,
+                                    "size": [
+                                      "FIXED",
+                                      "FIXED"
+                                    ],
+                                    "fill": [
+                                      "#FFFFFF"
+                                    ]
+                                  },
+                                  {
+                                    "t": "GROUP",
+                                    "n": "Group",
+                                    "x": 10,
+                                    "y": 5,
+                                    "w": 4.3,
+                                    "h": 8.4,
+                                    "rot": -18,
+                                    "size": [
+                                      "FIXED",
+                                      "FIXED"
+                                    ],
+                                    "c": [
+                                      {
+                                        "t": "VECTOR",
+                                        "n": "Vector",
+                                        "x": 10,
+                                        "y": 5,
+                                        "w": 4.3,
+                                        "h": 8.4,
+                                        "op": 0.85,
+                                        "rot": -18,
+                                        "size": [
+                                          "FIXED",
+                                          "FIXED"
+                                        ],
+                                        "fill": [
+                                          "GRADIENT_RADIAL(#FFFFFF@70,#FFFFFF@0)"
+                                        ]
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "t": "FRAME",
+                        "n": "Text",
+                        "x": 56,
+                        "y": 0,
+                        "w": 204,
+                        "h": 84,
+                        "lay": "col",
+                        "gap": 2,
+                        "pad": [
+                          0,
+                          0,
+                          0,
+                          0
+                        ],
+                        "main": "MIN",
+                        "cross": "MIN",
+                        "gapVar": "space/2",
+                        "size": [
+                          "FILL",
+                          "HUG"
+                        ],
+                        "clip": true,
+                        "c": [
+                          {
+                            "t": "TEXT",
+                            "n": "Title",
+                            "x": 0,
+                            "y": 0,
+                            "w": 204,
+                            "h": 22,
+                            "size": [
+                              "FILL",
+                              "HUG"
+                            ],
+                            "fill": [
+                              "color/text/primary"
+                            ],
+                            "text": "Try payment notifications",
+                            "style": "Title"
+                          },
+                          {
+                            "t": "TEXT",
+                            "n": "Subtitle",
+                            "x": 0,
+                            "y": 24,
+                            "w": 204,
+                            "h": 60,
+                            "size": [
+                              "FILL",
+                              "HUG"
+                            ],
+                            "fill": [
+                              "color/text/secondary"
+                            ],
+                            "text": "Experimental: payments from bank emails and app notifications.",
+                            "style": "Body/M"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "t": "FRAME",
+                    "n": "Chevron right",
+                    "x": 268,
+                    "y": 30,
+                    "w": 24,
+                    "h": 24,
+                    "size": [
+                      "FIXED",
+                      "FIXED"
+                    ],
+                    "clip": true,
+                    "c": [
+                      {
+                        "t": "VECTOR",
+                        "n": "Vector",
+                        "x": 9,
+                        "y": 6,
+                        "w": 6,
+                        "h": 12,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "stroke": [
+                          "color/text/secondary"
+                        ],
+                        "sw": 2
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "t": "INSTANCE",
+            "n": "Got it",
+            "x": 18,
+            "y": 392,
+            "w": 292,
+            "h": 49,
+            "lay": "col",
+            "gap": 0,
+            "pad": [
+              0,
+              0,
+              5,
+              0
+            ],
+            "main": "MIN",
+            "cross": "MIN",
+            "size": [
+              "FILL",
+              "HUG"
+            ],
+            "comp": "Button",
+            "variant": "Style=Secondary, Size=Medium, State=Default",
+            "props": {
+              "Label": "Got it"
+            },
+            "texts": [
+              {
+                "n": "Label",
+                "text": "Got it",
+                "style": "Button",
+                "fill": [
+                  "color/text/primary"
+                ]
+              }
+            ],
+            "c": [
+              {
+                "t": "FRAME",
+                "n": "Face",
+                "x": 0,
+                "y": 0,
+                "w": 292,
+                "h": 44,
+                "lay": "row",
+                "gap": 0,
+                "pad": [
+                  12,
+                  16,
+                  12,
+                  16
+                ],
+                "main": "CENTER",
+                "cross": "CENTER",
+                "size": [
+                  "FILL",
+                  "HUG"
+                ],
+                "r": 16,
+                "fill": [
+                  "color/bg/on-raised"
+                ],
+                "stroke": [
+                  "color/border/subtle"
+                ],
+                "sw": 1.5,
+                "fx": [
+                  "DROP_SHADOW(0,5,0,color/edge/neutral)"
+                ],
+                "c": [
+                  {
+                    "t": "TEXT",
+                    "n": "Label",
+                    "x": 124,
+                    "y": 12,
+                    "w": 44,
+                    "h": 20,
+                    "size": [
+                      "HUG",
+                      "HUG"
+                    ],
+                    "fill": [
+                      "color/text/primary"
+                    ],
+                    "text": "Got it",
+                    "style": "Button"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -3,7 +3,7 @@
   "group": "Group/02 Everyday",
   "index": 3,
   "darkId": "100:4861",
-  "lightId": "1098:87565",
+  "lightId": "1715:144756",
   "tree": {
     "t": "FRAME",
     "n": "Home (offline)",
@@ -360,7 +360,7 @@
             "x": 16,
             "y": 164,
             "w": 328,
-            "h": 145,
+            "h": 195,
             "lay": "col",
             "gap": 0,
             "pad": [
@@ -376,10 +376,12 @@
               "HUG"
             ],
             "comp": "Balance Card",
-            "variant": "Tone=Positive, State=Default",
+            "variant": "Tone=Positive, State=Default, Income line=Inline",
             "props": {
+              "Show income": true,
               "Caption": "your spending + your share of splits",
               "Amount": "₹18,240",
+              "Income": "+₹85,000",
               "Label": "SPENT IN NOVEMBER"
             },
             "texts": [
@@ -407,6 +409,22 @@
                 "fill": [
                   "color/text/on-brand"
                 ]
+              },
+              {
+                "n": "Income label",
+                "text": "Income",
+                "style": "Body/M Strong",
+                "fill": [
+                  "color/text/secondary"
+                ]
+              },
+              {
+                "n": "Income amount",
+                "text": "+₹85,000",
+                "style": "Amount/M",
+                "fill": [
+                  "color/text/primary"
+                ]
               }
             ]
           },
@@ -414,7 +432,7 @@
             "t": "FRAME",
             "n": "Payment detected (edge wrapper)",
             "x": 16,
-            "y": 321,
+            "y": 371,
             "w": 328,
             "h": 251,
             "lay": "col",
@@ -791,10 +809,28 @@
             ]
           },
           {
+            "t": "TEXT",
+            "n": "Groups",
+            "x": 16,
+            "y": 634,
+            "w": 62,
+            "h": 16,
+            "size": [
+              "HUG",
+              "HUG"
+            ],
+            "fill": [
+              "color/text/secondary"
+            ],
+            "text": "Groups",
+            "style": "Label",
+            "textCase": "UPPER"
+          },
+          {
             "t": "FRAME",
             "n": "Split totals",
             "x": 16,
-            "y": 584,
+            "y": 662,
             "w": 328,
             "h": 70,
             "lay": "row",
@@ -924,9 +960,9 @@
             "t": "FRAME",
             "n": "Latest header",
             "x": 16,
-            "y": 666,
+            "y": 744,
             "w": 328,
-            "h": 49,
+            "h": 16,
             "lay": "row",
             "gap": 0,
             "pad": [
@@ -946,7 +982,7 @@
                 "t": "TEXT",
                 "n": "Latest",
                 "x": 0,
-                "y": 17,
+                "y": 0,
                 "w": 55,
                 "h": 16,
                 "size": [
@@ -959,43 +995,6 @@
                 "text": "Latest",
                 "style": "Label",
                 "textCase": "UPPER"
-              },
-              {
-                "t": "INSTANCE",
-                "n": "Button",
-                "x": 251,
-                "y": 0,
-                "w": 77,
-                "h": 49,
-                "lay": "col",
-                "gap": 0,
-                "pad": [
-                  0,
-                  0,
-                  5,
-                  0
-                ],
-                "main": "MIN",
-                "cross": "MIN",
-                "size": [
-                  "HUG",
-                  "HUG"
-                ],
-                "comp": "Button",
-                "variant": "Style=Ghost, Size=Medium, State=Default",
-                "props": {
-                  "Label": "+ Add"
-                },
-                "texts": [
-                  {
-                    "n": "Label",
-                    "text": "+ Add",
-                    "style": "Button",
-                    "fill": [
-                      "color/text/brand"
-                    ]
-                  }
-                ]
               }
             ]
           },
@@ -1003,7 +1002,7 @@
             "t": "INSTANCE",
             "n": "Expense Row",
             "x": 16,
-            "y": 727,
+            "y": 772,
             "w": 328,
             "h": 68,
             "lay": "row",
@@ -1077,96 +1076,6 @@
                 "variant": "Style=3D"
               }
             ]
-          },
-          {
-            "t": "FRAME",
-            "n": "Month ring",
-            "x": 260,
-            "y": 182,
-            "w": 64,
-            "h": 64,
-            "size": [
-              "FIXED",
-              "FIXED"
-            ],
-            "abs": true,
-            "c": [
-              {
-                "t": "ELLIPSE",
-                "n": "Share 44%",
-                "x": 0,
-                "y": 0,
-                "w": 64,
-                "h": 64,
-                "size": [
-                  "FIXED",
-                  "FIXED"
-                ],
-                "fill": [
-                  "color/text/on-brand"
-                ]
-              },
-              {
-                "t": "ELLIPSE",
-                "n": "Share 23%",
-                "x": 0,
-                "y": 0,
-                "w": 64,
-                "h": 64,
-                "size": [
-                  "FIXED",
-                  "FIXED"
-                ],
-                "fill": [
-                  "color/text/on-brand"
-                ]
-              },
-              {
-                "t": "ELLIPSE",
-                "n": "Share 17%",
-                "x": 0,
-                "y": 0,
-                "w": 64,
-                "h": 64,
-                "size": [
-                  "FIXED",
-                  "FIXED"
-                ],
-                "fill": [
-                  "color/text/on-brand"
-                ]
-              },
-              {
-                "t": "ELLIPSE",
-                "n": "Share 10%",
-                "x": 0,
-                "y": 0,
-                "w": 64,
-                "h": 64,
-                "size": [
-                  "FIXED",
-                  "FIXED"
-                ],
-                "fill": [
-                  "color/text/on-brand"
-                ]
-              },
-              {
-                "t": "ELLIPSE",
-                "n": "Share 6%",
-                "x": 0,
-                "y": 0,
-                "w": 64,
-                "h": 64,
-                "size": [
-                  "FIXED",
-                  "FIXED"
-                ],
-                "fill": [
-                  "color/text/on-brand"
-                ]
-              }
-            ]
           }
         ]
       },
@@ -1192,7 +1101,7 @@
           "HUG"
         ],
         "comp": "Bottom Nav",
-        "variant": "Active=Home",
+        "variant": "Active=Home, Names=Shown",
         "texts": [
           {
             "n": "Label",
@@ -1206,10 +1115,13 @@
         "nested": [
           {
             "n": "Tab/Home",
-            "w": 104,
+            "w": 96,
             "h": 53,
             "comp": "Bottom Nav Pill",
-            "variant": "Tab=Home, State=Default"
+            "variant": "Tab=Home, State=Default",
+            "props": {
+              "Name": true
+            }
           },
           {
             "n": "Tab/Groups",
@@ -1217,6 +1129,13 @@
             "h": 48,
             "comp": "Bottom Nav Icon",
             "variant": "Tab=Groups, State=Default"
+          },
+          {
+            "n": "Tab/Add",
+            "w": 48,
+            "h": 48,
+            "comp": "Bottom Nav Add",
+            "variant": "State=Default"
           },
           {
             "n": "Tab/Activity",

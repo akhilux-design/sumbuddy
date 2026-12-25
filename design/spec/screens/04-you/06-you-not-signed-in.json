@@ -2,8 +2,8 @@
   "name": "You (not signed in)",
   "group": "Group/04 You",
   "index": 6,
-  "darkId": "907:107220",
-  "lightId": "1098:98172",
+  "darkId": "1666:119195",
+  "lightId": "1707:139328",
   "tree": {
     "t": "FRAME",
     "n": "You (not signed in)",
@@ -361,9 +361,170 @@
           },
           {
             "t": "TEXT",
-            "n": "Tracking",
+            "n": "Currency",
             "x": 16,
             "y": 176,
+            "w": 81,
+            "h": 16,
+            "size": [
+              "HUG",
+              "HUG"
+            ],
+            "fill": [
+              "color/text/secondary"
+            ],
+            "text": "Currency",
+            "style": "Label",
+            "textCase": "UPPER"
+          },
+          {
+            "t": "FRAME",
+            "n": "List card",
+            "x": 16,
+            "y": 204,
+            "w": 328,
+            "h": 68,
+            "lay": "col",
+            "gap": 12,
+            "pad": [
+              12,
+              12,
+              12,
+              12
+            ],
+            "main": "MIN",
+            "cross": "MIN",
+            "gapVar": "space/12",
+            "size": [
+              "FILL",
+              "HUG"
+            ],
+            "r": 16,
+            "fill": [
+              "color/bg/surface"
+            ],
+            "clip": true,
+            "c": [
+              {
+                "t": "FRAME",
+                "n": "Currency row",
+                "x": 12,
+                "y": 12,
+                "w": 304,
+                "h": 44,
+                "lay": "row",
+                "gap": 8,
+                "pad": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "main": "MIN",
+                "cross": "CENTER",
+                "gapVar": "space/8",
+                "size": [
+                  "FILL",
+                  "HUG"
+                ],
+                "c": [
+                  {
+                    "t": "INSTANCE",
+                    "n": "Info Row",
+                    "x": 0,
+                    "y": 0,
+                    "w": 272,
+                    "h": 44,
+                    "lay": "row",
+                    "gap": 12,
+                    "pad": [
+                      0,
+                      0,
+                      0,
+                      0
+                    ],
+                    "main": "MIN",
+                    "cross": "CENTER",
+                    "gapVar": "space/12",
+                    "size": [
+                      "FILL",
+                      "FILL"
+                    ],
+                    "comp": "Info Row",
+                    "variant": "State=Default",
+                    "props": {
+                      "Icon": "Icon/coins / Style=3D",
+                      "Subtitle": "Indian rupee (₹)",
+                      "Title": "Currency"
+                    },
+                    "texts": [
+                      {
+                        "n": "Title",
+                        "text": "Currency",
+                        "style": "Title",
+                        "fill": [
+                          "color/text/primary"
+                        ]
+                      },
+                      {
+                        "n": "Subtitle",
+                        "text": "Indian rupee (₹)",
+                        "style": "Body/M",
+                        "fill": [
+                          "color/text/secondary"
+                        ]
+                      }
+                    ],
+                    "nested": [
+                      {
+                        "n": "Icon",
+                        "w": 30,
+                        "h": 30,
+                        "comp": "Icon/coins",
+                        "variant": "Style=3D"
+                      }
+                    ]
+                  },
+                  {
+                    "t": "FRAME",
+                    "n": "Chevron right",
+                    "x": 280,
+                    "y": 10,
+                    "w": 24,
+                    "h": 24,
+                    "size": [
+                      "FIXED",
+                      "FIXED"
+                    ],
+                    "clip": true,
+                    "c": [
+                      {
+                        "t": "VECTOR",
+                        "n": "Vector",
+                        "x": 9,
+                        "y": 6,
+                        "w": 6,
+                        "h": 12,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "stroke": [
+                          "color/text/secondary"
+                        ],
+                        "sw": 2
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "t": "TEXT",
+            "n": "Tracking",
+            "x": 16,
+            "y": 284,
             "w": 77,
             "h": 16,
             "size": [
@@ -381,9 +542,9 @@
             "t": "FRAME",
             "n": "Tracking",
             "x": 16,
-            "y": 204,
+            "y": 312,
             "w": 328,
-            "h": 236,
+            "h": 312,
             "lay": "col",
             "gap": 8,
             "pad": [
@@ -470,10 +631,128 @@
                 ]
               },
               {
+                "t": "FRAME",
+                "n": "Payment notifications row",
+                "x": 0,
+                "y": 76,
+                "w": 328,
+                "h": 68,
+                "lay": "row",
+                "gap": 8,
+                "pad": [
+                  12,
+                  12,
+                  12,
+                  12
+                ],
+                "main": "MIN",
+                "cross": "CENTER",
+                "gapVar": "space/8",
+                "size": [
+                  "HUG",
+                  "FIXED"
+                ],
+                "r": 16,
+                "fill": [
+                  "color/bg/surface"
+                ],
+                "clip": true,
+                "c": [
+                  {
+                    "t": "INSTANCE",
+                    "n": "Payment notifications",
+                    "x": 12,
+                    "y": 12,
+                    "w": 272,
+                    "h": 44,
+                    "lay": "row",
+                    "gap": 12,
+                    "pad": [
+                      0,
+                      0,
+                      0,
+                      0
+                    ],
+                    "main": "MIN",
+                    "cross": "CENTER",
+                    "gapVar": "space/12",
+                    "size": [
+                      "FILL",
+                      "FILL"
+                    ],
+                    "comp": "Info Row",
+                    "variant": "State=Default",
+                    "props": {
+                      "Icon": "Icon/bell / Style=3D",
+                      "Subtitle": "Off",
+                      "Title": "Payment notifications"
+                    },
+                    "texts": [
+                      {
+                        "n": "Title",
+                        "text": "Payment notifications",
+                        "style": "Title",
+                        "fill": [
+                          "color/text/primary"
+                        ]
+                      },
+                      {
+                        "n": "Subtitle",
+                        "text": "Off",
+                        "style": "Body/M",
+                        "fill": [
+                          "color/text/secondary"
+                        ]
+                      }
+                    ],
+                    "nested": [
+                      {
+                        "n": "Icon",
+                        "w": 30,
+                        "h": 30,
+                        "comp": "Icon/bell",
+                        "variant": "Style=3D"
+                      }
+                    ]
+                  },
+                  {
+                    "t": "FRAME",
+                    "n": "Chevron right",
+                    "x": 292,
+                    "y": 22,
+                    "w": 24,
+                    "h": 24,
+                    "size": [
+                      "FIXED",
+                      "FIXED"
+                    ],
+                    "clip": true,
+                    "c": [
+                      {
+                        "t": "VECTOR",
+                        "n": "Vector",
+                        "x": 9,
+                        "y": 6,
+                        "w": 6,
+                        "h": 12,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "stroke": [
+                          "color/text/secondary"
+                        ],
+                        "sw": 2
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
                 "t": "INSTANCE",
                 "n": "Setting Row",
                 "x": 0,
-                "y": 76,
+                "y": 152,
                 "w": 328,
                 "h": 84,
                 "lay": "row",
@@ -541,7 +820,7 @@
                 "t": "FRAME",
                 "n": "List card",
                 "x": 0,
-                "y": 168,
+                "y": 244,
                 "w": 328,
                 "h": 68,
                 "lay": "col",
@@ -630,7 +909,7 @@
             "t": "TEXT",
             "n": "Privacy",
             "x": 16,
-            "y": 452,
+            "y": 636,
             "w": 64,
             "h": 16,
             "size": [
@@ -648,7 +927,7 @@
             "t": "FRAME",
             "n": "List card",
             "x": 16,
-            "y": 480,
+            "y": 664,
             "w": 328,
             "h": 124,
             "lay": "col",
@@ -792,7 +1071,7 @@
             "t": "TEXT",
             "n": "Family",
             "x": 16,
-            "y": 616,
+            "y": 800,
             "w": 53,
             "h": 16,
             "size": [
@@ -810,7 +1089,7 @@
             "t": "FRAME",
             "n": "List card",
             "x": 16,
-            "y": 644,
+            "y": 828,
             "w": 328,
             "h": 88,
             "lay": "col",
@@ -897,7 +1176,7 @@
             "t": "TEXT",
             "n": "More",
             "x": 16,
-            "y": 744,
+            "y": 928,
             "w": 43,
             "h": 16,
             "size": [
@@ -915,9 +1194,9 @@
             "t": "FRAME",
             "n": "List card",
             "x": 16,
-            "y": 772,
+            "y": 956,
             "w": 328,
-            "h": 236,
+            "h": 312,
             "lay": "col",
             "gap": 12,
             "pad": [
@@ -941,9 +1220,66 @@
             "c": [
               {
                 "t": "INSTANCE",
-                "n": "Lent row",
+                "n": "Lent and borrowed row",
                 "x": 12,
                 "y": 12,
+                "w": 304,
+                "h": 64,
+                "lay": "row",
+                "gap": 12,
+                "pad": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "main": "MIN",
+                "cross": "CENTER",
+                "gapVar": "space/12",
+                "size": [
+                  "FILL",
+                  "HUG"
+                ],
+                "comp": "Info Row",
+                "variant": "State=Default",
+                "props": {
+                  "Icon": "Icon/cash / Style=3D",
+                  "Subtitle": "₹7,000 to come back · ₹4,000 to give back",
+                  "Title": "Lent and borrowed"
+                },
+                "texts": [
+                  {
+                    "n": "Title",
+                    "text": "Lent and borrowed",
+                    "style": "Title",
+                    "fill": [
+                      "color/text/primary"
+                    ]
+                  },
+                  {
+                    "n": "Subtitle",
+                    "text": "₹7,000 to come back · ₹4,000 to give back",
+                    "style": "Body/M",
+                    "fill": [
+                      "color/text/secondary"
+                    ]
+                  }
+                ],
+                "nested": [
+                  {
+                    "n": "Icon",
+                    "w": 30,
+                    "h": 30,
+                    "comp": "Icon/cash",
+                    "variant": "Style=3D"
+                  }
+                ]
+              },
+              {
+                "t": "INSTANCE",
+                "n": "Quick add row",
+                "x": 12,
+                "y": 88,
                 "w": 304,
                 "h": 44,
                 "lay": "row",
@@ -964,14 +1300,14 @@
                 "comp": "Info Row",
                 "variant": "State=Default",
                 "props": {
-                  "Icon": "Icon/cash / Style=3D",
-                  "Subtitle": "Money you lent, and who paid it back",
-                  "Title": "Lent to friends"
+                  "Icon": "Icon/plus / Style=3D",
+                  "Subtitle": "Add an expense from Quick Settings",
+                  "Title": "Quick add"
                 },
                 "texts": [
                   {
                     "n": "Title",
-                    "text": "Lent to friends",
+                    "text": "Quick add",
                     "style": "Title",
                     "fill": [
                       "color/text/primary"
@@ -979,7 +1315,7 @@
                   },
                   {
                     "n": "Subtitle",
-                    "text": "Money you lent, and who paid it back",
+                    "text": "Add an expense from Quick Settings",
                     "style": "Body/M",
                     "fill": [
                       "color/text/secondary"
@@ -991,7 +1327,7 @@
                     "n": "Icon",
                     "w": 30,
                     "h": 30,
-                    "comp": "Icon/cash",
+                    "comp": "Icon/plus",
                     "variant": "Style=3D"
                   }
                 ]
@@ -1000,7 +1336,7 @@
                 "t": "INSTANCE",
                 "n": "Categories row",
                 "x": 12,
-                "y": 68,
+                "y": 144,
                 "w": 304,
                 "h": 44,
                 "lay": "row",
@@ -1057,7 +1393,7 @@
                 "t": "INSTANCE",
                 "n": "Info Row",
                 "x": 12,
-                "y": 124,
+                "y": 200,
                 "w": 304,
                 "h": 44,
                 "lay": "row",
@@ -1114,7 +1450,7 @@
                 "t": "INSTANCE",
                 "n": "App version row",
                 "x": 12,
-                "y": 180,
+                "y": 256,
                 "w": 304,
                 "h": 44,
                 "lay": "row",
@@ -1136,7 +1472,7 @@
                 "variant": "State=Default",
                 "props": {
                   "Icon": "Icon/download / Style=3D",
-                  "Subtitle": "0.4.0 · Up to date",
+                  "Subtitle": "1.0.0 · Up to date",
                   "Title": "App version"
                 },
                 "texts": [
@@ -1150,7 +1486,7 @@
                   },
                   {
                     "n": "Subtitle",
-                    "text": "0.4.0 · Up to date",
+                    "text": "1.0.0 · Up to date",
                     "style": "Body/M",
                     "fill": [
                       "color/text/secondary"
@@ -1193,7 +1529,7 @@
           "HUG"
         ],
         "comp": "Bottom Nav",
-        "variant": "Active=You",
+        "variant": "Active=You, Names=Shown",
         "texts": [
           {
             "n": "Label",
@@ -1220,6 +1556,13 @@
             "variant": "Tab=Groups, State=Default"
           },
           {
+            "n": "Tab/Add",
+            "w": 48,
+            "h": 48,
+            "comp": "Bottom Nav Add",
+            "variant": "State=Default"
+          },
+          {
             "n": "Tab/Activity",
             "w": 48,
             "h": 48,
@@ -1228,10 +1571,13 @@
           },
           {
             "n": "Tab/You",
-            "w": 89,
+            "w": 81,
             "h": 53,
             "comp": "Bottom Nav Pill",
-            "variant": "Tab=You, State=Default"
+            "variant": "Tab=You, State=Default",
+            "props": {
+              "Name": true
+            }
           }
         ]
       },

@@ -1,0 +1,743 @@
+{
+  "name": "Photo Row",
+  "id": "1219:45584",
+  "properties": {
+    "Title#1219:0": {
+      "type": "TEXT",
+      "defaultValue": "Fill in from a photo"
+    },
+    "Subtitle#1219:3": {
+      "type": "TEXT",
+      "defaultValue": "Best with a bill or price tag"
+    },
+    "Show chevron#1219:6": {
+      "type": "BOOLEAN",
+      "defaultValue": true
+    },
+    "Icon#1219:9": {
+      "type": "INSTANCE_SWAP",
+      "defaultValue": "1199:120148",
+      "defaultName": "Icon/camera / Style=3D"
+    },
+    "Thumb#1219:12": {
+      "type": "INSTANCE_SWAP",
+      "defaultValue": "1199:121192",
+      "defaultName": "Sample Photo / Kind=Bill, Size=Thumb"
+    },
+    "Photo": {
+      "type": "VARIANT",
+      "defaultValue": "None",
+      "variantOptions": [
+        "None",
+        "In"
+      ]
+    }
+  },
+  "tree": {
+    "t": "COMPONENT_SET",
+    "n": "Photo Row",
+    "x": 0,
+    "y": 36,
+    "w": 378,
+    "h": 210,
+    "lay": "col",
+    "gap": 24,
+    "pad": [
+      24,
+      24,
+      24,
+      24
+    ],
+    "main": "MIN",
+    "cross": "MIN",
+    "gapVar": "space/24",
+    "size": [
+      "HUG",
+      "HUG"
+    ],
+    "r": 16,
+    "stroke": [
+      "color/border/subtle"
+    ],
+    "sw": 1,
+    "dash": [
+      6,
+      6
+    ],
+    "clip": true,
+    "c": [
+      {
+        "t": "COMPONENT",
+        "n": "Photo=None",
+        "x": 25,
+        "y": 25,
+        "w": 328,
+        "h": 68,
+        "lay": "row",
+        "gap": 8,
+        "pad": [
+          12,
+          12,
+          12,
+          12
+        ],
+        "main": "MIN",
+        "cross": "CENTER",
+        "gapVar": "space/8",
+        "size": [
+          "FIXED",
+          "HUG"
+        ],
+        "r": 16,
+        "fill": [
+          "color/bg/surface"
+        ],
+        "clip": true,
+        "c": [
+          {
+            "t": "FRAME",
+            "n": "Photo and words",
+            "x": 12,
+            "y": 12,
+            "w": 272,
+            "h": 44,
+            "lay": "row",
+            "gap": 12,
+            "pad": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "main": "MIN",
+            "cross": "CENTER",
+            "gapVar": "space/12",
+            "size": [
+              "FILL",
+              "HUG"
+            ],
+            "c": [
+              {
+                "t": "FRAME",
+                "n": "Icon bubble",
+                "x": 0,
+                "y": 0,
+                "w": 44,
+                "h": 44,
+                "lay": "row",
+                "gap": 0,
+                "pad": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "main": "CENTER",
+                "cross": "CENTER",
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "r": 12,
+                "fill": [
+                  "color/bg/surface-raised"
+                ],
+                "clip": true,
+                "c": [
+                  {
+                    "t": "INSTANCE",
+                    "n": "Icon",
+                    "x": 7,
+                    "y": 7,
+                    "w": 30,
+                    "h": 30,
+                    "size": [
+                      "FIXED",
+                      "FIXED"
+                    ],
+                    "comp": "Icon/camera",
+                    "variant": "Style=3D",
+                    "c": [
+                      {
+                        "t": "FRAME",
+                        "n": "Art",
+                        "x": 0,
+                        "y": 0,
+                        "w": 30,
+                        "h": 30,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "clip": true,
+                        "c": [
+                          {
+                            "t": "VECTOR",
+                            "n": "Vector",
+                            "x": 2,
+                            "y": 7,
+                            "w": 25.3,
+                            "h": 20.5,
+                            "size": [
+                              "FIXED",
+                              "FIXED"
+                            ],
+                            "fill": [
+                              "GRADIENT_LINEAR(#586379,#3E475C)"
+                            ]
+                          },
+                          {
+                            "t": "VECTOR",
+                            "n": "Vector",
+                            "x": 2,
+                            "y": 5,
+                            "w": 25.3,
+                            "h": 20.5,
+                            "size": [
+                              "FIXED",
+                              "FIXED"
+                            ],
+                            "fill": [
+                              "GRADIENT_LINEAR(#A9B3C5,#77839A,#586379)"
+                            ]
+                          },
+                          {
+                            "t": "VECTOR",
+                            "n": "Vector",
+                            "x": 6,
+                            "y": 9,
+                            "w": 18.8,
+                            "h": 0.6,
+                            "op": 0.45,
+                            "size": [
+                              "FIXED",
+                              "FIXED"
+                            ],
+                            "fill": [
+                              "#FFFFFF"
+                            ]
+                          },
+                          {
+                            "t": "VECTOR",
+                            "n": "Vector",
+                            "x": 12,
+                            "y": 6,
+                            "w": 5.2,
+                            "h": 0.6,
+                            "op": 0.5,
+                            "size": [
+                              "FIXED",
+                              "FIXED"
+                            ],
+                            "fill": [
+                              "#FFFFFF"
+                            ]
+                          },
+                          {
+                            "t": "VECTOR",
+                            "n": "Vector",
+                            "x": 9,
+                            "y": 11,
+                            "w": 13.3,
+                            "h": 13.3,
+                            "op": 0.55,
+                            "size": [
+                              "FIXED",
+                              "FIXED"
+                            ],
+                            "fill": [
+                              "#3E475C"
+                            ]
+                          },
+                          {
+                            "t": "VECTOR",
+                            "n": "Vector",
+                            "x": 8,
+                            "y": 10,
+                            "w": 13.1,
+                            "h": 13.1,
+                            "size": [
+                              "FIXED",
+                              "FIXED"
+                            ],
+                            "fill": [
+                              "GRADIENT_LINEAR(#F0F3F8,#C5CEDA,#9AA6B6)"
+                            ]
+                          },
+                          {
+                            "t": "VECTOR",
+                            "n": "Vector",
+                            "x": 11,
+                            "y": 12,
+                            "w": 9,
+                            "h": 9,
+                            "size": [
+                              "FIXED",
+                              "FIXED"
+                            ],
+                            "fill": [
+                              "GRADIENT_RADIAL(#86CBFB,#429EE8,#2B7BD0)"
+                            ]
+                          },
+                          {
+                            "t": "VECTOR",
+                            "n": "Vector",
+                            "x": 12,
+                            "y": 14,
+                            "w": 2.5,
+                            "h": 2.5,
+                            "op": 0.95,
+                            "size": [
+                              "FIXED",
+                              "FIXED"
+                            ],
+                            "fill": [
+                              "#FFFFFF"
+                            ]
+                          },
+                          {
+                            "t": "VECTOR",
+                            "n": "Vector",
+                            "x": 22,
+                            "y": 11,
+                            "w": 3.5,
+                            "h": 1.9,
+                            "size": [
+                              "FIXED",
+                              "FIXED"
+                            ],
+                            "fill": [
+                              "GRADIENT_LINEAR(#FCDD82,#EEBB3E,#CF9A26)"
+                            ]
+                          },
+                          {
+                            "t": "VECTOR",
+                            "n": "Vector",
+                            "x": 5,
+                            "y": 11,
+                            "w": 3.2,
+                            "h": 1.1,
+                            "op": 0.55,
+                            "size": [
+                              "FIXED",
+                              "FIXED"
+                            ],
+                            "fill": [
+                              "#FFFFFF"
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "t": "FRAME",
+                "n": "Text",
+                "x": 56,
+                "y": 0,
+                "w": 216,
+                "h": 44,
+                "lay": "col",
+                "gap": 2,
+                "pad": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "main": "MIN",
+                "cross": "MIN",
+                "gapVar": "space/2",
+                "size": [
+                  "FILL",
+                  "HUG"
+                ],
+                "clip": true,
+                "c": [
+                  {
+                    "t": "TEXT",
+                    "n": "Title",
+                    "x": 0,
+                    "y": 0,
+                    "w": 216,
+                    "h": 22,
+                    "size": [
+                      "FILL",
+                      "HUG"
+                    ],
+                    "fill": [
+                      "color/text/primary"
+                    ],
+                    "text": "Fill in from a photo",
+                    "style": "Title"
+                  },
+                  {
+                    "t": "TEXT",
+                    "n": "Subtitle",
+                    "x": 0,
+                    "y": 24,
+                    "w": 216,
+                    "h": 20,
+                    "size": [
+                      "FILL",
+                      "HUG"
+                    ],
+                    "fill": [
+                      "color/text/secondary"
+                    ],
+                    "text": "Best with a bill or price tag",
+                    "style": "Body/M"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "t": "FRAME",
+            "n": "Chevron right",
+            "x": 292,
+            "y": 22,
+            "w": 24,
+            "h": 24,
+            "size": [
+              "FIXED",
+              "FIXED"
+            ],
+            "clip": true,
+            "c": [
+              {
+                "t": "VECTOR",
+                "n": "Vector",
+                "x": 9,
+                "y": 6,
+                "w": 6,
+                "h": 12,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "stroke": [
+                  "color/text/secondary"
+                ],
+                "sw": 2
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "t": "COMPONENT",
+        "n": "Photo=In",
+        "x": 25,
+        "y": 117,
+        "w": 328,
+        "h": 68,
+        "lay": "row",
+        "gap": 8,
+        "pad": [
+          12,
+          12,
+          12,
+          12
+        ],
+        "main": "MIN",
+        "cross": "CENTER",
+        "gapVar": "space/8",
+        "size": [
+          "FIXED",
+          "HUG"
+        ],
+        "r": 16,
+        "fill": [
+          "color/bg/surface"
+        ],
+        "clip": true,
+        "c": [
+          {
+            "t": "FRAME",
+            "n": "Photo and words",
+            "x": 12,
+            "y": 12,
+            "w": 272,
+            "h": 44,
+            "lay": "row",
+            "gap": 12,
+            "pad": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "main": "MIN",
+            "cross": "CENTER",
+            "gapVar": "space/12",
+            "size": [
+              "FILL",
+              "HUG"
+            ],
+            "clip": true,
+            "c": [
+              {
+                "t": "FRAME",
+                "n": "Thumbnail",
+                "x": 0,
+                "y": 0,
+                "w": 44,
+                "h": 44,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "r": 12,
+                "clip": true,
+                "c": [
+                  {
+                    "t": "INSTANCE",
+                    "n": "Photo",
+                    "x": 0,
+                    "y": 0,
+                    "w": 44,
+                    "h": 44,
+                    "size": [
+                      "FIXED",
+                      "FIXED"
+                    ],
+                    "fill": [
+                      "color/accent/orange-soft"
+                    ],
+                    "clip": true,
+                    "comp": "Sample Photo",
+                    "variant": "Kind=Bill, Size=Thumb",
+                    "c": [
+                      {
+                        "t": "RECTANGLE",
+                        "n": "Paper",
+                        "x": 9,
+                        "y": 3,
+                        "w": 26,
+                        "h": 46,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "r": 2,
+                        "fill": [
+                          "color/bg/surface"
+                        ]
+                      },
+                      {
+                        "t": "RECTANGLE",
+                        "n": "Line",
+                        "x": 13,
+                        "y": 8,
+                        "w": 12,
+                        "h": 2,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "r": 1,
+                        "fill": [
+                          "color/text/tertiary"
+                        ]
+                      },
+                      {
+                        "t": "RECTANGLE",
+                        "n": "Line",
+                        "x": 13,
+                        "y": 13,
+                        "w": 16,
+                        "h": 2,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "r": 1,
+                        "fill": [
+                          "color/text/tertiary"
+                        ]
+                      },
+                      {
+                        "t": "RECTANGLE",
+                        "n": "Line",
+                        "x": 13,
+                        "y": 17,
+                        "w": 11,
+                        "h": 2,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "r": 1,
+                        "fill": [
+                          "color/text/tertiary"
+                        ]
+                      },
+                      {
+                        "t": "RECTANGLE",
+                        "n": "Line",
+                        "x": 13,
+                        "y": 21,
+                        "w": 14,
+                        "h": 2,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "r": 1,
+                        "fill": [
+                          "color/text/tertiary"
+                        ]
+                      },
+                      {
+                        "t": "RECTANGLE",
+                        "n": "Line",
+                        "x": 13,
+                        "y": 25,
+                        "w": 10,
+                        "h": 2,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "r": 1,
+                        "fill": [
+                          "color/text/tertiary"
+                        ]
+                      },
+                      {
+                        "t": "RECTANGLE",
+                        "n": "Total",
+                        "x": 13,
+                        "y": 31,
+                        "w": 18,
+                        "h": 3,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "r": 1,
+                        "fill": [
+                          "color/text/primary"
+                        ]
+                      },
+                      {
+                        "t": "RECTANGLE",
+                        "n": "Line",
+                        "x": 13,
+                        "y": 37,
+                        "w": 10,
+                        "h": 2,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "r": 1,
+                        "fill": [
+                          "color/text/tertiary"
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "t": "FRAME",
+                "n": "Text",
+                "x": 56,
+                "y": 0,
+                "w": 216,
+                "h": 44,
+                "lay": "col",
+                "gap": 2,
+                "pad": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "main": "MIN",
+                "cross": "MIN",
+                "gapVar": "space/2",
+                "size": [
+                  "FILL",
+                  "HUG"
+                ],
+                "clip": true,
+                "c": [
+                  {
+                    "t": "TEXT",
+                    "n": "Title",
+                    "x": 0,
+                    "y": 0,
+                    "w": 216,
+                    "h": 22,
+                    "size": [
+                      "FILL",
+                      "HUG"
+                    ],
+                    "fill": [
+                      "color/text/primary"
+                    ],
+                    "text": "Fill in from a photo",
+                    "style": "Title"
+                  },
+                  {
+                    "t": "TEXT",
+                    "n": "Subtitle",
+                    "x": 0,
+                    "y": 24,
+                    "w": 216,
+                    "h": 20,
+                    "size": [
+                      "FILL",
+                      "HUG"
+                    ],
+                    "fill": [
+                      "color/text/secondary"
+                    ],
+                    "text": "Best with a bill or price tag",
+                    "style": "Body/M"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "t": "FRAME",
+            "n": "Chevron right",
+            "x": 292,
+            "y": 22,
+            "w": 24,
+            "h": 24,
+            "size": [
+              "FIXED",
+              "FIXED"
+            ],
+            "clip": true,
+            "c": [
+              {
+                "t": "VECTOR",
+                "n": "Vector",
+                "x": 9,
+                "y": 6,
+                "w": 6,
+                "h": 12,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "stroke": [
+                  "color/text/secondary"
+                ],
+                "sw": 2
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

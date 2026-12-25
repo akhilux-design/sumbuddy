@@ -178,6 +178,7 @@
             "comp": "Input",
             "variant": "State=Default",
             "props": {
+              "Show helper": false,
               "Helper": "That does not look right.",
               "Value": "Name or phone number",
               "Label": "Search"

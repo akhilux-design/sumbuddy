@@ -175,8 +175,10 @@
               "HUG"
             ],
             "comp": "Balance Card",
-            "variant": "Tone=Neutral, State=Default",
+            "variant": "Tone=Neutral, State=Default, Income line=Inline",
             "props": {
+              "Income": "+₹85,000",
+              "Show income": false,
               "Caption": "214 bank messages read, all on this device",
               "Amount": "0",
               "Label": "SENT OFF THIS PHONE"

@@ -38,3 +38,7 @@ The header of a screen: a round back button on the left, the screen title, and a
 - The nested `Action` has `Show icon` and `Icon` (`Top-Bar-Action.md`). Off on every screen except Your month and
   Family month, where the chart icon comes before "Statistics".
 - On Statistics the Action slot holds a `Scope Picker` instead (`Scope-Picker.md`).
+
+## Two bars beside it (added in 1.0.0)
+- `Top-Bar-title-only.md`: the title alone, 48 high, for the Add tab.
+- `Top-Bar-with-Tag.md`: Back, the title and a currency Tag under it, 80 high.

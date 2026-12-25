@@ -1,0 +1,52 @@
+{
+  "name": "Top Bar (title only)",
+  "id": "1376:78095",
+  "properties": {
+    "Title#21:35": {
+      "type": "TEXT",
+      "defaultValue": "Add expense"
+    }
+  },
+  "tree": {
+    "t": "COMPONENT",
+    "n": "Top Bar (title only)",
+    "x": 0,
+    "y": 112,
+    "w": 360,
+    "h": 48,
+    "lay": "row",
+    "gap": 12,
+    "pad": [
+      12,
+      16,
+      12,
+      16
+    ],
+    "main": "MIN",
+    "cross": "CENTER",
+    "gapVar": "space/12",
+    "size": [
+      "FIXED",
+      "HUG"
+    ],
+    "c": [
+      {
+        "t": "TEXT",
+        "n": "Title",
+        "x": 16,
+        "y": 12,
+        "w": 328,
+        "h": 24,
+        "size": [
+          "FILL",
+          "HUG"
+        ],
+        "fill": [
+          "color/text/primary"
+        ],
+        "text": "Add expense",
+        "style": "Heading/M"
+      }
+    ]
+  }
+}

@@ -3,7 +3,7 @@
   "group": "Group/02 Everyday",
   "index": 16,
   "darkId": "906:69057",
-  "lightId": "915:71233",
+  "lightId": "1723:162168",
   "tree": {
     "t": "FRAME",
     "n": "Activity",
@@ -592,6 +592,51 @@
                 "n": "Chip",
                 "x": 264,
                 "y": 0,
+                "w": 83,
+                "h": 36,
+                "lay": "row",
+                "gap": 0,
+                "pad": [
+                  8,
+                  16,
+                  8,
+                  16
+                ],
+                "main": "CENTER",
+                "cross": "CENTER",
+                "size": [
+                  "HUG",
+                  "HUG"
+                ],
+                "r": 999,
+                "fill": [
+                  "color/bg/surface-raised"
+                ],
+                "stroke": [
+                  "color/border/subtle"
+                ],
+                "sw": 1.5,
+                "comp": "Chip",
+                "variant": "Selected=False, State=Default",
+                "props": {
+                  "Label": "Income"
+                },
+                "texts": [
+                  {
+                    "n": "Label",
+                    "text": "Income",
+                    "style": "Body/M Strong",
+                    "fill": [
+                      "color/text/primary"
+                    ]
+                  }
+                ]
+              },
+              {
+                "t": "INSTANCE",
+                "n": "Chip",
+                "x": 351,
+                "y": 0,
                 "w": 84,
                 "h": 36,
                 "lay": "row",
@@ -1145,7 +1190,7 @@
           "HUG"
         ],
         "comp": "Bottom Nav",
-        "variant": "Active=Activity",
+        "variant": "Active=Activity, Names=Shown",
         "texts": [
           {
             "n": "Label",
@@ -1172,11 +1217,21 @@
             "variant": "Tab=Groups, State=Default"
           },
           {
+            "n": "Tab/Add",
+            "w": 48,
+            "h": 48,
+            "comp": "Bottom Nav Add",
+            "variant": "State=Default"
+          },
+          {
             "n": "Tab/Activity",
-            "w": 117,
+            "w": 109,
             "h": 53,
             "comp": "Bottom Nav Pill",
-            "variant": "Tab=Activity, State=Default"
+            "variant": "Tab=Activity, State=Default",
+            "props": {
+              "Name": true
+            }
           },
           {
             "n": "Tab/You",

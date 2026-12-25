@@ -9,7 +9,7 @@ Everything needed to build the SumBuddy Android app without opening Figma. Expor
 |---|---|
 | `tokens.json` | Figma variables and effect styles: `primitives`, `color`, `size`, `effects` (below). |
 | `typography.json` | The 14 local text styles, in Figma order. |
-| `components/` | One `<Name>.json` (structure) and `<Name>.png` per component on the Design System page. |
+| `components/` | One `<Name>.json` (structure), `<Name>.png` (Dark) and `<Name>.md` (what to copy) per component on the Design System page: 52. |
 | `screens/<group>/` | One folder per group (`01-onboarding` to `06-family`). Per screen: `NN-name.json`, `NN-name.dark.png`, `NN-name.light.png`. |
 | `screens/07-website/` | The public website (Figma page "Website"): Home and Privacy at 1440 and 360 wide, and the skip link's focus state. Both PNGs per frame (desktop at half size); the JSON is a compact outline (ids, sections, sizes), because the built site (`index.html`, `assets/site/site.css`) is the detailed reference. |
 | `flow.md` | How the screens connect (from the Flow page, frame `3:2`). |
@@ -19,10 +19,551 @@ Everything needed to build the SumBuddy Android app without opening Figma. Expor
 A screen `.json` holds `name`, `group`, `index`, `darkId` and `lightId` (Figma node ids of the two themes) and `tree`,
 the dump of the screen frame. Both themes share one tree: colours are token names, resolved per theme in `tokens.json`.
 
-There are 489 screens per theme (392 before 0.4.0 was merged, 244 before 0.3.3). File numbers never change: a
-screen added later gets the next number in its folder, so the numbers do not follow the order on the Figma board.
+There are 774 screens per theme (489 before 1.0.0 was merged, 392 before 0.4.0, 244 before 0.3.3). File numbers never
+change and are never used again: a screen added later gets the next number in its folder, so the numbers do not follow
+the order on the Figma board.
 
 Spacing linked, 2026-11-29: 284 gaps (107 screens, 30 components) now name their `space/*` token in `gapVar`; nothing moved.
+
+## 1.0.0 merged, 2026-12-25
+
+1.0.0 was drawn on the Figma page `v1.0.0` (`1172:24`) and merged into the main design on 25 Dec: the Screens boards
+(Dark `23:3`, Light `80:1257`), the Design System page and the Flow frame `3:2`. It brings payment notifications beside
+bank SMS, Fill in from a photo, money you borrowed, income, other currencies, Quick add, an Add tab in the bottom bar,
+and help when Android blocks SMS access. The page `v1.0.0` stays in the file as the record, with its options not chosen
+(`Group/Z`), its Notes above the frames and the frame "SumBuddy: app flow v1.0.0" (`1245:51875`). Build from this folder.
+
+Numbers below are short for a file: `02/303` is `screens/02-everyday/303-...`.
+
+| Folder | Before | New (numbers) | Retired | Now | Replaced | Changed in place |
+|---|---|---|---|---|---|---|
+| `01-onboarding` | 19 | 8 (19 to 26) | 0 | 27 | 2 | 0 |
+| `02-everyday` | 278 | 187 (278 to 464) | 3 | 462 | 10 | 76 |
+| `03-getting-paid-back` | 96 | 51 (96 to 146) | 0 | 147 | 1 | 26 |
+| `04-you` | 62 | 41 (62 to 102) | 0 | 103 | 3 | 29 |
+| `05-plus` | 2 | 0 | 0 | 2 | 0 | 0 |
+| `06-family` | 32 | 1 (32) | 0 | 33 | 1 | 7 |
+| All | 489 | 288 | 3 | 774 | 17 | 138 |
+
+- **New sections (11), 60 per board.** In 01 "If Android blocks SMS · 7"; in 02 "Home: another currency · 9",
+  "Borrowed from a friend · 9", "Fill in from a photo · 24", "Add income · 9", "Count as income · 8" and "Income's page ·
+  13"; in 03 "Lent or paid back · 10"; in 04 "Currency · 13", "Quick add · 7" and "Payment notifications · 15". The
+  sections "Lent", "Lent: person", "Lent: loan" and "Lent: add and edit a loan" are now "Lent and borrowed" and so on.
+  The other new screens are in the sections of the screens they vary. File numbers were given in board order.
+- **Replaced (17).** The page's screen took the main screen's place; the file keeps its number and name, with a new
+  tree, new ids and both PNGs: `01/00` Welcome, `01/10` Nothing found; `02/00`, `01`, `02`, `149` Home, `02/51` Home
+  (family), `02/65` Expense detail (other currency), `02/77` Add expense (split off), `02/82` and `197` Month view
+  (nothing added; earlier month), `02/162` What's new in 1.0.0; `03/33` Lent; `04/00`, `06`, `24` You; `06/02` Home
+  (family month).
+- **Changed in place (138: same Dark ids, new Light ids).**
+  - The bar with five items (67): every Home, Groups, Activity, You and Family month screen that shows it, and the Add tab
+    (`02/109`).
+  - Home, the Me side: the Income line in the spent card (195 high, 145 before) and no month ring (27 with the Family
+    side, which loses the ring only); GROUPS above the group tiles; LATEST without "+ Add"; "Lent and borrowed" in place
+    of the Lent card (`02/244`, `245`, `248` to `250`).
+  - Month view: the Income line in the Month card and an INCOME part before NOT COUNTED IN SPENDING (`02/18`, `198` to
+    `204`, `275`, `276`).
+  - Activity: the chip "Income" after "Splits" (`02/16`, `79` to `81`, `196`, `205` to `210`, `274`, `277`).
+  - Add expense: the photo row (`02/15`, `76`, `78`, `188`, a group's form, which stays a page with Back) and the Add tab
+    (`02/109`).
+  - Lent and borrowed: the title and the Lent | Borrowed toggle (`03/34` to `41`), the toggle on Add and Edit loan
+    (`03/65` to `70`, `74` to `76`), "Rahul lent me this" on Money received (`03/77`, `78`, `80` to `86`).
+  - You: CURRENCY above TRACKING, "Payment notifications", "Lent and borrowed" and "Quick add" (`04/09`, `17` to `23`,
+    `25` to `31`).
+  - Money in that can be counted as income (`02/64`, `269`); the plus icon for Other in place of the box (`02/08`, `34`,
+    `62`, `263` to `268`); "$12.50" and no Split on a dollar notification (`02/53`); "Listed under Lent and borrowed"
+    (`02/252`).
+  - Version numbers only (17): 0.4.0 became 1.0.0 and 0.4.1 became 1.0.1 (`02/168` to `170`; `04/47` to `49`, `51` to
+    `61`). The You screens and `02/161` changed the same way.
+- **Retired (3).** `02/150`, `151` and `152`, the month ring held, with more than five categories and with one. 1.0.0
+  has no month ring: a tap on the whole card opens Your month. The numbers are not used again. The parts below that name
+  the ring are history.
+- **Same picture, new tree (130).** Four components got properties, all off: `Show helper` on Input (91 screens),
+  `Show income`, `Income` and `Income line` on Balance Card (29) and Month Card (2), `Show hint` and `Hint` on Swipe Card
+  (12). Four screens have two of them. Only the JSON changed.
+- **components/ (52).** New, each `.json`, `.png` and `.md`: `Bottom-Nav-Add`, `Top-Bar-title-only`,
+  `Top-Bar-with-Tag`, `Segmented-Toggle-full-width`, `Photo-Row`, `Currency-Tile`, `Currency-Chip`, `Currency-Sign`,
+  `Notice-Card`, `Notice-Banner`, `Warning-Line`, `App-Info-Picture`, and four that stand in for things the app does not
+  draw itself: `Sample-Photo`, `Android-Dialog-Text`, `Android-QS-Tile`, `Shortcut-Icon-Add-expense`. Written again:
+  `Bottom-Nav` (five items, `Names`), `Bottom-Nav-Pill` (`Tab=Add`, `Name`), `Balance-Card`, `Month-Card`, `Swipe-Card`
+  and `Input` (the properties above). Six more only moved in their Figma block. The bar of up to 0.4.0 is kept on the
+  Figma page `v0.4.0`.
+- **Icons.** `Icon/camera` and `Icon/coins` are in the Icons block: 60 icons. The signs of the dirham, the riyal and the
+  Omani rial are the component `Currency Sign` (`../icons/README.md`).
+- **Light frames.** Each dumps the same as its Dark frame apart from the root's x and y, with the meant difference: the
+  Theme Button shows `Showing=Light` (and its moon) on the 34 You screens that show it. `04/20` is in Light and `04/31`
+  in Dark on both boards, so they dump the same.
+- **flow.md** follows `3:2`: 30 lanes. New are 01B, 02E to 02L, 05E and 09D; cards with the `1.0` badge were added or
+  changed in 1.0. **motion.md**: the Tab change pattern has five tabs and the plus.
+- **Unchanged:** `tokens.json` (110 variables) and `typography.json` (14 text styles) equal a fresh read of the file. 1.0.0
+  added no variable, text style or motion token.
+- **Checked (25 Dec):** a fresh dump of all 774 Dark frames equals the files, and every Light frame equals its Dark
+  frame apart from the differences above (FNV-1a over the tree with sorted keys, without the lists of hidden layers); all
+  1,548 PNGs are 360 x 800. In the 130, nothing but the new properties differs from the old tree. All 52 components equal
+  a fresh dump. `flow.md` matches `3:2` card by card (30 lanes, 447 rows, 1,013 cards).
+- **Times.** `02/410`, `411`, `412`, `434` and `435` show a time as "11:20 am", older screens as "9:12". Both are right: the
+  app writes a time in the phone's own form, 12 or 24 hours.
+
+### What no picture shows
+
+**The bar and the Add tab**
+
+- The plus is a tab. A tap opens the form with the amount focused and the number keyboard up (`02/349`); the Quick
+  Settings tile and the app icon's shortcut open it the same way. Back closes the keyboard first, then goes to the tab
+  the person came from.
+- What was typed is kept as a draft while the app is open: an amount, a word in the first field or a photo. A form with
+  none of these is new each time. A draft ends when it is added, on a later day, when its currency is removed, or when
+  the app is closed. When a draft comes back nothing takes the focus and the keyboard stays down (`02/351`).
+- After "Add to November" or "Add income", Done goes to the tab the person came from and the next form is empty. Undo on
+  that page works only once the page has shown for 0.8 seconds, so a tap meant for the bar does not take the row back.
+- Tapped on Home's Family side, the plus opens the form with "Count it in: Family" chosen (`02/350`).
+- A group's form stays a page: Back, no bar, no Expense | Income switch, and rupees only (`02/15`, `02/371`).
+- The bar has one look at a time: names on every tab, or icons alone on every tab (`components/Bottom-Nav.md`).
+
+**Home**
+
+- In the slot under the spent card a waiting payment comes first; then a bar such as "Counted as income"; then the
+  question "Is this income?". The question shows on the Me side in rupees only.
+- The spent card's amount shrinks to fit one line, from 52 down to 24. The Income line stacks only when "Income" and the
+  amount do not fit on one line with 12 between them. ₹0 never has a plus.
+- The tag of a waiting payment and its source stand on one line while both fit with 8 between them. If not, the source goes
+  under the tag, at every text size (`02/461`).
+- Family never shows income, lent or borrowed money.
+
+**Income**
+
+- Money counts as income by itself in two cases: the bank's message says it is a salary, or the person chose "Every time"
+  for that payer. Money read from an email never does (`02/395`).
+- Home asks only about a bank transfer of ₹1,000 or more from a name that looks like a company, with no earlier choice
+  for that payer. One question at a time, newest first, for at most 30 days. "Not income" stops the question for that payer.
+- The bars "Counted as income" and "Kept as money in" stay until the person leaves Home or 6 seconds pass; with a screen
+  reader there is no time limit. If a payment arrives meanwhile, its card comes in under the bar.
+- On the Count as income sheet "Every time" starts on for Salary and Pocket money and off for the rest, and follows the
+  chip until the person touches it. The warnings (a refund, your own account, the same amount added by hand) inform and
+  never block.
+- On Add income the category is guessed from who it came from until a chip is tapped. The date cannot be in the future;
+  opened from an earlier month it starts on that month's last day (`02/385`).
+- "Delete income" moves the row to Ignored in Activity, where it can be counted again. A read income's amount cannot be
+  edited; a typed one's can.
+- An income with no name reads "No name" on its page and is titled with its category in lists.
+- The Income filter lists every month, counted rows only. Its tile is this month's. Income never changes SPENT.
+
+**Fill in from a photo**
+
+- The photo is read on the phone. The reader is set up once, on first use, and needs the internet for that; the form can
+  be used meanwhile (`02/358`, `359`). Reading goes on when the person leaves the tab.
+- Filled fields say "From photo" until they are changed. What the person typed is never replaced. "Clear what the photo
+  filled" also removes the photo.
+- "Keep this photo" starts on. A split never keeps the photo; turning the split off brings the switch back as it was.
+- A photo that cannot be saved does not stop the expense: a line on Expense added says so (`02/336`).
+- A kept photo zooms up to 4 times; a double tap goes to 2 times and back. Deleting the expense deletes it.
+- A phone without Google Play services says so in the row, which is then not a button (`02/375`).
+
+**Other currencies**
+
+- Each currency is kept apart; nothing is converted. One is open at a time, chosen in You. Groups, splits, card bills,
+  Family, the note about small payments and the auto-tracking tip are in rupees only and are hidden in another currency.
+- A tap on a currency switches and closes the sheet. An empty currency is removed at once, with Undo; one that holds
+  payments, income or loans asks first and says what goes, and there is no Undo (`04/72` to `74`).
+- A payment in a currency that is not added stays in the rupee list as "Not counted" (`02/453`). Adding the currency moves
+  such payments there with their own dates.
+- Opening a payment, a bill or a group in rupees switches the app to rupees, and a bar on Home says so (`02/310`).
+- A currency with fewer decimals than were typed drops them and says why; 12.50 never becomes 1,250 (`02/353`).
+- Search finds a currency by any word of its name, its code, or a country or city.
+
+**Lent and borrowed**
+
+- Lent and borrowed money are never netted. The line "Overall" on a person's page only informs (`03/110`).
+- A payment to someone you borrowed from is offered as "Lent or paid back": a name that matches picks the friend; an
+  amount alone picks one only if a single friend is owed exactly that (`03/134` to `139`). Nothing is written before
+  "Mark as repaid".
+- Paid back money goes to the chosen loan first, then to that friend's other open loans, the oldest first. For the rest
+  the person chooses: lent, or not counted.
+- "Not a repayment" and "Remove" take back the whole mark of that payment, on every loan. Removing "Not borrowed" money in
+  removes its loan and the repayments typed by hand.
+- A refund, a card bill payment and a split cannot be marked. Money read from an email always asks and never clears a
+  balance by itself (`03/98`).
+- Day lists in Your month show the rows of "Activity (income row)" (`02/439`), as on `02/442`. A payment moved to another
+  currency (`02/454`) says "Not spending", as the paid back row there.
+
+**Payment notifications and Quick add**
+
+- The row on You opens the intro (`04/88`) while Android's access is not given, else the settings. Coming back from
+  Android with access turns the feature on. Turning it off stops reading at once and keeps Android's access.
+- The text of a notification is never stored; the payment names the app it came from. A tip about email shows one at a
+  time, Gmail before Outlook.
+- The Quick Settings tile can be offered by Android 13 and later; older phones get the steps by hand (`04/82`). If the
+  tile is removed later, the row on You offers it again.
+- The yellow note on Home shows to everyone after onboarding until "Got it", on both sides. Its words change on 1 Jan 2027
+  by the phone's date in India. In manual mode the auto-tracking tip waits until then.
+
+**If Android blocks access**
+
+- "One more step" shows only after Android has refused, because Android lists "Allow restricted settings" only then. On
+  coming back from App info the page moves on by itself (`01/21`, `04/102`). "Not now" leaves tracking off.
+- The screens of Android itself (`01/19`, `25`, `26`; `02/357`; `04/84` to `86`, `91`, `92`, `100`) are drawn for the flow
+  from Android 16. Phones may show them in another way.
+
+**Larger text and screen readers**
+
+- At any text size words wrap between words only. Where a word in a row of money would break, the amount stays beside the
+  name and the small lines go under both (`02/462`, `463`). Two buttons that do not fit side by side stack.
+- In a dialog taller than the screen the words scroll and the choices stay in view, with a hairline above them.
+- Errors, warnings and the bars on Home are announced once, politely. A currency is read in words: "412 US dollars 50
+  cents". The bar's plus is "Add, tab"; the card's button is "Add, button".
+
+### Sample data of 1.0.0
+
+Today is Monday 16 Nov 2026; the person is Arjun; the month's spending stays ₹18,240. Every name, message and amount is
+made up. Income in November: ₹85,000 from Bluepeak Software Pvt Ltd on the 1st, and ₹2,000 from Mom, typed on the 16th,
+on the screens after it. Home asks about ₹12,000 from Lumen Design Studio LLP. Borrowed: ₹3,000 from Sneha Rao on 2 Nov.
+Payment notifications: ₹180 at Swiggy from Gmail at 9:12; ₹200 from Rahul Menon by Google Pay. The photo is a pharmacy
+bill of ₹612.40. US dollars: $412.50 spent, $1,200 in from Harbor Labs, $50 lent to Sam Carter, $40 borrowed from Neha
+Kapoor. Money moved: ₹40,000 to BookMyForex on 10 Nov.
+
+### Design numbers of 1.0.0
+
+The app's code, tests and debug previews name 1.0.0's states by the numbers of the page `v1.0.0`: A payment
+notifications, B Quick add, C blocked access, D the note about small payments, E money you borrowed, F photos, G
+currencies, H the parts together, I income, J the Add tab. A letter after a number (E 107b) is a state the build added.
+Each of the 331 maps to one file here. The parts on 0.4.0 and 0.3.3 below use letters of their own.
+
+26 of them were not brought in. Their line names the screen that stands for them, with *: it shows the same state,
+sometimes with other sample data. B 40 is not a screen but the tile's and the shortcut's icon.
+
+| v1.0.0 | File in `screens/` |
+|---|---|
+| A 00 | `04-you/00-you` |
+| A 01 | `04-you/62-you-payment-notifications-on` |
+| A 02 | `04-you/88-payment-notifications-intro` |
+| A 03 | `04-you/91-notification-access-android` |
+| A 04 | `04-you/92-notification-access-android-allow` |
+| A 05 | `04-you/93-payment-notifications-on` |
+| A 05b | `04-you/95-payment-notifications-every-app-off` |
+| A 06 | `04-you/94-payment-notifications-on-end-of-the-page` |
+| A 07 | `04-you/96-payment-notifications-switched-off` |
+| A 08 | `04-you/97-payment-notifications-no-listed-apps` |
+| A 09 | `04-you/99-payment-notifications-access-taken-away` |
+| A 10 | `04-you/98-payment-notifications-outlook-tip` |
+| A 11 | `02-everyday/278-home-payment-from-a-notification` |
+| A 11b | `02-everyday/461-home-payment-with-a-long-source` |
+| A 12 | `02-everyday/323-review-payments-from-a-notification` |
+| A 12b | `02-everyday/324-review-payments-from-a-notification-no-account` |
+| A 13 | `02-everyday/321-notification-payment-from-a-notification` |
+| A 14 | `02-everyday/409-expense-detail-from-a-notification` |
+| A 15 | `02-everyday/426-expense-detail-money-in-from-a-notification` |
+| A 15b | `03-getting-paid-back/97-payment-match-from-a-notification` |
+| A 15c | `03-getting-paid-back/98-payment-match-from-an-email-name-clear` |
+| A 15d | `03-getting-paid-back/96-balance-cleared-from-a-notification` |
+| A 16 | `02-everyday/331-add-to-expenses-from-a-notification` |
+| A 16b | `02-everyday/338-lent-to-a-friend-from-a-notification` |
+| A 17 | `02-everyday/287-home-manual-mode-payment-waiting` |
+| A 18 | `04-you/87-what-we-ve-read-payment-notifications-on` |
+| A 19 | `04-you/63-you-payment-notifications-need-access` |
+| A 20 | `04-you/89-payment-notifications-intro-end-of-the-page` |
+| A 21 | `04-you/90-payment-notifications-intro-from-1-jan` |
+| B 30 | `04-you/85-launcher-shortcut-android` |
+| B 31 | `04-you/86-quick-settings-tile-android` |
+| B 32 | `04-you/84-add-the-tile-android` |
+| B 33 | * `02-everyday/349-add-expense-keyboard-up` |
+| B 34 | `04-you/24-you-more` |
+| B 35 | `04-you/80-you-quick-add-sheet` |
+| B 36 | `04-you/81-you-quick-add-sheet-tile-added` |
+| B 37 | `04-you/82-you-quick-add-sheet-android-12-or-older` |
+| B 38 | `04-you/83-you-quick-add-sheet-not-added` |
+| B 39 | `04-you/66-you-more-tile-added` |
+| B 40 | * `components/Shortcut-Icon-Add-expense`, `Android-QS-Tile` |
+| C 50 | `01-onboarding/20-one-more-step-for-sms` |
+| C 51 | `01-onboarding/21-one-more-step-for-sms-back-from-app-info` |
+| C 52 | `01-onboarding/22-one-more-step-for-sms-still-off` |
+| C 52b | `01-onboarding/24-one-more-step-for-sms-turned-on-later-still-off` |
+| C 53 | `01-onboarding/23-one-more-step-for-sms-turned-on-later` |
+| C 54 | `01-onboarding/19-sms-permission-prompt-denied-by-android` |
+| C 55 | `04-you/101-one-more-step-for-notification-access` |
+| C 56 | `04-you/102-one-more-step-for-notification-access-back-from-app-info` |
+| C 57 | `04-you/100-notification-access-android-locked` |
+| C 58 | `01-onboarding/26-app-info-android-more-menu` |
+| C 59 | `01-onboarding/25-app-info-android` |
+| D 70 | `02-everyday/312-home-note` |
+| D 71 | * `02-everyday/309-home-what-s-new-and-note` |
+| D 72 | `02-everyday/314-home-note-tile-added` |
+| D 73 | `02-everyday/315-home-note-both-done` |
+| D 74 | `02-everyday/318-home-manual-mode-note` |
+| D 75 | `02-everyday/316-home-note-from-1-jan` |
+| D 76 | `02-everyday/162-home-what-s-new-sheet` |
+| D 77 | * `02-everyday/283-home-largest-text` |
+| D 78 | `02-everyday/313-home-note-sheet` |
+| D 79 | `02-everyday/319-home-manual-mode-note-sheet` |
+| D 80 | `02-everyday/317-home-note-largest-text` |
+| D 81 | `02-everyday/320-home-family-note` |
+| E 100 | * `02-everyday/64-expense-detail-money-in` |
+| E 101 | * `02-everyday/269-expense-detail-money-in-can-be-marked` |
+| E 102 | `02-everyday/339-borrowed-from-a-friend-a-known-person-matches` |
+| E 103 | `02-everyday/340-borrowed-from-a-friend-name-from-the-money-in` |
+| E 104 | `02-everyday/341-borrowed-from-a-friend-only-a-upi-id` |
+| E 105 | `02-everyday/342-borrowed-from-a-friend-two-people-match` |
+| E 106 | `02-everyday/343-borrowed-from-a-friend-nobody-chosen` |
+| E 106b | `02-everyday/344-borrowed-from-a-friend-nobody-known-yet` |
+| E 107 | `02-everyday/345-nothing-to-mark-here-already-borrowed` |
+| E 107b | `02-everyday/346-nothing-to-mark-here-a-payment` |
+| E 108 | `02-everyday/347-borrowed-result` |
+| E 109 | `02-everyday/430-expense-detail-money-in-borrowed` |
+| E 109b | `02-everyday/431-expense-detail-borrowed-part-given-back-deleted` |
+| E 110 | `02-everyday/432-expense-detail-not-borrowed-asked` |
+| E 110b | `02-everyday/433-expense-detail-not-borrowed-asked-with-repayments` |
+| E 111 | * `03-getting-paid-back/77-money-received-a-loan-part` |
+| E 111b | `03-getting-paid-back/132-money-received-a-refund-no-third-answer` |
+| E 111c | `03-getting-paid-back/133-money-received-a-loan-from-a-notification` |
+| E 112 | `02-everyday/280-home-a-payment-to-someone-you-borrowed-from` |
+| E 112b | `02-everyday/281-home-several-open-loans-with-the-same-friend` |
+| E 113 | `02-everyday/325-review-payments-something-borrowed-open` |
+| E 114 | `02-everyday/332-add-to-expenses-something-borrowed-open` |
+| E 115 | `03-getting-paid-back/134-lent-or-paid-back-a-match` |
+| E 115b | `03-getting-paid-back/135-lent-or-paid-back-same-amount-from-a-notification` |
+| E 115c | `03-getting-paid-back/136-lent-or-paid-back-over-two-loans` |
+| E 115d | `03-getting-paid-back/137-lent-or-paid-back-lent-to-sneha-chosen` |
+| E 116 | `03-getting-paid-back/138-lent-or-paid-back-no-match` |
+| E 116b | `03-getting-paid-back/139-lent-or-paid-back-several-lenders-match` |
+| E 117 | `03-getting-paid-back/140-who-did-you-pay-back` |
+| E 117b | `03-getting-paid-back/141-who-did-you-pay-back-the-chosen-loan-was-closed` |
+| E 118 | `03-getting-paid-back/142-more-than-you-owed` |
+| E 118b | `03-getting-paid-back/143-more-than-you-owed-nothing-chosen` |
+| E 119 | `03-getting-paid-back/144-you-paid-back-result-in-full` |
+| E 119b | `03-getting-paid-back/145-you-paid-back-result-two-loans-the-rest-lent` |
+| E 120 | `03-getting-paid-back/146-you-paid-back-result-part` |
+| E 121 | `02-everyday/420-expense-detail-paid-back` |
+| E 121b | `02-everyday/421-expense-detail-paid-back-two-loans-the-rest-lent` |
+| E 121c | `02-everyday/422-expense-detail-paid-back-the-rest-not-counted` |
+| E 122 | `02-everyday/423-expense-detail-paid-back-not-a-repayment-asked` |
+| E 122b | `02-everyday/424-expense-detail-paid-back-not-a-repayment-asked-the-rest-lent` |
+| E 123 | `02-everyday/329-review-payments-all-sorted-one-paid-back` |
+| E 123b | `02-everyday/330-review-payments-all-sorted-notifications` |
+| E 124 | `02-everyday/337-add-to-expenses-already-sorted-paid-back` |
+| E 125 | `02-everyday/348-split-it-paid-back` |
+| E 126 | * `02-everyday/439-activity-income-row` |
+| E 127 | `02-everyday/442-month-view-paid-back-not-counted` |
+| E 127b | `02-everyday/463-month-view-not-counted-largest-text` |
+| E 128 | `03-getting-paid-back/33-lent` |
+| E 129 | `03-getting-paid-back/99-lent-and-borrowed-borrowed-side` |
+| E 129b | `03-getting-paid-back/100-lent-and-borrowed-borrowed-side-loading` |
+| E 130 | `03-getting-paid-back/101-borrowed-all` |
+| E 131 | `03-getting-paid-back/102-borrowed-nothing-still-to-give-back` |
+| E 131b | `03-getting-paid-back/103-borrowed-nothing-given-back-yet` |
+| E 132 | `03-getting-paid-back/104-borrowed-nothing-borrowed-yet` |
+| E 133 | `03-getting-paid-back/108-person-borrowed-only` |
+| E 133b | `03-getting-paid-back/109-person-borrowed-only-part-given-back` |
+| E 134 | `03-getting-paid-back/110-person-lent-and-borrowed` |
+| E 134b | `03-getting-paid-back/111-person-lent-and-borrowed-more-to-give-back` |
+| E 134c | `03-getting-paid-back/112-person-lent-and-borrowed-the-lent-side-all-back` |
+| E 135 | `03-getting-paid-back/113-person-all-given-back` |
+| E 136 | `03-getting-paid-back/115-loan-borrowed-not-repaid` |
+| E 136b | `03-getting-paid-back/116-loan-borrowed-the-money-in-no-longer-on-this-phone` |
+| E 137 | `03-getting-paid-back/117-loan-borrowed-part-repaid-by-a-payment` |
+| E 138 | `03-getting-paid-back/118-loan-borrowed-by-hand-given-back` |
+| E 139 | `03-getting-paid-back/119-loan-borrowed-mark-as-repaid-asked` |
+| E 140 | `03-getting-paid-back/120-loan-borrowed-add-a-repayment` |
+| E 140b | `03-getting-paid-back/121-loan-borrowed-add-a-repayment-more-than-is-still-to-give-back` |
+| E 141 | `03-getting-paid-back/122-loan-borrowed-remove-a-repayment-from-a-payment-asked` |
+| E 141b | `03-getting-paid-back/123-loan-borrowed-remove-a-repayment-two-loans-and-the-rest-lent` |
+| E 142 | `03-getting-paid-back/124-add-a-loan-borrowed` |
+| E 142b | `03-getting-paid-back/125-add-a-loan-borrowed-not-valid-no-money-in` |
+| E 143 | `03-getting-paid-back/126-add-a-loan-money-in-from-your-bank` |
+| E 144 | `03-getting-paid-back/127-edit-loan-by-hand-either-side` |
+| E 144b | `03-getting-paid-back/128-edit-loan-by-hand-delete-asked` |
+| E 145 | `03-getting-paid-back/129-edit-loan-borrowed-from-money-in` |
+| E 145b | `03-getting-paid-back/130-edit-loan-the-rest-lent-while-paying-back` |
+| E 145c | `03-getting-paid-back/131-edit-loan-the-rest-lent-delete-asked` |
+| E 146 | `02-everyday/292-home-lent-and-borrowed-groups` |
+| E 147 | `02-everyday/293-home-only-borrowed-not-signed-in` |
+| E 148 | * `04-you/24-you-more` |
+| E 149 | `03-getting-paid-back/114-loan-lent-the-extra-of-a-paying-back-payment` |
+| F 150 | `02-everyday/00-home` |
+| F 151 | `02-everyday/02-home-manual-mode` |
+| F 152 | `02-everyday/149-home-scrolled` |
+| F 153 | * `02-everyday/286-home-what-s-new-and-note-end-of-the-list` |
+| F 154 | `02-everyday/01-home-start-fresh` |
+| F 155 | `06-family/02-home-family-month` |
+| F 155b | `06-family/32-home-family-month-note` |
+| F 156 | `02-everyday/51-home-family` |
+| F 157 | * `02-everyday/283-home-largest-text` |
+| F 157b | `02-everyday/279-home-payment-waiting-largest-text` |
+| F 158 | `02-everyday/349-add-expense-keyboard-up` |
+| F 159 | `02-everyday/350-add-expense-from-the-family-side` |
+| F 160 | `02-everyday/355-add-expense-photo-sheet` |
+| F 161 | `02-everyday/356-add-expense-photo-sheet-no-camera` |
+| F 162 | `02-everyday/357-photo-picker-android` |
+| F 163 | `02-everyday/358-add-expense-getting-the-photo-reader-ready` |
+| F 163b | `02-everyday/359-add-expense-getting-the-photo-reader-ready-no-percent` |
+| F 164 | `02-everyday/360-add-expense-reading-the-photo` |
+| F 165 | `02-everyday/361-add-expense-filled-from-a-bill` |
+| F 165b | `02-everyday/363-add-expense-filled-from-a-bill-photo-not-kept` |
+| F 166 | `02-everyday/362-add-expense-filled-from-a-bill-scrolled` |
+| F 167 | `02-everyday/366-add-expense-filled-from-an-item` |
+| F 168 | `02-everyday/367-add-expense-filled-from-a-price-tag` |
+| F 169 | `02-everyday/376-add-expense-change-the-photo` |
+| F 169b | `02-everyday/377-add-expense-change-the-photo-no-camera` |
+| F 170 | `02-everyday/372-add-expense-could-not-read-the-photo` |
+| F 171 | `02-everyday/373-add-expense-could-not-set-up-photo-reading` |
+| F 171b | `02-everyday/374-add-expense-photo-reading-needs-internet` |
+| F 172 | `02-everyday/375-add-expense-photo-reading-not-available` |
+| F 173 | `02-everyday/369-add-expense-bill-in-another-currency` |
+| F 173b | `02-everyday/371-add-expense-from-a-group-bill-in-another-currency` |
+| F 174 | `02-everyday/368-add-expense-bill-from-another-month` |
+| F 175 | `02-everyday/365-add-expense-filled-from-a-photo-split-on` |
+| F 176 | `02-everyday/414-expense-detail-with-a-photo` |
+| F 176b | `02-everyday/413-expense-detail-delete-with-a-photo` |
+| F 176c | `02-everyday/419-expense-detail-lent-with-a-photo` |
+| F 177 | `02-everyday/415-photo-of-an-expense` |
+| F 177b | `02-everyday/416-photo-of-an-expense-cannot-be-shown` |
+| F 178 | `02-everyday/417-photo-of-an-expense-remove` |
+| F 179 | `02-everyday/378-add-expense-filled-from-a-bill-largest-text` |
+| G 180 | * `04-you/00-you` |
+| G 181 | `04-you/64-you-us-dollars-open` |
+| G 182 | `04-you/67-currency-sheet-rupees-only` |
+| G 183 | `04-you/68-currency-sheet-two-rupees-open` |
+| G 183b | `04-you/69-currency-sheet-income-nothing-spent` |
+| G 184 | `04-you/70-currency-sheet-us-dollars-open` |
+| G 185 | `04-you/71-currency-sheet-four` |
+| G 186 | `04-you/72-currency-removed-undo` |
+| G 186b | `04-you/73-currency-deleted-no-undo` |
+| G 187 | `04-you/74-delete-a-currency-that-holds-data` |
+| G 188 | `04-you/75-add-a-currency` |
+| G 189 | `04-you/76-add-a-currency-searching` |
+| G 190 | `04-you/77-add-a-currency-nothing-found` |
+| G 191 | `04-you/78-add-a-currency-keep-apart` |
+| G 192 | `04-you/79-add-a-currency-keep-apart-card-payments-move` |
+| G 193 | `04-you/65-you-largest-text` |
+| G 194 | `02-everyday/294-home-us-dollars-just-added` |
+| G 195 | `02-everyday/295-home-us-dollars-card-payments-moved` |
+| G 196 | `02-everyday/296-home-us-dollars` |
+| G 197 | `02-everyday/297-home-us-dollars-rupees-waiting` |
+| G 197b | `02-everyday/298-home-us-dollars-other-currencies-waiting` |
+| G 198 | `02-everyday/282-home-a-payment-in-another-currency-waiting` |
+| G 199 | `02-everyday/310-home-switched-by-a-notification` |
+| G 200 | `02-everyday/299-home-us-dollars-with-loans` |
+| G 201 | `02-everyday/300-home-us-dollars-manual-mode` |
+| G 202 | * `02-everyday/301-home-indonesian-rupiah-long-amounts` |
+| G 203 | `02-everyday/302-home-us-dollars-largest-text` |
+| G 206 | `02-everyday/438-activity-us-dollars` |
+| G 207 | `02-everyday/449-activity-us-dollars-empty` |
+| G 208 | `02-everyday/457-activity-search-in-us-dollars-nothing-found` |
+| G 209 | `02-everyday/460-groups-us-dollars` |
+| G 210 | `02-everyday/441-month-view-us-dollars` |
+| G 211 | `02-everyday/458-statistics-us-dollars` |
+| G 212 | `02-everyday/459-statistics-export-saved-us-dollars` |
+| G 213 | `03-getting-paid-back/105-lent-and-borrowed-us-dollars` |
+| G 214 | `03-getting-paid-back/106-lent-and-borrowed-us-dollars-nothing-yet` |
+| G 215 | `02-everyday/326-review-payments-us-dollars` |
+| G 215b | `02-everyday/328-review-payments-add-all-one-in-another-currency` |
+| G 216 | `02-everyday/352-add-expense-us-dollars` |
+| G 216b | `02-everyday/353-add-expense-decimals-cut` |
+| G 217 | `02-everyday/354-add-expense-rupees-chosen` |
+| G 218 | `02-everyday/335-expense-added-saved-in-rupees` |
+| G 218b | `02-everyday/336-expense-added-the-photo-could-not-be-kept` |
+| G 219 | `02-everyday/370-add-expense-bill-in-a-currency-you-added` |
+| G 220 | `02-everyday/434-expense-detail-us-dollars` |
+| G 220b | `02-everyday/435-expense-detail-edit-us-dollars` |
+| G 221 | `02-everyday/65-expense-detail-other-currency` |
+| G 221b | `02-everyday/436-expense-detail-money-in-us-dollars-not-added` |
+| G 221c | `02-everyday/437-expense-detail-a-refund-us-dollars-not-added` |
+| G 222 | `02-everyday/453-activity-a-row-in-a-currency-not-added` |
+| G 222b | `02-everyday/454-activity-moved-to-us-dollars` |
+| G 223 | `02-everyday/322-notification-us-dollars` |
+| G 223b | `02-everyday/333-add-to-expenses-us-dollars` |
+| G 224 | `02-everyday/410-expense-detail-a-forex-card-load` |
+| G 225 | `02-everyday/411-expense-detail-moved` |
+| G 226 | `02-everyday/443-month-view-moved-money` |
+| G 227 | `02-everyday/412-expense-detail-moved-to-which-currency` |
+| G 228 | `02-everyday/446-needs-review-us-dollars` |
+| G 228b | `02-everyday/447-needs-review-us-dollars-not-added` |
+| G 228c | `02-everyday/448-needs-review-another-currency` |
+| G 228d | `02-everyday/464-needs-review-money-that-came-in` |
+| G 229 | `02-everyday/311-home-what-s-new-sheet-largest-text` |
+| H 230 | `02-everyday/309-home-what-s-new-and-note` |
+| H 231 | * `02-everyday/285-home-scrolled-income-in-latest` |
+| H 232 | `02-everyday/286-home-what-s-new-and-note-end-of-the-list` |
+| H 233 | `02-everyday/288-home-manual-mode-note-payment-waiting` |
+| H 234 | `02-everyday/289-home-family-note-scrolled` |
+| H 235 | * `02-everyday/283-home-largest-text` |
+| H 236 | `02-everyday/284-home-largest-text-scrolled` |
+| H 236b | `02-everyday/462-home-latest-largest-text` |
+| H 239 | `01-onboarding/00-welcome` |
+| H 240 | * `04-you/62-you-payment-notifications-on` |
+| H 241 | * `04-you/24-you-more` |
+| H 242 | `04-you/06-you-not-signed-in` |
+| H 245 | `02-everyday/418-expense-detail-everything-on-one-payment` |
+| H 246 | `02-everyday/427-expense-detail-money-in-from-a-notification-can-be-marked` |
+| H 247 | `02-everyday/425-expense-detail-paid-back-from-a-notification` |
+| H 248 | `03-getting-paid-back/107-lent-and-borrowed-borrowed-side-us-dollars` |
+| H 249 | `02-everyday/327-review-payments-us-dollars-from-a-notification` |
+| I 250 | * `02-everyday/309-home-what-s-new-and-note` |
+| I 251 | `02-everyday/285-home-scrolled-income-in-latest` |
+| I 252 | `02-everyday/290-home-no-income-yet` |
+| I 253 | * `02-everyday/02-home-manual-mode` |
+| I 254 | * `02-everyday/01-home-start-fresh` |
+| I 255 | * `02-everyday/51-home-family` |
+| I 256 | * `06-family/02-home-family-month` |
+| I 257 | * `02-everyday/296-home-us-dollars` |
+| I 258 | `02-everyday/301-home-indonesian-rupiah-long-amounts` |
+| I 259 | `02-everyday/283-home-largest-text` |
+| I 260 | `02-everyday/291-home-month-card-held` |
+| I 261 | `02-everyday/303-home-is-this-income` |
+| I 262 | `02-everyday/304-home-counted-as-income` |
+| I 263 | `02-everyday/305-home-kept-as-money-in` |
+| I 264 | `02-everyday/306-home-is-this-income-one-more-waiting` |
+| I 264b | `02-everyday/307-home-is-this-income-largest-text` |
+| I 265 | `02-everyday/308-home-manual-mode-is-this-income` |
+| I 266 | * `02-everyday/349-add-expense-keyboard-up` |
+| I 267 | `02-everyday/379-add-income` |
+| I 268 | `02-everyday/380-add-income-filled` |
+| I 269 | `02-everyday/381-add-income-amount-not-valid` |
+| I 270 | `02-everyday/382-add-income-already-in-your-income` |
+| I 271 | `02-everyday/383-add-income-us-dollars` |
+| I 272 | `02-everyday/384-add-income-largest-text` |
+| I 273 | `02-everyday/385-add-income-from-a-past-month` |
+| I 274 | `02-everyday/386-income-added` |
+| I 274b | `02-everyday/387-income-added-us-dollars` |
+| I 275 | `02-everyday/439-activity-income-row` |
+| I 276 | `02-everyday/452-activity-income` |
+| I 277 | `02-everyday/451-activity-income-nothing-yet-in-us-dollars` |
+| I 277b | `02-everyday/450-activity-income-nothing-yet` |
+| I 278 | `02-everyday/456-activity-search-income` |
+| I 279 | * `02-everyday/18-month-view` |
+| I 279b | `02-everyday/455-month-view-income-nothing-spent` |
+| I 280 | `02-everyday/444-month-view-scrolled-to-income` |
+| I 281 | `02-everyday/197-month-view-earlier-month` |
+| I 281b | `02-everyday/82-month-view-nothing-added` |
+| I 282 | `02-everyday/445-month-view-us-dollars-scrolled-to-income` |
+| I 283 | `02-everyday/428-expense-detail-money-in-can-be-income` |
+| I 283b | `02-everyday/429-expense-detail-money-in-no-longer-income` |
+| I 284 | `02-everyday/388-count-as-income` |
+| I 284b | `02-everyday/389-count-as-income-no-payer` |
+| I 285 | `02-everyday/390-count-as-income-a-person` |
+| I 285b | `02-everyday/391-count-as-income-nothing-chosen` |
+| I 286 | `02-everyday/392-count-as-income-typed-already` |
+| I 287 | `02-everyday/393-count-as-income-looks-like-a-refund` |
+| I 287b | `02-everyday/394-count-as-income-your-own-account` |
+| I 288 | `02-everyday/396-income-just-counted` |
+| I 288b | `02-everyday/397-income-just-counted-only-this-once` |
+| I 289 | `02-everyday/398-income-counted-by-itself` |
+| I 290 | `02-everyday/399-income-from-a-notification-your-rule` |
+| I 291 | `02-everyday/400-income-added-by-hand` |
+| I 291b | `02-everyday/401-income-deleted` |
+| I 291c | `02-everyday/402-income-no-name` |
+| I 292 | `02-everyday/403-income-not-income-asked` |
+| I 292b | `02-everyday/404-income-not-income-asked-no-switch` |
+| I 293 | `02-everyday/405-income-edit-added-by-hand` |
+| I 293b | `02-everyday/406-income-edit-from-a-message` |
+| I 294 | `02-everyday/407-income-delete-asked` |
+| I 294b | `02-everyday/408-income-delete-asked-from-a-message` |
+| I 295 | `02-everyday/395-count-as-income-from-an-email` |
+| I 296 | `02-everyday/334-choose-category-income` |
+| J 300 | `02-everyday/77-add-expense-split-off` |
+| J 301 | * `02-everyday/379-add-income` |
+| J 302 | `02-everyday/351-add-expense-kept-draft` |
+| J 303 | `02-everyday/440-activity-larger-text` |
+| J 304 | `02-everyday/364-add-expense-filled-from-a-photo-split-on-photo-not-kept` |
+| J 305 | `01-onboarding/10-nothing-found` |
 
 ## Website for 0.4.0, 2026-12-05
 
@@ -55,10 +596,8 @@ The Figma page "Website", on both boards, in Home Desktop and Phone (Dark `504:6
 0.4.0 (money lent to friends) was drawn on the Figma page `v0.4.0` (`1035:2`) and merged into the main design on
 5 Dec: the Screens boards (Dark `23:3`, Light `80:1257`), the Design System page and the Flow frame `3:2`. The page
 `v0.4.0` stays in the file as the record, with its options not chosen (`Group/Z`, with C 51) and the frame "SumBuddy:
-app flow v0.4.0 (lending)" (`1049:14141`). Its export, which was `design/spec/v0.4.0`, now lives outside git in
-`build/keep/v0.4.0/spec-export-v0.4.0`: build from this folder. Product and technical spec:
-`build/keep/v0.4.0/spec.md`; merge choices: `build/keep/v0.4.0/questions.md` (QM1 to QM17); ids:
-`build/keep/v0.4.0/merge-dark-ids.json`, `merge-light-ids.json`.
+app flow v0.4.0 (lending)" (`1049:14141`). Its export, which was `design/spec/v0.4.0`, is not in git any more: build
+from this folder.
 
 - **New screens (97), 489 per theme.** Numbered after the last file of each folder: `02-everyday/244` to `277` (34)
   and `03-getting-paid-back/33` to `95` (63). New sections on both boards, titled "Name · count": in 02 Everyday
@@ -89,7 +628,7 @@ app flow v0.4.0 (lending)" (`1049:14141`). Its export, which was `design/spec/v0
   `half_3d.svg`. A fresh export differs only in gradient ids, attribute order and rounding, so they were kept.
 - **Light frames.** Each dumps the same as its Dark frame apart from the root's x and y, with the meant difference
   of 0.3.3: the Theme Button shows `Showing=Light` (and its moon) on the Light board of the You screens; `04-you/20`
-  and `31` are explicit Light and Dark frames on both boards, so they dump the same.
+  and `31` are explicit Light and Dark frames, so they dump the same (since 1.0.0 `31` is explicit on the Light board only).
 - **flow.md** follows `3:2`: lanes 02D Lent: marking a payment, 05B Money in: repaid, 05C The Lent section and 05D
   Lent: by hand (ending with the ideas not built) are new; cards with the `0.4.0` badge (#C11574) were added or
   changed in 0.4.0. v0.4.0's screen numbers are left out of the cards.
@@ -250,8 +789,7 @@ The Figma page `v0.3.3` (`607:36085`) was merged into the main design on 28 Nov 
 steps", "Yes, start"): the Screens boards (Dark `23:3`, Light `80:1257`), the Design System page, the Flow frame `3:2`
 and the Website page. The page `v0.3.3` stays in the file as the record, with its decision frames, group 11 (options
 not chosen) and the frame "SumBuddy: app flow v0.3.3" (`613:2`, beside `3:2`). Its export, which was
-`design/spec/v0.3.3`, now lives outside git in `build/keep/v0.3.3/spec-export-v0.3.3`: build from this folder. Plan
-and ids: `build/keep/v0.3.3/merge-plan.md`, `merge-dark-ids.json`, `merge-light-ids.json`.
+`design/spec/v0.3.3`, is not in git any more: build from this folder.
 
 - **New screens (148), 392 per theme.** Numbered after the last file of each folder: `02-everyday/148` to `243` (96),
   `03-getting-paid-back/27` to `32` (6), `04-you/17` to `61` (45) and `06-family/31` (1). New sections on both

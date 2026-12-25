@@ -1,7 +1,7 @@
 {
   "name": "Status Bar", "id": "78:2921", "properties": {},
   "tree": {
-    "t": "COMPONENT", "n": "Status Bar", "x": 0, "y": 112, "w": 360, "h": 46, "lay": "row", "gap": 0, "pad": [14, 20, 14, 20], "main": "SPACE_BETWEEN",
+    "t": "COMPONENT", "n": "Status Bar", "x": 0, "y": 264, "w": 360, "h": 46, "lay": "row", "gap": 0, "pad": [14, 20, 14, 20], "main": "SPACE_BETWEEN",
     "cross": "CENTER", "size": ["FIXED", "HUG"],
     "c": [
       {

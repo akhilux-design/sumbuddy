@@ -47,6 +47,14 @@
       "type": "BOOLEAN",
       "defaultValue": true
     },
+    "Show hint#1597:53": {
+      "type": "BOOLEAN",
+      "defaultValue": false
+    },
+    "Hint#1597:57": {
+      "type": "TEXT",
+      "defaultValue": "You borrowed ₹3,000 from Sneha on 2 Nov."
+    },
     "Stamp": {
       "type": "VARIANT",
       "defaultValue": "None",

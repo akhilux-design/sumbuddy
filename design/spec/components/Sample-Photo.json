@@ -1,0 +1,1267 @@
+{
+  "name": "Sample Photo",
+  "id": "1199:121238",
+  "properties": {
+    "Kind": {
+      "type": "VARIANT",
+      "defaultValue": "Bill",
+      "variantOptions": [
+        "Bill",
+        "Cup",
+        "Price tag",
+        "Cafe bill",
+        "Plant",
+        "Sky"
+      ]
+    },
+    "Size": {
+      "type": "VARIANT",
+      "defaultValue": "Full",
+      "variantOptions": [
+        "Full",
+        "Thumb"
+      ]
+    }
+  },
+  "tree": {
+    "t": "COMPONENT_SET",
+    "n": "Sample Photo",
+    "x": 0,
+    "y": 36,
+    "w": 818,
+    "h": 530,
+    "lay": "row",
+    "gap": 24,
+    "pad": [
+      24,
+      24,
+      24,
+      24
+    ],
+    "main": "MIN",
+    "cross": "MIN",
+    "gapVar": "space/24",
+    "size": [
+      "HUG",
+      "HUG"
+    ],
+    "r": 16,
+    "stroke": [
+      "color/border/subtle"
+    ],
+    "sw": 1,
+    "dash": [
+      6,
+      6
+    ],
+    "clip": true,
+    "c": [
+      {
+        "t": "COMPONENT",
+        "n": "Kind=Bill, Size=Full",
+        "x": 25,
+        "y": 25,
+        "w": 360,
+        "h": 480,
+        "size": [
+          "FIXED",
+          "FIXED"
+        ],
+        "fill": [
+          "color/accent/orange-soft"
+        ],
+        "clip": true,
+        "c": [
+          {
+            "t": "FRAME",
+            "n": "Paper",
+            "x": 56,
+            "y": 24,
+            "w": 248,
+            "h": 440,
+            "lay": "col",
+            "gap": 12,
+            "pad": [
+              24,
+              20,
+              24,
+              20
+            ],
+            "main": "MIN",
+            "cross": "CENTER",
+            "gapVar": "space/12",
+            "size": [
+              "FIXED",
+              "FIXED"
+            ],
+            "r": 4,
+            "fill": [
+              "color/bg/surface"
+            ],
+            "clip": true,
+            "c": [
+              {
+                "t": "TEXT",
+                "n": "Shop",
+                "x": 50,
+                "y": 24,
+                "w": 149,
+                "h": 16,
+                "size": [
+                  "HUG",
+                  "HUG"
+                ],
+                "fill": [
+                  "color/text/primary"
+                ],
+                "text": "Apollo Pharmacy",
+                "font": "DM Sans Bold 14",
+                "align": "CENTER",
+                "textCase": "UPPER"
+              },
+              {
+                "t": "TEXT",
+                "n": "Bill line",
+                "x": 66,
+                "y": 52,
+                "w": 116,
+                "h": 20,
+                "size": [
+                  "HUG",
+                  "HUG"
+                ],
+                "fill": [
+                  "color/text/secondary"
+                ],
+                "text": "Bill 0482 · 15/11/26",
+                "style": "Body/M",
+                "align": "CENTER"
+              },
+              {
+                "t": "RECTANGLE",
+                "n": "Divider",
+                "x": 20,
+                "y": 84,
+                "w": 208,
+                "h": 1,
+                "size": [
+                  "FILL",
+                  "FIXED"
+                ],
+                "fill": [
+                  "color/border/subtle"
+                ]
+              },
+              {
+                "t": "FRAME",
+                "n": "Item 1",
+                "x": 20,
+                "y": 97,
+                "w": 208,
+                "h": 8,
+                "size": [
+                  "FILL",
+                  "FIXED"
+                ],
+                "clip": true,
+                "c": [
+                  {
+                    "t": "RECTANGLE",
+                    "n": "Item",
+                    "x": 0,
+                    "y": 0,
+                    "w": 120,
+                    "h": 8,
+                    "size": [
+                      "FIXED",
+                      "FIXED"
+                    ],
+                    "r": 4,
+                    "fill": [
+                      "color/text/tertiary"
+                    ]
+                  },
+                  {
+                    "t": "RECTANGLE",
+                    "n": "Price",
+                    "x": 172,
+                    "y": 0,
+                    "w": 36,
+                    "h": 8,
+                    "size": [
+                      "FIXED",
+                      "FIXED"
+                    ],
+                    "r": 4,
+                    "fill": [
+                      "color/text/tertiary"
+                    ]
+                  }
+                ]
+              },
+              {
+                "t": "FRAME",
+                "n": "Item 2",
+                "x": 20,
+                "y": 117,
+                "w": 208,
+                "h": 8,
+                "size": [
+                  "FILL",
+                  "FIXED"
+                ],
+                "clip": true,
+                "c": [
+                  {
+                    "t": "RECTANGLE",
+                    "n": "Item",
+                    "x": 0,
+                    "y": 0,
+                    "w": 96,
+                    "h": 8,
+                    "size": [
+                      "FIXED",
+                      "FIXED"
+                    ],
+                    "r": 4,
+                    "fill": [
+                      "color/text/tertiary"
+                    ]
+                  },
+                  {
+                    "t": "RECTANGLE",
+                    "n": "Price",
+                    "x": 164,
+                    "y": 0,
+                    "w": 44,
+                    "h": 8,
+                    "size": [
+                      "FIXED",
+                      "FIXED"
+                    ],
+                    "r": 4,
+                    "fill": [
+                      "color/text/tertiary"
+                    ]
+                  }
+                ]
+              },
+              {
+                "t": "FRAME",
+                "n": "Item 3",
+                "x": 20,
+                "y": 137,
+                "w": 208,
+                "h": 8,
+                "size": [
+                  "FILL",
+                  "FIXED"
+                ],
+                "clip": true,
+                "c": [
+                  {
+                    "t": "RECTANGLE",
+                    "n": "Item",
+                    "x": 0,
+                    "y": 0,
+                    "w": 136,
+                    "h": 8,
+                    "size": [
+                      "FIXED",
+                      "FIXED"
+                    ],
+                    "r": 4,
+                    "fill": [
+                      "color/text/tertiary"
+                    ]
+                  },
+                  {
+                    "t": "RECTANGLE",
+                    "n": "Price",
+                    "x": 172,
+                    "y": 0,
+                    "w": 36,
+                    "h": 8,
+                    "size": [
+                      "FIXED",
+                      "FIXED"
+                    ],
+                    "r": 4,
+                    "fill": [
+                      "color/text/tertiary"
+                    ]
+                  }
+                ]
+              },
+              {
+                "t": "FRAME",
+                "n": "Item 4",
+                "x": 20,
+                "y": 157,
+                "w": 208,
+                "h": 8,
+                "size": [
+                  "FILL",
+                  "FIXED"
+                ],
+                "clip": true,
+                "c": [
+                  {
+                    "t": "RECTANGLE",
+                    "n": "Item",
+                    "x": 0,
+                    "y": 0,
+                    "w": 84,
+                    "h": 8,
+                    "size": [
+                      "FIXED",
+                      "FIXED"
+                    ],
+                    "r": 4,
+                    "fill": [
+                      "color/text/tertiary"
+                    ]
+                  },
+                  {
+                    "t": "RECTANGLE",
+                    "n": "Price",
+                    "x": 180,
+                    "y": 0,
+                    "w": 28,
+                    "h": 8,
+                    "size": [
+                      "FIXED",
+                      "FIXED"
+                    ],
+                    "r": 4,
+                    "fill": [
+                      "color/text/tertiary"
+                    ]
+                  }
+                ]
+              },
+              {
+                "t": "FRAME",
+                "n": "Item 5",
+                "x": 20,
+                "y": 177,
+                "w": 208,
+                "h": 8,
+                "size": [
+                  "FILL",
+                  "FIXED"
+                ],
+                "clip": true,
+                "c": [
+                  {
+                    "t": "RECTANGLE",
+                    "n": "Item",
+                    "x": 0,
+                    "y": 0,
+                    "w": 110,
+                    "h": 8,
+                    "size": [
+                      "FIXED",
+                      "FIXED"
+                    ],
+                    "r": 4,
+                    "fill": [
+                      "color/text/tertiary"
+                    ]
+                  },
+                  {
+                    "t": "RECTANGLE",
+                    "n": "Price",
+                    "x": 168,
+                    "y": 0,
+                    "w": 40,
+                    "h": 8,
+                    "size": [
+                      "FIXED",
+                      "FIXED"
+                    ],
+                    "r": 4,
+                    "fill": [
+                      "color/text/tertiary"
+                    ]
+                  }
+                ]
+              },
+              {
+                "t": "RECTANGLE",
+                "n": "Divider",
+                "x": 20,
+                "y": 197,
+                "w": 208,
+                "h": 1,
+                "size": [
+                  "FILL",
+                  "FIXED"
+                ],
+                "fill": [
+                  "color/border/subtle"
+                ]
+              },
+              {
+                "t": "FRAME",
+                "n": "Grand total",
+                "x": 20,
+                "y": 210,
+                "w": 208,
+                "h": 20,
+                "lay": "row",
+                "gap": 0,
+                "pad": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "main": "SPACE_BETWEEN",
+                "cross": "MIN",
+                "size": [
+                  "FILL",
+                  "HUG"
+                ],
+                "clip": true,
+                "c": [
+                  {
+                    "t": "TEXT",
+                    "n": "Grand Total",
+                    "x": 0,
+                    "y": 0,
+                    "w": 78,
+                    "h": 20,
+                    "size": [
+                      "HUG",
+                      "HUG"
+                    ],
+                    "fill": [
+                      "color/text/primary"
+                    ],
+                    "text": "Grand Total",
+                    "style": "Body/M Strong"
+                  },
+                  {
+                    "t": "TEXT",
+                    "n": "Total amount",
+                    "x": 155,
+                    "y": 0,
+                    "w": 53,
+                    "h": 20,
+                    "size": [
+                      "HUG",
+                      "HUG"
+                    ],
+                    "fill": [
+                      "color/text/primary"
+                    ],
+                    "text": "₹612.40",
+                    "style": "Body/M Strong"
+                  }
+                ]
+              },
+              {
+                "t": "FRAME",
+                "n": "Tax lines",
+                "x": 20,
+                "y": 242,
+                "w": 208,
+                "h": 8,
+                "size": [
+                  "FILL",
+                  "FIXED"
+                ],
+                "clip": true,
+                "c": [
+                  {
+                    "t": "RECTANGLE",
+                    "n": "Tax",
+                    "x": 0,
+                    "y": 0,
+                    "w": 64,
+                    "h": 8,
+                    "size": [
+                      "FIXED",
+                      "FIXED"
+                    ],
+                    "r": 4,
+                    "fill": [
+                      "color/border/subtle"
+                    ]
+                  },
+                  {
+                    "t": "RECTANGLE",
+                    "n": "Tax amount",
+                    "x": 176,
+                    "y": 0,
+                    "w": 32,
+                    "h": 8,
+                    "size": [
+                      "FIXED",
+                      "FIXED"
+                    ],
+                    "r": 4,
+                    "fill": [
+                      "color/border/subtle"
+                    ]
+                  }
+                ]
+              },
+              {
+                "t": "TEXT",
+                "n": "Thank you",
+                "x": 90,
+                "y": 262,
+                "w": 68,
+                "h": 18,
+                "size": [
+                  "HUG",
+                  "HUG"
+                ],
+                "fill": [
+                  "color/text/secondary"
+                ],
+                "text": "Thank you",
+                "style": "Caption",
+                "align": "CENTER"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "t": "COMPONENT",
+        "n": "Kind=Bill, Size=Thumb",
+        "x": 409,
+        "y": 25,
+        "w": 44,
+        "h": 44,
+        "size": [
+          "FIXED",
+          "FIXED"
+        ],
+        "fill": [
+          "color/accent/orange-soft"
+        ],
+        "clip": true,
+        "c": [
+          {
+            "t": "RECTANGLE",
+            "n": "Paper",
+            "x": 9,
+            "y": 3,
+            "w": 26,
+            "h": 46,
+            "size": [
+              "FIXED",
+              "FIXED"
+            ],
+            "r": 2,
+            "fill": [
+              "color/bg/surface"
+            ]
+          },
+          {
+            "t": "RECTANGLE",
+            "n": "Line",
+            "x": 13,
+            "y": 8,
+            "w": 12,
+            "h": 2,
+            "size": [
+              "FIXED",
+              "FIXED"
+            ],
+            "r": 1,
+            "fill": [
+              "color/text/tertiary"
+            ]
+          },
+          {
+            "t": "RECTANGLE",
+            "n": "Line",
+            "x": 13,
+            "y": 13,
+            "w": 16,
+            "h": 2,
+            "size": [
+              "FIXED",
+              "FIXED"
+            ],
+            "r": 1,
+            "fill": [
+              "color/text/tertiary"
+            ]
+          },
+          {
+            "t": "RECTANGLE",
+            "n": "Line",
+            "x": 13,
+            "y": 17,
+            "w": 11,
+            "h": 2,
+            "size": [
+              "FIXED",
+              "FIXED"
+            ],
+            "r": 1,
+            "fill": [
+              "color/text/tertiary"
+            ]
+          },
+          {
+            "t": "RECTANGLE",
+            "n": "Line",
+            "x": 13,
+            "y": 21,
+            "w": 14,
+            "h": 2,
+            "size": [
+              "FIXED",
+              "FIXED"
+            ],
+            "r": 1,
+            "fill": [
+              "color/text/tertiary"
+            ]
+          },
+          {
+            "t": "RECTANGLE",
+            "n": "Line",
+            "x": 13,
+            "y": 25,
+            "w": 10,
+            "h": 2,
+            "size": [
+              "FIXED",
+              "FIXED"
+            ],
+            "r": 1,
+            "fill": [
+              "color/text/tertiary"
+            ]
+          },
+          {
+            "t": "RECTANGLE",
+            "n": "Total",
+            "x": 13,
+            "y": 31,
+            "w": 18,
+            "h": 3,
+            "size": [
+              "FIXED",
+              "FIXED"
+            ],
+            "r": 1,
+            "fill": [
+              "color/text/primary"
+            ]
+          },
+          {
+            "t": "RECTANGLE",
+            "n": "Line",
+            "x": 13,
+            "y": 37,
+            "w": 10,
+            "h": 2,
+            "size": [
+              "FIXED",
+              "FIXED"
+            ],
+            "r": 1,
+            "fill": [
+              "color/text/tertiary"
+            ]
+          }
+        ]
+      },
+      {
+        "t": "COMPONENT",
+        "n": "Kind=Cup, Size=Thumb",
+        "x": 477,
+        "y": 25,
+        "w": 44,
+        "h": 44,
+        "size": [
+          "FIXED",
+          "FIXED"
+        ],
+        "fill": [
+          "color/accent/orange-soft"
+        ],
+        "clip": true,
+        "c": [
+          {
+            "t": "ELLIPSE",
+            "n": "Saucer",
+            "x": 5,
+            "y": 31,
+            "w": 34,
+            "h": 9,
+            "size": [
+              "FIXED",
+              "FIXED"
+            ],
+            "fill": [
+              "color/bg/surface"
+            ]
+          },
+          {
+            "t": "RECTANGLE",
+            "n": "Cup",
+            "x": 11,
+            "y": 15,
+            "w": 22,
+            "h": 20,
+            "size": [
+              "FIXED",
+              "FIXED"
+            ],
+            "r": 6,
+            "fill": [
+              "color/bg/surface"
+            ]
+          },
+          {
+            "t": "ELLIPSE",
+            "n": "Handle",
+            "x": 28,
+            "y": 18,
+            "w": 10,
+            "h": 10,
+            "size": [
+              "FIXED",
+              "FIXED"
+            ],
+            "stroke": [
+              "color/bg/surface"
+            ],
+            "sw": 3
+          },
+          {
+            "t": "ELLIPSE",
+            "n": "Coffee",
+            "x": 12,
+            "y": 13,
+            "w": 20,
+            "h": 6,
+            "size": [
+              "FIXED",
+              "FIXED"
+            ],
+            "fill": [
+              "color/accent/orange-edge"
+            ]
+          },
+          {
+            "t": "RECTANGLE",
+            "n": "Steam",
+            "x": 17,
+            "y": 5,
+            "w": 2,
+            "h": 5,
+            "size": [
+              "FIXED",
+              "FIXED"
+            ],
+            "r": 1,
+            "fill": [
+              "color/text/tertiary"
+            ]
+          },
+          {
+            "t": "RECTANGLE",
+            "n": "Steam",
+            "x": 23,
+            "y": 4,
+            "w": 2,
+            "h": 6,
+            "size": [
+              "FIXED",
+              "FIXED"
+            ],
+            "r": 1,
+            "fill": [
+              "color/text/tertiary"
+            ]
+          }
+        ]
+      },
+      {
+        "t": "COMPONENT",
+        "n": "Kind=Price tag, Size=Thumb",
+        "x": 545,
+        "y": 25,
+        "w": 44,
+        "h": 44,
+        "size": [
+          "FIXED",
+          "FIXED"
+        ],
+        "fill": [
+          "color/accent/blue-soft"
+        ],
+        "clip": true,
+        "c": [
+          {
+            "t": "RECTANGLE",
+            "n": "Tag",
+            "x": 10,
+            "y": 5,
+            "w": 24,
+            "h": 36,
+            "size": [
+              "FIXED",
+              "FIXED"
+            ],
+            "r": 4,
+            "fill": [
+              "color/bg/surface"
+            ]
+          },
+          {
+            "t": "ELLIPSE",
+            "n": "Hole",
+            "x": 20,
+            "y": 8,
+            "w": 4,
+            "h": 4,
+            "size": [
+              "FIXED",
+              "FIXED"
+            ],
+            "fill": [
+              "color/accent/blue-soft"
+            ]
+          },
+          {
+            "t": "RECTANGLE",
+            "n": "Brand",
+            "x": 15,
+            "y": 15,
+            "w": 14,
+            "h": 3,
+            "size": [
+              "FIXED",
+              "FIXED"
+            ],
+            "r": 1,
+            "fill": [
+              "color/text/primary"
+            ]
+          },
+          {
+            "t": "RECTANGLE",
+            "n": "Price",
+            "x": 14,
+            "y": 21,
+            "w": 16,
+            "h": 2,
+            "size": [
+              "FIXED",
+              "FIXED"
+            ],
+            "r": 1,
+            "fill": [
+              "color/text/secondary"
+            ]
+          },
+          {
+            "t": "RECTANGLE",
+            "n": "Bar",
+            "x": 14,
+            "y": 28,
+            "w": 1,
+            "h": 8,
+            "size": [
+              "FIXED",
+              "FIXED"
+            ],
+            "fill": [
+              "color/text/primary"
+            ]
+          },
+          {
+            "t": "RECTANGLE",
+            "n": "Bar",
+            "x": 16,
+            "y": 28,
+            "w": 2,
+            "h": 8,
+            "size": [
+              "FIXED",
+              "FIXED"
+            ],
+            "fill": [
+              "color/text/primary"
+            ]
+          },
+          {
+            "t": "RECTANGLE",
+            "n": "Bar",
+            "x": 19,
+            "y": 28,
+            "w": 1,
+            "h": 8,
+            "size": [
+              "FIXED",
+              "FIXED"
+            ],
+            "fill": [
+              "color/text/primary"
+            ]
+          },
+          {
+            "t": "RECTANGLE",
+            "n": "Bar",
+            "x": 21,
+            "y": 28,
+            "w": 2,
+            "h": 8,
+            "size": [
+              "FIXED",
+              "FIXED"
+            ],
+            "fill": [
+              "color/text/primary"
+            ]
+          },
+          {
+            "t": "RECTANGLE",
+            "n": "Bar",
+            "x": 24,
+            "y": 28,
+            "w": 1,
+            "h": 8,
+            "size": [
+              "FIXED",
+              "FIXED"
+            ],
+            "fill": [
+              "color/text/primary"
+            ]
+          },
+          {
+            "t": "RECTANGLE",
+            "n": "Bar",
+            "x": 26,
+            "y": 28,
+            "w": 2,
+            "h": 8,
+            "size": [
+              "FIXED",
+              "FIXED"
+            ],
+            "fill": [
+              "color/text/primary"
+            ]
+          },
+          {
+            "t": "RECTANGLE",
+            "n": "Bar",
+            "x": 29,
+            "y": 28,
+            "w": 1,
+            "h": 8,
+            "size": [
+              "FIXED",
+              "FIXED"
+            ],
+            "fill": [
+              "color/text/primary"
+            ]
+          }
+        ]
+      },
+      {
+        "t": "COMPONENT",
+        "n": "Kind=Cafe bill, Size=Thumb",
+        "x": 613,
+        "y": 25,
+        "w": 44,
+        "h": 44,
+        "size": [
+          "FIXED",
+          "FIXED"
+        ],
+        "fill": [
+          "color/accent/yellow-soft"
+        ],
+        "clip": true,
+        "c": [
+          {
+            "t": "RECTANGLE",
+            "n": "Paper",
+            "x": 9,
+            "y": 3,
+            "w": 26,
+            "h": 46,
+            "size": [
+              "FIXED",
+              "FIXED"
+            ],
+            "r": 2,
+            "fill": [
+              "color/bg/surface"
+            ]
+          },
+          {
+            "t": "RECTANGLE",
+            "n": "Line",
+            "x": 13,
+            "y": 8,
+            "w": 12,
+            "h": 2,
+            "size": [
+              "FIXED",
+              "FIXED"
+            ],
+            "r": 1,
+            "fill": [
+              "color/text/tertiary"
+            ]
+          },
+          {
+            "t": "RECTANGLE",
+            "n": "Line",
+            "x": 13,
+            "y": 13,
+            "w": 16,
+            "h": 2,
+            "size": [
+              "FIXED",
+              "FIXED"
+            ],
+            "r": 1,
+            "fill": [
+              "color/text/tertiary"
+            ]
+          },
+          {
+            "t": "RECTANGLE",
+            "n": "Line",
+            "x": 13,
+            "y": 17,
+            "w": 11,
+            "h": 2,
+            "size": [
+              "FIXED",
+              "FIXED"
+            ],
+            "r": 1,
+            "fill": [
+              "color/text/tertiary"
+            ]
+          },
+          {
+            "t": "RECTANGLE",
+            "n": "Line",
+            "x": 13,
+            "y": 21,
+            "w": 14,
+            "h": 2,
+            "size": [
+              "FIXED",
+              "FIXED"
+            ],
+            "r": 1,
+            "fill": [
+              "color/text/tertiary"
+            ]
+          },
+          {
+            "t": "RECTANGLE",
+            "n": "Line",
+            "x": 13,
+            "y": 25,
+            "w": 10,
+            "h": 2,
+            "size": [
+              "FIXED",
+              "FIXED"
+            ],
+            "r": 1,
+            "fill": [
+              "color/text/tertiary"
+            ]
+          },
+          {
+            "t": "RECTANGLE",
+            "n": "Total",
+            "x": 13,
+            "y": 31,
+            "w": 14,
+            "h": 3,
+            "size": [
+              "FIXED",
+              "FIXED"
+            ],
+            "r": 1,
+            "fill": [
+              "color/text/primary"
+            ]
+          },
+          {
+            "t": "RECTANGLE",
+            "n": "Line",
+            "x": 13,
+            "y": 37,
+            "w": 10,
+            "h": 2,
+            "size": [
+              "FIXED",
+              "FIXED"
+            ],
+            "r": 1,
+            "fill": [
+              "color/text/tertiary"
+            ]
+          }
+        ]
+      },
+      {
+        "t": "COMPONENT",
+        "n": "Kind=Plant, Size=Thumb",
+        "x": 681,
+        "y": 25,
+        "w": 44,
+        "h": 44,
+        "size": [
+          "FIXED",
+          "FIXED"
+        ],
+        "fill": [
+          "color/accent/purple-soft"
+        ],
+        "clip": true,
+        "c": [
+          {
+            "t": "ELLIPSE",
+            "n": "Leaf",
+            "x": 10,
+            "y": 8,
+            "w": 12,
+            "h": 18,
+            "size": [
+              "FIXED",
+              "FIXED"
+            ],
+            "fill": [
+              "color/brand/primary"
+            ]
+          },
+          {
+            "t": "ELLIPSE",
+            "n": "Leaf",
+            "x": 22,
+            "y": 6,
+            "w": 12,
+            "h": 20,
+            "size": [
+              "FIXED",
+              "FIXED"
+            ],
+            "fill": [
+              "color/brand/primary"
+            ]
+          },
+          {
+            "t": "ELLIPSE",
+            "n": "Leaf",
+            "x": 16,
+            "y": 4,
+            "w": 12,
+            "h": 22,
+            "size": [
+              "FIXED",
+              "FIXED"
+            ],
+            "fill": [
+              "color/status/positive"
+            ]
+          },
+          {
+            "t": "RECTANGLE",
+            "n": "Pot",
+            "x": 13,
+            "y": 26,
+            "w": 18,
+            "h": 14,
+            "size": [
+              "FIXED",
+              "FIXED"
+            ],
+            "r": 3,
+            "fill": [
+              "color/accent/orange-edge"
+            ]
+          }
+        ]
+      },
+      {
+        "t": "COMPONENT",
+        "n": "Kind=Sky, Size=Thumb",
+        "x": 749,
+        "y": 25,
+        "w": 44,
+        "h": 44,
+        "size": [
+          "FIXED",
+          "FIXED"
+        ],
+        "fill": [
+          "color/accent/blue-soft"
+        ],
+        "clip": true,
+        "c": [
+          {
+            "t": "ELLIPSE",
+            "n": "Sun",
+            "x": 26,
+            "y": 7,
+            "w": 10,
+            "h": 10,
+            "size": [
+              "FIXED",
+              "FIXED"
+            ],
+            "fill": [
+              "color/accent/yellow"
+            ]
+          },
+          {
+            "t": "ELLIPSE",
+            "n": "Hill",
+            "x": -10,
+            "y": 26,
+            "w": 44,
+            "h": 30,
+            "size": [
+              "FIXED",
+              "FIXED"
+            ],
+            "fill": [
+              "color/brand/edge"
+            ]
+          },
+          {
+            "t": "ELLIPSE",
+            "n": "Hill",
+            "x": 14,
+            "y": 30,
+            "w": 44,
+            "h": 26,
+            "size": [
+              "FIXED",
+              "FIXED"
+            ],
+            "fill": [
+              "color/brand/primary"
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,380 @@
+{
+  "name": "Notice Banner",
+  "id": "1178:120691",
+  "properties": {},
+  "tree": {
+    "t": "COMPONENT",
+    "n": "Notice Banner",
+    "x": 0,
+    "y": 36,
+    "w": 328,
+    "h": 99,
+    "lay": "col",
+    "gap": 0,
+    "pad": [
+      0,
+      0,
+      5,
+      0
+    ],
+    "main": "MIN",
+    "cross": "MIN",
+    "size": [
+      "FIXED",
+      "HUG"
+    ],
+    "c": [
+      {
+        "t": "FRAME",
+        "n": "Banner",
+        "x": 0,
+        "y": 0,
+        "w": 328,
+        "h": 94,
+        "lay": "row",
+        "gap": 8,
+        "pad": [
+          12,
+          12,
+          12,
+          12
+        ],
+        "main": "MIN",
+        "cross": "CENTER",
+        "gapVar": "space/8",
+        "size": [
+          "FILL",
+          "HUG"
+        ],
+        "r": 24,
+        "fill": [
+          "color/bg/surface-raised"
+        ],
+        "stroke": [
+          "color/accent/yellow"
+        ],
+        "sw": 2,
+        "fx": [
+          "DROP_SHADOW(0,5,0,color/accent/yellow-edge)"
+        ],
+        "clip": true,
+        "c": [
+          {
+            "t": "INSTANCE",
+            "n": "Info Row",
+            "x": 14,
+            "y": 14,
+            "w": 268,
+            "h": 66,
+            "lay": "row",
+            "gap": 12,
+            "pad": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "main": "MIN",
+            "cross": "CENTER",
+            "gapVar": "space/12",
+            "size": [
+              "FILL",
+              "HUG"
+            ],
+            "comp": "Info Row",
+            "variant": "State=Default",
+            "props": {
+              "Icon": "Icon/message / Style=3D",
+              "Subtitle": "₹500 or less, from January",
+              "Title": "Fewer SMS for small payments"
+            },
+            "texts": [
+              {
+                "n": "Title",
+                "text": "Fewer SMS for small payments",
+                "style": "Title",
+                "fill": [
+                  "color/text/primary"
+                ]
+              },
+              {
+                "n": "Subtitle",
+                "text": "₹500 or less, from January",
+                "style": "Body/M",
+                "fill": [
+                  "color/text/secondary"
+                ]
+              }
+            ],
+            "nested": [
+              {
+                "n": "Icon",
+                "w": 30,
+                "h": 30,
+                "comp": "Icon/message",
+                "variant": "Style=3D"
+              }
+            ],
+            "c": [
+              {
+                "t": "FRAME",
+                "n": "Icon bubble",
+                "x": 0,
+                "y": 11,
+                "w": 44,
+                "h": 44,
+                "lay": "row",
+                "gap": 0,
+                "pad": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "main": "CENTER",
+                "cross": "CENTER",
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "r": 12,
+                "fill": [
+                  "color/bg/surface-raised"
+                ],
+                "clip": true,
+                "c": [
+                  {
+                    "t": "INSTANCE",
+                    "n": "Icon",
+                    "x": 7,
+                    "y": 7,
+                    "w": 30,
+                    "h": 30,
+                    "size": [
+                      "FIXED",
+                      "FIXED"
+                    ],
+                    "comp": "Icon/message",
+                    "variant": "Style=3D",
+                    "c": [
+                      {
+                        "t": "FRAME",
+                        "n": "Art",
+                        "x": 0,
+                        "y": 0,
+                        "w": 30,
+                        "h": 30,
+                        "size": [
+                          "FIXED",
+                          "FIXED"
+                        ],
+                        "c": [
+                          {
+                            "t": "GROUP",
+                            "n": "Group",
+                            "x": 2,
+                            "y": 5,
+                            "w": 26.3,
+                            "h": 22.4,
+                            "size": [
+                              "FIXED",
+                              "FIXED"
+                            ],
+                            "c": [
+                              {
+                                "t": "VECTOR",
+                                "n": "Vector",
+                                "x": 2,
+                                "y": 5,
+                                "w": 26.3,
+                                "h": 22.4,
+                                "size": [
+                                  "FIXED",
+                                  "FIXED"
+                                ],
+                                "fill": [
+                                  "GRADIENT_LINEAR(#2F9C60,#1E7646)"
+                                ]
+                              }
+                            ]
+                          },
+                          {
+                            "t": "VECTOR",
+                            "n": "Vector",
+                            "x": 2,
+                            "y": 3,
+                            "w": 26.3,
+                            "h": 22.4,
+                            "size": [
+                              "FIXED",
+                              "FIXED"
+                            ],
+                            "fill": [
+                              "GRADIENT_LINEAR(#AEEACA,#52BD82,#2F9C60)"
+                            ]
+                          },
+                          {
+                            "t": "VECTOR",
+                            "n": "Vector",
+                            "x": 5,
+                            "y": 4,
+                            "w": 19.7,
+                            "h": 0.6,
+                            "op": 0.45,
+                            "size": [
+                              "FIXED",
+                              "FIXED"
+                            ],
+                            "fill": [
+                              "#FFFFFF"
+                            ]
+                          },
+                          {
+                            "t": "VECTOR",
+                            "n": "Vector",
+                            "x": 8,
+                            "y": 10,
+                            "w": 3.7,
+                            "h": 3.7,
+                            "size": [
+                              "FIXED",
+                              "FIXED"
+                            ],
+                            "fill": [
+                              "#FFFFFF"
+                            ]
+                          },
+                          {
+                            "t": "VECTOR",
+                            "n": "Vector",
+                            "x": 13,
+                            "y": 10,
+                            "w": 3.7,
+                            "h": 3.7,
+                            "size": [
+                              "FIXED",
+                              "FIXED"
+                            ],
+                            "fill": [
+                              "#FFFFFF"
+                            ]
+                          },
+                          {
+                            "t": "VECTOR",
+                            "n": "Vector",
+                            "x": 19,
+                            "y": 10,
+                            "w": 3.7,
+                            "h": 3.7,
+                            "size": [
+                              "FIXED",
+                              "FIXED"
+                            ],
+                            "fill": [
+                              "#FFFFFF"
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "t": "FRAME",
+                "n": "Text",
+                "x": 56,
+                "y": 0,
+                "w": 212,
+                "h": 66,
+                "lay": "col",
+                "gap": 2,
+                "pad": [
+                  0,
+                  0,
+                  0,
+                  0
+                ],
+                "main": "MIN",
+                "cross": "MIN",
+                "gapVar": "space/2",
+                "size": [
+                  "FILL",
+                  "HUG"
+                ],
+                "clip": true,
+                "c": [
+                  {
+                    "t": "TEXT",
+                    "n": "Title",
+                    "x": 0,
+                    "y": 0,
+                    "w": 212,
+                    "h": 44,
+                    "size": [
+                      "FILL",
+                      "HUG"
+                    ],
+                    "fill": [
+                      "color/text/primary"
+                    ],
+                    "text": "Fewer SMS for small payments",
+                    "style": "Title"
+                  },
+                  {
+                    "t": "TEXT",
+                    "n": "Subtitle",
+                    "x": 0,
+                    "y": 46,
+                    "w": 212,
+                    "h": 20,
+                    "size": [
+                      "FILL",
+                      "HUG"
+                    ],
+                    "fill": [
+                      "color/text/secondary"
+                    ],
+                    "text": "₹500 or less, from January",
+                    "style": "Body/M"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "t": "FRAME",
+            "n": "Chevron right",
+            "x": 290,
+            "y": 35,
+            "w": 24,
+            "h": 24,
+            "size": [
+              "FIXED",
+              "FIXED"
+            ],
+            "clip": true,
+            "c": [
+              {
+                "t": "VECTOR",
+                "n": "Vector",
+                "x": 9,
+                "y": 6,
+                "w": 6,
+                "h": 12,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "stroke": [
+                  "color/text/secondary"
+                ],
+                "sw": 2
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

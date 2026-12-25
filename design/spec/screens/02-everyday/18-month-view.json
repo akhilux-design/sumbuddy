@@ -3,7 +3,7 @@
   "group": "Group/02 Everyday",
   "index": 18,
   "darkId": "906:69117",
-  "lightId": "915:71601",
+  "lightId": "1723:163620",
   "tree": {
     "t": "FRAME",
     "n": "Month view",
@@ -166,7 +166,7 @@
             "x": 16,
             "y": 8,
             "w": 328,
-            "h": 193,
+            "h": 247,
             "lay": "col",
             "gap": 16,
             "pad": [
@@ -188,8 +188,10 @@
             ],
             "clip": true,
             "comp": "Month Card",
-            "variant": "State=Newest month",
+            "variant": "State=Newest month, Income line=Row",
             "props": {
+              "Income": "+₹85,000",
+              "Show income": true,
               "Count": "42 expenses",
               "Month": "November 2026",
               "Amount": "₹18,240",
@@ -238,6 +240,22 @@
                 "fill": [
                   "color/text/secondary"
                 ]
+              },
+              {
+                "n": "Income label",
+                "text": "Income",
+                "style": "Body/M Strong",
+                "fill": [
+                  "color/text/secondary"
+                ]
+              },
+              {
+                "n": "Income amount",
+                "text": "+₹85,000",
+                "style": "Amount/M",
+                "fill": [
+                  "color/text/primary"
+                ]
               }
             ],
             "nested": [
@@ -254,7 +272,7 @@
             "t": "TEXT",
             "n": "By category",
             "x": 16,
-            "y": 213,
+            "y": 267,
             "w": 104,
             "h": 16,
             "size": [
@@ -272,7 +290,7 @@
             "t": "FRAME",
             "n": "Categories",
             "x": 16,
-            "y": 241,
+            "y": 295,
             "w": 328,
             "h": 372,
             "lay": "col",
@@ -690,9 +708,160 @@
           },
           {
             "t": "TEXT",
+            "n": "Income label",
+            "x": 16,
+            "y": 679,
+            "w": 61,
+            "h": 16,
+            "size": [
+              "HUG",
+              "HUG"
+            ],
+            "fill": [
+              "color/text/secondary"
+            ],
+            "text": "Income",
+            "style": "Label",
+            "textCase": "UPPER"
+          },
+          {
+            "t": "FRAME",
+            "n": "Income",
+            "x": 16,
+            "y": 707,
+            "w": 328,
+            "h": 68,
+            "lay": "col",
+            "gap": 8,
+            "pad": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "main": "MIN",
+            "cross": "MIN",
+            "gapVar": "space/8",
+            "size": [
+              "FILL",
+              "HUG"
+            ],
+            "c": [
+              {
+                "t": "INSTANCE",
+                "n": "Expense Row (income category)",
+                "x": 0,
+                "y": 0,
+                "w": 328,
+                "h": 68,
+                "lay": "row",
+                "gap": 12,
+                "pad": [
+                  12,
+                  12,
+                  12,
+                  12
+                ],
+                "main": "MIN",
+                "cross": "CENTER",
+                "gapVar": "space/12",
+                "size": [
+                  "FILL",
+                  "HUG"
+                ],
+                "r": 16,
+                "fill": [
+                  "color/bg/surface"
+                ],
+                "comp": "Expense Row",
+                "variant": "Kind=Personal, State=Default",
+                "props": {
+                  "Icon": "Icon/bank / Style=3D",
+                  "Amount": "+₹85,000",
+                  "Subtitle": "1 payment",
+                  "Meta": "",
+                  "Title": "Salary"
+                },
+                "texts": [
+                  {
+                    "n": "Title",
+                    "text": "Salary",
+                    "style": "Title",
+                    "fill": [
+                      "color/text/primary"
+                    ]
+                  },
+                  {
+                    "n": "Subtitle",
+                    "text": "1 payment",
+                    "style": "Caption",
+                    "fill": [
+                      "color/text/secondary"
+                    ]
+                  },
+                  {
+                    "n": "Amount",
+                    "text": "+₹85,000",
+                    "style": "Amount/M",
+                    "fill": [
+                      "color/text/primary"
+                    ]
+                  }
+                ],
+                "nested": [
+                  {
+                    "n": "Icon",
+                    "w": 30,
+                    "h": 30,
+                    "comp": "Icon/bank",
+                    "variant": "Style=3D"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "t": "INSTANCE",
+            "n": "Add income button",
+            "x": 16,
+            "y": 787,
+            "w": 328,
+            "h": 49,
+            "lay": "col",
+            "gap": 0,
+            "pad": [
+              0,
+              0,
+              5,
+              0
+            ],
+            "main": "MIN",
+            "cross": "MIN",
+            "size": [
+              "FILL",
+              "HUG"
+            ],
+            "comp": "Button",
+            "variant": "Style=Secondary, Size=Medium, State=Default",
+            "props": {
+              "Label": "+ Add income"
+            },
+            "texts": [
+              {
+                "n": "Label",
+                "text": "+ Add income",
+                "style": "Button",
+                "fill": [
+                  "color/text/primary"
+                ]
+              }
+            ]
+          },
+          {
+            "t": "TEXT",
             "n": "Today",
             "x": 16,
-            "y": 625,
+            "y": 848,
             "w": 50,
             "h": 16,
             "size": [
@@ -710,7 +879,7 @@
             "t": "FRAME",
             "n": "Today rows",
             "x": 16,
-            "y": 653,
+            "y": 876,
             "w": 328,
             "h": 144,
             "lay": "col",

@@ -3,7 +3,7 @@
   "group": "Group/02 Everyday",
   "index": 8,
   "darkId": "1089:78791",
-  "lightId": "1098:88663",
+  "lightId": "1722:162023",
   "tree": {
     "t": "FRAME",
     "n": "Expense detail",
@@ -306,7 +306,7 @@
                 "comp": "Info Row",
                 "variant": "State=Default",
                 "props": {
-                  "Icon": "Icon/box / Style=3D",
+                  "Icon": "Icon/plus / Style=3D",
                   "Subtitle": "Paid to",
                   "Title": "Priya Nair"
                 },
@@ -333,7 +333,7 @@
                     "n": "Icon",
                     "w": 30,
                     "h": 30,
-                    "comp": "Icon/box",
+                    "comp": "Icon/plus",
                     "variant": "Style=3D"
                   }
                 ]
@@ -363,7 +363,7 @@
                 "comp": "Info Row",
                 "variant": "State=Default",
                 "props": {
-                  "Icon": "Icon/box / Style=3D",
+                  "Icon": "Icon/plus / Style=3D",
                   "Subtitle": "Category",
                   "Title": "Other"
                 },
@@ -390,7 +390,7 @@
                     "n": "Icon",
                     "w": 30,
                     "h": 30,
-                    "comp": "Icon/box",
+                    "comp": "Icon/plus",
                     "variant": "Style=3D"
                   }
                 ]

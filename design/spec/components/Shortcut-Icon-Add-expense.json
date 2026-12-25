@@ -1,0 +1,71 @@
+{
+  "name": "Shortcut Icon/Add expense",
+  "id": "1175:97137",
+  "properties": {},
+  "tree": {
+    "t": "COMPONENT",
+    "n": "Shortcut Icon/Add expense",
+    "x": 0,
+    "y": 36,
+    "w": 108,
+    "h": 108,
+    "size": [
+      "FIXED",
+      "FIXED"
+    ],
+    "fill": [
+      "color/brand/edge"
+    ],
+    "clip": true,
+    "c": [
+      {
+        "t": "INSTANCE",
+        "n": "Glyph",
+        "x": 36,
+        "y": 36,
+        "w": 36,
+        "h": 36,
+        "size": [
+          "FIXED",
+          "FIXED"
+        ],
+        "comp": "Icon/plus",
+        "variant": "Style=Line",
+        "c": [
+          {
+            "t": "VECTOR",
+            "n": "Vector",
+            "x": 18,
+            "y": 8,
+            "w": 0,
+            "h": 21,
+            "size": [
+              "FIXED",
+              "FIXED"
+            ],
+            "stroke": [
+              "color/text/inverse"
+            ],
+            "sw": 3
+          },
+          {
+            "t": "VECTOR",
+            "n": "Vector",
+            "x": 8,
+            "y": 18,
+            "w": 21,
+            "h": 0,
+            "size": [
+              "FIXED",
+              "FIXED"
+            ],
+            "stroke": [
+              "color/text/inverse"
+            ],
+            "sw": 3
+          }
+        ]
+      }
+    ]
+  }
+}

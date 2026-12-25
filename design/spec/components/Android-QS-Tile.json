@@ -1,0 +1,338 @@
+{
+  "name": "Android QS Tile",
+  "id": "1178:121411",
+  "properties": {
+    "Label#1178:0": {
+      "type": "TEXT",
+      "defaultValue": "Add expense"
+    },
+    "Subtitle#1178:3": {
+      "type": "TEXT",
+      "defaultValue": "SumBuddy"
+    },
+    "Icon#1178:6": {
+      "type": "INSTANCE_SWAP",
+      "defaultValue": "103:107",
+      "defaultName": "Icon/plus / Style=Line"
+    },
+    "Chevron#1430:0": {
+      "type": "BOOLEAN",
+      "defaultValue": false
+    },
+    "State": {
+      "type": "VARIANT",
+      "defaultValue": "Inactive",
+      "variantOptions": [
+        "Inactive",
+        "Active"
+      ]
+    }
+  },
+  "tree": {
+    "t": "COMPONENT_SET",
+    "n": "Android QS Tile",
+    "x": 0,
+    "y": 36,
+    "w": 394,
+    "h": 122,
+    "lay": "row",
+    "gap": 24,
+    "pad": [
+      24,
+      24,
+      24,
+      24
+    ],
+    "main": "MIN",
+    "cross": "MIN",
+    "gapVar": "space/24",
+    "size": [
+      "HUG",
+      "HUG"
+    ],
+    "r": 16,
+    "stroke": [
+      "color/border/subtle"
+    ],
+    "sw": 1,
+    "dash": [
+      6,
+      6
+    ],
+    "clip": true,
+    "c": [
+      {
+        "t": "COMPONENT",
+        "n": "State=Inactive",
+        "x": 25,
+        "y": 25,
+        "w": 160,
+        "h": 72,
+        "lay": "row",
+        "gap": 8,
+        "pad": [
+          16,
+          16,
+          16,
+          16
+        ],
+        "main": "MIN",
+        "cross": "CENTER",
+        "gapVar": "space/8",
+        "size": [
+          "FIXED",
+          "FIXED"
+        ],
+        "r": 24,
+        "fill": [
+          "color/bg/surface-raised"
+        ],
+        "c": [
+          {
+            "t": "INSTANCE",
+            "n": "Icon",
+            "x": 16,
+            "y": 24,
+            "w": 24,
+            "h": 24,
+            "size": [
+              "FIXED",
+              "FIXED"
+            ],
+            "comp": "Icon/plus",
+            "variant": "Style=Line",
+            "c": [
+              {
+                "t": "VECTOR",
+                "n": "Vector",
+                "x": 12,
+                "y": 5,
+                "w": 0,
+                "h": 14,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "stroke": [
+                  "color/text/primary"
+                ],
+                "sw": 2
+              },
+              {
+                "t": "VECTOR",
+                "n": "Vector",
+                "x": 5,
+                "y": 12,
+                "w": 14,
+                "h": 0,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "stroke": [
+                  "color/text/primary"
+                ],
+                "sw": 2
+              }
+            ]
+          },
+          {
+            "t": "FRAME",
+            "n": "Text",
+            "x": 48,
+            "y": 16,
+            "w": 96,
+            "h": 40,
+            "lay": "col",
+            "gap": 0,
+            "pad": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "main": "MIN",
+            "cross": "MIN",
+            "size": [
+              "FILL",
+              "HUG"
+            ],
+            "clip": true,
+            "c": [
+              {
+                "t": "TEXT",
+                "n": "Label",
+                "x": 0,
+                "y": 0,
+                "w": 96,
+                "h": 20,
+                "size": [
+                  "FILL",
+                  "HUG"
+                ],
+                "fill": [
+                  "color/text/primary"
+                ],
+                "text": "Add expense",
+                "style": "Body/M Strong"
+              },
+              {
+                "t": "TEXT",
+                "n": "Subtitle",
+                "x": 0,
+                "y": 20,
+                "w": 96,
+                "h": 20,
+                "size": [
+                  "FILL",
+                  "HUG"
+                ],
+                "fill": [
+                  "color/text/secondary"
+                ],
+                "text": "SumBuddy",
+                "style": "Body/M"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "t": "COMPONENT",
+        "n": "State=Active",
+        "x": 209,
+        "y": 25,
+        "w": 160,
+        "h": 72,
+        "lay": "row",
+        "gap": 8,
+        "pad": [
+          16,
+          16,
+          16,
+          16
+        ],
+        "main": "MIN",
+        "cross": "CENTER",
+        "gapVar": "space/8",
+        "size": [
+          "FIXED",
+          "FIXED"
+        ],
+        "r": 24,
+        "fill": [
+          "color/brand/primary"
+        ],
+        "c": [
+          {
+            "t": "INSTANCE",
+            "n": "Icon",
+            "x": 16,
+            "y": 24,
+            "w": 24,
+            "h": 24,
+            "size": [
+              "FIXED",
+              "FIXED"
+            ],
+            "comp": "Icon/plus",
+            "variant": "Style=Line",
+            "c": [
+              {
+                "t": "VECTOR",
+                "n": "Vector",
+                "x": 12,
+                "y": 5,
+                "w": 0,
+                "h": 14,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "stroke": [
+                  "color/text/on-brand"
+                ],
+                "sw": 2
+              },
+              {
+                "t": "VECTOR",
+                "n": "Vector",
+                "x": 5,
+                "y": 12,
+                "w": 14,
+                "h": 0,
+                "size": [
+                  "FIXED",
+                  "FIXED"
+                ],
+                "stroke": [
+                  "color/text/on-brand"
+                ],
+                "sw": 2
+              }
+            ]
+          },
+          {
+            "t": "FRAME",
+            "n": "Text",
+            "x": 48,
+            "y": 16,
+            "w": 96,
+            "h": 40,
+            "lay": "col",
+            "gap": 0,
+            "pad": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "main": "MIN",
+            "cross": "MIN",
+            "size": [
+              "FILL",
+              "HUG"
+            ],
+            "clip": true,
+            "c": [
+              {
+                "t": "TEXT",
+                "n": "Label",
+                "x": 0,
+                "y": 0,
+                "w": 96,
+                "h": 20,
+                "size": [
+                  "FILL",
+                  "HUG"
+                ],
+                "fill": [
+                  "color/text/on-brand"
+                ],
+                "text": "Add expense",
+                "style": "Body/M Strong"
+              },
+              {
+                "t": "TEXT",
+                "n": "Subtitle",
+                "x": 0,
+                "y": 20,
+                "w": 96,
+                "h": 20,
+                "size": [
+                  "FILL",
+                  "HUG"
+                ],
+                "fill": [
+                  "color/text/on-brand"
+                ],
+                "text": "SumBuddy",
+                "style": "Body/M"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

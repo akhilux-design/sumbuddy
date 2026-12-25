@@ -116,9 +116,10 @@ Toggle, Expense Row, Option Card, Input and Icon/check-circle instances. There a
 - **Predictive back** (`384:253`). During a back swipe the leaving screen follows the finger: it shrinks to 90% and
   moves toward the swiped edge while the screen under it slides in. On release it carries the finger's speed and
   springs away, or back if the swipe is cancelled. Spring: spring/screen from the release velocity. Haptic: none.
-- **Tab change** (`384:269`). One green pill slides from the old tab to the new one; its x and width spring with a
-  slight overshoot. The new label fades in, the tab content fades in from 96%, and a light selection tick plays.
-  Spring: spring/pill (pill), spring/screen (content). Haptic: haptic/selection.
+- **Tab change** (`384:269`). Five tabs, the plus in the middle. One green pill slides from the old tab to the new
+  one; its x and width spring with a slight overshoot. On the plus it says "Add" and covers the plus's circle, so no
+  second plus shows beside it. The new label fades in, the tab content fades in from 96%, and a light selection tick
+  plays. Spring: spring/pill (pill), spring/screen (content). Haptic: haptic/selection.
 - **Bottom sheet** (`384:330`). The sheet rises from below as the scrim fades in. Dragged down and let go, it keeps
   the finger's speed: past 30% of its height or faster than 1000 dp/s it closes, otherwise it springs back up.
   Spring: spring/screen (open, close), spring/default (settle after a drag). Haptic: threshold-in and threshold-out at

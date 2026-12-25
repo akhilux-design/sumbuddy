@@ -3,7 +3,8 @@
 Figma node 431:680 (component set, added 2026-11-20). Full dump: `Bottom-Nav-Icon.json`. Picture: `Bottom-Nav-Icon.png`.
 
 An inactive tab of the Bottom Nav: only the tab's line icon in a 48 touch area. It is used only inside Bottom Nav
-(`Bottom-Nav.md`), as the nested instances of the three tabs that are not active.
+(`Bottom-Nav.md`), as the nested instances of the tabs that are not open. The fifth item, Add, is not one of them: at
+rest it is a Bottom Nav Add (`Bottom-Nav-Add.md`).
 
 ## Properties
 - `Tab` (variant): Home (default), Groups, Activity, You. It sets the icon.
