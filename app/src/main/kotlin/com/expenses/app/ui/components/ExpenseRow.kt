@@ -1,6 +1,5 @@
 package com.expenses.app.ui.components
 
-import android.icu.text.BreakIterator
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -17,7 +16,6 @@ import androidx.compose.ui.layout.FirstBaseline
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
@@ -26,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import com.expenses.app.ui.components.core.AppText
 import com.expenses.app.ui.components.core.IconBubble
 import com.expenses.app.ui.components.core.IconBubbleSize
+import com.expenses.app.ui.components.core.breaksAWord
 import com.expenses.app.ui.format.upiIdLineBreaks
 import com.expenses.app.ui.icons.AppIcon
 import com.expenses.app.ui.theme.AppTheme
@@ -256,16 +255,6 @@ private fun BoxWithConstraintsScope.amountPlace(title: String, subtitle: String,
         !breaksAWord(shownTitle, type.title, besideIcon - gap - amountWidth) -> AmountPlace.BesideTheTitle
         else -> AmountPlace.UnderTheTitle
     }
-}
-
-/**
- * True when a line of this text ends inside a word, because the word is wider than the line. A line may end after a space
- * or a hyphen, and after the "@" of a UPI ID ([upiIdLineBreaks]).
- */
-private fun TextLayoutResult.breaksAWord(): Boolean {
-    if (lineCount < 2) return false
-    val lineEnds = BreakIterator.getLineInstance().apply { setText(layoutInput.text.text) }
-    return (0 until lineCount - 1).any { !lineEnds.isBoundary(getLineEnd(it)) }
 }
 
 /** Colour of the note under the amount for each kind. */
