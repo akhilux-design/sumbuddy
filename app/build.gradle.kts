@@ -23,8 +23,8 @@ android {
         applicationId = providers.gradleProperty("app.applicationId").get()
         minSdk = 26
         targetSdk = 36
-        versionCode = 7
-        versionName = "0.4.0"
+        versionCode = 8
+        versionName = "1.0.0"
 
         val linkHost = providers.gradleProperty("app.linkHost").get()
         // The host links had before (app.oldLinkHost.<link host>): still opened, never used for a new link. The key
