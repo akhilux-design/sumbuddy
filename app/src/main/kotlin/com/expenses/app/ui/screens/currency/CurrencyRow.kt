@@ -17,6 +17,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -25,12 +26,15 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.dp
 import com.expenses.app.ui.components.AppButton
 import com.expenses.app.ui.components.ButtonSize
 import com.expenses.app.ui.components.ButtonStyle
 import com.expenses.app.ui.components.core.AppText
+import com.expenses.app.ui.components.core.breaksAWord
 import com.expenses.app.ui.format.CurrencyInfo
 import com.expenses.app.ui.format.ReadAmountsIn
 import com.expenses.app.ui.theme.AppTheme
@@ -122,12 +126,17 @@ private fun typedMarkDensity(mark: String, style: TextStyle): Density {
  * One currency in a list (DG14): its [CurrencyTile], its [title] and [subtitle] one above the other, and [trailing]
  * at the end (the tick, Remove, the Tag "ADDED"). Amounts in [subtitle] are read in [code]'s currency by name.
  *
+ * Where a word or an amount of the two texts would break beside [trailing] ("IDR 12,450,000 in November" beside Remove on a
+ * narrow phone, a large text size), [trailing] goes under them, at their start, as the amount of an Expense Row does (W14
+ * review, BW14-14; not drawn in the design).
+ *
  * @param code the currency's ISO 4217 code.
  * @param title the currency's name, "US dollar".
  * @param subtitle "$412.50 in November" on the sheet, "USD · $1,234.50" on Add a currency.
  * @param look where it is drawn ([CurrencyRowLook]).
  * @param interaction what a tap does, applied inside the row's rounded shape (a radio button on the sheet, a button on
  * Add a currency); [Modifier] for a row that opens nothing.
+ * @param trailingMayGoUnder false for a [trailing] that stays at the end whatever breaks: the tick, which is too small to help.
  * @param trailing what sits at the end, if anything.
  */
 @Composable
@@ -138,12 +147,26 @@ fun CurrencyRow(
     look: CurrencyRowLook,
     modifier: Modifier = Modifier,
     interaction: Modifier = Modifier,
+    trailingMayGoUnder: Boolean = true,
     trailing: (@Composable RowScope.() -> Unit)? = null,
 ) {
     val sheet = look == CurrencyRowLook.Sheet
     val shape = RoundedCornerShape(Radius.lg)
+    val titleStyle = if (sheet) AppTheme.type.bodyL else AppTheme.type.title
+    val subtitleStyle = if (sheet) AppTheme.type.bodyM else AppTheme.type.caption
+    val measurer = rememberTextMeasurer()
     ReadAmountsIn(code) {
-        Row(
+        Layout(
+            contents = listOf(
+                { CurrencyTile(code = code, onRaised = sheet) },
+                {
+                    Column(verticalArrangement = Arrangement.spacedBy(Space.s2)) {
+                        AppText(text = title, style = titleStyle, color = AppTheme.colors.textPrimary)
+                        AppText(text = subtitle, style = subtitleStyle, color = AppTheme.colors.textSecondary)
+                    }
+                },
+                { if (trailing != null) Row(content = trailing) },
+            ),
             modifier = modifier
                 .fillMaxWidth()
                 .heightIn(min = if (sheet) SheetRowHeight else CardRowHeight)
@@ -154,23 +177,33 @@ fun CurrencyRow(
                 // parts sit centred where the design draws them (the tile 12 down, the texts 9) and the row grows only
                 // with larger text.
                 .padding(horizontal = Space.s12, vertical = if (sheet) Space.s4 else Space.s12),
-            horizontalArrangement = Arrangement.spacedBy(if (sheet) Space.s16 else Space.s12),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            CurrencyTile(code = code, onRaised = sheet)
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.s2)) {
-                AppText(
-                    text = title,
-                    style = if (sheet) AppTheme.type.bodyL else AppTheme.type.title,
-                    color = AppTheme.colors.textPrimary,
-                )
-                AppText(
-                    text = subtitle,
-                    style = if (sheet) AppTheme.type.bodyM else AppTheme.type.caption,
-                    color = AppTheme.colors.textSecondary,
-                )
+        ) { (tiles, texts, ends), constraints ->
+            val loose = constraints.copy(minWidth = 0, minHeight = 0)
+            val gap = (if (sheet) Space.s16 else Space.s12).roundToPx()
+            val tile = tiles.single().measure(loose)
+            val textStart = tile.width + gap
+            val textWidth = (constraints.maxWidth - textStart).coerceAtLeast(0)
+            val end = ends.firstOrNull()?.measure(loose.copy(maxWidth = textWidth))?.takeIf { it.width > 0 }
+            val besideEnd = if (end == null) textWidth else (textWidth - gap - end.width).coerceAtLeast(0)
+            fun breaks(text: String, style: TextStyle) =
+                measurer.measure(text, style, constraints = Constraints(maxWidth = besideEnd)).breaksAWord()
+            val under = end != null && trailingMayGoUnder && (breaks(title, titleStyle) || breaks(subtitle, subtitleStyle))
+            val words = texts.single().measure(loose.copy(maxWidth = if (under) textWidth else besideEnd))
+            // Remove has 12 of its own above its word and 16 beside it, so the word starts where the texts do.
+            val endTop = words.height + if (sheet) 0 else Space.s8.roundToPx()
+            val endInset = if (sheet) Space.s16.roundToPx() else 0
+            val wordsHeight = if (under && end != null) endTop + end.height else words.height
+            val height = constraints.constrainHeight(maxOf(tile.height, wordsHeight, end?.height ?: 0))
+            fun middle(of: Int) = Alignment.CenterVertically.align(of, height)
+            layout(constraints.maxWidth, height) {
+                tile.placeRelative(0, middle(tile.height))
+                words.placeRelative(textStart, middle(wordsHeight))
+                when {
+                    end == null -> Unit
+                    under -> end.placeRelative(textStart - endInset, middle(wordsHeight) + endTop)
+                    else -> end.placeRelative(constraints.maxWidth - end.width, middle(end.height))
+                }
             }
-            trailing?.invoke(this)
         }
     }
 }

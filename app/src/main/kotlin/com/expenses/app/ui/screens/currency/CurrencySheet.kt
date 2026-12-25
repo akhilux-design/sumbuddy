@@ -133,6 +133,7 @@ private fun SheetItem(
                         onEvent(CurrencySheetEvent.Choose(item.code))
                     },
                 ),
+                trailingMayGoUnder = !item.selected,
             ) {
                 when {
                     item.selected -> LineIcon(icon = AppIcon.Check, size = TickSize, tint = AppTheme.colors.textPrimary)

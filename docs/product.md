@@ -110,6 +110,9 @@ user chooses to share go to the server.
   name, on its first line, and the small lines go under both; when a word of the name does not fit beside it either, the
   amount goes under the name's small line. Every other row stays as drawn, and so does every row at the normal size
   (2026-12-25, 1.0.0).
+- Other parts that stand beside each other go under each other when a word, a number or a label would be cut or break
+  between them: two tiles, a currency's button, a banner's button, two text buttons, the tag beside a title. A tile's
+  number gets smaller first, down to 16sp (2026-12-25, 1.0.0).
 
 ## Version 1 scope
 

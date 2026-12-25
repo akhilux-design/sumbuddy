@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -27,13 +26,16 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import com.expenses.app.ui.components.core.EdgeHeight
@@ -95,7 +97,7 @@ private class PillSlots {
  * option that is not chosen shows the flat overlay on its label area.
  *
  * 1.0.0 part E3 (`Segmented Toggle (E)`, build/keep/v1.0.0/spec-E.md E 128 to E 132, E 142 to E 144): [fullWidth] makes
- * the track fill the width it is given, each option taking half, its label centred (Lent | Borrowed). [locked] is the
+ * the track fill the width it is given, each option taking half while its label fits, its label centred (Lent | Borrowed). [locked] is the
  * State=Disabled variant (E 144): the chosen option is a flat face in `color/bg/on-raised` with no edge and the 16dp
  * line lock before its label, its words in `color/text/secondary` and the other's in `color/text/tertiary`; nothing
  * reacts to a tap, and screen readers hear only [locked]'s words ("Borrowed, selected, locked. …").
@@ -106,7 +108,7 @@ private class PillSlots {
  * @param onSelectedChange called with the other option when the user taps it. Tapping the option that is
  * already chosen does nothing.
  * @param modifier layout changes from the caller, applied to the track.
- * @param fullWidth 1.0.0: true fills the width given, the two options sharing it equally.
+ * @param fullWidth 1.0.0: true fills the width given, the two options sharing it equally while both labels fit.
  * @param locked 1.0.0: what a screen reader says of the toggle while the side cannot change, which also draws it
  * State=Disabled; null for a toggle that can be used.
  * @param role 1.0.0 part I (S22): what each option is for screen readers: [Role.Tab] for a toggle that switches what the
@@ -136,7 +138,8 @@ fun SegmentedToggle(
     // Locked, the face is flat and centred on the labels, which both sit where an option that is not chosen sits.
     val faceColor = if (isLocked) colors.bgOnRaised else colors.brandPrimary
     val edgeColor = colors.brandEdge
-    Row(
+    SegmentTrack(
+        fullWidth = fullWidth,
         modifier = modifier
             .then(if (fullWidth) Modifier.fillMaxWidth() else Modifier)
             .then(if (locked != null) Modifier.clearAndSetSemantics { contentDescription = locked } else Modifier)
@@ -162,7 +165,6 @@ fun SegmentedToggle(
                 }
             }
             .selectableGroup(),
-        verticalAlignment = Alignment.CenterVertically,
     ) {
         Segment(
             label = left,
@@ -190,19 +192,51 @@ fun SegmentedToggle(
 }
 
 /**
+ * The two options side by side, each as wide as its label needs; or, [fullWidth], over the whole track in equal halves. When
+ * a label does not fit its half ("Borrowed" with its lock at the largest text), that option takes what it needs and the
+ * other the rest, so neither word is cut (W14 review, BW14-31); where both need more than there is, each gets its part of it.
+ */
+@Composable
+private fun SegmentTrack(fullWidth: Boolean, modifier: Modifier, options: @Composable () -> Unit) {
+    if (!fullWidth) {
+        Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) { options() }
+        return
+    }
+    Layout(content = options, modifier = modifier) { (left, right), constraints ->
+        val track = constraints.maxWidth
+        val leftNeeds = left.maxIntrinsicWidth(Constraints.Infinity)
+        val rightNeeds = right.maxIntrinsicWidth(Constraints.Infinity)
+        val half = track / 2
+        val leftWidth = when {
+            leftNeeds <= half && rightNeeds <= track - half -> half
+            leftNeeds + rightNeeds > track -> (track.toLong() * leftNeeds / (leftNeeds + rightNeeds)).toInt()
+            leftNeeds > half -> leftNeeds
+            else -> track - rightNeeds
+        }
+        val parts = listOf(left to leftWidth, right to track - leftWidth)
+            .map { (option, width) -> option.measure(constraints.copy(minWidth = width, maxWidth = width, minHeight = 0)) }
+        val height = constraints.constrainHeight(parts.maxOf { it.height })
+        layout(track, height) {
+            parts[0].placeRelative(0, Alignment.CenterVertically.align(parts[0].height, height))
+            parts[1].placeRelative(leftWidth, Alignment.CenterVertically.align(parts[1].height, height))
+        }
+    }
+}
+
+/**
  * One option together with its share of the track's padding, so that touches on the padding count too. Every
  * option keeps the pill's 5dp edge space under its label, so the track does not change when the pill moves. The
  * label of the option that is not chosen sits 2.5dp lower, as the design centres it; it rises as the pill arrives.
  *
  * @param onLabelPlaced gets the label area's place (before the drop), where the pill is drawn.
  * @param chosen how far the pill is at this option, 0 to 1. Read only while placing.
- * @param fullWidth 1.0.0: the option takes half the track and its label is centred in it.
+ * @param fullWidth 1.0.0: the option is as wide as the track gives it ([SegmentTrack]) and its label is centred in it.
  * @param locked 1.0.0: State=Disabled: no tap; the chosen label in `color/text/secondary` after the lock, the other in
  * `color/text/tertiary`.
  * @param role 1.0.0 part I: what the option is for screen readers.
  */
 @Composable
-private fun RowScope.Segment(
+private fun Segment(
     label: String,
     selected: Boolean,
     onSelect: () -> Unit,
@@ -223,7 +257,6 @@ private fun RowScope.Segment(
         else -> colors.textSecondary
     }
     val labelColor = fadingColor(wordColor, label = "segmentLabel")
-    val share = if (fullWidth) Modifier.weight(1f) else Modifier
     val touch = if (locked) {
         Modifier
     } else {
@@ -243,7 +276,7 @@ private fun RowScope.Segment(
             )
             .padding(vertical = SegmentTouchOverhang)
     }
-    Box(modifier = share.then(touch).padding(trackPadding)) {
+    Box(modifier = touch.padding(trackPadding)) {
         Box(modifier = Modifier.padding(bottom = EdgeHeight)) {
             // The label with the padding of the pill around it (4 above and below, 12 at the sides).
             Row(
