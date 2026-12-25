@@ -213,8 +213,8 @@ class ExpenseRepository(
 
     /**
      * Every Card bill payment that happened from [from] (included) to [to] (excluded), oldest first, with its account:
-     * rupee debits in the Card bill category, of every status, not made on a credit card (docs/card-bills.md 2.2, Card
-     * bill payments).
+     * rupee debits in the Card bill category, of every status, not made on a credit card, and of those read from a
+     * notification only the added ones (docs/card-bills.md 2.2, Card bill payments).
      */
     fun observeCardBillPayments(from: Instant, to: Instant): Flow<List<ExpenseWithAccount>> =
         expenses.observeCardBillPayments(from, to)

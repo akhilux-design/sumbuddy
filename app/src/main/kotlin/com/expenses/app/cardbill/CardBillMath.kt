@@ -217,7 +217,8 @@ object CardBillMath {
 
     /**
      * The day [bill] was paid: rupee credits on its card (any status) dated after the statement and up to
-     * [paidWindowEnd], in time order, the day their running sum reaches the bill (D13); null when they never do.
+     * [paidWindowEnd], in time order, the day their running sum reaches the bill (D13); null when they never do. Only
+     * credits an SMS told of: an email or an app's alert closes no bill (1.0.0).
      */
     fun paidOn(bill: CardBill, expenses: List<Expense>, zone: ZoneId): LocalDate? {
         val accountId = bill.accountId ?: return null
@@ -225,7 +226,7 @@ object CardBillMath {
         val end = paidWindowEnd(bill, statement)
         var sum = 0L
         expenses
-            .filter { it.accountId == accountId && it.direction == Direction.CREDIT && it.currency == Expense.INR }
+            .filter { it.accountId == accountId && it.direction == Direction.CREDIT && it.currency == Expense.INR && it.notificationApp == null }
             .map { it to it.occurredAt.atZone(zone).toLocalDate() }
             .filter { (_, day) -> day.isAfter(statement) && !day.isAfter(end) }
             .sortedWith(compareBy({ it.first.occurredAt }, { it.first.id }))
@@ -240,11 +241,13 @@ object CardBillMath {
      * True for a payment that may pay a card bill (D27): a rupee debit in the Card bill category, the person's own (not a
      * friend's mirrored expense), of any status, that the person did not undo the match of (D29), and not made on a
      * credit card ([account]): a card's own spend never pays a card (the parser's rule), even when its payee, such as
-     * CRED RentPay, was guessed as Card bill.
+     * CRED RentPay, was guessed as Card bill. One read from a notification only once the person added it (1.0.0): its
+     * alert may speak of a payment still under way, or of none, and a bill closed by mistake is no more reminded about.
      */
     fun isBillPayment(expense: Expense, account: Account?): Boolean =
         expense.direction == Direction.DEBIT && expense.currency == Expense.INR && expense.category == Category.CARD_BILL &&
             expense.source != ExpenseSource.GROUP && !expense.billMatchUndone &&
+            (expense.notificationApp == null || expense.status == ExpenseStatus.ADDED) &&
             account?.type != AccountType.CREDIT_CARD
 
     /**

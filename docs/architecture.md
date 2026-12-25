@@ -582,7 +582,7 @@ Home's payment card offers "Review all N", which opens Review payments (swipe re
 **After a read**, `NewPaymentsFollowUp.run(result, now, liveFrom)` does the same for SMS and notifications, in this
 order: money in Home may ask about goes on the question list, only when it was read live and arrived in the last 30
 days; the hooks run (settle up, automatic split, lend), and a payment one of them handled gets no "Payment detected";
-the card bill reminders are planned again when a bill or money in is new; then "Payment detected" is posted for each
+the card bill reminders are planned again when a bill or money in is new, or an SMS stands for money in now; then "Payment detected" is posted for each
 new waiting payment at most a day old.
 
 **What acts by itself.** `IngestResult.actsAlone(expense)` is the one place that says it, and settle up and the automatic

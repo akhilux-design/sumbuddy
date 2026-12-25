@@ -85,8 +85,8 @@ class ExpensesApplication : Application() {
             // Card bill reminders are planned at every start (an update, a missed run) and again whenever what they
             // read changes: the reminders switch, the tracking mode, a card switched on or off, a bill stored,
             // replaced, reminded, marked paid or deleted, and a Card bill payment stored, changed into or out of the
-            // category, or its match undone (it may close a bill, docs/card-bills.md D27). The card's own credits come
-            // from SMS reads, which plan them too. Nothing before onboarding is done.
+            // category, added when a notification told of it, or its match undone (it may close a bill, docs/card-bills.md
+            // D27). The card's own credits come from SMS reads, which plan them too. Nothing before onboarding is done.
             container.settings.settings
                 .map { it.onboardingDone }
                 .distinctUntilChanged()

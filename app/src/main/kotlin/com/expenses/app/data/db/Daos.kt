@@ -299,13 +299,13 @@ interface ExpenseDao {
     /**
      * Every Card bill payment from [from] (included) to [to] (excluded), oldest first, with its account: rupee debits in
      * the Card bill category of every status, the person's own (not a friend's mirrored expense), not made on a credit
-     * card (a card's own spend never pays a card). The rules decide which bill each one pays (docs/card-bills.md 2.2,
-     * Card bill payments).
+     * card (a card's own spend never pays a card). One read from a notification is among them only once it is added
+     * (1.0.0). The rules decide which bill each one pays (docs/card-bills.md 2.2, Card bill payments).
      */
     @Transaction
     @Query(
         "SELECT * FROM expenses WHERE direction = 'DEBIT' AND category = 'CARD_BILL' AND currency = 'INR' " +
-            "AND source != 'GROUP' AND occurredAt >= :from AND occurredAt < :to " +
+            "AND source != 'GROUP' AND (notificationApp IS NULL OR status = 'ADDED') AND occurredAt >= :from AND occurredAt < :to " +
             "AND (accountId IS NULL OR accountId NOT IN (SELECT id FROM accounts WHERE type = 'CREDIT_CARD')) " +
             "ORDER BY occurredAt, id",
     )

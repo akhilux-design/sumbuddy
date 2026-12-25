@@ -232,7 +232,7 @@ Spec: `docs/card-bills.md`. Design: `03-getting-paid-back/04` and `20` to `26`, 
   prints, else the only bill still open whose dates hold the payment, else the one whose total is exactly the
   payment; otherwise, or when a bill already marked paid has exactly that total, it pays none and says "Not matched
   to a card bill". Waiting, added and ignored payments all
-  count; part payments add up, and the card's own credit and the bank's debit are never added together (D27). Home
+  count, but one read from a notification only once it is added (1.0.0); part payments add up, and the card's own credit and the bank's debit are never added together (D27). Home
   then says "Bill marked as paid" with Undo for three days (D29, D30). And the Card bill view has "Mark as paid",
   asked first, with "Not paid yet" on the paid bill (D28). There is no "Which bill did this pay?" picker.
 - **Manual mode** shows no card bills on Home and sends no reminders (D16).

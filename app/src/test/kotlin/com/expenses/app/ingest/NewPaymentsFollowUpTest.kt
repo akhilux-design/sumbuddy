@@ -69,8 +69,10 @@ class NewPaymentsFollowUpTest {
 
         followUp().run(IngestResult(detected = listOf(payment(6)), cardBills = listOf(bill)), now)
         followUp().run(IngestResult(credits = listOf(payment(8, direction = Direction.CREDIT))), now)
+        followUp().run(IngestResult(takenOver = listOf(payment(9, direction = Direction.CREDIT))), now)
+        followUp().run(IngestResult(takenOver = listOf(payment(10))), now)
 
-        assertEquals(listOf("reminders", "notify 6", "reminders"), events)
+        assertEquals(listOf("reminders", "notify 6", "reminders", "reminders"), events)
     }
 
     // ---- 1.0.0 part I: Home's question (build/keep/v1.0.0/spec-I.md b3) ----

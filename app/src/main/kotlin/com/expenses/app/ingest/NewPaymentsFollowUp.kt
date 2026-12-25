@@ -3,6 +3,7 @@ package com.expenses.app.ingest
 import com.expenses.app.data.income.IncomeAsk
 import com.expenses.app.data.model.Account
 import com.expenses.app.data.model.Expense
+import com.expenses.parser.Direction
 import java.time.Duration
 import java.time.Instant
 
@@ -52,7 +53,10 @@ class NewPaymentsFollowUp(
 
         val handled = runNewPaymentsHooks(hooks, result)
 
-        if (result.cardBills.isNotEmpty() || result.credits.isNotEmpty()) planCardBillReminders()
+        // Money in on a card pays its bill, also when the SMS only now stands for what an email said before.
+        if (result.cardBills.isNotEmpty() || result.credits.isNotEmpty() || result.takenOver.any { it.direction == Direction.CREDIT }) {
+            planCardBillReminders()
+        }
 
         val notifyFrom = now.minus(NOTIFY_WINDOW)
         for (expense in result.detected) {
