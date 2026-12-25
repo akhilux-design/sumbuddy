@@ -51,10 +51,10 @@ val homeScreenPreviews: List<PreviewEntry> = listOf(
     homePreview(name = "screen-home-whats-new", state = HomeSamples.whatsNew),
     // v0.3.3 82: the sheet "What's new in 0.3.3" over it, the bottom navigation included.
     homePreview(name = "screen-home-whats-new-sheet", state = HomeSamples.whatsNewSheet),
-    // The website's Home and Family month (`scripts/site-assets.mjs`), under the names they had with the month ring of 0.3.3,
-    // which 1.0.0 part I replaced with the Income line. Store screenshot 1.png is the first.
-    homePreview(name = "screen-home-month-ring-payment-detected", state = HomeSamples.default),
-    homePreview(name = "screen-home-family-month-ring", state = HomeSamples.familyMonth),
+    // The website's Home and Family month (`scripts/site-assets.mjs`) and store screenshots 1.png and 7.png
+    // (docs/publishing.md): 02-everyday/00 and 06-family/02. Without a "Last time you split" line, LATEST stands clear of the bar.
+    homePreview(name = "screen-home-payment-detected", state = HomeSamples.f150PaymentWaiting),
+    homePreview(name = "screen-home-family-month", state = HomeSamples.familyMonth),
     // 1.0.0 step S7 (build/keep/v1.0.0/spec-F.md F1), without its floating button since part J: design/spec/v1.0.0 F 150 to
     // F 157.
     // F 157 is F 150 captured with Android's font size at its largest (`adb shell settings put system font_scale 2.0`).

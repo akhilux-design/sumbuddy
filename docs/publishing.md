@@ -104,14 +104,14 @@ the app's own design system: every UI change goes to that page and to these file
 
 **Store screenshots** are `fastlane/metadata/android/en-US/images/phoneScreenshots/1.png` to `8.png`: eight since
 2026-11-22, all shown in the README. In order, with the preview each comes from (the same as `SCREENS` in
-`scripts/site-assets.mjs`): Home (`screen-home-month-ring-payment-detected`), Review payments (`review-payments`),
-Statistics on This month by category (`stats`), a card bill (`cardbill-view`), Your month (`screen-month`), a group
-page (`group-page-owes-you`), Family month (`screen-home-family-month-ring`), Import from Splitwise
-(`screen-splitwise-chosen`). The two Home previews kept their names when the month ring went in 1.0.0. Statistics took
-the place of card bills on Home in 0.3.3. Each is a 1080 x 2400 light-theme capture of a preview with made-up sample
-data: `design/tools/capture.sh <preview> light` on the emulator, with the status bar from the demo mode commands in
-`design/tools/emulator.sh` (9:41, full battery, Wi-Fi, no notification icons). Keep the file names: Orion's listing
-will link to them on `main` (section 5).
+`scripts/site-assets.mjs`): Home (`screen-home-payment-detected`), Review payments (`review-payments`), Statistics on
+This month by category (`stats`), a card bill (`cardbill-view`), Your month (`screen-month`), a group page
+(`group-page-owes-you`), Family month (`screen-home-family-month`), Import from Splitwise (`screen-splitwise-chosen`).
+Statistics took the place of card bills on Home in 0.3.3. Each is a 1080 x 2400 light-theme capture of a preview with
+made-up sample data: `design/tools/capture.sh <preview> light` on the emulator, with the status bar from the demo mode
+commands in `design/tools/emulator.sh` (9:41, full battery, Wi-Fi, no notification icons). Keep the file names: Orion's
+listing will link to them on `main` (section 5). `--screens` writes all sixteen website pictures again: put back the
+ones whose screen looks the same. For 1.0.0 only Home, Your month and Family month are new.
 
 ## 3. Obtainium
 

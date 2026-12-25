@@ -22,8 +22,8 @@ import com.expenses.app.ui.shell.MainScaffold
  * Search (v0.3.3 suggestion 2): "screen-activity-search-button" is 73 (the same as "screen-activity", which now has
  * the search button), "screen-activity-search" 72, "screen-activity-search-nothing-found" 74,
  * "screen-activity-search-by-amount" 75 and "screen-activity-search-blank" the open field with nothing typed (not drawn).
- * Month view, opened from Activity, is "screen-month" (v0.3.3 00-month-view), "screen-month-earlier" (01),
- * "screen-month-first" (02) and "screen-month-empty" (04). "screen-month-swiping" is 83 (suggestion 6) before the
+ * Month view, opened from Activity, is "screen-month" (02-everyday/18-month-view) and, by their v0.3.3 numbers,
+ * "screen-month-earlier" (01), "screen-month-first" (02) and "screen-month-empty" (04). "screen-month-swiping" is 83 before the
  * finger moves: November with October read beside it, to drag on the emulator (`adb shell input motionevent`).
  */
 val activityScreenPreviews: List<PreviewEntry> = listOf(
@@ -36,7 +36,10 @@ val activityScreenPreviews: List<PreviewEntry> = listOf(
     activityPreview(name = "screen-activity-search-nothing-found", state = ActivitySamples.searchNothingFound),
     activityPreview(name = "screen-activity-search-by-amount", state = ActivitySamples.searchByAmount),
     activityPreview(name = "screen-activity-search-blank", state = ActivitySamples.searchBlank),
-    PreviewEntry(name = "screen-month", fullScreen = true) { MonthScreen(state = MonthSamples.default) },
+    // 02-everyday/18: the same ₹85,000 of income as on Home. The website's Month and store screenshot 5.png.
+    PreviewEntry(name = "screen-month", fullScreen = true) {
+        MonthScreen(state = MonthSamples.default.copy(income = MonthSamples.novemberSalary))
+    },
     // v0.3.3 01 and 02: an earlier month (both buttons filled) and the first month with data (Previous a flat ring).
     PreviewEntry(name = "screen-month-earlier", fullScreen = true) { MonthScreen(state = MonthSamples.earlier) },
     PreviewEntry(name = "screen-month-first", fullScreen = true) { MonthScreen(state = MonthSamples.first) },

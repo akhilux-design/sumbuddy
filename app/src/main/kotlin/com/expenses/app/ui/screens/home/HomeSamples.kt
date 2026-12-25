@@ -49,8 +49,7 @@ object HomeSamples {
     )
 
     /**
-     * Design "Home": a payment waiting for a decision, split totals and the latest expense. The store's first screenshot
-     * and the website's Home.
+     * Design "Home": a payment waiting for a decision, split totals and the latest expense.
      */
     val default: HomeUiState = HomeUiState(
         user = arjun,
@@ -374,7 +373,7 @@ object HomeSamples {
 
     /**
      * F 150 "Home (payment waiting)" (and F 157 at the largest text): ₹2,500 to Priya Nair waits; the LATEST label alone
-     * over Uber.
+     * over Uber. The store's first screenshot and the website's Home.
      */
     val f150PaymentWaiting: HomeUiState = default.copy(
         content = tracking.copy(
