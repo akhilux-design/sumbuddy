@@ -13,7 +13,6 @@ import androidx.compose.ui.res.stringResource
 import com.expenses.app.R
 import com.expenses.app.data.category.Category
 import com.expenses.app.data.model.AccountType
-import com.expenses.app.data.model.ExpenseScope
 import com.expenses.app.data.model.ExpenseStatus
 import com.expenses.app.data.model.ExpenseWithAccount
 import com.expenses.app.data.model.PaidWith
@@ -128,7 +127,7 @@ internal fun ExpenseWithAccount.toActivityItem(
         // no currency): listed, "Not counted".
         !expense.category.countsAsSpending || expense.status in ExpenseRepository.SET_ASIDE ->
             ActivityItemDetail.CardBill(expense.category, paidWith)
-        expense.scope == ExpenseScope.FAMILY -> ActivityItemDetail.Pooled(expense.category, paidWith, groupName = null)
+        expense.isFamily -> ActivityItemDetail.Pooled(expense.category, paidWith, groupName = null)
         split != null -> ActivityItemDetail.Split(expense.category, split.totalMinor, split.groupName)
         else -> ActivityItemDetail.Personal(expense.category, paidWith)
     }

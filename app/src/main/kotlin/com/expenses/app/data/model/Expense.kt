@@ -130,6 +130,13 @@ data class Expense(
     val categoryChoice: CategoryChoice
         get() = if (customCategoryId != null) CategoryChoice.custom(customCategoryId) else CategoryChoice(category)
 
+    /**
+     * True when it counts as Family. A Family payment that was then split is a split, not Family (docs/family.md rule 8);
+     * [scope] still says Family, so undoing the split makes it Family again. Lists and figures ask this, never [scope].
+     */
+    val isFamily: Boolean
+        get() = scope == ExpenseScope.FAMILY && groupExpenseId == null
+
     /** This expense in [choice]: its built-in category and its own category (none for a built-in one). */
     fun withChoice(choice: CategoryChoice): Expense = copy(category = choice.category, customCategoryId = choice.customId)
 

@@ -192,6 +192,35 @@ class StatsBuilderTest {
         assertTrue(noteFor(listOf(cash, restoredOwn, friendPaid), paidByMe + ("g2" to label("g2", "goa", "Goa trip", paidByMe = false))))
     }
 
+    /** A Family payment that was then split counts under its group everywhere (docs/family.md rule 8). */
+    @Test fun aFamilyPaymentThatWasSplitIsTheGroups() {
+        val goa = StatsGroup("goa", "Goa trip", false, AvatarColor.Yellow)
+        val content = StatsBuilder.personal(
+            rows = listOf(
+                row(90_000, 3, scope = ExpenseScope.FAMILY, groupExpenseId = "g1", share = 30_000, account = hdfc),
+                row(20_000, 4, scope = ExpenseScope.FAMILY, account = hdfc),
+                // A share of what a friend paid, whatever its scope says.
+                row(10_000, 5, scope = ExpenseScope.FAMILY, groupExpenseId = "g2", share = 5_000, source = ExpenseSource.GROUP),
+            ),
+            accounts = listOf(hdfc),
+            labels = mapOf("g1" to label("g1", "goa", "Goa trip"), "g2" to label("g2", "goa", "Goa trip", paidByMe = false)),
+            groups = listOf(goa),
+            hasFamily = true,
+            range = november,
+            today = today,
+            trackingStart = null,
+            zone = zone,
+        )
+        val people = content.people as StatsPeople.Me
+        assertEquals(
+            listOf(GroupShareKind.Group("goa", "Goa trip", AvatarColor.Yellow) to 35_000L, GroupShareKind.Family to 20_000L),
+            people.groups.map { it.kind to it.totalMinor },
+        )
+        assertTrue(people.friendsInNoAccount)
+        assertEquals(listOf(BiggestMeta.Group("Goa trip"), BiggestMeta.Family, BiggestMeta.Group("Goa trip")), content.time.biggest.map { it.meta })
+        assertEquals(listOf(BiggestMeta.Group("Goa trip"), BiggestMeta.Family, BiggestMeta.Group("Goa trip")), content.rows.map { it.whose })
+    }
+
     @Test fun nothingInTheRangeIsEmpty() {
         val content = StatsBuilder.personal(emptyList(), emptyList(), emptyMap(), emptyList(), false, november, today, null, zone)
         assertTrue(content.isEmpty)

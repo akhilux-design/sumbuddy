@@ -75,6 +75,37 @@ class ActivityViewModelTest {
         assertTrue(rows.single { it.id == ActivityItemId.Expense(blinkit) }.detail is ActivityItemDetail.Personal)
     }
 
+    /**
+     * A Family payment that is then split is a split (docs/family.md rule 8): its row says so, Splits and Me list it and
+     * Family does not. Undoing the split makes it Family again.
+     */
+    @Test fun aFamilyPaymentThatWasSplitReadsAsASplit() = runTest {
+        env.seedGroup(G1)
+        val payment = env.familyPayment(90_000)
+        val split = env.groups.splitPayment(
+            payment, G1, SplitMethod.EQUAL, mapOf(M_ME to null, M_RAHUL to null, M_PRIYA to null), rememberRule = false, auto = false,
+        )
+        val vm = viewModels.keep { ActivityViewModel(env.expenses, ReviewRepository(env.db.reviewDao()), env.clock, env.groups.observeSplitLabels()) }
+        backgroundScope.launch { vm.state.collect {} }
+        suspend fun listed(filter: ActivityFilter): List<ActivityItemId> {
+            vm.onEvent(ActivityEvent.FilterSelected(filter))
+            return vm.state.first { (it?.content as? ActivityContent.Days)?.selectedFilter == filter }!!.rows().map { it.id }
+        }
+        val id = ActivityItemId.Expense(payment)
+
+        val shown = vm.state.first { it != null && it.fromSplitsPaise == 30_000L && it.content is ActivityContent.Days }!!
+        assertEquals(ActivityItemDetail.Split(Category.GROCERIES, 90_000, "Flat 302"), shown.rows().single().detail)
+        assertEquals(listOf(id), listed(ActivityFilter.Splits))
+        assertEquals(listOf(id), listed(ActivityFilter.Me))
+        assertEquals(emptyList<ActivityItemId>(), listed(ActivityFilter.Family))
+
+        env.groups.undoSplit(split)
+        vm.state.first { state -> state?.fromSplitsPaise == 0L && state.spentPaise == 90_000L }
+        assertEquals(listOf(id), listed(ActivityFilter.Family))
+        assertEquals(emptyList<ActivityItemId>(), listed(ActivityFilter.Me))
+        assertTrue(vm.state.value!!.fromSplitsPaise == 0L)
+    }
+
     @Test fun theSplitsFilterListsOnlySplitRows() = runTest {
         val vm = viewModel()
         vm.state.first { state -> state?.rows()?.any { it.detail is ActivityItemDetail.Split } == true }

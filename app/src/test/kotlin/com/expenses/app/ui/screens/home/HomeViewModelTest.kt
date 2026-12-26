@@ -226,6 +226,32 @@ class HomeViewModelTest {
         assertNull(me.familyCaption)
     }
 
+    /** Split, a Family payment is no longer Family (docs/family.md rule 8), so the Family side has nothing of it. */
+    @Test fun withNoFamilyAFamilyPaymentThatWasSplitIsNotOnTheFamilySide() = runTest {
+        env.seedGroup(G1)
+        val groceries = env.familyPayment(234_000, day = 15)
+        val payment = env.familyPayment(90_000, counterparty = "Swiggy", day = 14)
+        val split = env.groups.splitPayment(
+            payment, G1, SplitMethod.EQUAL, mapOf(M_ME to null, M_RAHUL to null, M_PRIYA to null), rememberRule = false, auto = false,
+        )
+        homeView.value = HomeView.Family
+        val vm = viewModel()
+
+        val shown = vm.familySide { it.spentMinor > 0 }
+        assertEquals(234_000L, shown.spentMinor)
+        assertEquals(listOf(ActivityItemId.Expense(groceries)), (shown.content as HomeContent.Tracking).latest.map { it.id })
+        // The Me side counts its share, and its row there is a split's.
+        homeView.value = HomeView.Me
+        val me = vm.state.first { it?.view == HomeView.Me && it.spentMinor == 264_000L }!!
+        val row = (me.content as HomeContent.Tracking).latest.single { it.id == ActivityItemId.Expense(payment) }
+        assertEquals(ActivityItemDetail.Split(Category.GROCERIES, 90_000, "Flat 302"), row.detail)
+
+        // Undone, it is Family again.
+        env.groups.undoSplit(split)
+        homeView.value = HomeView.Family
+        vm.familySide { it.spentMinor == 324_000L }
+    }
+
     @Test fun withNoFamilyACardBillPaymentTaggedFamilyIsListedButNotInTheFamilySpent() = runTest {
         env.familyPayment(45_000, counterparty = "Swiggy", day = 14)
         val cred = env.familyPayment(2_430_000, counterparty = "CRED", day = 15)

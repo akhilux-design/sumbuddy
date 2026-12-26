@@ -4,7 +4,6 @@ import com.expenses.app.data.category.Category
 import com.expenses.app.data.category.CustomCategory
 import com.expenses.app.data.model.Account
 import com.expenses.app.data.model.Expense
-import com.expenses.app.data.model.ExpenseScope
 import com.expenses.app.data.model.ExpenseSource
 import com.expenses.app.data.model.ExpenseStatus
 import com.expenses.app.data.model.ExpenseWithAccount
@@ -87,7 +86,7 @@ internal object StatsBuilder {
             val expense = row.expense
             val label = expense.groupExpenseId?.let(labels::get)
             when {
-                expense.scope == ExpenseScope.FAMILY -> GroupShareKind.Family
+                expense.isFamily -> GroupShareKind.Family
                 label != null -> groupsById[label.groupId]
                     ?.let { GroupShareKind.Group(it.id, it.name, it.avatar) }
                     ?: GroupShareKind.Group(label.groupId, label.groupName, AvatarColor.Green)
@@ -125,7 +124,7 @@ internal object StatsBuilder {
                     custom = row.customCategory,
                     amountMinor = expense.myShareMinor,
                     meta = when {
-                        expense.scope == ExpenseScope.FAMILY -> BiggestMeta.Family
+                        expense.isFamily -> BiggestMeta.Family
                         label != null -> BiggestMeta.Group(label.groupName)
                         else -> BiggestMeta.JustYou
                     },
@@ -178,7 +177,7 @@ internal object StatsBuilder {
     private fun whoseOf(expense: Expense, labels: Map<String, SplitLabel>, groupsById: Map<String, StatsGroup>): BiggestMeta {
         val label = expense.groupExpenseId?.let(labels::get)
         return when {
-            expense.scope == ExpenseScope.FAMILY -> BiggestMeta.Family
+            expense.isFamily -> BiggestMeta.Family
             label != null -> BiggestMeta.Group(groupsById[label.groupId]?.name ?: label.groupName)
             else -> BiggestMeta.JustYou
         }
@@ -190,7 +189,7 @@ internal object StatsBuilder {
      * they paid, restored from the server with no SMS or typed debit to link) is not one.
      */
     private fun isFriendsPayment(expense: Expense, labels: Map<String, SplitLabel>): Boolean =
-        expense.source == ExpenseSource.GROUP && expense.scope != ExpenseScope.FAMILY &&
+        expense.source == ExpenseSource.GROUP && !expense.isFamily &&
             expense.groupExpenseId?.let(labels::get)?.paidByMe == false
 
     /**

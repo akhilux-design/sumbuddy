@@ -4,7 +4,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.expenses.app.data.category.Category
 import com.expenses.app.data.model.Expense
-import com.expenses.app.data.model.ExpenseScope
 import com.expenses.app.data.model.ExpenseStatus
 import com.expenses.app.data.model.ExpenseWithAccount
 import com.expenses.app.data.model.OpenCurrency
@@ -267,11 +266,11 @@ class ActivityViewModel(
     private fun matches(row: ExpenseWithAccount, item: ActivityItem, filter: ActivityFilter): Boolean = when (filter) {
         ActivityFilter.All, ActivityFilter.Ignored -> true
         // Set aside (lent, paying back, moved) is the person's own whatever its scope (plan-1.0.md 1.4, R10).
-        ActivityFilter.Me -> row.expense.scope == ExpenseScope.ME || item.detail is ActivityItemDetail.Lent ||
+        ActivityFilter.Me -> !row.expense.isFamily || item.detail is ActivityItemDetail.Lent ||
             item.detail is ActivityItemDetail.Income ||
             row.expense.status in ExpenseRepository.SET_ASIDE
         // Income is the person's own (spec-I.md b8), so never here.
-        ActivityFilter.Family -> row.expense.scope == ExpenseScope.FAMILY && item.detail !is ActivityItemDetail.Income
+        ActivityFilter.Family -> row.expense.isFamily && item.detail !is ActivityItemDetail.Income
         ActivityFilter.Splits -> item.detail is ActivityItemDetail.Split
         ActivityFilter.Income -> item.detail is ActivityItemDetail.Income
     }

@@ -8,7 +8,6 @@ import com.expenses.app.data.income.IncomeAsk
 import com.expenses.app.data.income.IncomeAskEntry
 import com.expenses.app.data.income.IncomeBefore
 import com.expenses.app.data.model.Expense
-import com.expenses.app.data.model.ExpenseScope
 import com.expenses.app.data.model.ExpenseWithAccount
 import com.expenses.app.data.model.OpenCurrency
 import com.expenses.app.data.model.payee
@@ -709,7 +708,7 @@ class HomeViewModel(
         val detected = read.waiting.filterNot { it.expense.id in hidden }
         val latest = read.latest
         val family = view == HomeView.Family
-        val familyMonth = thisMonth.added.filter { it.expense.scope == ExpenseScope.FAMILY }
+        val familyMonth = thisMonth.added.filter { it.expense.isFamily }
         val shownLatest = if (family) familyMonth.take(LATEST_LIMIT) else latest
         val latestItems = shownLatest.map { it.toActivityItem(lists.splitLabels, lists.lendLabels, openCurrency = thisMonth.currency) }
         val manual = appSettings.trackingMode == TrackingMode.MANUAL
