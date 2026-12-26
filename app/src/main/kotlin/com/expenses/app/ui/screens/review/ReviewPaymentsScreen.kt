@@ -131,9 +131,9 @@ private const val DecideFraction = 0.35f
 private val FlingVelocity = 1000.dp
 
 /**
- * How long a card is on top before the buttons under it decide it, when it took a decided card's place: longer than a
- * double tap, whose second tap was meant for the card before, and too short to notice for someone who goes through the
- * stack quickly.
+ * How long a card is on top before the buttons under it decide it, when it took a decided card's place, and how long All
+ * sorted is there before its buttons work: longer than a double tap, whose second tap was meant for what was there
+ * before, and too short to notice for someone who goes through the stack quickly.
  */
 private const val ButtonsAfterMillis = 500L
 
@@ -174,7 +174,7 @@ fun ReviewPaymentsScreen(
 ) {
     // The caller leaves when nothing is waiting: the last screen shown stays drawn while it goes, and ignores taps.
     val last = remember { LastShown() }
-    if (state is ReviewPaymentsUiState.Reviewing || state is ReviewPaymentsUiState.Sorted) last.state = state
+    if (state is ReviewPaymentsUiState.Reviewing || state is ReviewPaymentsUiState.Sorted) last.show(state)
     val leaving = state == ReviewPaymentsUiState.NothingWaiting && last.state != null
     val shown = if (leaving) last.state ?: state else state
     val events: (ReviewPaymentsEvent) -> Unit = if (leaving) ({}) else onEvent
@@ -192,8 +192,8 @@ fun ReviewPaymentsScreen(
                 onBack = { events(ReviewPaymentsEvent.Back) },
                 currencyTag = currencyTag(currency),
             ) {}
-            is ReviewPaymentsUiState.Reviewing -> ReviewingContent(current, events, reduceMotion, initialDrag, Modifier)
-            is ReviewPaymentsUiState.Sorted -> SortedContent(current, events, Modifier)
+            is ReviewPaymentsUiState.Reviewing -> ReviewingContent(current, events, reduceMotion, initialDrag, last.swapped, Modifier)
+            is ReviewPaymentsUiState.Sorted -> SortedContent(current, events, last.swapped, Modifier)
         }
     }
 }
@@ -201,6 +201,31 @@ fun ReviewPaymentsScreen(
 /** The last Reviewing or Sorted state drawn, kept for the frames of leaving. Not state: it never redraws anything. */
 private class LastShown {
     var state: ReviewPaymentsUiState? = null
+        private set
+
+    /** Whether the cards and All sorted took each other's place: the buttons of one are then where the other's were. */
+    var swapped = false
+        private set
+
+    fun show(next: ReviewPaymentsUiState) {
+        val before = state
+        if (before != null && before::class != next::class) swapped = true
+        state = next
+    }
+}
+
+/**
+ * Whether the buttons under [page] (a card, or All sorted) work: at once, or, when they took the place of other buttons
+ * ([inPlace]), after [ButtonsAfterMillis].
+ */
+@Composable
+private fun buttonsWork(page: Any, inPlace: Boolean): Boolean {
+    var work by remember(page) { mutableStateOf(!inPlace) }
+    LaunchedEffect(page) {
+        delay(ButtonsAfterMillis)
+        work = true
+    }
+    return work
 }
 
 /**
@@ -268,12 +293,18 @@ private class StackMemory(var position: Int, var cardsBehind: Int) {
     var stack: Animatable<Float, AnimationVector1D>? = null
 }
 
+/**
+ * The stack of cards with its buttons, and its sheets.
+ *
+ * @param afterSorted whether the stack took the place of All sorted, whose Undo brought the first card back.
+ */
 @Composable
 private fun ReviewingContent(
     state: ReviewPaymentsUiState.Reviewing,
     onEvent: (ReviewPaymentsEvent) -> Unit,
     reduceMotion: Boolean,
     initialDrag: Dp,
+    afterSorted: Boolean,
     modifier: Modifier,
 ) {
     val card = state.card
@@ -311,12 +342,9 @@ private fun ReviewingContent(
     val reveal = remember(card.id) {
         Animatable(if (forward && !reduceMotion && state.cardsBehind >= memory.cardsBehind) 0f else 1f)
     }
-    // False for the moment after the card took a decided card's place, under the same buttons. A swipe takes it at once.
-    var buttonsWork by remember(card.id) { mutableStateOf(!forward) }
-    LaunchedEffect(card.id) {
-        delay(ButtonsAfterMillis)
-        buttonsWork = true
-    }
+    // Not at once when the card took a decided card's place, under the same buttons, or came back by All sorted's Undo, which
+    // is where they are now. A swipe takes it at once.
+    val buttonsWork = buttonsWork(page = card.id, inPlace = forward || (afterSorted && memory.stack == null))
     SideEffect {
         memory.position = state.position
         memory.cardsBehind = state.cardsBehind
@@ -858,14 +886,19 @@ private fun BreakdownRow(total: CategoryTotal, currency: String) {
  * All sorted (design 38): laid out like Expense added, with what was added, ignored and lent
  * (design/spec/screens/02-everyday 252) and the month so far. It has
  * no back arrow; Back does what Done does (the run ends), so a later review never carries this one's counts.
+ *
+ * @param afterCards whether it took the place of the cards: Undo and Done are then where Ignore, Add and Add all were, and
+ * the second tap of a double tap there would take the last decision back, or leave.
  */
 @Composable
 private fun SortedContent(
     state: ReviewPaymentsUiState.Sorted,
     onEvent: (ReviewPaymentsEvent) -> Unit,
+    afterCards: Boolean,
     modifier: Modifier,
 ) {
     BackHandler { onEvent(ReviewPaymentsEvent.Done) }
+    val buttonsWork = buttonsWork(page = Unit, inPlace = afterCards)
     val month = monthName(state.month)
     PaymentPage(
         title = null,
@@ -874,14 +907,14 @@ private fun SortedContent(
         footer = {
             AppButton(
                 label = stringResource(R.string.review_done),
-                onClick = { onEvent(ReviewPaymentsEvent.Done) },
+                onClick = { if (buttonsWork) onEvent(ReviewPaymentsEvent.Done) },
                 modifier = Modifier.fillMaxWidth(),
             )
             // Hidden when only splits were made, as the stack hides Undo with nothing to take back.
             if (state.canUndo) {
                 AppButton(
                     label = stringResource(R.string.review_undo),
-                    onClick = { onEvent(ReviewPaymentsEvent.Undo) },
+                    onClick = { if (buttonsWork) onEvent(ReviewPaymentsEvent.Undo) },
                     modifier = Modifier.fillMaxWidth(),
                     style = ButtonStyle.Ghost,
                     size = ButtonSize.Medium,
