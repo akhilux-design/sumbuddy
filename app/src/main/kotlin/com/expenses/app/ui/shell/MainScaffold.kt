@@ -289,7 +289,10 @@ fun MainScaffold(
         // Outside the page's layer, so it neither fades nor scales with it; under the dock.
         val strip = subcompose(MainScaffoldSlot.StatusBar) { StatusBarStrip() }.map { it.measure(loose) }
         // Over everything, the dock included: a tab's sheet and its scrim (v0.3.3 82).
-        val over = subcompose(MainScaffoldSlot.Overlay) { overlay.content?.invoke() }.map { it.measure(constraints) }
+        // The slot is there only once the tab has set its overlay, and is composed here, while measuring. Were it there
+        // before, empty, it was composed together with the tab's screen on some starts, and then never drew again what
+        // that screen changed: Home's sheets were open and not seen.
+        val over = overlay.content?.let { subcompose(MainScaffoldSlot.Overlay, it) }.orEmpty().map { it.measure(constraints) }
         layout(constraints.maxWidth, constraints.maxHeight) {
             body.forEach { it.place(0, 0) }
             strip.forEach { it.place(0, 0) }
