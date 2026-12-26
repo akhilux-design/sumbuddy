@@ -263,7 +263,7 @@ internal object BillWords {
     /** What a number of things bought is followed by: "3 items", "3 Item(s)", "12 pcs". */
     private const val THINGS = "items?(?: s)?|qty|quantity|nos|pcs|pieces?|units?|pkts?|packets?|products?|articles?|guests?|covers?"
     private val THINGS_FIRST = Regex("^(?:$THINGS)\\b\\s*")
-    private val MEASURE_FIRST = Regex("^(?:g|gm|gms|kg|mg|ml|l|ltr|oz|lb|cm|km)\\b\\s*")
+    private val MEASURE_FIRST = Regex("^(?:g|gm|gms|kg|mg|ml|l|ltr|oz|lb|cm|km|kms)\\b\\s*")
     private val COUNTED_FIRST = Regex("^(?:$THINGS|points?|pts)\\b\\s*")
 
     /** What a price is for, printed after it: "2,500.00 nos". */

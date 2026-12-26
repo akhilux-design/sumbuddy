@@ -1592,7 +1592,53 @@ object SettledBills {
         ),
     )
 
+    /** A delivery fee with how far it was, in kilometres. */
+    private val feesByTheKilometre = listOf(
+        SampleBill(
+            "food app, fee for 3.4 kms in the price's line", "356",
+            """
+            CURRY HOUSE
+            Item Total | ₹329
+            Delivery Fee | 3.4 kms ₹35
+            Extra discount for you | -₹60
+            Platform fee | ₹13
+            GST & Restaurant Charges | ₹39
+            To Pay | ₹356
+            """,
+        ),
+        SampleBill(
+            "food app, fee for 3.4 kms in its own line", "356",
+            """
+            CURRY HOUSE
+            Item Total | ₹329
+            Delivery Fee | 3.4 kms | ₹35
+            Extra discount for you | -₹60
+            Platform fee | ₹13
+            GST & Restaurant Charges | ₹39
+            To Pay | ₹356
+            """,
+        ),
+        SampleBill(
+            "food app, fee for 5 kms", "370",
+            """
+            CURRY HOUSE
+            Item Total | ₹329
+            Delivery charge for 5 kms | ₹41
+            To Pay | ₹370
+            """,
+        ),
+        SampleBill(
+            "food app, fee with its kms in brackets", "374",
+            """
+            CURRY HOUSE
+            Item Total | ₹329
+            Delivery fee (2.4 kms) | ₹45
+            To Pay | ₹374
+            """,
+        ),
+    )
+
     val all: List<SampleBill> =
         twoPayments + countsBesideTheTotal + tags + discountsBelowTheTotal + smallSlips + hundredths + headings + taxTables +
-            beforeTaxes + nothingDue + oldPrices
+            beforeTaxes + nothingDue + oldPrices + feesByTheKilometre
 }
