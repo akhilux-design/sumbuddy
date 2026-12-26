@@ -8,6 +8,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
@@ -258,8 +259,9 @@ private fun You(state: YouUiState, atMore: Boolean) {
 internal fun FontScale(scale: Float?, content: @Composable () -> Unit) {
     if (scale == null) return content()
     val context = LocalContext.current
-    val density = remember(context, scale) {
-        val configuration = Configuration(context.resources.configuration).apply { fontScale = scale }
+    val phone = LocalConfiguration.current
+    val density = remember(context, phone, scale) {
+        val configuration = Configuration(phone).apply { fontScale = scale }
         Density(context.createConfigurationContext(configuration))
     }
     CompositionLocalProvider(LocalDensity provides density, content = content)

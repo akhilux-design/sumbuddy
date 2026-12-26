@@ -1,5 +1,6 @@
 package com.expenses.app.quickadd
 
+import android.annotation.SuppressLint
 import android.app.PendingIntent
 import android.os.Build
 import android.service.quicksettings.Tile
@@ -46,6 +47,7 @@ class QuickAddTileService : TileService() {
     }
 
     /** Opens Add expense and closes the shade. */
+    @SuppressLint("StartActivityAndCollapseDeprecated") // Only before Android 14, where the other form does not exist.
     private fun open() {
         val intent = QuickAdd.addExpenseIntent(this)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {

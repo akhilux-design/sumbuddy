@@ -71,7 +71,7 @@ internal object StatsCsv {
     const val MIME_TYPE: String = "text/csv"
 
     /** The byte order mark that starts the text. */
-    const val BOM: Char = '﻿'
+    const val BOM: Char = '\uFEFF'
 
     private const val LINE_END = "\r\n"
     private const val SEPARATOR = ','

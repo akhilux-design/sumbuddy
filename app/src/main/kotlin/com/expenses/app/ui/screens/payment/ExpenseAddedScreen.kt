@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -36,7 +37,6 @@ import com.expenses.app.ui.icons.AppIcon
 import com.expenses.app.ui.motion.keptWhileLeaving
 import com.expenses.app.ui.theme.AppTheme
 import com.expenses.app.ui.theme.Space
-import java.util.Locale
 
 /**
  * Expense added (design 02-everyday/07-expense-added): a success page with the tick, "Added to <month>", what the
@@ -181,11 +181,12 @@ private fun ExpenseAddedContent(
 @Composable
 private fun Modifier.incomeRowSpoken(payer: String?, category: String, source: String, amount: String, open: () -> Unit): Modifier {
     val spokenAmount = spokenMoneyText(amount)
+    val locale = LocalConfiguration.current.locales[0]
     val spoken = if (payer != null) {
         stringResource(
             R.string.income_row_spoken,
             payer,
-            category.replaceFirstChar { it.lowercase(Locale.getDefault()) },
+            category.replaceFirstChar { it.lowercase(locale) },
             source,
             spokenAmount,
         )

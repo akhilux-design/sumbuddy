@@ -40,6 +40,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -91,7 +92,6 @@ import com.expenses.app.ui.screens.currency.CurrencyChip
 import com.expenses.app.ui.shell.TabOverlay
 import com.expenses.app.ui.theme.AppTheme
 import com.expenses.app.ui.theme.Space
-import java.util.Locale
 import kotlinx.coroutines.delay
 
 /**
@@ -587,12 +587,13 @@ private fun CurrencyChips(codes: List<String>, selected: String, onSelect: (Stri
             horizontalArrangement = Arrangement.spacedBy(Space.s8, Alignment.CenterHorizontally),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            val locale = LocalConfiguration.current.locales[0]
             codes.forEach { code ->
                 CurrencyChip(
                     code = code,
                     // The app's own words for the currency, as the amount's label has them: "Rupees", "US dollars" (W9
                     // review, BW9-9; spec-G.md "Accessibility names" keeps "Indian rupees" for the Tag only).
-                    name = currencyWords(code).replaceFirstChar { it.titlecase(Locale.getDefault()) },
+                    name = currencyWords(code).replaceFirstChar { it.titlecase(locale) },
                     selected = code == selected,
                     onClick = { onSelect(code) },
                 )
