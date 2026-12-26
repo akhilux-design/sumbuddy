@@ -601,7 +601,54 @@ class AuthRepositoryTest {
         assertTrue(answer.await() is SignInResult.Success)
     }
 
-    /** The phone was turned while Google's page showed: the app in front again is a new activity. */
+    /**
+     * A second MainActivity over Google's page, which is still open: a pay link was tapped, or the app that a link had
+     * opened was started again from the launcher. Back leads to the page, and an account picked there signs in, however
+     * long that took.
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test fun aSecondActivityOverAnOpenGooglePageDoesNotEndIt() = runTest {
+        val page = CompletableDeferred<Any>()
+        val credentials = FakeCredentials(page)
+        val auth = auth(googleOver(credentials))
+        env.fake.on("POST", "/v1/auth/nonce", json(200, """{"nonce":"n-1"}"""))
+        env.fake.on("POST", "/v1/auth/google", signedIn("google-user"))
+        val screen = Robolectric.buildActivity(Activity::class.java).setup()
+
+        val answer = async { auth.signInWithGoogle(screen.get(), auto = false) }
+        credentials.asked.receive()
+        screen.pause().stop()
+        val second = Robolectric.buildActivity(Activity::class.java).setup()
+        advanceTimeBy(60_000)
+        runCurrent()
+        assertTrue("Google's page is still open", answer.isActive)
+        second.pause().stop().destroy()
+        page.complete(googleCredential("""{"sub":"1","name":"Alice"}"""))
+
+        assertTrue(answer.await() is SignInResult.Success)
+    }
+
+    /** That second activity has the button too, and its tap opens a page of its own: it does not wait for the first. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test fun continueWithGoogleInASecondActivityDoesNotWaitForTheFirstOnesPage() = runTest {
+        val credentials = FakeCredentials(CompletableDeferred<Any>(), googleCredential("""{"sub":"1","name":"Alice"}"""))
+        val auth = auth(googleOver(credentials))
+        env.fake.on("POST", "/v1/auth/nonce", json(200, """{"nonce":"n-1"}"""), json(200, """{"nonce":"n-2"}"""))
+        env.fake.on("POST", "/v1/auth/google", signedIn("google-user"))
+        val screen = Robolectric.buildActivity(Activity::class.java).setup()
+        val first = async { auth.signInWithGoogle(screen.get(), auto = false) }
+        credentials.asked.receive()
+        screen.pause().stop()
+        val second = Robolectric.buildActivity(Activity::class.java).setup()
+
+        val tap = async { auth.signInWithGoogle(second.get(), auto = false) }
+        runCurrent()
+        assertEquals(SignInResult.Cancelled, first.takeIf { !it.isActive }?.await())
+        assertTrue(tap.await() is SignInResult.Success)
+        assertEquals(listOf("n-1", "n-2"), nonces(credentials))
+    }
+
+    /** The phone was turned while Google's page showed, and turned back: the app in front again is a new activity. */
     @Test fun aPageClosedFromOutsideAfterThePhoneWasTurnedIsCancelledToo() = runTest {
         val credentials = FakeCredentials(CompletableDeferred<Any>())
         val auth = auth(googleOver(credentials))
@@ -611,6 +658,7 @@ class AuthRepositoryTest {
         val first = async { auth.signInWithGoogle(screen.get(), auto = false) }
         credentials.asked.receive()
         screen.pause().stop().destroy()
+        Robolectric.buildActivity(Activity::class.java).setup().pause().stop().destroy()
         Robolectric.buildActivity(Activity::class.java).setup()
 
         assertEquals(SignInResult.Cancelled, withContext(Dispatchers.Default) { withTimeoutOrNull(5_000) { first.await() } })

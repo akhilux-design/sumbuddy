@@ -231,7 +231,7 @@ class GoogleSignIn(
 
     /**
      * What Credential Manager answers to [request], whose page opens over [activity]; null when that page was closed from
-     * outside, which is once the app has been in front again for [RETURN_WAIT_MS] with no answer, or sooner when the person
+     * outside, which is once [activity] has been in front again for [RETURN_WAIT_MS] with no answer, or sooner when the person
      * asks for the page again ([stopWaitingIfBack]).
      *
      * The call is never cancelled, whatever ends the wait for it: Credential Manager answers a cancel with a page of its
@@ -313,6 +313,10 @@ private class PageContext(activity: Activity) : MutableContextWrapper(activity) 
 /**
  * The wait for the answer of a page that opens over [activity]. Listens to the whole app: turning the phone makes a new
  * activity of the same class, while the screens Google's libraries open in the app's process are of other classes.
+ *
+ * The page counts as closed only once the activity it opened over is back in front. Another one of the class may stand
+ * over the page while it is still open (a pay link was tapped, or the app was started again from the launcher), and Back
+ * leads to it.
  */
 private class PageWait(activity: Activity) : Application.ActivityLifecycleCallbacks {
     /** What the page answered, or null when the wait ended without it: whichever is first counts. */
@@ -321,10 +325,16 @@ private class PageWait(activity: Activity) : Application.ActivityLifecycleCallba
     private val app = activity.application
     private val screen = activity.javaClass
 
-    /** True once the app came back to the front, until it leaves it again. */
+    /** The activity under the page: the one that asked, or the one made in its place. Null once destroyed, until then. */
+    private var under: Activity? = activity.takeUnless { it.isDestroyed }
+
+    /** True once [under] came back to the front, until it leaves it again. */
     private val back = MutableStateFlow(false)
 
-    /** Runs [ask], then waits for [answer]: null once the app is back in front and stayed there for [closedAfter] ms. */
+    /** True once any activity of the class came to the front: the person is in the app, not on the page. */
+    @Volatile private var inApp = false
+
+    /** Runs [ask], then waits for [answer]: null once [under] is back in front and stayed there for [closedAfter] ms. */
     suspend fun outcome(closedAfter: Long, ask: () -> Unit): Result<Credential>? = coroutineScope {
         app.registerActivityLifecycleCallbacks(this@PageWait)
         val count = launch {
@@ -344,22 +354,33 @@ private class PageWait(activity: Activity) : Application.ActivityLifecycleCallba
         }
     }
 
-    /** Ends the wait if the app is back in front with no answer. True when this ended it. */
-    fun endIfBack(): Boolean = back.value && answer.complete(null)
+    /** Ends the wait if the person is back in the app with no answer. True when this ended it. */
+    fun endIfBack(): Boolean = inApp && answer.complete(null)
+
+    override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {
+        if (under == null && activity.javaClass == screen) under = activity
+    }
 
     override fun onActivityResumed(activity: Activity) {
-        if (activity.javaClass == screen) back.value = true
+        if (activity.javaClass != screen) return
+        if (under == null) under = activity
+        inApp = true
+        if (activity === under) back.value = true
     }
 
     override fun onActivityPaused(activity: Activity) {
-        if (activity.javaClass == screen) back.value = false
+        if (activity.javaClass != screen) return
+        inApp = false
+        if (activity === under) back.value = false
     }
 
-    override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
+    override fun onActivityDestroyed(activity: Activity) {
+        if (activity === under) under = null
+    }
+
     override fun onActivityStarted(activity: Activity) = Unit
     override fun onActivityStopped(activity: Activity) = Unit
     override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
-    override fun onActivityDestroyed(activity: Activity) = Unit
 }
 
 /**
