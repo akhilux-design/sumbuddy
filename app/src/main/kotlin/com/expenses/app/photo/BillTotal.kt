@@ -75,8 +75,12 @@ internal class BillTotal(entries: List<BillEntry>, formCurrency: String, billCur
         /** True when the number is money of this bill: printed as its sums are, on a line that holds for every bill. */
         val isSure: Boolean get() = !BillWords.isACondition(label) && (money?.looksLikeMoney == true || !sumsHavePaise)
 
-        /** True when a discount, fee or tax is only told: savings, what is in the total already, the total of all discounts. */
-        val isTold: Boolean = BillWords.isOnlyTold(label) || entry.meaning?.ofAll == true || (BillWords.isCashback(label) && !isNegative)
+        /**
+         * True when a discount, fee or tax is only told: savings, what is in the total already, the total of all discounts. "Free
+         * Delivery -40.00" may be: it is taken off only when the fee was added before.
+         */
+        val isTold: Boolean = BillWords.isOnlyTold(label) || entry.meaning?.ofAll == true || (BillWords.isCashback(label) && !isNegative) ||
+            (isNegative && entry.means(LineMeaning.MORE) && BillWords.namesNoPrice(label))
 
         val isATax: Boolean get() = meaning == LineMeaning.MORE && BillWords.namesTaxes(label)
 

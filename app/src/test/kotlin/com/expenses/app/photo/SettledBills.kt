@@ -1638,7 +1638,64 @@ object SettledBills {
         ),
     )
 
+    /** A delivery that is free, with a minus before its price: it is taken off the fee that is on the bill, or only told. */
+    private val freeDeliveries = listOf(
+        SampleBill(
+            "online order, free delivery taken off", "1,299.00",
+            """
+            Order Summary
+            Items: | ₹1,299.00
+            Delivery: | ₹40.00
+            Total: | ₹1,339.00
+            Free Delivery | -₹40.00
+            Order Total: | ₹1,299.00
+            """,
+        ),
+        SampleBill(
+            "online order, free delivery and a promotion taken off", "1,049.00",
+            """
+            Order Summary
+            Items: | ₹1,299.00
+            Delivery: | ₹40.00
+            Total: | ₹1,339.00
+            Free Delivery | -₹40.00
+            Promotion Applied: | -₹250.00
+            Order Total: | ₹1,049.00
+            """,
+        ),
+        SampleBill(
+            "food app, free delivery and a platform fee", "342",
+            """
+            CURRY HOUSE
+            Item Total | ₹329
+            Delivery fee | ₹35
+            Free delivery | -₹35
+            Platform fee | ₹13
+            To Pay | ₹342
+            """,
+        ),
+        SampleBill(
+            "food app, free delivery that was never added", "342",
+            """
+            CURRY HOUSE
+            Item Total | ₹329
+            Delivery fee FREE | -₹35
+            Platform fee | ₹13
+            To Pay | ₹342
+            """,
+        ),
+        SampleBill(
+            "online order, free delivery told below the total", "1,299.00",
+            """
+            Order Summary
+            Items: | ₹1,299.00
+            Order Total: | ₹1,299.00
+            Free Delivery | -₹40.00
+            """,
+        ),
+    )
+
     val all: List<SampleBill> =
         twoPayments + countsBesideTheTotal + tags + discountsBelowTheTotal + smallSlips + hundredths + headings + taxTables +
-            beforeTaxes + nothingDue + oldPrices + feesByTheKilometre
+            beforeTaxes + nothingDue + oldPrices + feesByTheKilometre + freeDeliveries
 }

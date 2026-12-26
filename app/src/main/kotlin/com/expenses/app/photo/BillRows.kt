@@ -117,7 +117,10 @@ internal class BillRows(lines: List<PhotoLine>, private val fuel: Boolean) {
             return PrintedMoney.allIn(half + text.substring(money.start, money.end)).singleOrNull()?.takeIf { ',' in half && it.grouped }?.value
         }
 
-        /** True when the next number of the row is a price that is not asked for: "Delivery fee | FREE | 25.00". */
+        /**
+         * True when the next number of the row is a price that is not asked for: "Delivery fee | FREE | 25.00". With a minus it may be
+         * taken off a fee that is on the bill ("Free Delivery -40.00").
+         */
         private var isWaived = false
 
         /** "FREE" beside a price, before it or after it, in the same text line or in one of its own. */
@@ -130,8 +133,10 @@ internal class BillRows(lines: List<PhotoLine>, private val fuel: Boolean) {
             val entry = open?.takeUnless(::isDone) ?: BillEntry(index, "", null, null).also { entries += it }
             if (isWaived) {
                 isWaived = false
-                entry.counted = true
-                return
+                if (!number.money.negative) {
+                    entry.counted = true
+                    return
+                }
             }
             entry.numbers += number
             open = entry
