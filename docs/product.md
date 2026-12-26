@@ -518,9 +518,11 @@ is kept for groups, so loans say "still to come back" and "still to give back".
   is noticed, a wrong sum is not. A total that only adds up the taxes, fees or savings listed above it is not the
   bill's. A fare or an amount with other prices around it is never filled by itself, unless those come to it, but what
   was paid is, when all of them come to it. Litres, distances, hours and readings are no prices. On a slip with one
-  price and nothing else of a bill, such as a toll or a receipt for money, that price is the amount. A photo held
-  askew is set straight first. The rules are held to the made-up bills in `SampleBills.kt` and to others put together
-  at random (`GeneratedBills.kt`), also with a number misread; a bill read wrongly is added to the samples first.
+  price and nothing else of a bill, such as a toll or a receipt for money, that price is the amount, and on a tag it is
+  what the tag calls its price. When the numbers fit two readings, such as two payments or a discount and what was left,
+  and the words do not say which, the amount stays empty too. A photo held askew is set straight first. The rules are
+  held to the made-up bills in `SampleBills.kt` and to others put together at random (`GeneratedBills.kt`), also with a
+  number misread; a bill read wrongly is added to the samples first.
 - **No new permission.** "Take a photo" opens the phone's camera app and "Choose from your photos" Android's photo
   picker, which gives the app only the photo picked.
 - **Kept photos.** Keep this photo is on when a photo is in the form (2026-12-23, owner; the first version was off).

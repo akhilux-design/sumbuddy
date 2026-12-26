@@ -919,6 +919,370 @@ object SettledBills {
         ),
     )
 
+    /** Slips with one amount beside a seat, a lane, a nozzle or a rate. */
+    private val smallSlips = listOf(
+        SampleBill(
+            "fuel, nozzle, whole rupees", "1000",
+            """
+            SAI FUELS
+            PETROL
+            Nozzle | 2
+            Rate | 102.92
+            Volume | 9.72
+            Amount | 1000
+            """,
+        ),
+        SampleBill(
+            "gas, rate and weight", "612.72",
+            """
+            CNG STATION
+            Gas Kg | 8.00
+            Rate | 76.59
+            Amount | 612.72
+            """,
+        ),
+        SampleBill(
+            "card slip, version of the machine", "1499.00",
+            """
+            STORE
+            SALE
+            AMOUNT Rs. 1499.00
+            PAX VER 8.50
+            """,
+        ),
+        SampleBill(
+            "bus, seat", "354",
+            """
+            CITY BUS
+            Seat 14
+            Fare 354
+            """,
+        ),
+        SampleBill(
+            "parking, slot", "60",
+            """
+            MALL PARKING
+            Slot 12
+            Amount 60
+            """,
+        ),
+        SampleBill(
+            "bus, stage", "22",
+            """
+            CITY BUS
+            Stage 4
+            Fare 22
+            """,
+        ),
+        SampleBill(
+            "toll, lane", "85",
+            """
+            TOLL PLAZA
+            Lane 3
+            Amount 85
+            """,
+        ),
+        SampleBill(
+            "parking, level", "60",
+            """
+            MALL PARKING
+            Level 2
+            Amount 60
+            """,
+        ),
+        SampleBill(
+            "fare and seat", "640",
+            """
+            KSRTC
+            Seat 14
+            Coach 1145
+            Fare | 640
+            """,
+        ),
+        SampleBill(
+            "fuel, signs on the amount", "1,000.00",
+            """
+            HIGHWAY FUELS
+            Nozzle 4
+            Petrol
+            Rate | 102.92
+            Volume | 9.72
+            Amount | Rs. 1,000.00
+            """,
+        ),
+        SampleBill(
+            "ev charging", "212.40",
+            """
+            EV CHARGE POINT
+            Energy | 11.80
+            Tariff | 18.00
+            Amount | 212.40
+            """,
+        ),
+        SampleBill(
+            "fuel, lpg auto", "540.00",
+            """
+            AUTO GAS
+            Rate | 54.00
+            Ltrs | 10.00
+            Amount | 540.00
+            """,
+        ),
+        SampleBill(
+            "fuel with a slip number", "500",
+            """
+            HIGHWAY FUELS
+            Slip 4821
+            Petrol
+            Rate | 102.92
+            Volume | 4.86
+            Amount | 500
+            """,
+        ),
+        SampleBill(
+            "parking with hours and rate", "60",
+            """
+            MALL PARKING
+            Hours 3
+            Rate 20
+            Amount 60
+            """,
+        ),
+        SampleBill(
+            "fare in signs and an unknown charge in signs", null,
+            """
+            CITY CABS
+            Fare | ₹300.00
+            Night | ₹60.00
+            """,
+        ),
+        SampleBill(
+            "fare, unknown charge and card", "360.00",
+            """
+            CITY CABS
+            Fare | ₹300.00
+            Night | ₹60.00
+            Card | ₹360.00
+            """,
+        ),
+        SampleBill(
+            "bus slip whole, pay phone", "118",
+            """
+            CITY BUS
+            Route 335
+            Stage 4 to 12
+            Pax 2
+            Fare 118
+            UPI 118
+            """,
+        ),
+    )
+
+    /** A rate or a price that is a hundredth of a total in whole rupees, and totals that did lose their point. */
+    private val hundredths = listOf(
+        SampleBill(
+            "fuel, rate a hundredth of the amount", "1000",
+            """
+            SHREE FUELS
+            PETROL
+            Rate | 100.00
+            Litres | 10.00
+            Amount | 1000
+            """,
+        ),
+        SampleBill(
+            "copies, price a hundredth of the total", "200",
+            """
+            SAI XEROX
+            A4 copies | 100 | 2.00
+            Total | 200
+            """,
+        ),
+        SampleBill(
+            "fuel, point lost", null,
+            """
+            HIGHWAY FUELS
+            Petrol
+            Rate | 102.92
+            Volume | 9.72
+            Amount | 100038
+            """,
+        ),
+        SampleBill(
+            "xerox with prices", "230.00",
+            """
+            SAI XEROX
+            A4 copies | 100 | 2.00
+            Binding | 1 | 30.00
+            Total | 230.00
+            """,
+        ),
+        SampleBill(
+            "xerox whole total", "230",
+            """
+            SAI XEROX
+            A4 copies | 100 | 2.00
+            Binding | 1 | 30.00
+            Total | 230
+            """,
+        ),
+        SampleBill(
+            "point lost with quantity", null,
+            """
+            SAI STORES
+            Sugar | 2 | 46.00
+            Total | 9200
+            """,
+        ),
+        SampleBill(
+            "photocopy, rate a hundredth", "500",
+            """
+            SAI XEROX
+            Colour copies | 100 | 5.00
+            Total | 500
+            """,
+        ),
+        SampleBill(
+            "milk card, thirty litres", "1800",
+            """
+            NANDINI DAIRY
+            Milk 30 | 60.00
+            Total | 1800
+            """,
+        ),
+        SampleBill(
+            "point lost of a lone item", null,
+            """
+            PEN WORLD
+            Pen Set | 480.00
+            Total | 48000
+            """,
+        ),
+        SampleBill(
+            "a count and a fee make a hundredth of the total by chance", "3,211",
+            """
+            MADE UP STORES
+            Cotton Kurta | 1,056
+            Notebook | 557
+            Umbrella | 1 | 543
+            Sunflower Oil 1L | 2 | 696
+            Items | 4
+            Sub-Total | 2,852
+            CGST 6.0 | 171
+            SGST 6.0 | 171
+            Delivery fee | 8
+            Packing charges | 9
+            Total | 3,211
+            GST Details
+            GST% | Taxable | CGST | SGST | Total
+            5 | 3057.76 | 76.44 | 76.44 | 3210.64
+            Total | 3057.76 | 76.44 | 76.44 | 3210.64
+            """,
+        ),
+    )
+
+    /** A small number in a line above the items: a class, guests, a room. */
+    private val headings = listOf(
+        SampleBill(
+            "fee receipt, class", "1,500",
+            """
+            FEE RECEIPT
+            Student: Anu
+            Class 8
+            Tuition fee Dec 2026 | 1,500
+            Total | 1,500
+            """,
+        ),
+        SampleBill(
+            "mess, number of guests", "480",
+            """
+            ANNA MESS
+            Pax 2
+            Veg Meals | 480
+            Total | 480
+            """,
+        ),
+        SampleBill(
+            "flat number above", "480",
+            """
+            ANNA MESS
+            Flat 4
+            Water | 480
+            Total | 480
+            """,
+        ),
+        SampleBill(
+            "lodge, room and nights", "2480",
+            """
+            SEA LODGE
+            Room 4
+            Nights 2
+            Stay | 2480
+            Total | 2480
+            """,
+        ),
+        SampleBill(
+            "school, class and two fees", "1,850",
+            """
+            SCHOOL FEE RECEIPT
+            Class 8
+            Tuition fee | 1,500
+            Bus fee | 350
+            Total | 1,850
+            """,
+        ),
+        SampleBill(
+            "mess, pax and two things", "520",
+            """
+            ANNA MESS
+            Pax 2
+            Veg Meals | 480
+            Curd | 40
+            Total | 520
+            """,
+        ),
+        SampleBill(
+            "mess, total a digit off", null,
+            """
+            ANNA MESS
+            Veg Meals | 480
+            Curd | 40
+            Total | 560
+            """,
+        ),
+        SampleBill(
+            "hostel, room and mess", "6,300",
+            """
+            SUNRISE HOSTEL
+            Room 4
+            Rent | 4,500
+            Mess | 1,800
+            Total | 6,300
+            """,
+        ),
+        SampleBill(
+            "clinic, token and age", "550",
+            """
+            CITY CLINIC
+            Token 14
+            Age 34
+            Consultation | 400
+            Injection | 150
+            Total | 550
+            """,
+        ),
+        SampleBill(
+            "total a digit off below a room number", null,
+            """
+            SUNRISE HOSTEL
+            Room 4
+            Rent | 4,500
+            Mess | 1,800
+            Total | 6,800
+            """,
+        ),
+    )
+
     /** A table of taxes without its heading below the bill's total. */
     private val taxTables = listOf(
         SampleBill(
@@ -1155,5 +1519,7 @@ object SettledBills {
         ),
     )
 
-    val all: List<SampleBill> = twoPayments + countsBesideTheTotal + tags + discountsBelowTheTotal + taxTables + beforeTaxes + nothingDue
+    val all: List<SampleBill> =
+        twoPayments + countsBesideTheTotal + tags + discountsBelowTheTotal + smallSlips + hundredths + headings + taxTables +
+            beforeTaxes + nothingDue
 }

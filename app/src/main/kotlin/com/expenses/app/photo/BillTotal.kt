@@ -263,9 +263,17 @@ internal class BillTotal(entries: List<BillEntry>, formCurrency: String, billCur
     private fun aDigitOff(value: Long, line: Line): Long? {
         val items = itemsAbove(line)
         // "Room rent 4,000.00" may be a sum on the way as well as the first item.
-        val all = listOf(items, thingsAbove(line)) + sums.filter { it.isAside }.mapNotNull { it.value }.map { it + items }
+        val all = listOfNotNull(items, thingsAbove(line), belowHeading(value, line)) + sums.filter { it.isAside }.mapNotNull { it.value }.map { it + items }
         if (all.any { isAbout(it, value) } || addsUpAbove(value, line.entry.row) || isAbout(itemsAbove(line, withCounts = true), value)) return null
         return all.firstOrNull { it > 0 && isADigitOff(value, it) && !isExplained(value - it, line) }
+    }
+
+    /** What all above [line] comes to without the small bare numbers at its top ("Class 8" above "Tuition fee 1,500"), or null without such. */
+    private fun belowHeading(value: Long, line: Line): Long? {
+        val above = lines.take(line.at)
+            .filter { it.mils != 0L && it.isSure && it.meaning != LineMeaning.OTHER && it.meaning != LineMeaning.ROUND }
+        val prices = above.dropWhile { it.money!!.mayBeACount && it.mils * TEN < value }
+        return if (prices.size < above.size) prices.sumOf { if (it.meaning == LineMeaning.LESS) -it.mils else it.cost } else null
     }
 
     private fun isADigitOff(value: Long, worked: Long): Boolean {
@@ -389,7 +397,8 @@ internal class BillTotal(entries: List<BillEntry>, formCurrency: String, billCur
     private fun isALostPoint(value: Long, line: Line): Boolean {
         val items = (0 until line.entry.row).mapNotNull { amountOfRow(it) ?: thingOfRow(it) }
         val pricesHavePaise = lines.take(line.at).any { (it.meaning == null || BillWords.hasOtherWords(it.label)) && it.money?.value?.scale() == 2 }
-        return line.money?.value?.scale() == 0 && pricesHavePaise && items.isNotEmpty() && value >= items.sum() * TEN
+        return line.money?.value?.scale() == 0 && pricesHavePaise && items.isNotEmpty() && value >= items.sum() * TEN &&
+            !isAbout(itemsAbove(line, withCounts = true), value)
     }
 
     /**
@@ -610,7 +619,7 @@ internal class BillTotal(entries: List<BillEntry>, formCurrency: String, billCur
                     addsUpAbove(value, now.row) && isInTwoParts(below, value) -> null
                     isMadeUpOf(below, value) -> value
                     open.isNotEmpty() -> below.firstOrNull { it.isUnknown && isWhatIsLeft(it.mils, value, open) }?.mils
-                    now.rank == SumRank.AMOUNT && isAPart(now, value) || hasLostItsPoint(now, value) -> null
+                    now.rank == SumRank.AMOUNT && isAPart(now, value) || hasLostItsPoint(now, value) || isLessThanAThing(now, value) -> null
                     else -> roundedOff(value, below) ?: value
                 }
         }
@@ -640,8 +649,36 @@ internal class BillTotal(entries: List<BillEntry>, formCurrency: String, billCur
         val line = lines[now.last]
         val money = line.money ?: return false
         if (value == 0L || line.mils != value || money.value.scale() >= 2 || addsUpAbove(value, now.row)) return false
-        val withPaise = lines.filter { it.entry.row != now.row && (it.money?.value?.scale() ?: 0) >= 2 }
+        if (isWorkedOut(value, now)) return false
+        // "Rate 102.92", "Volume 9.72", "Amount 100038". Below another sum two numbers of the bill make it by chance only.
+        if (lines.take(now.from).none { it.meaning == LineMeaning.SUM } && isWorkedOut(value / HUNDRED, now)) return true
+        if (isAbout(itemsAbove(line, withCounts = true), value)) return false
+        // A rate or litres are not what the bill comes to.
+        val withPaise = lines.filter { it.entry.row != now.row && it.meaning != LineMeaning.OTHER && (it.money?.value?.scale() ?: 0) >= 2 }
         return withPaise.isNotEmpty() && (withPaise.map { it.mils } + itemsAbove(line) + thingsAbove(line)).any { it * HUNDRED == value }
+    }
+
+    /**
+     * "Total 14.00" below a thing for 280.00, with nothing taken off: the number is another row's, or the total of something else
+     * ("Combo 2 Pizza ₹299", "Total Fitness Bowl ₹249").
+     */
+    private fun isLessThanAThing(now: Sum, value: Long): Boolean {
+        val above = lines.take(now.from)
+        val isTheRest = above.any {
+            it.meaning == LineMeaning.SUM || (it.meaning == LineMeaning.LESS || BillWords.mayBeGoodsBack(it.label)) && it.mils != 0L
+        }
+        return !isTheRest && !addsUpAbove(value, now.row) &&
+            above.any { it.isUnknown && it.cost > value + ONE && isPrintedAs(it, lines[now.from]) && it.money!!.apart == null }
+    }
+
+    /** Whether both are printed as money, with paise or without. */
+    private fun isPrintedAs(line: Line, other: Line): Boolean =
+        line.money!!.looksLikeMoney && (line.money!!.value.scale() >= 2) == (other.money!!.value.scale() >= 2)
+
+    /** Whether two numbers of the slip make [value]: a rate and how much of it ("Rate 76.59", "Gas Kg 8.00", "Amount 612.72"). */
+    private fun isWorkedOut(value: Long, now: Sum): Boolean {
+        val numbers = lines.filter { it.entry.row != now.row && it.numbers.size == 1 }.map { it.mils }.filter { it > ONE }
+        return numbers.indices.any { i -> numbers.drop(i + 1).any { abs(numbers[i] * it - value * ONE) <= maxOf(numbers[i], it) * SMALL_COIN } }
     }
 
     /**
@@ -651,9 +688,12 @@ internal class BillTotal(entries: List<BillEntry>, formCurrency: String, billCur
     private fun isAPart(now: Sum, value: Long): Boolean {
         val line = lines[now.from]
         if (addsUpAbove(value, now.row) || isAbout(itemsAbove(line), value) || isAbout(itemsAbove(line, withCounts = true), value)) return false
+        if (isWorkedOut(value, now)) return false
         return lines.any {
             val isAFee = it.at < now.from && it.meaning == LineMeaning.MORE && it.isSure && !it.isATax && !it.isTold && it.mils != 0L
-            it.entry.row != now.row && it.mils != value && (isAFee || (it.isUnknown && it.mils < value * TEN))
+            // "Seat 14" and "Coach 1145" are no prices, and neither is "VER 8.50" beside "Rs. 1499.00".
+            val isAPrice = it.isUnknown && it.mils < value * TEN && it.money!!.looksLikeMoney && it.money!!.signed == line.money!!.signed
+            it.entry.row != now.row && it.mils != value && (isAFee || isAPrice)
         }
     }
 
