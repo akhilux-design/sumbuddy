@@ -56,7 +56,7 @@ sealed interface ShareRowLeading {
  * line and the percent under both, or under the second line when a word of the title does not fit beside it. The bar stays
  * under all of it. A row where no word breaks does not change.
  *
- * @param title the name ("Rent and bills", "Arjun (you)", "HDFC Bank").
+ * @param title the name ("Rent and bills", "Arjun (you)", "HDFC Bank"). One that is a UPI ID breaks only after its "@".
  * @param subtitle the second line ("2 expenses", "Paid ₹3,200", "Savings ••4521").
  * @param amount the amount, formatted.
  * @param percent the share, formatted ("44%").
@@ -116,8 +116,8 @@ private fun AmountAtTheEnd(title: String, subtitle: String, amount: String, perc
     ) {
         Leading(leading)
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.s2)) {
-            AppText(text = title, style = AppTheme.type.title, color = AppTheme.colors.textPrimary)
-            AppText(text = subtitle, style = AppTheme.type.caption, color = AppTheme.colors.textSecondary)
+            FlatRowTitle(title)
+            FlatRowSubtitle(subtitle)
         }
         Column(verticalArrangement = Arrangement.spacedBy(Space.s2), horizontalAlignment = Alignment.End) {
             RowAmount(amount)

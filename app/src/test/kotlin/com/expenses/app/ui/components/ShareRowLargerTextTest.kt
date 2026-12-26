@@ -8,12 +8,14 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -163,6 +165,34 @@ class ShareRowLargerTextTest {
     @Test fun aNameThatDoesNotFitBesideTheAmount() {
         show(Row("Venkataraman (you)", "Paid ₹3,200", "₹1,24,500", "100%", ShareRowLeading.Avatar("V", AvatarColor.Green)))
         assertUnderTheTitle()
+    }
+
+    /**
+     * A name that is a UPI ID may end a line after its "@", as in an Expense Row, and nowhere else: beside the amount it was
+     * drawn "ravi@okhdfcba" / "nk". A UPI ID gives screen readers its plain text and not its lines, so the picture is
+     * compared with that of the same name with the line ended there by hand.
+     */
+    @Test fun aUpiIdBreaksOnlyAfterItsAt() {
+        show(fits)
+        for ((scale, bank) in listOf(1.5f to "okhdfcbank", 2f to "okhdfc")) {
+            val id = Row("ravi@$bank", "Paid ₹900", "₹900", "4%", ShareRowLeading.Avatar("R", AvatarColor.Green))
+            fontScale = scale
+            row = id.copy(title = "ravi@\n$bank")
+            val byHand = titleEnds()
+            row = id
+            val drawn = titleEnds()
+            assertEquals("as high at $scale", byHand.size, drawn.size)
+            byHand.zip(drawn).forEachIndexed { y, (end, at) -> assertEquals("ends at $scale, $y from its top", end.toFloat(), at.toFloat(), px(1.dp)) }
+            assertAtTheEnd()
+        }
+    }
+
+    /** Where the letters of the title end at the right, for every line of pixels from its top; -1 where nothing is drawn. */
+    private fun titleEnds(): List<Int> {
+        compose.waitForIdle()
+        val pixels = compose.onNode(hasText(row.title), useUnmergedTree = true).captureToImage().toPixelMap()
+        val behind = pixels[pixels.width - 1, 0]
+        return (0 until pixels.height).map { y -> (0 until pixels.width).indexOfLast { x -> pixels[x, y] != behind } }
     }
 
     /** At the normal size and smaller nothing moves, though a word breaks in a row this narrow. */
