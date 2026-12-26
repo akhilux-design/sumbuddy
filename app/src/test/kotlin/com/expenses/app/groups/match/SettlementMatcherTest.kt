@@ -499,7 +499,7 @@ class SettlementMatcherTest {
     @Test fun moneyReadFromAPlainAlertStillSettles() = runTest {
         env.seedGroup()
         env.groupExpense(G1, M_ME, 240_000, listOf(M_ME, M_RAHUL))
-        val credit = fromNotification(env.smsCredit(120_000, "Rahul Menon"), GPAY)
+        val credit = fromNotification(env.smsCredit(120_000, "Rahul"), GPAY)
 
         assertEquals(setOf(credit), matcher.onNewPayments(credits(credit).copy(plain = setOf(credit))))
         assertEquals(1, settlements().size)
@@ -527,7 +527,7 @@ class SettlementMatcherTest {
     @Test fun allSquareFromAPaymentAppsNotificationNamesTheApp() = runTest {
         env.seedGroup()
         env.groupExpense(G1, M_ME, 240_000, listOf(M_ME, M_RAHUL))
-        val credit = fromNotification(env.smsCredit(120_000, "Rahul Menon"), GPAY)
+        val credit = fromNotification(env.smsCredit(120_000, "Rahul"), GPAY)
 
         assertEquals(setOf(credit), matcher.onNewPayments(credits(credit).copy(plain = setOf(credit))))
 

@@ -91,7 +91,8 @@ import kotlinx.coroutines.withContext
  * ([ParsedPayment.plain]). Every other notification payment is stored as [ReadOutcome.PAYMENT_UNSURE]: it is listed,
  * waits and is asked about, and settles, splits or counts nothing ([IngestResult.actsAlone]). When a sure report of the
  * same payment comes later, the bank's SMS or a plain alert ([takenOverBy]), it stands for the stored row and may do what the
- * first could not, once, and never against an answer the person gave meanwhile ([hooksMayLook], [stillPlainMoneyIn]).
+ * first could not, once, and never when that or another row of the payment acted, was added or was answered meanwhile
+ * ([hooksMayLook], [stillPlainMoneyIn]).
  * A sure report that may be a payment stored before, when nothing tells ([seenBefore]), waits or asks too
  * ([IngestResult.again]).
  *
@@ -244,7 +245,7 @@ class SmsIngestPipeline(
                 lowConfidence = unsure.lowConfidence && payment.confidence == Confidence.LOW,
                 notificationApp = row.packageName,
             )
-            val taken = takeOver(unsure, rewritten, payment, sourceOf(row.packageName), account, seen)
+            val taken = takeOver(unsure, rewritten, payment, sourceOf(row.packageName), account, seen, others = copies - unsure)
             return ReadOutcome.DUPLICATE to resultOf(taken, taken.row.saidBy(payment), seen)
         }
         val paysCard = payment.paysCardLast4.takeIf { payment.direction == Direction.DEBIT }
@@ -317,7 +318,7 @@ class SmsIngestPipeline(
         val named = (if (waits) guessedAgain(nameless, payment.counterparty, vpa) else nameless)
             .copy(counterparty = payment.counterparty, counterpartyVpa = vpa)
         val account = nameless.accountId?.let { accounts.get(it) }
-        val taken = takeOver(nameless, named, payment, sourceOf(row.packageName), account, seen, names = true)
+        val taken = takeOver(nameless, named, payment, sourceOf(row.packageName), account, seen, others = copies - nameless, names = true)
         // As the alert says it, so the app is the alert's: the hooks trust its name no more than that ([CreditMatching.match]).
         return resultOf(taken, taken.row.copy(notificationApp = row.packageName), seen)
     }
@@ -397,10 +398,11 @@ class SmsIngestPipeline(
         val keptText = message.body.takeIf { account?.tracked != false }
         // A stored report that is not a bank's SMS (another SMS, or a payment notification): the bank's SMS rewrites it,
         // the one that is most likely this payment when several are (two teas from one app are two rows).
-        val replaced = bestToRewrite(older.map { it.first }, payment, receivedAt)
+        val reports = older.map { it.first }
+        val replaced = bestToRewrite(reports, payment, receivedAt)
         if (replaced != null) {
             val rewritten = smsVersionOf(replaced, sms, payment, receivedAt, account, byBank = incoming.reporter == Reporter.BankSms)
-            val taken = takeOver(replaced, rewritten, payment, sourceOf(message, payment), account, seen)
+            val taken = takeOver(replaced, rewritten, payment, sourceOf(message, payment), account, seen, others = reports - replaced)
             batch.stored(sms, ReadOutcome.PAYMENT)
             batch.again += seen.again(taken.row)
             if (taken.mayAsk) batch.incomeAsks += taken.row
@@ -521,6 +523,9 @@ class SmsIngestPipeline(
      * @param names whether [payment] is an alert that only names what the SMS in [stored] did not ([nameSmsRow]).
      * @param seen what else was stored before that this may be: money in it may be again is not asked about, and counts only
      * as a new payment would ([mayCountBeside]).
+     * @param others the other rows of this very payment. An email at 9:00 and an alert at 9:16 are two rows, for nothing told that they
+     * are one payment, and the SMS of 9:21 stands for both. When one of them acted, was added or was answered, the payment is dealt
+     * with: this row only says what the later report says ([hooksMayLook], [stillPlainMoneyIn]).
      */
     private suspend fun takeOver(
         stored: Expense,
@@ -529,13 +534,14 @@ class SmsIngestPipeline(
         source: MoneyInSource,
         account: Account?,
         seen: SeenBefore,
+        others: List<Expense>,
         names: Boolean = false,
     ): Takeover {
         val moneyIn = moneyInRead(
             payment, source, account?.type ?: AccountType.from(payment.instrumentType), rewritten.occurredAt, stored = rewritten,
-        ).takeIf { stillPlainMoneyIn(stored) && mayCountBeside(seen) }
+        ).takeIf { (others + stored).all { stillPlainMoneyIn(it) } && mayCountBeside(seen) }
         // Read before the row and its marks change: what its first report could not do by itself, this one may.
-        val hooksMayLook = hooksMayLook(stored, rewritten, account, names)
+        val hooksMayLook = hooksMayLook(stored, rewritten, account, others, names)
         val income = moneyIn?.let(IncomeAsk::countsAs)
         val counted = if (income == null) rewritten else rewritten.withChoice(CategoryChoice(income)).copy(scope = ExpenseScope.ME)
         expenses.update(counted)
@@ -605,24 +611,33 @@ class SmsIngestPipeline(
 
     /**
      * Whether the hooks look at the stored row [stored] once a later report made it [rewritten] ([IngestResult.takenOver]),
-     * so a report that could only ask and came first takes nothing away from the bank's SMS or a plain alert:
-     * - A payment that still waits, into an account not switched off, whose first report could not settle or split it: it
-     *   could only ask ([couldOnlyAsk]), or it named another payee, or none. Never one that was split before, by hand or by a rule,
-     *   and waits again because the person undid that ([ExpenseRepository.wasSplit]).
-     * - Money in that could only be asked about, or that an alert names now ([names]), listed, not income, not used by a loan, that the person did not say no to,
-     *   and that no settle-up matched from a message may be already ([ExpenseRepository.mayHaveSettledUp]).
+     * so a report that could only ask and came first takes nothing away from the bank's SMS or a plain alert: its first report could
+     * not split it ([couldOnlyAsk]), or an alert names it now ([names]), or a payment names another payee than before, or one at last.
+     * Of money in any alert may have asked only, also a plain one: it settles by the friend's whole name alone ([CreditMatching.match]).
      *
-     * Any other row was looked at when it was first read, and one the person changed is theirs ([editedByPerson]).
+     * Never into an account switched off, when it or one of the [others] was dealt with already ([isDecided]), or when a settle-up matched
+     * from a message may be this money in ([ExpenseRepository.mayHaveSettledUp]). Any other row was looked at when it was first read.
      */
-    private suspend fun hooksMayLook(stored: Expense, rewritten: Expense, account: Account?, names: Boolean): Boolean {
+    private suspend fun hooksMayLook(stored: Expense, rewritten: Expense, account: Account?, others: List<Expense>, names: Boolean): Boolean {
         val into = account ?: stored.accountId?.let { accounts.get(it) }
-        if (into?.tracked == false || editedByPerson(stored)) return false
+        if (into?.tracked == false || (others + stored).any { isDecided(it) }) return false
         return when (stored.direction) {
-            Direction.DEBIT -> stored.status == ExpenseStatus.DETECTED &&
-                (names || ruleKey(stored) != ruleKey(rewritten) || couldOnlyAsk(stored)) && !expenses.wasSplit(stored.id)
-            Direction.CREDIT -> stored.status == ExpenseStatus.ADDED && !stored.category.isIncome && (names || couldOnlyAsk(stored)) &&
-                !expenses.isMoneyInOfALoan(stored.id) && !expenses.saidNotPaidBack(stored.id) && !expenses.mayHaveSettledUp(rewritten)
+            Direction.DEBIT -> names || ruleKey(stored) != ruleKey(rewritten) || couldOnlyAsk(stored)
+            Direction.CREDIT -> (names || stored.notificationApp != null) && !expenses.mayHaveSettledUp(rewritten)
         }
+    }
+
+    /**
+     * Whether the app or the person dealt with the stored payment [stored], so no later report of it settles or splits anything:
+     * - A payment that no longer waits, or that was split before, by hand or by a rule, and waits again because the person undid that
+     *   ([ExpenseRepository.wasSplit]).
+     * - Money in that is not listed any more, that counts as income, that a loan uses, or that the person said no to.
+     * - One the person changed is theirs ([editedByPerson]).
+     */
+    private suspend fun isDecided(stored: Expense): Boolean = editedByPerson(stored) || when (stored.direction) {
+        Direction.DEBIT -> stored.status != ExpenseStatus.DETECTED || expenses.wasSplit(stored.id)
+        Direction.CREDIT -> stored.status != ExpenseStatus.ADDED || stored.category.isIncome ||
+            expenses.isMoneyInOfALoan(stored.id) || expenses.saidNotPaidBack(stored.id)
     }
 
     /**

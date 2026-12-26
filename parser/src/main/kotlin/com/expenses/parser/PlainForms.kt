@@ -123,6 +123,9 @@ internal object PlainForms {
      * Words of a sentence or of money. A "name" that holds one may be a sentence in capitals that says that nothing was paid, or that
      * someone else paid, or some other time ("Remind Rahul", "Everyone Except Meera", "Last November Rahul"), so the alert asks. A real
      * name that holds one asks too, which costs a tap. "UPI Lite" and a wallet are the person's own money.
+     *
+     * No such list is ever whole ("Rahul Supposedly"), so nothing may be done because a name passes it: the app does by itself only what
+     * the person said of that very name, by the friend's own name or by a rule for the payer or the payee.
      */
     private val NOT_IN_A_NAME = Regex(
         "\\b(?:rs|inr|rupees?|money|cash|cashback|amount|payments?|refund(?:ed)?|rewards?|offers?|upi|lite|wallet|autopay" +

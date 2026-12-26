@@ -304,6 +304,40 @@ class SmsIngestIncomeTest {
         assertEquals(100L, test.expenses.income())
     }
 
+    /**
+     * An email, the known alert 16 minutes after it, and the bank's SMS with the email's reference: two rows of one payment. The alert
+     * counts it by "Every time", so the SMS counts nothing, also when the person took the alert's money out of income meanwhile. Nor
+     * does it when the SMS is the first that may count and the person said so of the other row.
+     */
+    @Test fun oneMoneyInTwoRowsCountsOnce() = runTest {
+        everyTime("Suresh Kumar")
+        for ((index, notIncome) in listOf(false, true).withIndex()) {
+            val day = 9 + index * 3
+            val ref = "6320123400%02d".format(day)
+            val at = nov(day, 9, 0)
+            val before = test.expenses.income()
+            val email = pipeline.ingestNotification(
+                post(
+                    GMAIL, "m$index", "HDFC Bank InstaAlerts",
+                    "Dear Customer,\n\nRs.1200.00 is successfully credited to your account **4521 by VPA suresh@okaxis SURESH KUMAR on %02d-11-26.\n\n".format(day) +
+                        "Your UPI transaction reference number is $ref.",
+                    at, AppKind.EMAIL,
+                ),
+            ).credits.single()
+            assertEquals(before, test.expenses.income())
+            val alert = pipeline.ingestNotification(post(GPAY, "g$index", "Suresh Kumar paid you ₹1,200.00", "Tap to view.", at.plusSeconds(16 * 60))).credits.single()
+            assertEquals(before + 120_000L, test.expenses.income())
+            if (notIncome) assertNotNull(test.expenses.notIncome(alert.id, dontCountByItself = false))
+
+            val sms = "Rs 1,200.00 credited to HDFC Bank A/c XX4521 on %02d-11-26 by UPI from SURESH KUMAR. UPI Ref $ref. -HDFC Bank".format(day)
+            val result = pipeline.ingest(listOf(sms(index + 1L, "VM-HDFCBK", sms, at.plusSeconds(21 * 60))))
+
+            assertEquals("not income $notIncome", before + if (notIncome) 0L else 120_000L, test.expenses.income())
+            assertTrue(result.incomeAsks.isEmpty())
+            assertEquals("VM-HDFCBK", test.expenses.get(email.id)!!.smsSender)
+        }
+    }
+
     /** What the person typed over money whose SMS named nobody is theirs: an alert that names a payer with a rule counts nothing. */
     @Test fun moneyThePersonNamedIsNotCountedByALaterAlert() = runTest {
         everyTime("Asha Rao")

@@ -590,11 +590,14 @@ new waiting payment at most a day old.
 split ask it: true for an SMS, and for a notification only when its alert is plain (`ParsedPayment.plain`, a form known word
 for word; parser/README.md "Payment notifications"), and for neither when it may be a payment stored before (`again`): an
 alert and another report of the same amount up to 12 hours apart whose payees do not tell them apart, or a plain alert
-minutes after one of the same app that could only ask (`SmsIngestPipeline.seenBefore`). A Pay by UPI the person started is settled by such an SMS all the same, once, when the
+minutes after one of the same app that could only ask (`SmsIngestPipeline.seenBefore`). Money in of `again` that matches a friend's
+debt is asked about, also after "No, something else" about the other row: it may be new money. A clear match read from an alert settles
+only by the friend's whole name or UPI ID (`CreditMatching.match`, `wholeName`). A Pay by UPI the person started is settled by such an SMS all the same, once, when the
 payment names the friend. `IncomeAsk.countsAs` asks the same of the reading. Every other
 notification payment waits or is asked about. When the bank's SMS (`IngestPipeline` step 3) or a plain alert ("Reading
 payment notifications") later stands for such a row, the row is in `IngestResult.takenOver`, as that report says it: an SMS that names nobody hands on no
-name, though the row goes on showing the one an email gave it. Settle up and the automatic
+name, though the row goes on showing the one an email gave it. One payment may be two rows by then (an email, and an alert more than 15 minutes after it):
+the SMS rewrites one of them, and the row is in `takenOver`, or counts as income, only when neither was dealt with. Settle up and the automatic
 split look at it then; the lending question and "Payment detected" do not come a second time, and "Was this ... paying you
 back?" only when the report names somebody else (`renamed`). Left out is a payment that
 was split before and undone (`grp_link_priors`) or that the person edited (another payee or category, or a note; a mark remembers it,

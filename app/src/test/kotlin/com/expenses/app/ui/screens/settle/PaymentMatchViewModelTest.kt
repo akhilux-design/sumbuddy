@@ -24,12 +24,15 @@ import java.time.Duration
 import java.time.YearMonth
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -303,8 +306,10 @@ class PaymentMatchViewModelTest {
 
         for (credit in listOf(fromEmail, fromTheBank)) viewModel(credit).onEvent(PaymentMatchEvent.No)
 
-        assertTrue(env.expenses.saidNotPaidBack(fromEmail))
-        assertTrue(env.expenses.saidNotPaidBack(fromTheBank))
+        // The answer is saved on the database's own threads.
+        withContext(Dispatchers.Default) {
+            withTimeout(5_000) { while (!env.expenses.saidNotPaidBack(fromEmail) || !env.expenses.saidNotPaidBack(fromTheBank)) delay(10) }
+        }
         assertTrue(env.groups.observeGroup(G1).first()!!.settlements.isEmpty())
         // The mark is no payer rule, and the money in is what it was.
         assertNull(env.expenses.incomeRuleOf(env.expenses.get(fromEmail)!!))

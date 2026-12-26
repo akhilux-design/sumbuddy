@@ -102,7 +102,13 @@ object CreditMatching {
     private val WORD_SPLIT = Regex("[^\\p{L}\\p{N}]+")
     private const val MIN_WORD = 2
 
-    /** What may stand before a name; a single initial is no word here ([MIN_WORD]). */
+    /** Between the words of a whole name ([isTheirName]); the vowel signs of a script that has them belong to the word. */
+    private val NAME_SPLIT = Regex("[^\\p{L}\\p{M}\\p{N}]+")
+
+    /** One letter that stands for a name ("Rahul M", "K Rahul"). A one-letter word of a script without capitals says something. */
+    private val INITIAL = Regex("\\p{Ll}")
+
+    /** What may stand before a name. */
     private val TITLES = setOf("mr", "mrs", "ms", "miss", "dr", "md", "shri", "sri", "smt", "kumari", "prof")
 
     /**
@@ -146,15 +152,15 @@ object CreditMatching {
      * whose name matches the SMS clears at once ([CreditMatch.Clear]); otherwise the first candidate, preferring one
      * whose name matches, is asked about ([CreditMatch.Ask]).
      *
-     * @param nameFirst whether the name must start with the friend's to clear ([startsWithName]): it stands in an app's alert, where
-     * a sentence can stand in its place ("Last November Rahul paid you").
+     * @param wholeName whether the name must be the friend's own, whole, to clear ([isTheirName]): it stands in an app's alert, where
+     * a sentence can stand in its place ("Rahul Supposedly paid you", "Last November Rahul paid you").
      */
     fun match(
         amountMinor: Long,
         counterparty: String?,
         counterpartyVpa: String?,
         friends: List<OwingFriend>,
-        nameFirst: Boolean = false,
+        wholeName: Boolean = false,
     ): CreditMatch {
         if (amountMinor <= 0) return CreditMatch.None
         val candidates = friends.mapNotNull { friend ->
@@ -167,22 +173,25 @@ object CreditMatching {
         }
         if (candidates.isEmpty()) return CreditMatch.None
         val named = candidates.filter { nameMatches(it, counterparty, counterpartyVpa) }
-        val clear = named.singleOrNull()?.takeIf { !nameFirst || startsWithName(it, counterparty, counterpartyVpa) }
+        val clear = named.singleOrNull()?.takeIf { !wholeName || isTheirName(it, counterparty, counterpartyVpa) }
         return if (clear != null) CreditMatch.Clear(clear) else CreditMatch.Ask(named.ifEmpty { candidates }.first())
     }
 
     /**
-     * Whether [counterparty] starts with the first name of [friend], after a title or initials ("Mr. RAHUL MENON", "K Rahul"), or
-     * [counterpartyVpa] is the friend's own UPI ID.
+     * Whether [counterparty] is the name of [friend] as the person knows them: their first name and no word that is not theirs, titles
+     * and initials aside ("Mr. RAHUL MENON" and "Rahul M" for "Rahul Menon", not for "Rahul Sharma"). Or [counterpartyVpa] is
+     * the friend's own UPI ID. No list of words can tell every sentence from a name, so a word the friend is not known by asks:
+     * "Rahul Menon" for a friend saved as "Rahul" costs a tap.
      */
-    private fun startsWithName(friend: OwingFriend, counterparty: String?, counterpartyVpa: String?): Boolean {
+    private fun isTheirName(friend: OwingFriend, counterparty: String?, counterpartyVpa: String?): Boolean {
         val vpa = counterpartyVpa?.trim()?.lowercase()
         if (!vpa.isNullOrEmpty() && friend.transfers.any { it.upiId?.trim()?.lowercase() == vpa }) return true
-        val first = firstName(counterparty) ?: return false
-        return friend.names.any { firstName(it) == first }
+        val said = wholeName(counterparty)
+        return friend.names.any { name -> wholeName(name).let { theirs -> theirs.firstOrNull() in said && theirs.containsAll(said) } }
     }
 
-    private fun firstName(name: String?): String? = words(name).firstOrNull { it !in TITLES }
+    private fun wholeName(name: String?): Set<String> =
+        name.orEmpty().lowercase().split(NAME_SPLIT).filterNot { it.isEmpty() || it in TITLES || INITIAL.matches(it) }.toSet()
 
     /**
      * Whether the SMS names [friend]: the UPI ID it prints is the friend's, or the friend's first name is one of the

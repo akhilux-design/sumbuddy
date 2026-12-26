@@ -196,8 +196,9 @@ class SettlementMatcher(
      * [CREDIT_WINDOW] (read late, when the app catches up) is left alone: it may have arrived before the debt existed.
      * So is money into an account the person switched off: the app keeps out of it, as it does everywhere else.
      *
-     * A clear match settles only when [result] says that [credit] acts by itself ([IngestResult.actsAlone]); else it is asked about. What an
-     * app's alert names settles only when the name starts with the friend's ([CreditMatching.match]).
+     * A clear match settles only when [result] says that [credit] acts by itself ([IngestResult.actsAlone]); else it is asked about, also when it
+     * may be money the person said is no friend paying back: a friend may send the same amount again that day. What an
+     * app's alert names settles only when the name is the friend's ([CreditMatching.match]).
      *
      * @param takenOver the credit was asked about when an email or an alert that is not plain said it, or an SMS that names nobody, and a
      * sure report names it now ([IngestResult.takenOver]): it settles a clear match and takes the question away. It is asked about
@@ -205,8 +206,6 @@ class SettlementMatcher(
      */
     private suspend fun matchCredit(credit: Expense, result: IngestResult, takenOver: Boolean = false): Boolean {
         if (credit.direction != Direction.CREDIT || credit.currency != Expense.INR) return false
-        // It may be money the person said is no friend paying back.
-        if (result.again[credit.id].orEmpty().any { expenses.saidNotPaidBack(it) }) return false
         val asks = !takenOver || credit.id in result.renamed
         if (expenses.observe(credit.id).first()?.account?.tracked == false) return false
         val at = credit.smsReceivedAt ?: credit.occurredAt
@@ -215,7 +214,7 @@ class SettlementMatcher(
         val friends = CreditMatching.owingFriends(details)
         // First names, as the design writes them ("Rahul paid you"); whole names where two people share one.
         val everyone = details.flatMap { detail -> detail.members.map { it.member.name } }.distinct()
-        val match = CreditMatching.match(credit.amountMinor, credit.counterparty, credit.counterpartyVpa, friends, nameFirst = credit.notificationApp != null)
+        val match = CreditMatching.match(credit.amountMinor, credit.counterparty, credit.counterpartyVpa, friends, wholeName = credit.notificationApp != null)
         // A loan may be what it pays back too: the lending question asks which, so nothing is settled or asked here.
         if (match != CreditMatch.None && loanMayMatch(credit)) return false
         return when (match) {

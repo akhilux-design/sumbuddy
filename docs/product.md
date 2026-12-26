@@ -444,9 +444,12 @@ reports, so 1.0.0 adds other ways to small payments. How the app reads SMS does 
   that is shared or counted. When the bank's SMS or a known alert of the same payment comes later, it does what it would
   have done alone, once, and never against what the person answered or undid meanwhile, nor for a payment they renamed,
   gave another category or a note, "Do this every time" included: that one is theirs, and so is money they said is not income or
-  no friend paying back, whatever report comes after. A report acts only by the name it prints itself: when the bank's SMS
+  no friend paying back, whatever report of it comes after. A report acts only by the name it prints itself: when the bank's SMS
   names nobody, the name an email gave is shown and nothing more, until a known alert gives the name. A known alert settles only
-  when its payer's name starts with the friend's first name. Ignoring an alert that could only ask ignores the alert: a bank's
+  when its payer's name is the friend's whole name as the person saved it (or their UPI ID): "Rahul Menon paid you" is asked about when
+  the friend is saved as "Rahul", for "Rahul Supposedly paid you" looks the same to the app. The bank's SMS then settles it as in 0.4.0.
+  After "No, something else" the same amount from that friend is asked about again when it comes in a report more than 15 minutes
+  later with nothing to tell that it is the same payment: it may be new money. Ignoring an alert that could only ask ignores the alert: a bank's
   SMS of the payment after it waits again, for the first may have failed. SMS work as in 0.4.0. No known
   form tells of a payment sent to a person, so only an SMS settles a started Pay by UPI by itself.
 - **An email only asks** (owner, 2026-12-22): anyone can send an email that names a bank. A payment read from one is

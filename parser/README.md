@@ -282,7 +282,9 @@ names, the amount, the digits and the UPI ID are the only free parts. One line m
 plain: no source shows such a line, and it may say that the payment failed. That holds for a line shown only beside the text too
 (`AppNotification.alsoShown`: the text its opened form replaces, the small lines). Nor is it plain when the name holds a word of a
 sentence or of money ("Remind Rahul paid you ₹200.00", "Rahul Hasn't paid you ₹200.00", "UPI Lite"), or, for money in, starts with a
-digit, holds "&" or a comma, or is somebody's something ("Rahul's friend"). Otherwise
+digit, holds "&" or a comma, or is somebody's something ("Rahul's friend"). No list of such words is ever whole ("Rahul Supposedly paid
+you ₹200.00" is plain), so the app does by itself only what the person said of that very name: a balance is settled when every word of the
+name is the friend's own, a rule acts when it was made for that payer or payee. Otherwise
 `ParsedPayment.plain` is true. It is also true for every SMS, which acts as in 0.4.0, and never for an email. The forms:
 
 | App | Title | Text |
