@@ -242,11 +242,12 @@ internal object Classifier {
     }
 
     /**
-     * The rupees of an offer beside a payment in another currency, in words that a shop's name or a purchase could hold too: "worth Rs
-     * 125", "Spend Rs 1,000", "Shop for Rs 3,000", "1 point per Rs 100", "Rs 500 voucher". Asked only of a sentence other than the payment's.
+     * The rupees of an offer beside a payment in another currency, in words that a shop's name or a purchase could hold too: "500
+     * points worth Rs 125", "Spend Rs 1,000", "Shop for Rs 3,000", "1 point per Rs 100", "Rs 500 voucher". Asked only of a sentence other
+     * than the payment's. "This is worth Rs 70,985" says what the payment came to, so it is none.
      */
     private val OTHER_OFFER_BEFORE = rx(
-        "\\b(?:every|each|per|when|once|if|worth|spend|shop|min(?:imum|\\.)?|above|over|below|save|(?:off|cash ?-?back|discount) on) (?:(?:for|a|an) )?$",
+        "\\b(?:every|each|per|when|once|if|(?<!\\b(?:is|was) )worth|spend|shop|min(?:imum|\\.)?|above|over|below|save|(?:off|cash ?-?back|discount) on) (?:(?:for|a|an) )?$",
     )
     private val OTHER_OFFER_AFTER = rx("^(?: ?/-)? ?(?:vouchers?|coupons?|points)\\b")
 
@@ -273,12 +274,15 @@ internal object Classifier {
 
     /**
      * The first completed action tied to an amount ("Rs.450 debited", "Paid Rs 20"), or null; SBI's "debited by 320.0", with no
-     * sign, too ([Amounts.printedBare]). An advert has none ([isRewardForSpending]).
+     * sign, comes first ([Amounts.printedBare]). An advert has none ([isRewardForSpending]), and "Earn 10 points per $1 spent" under
+     * a request or an offer of a loan is no payment's word either.
      */
     fun completedAction(text: String): Completed? {
         HINDI_PAST.find(text)?.let { return Completed(it.range.first, "debited") }
+        Amounts.printedBare(text)?.let { return Completed(it.range.first, it.groupValues[1].lowercase()) }
         if (isRewardForSpending(text)) return null
         for (amount in Amounts.spans(text)) {
+            if (isRate(text, amount) && !RUPEES.containsMatchIn(text.substring(amount))) continue
             val before = text.substring(maxOf(0, amount.first - BEFORE_REACH), amount.first)
             PAST_BEFORE_AMOUNT.find(before)?.let { m ->
                 val at = amount.first - before.length + m.range.first
@@ -290,18 +294,23 @@ internal object Classifier {
                 if (isDone(text, amount.last + 1 + m.range.first)) return Completed(amount.first, m.groupValues[1].lowercase())
             }
         }
-        return Amounts.printedBare(text)?.let { Completed(it.range.first, it.groupValues[1].lowercase()) }
+        return null
     }
+
+    /** An amount in rupees. A rate in rupees ("for every Rs 100 spent") reads as it did before 1.0.0. */
+    private val RUPEES = rx("^(?:Rs|INR|Rupees)")
 
     /**
      * Money that left under a mandate, too far from its amount for [completedAction]: "Trxn. of Rs.649.00 at NETFLIX against E-mandate
-     * registered by you at merchant has been debited to your SBI Credit Card ending 7788".
+     * registered by you at merchant has been debited to your SBI Credit Card ending 7788". Group 1 is the shop.
      */
-    private val WAS_DEBITED = rx("\\bagainst\\se-?mandate\\b[^.\\n]{0,80}\\bhas\\sbeen\\s(?:successfully\\s)?debited\\b")
+    private val WAS_DEBITED = rx("(?:\\bat\\s([^\\n]{2,60}?)\\s)?\\bagainst\\se-?mandate\\b[^.\\n]{0,80}\\bhas\\sbeen\\s(?:successfully\\s)?debited\\b")
 
-    /** The sentence that says so ([WAS_DEBITED]), or null: it names the shop, and the next one is about something else ("To manage your E-mandates"). */
-    fun debitedUnderMandate(text: String): String? =
-        WAS_DEBITED.find(text)?.let { text.substring(Sentences.around(text, it.range.first)) }
+    /**
+     * Whom a payment under a mandate went to ([WAS_DEBITED]), read where these alerts print it, whatever the shop is called ("REFUND
+     * HOUSE", "21 GEL ST"); null for any other message.
+     */
+    fun shopUnderMandate(text: String): String? = WAS_DEBITED.find(text)?.groups?.get(1)?.value?.let(Parties::clean)
 
     /** Whether [text] is about a one-time code in the words of [OTHER_OTP]: they come before the amount. */
     private fun startsWithCode(text: String): Boolean {
@@ -550,8 +559,9 @@ internal object Classifier {
     private fun isPurchaseItself(text: String): Boolean = WENT_THROUGH.containsMatchIn(text) ||
         (DAY.findAll(text).map { it.range.first } + Dates.all(text).map { it.start }).any { !UNTIL_BEFORE.containsMatchIn(text.substring(0, it)) }
 
-    /** Direction from the earliest action word that is not hypothetical or negated, or null when the text has none. */
+    /** Direction from the earliest action word that is not hypothetical or negated, or null when the text has none. A payment under a mandate says its own ([WAS_DEBITED]). */
     fun direction(text: String): Direction? {
+        if (WAS_DEBITED.containsMatchIn(text)) return Direction.DEBIT
         val (debit, credit) = sides(text)
         return when {
             debit == null && credit == null -> null

@@ -43,11 +43,9 @@ internal object Amounts {
         RegexOption.IGNORE_CASE,
     )
 
-    /** Some banks (SBI UPI) print the amount with no currency: "debited by 320.0". */
-    private val BARE_AMOUNT = Regex(
-        "\\b(?:debited|credited)\\s+(?:by|with|for)\\s+(\\d[\\d,]{0,15}(?:\\.\\d{1,2})?)(?![\\d/-])(?!\\.\\d)",
-        RegexOption.IGNORE_CASE,
-    )
+    /** Some banks (SBI UPI) print the amount with no currency: "debited by 320.0", "debited for 850". Group 1 is the word, group 2 the number. */
+    private const val BARE = "\\b(debited|credited)\\s+(?:by|with|for)\\s+(\\d[\\d,]{0,15}(?:\\.\\d{1,2})?)(?![\\d/-])(?!\\.\\d)"
+    private val BARE_AMOUNT = Regex(BARE, RegexOption.IGNORE_CASE)
 
     private val KEYWORDS = Regex(
         "(\\blimits?\\b|\\blmt\\b)|(\\bbal\\b|balance|avlbal|शेष)",
@@ -62,14 +60,19 @@ internal object Amounts {
     private val SENTENCE_START = Regex("[.!?;]\\s+(?!(?:Rs|INR)\\b)(?=[A-Z][a-z]{2,})")
     private const val CONTEXT = 60
 
-    /** SBI's UPI alerts: "debited by 320.0 on date 16Nov26", "credited by 1200.00". Always with decimals; a time, hours or a rate is none. */
+    /**
+     * A [BARE] number that is money for sure, so it counts beside other amounts too. With decimals ("debited by 320.0") it is, unless a
+     * time, a rate or something else that is counted comes after it. A whole number ("debited by 850 on date 16Nov26 trf to") is one
+     * only before the words these alerts go on with, or at the end: "by 5 pm", "by 17 Nov" and "with 250 points" are none.
+     */
     private val PRINTED_BARE = Regex(
-        "\\b(debited|credited)\\s+by\\s+\\d[\\d,]{0,15}\\.\\d{1,2}(?![\\d/-])(?!\\.\\d)(?!\\s?(?:%|(?:[ap]\\.?m|hrs?|hours?|percent|p\\.?a)\\b))",
+        "$BARE(?:(?<=\\.\\d{1,2})(?!\\s?(?:%|(?:[ap]\\.?m|hrs?|hours?|percent|p\\.?a|points?|pts|miles|coins?|units?|shares?|gms?|grams?)\\b))" +
+            "|(?<!\\.\\d{1,2})(?=\\s(?:on|to|from|trf|tfr|towards|via|thru|through|and|at)\\b|[.,;](?:\\s|$)|\\s?$))",
         RegexOption.IGNORE_CASE,
     )
 
     /**
-     * Where [text] says that a bare amount was debited or credited (group 1 the word), or null. Only when it is the first payment the
+     * Where [text] says that a bare amount was debited or credited (groups as [BARE]), or null. Only when it is the first payment the
      * message speaks of ([Classifier.startsWithPayment]); a shop's name or an offer before it changes nothing ("Your card can pay up
      * to USD 500 abroad").
      */
@@ -112,25 +115,24 @@ internal object Amounts {
      * The payment amount: the first plain amount, preferring a rupee amount when a foreign one is printed with it ("used for USD 45.00
      * at STEAM for INR 3,800.00"), but for one an offer in another sentence promises ("USD 45 debited from your Forex Card ... Earn 5
      * points per Rs 100 spent" is USD 45).
-     * Falls back to a bare number after "debited by" when no currency is printed. SBI's "debited by 320.0" ([printedBare]) comes
-     * before what is printed after it: a payee's name ("trf to THE $1 STORE", "trf to 7 PEN SHOP") or an offer ("Get $5 off", "Earn 1
-     * point per Rs 100 spent").
+     * Falls back to a bare number after "debited by" when no currency is printed. SBI's "debited by 320.0" and "debited by 850" ([printedBare])
+     * come before what is printed after them: a payee's name ("trf to THE $1 STORE", "trf to THE 100 NOK CAFE") or an offer ("Get $5
+     * off", "Earn 1 point per Rs 100 spent").
      */
     fun payment(text: String, amounts: List<Amount>): Amount? {
         val plain = amounts.filter { it.kind == AmountKind.PLAIN && it.minor > 0 }
-        val first = plain.firstOrNull() ?: return bareAmount(text)
-        if (printedBare(text) != null) return bareAmount(text) ?: first
+        val first = plain.firstOrNull() ?: return BARE_AMOUNT.find(text)?.let(::amountOf)
+        printedBare(text)?.let { bare -> return amountOf(bare) ?: first }
         if (first.currency == MoneySigns.INR) return first
         val sentence = Sentences.around(text, first.start)
         return plain.firstOrNull { it.currency == MoneySigns.INR && (it.start in sentence || !Classifier.isOffersOwn(text, it)) } ?: first
     }
 
-    /** The bare number after "debited by" or "credited by" ([BARE_AMOUNT]) in rupees, or null. */
-    private fun bareAmount(text: String): Amount? {
-        val bare = BARE_AMOUNT.find(text) ?: return null
-        val minor = toMinor(bare.groupValues[1], "INR") ?: return null
+    /** The bare number of [bare] ([BARE]) in rupees, or null. */
+    private fun amountOf(bare: MatchResult): Amount? {
+        val minor = toMinor(bare.groupValues[2], "INR") ?: return null
         if (minor <= 0) return null
-        val group = bare.groups[1]!!.range
+        val group = bare.groups[2]!!.range
         return Amount(minor, "INR", AmountKind.PLAIN, group.first, group.last + 1)
     }
 

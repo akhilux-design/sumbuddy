@@ -13,7 +13,7 @@ import java.io.File
 import java.time.OffsetDateTime
 
 /**
- * No change of the reader may lose an SMS that 0.4.0 read. src/test/resources/sms-0.4.0.json holds 534 made-up messages in the
+ * No change of the reader may lose an SMS that 0.4.0 read. src/test/resources/sms-0.4.0.json holds 561 made-up messages in the
  * styles of the banks, cards, wallets and billers of India, each with what the reader of 0.4.0 gave for it ("in040", every
  * field it read), found by running that version's own classes. Today's reader must give the same, field by field.
  *
@@ -96,7 +96,7 @@ class SmsAsIn040Test {
         /** The same payment with its own amount, where 0.4.0 read one of an offer or of a shop's name. */
         RIGHT_AMOUNT,
 
-        /** SBI's "debited by 48.0" is a payment, whatever is offered after it. */
+        /** SBI's "debited by 48.0" is a payment, whatever is offered or due after it. */
         PAYMENT_BEFORE_AN_OFFER,
 
         /** Skipped then and now, under a truer reason. */
@@ -137,8 +137,23 @@ class SmsAsIn040Test {
             "bare-shop-5" to Allowed(Why.RIGHT_AMOUNT, "amountMinor" to "32000", "currency" to "INR"),
             "bare-offer-1" to Allowed(Why.RIGHT_AMOUNT, "amountMinor" to "4800"),
             "bare-offer-3" to Allowed(Why.RIGHT_AMOUNT, "amountMinor" to "4800", "currency" to "INR"),
+            // The same without decimals or with "for" and "with", as other banks print it: "debited for 850.00 ... for every Rs 100 spent".
+            "bare-whole-by" to Allowed(Why.RIGHT_AMOUNT, "amountMinor" to "85000"),
+            "bare-for" to Allowed(Why.RIGHT_AMOUNT, "amountMinor" to "85000"),
+            "bare-with" to Allowed(Why.RIGHT_AMOUNT, "amountMinor" to "85000"),
+            "bare-whole-credit" to Allowed(Why.RIGHT_AMOUNT, "amountMinor" to "6116300"),
+            "bare-whole-sign-later" to Allowed(Why.RIGHT_AMOUNT, "amountMinor" to "85000"),
             "fx-rate-1" to Allowed(Why.RIGHT_AMOUNT, "amountMinor" to "4500", "currency" to "USD"),
             "fx-rate-2" to Allowed(Why.RIGHT_AMOUNT, "amountMinor" to "1200", "currency" to "USD"),
+            // "Get a voucher worth Rs 500" after "USD 45.00 spent".
+            "worth-voucher" to Allowed(Why.RIGHT_AMOUNT, "amountMinor" to "4500", "currency" to "USD"),
+            "worth-points" to Allowed(Why.RIGHT_AMOUNT, "amountMinor" to "4500", "currency" to "USD"),
+            "worth-gift-card" to Allowed(Why.RIGHT_AMOUNT, "amountMinor" to "4500", "currency" to "USD"),
+            "bare-emi-next" to Allowed(
+                Why.PAYMENT_BEFORE_AN_OFFER, "type" to "Payment", "direction" to "DEBIT", "amountMinor" to "85000", "currency" to "INR",
+                "instrumentType" to "BANK_ACCOUNT", "instrumentLast4" to "7922", "channel" to "UNKNOWN", "occurredAtMillis" to "1796581800000",
+                "confidence" to "HIGH",
+            ),
             "bare-offer-2" to Allowed(
                 Why.PAYMENT_BEFORE_AN_OFFER, "type" to "Payment", "direction" to "DEBIT", "amountMinor" to "4800", "currency" to "INR",
                 "counterparty" to "Swiggy", "bank" to "State Bank of India", "instrumentType" to "BANK_ACCOUNT", "instrumentLast4" to "4521",
@@ -166,6 +181,14 @@ class SmsAsIn040Test {
                 "counterparty" to "Netflix", "bank" to "SBI Card", "instrumentType" to "CREDIT_CARD", "instrumentLast4" to "7788",
                 "channel" to "AUTOPAY", "confidence" to "HIGH",
             ),
+            "mandate-refund-house" to mandate("Refund House"), "mandate-gel-street" to mandate("21 Gel St"),
+            "mandate-credited-first" to mandate("Deposited Goods Co"),
+        )
+
+        fun mandate(shop: String) = Allowed(
+            Why.PAID_UNDER_A_MANDATE, "type" to "Payment", "direction" to "DEBIT", "amountMinor" to "13099", "currency" to "INR",
+            "counterparty" to shop, "bank" to "SBI Card", "instrumentType" to "CREDIT_CARD", "instrumentLast4" to "1727",
+            "channel" to "AUTOPAY", "occurredAtMillis" to "1794767400000", "confidence" to "HIGH",
         )
     }
 }

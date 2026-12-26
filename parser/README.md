@@ -45,10 +45,13 @@ optional two-letter operator prefix and hyphen (`VM-HDFCBK`) and an optional suf
   no dot (`€45,00` is 45.00 euros); every other comma groups digits, and rupees read as before (`Rs 12,50` is 1,250
   rupees). A number before a code is not an amount when it continues a date or time (`16-11-26 USD`, `10:15 USD`) or
   when the code starts the next amount (`2026 USD 12.50` is USD 12.50). The number a bank writes without a sign
-  after "debited by" or "credited by" (SBI UPI's "debited by 320.0", always with a point) is the payment in rupees,
-  whatever else the message prints: a shop's name ("trf to THE $1 STORE", "trf to 7 PEN SHOP") or an offer ("Earn 1
-  reward point per Rs 100 spent") never takes its place. It is none when a payment stands
-  before it, or when it is a time or a rate ("Rs 5,000.00 debited ... Beneficiary is credited by 17.30 hrs"). A balance beside rupees is read in rupees only.
+  after "debited" or "credited" and "by", "with" or "for" (SBI UPI's "debited by 320.0" and "debited by 850 on date
+  16Nov26 trf to") is the payment in rupees, whatever else the message prints: a shop's name ("trf to THE $1 STORE",
+  "trf to THE 100 NOK CAFE") or an offer ("Earn 1 reward point per Rs 100 spent") never takes its place. A whole number counts
+  only before "on", "to", "from", "trf" and the like, or at the end of what is said. It is none when a payment stands
+  before it, or when it is a time, a rate or points ("Rs 5,000.00 debited ... Beneficiary is credited by 17.30 hrs", "credited
+  with 250 points"). Where a message prints no other amount, any such number is read, as in 0.4.0. A balance beside rupees is
+  read in rupees only.
 - **Debit words of banks abroad (1.0.0):** "charged" and "transaction of" are debit words only with an amount in another currency
   ("was charged $45.00", "USD 18.00 charged", "A transaction of EUR 45,00"), only when that amount is the one read, and only when no
   word that 0.4.0 knew gives a direction: "Transaction of USD 100.00 credited", "USD 50.00 charged ... has been refunded" and
@@ -63,7 +66,11 @@ optional two-letter operator prefix and hyphen (`VM-HDFCBK`) and an optional suf
 - **A rate is not a payment (1.0.0):** an amount to spend for a reward ("on every $1 spent", "per Rs 150 spent", "points when $50
   spent", "On $500 spent you save"), always with "spent" after it, is no finished payment. A message that prints only such amounts
   and what they give ("Get $10 off on every $100 spent") is `Skipped(PROMOTION)`. With any other amount it reads as in 0.4.0: "INR 450
-  spent ... Earn 2 points per Rs.100 spent" and "Rs 450 spent at EACH & EVERY" are payments.
+  spent ... Earn 2 points per Rs.100 spent" and "Rs 450 spent at EACH & EVERY" are payments. A rate in another currency after a request or
+  an offer ("has requested ₹84.00 ... Earn 10 points per $1 spent") makes it no payment. The rupees of an offer beside "USD 45.00
+  spent" ("Get a voucher worth Rs 500") are not the payment's; "This is worth Rs 3,800" says what it came to, so they are.
+- **Paid under a mandate (1.0.0):** SBI Card's "Trxn. of Rs.649.00 at NETFLIX against E-mandate ... has been debited to your SBI Credit
+  Card" is a payment, always money out, to the shop printed there, whatever its name ("REFUND HOUSE", "21 GEL ST").
 - **One-time codes** are the words of 0.4.0. "One Time PIN" and "SafeKey code" (1.0.0) count only with the code itself
   beside them, and only before the message's first amount: "SafeKey code 482913 was used" or "If you did not use a One Time PIN, call
   us" under a card payment says nothing of it.
@@ -190,7 +197,7 @@ during testing on a phone should be added here (with names and numbers changed) 
 
 ### SMS that 0.4.0 read
 
-`src/test/resources/sms-0.4.0.json` holds 534 made-up SMS in the styles of the banks, cards, wallets and billers, each with
+`src/test/resources/sms-0.4.0.json` holds 561 made-up SMS in the styles of the banks, cards, wallets and billers, each with
 what 0.4.0's own classes gave for it (`in040`). `SmsAsIn040Test` reads them all again: every field must be the same, but
 for the messages the test names, each with today's reading and the reason (an offer 0.4.0 took for a payment, a payer
 income needs, another currency, SBI Card's autopay, the amount of an offer read as the payment's). Never change `in040`; to allow a new

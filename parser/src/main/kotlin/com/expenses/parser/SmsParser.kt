@@ -89,7 +89,7 @@ class SmsParser(private val zone: ZoneId = ZoneId.of("Asia/Kolkata")) {
                 direction = direction,
                 amountMinor = amount.minor,
                 currency = amount.currency,
-                counterparty = if (channel == Channel.ATM) null else Parties.counterparty(Classifier.debitedUnderMandate(text) ?: text, direction),
+                counterparty = if (channel == Channel.ATM) null else Classifier.shopUnderMandate(text) ?: Parties.counterparty(text, direction),
                 vpa = Parties.vpa(text, direction),
                 bank = bank,
                 instrumentType = instrument.type,
