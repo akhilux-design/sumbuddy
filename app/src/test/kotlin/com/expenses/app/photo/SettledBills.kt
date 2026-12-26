@@ -1519,7 +1519,80 @@ object SettledBills {
         ),
     )
 
+    /** Something above the total is more than it: a price struck out, a thing before its discount, a sum insured, a pump's meters. */
+    private val oldPrices = listOf(
+        SampleBill(
+            "order screen, old price struck out", "13,499",
+            """
+            Order Confirmed
+            moto g64 5G
+            ₹13,499 ₹17,999
+            Listing price | ₹17,999
+            Special price | ₹13,499
+            Total amount | ₹13,499
+            """,
+        ),
+        SampleBill(
+            "order screen, two prices of a thing", "299",
+            """
+            Women Kurti
+            ₹299 ₹650
+            Order Total | ₹299
+            """,
+        ),
+        SampleBill(
+            "grocery app, old price beside the new one", "274",
+            """
+            Bru Coffee | ₹249 ₹310
+            Handling charge | ₹9
+            Delivery charge | ₹16
+            Grand total | ₹274
+            """,
+        ),
+        SampleBill(
+            "clothes in a sale, half price in a line nobody knows", "1,199.00",
+            """
+            CITY TRENDS
+            Jacket | 2,398.00
+            EOSS 50% | 1,199.00
+            Net Amount | 1,199.00
+            """,
+        ),
+        SampleBill(
+            "buffet, a club's tenth off", "899.10",
+            """
+            CITY GRILL
+            Lunch Buffet | 999.00
+            Dining Club 10% | 99.90
+            Total | 899.10
+            """,
+        ),
+        SampleBill(
+            "insurance premium, sum assured", "6,218.00",
+            """
+            CITY LIFE INSURANCE
+            Sum Assured | 500000.00
+            Premium | 6084.00
+            CGST | 67.00
+            SGST | 67.00
+            Total Amount | 6218.00
+            """,
+        ),
+        SampleBill(
+            "fuel, meters above the amount", "500.00",
+            """
+            HIGHWAY FUELS
+            Petrol
+            Atot | 45231.00
+            Vtot | 987654.32
+            Rate | 102.92
+            Volume | 4.86
+            Amount | 500.00
+            """,
+        ),
+    )
+
     val all: List<SampleBill> =
         twoPayments + countsBesideTheTotal + tags + discountsBelowTheTotal + smallSlips + hundredths + headings + taxTables +
-            beforeTaxes + nothingDue
+            beforeTaxes + nothingDue + oldPrices
 }

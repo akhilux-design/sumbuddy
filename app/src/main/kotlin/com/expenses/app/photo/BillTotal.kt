@@ -619,7 +619,7 @@ internal class BillTotal(entries: List<BillEntry>, formCurrency: String, billCur
                     addsUpAbove(value, now.row) && isInTwoParts(below, value) -> null
                     isMadeUpOf(below, value) -> value
                     open.isNotEmpty() -> below.firstOrNull { it.isUnknown && isWhatIsLeft(it.mils, value, open) }?.mils
-                    now.rank == SumRank.AMOUNT && isAPart(now, value) || hasLostItsPoint(now, value) || isLessThanAThing(now, value) -> null
+                    now.rank == SumRank.AMOUNT && isAPart(now, value) || hasLostItsPoint(now, value) -> null
                     else -> roundedOff(value, below) ?: value
                 }
         }
@@ -657,23 +657,6 @@ internal class BillTotal(entries: List<BillEntry>, formCurrency: String, billCur
         val withPaise = lines.filter { it.entry.row != now.row && it.meaning != LineMeaning.OTHER && (it.money?.value?.scale() ?: 0) >= 2 }
         return withPaise.isNotEmpty() && (withPaise.map { it.mils } + itemsAbove(line) + thingsAbove(line)).any { it * HUNDRED == value }
     }
-
-    /**
-     * "Total 14.00" below a thing for 280.00, with nothing taken off: the number is another row's, or the total of something else
-     * ("Combo 2 Pizza ₹299", "Total Fitness Bowl ₹249").
-     */
-    private fun isLessThanAThing(now: Sum, value: Long): Boolean {
-        val above = lines.take(now.from)
-        val isTheRest = above.any {
-            it.meaning == LineMeaning.SUM || (it.meaning == LineMeaning.LESS || BillWords.mayBeGoodsBack(it.label)) && it.mils != 0L
-        }
-        return !isTheRest && !addsUpAbove(value, now.row) &&
-            above.any { it.isUnknown && it.cost > value + ONE && isPrintedAs(it, lines[now.from]) && it.money!!.apart == null }
-    }
-
-    /** Whether both are printed as money, with paise or without. */
-    private fun isPrintedAs(line: Line, other: Line): Boolean =
-        line.money!!.looksLikeMoney && (line.money!!.value.scale() >= 2) == (other.money!!.value.scale() >= 2)
 
     /** Whether two numbers of the slip make [value]: a rate and how much of it ("Rate 76.59", "Gas Kg 8.00", "Amount 612.72"). */
     private fun isWorkedOut(value: Long, now: Sum): Boolean {
