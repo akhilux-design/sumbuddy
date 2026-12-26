@@ -82,6 +82,7 @@ private fun GroupsRoute(contentPadding: PaddingValues, navController: NavControl
             // everything arrived.
             loadGroups = { withContext(app.dispatchers.default) { app.syncEngine.sync() == SyncOutcome.DONE } },
             signInWithGoogle = { activity -> app.auth.signInWithGoogle(activity, auto = false) },
+            stopWaitingForGoogle = app.auth::stopWaitingForGoogle,
             // 1.0.0 part G5 (S17, G 209): "Switch to ₹".
             openRupees = { app.currencies.open(Expense.INR) },
         )

@@ -68,6 +68,12 @@ class GroupsViewModelTest {
     private var signInResult: SignInResult = SignInResult.Cancelled
     private var signInCalls = 0
 
+    /** A Google page that stays open until this is done; null answers with [signInResult] at once. */
+    private var googlePage: CompletableDeferred<SignInResult>? = null
+
+    /** True once that page was closed from outside, so nothing answers any more. */
+    private var googlePageClosed = false
+
     // The reads of the database answer on its own threads, so what the tab asks for and shows is written from them.
 
     /** How many times the tab fetched the server's list. */
@@ -101,8 +107,9 @@ class GroupsViewModelTest {
             },
             signInWithGoogle = {
                 signInCalls++
-                signInResult
+                googlePage?.await() ?: signInResult
             },
+            stopWaitingForGoogle = { googlePageClosed },
             openRupees = { rupeesOpened++ },
         )
         made += vm
@@ -569,6 +576,32 @@ class GroupsViewModelTest {
         assertEquals(5, signInCalls)
         // A new account gives its name; a known one just shows the tab; Cancelled stays; failures open Sign in.
         assertEquals(listOf(GroupsEffect.OpenSignInName, GroupsEffect.OpenSignIn, GroupsEffect.OpenSignIn), effects)
+    }
+
+    /** A second tap while Google's page is on its way or open is ignored; after it was closed from outside it opens it again. */
+    @Test fun continueWithGoogleOpensThePageAgainOnlyAfterItWasClosedFromOutside() = runTest {
+        auth.value = AuthState.SignedOut
+        val vm = viewModel()
+        val effects = mutableListOf<GroupsEffect>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.effect.toList(effects) }
+        val activity = Robolectric.buildActivity(Activity::class.java).get()
+
+        googlePage = CompletableDeferred()
+        vm.continueWithGoogle(activity)
+        vm.continueWithGoogle(activity)
+        assertEquals(1, signInCalls)
+
+        googlePageClosed = true
+        googlePage = CompletableDeferred()
+        vm.continueWithGoogle(activity)
+        assertEquals(2, signInCalls)
+
+        // The new page is open now: the old sign-in, which has ended, does not make another tap count.
+        googlePageClosed = false
+        vm.continueWithGoogle(activity)
+        assertEquals(2, signInCalls)
+        googlePage!!.complete(SignInResult.Success(isNew = true, name = "Arjun", phone = null))
+        assertEquals(listOf<GroupsEffect>(GroupsEffect.OpenSignInName), effects)
     }
 
     /** 1.0.0 part G5 (G 209): "Switch to ₹" on the Groups tab in another currency opens rupees, once per tap. */

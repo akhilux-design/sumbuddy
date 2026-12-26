@@ -25,18 +25,14 @@ import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.google.android.libraries.identity.googleid.GoogleIdTokenParsingException
 import java.util.Base64
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.mapLatest
-import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
@@ -117,6 +113,14 @@ interface GoogleIdTokens {
     suspend fun picture(activity: Activity): GooglePicture = GooglePicture.None
 
     /**
+     * Ends the wait for Google's answer when the person is back in the app without one, because they ask for the page
+     * again: what waited gets [GoogleResult.NoAnswer] at once. An answer that is here already stands.
+     *
+     * @return false, with nothing changed, when nothing is waited for or Google's page is on its way or open.
+     */
+    fun stopWaitingIfBack(): Boolean = false
+
+    /**
      * The person signed out or deleted the account: tells every credential provider to forget this app's session, so
      * Google's sheet does not pick the account by itself next time. Never fails; an error is dropped and not logged.
      */
@@ -159,7 +163,12 @@ class GoogleSignIn(
     private val credentials: CredentialCalls,
     private val scope: CoroutineScope,
 ) : GoogleIdTokens {
+    /** The wait for the page that is open now, or that was closed with no answer so far; null when nothing is asked. */
+    @Volatile private var waiting: PageWait? = null
+
     override val configured: Boolean get() = webClientId.isNotBlank()
+
+    override fun stopWaitingIfBack(): Boolean = waiting?.endIfBack() == true
 
     override suspend fun idToken(activity: Activity, nonce: String, auto: Boolean, autoSelect: Boolean): GoogleResult {
         if (!configured) return GoogleResult.Failed
@@ -222,7 +231,8 @@ class GoogleSignIn(
 
     /**
      * What Credential Manager answers to [request], whose page opens over [activity]; null when that page was closed from
-     * outside, which is once the app has been in front again for [RETURN_WAIT_MS] with no answer.
+     * outside, which is once the app has been in front again for [RETURN_WAIT_MS] with no answer, or sooner when the person
+     * asks for the page again ([stopWaitingIfBack]).
      *
      * The call is never cancelled, whatever ends the wait for it: Credential Manager answers a cancel with a page of its
      * own that says so, over what the person is doing in the app by then. So it runs in [scope], and its answer, or its
@@ -230,13 +240,19 @@ class GoogleSignIn(
      */
     private suspend fun answer(activity: Activity, request: GetCredentialRequest): Credential? {
         val page = PageContext(activity)
+        val wait = PageWait(activity)
+        val answer = wait.answer
+        waiting = wait
         try {
-            val answer = activity.unlessBackInFrontFor(RETURN_WAIT_MS) {
-                // Undispatched: the call starts on the caller's thread, the main one.
-                scope.async(start = CoroutineStart.UNDISPATCHED) { runCatching { credentials.get(page, request) } }.await()
-            }
-            return answer?.getOrThrow()
+            return wait.outcome(closedAfter = RETURN_WAIT_MS) {
+                // Undispatched: the call starts on the caller's thread, the main one. It holds the answer, not the wait,
+                // which holds the activity.
+                scope.launch(start = CoroutineStart.UNDISPATCHED) {
+                    answer.complete(runCatching { credentials.get(page, request) })
+                }
+            }?.getOrThrow()
         } finally {
+            if (waiting === wait) waiting = null
             page.letGo()
         }
     }
@@ -295,38 +311,55 @@ private class PageContext(activity: Activity) : MutableContextWrapper(activity) 
 }
 
 /**
- * What [ask], which opens a page over this activity, gives; null, with the wait for it over, once the activity came back to
- * the front and stayed there for [millis] without an answer. Listens to the whole app: turning the phone makes a new activity
- * of the same class, while the screens Google's libraries open in the app's process are of other classes.
+ * The wait for the answer of a page that opens over [activity]. Listens to the whole app: turning the phone makes a new
+ * activity of the same class, while the screens Google's libraries open in the app's process are of other classes.
  */
-@OptIn(ExperimentalCoroutinesApi::class)
-private suspend fun <T : Any> Activity.unlessBackInFrontFor(millis: Long, ask: suspend () -> T): T? {
-    val app = application
-    val screen = javaClass
-    // Null until it first leaves the front.
-    val inFront = MutableStateFlow<Boolean?>(null)
-    val callbacks = object : Application.ActivityLifecycleCallbacks {
-        override fun onActivityResumed(activity: Activity) {
-            if (activity.javaClass == screen) inFront.value = true
-        }
+private class PageWait(activity: Activity) : Application.ActivityLifecycleCallbacks {
+    /** What the page answered, or null when the wait ended without it: whichever is first counts. */
+    val answer = CompletableDeferred<Result<Credential>?>()
 
-        override fun onActivityPaused(activity: Activity) {
-            if (activity.javaClass == screen) inFront.value = false
-        }
+    private val app = activity.application
+    private val screen = activity.javaClass
 
-        override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
-        override fun onActivityStarted(activity: Activity) = Unit
-        override fun onActivityStopped(activity: Activity) = Unit
-        override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
-        override fun onActivityDestroyed(activity: Activity) = Unit
+    /** True once the app came back to the front, until it leaves it again. */
+    private val back = MutableStateFlow(false)
+
+    /** Runs [ask], then waits for [answer]: null once the app is back in front and stayed there for [closedAfter] ms. */
+    suspend fun outcome(closedAfter: Long, ask: () -> Unit): Result<Credential>? = coroutineScope {
+        app.registerActivityLifecycleCallbacks(this@PageWait)
+        val count = launch {
+            back.collectLatest { isBack ->
+                if (isBack) {
+                    delay(closedAfter)
+                    answer.complete(null)
+                }
+            }
+        }
+        try {
+            ask()
+            answer.await()
+        } finally {
+            count.cancel()
+            app.unregisterActivityLifecycleCallbacks(this@PageWait)
+        }
     }
-    app.registerActivityLifecycleCallbacks(callbacks)
-    try {
-        val back = inFront.mapLatest { if (it == true) delay(millis) else awaitCancellation() }
-        return merge<T?>(flow { emit(ask()) }, back.map { null }).first()
-    } finally {
-        app.unregisterActivityLifecycleCallbacks(callbacks)
+
+    /** Ends the wait if the app is back in front with no answer. True when this ended it. */
+    fun endIfBack(): Boolean = back.value && answer.complete(null)
+
+    override fun onActivityResumed(activity: Activity) {
+        if (activity.javaClass == screen) back.value = true
     }
+
+    override fun onActivityPaused(activity: Activity) {
+        if (activity.javaClass == screen) back.value = false
+    }
+
+    override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
+    override fun onActivityStarted(activity: Activity) = Unit
+    override fun onActivityStopped(activity: Activity) = Unit
+    override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
+    override fun onActivityDestroyed(activity: Activity) = Unit
 }
 
 /**

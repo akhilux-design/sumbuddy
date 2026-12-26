@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.expenses.app.groups.auth.AuthRepository
 import com.expenses.app.groups.auth.SignInResult
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -43,6 +44,9 @@ class SignInViewModel(
         MutableStateFlow(SignInUiState(devSignIn = auth.devSignInAvailable, forJoin = forJoin, forFamily = forFamily && !forJoin))
     private val effects = Channel<SignInEffect>(Channel.BUFFERED)
 
+    /** The last sign-in asked for here. */
+    private var signIn: Job? = null
+
     /** What the screen shows. */
     val state: StateFlow<SignInUiState> = mutableState.asStateFlow()
 
@@ -70,11 +74,13 @@ class SignInViewModel(
         effects.trySend(SignInEffect.Left)
     }
 
-    private fun run(signIn: suspend () -> SignInResult) {
-        if (mutableState.value.busy) return
+    /** One at a time: a second tap is ignored, except to ask again for a page of Google's that was closed from outside. */
+    private fun run(ask: suspend () -> SignInResult) {
+        if (mutableState.value.busy && !auth.stopWaitingForGoogle()) return
+        signIn?.cancel()
         mutableState.update { it.copy(busy = true) }
-        viewModelScope.launch {
-            val result = signIn()
+        signIn = viewModelScope.launch {
+            val result = ask()
             mutableState.update { state ->
                 when (result) {
                     is SignInResult.Success -> state.copy(busy = false, problem = null)

@@ -168,7 +168,7 @@ class AuthRepository(
      * @param auto true for the sheet shown by itself when Sign in opens; its errors are silent ([SignInResult.Cancelled]).
      * It may sign in with the one account used before without a tap, but not after the person signed out.
      */
-    suspend fun signInWithGoogle(activity: Activity, auto: Boolean): SignInResult = signInLock.withLock {
+    suspend fun signInWithGoogle(activity: Activity, auto: Boolean): SignInResult = oneSignIn {
         if (!google.configured) return if (auto) SignInResult.Cancelled else SignInResult.NotConfigured
         val failed = if (auto) SignInResult.Cancelled else SignInResult.Failed
         val nonce = (api.nonce() as? ApiResult.Ok)?.value?.nonce ?: return failed
@@ -184,6 +184,22 @@ class AuthRepository(
         val answer = api.signInWithGoogle(GoogleSignInRequest(token.idToken, nonce, store.installationId()))
         val response = (answer as? ApiResult.Ok)?.value ?: return failed
         complete(response, token.pictureUrl)
+    }
+
+    /**
+     * The person taps to sign in again while a sign-in waits for Google's answer. When Google's page was closed from
+     * outside, no answer comes, and this ends that wait: the sign-in that waited gives [SignInResult.Cancelled], and the
+     * tap can ask for a new page at once.
+     *
+     * @return false, with nothing changed, while the sign-in is at work or Google's page is on its way or open: the tap
+     * is a second one, to be ignored.
+     */
+    fun stopWaitingForGoogle(): Boolean = google.stopWaitingIfBack()
+
+    /** One sign-in at a time. A Google page closed from outside, on this screen or another, does not hold up the next. */
+    private suspend inline fun oneSignIn(signIn: () -> SignInResult): SignInResult {
+        stopWaitingForGoogle()
+        return signInLock.withLock(action = signIn)
     }
 
     /**
@@ -234,7 +250,7 @@ class AuthRepository(
      * @param withPicture true to give the session the debug build's made-up profile picture ([DevSignIn.fakePictureUrl]),
      * as a Google account with a picture would have; false for an account with none.
      */
-    suspend fun signInDev(devUser: String, name: String, withPicture: Boolean = false): SignInResult = signInLock.withLock {
+    suspend fun signInDev(devUser: String, name: String, withPicture: Boolean = false): SignInResult = oneSignIn {
         if (!dev.available) return SignInResult.Failed
         val answer = dev.signIn(devUser, name, store.installationId())
         val response = (answer as? ApiResult.Ok)?.value ?: return SignInResult.Failed

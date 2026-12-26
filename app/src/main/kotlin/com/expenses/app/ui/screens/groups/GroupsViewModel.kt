@@ -12,6 +12,7 @@ import com.expenses.app.groups.data.StoredGroups
 import com.expenses.app.ui.format.shortName
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
@@ -67,6 +68,8 @@ sealed interface GroupsEffect {
  * `SyncEngine.sync()`).
  * @param signInWithGoogle signs in with Google's sheet, asked by the person (`auth.signInWithGoogle(activity, auto =
  * false)`).
+ * @param stopWaitingForGoogle ends a sign-in that waits for a page of Google's the person closed without an answer; false
+ * while a sign-in is really at work (`auth.stopWaitingForGoogle()`).
  * @param openRupees 1.0.0 part G5 (spec-G.md b5; G 209): opens rupees (`CurrencyRepository.open(INR)`), for "Switch to ₹"
  * while another currency is open ([switchToRupees]).
  */
@@ -78,6 +81,7 @@ class GroupsViewModel(
     private val online: StateFlow<Boolean>,
     private val loadGroups: suspend () -> Boolean,
     private val signInWithGoogle: suspend (Activity) -> SignInResult,
+    private val stopWaitingForGoogle: () -> Boolean,
     private val openRupees: suspend () -> Unit = {},
 ) : ViewModel() {
     /** What the tab knows of the server's list of the person's groups, for one sign-in. */
@@ -108,7 +112,9 @@ class GroupsViewModel(
     }
 
     private val effects = Channel<GroupsEffect>(Channel.BUFFERED)
-    private var signingIn = false
+
+    /** The last sign-in asked for here; active while it runs. */
+    private var signIn: Job? = null
 
     /** Asks for the list again; one waiting request is enough. */
     private val retries = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
@@ -252,20 +258,16 @@ class GroupsViewModel(
     /**
      * "Continue with Google" on 39. Success with a new account opens Your name; a failure, or a build without a Google
      * project, opens Sign in, which says why; the person closing the sheet changes nothing. A second tap while the
-     * sheet is up is ignored.
+     * sheet is up is ignored; once the sheet was closed from outside, by a notification for one, the next tap opens it again.
      */
     fun continueWithGoogle(activity: Activity) {
-        if (signingIn) return
-        signingIn = true
-        viewModelScope.launch {
-            try {
-                when (val result = signInWithGoogle(activity)) {
-                    is SignInResult.Success -> if (result.isNew) effects.send(GroupsEffect.OpenSignInName)
-                    SignInResult.Failed, SignInResult.NotConfigured -> effects.send(GroupsEffect.OpenSignIn)
-                    SignInResult.Cancelled -> Unit
-                }
-            } finally {
-                signingIn = false
+        if (signIn?.isActive == true && !stopWaitingForGoogle()) return
+        signIn?.cancel()
+        signIn = viewModelScope.launch {
+            when (val result = signInWithGoogle(activity)) {
+                is SignInResult.Success -> if (result.isNew) effects.send(GroupsEffect.OpenSignInName)
+                SignInResult.Failed, SignInResult.NotConfigured -> effects.send(GroupsEffect.OpenSignIn)
+                SignInResult.Cancelled -> Unit
             }
         }
     }

@@ -90,6 +90,13 @@ internal class FakeCredentials(vararg answers: Any) : CredentialCalls {
     }
 }
 
+/** What Credential Manager gives for a Google account: an ID token, shaped like a JWT, with [claims] as its payload. */
+internal fun googleCredential(claims: String): GoogleIdTokenCredential {
+    val token = listOf("""{"alg":"RS256","typ":"JWT"}""", claims, "signature")
+        .joinToString(".") { Base64.getUrlEncoder().withoutPadding().encodeToString(it.toByteArray()) }
+    return GoogleIdTokenCredential.Builder().setId("alice@example.com").setIdToken(token).build()
+}
+
 /** An activity whose own Credential Manager is not to be used. */
 class ActivityWithoutCredentialManager : Activity() {
     override fun getSystemService(name: String): Any? = if (name == CREDENTIAL_SERVICE) null else super.getSystemService(name)

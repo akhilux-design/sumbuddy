@@ -54,6 +54,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
@@ -488,6 +489,38 @@ class AuthRepositoryTest {
         assertEquals(listOf("n-1", "n-2"), nonces(credentials))
     }
 
+    /** The next tap does not wait until the old page counts as closed: it opens a new one at once, with its own nonce. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test fun theNextTapAfterAGooglePageClosedFromOutsideOpensItAtOnce() = runTest {
+        val oldPage = CompletableDeferred<Any>()
+        val newPage = CompletableDeferred<Any>()
+        val credentials = FakeCredentials(oldPage, newPage)
+        val auth = auth(googleOver(credentials))
+        env.fake.on("POST", "/v1/auth/nonce", json(200, """{"nonce":"n-1"}"""), json(200, """{"nonce":"n-2"}"""))
+        env.fake.on("POST", "/v1/auth/google", signedIn("google-user"))
+        val screen = Robolectric.buildActivity(Activity::class.java).setup()
+        val first = async { auth.signInWithGoogle(screen.get(), auto = false) }
+        credentials.asked.receive()
+        screen.pause().resume()
+
+        // On this screen or another one with the button.
+        val second = async { auth.signInWithGoogle(screen.get(), auto = false) }
+        runCurrent()
+        assertFalse("the old page is not waited for", first.isActive)
+        assertEquals(SignInResult.Cancelled, first.await())
+        credentials.asked.receive()
+        assertEquals(listOf("n-1", "n-2"), nonces(credentials))
+        assertEquals("Google's call is left alone", 0, credentials.cancelled)
+
+        oldPage.complete(googleCredential("""{"sub":"old","name":"Bob"}"""))
+        runCurrent()
+        assertEquals("a late answer is dropped", emptyList<String>(), idTokensSent())
+        val chosen = googleCredential("""{"sub":"new","name":"Alice"}""")
+        newPage.complete(chosen)
+        assertTrue(second.await() is SignInResult.Success)
+        assertEquals(listOf(chosen.idToken), idTokensSent())
+    }
+
     /** The page closed from outside answers after all, while the page of the next tap is open. */
     @OptIn(ExperimentalCoroutinesApi::class)
     @Test fun aLateAnswerOfAnOldGooglePageSignsNobodyIn() = runTest {
@@ -916,13 +949,6 @@ class AuthRepositoryTest {
         assertFalse(store.current().pictureAsked)
     }
 
-    /** What Credential Manager gives for a Google account: an ID token, shaped like a JWT, with [claims] as its payload. */
-    private fun googleCredential(claims: String): GoogleIdTokenCredential {
-        val token = listOf("""{"alg":"RS256","typ":"JWT"}""", claims, "signature")
-            .joinToString(".") { Base64.getUrlEncoder().withoutPadding().encodeToString(it.toByteArray()) }
-        return GoogleIdTokenCredential.Builder().setId("alice@example.com").setIdToken(token).build()
-    }
-
     @Test fun someoneSignedInBeforePicturesWereKeptGetsTheirsWithoutSigningInAgain() = runTest {
         val picture = "https://lh3.googleusercontent.com/a/photo-1=s96-c"
         val activity = aliceSignedIn()
@@ -1142,6 +1168,28 @@ class AuthRepositoryTest {
         assertNull("a late answer is dropped", store.current().pictureUrl)
         val again = withContext(Dispatchers.Default) { withTimeoutOrNull(5_000) { auth.signInWithGoogle(screen.get(), auto = false) } }
         assertTrue("Continue with Google after the ask: $again", again is SignInResult.Success)
+    }
+
+    /** Someone who signs out right after that sheet closed can sign in again at once. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test fun continueWithGoogleDoesNotWaitForAPictureSheetClosedFromOutside() = runTest {
+        aliceSignedIn()
+        asSignedInBefore()
+        val credentials = FakeCredentials(CompletableDeferred<Any>(), googleCredential("""{"sub":"1","name":"Alice"}"""))
+        val auth = releaseProcess(googleOver(credentials))
+        val screen = Robolectric.buildActivity(Activity::class.java).setup()
+        val ask = async { auth.askForPicture(screen.get()) }
+        credentials.asked.receive()
+        screen.pause().resume()
+        val back = currentTime
+
+        val tap = async { auth.signInWithGoogle(screen.get(), auto = false) }
+        // The failed try is written to the disk, in real time; the test's clock stands still.
+        inRealTime { while (ask.isActive) delay(10) }
+        assertEquals(back, currentTime)
+
+        assertTrue(tap.await() is SignInResult.Success)
+        assertEquals("Google's call is left alone", 0, credentials.cancelled)
     }
 
     @Test fun thePictureIsNotAskedOverAScreenThatIsNoLongerShowing() = runTest {

@@ -35,12 +35,14 @@ import okhttp3.mockwebserver.RecordedRequest
  * @param scope the test's background scope, for the stores.
  * @param folder where the stores keep their files.
  * @param client the session's HTTP client.
+ * @param google Google sign-in: none by default.
  */
 internal class YouJoinTestAuth(
     private val env: GroupsTestEnv,
     scope: CoroutineScope,
     folder: File,
     private val client: OkHttpClient = OkHttpClient(),
+    google: GoogleIdTokens = NoGoogle,
 ) {
     /** What the session asked of the app. */
     val hooks = RecordingHooks()
@@ -56,7 +58,7 @@ internal class YouJoinTestAuth(
     init {
         lateinit var repo: AuthRepository
         val api = GroupsApi(env.server.url("/").toString().trimEnd('/'), client, { repo })
-        repo = AuthRepository(api, store, NoGoogle, devSignIn(api), settings, hooks, TestClock, scope)
+        repo = AuthRepository(api, store, google, devSignIn(api), settings, hooks, TestClock, scope)
         auth = repo
     }
 
