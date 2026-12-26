@@ -1,12 +1,14 @@
 package com.expenses.app.groups
 
 import com.expenses.app.data.category.Category
+import com.expenses.app.data.repository.nov
 import com.expenses.app.groups.api.ApiJson
 import com.expenses.app.groups.api.ApiResult
 import com.expenses.app.groups.api.ExpenseDto
 import com.expenses.app.groups.api.LinkResponse
 import com.expenses.app.groups.data.ActionResult
 import com.expenses.app.groups.data.EntityKind
+import com.expenses.app.groups.data.GroupExpenseDraft
 import com.expenses.app.groups.data.GroupKind
 import com.expenses.app.groups.data.LoadState
 import com.expenses.app.groups.data.MemberEntity
@@ -21,6 +23,7 @@ import com.expenses.app.groups.data.shareEntities
 import com.expenses.app.groups.data.toEntity
 import com.expenses.splits.DirectIds
 import com.expenses.splits.SplitMethod
+import java.time.LocalDate
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.jsonArray
@@ -173,6 +176,26 @@ class GroupsRepositoryTest {
         env.server.shutdown()
         env.seedGroup()
         assertEquals(ActionResult.Offline, repo.leaveGroup(G1))
+    }
+
+    /** Typed at 12:00 as a split it is the day's newest, as one that is not split; it stood at midnight, under the rest. */
+    @Test fun aSplitThePersonTypedHasTheTimeItWasAddedAt() = runTest {
+        env.seedGroup()
+        listOf(35, 45, 50).forEach { env.expenses.addManual(10_000, "Earlier at 11:$it", Category.FOOD, occurredAt = nov(16, 11, it)) }
+        fun thali(on: Int) = GroupExpenseDraft(
+            "Thali", Category.FOOD, 60_000, LocalDate.of(2026, 11, on), M_ME, SplitMethod.EQUAL, mapOf(M_ME to null, M_RAHUL to null),
+        )
+
+        val today = repo.addGroupExpense(G1, thali(on = 16))
+        val earlier = repo.addGroupExpense(G1, thali(on = 10))
+
+        assertEquals(today, env.expenses.observeLatest(3).first().first().expense.groupExpenseId)
+        assertEquals(nov(16, 12, 0), env.db.expenseDao().findByGroupExpense(today)!!.occurredAt)
+        // Another day has the time of day it was typed at, as in Add expense without a split.
+        assertEquals(nov(10, 12, 0), env.db.expenseDao().findByGroupExpense(earlier)!!.occurredAt)
+        // A sync keeps it.
+        env.transactions.run { env.mirrors.sync(today) }
+        assertEquals(nov(16, 12, 0), env.db.expenseDao().findByGroupExpense(today)!!.occurredAt)
     }
 
     @Test fun groupExpenseDescriptionsAreCleaned() = runTest {

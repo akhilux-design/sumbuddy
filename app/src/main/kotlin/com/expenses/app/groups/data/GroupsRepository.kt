@@ -36,6 +36,7 @@ import java.time.Clock
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalTime
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.flow.Flow
@@ -663,7 +664,8 @@ class GroupsRepository(
                         direction = Direction.DEBIT,
                         counterparty = description,
                         category = category,
-                        occurredAt = draft.occurredOn.atStartOfDay(clock.zone).toInstant(),
+                        // At the time it is typed, as in Add expense without a split: the day's lists are by time.
+                        occurredAt = draft.occurredOn.atTime(LocalTime.now(clock)).atZone(clock.zone).toInstant(),
                         source = ExpenseSource.MANUAL,
                         status = ExpenseStatus.ADDED,
                         paidWith = PaidWith.OTHER,

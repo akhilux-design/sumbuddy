@@ -1990,7 +1990,7 @@ it through personal rows:
   `counterparty` = description, `category`, `occurredAt` = `occurredOn` 00:00 India time, `paidWith = OTHER`,
   `accountId = null`, `groupExpenseId`. Activity shows it as "Food · your share of ₹450".
 - **Add expense paid by me with no SMS** (02/15 with Split): a personal row `source = MANUAL` linked the same way as an
-  SMS payment.
+  SMS payment, on the day chosen at the time it was typed.
 - **Sync changes** to a linked expense update the personal row (amount, my share, category, description, date).
   An SMS row keeps what the bank said (amount, payee, time, original message): only its share and category follow
   the group expense. Typed (MANUAL) rows and GROUP mirrors follow every field.
