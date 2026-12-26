@@ -69,7 +69,7 @@ internal object BillWords {
         "basic value", "basic fare", "basic price", "ht", "hors", "netto", "zwischensumme", "imponible",
     )
     private val BILL = listOf(
-        "grand total", "g total", "gr total", "grandtotal", "net amount", "net amt", "nett amount", "nett total", "net total",
+        "grand total", "g total", "gr total", "grandtotal", "net amount", "net amt", "nett amount", "nett amt", "nett total", "net total",
         "net bill", "bill amount", "bill amt", "bill total", "bill value", "total bill", "final total", "final amount", "final bill",
         "final price", "order total", "order amount", "invoice total", "invoice amount", "invoice value",
     )

@@ -1695,7 +1695,35 @@ object SettledBills {
         ),
     )
 
+    /** "Nett Amt": as sure as "Net Amt", also when a medicine's row reads as an id ("Pan 40"). */
+    private val nettAmounts = listOf(
+        SampleBill(
+            "pharmacy, nett amt and a medicine called like an id", "612.40",
+            """
+            CITY PHARMACY
+            Dolo 650 | 15 | 30.75
+            Augmentin 625 | 10 | 204.00
+            Pan 40 | 15 | 166.50
+            Cetaphil | 1 | 405.00
+            Gross Amount | 806.25
+            Discount | 193.85
+            Nett Amt | 612.40
+            """,
+        ),
+        SampleBill(
+            "shop, nett amt before its taxes", "252.00",
+            """
+            CITY STORES
+            Rice | 240.00
+            Nett Amt | 240.00
+            CGST | 6.00
+            SGST | 6.00
+            Total | 252.00
+            """,
+        ),
+    )
+
     val all: List<SampleBill> =
         twoPayments + countsBesideTheTotal + tags + discountsBelowTheTotal + smallSlips + hundredths + headings + taxTables +
-            beforeTaxes + nothingDue + oldPrices + feesByTheKilometre + freeDeliveries
+            beforeTaxes + nothingDue + oldPrices + feesByTheKilometre + freeDeliveries + nettAmounts
 }
