@@ -38,9 +38,10 @@ class AddExpenseViewModelTest {
 
     @Before fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
 
+    /** The database first: its last reads go on into Main, which must not be taken back meanwhile. */
     @After fun tearDown() {
-        Dispatchers.resetMain()
         env.close()
+        Dispatchers.resetMain()
     }
 
     private fun TestScope.addExpense(groupId: String?): AddExpenseViewModel {
