@@ -1723,7 +1723,38 @@ object SettledBills {
         ),
     )
 
+    /** A pump's slip that calls petrol "MS" or by its brand, and its sum "SALE": the word for the nozzle says what it is. */
+    private val fuelByItsShortName = listOf(
+        SampleBill(
+            "fuel, MS and sale", "1,000.00",
+            """
+            HIGHWAY FUELS
+            NOZL NO: 1
+            FUEL: MS
+            DENSITY: 743.2 KG/M3
+            PRESET: Rs. 1000
+            RATE: Rs. 104.21
+            SALE: Rs. 1000.00
+            VOLUME: 9.60 L
+            """,
+        ),
+        SampleBill(
+            "fuel, a brand and sale", "1,000.00",
+            """
+            HIGHWAY FUELS
+            NOZL NO: 1
+            FUEL: POWER 95
+            DENSITY: 743.2 KG/M3
+            PRESET: Rs. 1000
+            RATE: Rs. 104.21
+            SALE: Rs. 1000.00
+            VOLUME: 9.60 L
+            """,
+        ),
+    )
+
     val all: List<SampleBill> =
         twoPayments + countsBesideTheTotal + tags + discountsBelowTheTotal + smallSlips + hundredths + headings + taxTables +
-            beforeTaxes + nothingDue + oldPrices + feesByTheKilometre + freeDeliveries + nettAmounts
+            beforeTaxes + nothingDue + oldPrices + feesByTheKilometre + freeDeliveries + nettAmounts +
+            fuelByItsShortName
 }

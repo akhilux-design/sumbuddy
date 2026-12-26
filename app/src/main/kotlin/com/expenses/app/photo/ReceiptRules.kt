@@ -125,7 +125,7 @@ object ReceiptRules {
             "next|renewal)\\b",
     )
 
-    private val FUEL = Regex("\\b(?:petrol|diesel|hsd|cng|nozzle)\\b")
+    private val FUEL = Regex("\\b(?:petrol|diesel|hsd|cng|nozzle|nozl)\\b")
     private val MOTOR_SPIRIT = Regex("\\bms\\b")
     private val LITRES = Regex("\\b(?:litre|litres|liter|liters|ltr|ltrs)\\b")
     private val PETROL = Regex("\\b(?:petrol|speed|power|xtra premium)\\b")
