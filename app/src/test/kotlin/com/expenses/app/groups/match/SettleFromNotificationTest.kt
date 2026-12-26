@@ -504,8 +504,13 @@ class SettleFromNotificationTest {
 
         assertTrue(settlements().isEmpty())
         assertEquals("VM-HDFCBK", theCredit().smsSender)
-        // The mark goes with the row's first report: nothing of it is kept.
-        assertFalse(env.expenses.saidNotPaidBack(theCredit().id))
+        // It stays for one more report: Google Pay's alert, an hour late, is not asked about either.
+        assertTrue(env.expenses.saidNotPaidBack(theCredit().id))
+        shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        clock.advance(Duration.ofHours(1))
+        plainFromRahul("Rahul Menon")
+        assertTrue(settlements().isEmpty())
+        assertFalse(asked())
     }
 
     /** The person borrowed it: the SMS neither settles it nor asks. */
@@ -942,6 +947,281 @@ class SettleFromNotificationTest {
         sentSms("24600.00", "RENT", "632012340003")
         assertEquals(2, debitsOf("Rent").count { it.status == ExpenseStatus.ADDED })
         assertEquals(2, debitsOf("Rent").size)
+    }
+
+    // ---- Who named a payment: the report, an alert that may only ask, or the person ----
+
+    /** The bank's SMS of money from someone it does not name. */
+    private suspend fun creditFromNobody(rupees: String, vpa: String = "9876543210@ybl", ref: String = "632012340001") =
+        bankSms("Rs.$rupees credited to HDFC Bank A/c XX4521 on 16-11-26 from VPA $vpa (UPI $ref)")
+
+    private suspend fun debitToNobody(rupees: String, vpa: String = "9812345678@ybl") =
+        bankSms("Rs.$rupees debited from HDFC Bank A/c XX4521 on 16-11-26 to VPA $vpa (UPI ${632_012_340_100L + nextId})")
+
+    private suspend fun autopay(rupees: String, payee: String = "Netflix") =
+        posted(alert("Payment successful", "Payment for Autopay of ₹$rupees to $payee was successful. Tap to view."))
+
+    /** Rahul and Priya owe the person the same [minor] each. */
+    private suspend fun bothOwe(minor: Long) {
+        env.seedGroup()
+        env.groupExpense(G1, M_ME, 3 * minor, listOf(M_ME, M_RAHUL, M_PRIYA))
+        shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+    }
+
+    private suspend fun rename(id: Long, payee: String) = env.expenses.updateEdited(env.expenses.get(id)!!.copy(counterparty = payee))
+
+    /** A payer the person typed says nothing of what the bank meant: the alert of the same money is no other payment. */
+    @Test fun aKnownAlertSettlesNothingAfterThePersonNamedTheSms() = runTest {
+        for (minutes in listOf(1L, 16L)) {
+            for (answeredNo in listOf(false, true)) {
+                rahulOwesAgain()
+                creditFromNobody("1200.00", ref = "6320123${10_000 + nextId}")
+                val sms = moneyIn().maxBy { it.id }
+                rename(sms.id, "Concert tickets")
+                if (answeredNo) env.expenses.answerNotPaidBack(sms.id)
+                val before = moneyIn().size
+                clock.advance(Duration.ofMinutes(minutes))
+                plainFromRahul("Rahul Menon")
+                val case = "$minutes minutes later, answered no $answeredNo"
+                assertTrue(case, settlements().isEmpty())
+                assertEquals(case, before + if (minutes == 1L) 0 else 1, moneyIn().size)
+                assertEquals(case, "Concert tickets", env.expenses.get(sms.id)!!.counterparty)
+                clock.advance(Duration.ofDays(1))
+            }
+        }
+    }
+
+    private suspend fun rahulOwesAgain() {
+        if (env.groups.observeGroup(G1).first() == null) rahulOwes()
+    }
+
+    @Test fun aKnownAlertSplitsNothingAfterThePersonNamedTheSms() = runTest {
+        env.seedGroup()
+        everyTime("Netflix", 64_900)
+        for (minutes in listOf(1L, 16L)) {
+            debitToNobody("649.00")
+            val sms = waiting().first().expense
+            env.expenses.editWaiting(sms.id, "Phone bill", sms.category, sms.scope, note = null, alwaysThisCategory = false)
+            clock.advance(Duration.ofMinutes(minutes))
+            autopay("649.00")
+            assertEquals("$minutes minutes later", 1, debitsOf("Netflix").count { it.status == ExpenseStatus.ADDED })
+            assertTrue(waiting().all { it.expense.status == ExpenseStatus.DETECTED })
+            waiting().forEach { env.expenses.ignore(it.expense.id) }
+            clock.advance(Duration.ofDays(1))
+        }
+    }
+
+    /**
+     * An alert that may only ask, also one that says it failed, named Rahul. The bank's SMS names nobody: it may be Priya's money, so
+     * the name is shown and the question stands.
+     */
+    @Test fun anSmsThatNamesNobodySettlesNothingByTheNameOfAnUnsureAlert() = runTest {
+        bothOwe(120_000)
+        val alerts = listOf(
+            Triple("Rahul Menon paid you ₹1,200.00", "To your bank account", GPAY),
+            Triple("Rahul Menon says they paid you ₹1,200.00", "Did you get it? Confirm", GPAY),
+            Triple("₹1,200 received from Rahul Menon", "", PHONEPE),
+            Triple(HDFC_MAIL, "Dear Customer,\n\nRs.1200.00 is successfully credited to your account **4521 by VPA rahul@okhdfc RAHUL MENON on 16-11-26.", GMAIL),
+        )
+        for ((index, alert) in alerts.withIndex()) {
+            posted(alert(alert.first, alert.second), alert.third)
+            assertTrue("alert $index", asked())
+            clock.advance(Duration.ofMinutes(4))
+            creditFromNobody("1200.00", ref = "63201234000$index")
+            assertEquals("alert $index", index + 1, moneyIn().size)
+            assertTrue("alert $index", moneyIn().all { it.counterparty!!.startsWith("Rahul Menon") && it.smsSender == "VM-HDFCBK" })
+            assertTrue("alert $index", settlements().isEmpty())
+            assertTrue("alert $index", asked())
+            clock.advance(Duration.ofHours(1))
+        }
+        // One that failed is no money, and its name goes nowhere.
+        posted(alert("Money not received", "RAHUL MENON has sent ₹1,200 to your bank account HDFC Bank-4521 but the bank returned it"), PHONEPE)
+        posted(alert("Rahul Menon paid you ₹1,200.00", "Couldn't be credited to your bank account"))
+        clock.advance(Duration.ofMinutes(4))
+        creditFromNobody("1200.00", ref = "632012340009")
+        assertEquals(null, moneyIn().maxBy { it.id }.counterparty)
+        assertTrue(settlements().isEmpty())
+    }
+
+    /** The SMS prints Priya's own UPI ID: it is her money, whatever the alert that may only ask said. */
+    @Test fun anSmsThatNamesAnotherFriendIsTheirs() = runTest {
+        bothOwe(120_000)
+        posted(alert("₹1,200 received from Rahul Menon"), PHONEPE)
+        assertTrue(asked())
+        clock.advance(Duration.ofMinutes(4))
+        creditFromNobody("1200.00", vpa = "priya@okaxis")
+
+        assertEquals(M_PRIYA, settlements().single().fromMemberId)
+        assertEquals(120_000L, rahulsBalance())
+        assertFalse(asked())
+        assertEquals(null to "priya@okaxis", theCredit().let { it.counterparty to it.counterpartyVpa })
+    }
+
+    @Test fun anSmsThatNamesNobodyIsNotSplitByTheNameOfAnUnsureAlert() = runTest {
+        env.seedGroup()
+        everyTime("Rent", 2_460_000)
+        for ((index, text) in listOf("", "From HDFC Bank", "UPI Ref 632012340002").withIndex()) {
+            posted(alert("₹24,600 paid to Rent", text), PAYTM)
+            clock.advance(Duration.ofMinutes(4))
+            debitToNobody("24600.00")
+            val row = waiting().single().expense
+            assertEquals("$index", "Rent" to "VM-HDFCBK", row.counterparty to row.smsSender)
+            env.expenses.ignore(row.id)
+            clock.advance(Duration.ofDays(1))
+        }
+        // The same SMS with the name does it.
+        posted(alert("₹24,600 paid to Rent"), PAYTM)
+        clock.advance(Duration.ofMinutes(4))
+        sentSms("24600.00", "RENT", "632012340003")
+        assertTrue(waiting().isEmpty())
+        assertEquals(2, debitsOf("Rent").count { it.status == ExpenseStatus.ADDED })
+    }
+
+    /** Edited with "Do this every time" on or off, a waiting payment is the person's: no Pay by UPI takes it. */
+    @Test fun aPaymentEditedForEveryTimePaysNoFriendByItself() = runTest {
+        var ref = 632_012_340_010L
+        for (everyTime in listOf(true, false)) {
+            for (named in listOf(true, false)) {
+                payingRahul()
+                posted(alert("₹1,200 paid to Nike"), PHONEPE)
+                val shoes = waiting().single().expense
+                assertTrue(env.expenses.editWaiting(shoes.id, null, Category.SHOPPING, ExpenseScope.ME, note = null, alwaysThisCategory = everyTime))
+                clock.advance(Duration.ofMinutes(1))
+                if (named) sentSms("1200.00", "NIKE", "${ref++}") else debitToNobody("1200.00")
+                val case = "every time $everyTime, named $named"
+                assertTrue(case, settlements().isEmpty())
+                assertEquals(case, ExpenseStatus.DETECTED, env.expenses.get(shoes.id)!!.status)
+                env.expenses.ignore(shoes.id)
+                clock.advance(Duration.ofDays(1))
+            }
+        }
+    }
+
+    @Test fun aPaymentEditedForEveryTimeIsNotSplitByARule() = runTest {
+        env.seedGroup()
+        everyTime("Netflix", 64_900)
+        for ((index, everyTime) in listOf(true, false).withIndex()) {
+            posted(alert("₹649 paid to Netflix"), PHONEPE)
+            val film = waiting().single().expense
+            env.expenses.editWaiting(film.id, null, film.category, ExpenseScope.FAMILY, note = null, alwaysThisCategory = everyTime)
+            clock.advance(Duration.ofMinutes(1))
+            sentSms("649.00", "NETFLIX", "63201234005$index")
+            assertEquals("every time $everyTime", film.id, waiting().single().expense.id)
+            env.expenses.ignore(film.id)
+            clock.advance(Duration.ofDays(1))
+        }
+    }
+
+    /** The SMS named nobody and the phone asked about the wrong friend: Google Pay's own alert says who it was. */
+    @Test fun aKnownAlertNamesTheMoneyTheSmsDidNot() = runTest {
+        bothOwe(45_000)
+        creditFromNobody("450.00")
+        assertTrue(asked("Was this Priya paying you back?"))
+        clock.advance(Duration.ofMinutes(1))
+        posted(alert("Rahul Menon paid you ₹450.00", "Tap to view."))
+
+        assertEquals("Rahul Menon" to "VM-HDFCBK", theCredit().let { it.counterparty to it.smsSender })
+        assertEquals(M_RAHUL, settlements().single().fromMemberId)
+        assertFalse(asked("Was this Priya paying you back?"))
+        // Priya's money, a minute later, is her own.
+        clock.advance(Duration.ofMinutes(1))
+        posted(alert("Priya Nair paid you ₹450.00", "Tap to view."))
+        assertEquals(setOf(M_PRIYA, M_RAHUL), settlements().map { it.fromMemberId }.toSet())
+        assertEquals(2, moneyIn().size)
+        // The SMS of hers names nobody either: one more report, and nothing is settled again.
+        env.groupExpense(G1, M_ME, 135_000, listOf(M_ME, M_RAHUL, M_PRIYA))
+        clock.advance(Duration.ofMinutes(1))
+        creditFromNobody("450.00", vpa = "9812345678@ybl", ref = "632012340005")
+        assertEquals(2, settlements().size)
+        assertEquals(2, moneyIn().size)
+    }
+
+    /** What the person said of the money meanwhile holds. */
+    @Test fun aKnownAlertSettlesNoMoneyThePersonAnswered() = runTest {
+        bothOwe(45_000)
+        creditFromNobody("450.00")
+        env.expenses.answerNotPaidBack(theCredit().id)
+        app.getSystemService(NotificationManager::class.java).cancelAll()
+        clock.advance(Duration.ofMinutes(1))
+        posted(alert("Rahul Menon paid you ₹450.00", "Tap to view."))
+        assertTrue(settlements().isEmpty())
+        assertFalse(asked())
+        // Nor does one that comes too late to be a copy for sure.
+        clock.advance(Duration.ofMinutes(20))
+        posted(alert("Rahul Menon paid you ₹450.00", "Payment from PhonePe"))
+        assertTrue(settlements().isEmpty())
+        assertFalse(asked())
+    }
+
+    /** A friend who may have a loan too is asked about, by the name the alert gave. */
+    @Test fun aQuestionAboutTheWrongFriendIsAskedAgain() = runTest {
+        bothOwe(45_000)
+        creditFromNobody("450.00")
+        assertTrue(asked("Was this Priya paying you back?"))
+        clock.advance(Duration.ofMinutes(1))
+        // A surname first: near enough to ask about Rahul, not to settle.
+        posted(alert("MENON RAHUL paid you ₹450.00", "Tap to view."))
+        assertTrue(settlements().isEmpty())
+        assertTrue(asked())
+        assertFalse(asked("Was this Priya paying you back?"))
+    }
+
+    @Test fun aKnownAlertGivesTheSmsThePayeeItsRuleIsFor() = runTest {
+        env.seedGroup()
+        everyTime("Netflix", 64_900)
+        debitToNobody("649.00")
+        val waits = waiting().single().expense
+        clock.advance(Duration.ofMinutes(1))
+        autopay("649.00")
+        val row = env.expenses.get(waits.id)!!
+        assertEquals("Netflix" to "VM-HDFCBK", row.counterparty to row.smsSender)
+        assertEquals(ExpenseStatus.ADDED, row.status)
+        assertEquals(32_450L, row.myShareMinor)
+        assertTrue(waiting().isEmpty())
+    }
+
+    /** What stands before the friend's name in a known alert may be a memory. The words nobody listed cost a tap, not a debt. */
+    @Test fun aNameThatDoesNotStartWithTheFriendsAsks() = runTest {
+        shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        rahulOwes()
+        for (name in listOf("1 Year Ago Rahul", "Last November Rahul", "How Rahul", "Unpaid Rahul", "3 Friends Rahul", "Rahul & Priya", "Anniversary Rahul", "Rahul Hardly", "Throwback Rahul")) {
+            plainFromRahul(name)
+            assertTrue(name, settlements().isEmpty())
+            assertTrue(name, asked())
+            app.getSystemService(NotificationManager::class.java).cancelAll()
+            clock.advance(Duration.ofDays(1))
+        }
+        plainFromRahul("Mr. RAHUL MENON")
+        assertEquals(M_RAHUL, settlements().single().fromMemberId)
+    }
+
+    // ---- All a notification shows ----
+
+    /** The big text is what the shade shows opened; the ordinary text and the line beside the app's name count as well. */
+    @Test fun whatTheBigTextDoesNotRepeatCounts() = runTest {
+        shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        rahulOwes()
+        val gpay = "Rahul Menon paid you ₹1,200.00"
+        val phonePe = "RAHUL MENON has sent ₹1,200 to your bank account HDFC Bank-4521"
+        fun shown(title: String, text: String, big: String?, sub: String? = null): Notification = Notification.Builder(app, CHANNEL)
+            .setContentTitle(title).setContentText(text).setSubText(sub)
+            .apply { if (big != null) setStyle(Notification.BigTextStyle().bigText(big)) }.build()
+        posted(shown(gpay, "This payment is pending", "Tap to view."))
+        posted(shown(gpay, "Couldn't be credited to your bank account", "Tap to view."))
+        posted(shown("Money received", "Pending: the bank has not confirmed", phonePe), PHONEPE)
+        posted(shown(gpay, "Tap to view.", null, sub = "Payment pending"))
+        assertTrue(moneyIn().isEmpty())
+        assertTrue(settlements().isEmpty())
+        // Words that say nothing against it: it is listed, and asks.
+        posted(shown(gpay, "For the trip", "Tap to view."))
+        assertTrue(settlements().isEmpty())
+        assertTrue(asked())
+        assertEquals(1, moneyIn().size)
+
+        // The same line twice is the known form.
+        clock.advance(Duration.ofDays(1))
+        posted(shown("Money received", "RAHUL MENON has sent ₹1,200 to your bank…", phonePe), PHONEPE)
+        assertEquals(M_RAHUL, settlements().single().fromMemberId)
     }
 
     private suspend fun waiting() = env.expenses.observeDetected().first()

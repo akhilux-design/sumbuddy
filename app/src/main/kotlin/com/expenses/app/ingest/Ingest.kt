@@ -82,8 +82,11 @@ interface IngestPipeline {
  * ([NewPaymentsFollowUp]); a history scan ignores them.
  * @param takenOver 1.0.0: payments stored before from a report that could not act by itself, which a sure report now stands
  * for: a debit that still waits, or money in, first read from an email or from an alert that is not plain, or a waiting
- * debit whose payee only the bank's SMS names. They are not new, so nothing announces them again: only the hooks that
- * settle and split look at them ([NewPaymentsHook]).
+ * debit whose payee only the bank's SMS names. Also one whose SMS named nobody and a plain alert names now. They are not new, so
+ * nothing announces them again: only the hooks that settle and split look at them ([NewPaymentsHook]). Each is as the sure report
+ * says it: its payer or payee is the one that report prints, or none, while the row may go on showing the name an email gave it.
+ * @param renamed 1.0.0: the ids of those of [takenOver] whose row has another payer than before: what the person was asked about it
+ * may name the wrong friend, so it is asked again.
  * @param plain 1.0.0: the ids of the payments above that were read from a plain alert
  * ([com.expenses.parser.ParsedPayment.plain]). Ask [actsAlone], not this.
  * @param again 1.0.0: the payments above that may be ones stored before, by the ids of those. A bank's SMS and an app's
@@ -113,6 +116,7 @@ data class IngestResult(
     val firstRead: List<SmsTimes> = emptyList(),
     val incomeAsks: List<Expense> = emptyList(),
     val takenOver: List<Expense> = emptyList(),
+    val renamed: Set<Long> = emptySet(),
     val plain: Set<Long> = emptySet(),
     val again: Map<Long, List<Long>> = emptyMap(),
 ) {
@@ -166,7 +170,8 @@ class NotificationPost(
  *   is DUPLICATE; otherwise a new row with the app's package in `notificationApp`, no SMS id and no text, and an
  *   account only when the phone already knows it (never made). A copy that is plain takes the row over when no report of
  *   it so far could act by itself (an email, an alert that is not plain): it is updated in place, as the bank's SMS
- *   would, and is in [IngestResult.takenOver] when the hooks may look at it. A debit waits (DETECTED), a credit is
+ *   would, and is in [IngestResult.takenOver] when the hooks may look at it. A plain copy also gives its payer or payee to a row
+ *   whose SMS names nobody. A debit waits (DETECTED), a credit is
  *   ADDED. A payment in another currency is Just me. Money in an alert says another payer sent is no copy, and nor is a
  *   sure report of a payment whose alert the person ignored: what they ignored may not have gone through.
  * - Unreadable: only counted (UNREADABLE); no Needs review item, which would keep text. Skipped or a card bill:

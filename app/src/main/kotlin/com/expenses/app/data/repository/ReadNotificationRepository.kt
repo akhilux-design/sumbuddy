@@ -38,6 +38,12 @@ class ReadNotificationRepository(private val dao: ReadNotificationDao) {
     suspend fun paymentFactsAt(packageName: String, postedAt: Instant): List<String> = dao.paymentFactsAt(packageName, postedAt)
 
     /**
+     * True when a notification of any listed app posted from [from] to [to] said one of [facts] (`PostKeys.factsKey`): so the
+     * payer or payee a payment has now is one an app named, though the bank's SMS of it names nobody.
+     */
+    suspend fun wasSaidBetween(facts: List<String>, from: Instant, to: Instant): Boolean = dao.wasSaidBetween(facts, from, to)
+
+    /**
      * True when the payment stored from [packageName]'s notification posted at [postedAt] may only ask
      * ([ReadOutcome.PAYMENT_UNSURE]): a later report of it that is sure then does what this one could not.
      */

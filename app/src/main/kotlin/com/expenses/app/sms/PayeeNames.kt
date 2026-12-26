@@ -8,6 +8,7 @@ internal object PayeeNames {
     /** The shortest name another name may hold, and the shortest word that says anything of who it is. */
     private const val MIN_LENGTH = 3
     private val NOT_A_LETTER = Regex("[^\\p{L}\\p{N}]+")
+    private val NOT_A_NAMES_LETTER = Regex("\\P{L}+")
 
     /**
      * Whether [a] and [b] are one name: equal with case, spaces and marks ignored, one inside the other, or every word of
@@ -31,6 +32,16 @@ internal object PayeeNames {
     /** Whether a word of 3 letters or more is in one of [a] and one of [b]: names, or UPI IDs, of which the part before "@" counts. */
     fun shareAWord(a: List<String?>, b: List<String?>): Boolean =
         longWords(a).intersect(longWords(b)).isNotEmpty()
+
+    /**
+     * Whether the UPI ID [vpa] holds a name and it is not [name]: "priya@okaxis" for "Rahul Menon". Not "rahulmenon9@okaxis", which holds
+     * a word of it, nor "9876543210@ybl", which says nothing. False when either is missing.
+     */
+    fun isAnothersId(vpa: String?, name: String?): Boolean {
+        val id = vpa.orEmpty().substringBefore('@').lowercase().split(NOT_A_NAMES_LETTER).filter { it.length >= MIN_LENGTH }
+        val named = longWords(listOf(name))
+        return id.isNotEmpty() && named.isNotEmpty() && id.none { part -> named.any { it in part || part in it } }
+    }
 
     private fun longWords(names: List<String?>): Set<String> =
         names.flatMapTo(HashSet()) { name -> words(name?.substringBefore('@')).filter { it.length >= MIN_LENGTH } }

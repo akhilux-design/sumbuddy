@@ -192,7 +192,8 @@ only by it (0.3.3). `guessCategory` and `guessScope` look up the name's rule fir
 
 The rules for a payer of money in (1.0.0) live in the same table under their own keys (`IncomeRules`):
 `income:<merchantKey>` with an income category for "Every time from …", or with `OTHER` for "never by itself"; and
-marks for one row, `income:row:<id>` (the person took it out, so the bank's SMS does not count it again) and
+marks for one row, `income:row:<id>` (the person took it out, so no later report counts it again), `income:back:<id>` (they said it is no
+friend paying back), `income:edited:<id>` (they edited it or chose its category, so no later report acts by itself) and
 `income:read:<id>:<payer>` (the payer as it was read, once the person changed "From"). A category rule for a payment
 and a rule for a payer never meet.
 
@@ -546,8 +547,8 @@ fun interface NotificationIngest {
    the same reference). A stored row with the same sender and the same arrival time is the same message read again
    under a new provider id, and is a copy too. A dropped copy is `ReadSms(DUPLICATE)`. If the stored copy came from a
    non-bank sender and a new bank SMS reports the same payment, update the stored row in place with the bank SMS's
-   fields, keeping its id, status, category, note, scope and a payee the person changed (told by reading a kept text
-   again, or by the hash of what a notification said). The stored row may have come from a notification (1.0.0): the
+   fields, keeping its id, status, category, note, scope and a payee the person changed (`SmsIngestPipeline.namedBy`: told by
+   reading a kept text again, or by the hash of what a notification said). The stored row may have come from a notification (1.0.0): the
    bank's SMS takes it over the same way and clears `notificationApp`; so does any other SMS when that row could only
    ask, for the app does not know every bank's header. Of several rows it takes the one with its reference, else its
    payee, else the nearest in time; never one with another UPI reference (`Duplicates.areTwoUpiPayments`: 12 digits that
@@ -592,9 +593,12 @@ alert and another report of the same amount up to 12 hours apart whose payees do
 minutes after one of the same app that could only ask (`SmsIngestPipeline.seenBefore`). A Pay by UPI the person started is settled by such an SMS all the same, once, when the
 payment names the friend. `IncomeAsk.countsAs` asks the same of the reading. Every other
 notification payment waits or is asked about. When the bank's SMS (`IngestPipeline` step 3) or a plain alert ("Reading
-payment notifications") later stands for such a row, the row is in `IngestResult.takenOver`: settle up and the automatic
-split look at it then; the lending question and "Payment detected" do not come a second time. Left out is a payment that
-was split before and undone (`grp_link_priors`) or that the person edited (another payee or category, or a note), and money
+payment notifications") later stands for such a row, the row is in `IngestResult.takenOver`, as that report says it: an SMS that names nobody hands on no
+name, though the row goes on showing the one an email gave it. Settle up and the automatic
+split look at it then; the lending question and "Payment detected" do not come a second time, and "Was this ... paying you
+back?" only when the report names somebody else (`renamed`). Left out is a payment that
+was split before and undone (`grp_link_priors`) or that the person edited (another payee or category, or a note; a mark remembers it,
+for "Do this every time" makes what they saved what the app guesses), and money
 in that a loan uses, that a settle-up with the same friend or of its amount may be already, or that the person answered
 "No, something else" about (a mark in `category_rules`, `IncomeRules`).
 
@@ -964,7 +968,7 @@ Part of 1.0.0, off until the person turns it on (docs/product.md "Small payments
   on this phone; the feature on and onboarding done; the app not switched off; not a group summary, not ongoing, not a
   foreground service's, and in a payment or bank app not a chat (a messaging style or the message category: a person's
   own words are no alert); not posted before the feature, or that app, was turned on. Only then are the title and the
-  text put together in memory and handed to `NotificationIngest`. It never goes through WorkManager, an intent or a
+  text put together in memory, with the lines the alert shows beside them that they do not repeat (`AppNotification.alsoShown`), and handed to `NotificationIngest`. It never goes through WorkManager, an intent or a
   file.
 - **The apps.** `PaymentApps` is a fixed list of 13 packages in the code, each with its `AppKind` (email, payment app
   or bank app), for a bank's app the bank, and for the three with known alerts `knownAs`; a debug build adds Android's
@@ -975,7 +979,8 @@ Part of 1.0.0, off until the person turns it on (docs/product.md "Small payments
   (`Duplicates.compare`: a notification never rewrites a stored row, a bank's SMS that comes later does), with one
   exception: a waiting payment or money in that could only ask so far (`PAYMENT_UNSURE`) is taken over by a plain alert,
   unless that names another payee; an alert its app completes in place ("Tap to view." comes a moment after the title) takes
-  its own row over so. It is updated in place, as a bank's SMS would. No copy is money in that a plain alert says another
+  its own row over so. It is updated in place, as a bank's SMS would. A plain copy also names a stored SMS that names nobody and
+  that the person did not change: the row stays the SMS's, and the hooks and the income rules look at it once more. No copy is money in that a plain alert says another
   payer sent (or any payment app's alert beside another payment app's), an alert with another UPI reference, or a plain
   alert after one the person ignored. Anything else is a new row, DETECTED for
   money out and ADDED for money in, with `notificationApp` and no text. It uses an account only when the phone knows it

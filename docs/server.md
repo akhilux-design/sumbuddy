@@ -2043,14 +2043,15 @@ it through personal rows:
   `IngestPipeline`'s caller right after detection, with a notification ("Split with Flat 302") as flow lane 03 says;
   the expense has `auto = true`. Since 1.0.0 a payment read from a notification is split by itself only when
   its alert is one of the known forms (`docs/product.md`); one from an email or any other alert waits, until the bank's
-  SMS or a known alert of it comes.
+  SMS or a known alert of it comes and names the merchant itself.
 
 ### 9.5 Settling up on the phone
 
 Since 1.0.0 a payment the app read from a payment notification (`docs/product.md` "Small payments after the bank SMS
 cut") goes through the same matching, so "SMS" below stands for both. Two things are never settled by themselves any
 more: a payment read from an email, since anyone can send one, or from an alert that is not one of the known forms (a
-debit waits, and a credit is asked about, until the bank's SMS or a known alert of it comes), and money
+debit waits, and a credit is asked about, until the bank's SMS or a known alert of it comes; an SMS that names nobody
+settles nothing by the name an email gave), and money
 in from a friend with a loan either way, lent or borrowed (it is asked about; the loan's friend is known by the same key,
 the phone number they were added by, or the first name). Only rupees are matched.
 
@@ -2064,8 +2065,8 @@ the phone number they were added by, or the first name). Only rupees are matched
   remains.
 - **Money received** (03/02, 03/03): a new CREDIT expense, at most a day old (a credit read late, when the app catches
   up, may predate the debt), is compared, on the phone, with transfers where someone owes
-  me exactly that amount. One candidate whose name matches the SMS counterparty (case-insensitive word match): record
-  the settlement(s) at once and post "All square with Rahul". Same amount, unclear name: show Money received ("Was this
+  me exactly that amount. One candidate whose name matches the SMS counterparty (case-insensitive word match; the name in a
+  payment app's alert must start with the friend's first name, since 1.0.0): record the settlement(s) at once and post "All square with Rahul". Same amount, unclear name: show Money received ("Was this
   Rahul paying you back?"); "Yes, clear it" records it. Several groups: one settlement per group for each transfer.
   Money into an account the person switched off is left alone (no settlement, no notification, Money received shows
   nothing), as everywhere else in the app. Only the settlement goes to the server; the SMS stays on the phone.

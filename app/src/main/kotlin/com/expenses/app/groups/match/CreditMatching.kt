@@ -102,6 +102,9 @@ object CreditMatching {
     private val WORD_SPLIT = Regex("[^\\p{L}\\p{N}]+")
     private const val MIN_WORD = 2
 
+    /** What may stand before a name; a single initial is no word here ([MIN_WORD]). */
+    private val TITLES = setOf("mr", "mrs", "ms", "miss", "dr", "md", "shri", "sri", "smt", "kumari", "prof")
+
     /**
      * The friends who owe the person, from [groups]: every member other than the person whose transfer to the
      * person is above 0, put together across groups by [OwedTransfer.personKey]. Groups whose data is still loading
@@ -142,8 +145,17 @@ object CreditMatching {
      * in one group (and in no other group the same amount); in the second case only that group clears. One candidate
      * whose name matches the SMS clears at once ([CreditMatch.Clear]); otherwise the first candidate, preferring one
      * whose name matches, is asked about ([CreditMatch.Ask]).
+     *
+     * @param nameFirst whether the name must start with the friend's to clear ([startsWithName]): it stands in an app's alert, where
+     * a sentence can stand in its place ("Last November Rahul paid you").
      */
-    fun match(amountMinor: Long, counterparty: String?, counterpartyVpa: String?, friends: List<OwingFriend>): CreditMatch {
+    fun match(
+        amountMinor: Long,
+        counterparty: String?,
+        counterpartyVpa: String?,
+        friends: List<OwingFriend>,
+        nameFirst: Boolean = false,
+    ): CreditMatch {
         if (amountMinor <= 0) return CreditMatch.None
         val candidates = friends.mapNotNull { friend ->
             val single = friend.transfers.filter { it.amountMinor == amountMinor }
@@ -155,8 +167,22 @@ object CreditMatching {
         }
         if (candidates.isEmpty()) return CreditMatch.None
         val named = candidates.filter { nameMatches(it, counterparty, counterpartyVpa) }
-        return if (named.size == 1) CreditMatch.Clear(named.single()) else CreditMatch.Ask(named.ifEmpty { candidates }.first())
+        val clear = named.singleOrNull()?.takeIf { !nameFirst || startsWithName(it, counterparty, counterpartyVpa) }
+        return if (clear != null) CreditMatch.Clear(clear) else CreditMatch.Ask(named.ifEmpty { candidates }.first())
     }
+
+    /**
+     * Whether [counterparty] starts with the first name of [friend], after a title or initials ("Mr. RAHUL MENON", "K Rahul"), or
+     * [counterpartyVpa] is the friend's own UPI ID.
+     */
+    private fun startsWithName(friend: OwingFriend, counterparty: String?, counterpartyVpa: String?): Boolean {
+        val vpa = counterpartyVpa?.trim()?.lowercase()
+        if (!vpa.isNullOrEmpty() && friend.transfers.any { it.upiId?.trim()?.lowercase() == vpa }) return true
+        val first = firstName(counterparty) ?: return false
+        return friend.names.any { firstName(it) == first }
+    }
+
+    private fun firstName(name: String?): String? = words(name).firstOrNull { it !in TITLES }
 
     /**
      * Whether the SMS names [friend]: the UPI ID it prints is the friend's, or the friend's first name is one of the

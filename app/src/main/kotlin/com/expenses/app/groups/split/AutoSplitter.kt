@@ -28,7 +28,7 @@ import kotlinx.coroutines.flow.first
  * - it may not act by itself ([IngestResult.actsAlone]; 1.0.0): an email, which anyone can send, or an alert that is not
  *   one of the known forms, or a payment that may be one stored before ([IngestResult.again]). An email's or alert's is
  *   split when the bank's own SMS or a plain alert of it comes while it still waits ([IngestResult.takenOver]);
- * - its merchant has no rule, or the rule asks each time;
+ * - its merchant has no rule, or the rule asks each time, or its report names none, whatever the row shows;
  * - the rule's group is not on this phone any more, or one of the rule's people left it or was removed;
  * - the rule's parts do not fit this payment (fixed amounts that add up to another total).
  *
@@ -56,16 +56,19 @@ class AutoSplitter(
         if (payments.isEmpty() || !signedIn()) return emptySet()
         val split = LinkedHashSet<Long>()
         for (detected in payments) {
-            if (splitOne(detected.id, result)) split += detected.id
+            if (splitOne(detected.id, detected.counterparty, result)) split += detected.id
         }
         return split
     }
 
-    /** Splits payment [expenseId] of [result] by its merchant's automatic rule; true when it was split. */
-    private suspend fun splitOne(expenseId: Long, result: IngestResult): Boolean {
+    /**
+     * Splits payment [expenseId] of [result] by the automatic rule of [payee], the merchant its report names; true when it was split.
+     * The stored row may show a name that only an email gave it ([IngestResult.takenOver]): no rule goes by that.
+     */
+    private suspend fun splitOne(expenseId: Long, payee: String?, result: IngestResult): Boolean {
         val payment = expenses.get(expenseId)?.takeIf(::isWaitingDebit) ?: return false
         if (!result.actsAlone(payment)) return false
-        val rule = groups.splitRuleFor(payment.counterparty).first()?.takeIf { it.auto } ?: return false
+        val rule = groups.splitRuleFor(payee).first()?.takeIf { it.auto } ?: return false
         if (!fits(rule, payment)) return false
         val groupExpenseId = try {
             groups.splitPayment(expenseId, rule.groupId, rule.method, rule.inputs, rememberRule = false, auto = true)

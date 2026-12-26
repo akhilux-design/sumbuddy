@@ -24,6 +24,19 @@ class PayeeNamesTest {
         }
     }
 
+    /** The UPI ID a report prints may be somebody else's than the name an email gave. */
+    @Test fun aUpiIdOfAnother() {
+        for ((vpa, name) in listOf("priya@okaxis" to "Rahul Menon", "priya.nair@okhdfc" to "RAHUL MENON", "swiggy@icici" to "Rahul")) {
+            assertTrue("$vpa, $name", PayeeNames.isAnothersId(vpa, name))
+        }
+        for ((vpa, name) in listOf(
+            "rahulmenon9@okaxis" to "Rahul Menon", "rahul.m@okaxis" to "Rahul Menon", "9876543210@ybl" to "Rahul Menon", "rm42@upi" to "Rahul Menon",
+            "priya@okaxis" to null, null to "Rahul Menon", "priya@okaxis" to "R M",
+        )) {
+            assertFalse("$vpa, $name", PayeeNames.isAnothersId(vpa, name))
+        }
+    }
+
     @Test fun aWordInCommon() {
         assertTrue(PayeeNames.shareAWord(listOf("Rahul Menon", null), listOf("SURESH MENON")))
         assertTrue(PayeeNames.shareAWord(listOf("Rahul Menon"), listOf(null, "rahul.m@okhdfc")))

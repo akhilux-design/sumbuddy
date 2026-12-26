@@ -887,6 +887,13 @@ interface ReadNotificationDao {
     )
     suspend fun paymentFactsAt(packageName: String, postedAt: Instant): List<String>
 
+    /** True when a post of any app from [from] to [to] said one of [facts]: a payment, or a copy of one. */
+    @Query(
+        "SELECT EXISTS(SELECT 1 FROM read_notifications WHERE factsKey IN (:facts) AND postedAt BETWEEN :from AND :to " +
+            "AND outcome IN ('PAYMENT', 'PAYMENT_UNSURE', 'DUPLICATE'))",
+    )
+    suspend fun wasSaidBetween(facts: List<String>, from: Instant, to: Instant): Boolean
+
     /** True when a post of [packageName] at exactly [postedAt] gave a payment that may only ask ([ReadOutcome.PAYMENT_UNSURE]). */
     @Query(
         "SELECT EXISTS(SELECT 1 FROM read_notifications WHERE packageName = :packageName AND postedAt = :postedAt " +

@@ -442,7 +442,10 @@ reports, so 1.0.0 adds other ways to small payments. How the app reads SMS does 
   included, is listed and does what an email does: it waits, or the app asks. A wrong reading then costs a tap, never money
   that is shared or counted. When the bank's SMS or a known alert of the same payment comes later, it does what it would
   have done alone, once, and never against what the person answered or undid meanwhile, nor for a payment they renamed,
-  gave another category or a note: that one is theirs. Ignoring an alert that could only ask ignores the alert: a bank's
+  gave another category or a note, "Do this every time" included: that one is theirs, and so is money they said is not income or
+  no friend paying back, whatever report comes after. A report acts only by the name it prints itself: when the bank's SMS
+  names nobody, the name an email gave is shown and nothing more, until a known alert gives the name. A known alert settles only
+  when its payer's name starts with the friend's first name. Ignoring an alert that could only ask ignores the alert: a bank's
   SMS of the payment after it waits again, for the first may have failed. SMS work as in 0.4.0. No known
   form tells of a payment sent to a person, so only an SMS settles a started Pay by UPI by itself.
 - **An email only asks** (owner, 2026-12-22): anyone can send an email that names a bank. A payment read from one is

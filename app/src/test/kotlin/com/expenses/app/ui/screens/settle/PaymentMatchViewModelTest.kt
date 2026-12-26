@@ -292,10 +292,10 @@ class PaymentMatchViewModelTest {
     }
 
     /**
-     * W14 review (BW14a-13): "No, something else" is remembered while the bank's SMS of the money may still come (it was
-     * read from an email or an app), so that SMS does not settle the balance. Nothing comes after the bank's own SMS.
+     * W14 review (BW14a-13): "No, something else" is remembered whatever the money was read from, so that no later report of
+     * it, the bank's SMS or an app's alert, settles the balance.
      */
-    @Test fun noIsRememberedUntilTheBanksSms() = runTest {
+    @Test fun noIsRememberedForEveryLaterReport() = runTest {
         env.seedGroup()
         env.groupExpense(G1, M_ME, 240_000, listOf(M_ME, M_RAHUL))
         val fromEmail = fromNotification(env.smsCredit(120_000, "RAHUL MENON"), GMAIL)
@@ -304,7 +304,7 @@ class PaymentMatchViewModelTest {
         for (credit in listOf(fromEmail, fromTheBank)) viewModel(credit).onEvent(PaymentMatchEvent.No)
 
         assertTrue(env.expenses.saidNotPaidBack(fromEmail))
-        assertFalse(env.expenses.saidNotPaidBack(fromTheBank))
+        assertTrue(env.expenses.saidNotPaidBack(fromTheBank))
         assertTrue(env.groups.observeGroup(G1).first()!!.settlements.isEmpty())
         // The mark is no payer rule, and the money in is what it was.
         assertNull(env.expenses.incomeRuleOf(env.expenses.get(fromEmail)!!))

@@ -17,14 +17,16 @@ import com.expenses.app.data.db.CategoryRuleDao
  * read as a payer rule or the other way round. No screen lists the rules; nothing but the payer's name or UPI ID in
  * that lower-case form is kept.
  *
- * Three more kinds of row are kept here about one money in, under keys with a second ":", which no payer rule has (W10
+ * Four more kinds of row are kept here about one payment the phone read, under keys with a second ":", which no payer rule has (W10
  * review; Room stays at 11). All hold [Category.OTHER], which means nothing:
- * - [takenOutKey]: the person (or a settle-up) took it out of income before the bank's SMS of it was read, so that SMS
- *   never counts it again and Home never asks about it (BW10-1).
+ * - [takenOutKey]: the person (or a settle-up) took it out of income, so no later report of the same money, the bank's SMS or an
+ *   app's alert, counts it again and Home never asks about it (BW10-1).
  * - [readPayerKey]: the payer as it was read, once the person changed "From" on its page, so a payer rule made there
  *   still holds for the payer's later money (BW10-7).
- * - [notPaidBackKey]: the person said it is no friend paying back a group balance before the bank's SMS of it was read,
- *   so that SMS does not settle the balance by itself (W14 review, BW14a-13).
+ * - [notPaidBackKey]: the person said it is no friend paying back a group balance, so no later report of it settles the balance by
+ *   itself (W14 review, BW14a-13).
+ * - [editedKey]: the person chose its category or edited it, so no later report of it does anything by itself. What they saved with
+ *   "Do this every time" looks just like the app's own guess afterwards.
  *
  * Only [incomeRuleFor] and `ExpenseRepository.incomeRuleOf` read the payer rules: the ingest after its guards, Home's
  * question, Add income's guess and the Count as income sheet. `ExpenseRepository.guessChoice` never does, so no other
@@ -53,6 +55,9 @@ object IncomeRules {
 
     /** The key that says money in [expenseId] is no friend paying back (see the object). */
     fun notPaidBackKey(expenseId: Long): String = "${PREFIX}back:$expenseId"
+
+    /** The key that says the person edited payment [expenseId] (see the object). */
+    fun editedKey(expenseId: Long): String = "${PREFIX}edited:$expenseId"
 
     /** What every [readPayerKey] of money in [expenseId] starts with; the rest is the payer's key. */
     fun readPayerPrefix(expenseId: Long): String = "${PREFIX}read:$expenseId:"

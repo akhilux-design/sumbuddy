@@ -399,6 +399,7 @@ class ExpenseRepository(
         if (edited) {
             val shownPayee = counterparty ?: row?.counterpartyVpa
             if (alwaysThisCategory && shownPayee != null) rememberCategory(shownPayee, asked, counted)
+            markEdited(row)
             changed(listOf(id))
         }
         edited
@@ -417,8 +418,10 @@ class ExpenseRepository(
         val asked = CategoryChoice(category, customCategoryId)
         transactions.run {
             val choice = live(asked)
-            if (!mayTake(expenses.get(id), choice)) return@run
+            val row = expenses.get(id)
+            if (!mayTake(row, choice)) return@run
             expenses.setCategory(id, choice.category, choice.customId)
+            markEdited(row)
             changed(listOf(id))
         }
     }
@@ -477,7 +480,17 @@ class ExpenseRepository(
             }
         }
         update(expense)
+        markEdited(before)
     }
+
+    /** Remembers [wasEdited] for [row] while a later report of it could still do something: it waits, or it is money in. */
+    private suspend fun markEdited(row: Expense?) {
+        if (row == null || row.source != ExpenseSource.SMS) return
+        if (row.direction == Direction.CREDIT || row.status == ExpenseStatus.DETECTED) rules.upsert(CategoryRule(IncomeRules.editedKey(row.id), Category.OTHER))
+    }
+
+    /** Whether the person edited payment [id] or chose its category, also when what they saved is what the app guesses now. */
+    suspend fun wasEdited(id: Long): Boolean = rules.get(IncomeRules.editedKey(id)) != null
 
     /**
      * Deletes an expense. A Family payment shared in the family month leaves it (docs/family.md 7.3). A loan made from
@@ -677,22 +690,19 @@ class ExpenseRepository(
     }
 
     /**
-     * Whether money in [id] was taken out of income ("Not income", a settle-up) before the bank's SMS of it was read
-     * ([IncomeRules.takenOutKey]): that SMS then neither counts it nor puts it before Home's question.
+     * Whether money in [id] was taken out of income ("Not income", a settle-up; [IncomeRules.takenOutKey]): no later report of it,
+     * the bank's SMS or an app's alert, counts it or puts it before Home's question.
      */
     suspend fun wasTakenOut(id: Long): Boolean = rules.get(IncomeRules.takenOutKey(id)) != null
 
-    /** Forgets [wasTakenOut] for money in [id]: the bank's SMS has it now, and no other report takes it over. */
-    suspend fun forgetTakenOut(id: Long) = rules.delete(IncomeRules.takenOutKey(id))
-
     /**
      * "No, something else" on Money received (W14 review, BW14a-13): money in [id] is no friend paying back a group
-     * balance. Kept only for a row a bank's own SMS did not give: the bank's SMS, when it comes, would settle the balance
+     * balance. Kept for every row the phone read: another report of the same money, when it comes, would settle the balance
      * by itself ([IncomeRules.notPaidBackKey]).
      */
     suspend fun answerNotPaidBack(id: Long) = transactions.run {
         val row = expenses.get(id)
-        if (row != null && row.direction == Direction.CREDIT && row.source == ExpenseSource.SMS && !isBankSms(row)) {
+        if (row != null && row.direction == Direction.CREDIT && row.source == ExpenseSource.SMS) {
             rules.upsert(CategoryRule(IncomeRules.notPaidBackKey(id), Category.OTHER))
         }
     }
@@ -700,18 +710,15 @@ class ExpenseRepository(
     /** Whether the person said money in [id] is no friend paying back ([answerNotPaidBack]). */
     suspend fun saidNotPaidBack(id: Long): Boolean = rules.get(IncomeRules.notPaidBackKey(id)) != null
 
-    /** Forgets [saidNotPaidBack] for money in [id]: the bank's SMS has it now. */
-    suspend fun forgetNotPaidBack(id: Long) = rules.delete(IncomeRules.notPaidBackKey(id))
-
     /** Whether money in [id] is used by a loan already: borrowed with it, or a friend paid a loan back with it. */
     suspend fun isMoneyInOfALoan(id: Long): Boolean = expenses.isRepaymentMoneyIn(id) || expenses.isLoanMoneyIn(id)
 
     /** Whether payment [id] was split before, by a rule or by hand, even when that split was undone: no rule splits it again. */
     suspend fun wasSplit(id: Long): Boolean = expenses.wasSplit(id)
 
-    /** The key of [wasTakenOut] for [row], in a list; none for a row a bank's own SMS gave, which nothing takes over. */
+    /** The key of [wasTakenOut] for [row], in a list; none for a row typed by hand, which is no report's. */
     private fun takenOutKeys(row: Expense): List<String> =
-        if (row.source == ExpenseSource.SMS && !isBankSms(row)) listOf(IncomeRules.takenOutKey(row.id)) else emptyList()
+        if (row.source == ExpenseSource.SMS) listOf(IncomeRules.takenOutKey(row.id)) else emptyList()
 
     /**
      * Why money in [id] cannot be counted as income now ([LendMath.whyNotIncome]), or null when "Count as income" is
@@ -794,8 +801,8 @@ class ExpenseRepository(
      * "Not income" on an income's page (spec-I.md b4), in one transaction: money in [id] goes back to its plain guess
      * (the payee's category rule or the guess, never an income category) and stays Just me; with [dontCountByItself]
      * the payer rule becomes [Category.OTHER] under every name the payer is known by and the UPI ID ([payerKeys]), so
-     * later money from that payer is neither counted nor asked about by itself. A row the bank's own SMS did not give is
-     * marked as taken out, so that SMS never counts it again ([wasTakenOut]). Null, and nothing written, when [id] is not
+     * later money from that payer is neither counted nor asked about by itself. It is
+     * marked as taken out, so no other report of it ever counts it again ([wasTakenOut]). Null, and nothing written, when [id] is not
      * money in in an income category any more.
      *
      * @param readPayer the payer its kept SMS names, read again (`MoneyInHints.payer`), or null.

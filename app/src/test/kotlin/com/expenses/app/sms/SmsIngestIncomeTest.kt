@@ -283,6 +283,77 @@ class SmsIngestIncomeTest {
         assertEquals(100L, test.expenses.income())
     }
 
+    /** "Not income" on money the bank's own SMS gave, or took over, is for every later alert of it too. */
+    @Test fun moneyTakenOutOfIncomeStaysOutForALateAlert() = runTest {
+        everyTime("Asha Rao")
+        val fromSms = pipeline.ingest(listOf(sms(1, "VM-HDFCBK", UPI_FROM_ASHA, nov(9, 8, 40)))).credits.single()
+        assertEquals(1_500_100L, test.expenses.income())
+        assertNotNull(test.expenses.notIncome(fromSms.id, dontCountByItself = false))
+        for ((index, minutes) in listOf(16, 40).withIndex()) {
+            pipeline.ingestNotification(post(GPAY, "k$index", "Asha Rao paid you ₹15,000.00", "Tap to view.", nov(9, 8, 40).plusSeconds(minutes * 60L)))
+            assertEquals("$minutes minutes later", 100L, test.expenses.income())
+        }
+
+        // Counted with the alert, taken out, then the bank's SMS and one more alert.
+        val alert = pipeline.ingestNotification(post(GPAY, "k3", "Asha Rao paid you ₹15,000.00", "Tap to view.", nov(11, 8, 40))).credits.single()
+        assertEquals(1_500_100L, test.expenses.income())
+        assertNotNull(test.expenses.notIncome(alert.id, dontCountByItself = false))
+        pipeline.ingest(listOf(sms(2, "VM-HDFCBK", UPI_FROM_ASHA.replace("09-11", "11-11").replace("0009", "0011"), nov(11, 8, 41))))
+        assertNull(test.expenses.get(alert.id)!!.notificationApp)
+        pipeline.ingestNotification(post(PHONEPE, "k4", "Money received", "ASHA RAO has sent ₹15,000 to your bank account HDFC Bank-4521", nov(11, 8, 57)))
+        assertEquals(100L, test.expenses.income())
+    }
+
+    /** What the person typed over money whose SMS named nobody is theirs: an alert that names a payer with a rule counts nothing. */
+    @Test fun moneyThePersonNamedIsNotCountedByALaterAlert() = runTest {
+        everyTime("Asha Rao")
+        for ((index, minutes) in listOf(1, 16).withIndex()) {
+            val at = nov(9 + index, 8, 40)
+            val credit = pipeline.ingest(listOf(sms(index + 1L, "VM-HDFCBK", fromNobody(9 + index), at))).credits.single()
+            assertNull(credit.counterparty)
+            test.expenses.updateEdited(credit.copy(counterparty = "Deposit back"))
+            pipeline.ingestNotification(post(GPAY, "k$index", "Asha Rao paid you ₹15,000.00", "Tap to view.", at.plusSeconds(minutes * 60L)))
+            assertEquals("$minutes minutes later", 100L, test.expenses.income())
+            assertEquals("Deposit back", test.expenses.get(credit.id)!!.counterparty)
+        }
+    }
+
+    /** An email may only ask, so the name it gave does not make the bank's SMS, which names nobody, count by that payer's rule. */
+    @Test fun anSmsThatNamesNobodyCountsNothingByAnEmailsName() = runTest {
+        everyTime("Asha Rao")
+        val email = pipeline.ingestNotification(
+            post(GMAIL, "m1", "HDFC Bank InstaAlerts", UPI_EMAIL.replace("2000.00", "15000.00").replace("sunita@okhdfc SUNITA SHARMA", "asha@okhdfc ASHA RAO"), nov(9, 8, 40), AppKind.EMAIL),
+        ).credits.single()
+
+        val result = pipeline.ingest(listOf(sms(1, "VM-HDFCBK", fromNobody(9), nov(9, 8, 41))))
+
+        val row = test.expenses.get(email.id)!!
+        assertNull(row.notificationApp)
+        // The name is still shown.
+        assertEquals("Asha Rao", row.counterparty)
+        assertNull(result.takenOver.single().counterparty)
+        assertEquals(100L, test.expenses.income())
+    }
+
+    /** A known alert names the payer the bank's SMS did not, a minute before it: "Every time" counts the money, once. */
+    @Test fun aKnownAlertCountsTheMoneyTheSmsNamedNobodyFor() = runTest {
+        everyTime("Asha Rao")
+        val credit = pipeline.ingest(listOf(sms(1, "VM-HDFCBK", fromNobody(9), nov(9, 8, 40)))).credits.single()
+        assertEquals(100L, test.expenses.income())
+
+        val result = pipeline.ingestNotification(post(GPAY, "k1", "Asha Rao paid you ₹15,000.00", "Tap to view.", nov(9, 8, 41)))
+
+        val row = test.expenses.get(credit.id)!!
+        assertEquals("Asha Rao", row.counterparty)
+        assertEquals(Category.POCKET_MONEY, row.category)
+        // Still the SMS's row, and nothing is new.
+        assertEquals("VM-HDFCBK", row.smsSender)
+        assertNull(row.notificationApp)
+        assertTrue(result.credits.isEmpty())
+        pipeline.ingestNotification(post(PHONEPE, "k2", "Money received", "ASHA RAO has sent ₹15,000 to your bank account HDFC Bank-4521", nov(9, 8, 42)))
+        assertEquals(1_500_100L, test.expenses.income())
+    }
+
     @Test fun theBanksSmsNeverCountsMoneyMarkedAsBorrowed() = runTest {
         val email = pipeline.ingestNotification(post(GMAIL, "m1", "HDFC Bank InstaAlerts", SALARY_EMAIL, nov(2, 10, 0), AppKind.EMAIL)).credits.single()
         assertNotNull(test.loans.borrowPayment(email.id, PersonChoice.Typed("Sneha Rao"), null))
@@ -364,8 +435,8 @@ class SmsIngestIncomeTest {
         assertEquals(Category.OTHER, row.category)
         assertTrue(result.incomeAsks.isEmpty())
         assertEquals(0L, test.expenses.income())
-        // Nothing takes the row over any more, so the mark is gone; December's salary counts.
-        assertTrue(!test.expenses.wasTakenOut(app.id))
+        // The mark is for this money only: December's salary counts.
+        assertTrue(test.expenses.wasTakenOut(app.id))
         read("VM-HDFCBK", SALARY_HDFC.replace("02-11-26", "02-12-26"), Instant.parse("2026-12-02T04:30:00Z"), id = 2)
         assertEquals(8_500_000L, test.expenses.income(month = YearMonth.of(2026, 12)))
     }
@@ -631,6 +702,16 @@ class SmsIngestIncomeTest {
         assertEquals(0L, test.expenses.income())
     }
 
+    /** Money from [payer] counts as Pocket money every time, said of ₹1 on 1 November. */
+    private suspend fun everyTime(payer: String) {
+        val id = test.expenses.moneyIn(100, nov(1), payer = payer)
+        assertNotNull(test.expenses.countAsIncome(id, Category.POCKET_MONEY, everyTime = true))
+    }
+
+    /** ₹15,000 in on [day] November from a UPI ID that is a phone number: the SMS names nobody. */
+    private fun fromNobody(day: Int) =
+        "Rs.15000.00 credited to HDFC Bank A/c XX4521 on %02d-11-26 from VPA 9876543210@ybl (UPI 6320123401%02d)".format(day, day)
+
     private fun post(packageName: String, key: String, title: String, text: String, at: Instant, kind: AppKind = AppKind.PAYMENT_APP) =
         NotificationPost(
             packageName = packageName, notificationKey = key, whenMillis = at.toEpochMilli(),
@@ -667,6 +748,7 @@ class SmsIngestIncomeTest {
             "NEFT of Rs.15,000.00 for SALARY NOV to RAMESH K has been credited to the beneficiary account on 10-11-26. Ref 632011112222"
         const val SALARY_ADVERT = "Move your salary to HDFC Bank and get Rs 5,000 credited to your A/c. T&C apply."
         const val GPAY = "com.google.android.apps.nbu.paisa.user"
+        const val PHONEPE = "com.phonepe.app"
         const val GMAIL = "com.google.android.gm"
         const val BANK_APP = "com.snapwork.hdfc"
         const val SALARY_APP = "Rs 85,000.00 credited to A/c XX4521 on 02-11-26 by NEFT from BLUEPEAK SOFTWARE for SALARY."
@@ -680,6 +762,7 @@ class SmsIngestIncomeTest {
             "by NEFT from BLUEPEAK SOFTWARE. Info: SALARY NOV 2026.\n\nWarm Regards,\nHDFC Bank"
         const val UPI_EMAIL = "Dear Customer,\n\nRs.2000.00 is successfully credited to your account **4521 by VPA sunita@okhdfc SUNITA SHARMA on 09-11-26."
         const val UPI_FROM_SUNITA = "Rs 2,000.00 credited to HDFC Bank A/c XX4521 on 09-11-26 by UPI from SUNITA SHARMA. UPI Ref 632012340001. -HDFC Bank"
+        const val UPI_FROM_ASHA = "Rs 15,000.00 credited to HDFC Bank A/c XX4521 on 09-11-26 by UPI from ASHA RAO. UPI Ref 632012340009. -HDFC Bank"
         const val USD_FROM_HARBOR = "USD 1,200.00 credited to HDFC Bank A/c XX4521 on 02-11-26 by transfer from HARBOR LABS. -HDFC Bank"
         const val REFUND = "Refund of Rs 3,490.00 from ZOMATO credited to your IndusInd Bank A/c XX3307 on 13/11/26. Ref No 631756781234."
     }

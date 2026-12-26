@@ -41,6 +41,15 @@ class CreditMatchingTest {
         assertEquals(CreditMatch.None, CreditMatching.match(0, "Rahul", null, listOf(priya, rahul)))
     }
 
+    /** An alert prints the name the payer has in the app: only one that starts with the friend's settles, any other is asked about. */
+    @Test fun anAlertsNameMustStartWithTheFriendsFirstName() {
+        fun alert(name: String?, vpa: String? = null) = CreditMatching.match(200_000, name, vpa, listOf(priya, rahul), nameFirst = true)
+        for (name in listOf("Rahul", "RAHUL MEHTA", "Mr Rahul Mehta", "Rahul Menon")) assertEquals(name, CreditMatch.Clear(rahul), alert(name))
+        for (name in listOf("Sunita Rahul", "Dr Asha Rahul Shah", "RAHULKUMAR", "Mehta Rahul")) assertTrue(name, alert(name) is CreditMatch.Ask)
+        // The bank prints the family name first at times: its SMS is as before.
+        assertEquals(CreditMatch.Clear(rahul), CreditMatching.match(200_000, "MEHTA RAHUL", null, listOf(priya, rahul)))
+    }
+
     @Test fun twoCandidatesClearOnlyTheOneNamed() {
         val named = CreditMatching.match(120_000, "PRIYA SHARMA", null, listOf(priya, rahul))
         assertEquals(CreditMatch.Clear(priya), named)

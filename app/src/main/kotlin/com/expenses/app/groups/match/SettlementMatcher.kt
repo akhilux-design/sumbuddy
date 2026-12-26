@@ -115,12 +115,10 @@ class SettlementMatcher(
         val now = clock.instant()
         pending.filter { it.startedAt.isBefore(now.minus(UPI_WINDOW)) }.forEach { extras.deletePendingUpi(it.id) }
         for (credit in result.credits) {
-            // It may be money the person said is no friend paying back.
-            if (guard { result.again[credit.id].orEmpty().any { expenses.saidNotPaidBack(it) } } == true) continue
-            if (guard { matchCredit(credit, actsAlone = result.actsAlone(credit)) } == true) handled += credit.id
+            if (guard { matchCredit(credit, result) } == true) handled += credit.id
         }
         for (credit in takenOverCredits) {
-            if (guard { matchCredit(credit, actsAlone = result.actsAlone(credit), takenOver = true) } == true) handled += credit.id
+            if (guard { matchCredit(credit, result, takenOver = true) } == true) handled += credit.id
         }
         return handled
     }
@@ -198,12 +196,18 @@ class SettlementMatcher(
      * [CREDIT_WINDOW] (read late, when the app catches up) is left alone: it may have arrived before the debt existed.
      * So is money into an account the person switched off: the app keeps out of it, as it does everywhere else.
      *
-     * @param actsAlone whether a clear match settles; else it is asked about ([IngestResult.actsAlone]).
-     * @param takenOver the credit was asked about when an email or an alert that is not plain said it, and a sure report
-     * stands for it now ([IngestResult.takenOver]): it settles a clear match and takes the question away, and is never asked about again.
+     * A clear match settles only when [result] says that [credit] acts by itself ([IngestResult.actsAlone]); else it is asked about. What an
+     * app's alert names settles only when the name starts with the friend's ([CreditMatching.match]).
+     *
+     * @param takenOver the credit was asked about when an email or an alert that is not plain said it, or an SMS that names nobody, and a
+     * sure report names it now ([IngestResult.takenOver]): it settles a clear match and takes the question away. It is asked about
+     * again only when the question may name another friend ([IngestResult.renamed]).
      */
-    private suspend fun matchCredit(credit: Expense, actsAlone: Boolean, takenOver: Boolean = false): Boolean {
+    private suspend fun matchCredit(credit: Expense, result: IngestResult, takenOver: Boolean = false): Boolean {
         if (credit.direction != Direction.CREDIT || credit.currency != Expense.INR) return false
+        // It may be money the person said is no friend paying back.
+        if (result.again[credit.id].orEmpty().any { expenses.saidNotPaidBack(it) }) return false
+        val asks = !takenOver || credit.id in result.renamed
         if (expenses.observe(credit.id).first()?.account?.tracked == false) return false
         val at = credit.smsReceivedAt ?: credit.occurredAt
         if (at.isBefore(clock.instant().minus(CREDIT_WINDOW))) return false
@@ -211,19 +215,19 @@ class SettlementMatcher(
         val friends = CreditMatching.owingFriends(details)
         // First names, as the design writes them ("Rahul paid you"); whole names where two people share one.
         val everyone = details.flatMap { detail -> detail.members.map { it.member.name } }.distinct()
-        val match = CreditMatching.match(credit.amountMinor, credit.counterparty, credit.counterpartyVpa, friends)
+        val match = CreditMatching.match(credit.amountMinor, credit.counterparty, credit.counterpartyVpa, friends, nameFirst = credit.notificationApp != null)
         // A loan may be what it pays back too: the lending question asks which, so nothing is settled or asked here.
         if (match != CreditMatch.None && loanMayMatch(credit)) return false
         return when (match) {
             CreditMatch.None -> false
             is CreditMatch.Ask -> {
-                if (!takenOver) notifications.postAskRepaid(credit.id, shortName(match.friend.name, everyone), credit.amountMinor)
+                if (asks) notifications.postAskRepaid(credit.id, shortName(match.friend.name, everyone), credit.amountMinor)
                 false
             }
             is CreditMatch.Clear -> {
                 // A friend with a loan either way may have lent it; words nobody knows for sure settle nothing.
-                if (!actsAlone || hasLoansWith(match.friend)) {
-                    if (!takenOver) notifications.postAskRepaid(credit.id, shortName(match.friend.name, everyone), credit.amountMinor)
+                if (!result.actsAlone(credit) || hasLoansWith(match.friend)) {
+                    if (asks) notifications.postAskRepaid(credit.id, shortName(match.friend.name, everyone), credit.amountMinor)
                     return false
                 }
                 val settled = settleCredit(groups, match.friend, credit, clock.zone, expenses, forgetIncomeAsk)
