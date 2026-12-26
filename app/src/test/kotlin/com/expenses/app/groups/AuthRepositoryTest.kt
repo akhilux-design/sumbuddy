@@ -49,6 +49,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -113,6 +114,12 @@ private class FakeGoogle(
     /** True for a Google that never answers the picture ask: its sheet was started where it cannot show. */
     var pictureNeverAnswers = false
 
+    /** What Google's page answers, when it is given one: it stays open until this is done. Null answers at once. */
+    var page: CompletableDeferred<GoogleResult>? = null
+
+    /** One for each time Google's page was asked for while [page] is set. */
+    val pageOpened = Channel<Unit>(Channel.UNLIMITED)
+
     /** Done once the picture ask reached Google. */
     val pictureAsked = CompletableDeferred<Unit>()
 
@@ -126,7 +133,9 @@ private class FakeGoogle(
     override suspend fun idToken(activity: Activity, nonce: String, auto: Boolean, autoSelect: Boolean): GoogleResult {
         this.nonce = nonce
         autoSelects += autoSelect
-        return result
+        val page = page ?: return result
+        pageOpened.send(Unit)
+        return page.await()
     }
 
     override suspend fun clearState() {
@@ -450,6 +459,80 @@ class AuthRepositoryTest {
         val body = ApiJson.parseToJsonElement(env.fake.requestsTo("POST", "/v1/auth/google").single().body.readUtf8()).jsonObject
         assertEquals("google-id-token", body["idToken"]!!.jsonPrimitive.content)
         assertEquals("n-123", body["nonce"]!!.jsonPrimitive.content)
+    }
+
+    /**
+     * A notification or Quick add tapped while Google's page shows closes that page, and then Google never answers: both
+     * Continue with Google buttons waited for it until the app was restarted. Once the app is in front again without an
+     * answer it is as if the person closed the page, and the next tap opens it again.
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test fun aGooglePageClosedFromOutsideIsCancelledOnceTheAppIsInFrontAgain() = runTest {
+        val google = FakeGoogle().apply { page = CompletableDeferred() }
+        val auth = auth(google)
+        env.fake.on("POST", "/v1/auth/nonce", json(200, """{"nonce":"n-1"}"""))
+        env.fake.on("POST", "/v1/auth/google", signedIn("google-user"))
+        val screen = Robolectric.buildActivity(Activity::class.java).setup()
+
+        val first = async { auth.signInWithGoogle(screen.get(), auto = false) }
+        google.pageOpened.receive()
+        screen.pause()
+        // The page may stay open as long as the person likes.
+        advanceTimeBy(10 * 60_000)
+        runCurrent()
+        assertTrue("still open", first.isActive)
+
+        screen.resume()
+        assertEquals(SignInResult.Cancelled, withContext(Dispatchers.Default) { withTimeoutOrNull(5_000) { first.await() } })
+        assertEquals(0, hooks.signedIn)
+
+        google.page = null
+        val second = withContext(Dispatchers.Default) { withTimeoutOrNull(5_000) { auth.signInWithGoogle(screen.get(), auto = false) } }
+        assertTrue("the next tap signs in: $second", second is SignInResult.Success)
+        assertEquals(2, env.fake.requestsTo("POST", "/v1/auth/nonce").size)
+    }
+
+    /** The app comes to the front just before Google's answer does, and the page may close and open again on its way. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test fun anAnswerRightAfterGooglesPageClosedStillSignsIn() = runTest {
+        val page = CompletableDeferred<GoogleResult>()
+        val google = FakeGoogle().apply { this.page = page }
+        val auth = auth(google)
+        env.fake.on("POST", "/v1/auth/nonce", json(200, """{"nonce":"n-1"}"""))
+        env.fake.on("POST", "/v1/auth/google", signedIn("google-user"))
+        val screen = Robolectric.buildActivity(Activity::class.java).setup()
+
+        val answer = async { auth.signInWithGoogle(screen.get(), auto = true) }
+        google.pageOpened.receive()
+        screen.pause().resume()
+        advanceTimeBy(1_000)
+        // A second page of Google's: the one before it closed a moment ago.
+        screen.pause()
+        advanceTimeBy(10 * 60_000)
+        runCurrent()
+        assertTrue("the second page is open", answer.isActive)
+        screen.resume()
+        advanceTimeBy(1_000)
+        runCurrent()
+        assertTrue("waiting for the answer", answer.isActive)
+        page.complete(GoogleResult.Token("google-id-token"))
+
+        assertTrue(answer.await() is SignInResult.Success)
+    }
+
+    /** The phone was turned while Google's page showed: the app in front again is a new activity. */
+    @Test fun aPageClosedFromOutsideAfterThePhoneWasTurnedIsCancelledToo() = runTest {
+        val google = FakeGoogle().apply { page = CompletableDeferred() }
+        val auth = auth(google)
+        env.fake.on("POST", "/v1/auth/nonce", json(200, """{"nonce":"n-1"}"""))
+        val screen = Robolectric.buildActivity(Activity::class.java).setup()
+
+        val first = async { auth.signInWithGoogle(screen.get(), auto = false) }
+        google.pageOpened.receive()
+        screen.pause().stop().destroy()
+        Robolectric.buildActivity(Activity::class.java).setup()
+
+        assertEquals(SignInResult.Cancelled, withContext(Dispatchers.Default) { withTimeoutOrNull(5_000) { first.await() } })
     }
 
     @Test fun aRefusedGoogleSignInChangesNothing() = runTest {
