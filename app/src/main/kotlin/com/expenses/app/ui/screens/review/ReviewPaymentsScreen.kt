@@ -106,6 +106,7 @@ import com.expenses.app.ui.theme.Radius
 import com.expenses.app.ui.theme.Space
 import kotlin.math.abs
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** Each card behind the top one is this much lower, and this much narrower on each side (Figma 12 and 24). */
@@ -128,6 +129,13 @@ private val StampDistance = 24.dp
 /** Letting go past this part of the card's width decides; so does a fling faster than [FlingVelocity]. */
 private const val DecideFraction = 0.35f
 private val FlingVelocity = 1000.dp
+
+/**
+ * How long a card is on top before the buttons under it decide it, when it took a decided card's place: longer than a
+ * double tap, whose second tap was meant for the card before, and too short to notice for someone who goes through the
+ * stack quickly.
+ */
+private const val ButtonsAfterMillis = 500L
 
 /** A spring that moves the card stops this close to where it is going, so a fly-out ends once the card is out. */
 private val CardSettleDistance = 1.dp
@@ -303,6 +311,12 @@ private fun ReviewingContent(
     val reveal = remember(card.id) {
         Animatable(if (forward && !reduceMotion && state.cardsBehind >= memory.cardsBehind) 0f else 1f)
     }
+    // False for the moment after the card took a decided card's place, under the same buttons. A swipe takes it at once.
+    var buttonsWork by remember(card.id) { mutableStateOf(!forward) }
+    LaunchedEffect(card.id) {
+        delay(ButtonsAfterMillis)
+        buttonsWork = true
+    }
     SideEffect {
         memory.position = state.position
         memory.cardsBehind = state.cardsBehind
@@ -372,20 +386,20 @@ private fun ReviewingContent(
                 EqualActions(spacing = Space.s12) {
                     AppButton(
                         label = stringResource(R.string.review_ignore),
-                        onClick = { decide(ReviewDecision.Ignore) },
+                        onClick = { if (buttonsWork) decide(ReviewDecision.Ignore) },
                         style = ButtonStyle.Secondary,
                     )
                     if (card.lendable) {
                         AppButton(
                             label = stringResource(R.string.lend_review_button),
-                            onClick = { if (!swipe.leaving) onEvent(card.lendEvent()) },
+                            onClick = { if (buttonsWork && !swipe.leaving) onEvent(card.lendEvent()) },
                             modifier = Modifier.semantics { contentDescription = lendName },
                             style = ButtonStyle.Secondary,
                         )
                     }
                     AppButton(
                         label = stringResource(R.string.review_add),
-                        onClick = { decide(ReviewDecision.Add) },
+                        onClick = { if (buttonsWork) decide(ReviewDecision.Add) },
                     )
                 }
             },

@@ -164,6 +164,8 @@ class ReviewReopenedInAnotherCurrencyTest {
 
     private fun add(payee: String) {
         shows(payee)
+        // The buttons take a card that came in another's place once it has been there for a moment.
+        compose.mainClock.advanceTimeBy(500)
         compose.onNodeWithText("Add").performClick()
         waitUntil("$payee is added") { status(payee) == ExpenseStatus.ADDED }
     }

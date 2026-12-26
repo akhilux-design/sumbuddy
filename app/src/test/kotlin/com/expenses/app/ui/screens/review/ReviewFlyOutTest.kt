@@ -21,7 +21,7 @@ import org.robolectric.RobolectricTestRunner
 
 /**
  * A decision is sent at once and the next card takes the top while the decided one flies out over it (`docs/motion.md`
- * 3.8). Undo during the fly-out brings the card back from where it is.
+ * 3.8). Undo during the fly-out brings the card back from where it is, and a double tap on a button decides one card.
  */
 @RunWith(RobolectricTestRunner::class)
 class ReviewFlyOutTest {
@@ -86,7 +86,29 @@ class ReviewFlyOutTest {
         compose.onNode(topCard("Uber")).assertDoesNotExist()
     }
 
+    /**
+     * The next card comes under the same buttons at once: the second tap of a double tap was meant for the card before, so
+     * it decides nothing. A card that has been there for a moment is decided by the first tap.
+     */
+    @Test fun aDoubleTapDecidesOneCard() {
+        show()
+        compose.onNodeWithText("Add").performClick()
+        compose.mainClock.advanceTimeBy(A_DOUBLE_TAP)
+        compose.onNode(topCard("Uber")).assertExists()
+        listOf("Add", "Ignore", "Lent").forEach { compose.onNodeWithText(it).performClick() }
+        compose.mainClock.advanceTimeBy(FRAMES)
+        assertEquals(listOf(ReviewPaymentsEvent.Decide(2, ReviewDecision.Add)), events)
+
+        compose.mainClock.advanceTimeBy(A_MOMENT)
+        compose.onNodeWithText("Ignore").performClick()
+        assertEquals(ReviewPaymentsEvent.Decide(3, ReviewDecision.Ignore), events.last())
+        assertEquals(2, events.size)
+    }
+
     private companion object {
+        /** From one tap of a double tap to the other, and the moment after which a card's buttons work. */
+        const val A_DOUBLE_TAP = 200L
+        const val A_MOMENT = 500L
         const val FRAME = 16L
         const val FRAMES = 48L
         const val SETTLE = 1_000L
