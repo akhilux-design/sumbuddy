@@ -65,8 +65,8 @@ internal object BillWords {
     )
     private val STEP = SUB_TOTAL + listOf(
         "before tax", "before taxes", "before gst", "before vat", "before discount", "excl", "excluding",
-        "exclusive", "without", "taxable", "assessable", "base amount", "base amt", "base fare", "basic", "ht", "hors",
-        "netto", "zwischensumme", "imponible",
+        "exclusive", "without", "taxable", "assessable", "base amount", "base amt", "base fare", "basic amount", "basic amt",
+        "basic value", "basic fare", "basic price", "ht", "hors", "netto", "zwischensumme", "imponible",
     )
     private val BILL = listOf(
         "grand total", "g total", "gr total", "grandtotal", "net amount", "net amt", "nett amount", "nett total", "net total",
@@ -77,8 +77,8 @@ internal object BillWords {
         "to pay", "payable", "to be paid", "please pay", "you pay", "amount due", "amt due", "total due", "due amount",
         "net due", "payment due", "net pay", "nett pay", "zu zahlen", "a pagar", "da pagare", "net à payer", "net a payer", "te betalen",
     )
-    private val GROSS = listOf("gross")
-    private val AMOUNT = listOf("amount", "amt", "fare")
+    private val GROSS = listOf("gross", "brutto")
+    private val AMOUNT = listOf("amount", "amt", "fare", "fuel sale")
 
     /** "NET 551.00", "Net Rs. 551": what is left after the discount, on many small printers. */
     private val NET_ALONE = listOf("net", "nett", "net rs", "net inr")
@@ -92,6 +92,9 @@ internal object BillWords {
         "delivery", "packing", "packaging", "parcel", "handling", "shipping", "freight", "tip", "tips", "gratuity", "arrears",
         "service", "svc", "donation", "insurance",
     )
+
+    /** Fees nobody pays without a bill around them. */
+    private val PART_FEE = listOf("delivery", "packing", "packaging", "handling", "platform", "convenience", "tip", "tips", "gratuity")
     private val LESS = listOf(
         "discount", "disc", "less", "coupon", "promo", "promotion", "offer", "offers", "wallet", "credit", "credits",
         "gift card", "gift voucher", "voucher", "redeemed", "redeem", "redemption", "advance", "adv", "deposit", "concession",
@@ -176,10 +179,15 @@ internal object BillWords {
     /** What the taxes of a bill are worked out on: a sum that may leave out what is not taxed. */
     private val TAX_BASE = listOf("taxable", "assessable", "netto", "imponible", "base amount", "base amt")
 
-    private val TABLE = listOf("details", "detail", "summary", "breakup", "break up", "analysis", "table", "wise", "split")
+    private val TABLE = listOf(
+        "details", "detail", "summary", "breakup", "break up", "breakdown", "break down", "analysis", "table", "wise", "split",
+        "info", "information", "component", "components", "slab", "slabs",
+    )
 
-    /** Points and coins that were turned into money off this bill. */
+    /** Points and coins that were turned into money off this bill, and what turns a balance into such money. */
     private val TURNED_IN = listOf("redeemed", "redeem", "redemption", "discount")
+    private val STORED = listOf("wallet", "balance", "points", "coins", "credit", "credits", "cash")
+    private val USED = listOf("used", "applied", "adjusted")
 
     /** A deposit asked for with the rent, unlike one that was paid before. */
     private val TO_COME_BACK = listOf("refundable", "security deposit", "caution deposit")
@@ -217,8 +225,10 @@ internal object BillWords {
         "mobile|contact|call|whatsapp|customer care|helpline"
 
     /** Words that name what a number counts through: "Bill 4821", "Table No 5". */
-    const val NUMBERED_WORDS: String = "bill|invoice|inv|receipt|order|token|kot|table|voucher|serial|sr"
-    private val ID = Regex("\\b(?:$ID_WORDS)\\b|(?<!(?:net|grand|final) )\\b(?:$NUMBERED_WORDS|memo)(?: no| number| id)?$")
+    const val NUMBERED_WORDS: String = "bill|invoice|inv|receipt|order|token|kot|table|serial|sr"
+    private val ID = Regex(
+        "\\b(?:$ID_WORDS)\\b|(?<!(?:net|grand|final) )\\b(?:$NUMBERED_WORDS|memo)(?: no| number| id)?$|\\bvoucher (?:no|number|id|code)\\b",
+    )
 
     /** What a number of things bought is followed by: "3 items", "3 Item(s)", "12 pcs". */
     private const val THINGS = "items?(?: s)?|qty|quantity|nos|pcs|pieces?|units?|pkts?|packets?|products?|articles?|guests?|covers?"
@@ -226,6 +236,17 @@ internal object BillWords {
     private val MEASURE_FIRST = Regex("^(?:g|gm|gms|kg|mg|ml|l|ltr|oz|lb|cm|km)\\b\\s*")
     private val COUNTED_FIRST = Regex("^(?:$THINGS|points?|pts)\\b\\s*")
 
+    /** Every word of the lists above, and the small ones that stand between them: what a label with no thing's name is made of. */
+    private val KNOWN: Set<String> by lazy {
+        listOf(
+            TOTAL, STEP, BILL, ASKED, GROSS, AMOUNT, NET_ALONE, TAX, FEE, EXTRA, LESS, ROUND, CARD, PAID, PAID_ALONE, CASH, CHANGE, BALANCE,
+            DUE, ONLY_TOLD, OLD_DEBT, SUM_ALONE, NOT_THE_BILL, OWED, PRICE, TURNED_IN, USED, TO_COME_BACK,
+            listOf("the", "and", "from", "your", "back", "off", "customer", "goods", "sales", "collected", "via", "nearest", "rupee", "rupees", "inr", "usd", "eur"),
+        ).flatten().flatMap { it.split(' ') }.toSet()
+    }
+
+    /** A fee for the hour, unlike a "Late fee" that is only asked for when the bill is paid late. */
+    private const val LATE_NIGHT = "late night"
     private const val WORD_TOTAL = "total"
     private const val WORD_SUB_TOTAL = "subtotal"
 
@@ -240,14 +261,14 @@ internal object BillWords {
             mentions(words, OWED) -> LabelMeaning(LineMeaning.OTHER, ofAll = total)
             mentions(words, STEP) -> sum(SumRank.STEP)
             mentions(words, TO_COME_BACK) -> LabelMeaning(LineMeaning.MORE)
-            mentions(words, TURNED_IN) -> LabelMeaning(LineMeaning.LESS, ofAll = total)
-            mentions(words, NOT_THE_BILL) -> LabelMeaning(LineMeaning.OTHER)
+            mentions(words, TURNED_IN) || (mentions(words, STORED) && mentions(words, USED)) -> LabelMeaning(LineMeaning.LESS, ofAll = total)
+            mentions(words, NOT_THE_BILL) && !words.contains(LATE_NIGHT) -> LabelMeaning(LineMeaning.OTHER)
             !total && mentions(words, PRICE) && !mentions(words, BILL) -> LabelMeaning(LineMeaning.OTHER)
             mentions(words, ROUND) && !((total || amount) && mentions(words, ROUNDED)) -> LabelMeaning(LineMeaning.ROUND)
             mentions(words, CARD) -> LabelMeaning(LineMeaning.PAID, ofAll = total)
             mentions(words, LESS) -> LabelMeaning(LineMeaning.LESS, ofAll = total)
             mentions(words, TAX) -> LabelMeaning(LineMeaning.MORE, ofAll = total)
-            mentions(words, CHANGE) -> LabelMeaning(LineMeaning.CHANGE)
+            mentions(words, CHANGE) && !amount -> LabelMeaning(LineMeaning.CHANGE)
             mentions(words, BALANCE) -> LabelMeaning(LineMeaning.BALANCE, if (mentions(words, DUE)) SumRank.ASKED else SumRank.STEP)
             mentions(words, ASKED) -> sum(SumRank.ASKED)
             !total && mentions(words, FEE) -> LabelMeaning(LineMeaning.MORE)
@@ -272,14 +293,23 @@ internal object BillWords {
     /** True for a payment that is never more than the bill: by card or UPI. */
     fun isByCard(label: String): Boolean = mentions(label, BY_CARD) && !isCash(label)
 
+    /** True for words that only a payment has ("Paid via UPI"), unlike "Cash Box" and "Greeting Card". */
+    fun saysPaid(label: String): Boolean = mentions(label, listOf("paid", "payment", "payments", "received", "recd", "rcvd", "tendered"))
+
     /** True for "Return", which may be goods as well as money. */
     fun mayBeGoodsBack(label: String): Boolean = mentions(label, listOf("return", "returned"))
 
     /** True for "Refund", which below the money given is the change. */
     fun isRefund(label: String): Boolean = mentions(label, listOf("refund"))
 
-    /** True for savings and taxes that are only told, not taken off or added below the total they are in. */
-    fun isOnlyTold(label: String): Boolean = mentions(label, ONLY_TOLD)
+    /**
+     * True for savings and taxes that are only told, not taken off or added below the total they are in. Not for a fee that says
+     * its tax is in it ("Delivery charge (incl. GST)").
+     */
+    fun isOnlyTold(label: String): Boolean = mentions(withoutPassing(label), ONLY_TOLD)
+
+    /** True for "Cashback", which comes later, unless a minus says that it is taken off. */
+    fun isCashback(label: String): Boolean = mentions(label, listOf("cashback", "cash back"))
 
     /** True for what pays a part of the bill, so what is left to pay is less than its total. */
     fun isPartPayment(label: String): Boolean = mentions(label, PART_PAYMENT)
@@ -339,11 +369,31 @@ internal object BillWords {
     /** True for "Taxable value", which may be less than all that was bought. */
     fun isATaxBase(label: String): Boolean = mentions(label, TAX_BASE)
 
-    /** True for a tax ("CGST 2.5%"). */
-    fun namesTaxes(label: String): Boolean = mentions(label, TAX)
+    /** True for a tax ("CGST 2.5%"), not for a fee with its tax in it ("Convenience fee (incl. of GST)"). */
+    fun namesTaxes(label: String): Boolean = mentions(withoutPassing(label), TAX)
 
-    /** True when [label], with no number beside it, heads a table of taxes: "GST Details", "HSN", "Taxable". */
-    fun headsATaxTable(label: String): Boolean = mentions(label, TAX_BASE + "hsn") || (namesTaxes(label) && mentions(label, TABLE))
+    /**
+     * True when [label], with no number beside it, heads a table of taxes: "GST Details", "HSN", "Taxable", "CGST SGST Total",
+     * "Taxes included in above", or a tax in a row of headings ([inColumns]: "Tax% | Tax Amt").
+     */
+    fun headsATaxTable(label: String, inColumns: Boolean): Boolean = mentions(label, TAX_BASE + "hsn") ||
+        (namesTaxes(label) && (inColumns || mentions(label, TABLE) || label.split(' ').count { it in TAX } > 1)) ||
+        (mentions(label, TAX) && mentions(label, ONLY_TOLD) && !mentions(label, TOTAL + BILL + ASKED + AMOUNT))
+
+    /** True when [label], with no number beside it, heads a list of what the total above is made of: "Fee break-up". */
+    fun headsABreakdown(label: String): Boolean = mentions(label, TABLE) && mentions(label, FEE + TAX + AMOUNT + PRICE + "bill")
+
+    /** True for what is asked for beside other things only: a delivery, a tax. A fee of another name may be all there is to pay. */
+    fun isAlwaysAPart(label: String): Boolean = namesTaxes(label) || mentions(label, PART_FEE)
+
+    /** True for "Delivery fee" and the like, which stand on a bill also when their number was not read. */
+    fun isAPartFee(label: String): Boolean = mentions(label, PART_FEE) && mentions(label, FEE)
+
+    /** True for a fee that says it is not asked for ("Delivery fee FREE"): the price in its row is the one of other days. */
+    fun namesNoPrice(label: String): Boolean = mentions(label, WAIVED)
+
+    /** True when [label] holds a word that is none of a bill's: a thing's name, a shop's own word for a discount. */
+    fun hasOtherWords(label: String): Boolean = label.split(' ').any { word -> word.count(Char::isLetter) > 2 && word !in KNOWN }
 
     /** [words] without a tax or a discount they only name in passing ("Incl. GST"). */
     fun withoutPassing(words: String): String = IN_PASSING.replace(AFTER.replace(words, " "), " ")

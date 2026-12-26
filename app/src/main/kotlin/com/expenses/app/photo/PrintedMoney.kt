@@ -29,7 +29,10 @@ internal class PrintedMoney(
     val signed: Boolean get() = currency != null
 
     /** A bare whole number of at most 3 digits, as the 3 in "Total  3  720.00": it may be how many things were bought. */
-    val mayBeACount: Boolean get() = !signed && !dashed && !negative && value.scale() == 0 && value.precision() <= COUNT_DIGITS
+    val mayBeACount: Boolean get() = !signed && !negative && isShortAndWhole
+
+    /** A whole number of at most 3 digits, with a sign or without: a price, a count, or the thousands of a number with a space in it. */
+    val isShortAndWhole: Boolean get() = !dashed && value.scale() == 0 && value.precision() <= COUNT_DIGITS
 
     /** True when it is printed as an amount of money, not as a number of days, an id or litres: "₹50", "50/-", "1,250", "50.00". */
     val looksLikeMoney: Boolean get() = signed || dashed || grouped || value.scale() >= 2
@@ -90,8 +93,22 @@ internal class PrintedMoney(
         private val ABROAD = Regex(GROUPED_ABROAD)
         private val NOT_DIGIT = Regex("\\D")
 
+        /**
+         * A signed amount with spaces where its commas were: "Rs. 1 250.00", "₹1,24 500.00". Behind a sign no number of things
+         * stands, so it is one amount; without decimals only at the end of its text ("₹20 100 g" is a price and a weight).
+         */
+        private val SPACES_FOR_COMMAS = Regex(
+            "(?<![\\p{L}])($TOKEN)(\\s?[.:]?\\s?)(\\d{1,3}(?:[ ,]\\d{3})+|\\d{1,2}(?:[ ,]\\d{2})*[ ,]\\d{3})(?=\\.\\d{2}(?!\\p{N})|\\s*(?:/-|$))",
+        )
+
         /** The amounts printed in [text], left to right. */
-        fun allIn(text: String): List<PrintedMoney> = AMOUNT.findAll(text).mapNotNull(::moneyOf).toList()
+        fun allIn(text: String): List<PrintedMoney> = AMOUNT.findAll(withCommas(text)).mapNotNull(::moneyOf).toList()
+
+        /** [text], as long as before, with the commas of its signed amounts put back. */
+        private fun withCommas(text: String): String = SPACES_FOR_COMMAS.replace(text) { match ->
+            val (token, between, number) = match.destructured
+            if (currencyOfToken(token) == null) match.value else token + between + number.replace(' ', ',')
+        }
 
         /** The last currency the words of [label] (as printed) name, or null. */
         fun currencyNamedIn(label: String): String? =

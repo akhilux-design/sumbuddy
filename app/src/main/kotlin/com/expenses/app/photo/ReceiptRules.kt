@@ -97,6 +97,9 @@ object ReceiptRules {
     /** A printed price on a pack, tag or medicine strip. */
     private val PRICE_KEYS: List<String> = listOf("mrp", "m r p", "maximum retail price", "max retail price", "retail price")
 
+    /** Lines whose money is never what the photo's thing cost. */
+    private val LESS_THAN_A_PRICE = listOf(LineMeaning.LESS, LineMeaning.ROUND, LineMeaning.CHANGE, LineMeaning.BALANCE)
+
     /** Words that keep a pack's number from being its price (a unit price, a batch). */
     private val PRICE_IGNORED: List<String> = listOf("unit", "per", "batch", "mfg", "mfd", "exp", "lic")
 
@@ -210,7 +213,7 @@ object ReceiptRules {
 
         return PhotoRead(
             amountMinor = amountMinor,
-            printedPrice = amountMinor != null && bill == null && entries.none { it.means(LineMeaning.PAID) },
+            printedPrice = amountMinor != null && bill == null && entries.none { it.means(LineMeaning.PAID) || it.isAFeeOf(chosen) },
             billCurrency = billCurrency,
             shopName = name,
             whatFor = whatFor,
@@ -221,6 +224,9 @@ object ReceiptRules {
 
     // ---- Amount ----
 
+    /** "Entry fee Rs. 50.00": [paid] is what a slip came to, not a price on a pack. */
+    private fun BillEntry.isAFeeOf(paid: BillSum): Boolean = means(LineMeaning.MORE) && amounts.any { it.value.compareTo(paid.value) == 0 }
+
     /** A line of the photo with the amounts printed in it. */
     private class LineInfo(val line: PhotoLine) {
         val normalised: String = PhotoWords.normalised(line.text)
@@ -230,18 +236,29 @@ object ReceiptRules {
 
     /**
      * A pack's printed price: its largest "MRP", else the one amount with a money sign. Not on a bill whose total could not be
-     * read: there the one sign may stand beside a fee, a tax or what was saved, so a line with words of a bill gives no price,
-     * and neither does a photo with other amounts of money in it.
+     * read: there the one sign may stand beside a fee, a tax or what was saved. So a photo with other amounts of money in it, or
+     * with another line of a bill, gives no price, and neither does a line that is only ever a part of a bill. A fee or a payment
+     * that is all there is to read is what was paid ("Entry fee Rs. 50.00", "Received with thanks Rs. 500.00"), but not cash given,
+     * which may be more.
      */
     private fun packAmount(entries: List<BillEntry>): BillSum? {
         val prices = entries.filterNot { BillWords.mentions(it.label, PRICE_IGNORED) || BillWords.isOnlyTold(it.label) || it.amounts.isEmpty() }
+        // "₹1 250 paid": one rupee, or 1,250 whose comma was read as a space.
+        if (prices.any { entry -> entry.numbers.any { it.joined != null } }) return null
         if (entries.none { it.means(LineMeaning.PAID) && it.amounts.isNotEmpty() }) {
             prices.filter { BillWords.mentions(it.label, PRICE_KEYS) }
                 .map { entry -> entry.amounts.first().let { BillSum(it.value, it.currency ?: entry.currencyNamed) } }
                 .maxByOrNull { it.value }?.let { return it }
         }
-        val money = prices.filterNot { it.means(LineMeaning.OTHER) }.flatMap { entry -> entry.amounts.filter { it.looksLikeMoney }.map { entry to it } }
-        if (money.any { (entry, _) -> entry.meaning != null && !entry.means(LineMeaning.SUM) }) return null
+        val money = prices.filterNot { it.means(LineMeaning.OTHER) }.flatMap { entry -> entry.amounts.filter { it.looksLikeMoney && it.value.signum() > 0 }.map { entry to it } }
+        val alone = money.map { (entry, _) -> entry }.distinct()
+        if (entries.any { it !in alone && BillWords.isAPartFee(it.label) }) return null
+        if (alone.any { it.means(LineMeaning.MORE) || it.means(LineMeaning.PAID) }) {
+            val others = entries.filter { it !in alone && it.amounts.none { money -> money.value.signum() == 0 } }
+            if (others.any { it.meaning != null && !it.means(LineMeaning.OTHER) && !it.means(LineMeaning.PAID) }) return null
+            if (alone.any { BillWords.isAlwaysAPart(it.label) || BillWords.isCash(it.label) }) return null
+        }
+        if (alone.any { entry -> LESS_THAN_A_PRICE.any(entry::means) }) return null
         return money.map { (_, it) -> it }.distinctBy { it.value.stripTrailingZeros() to it.currency }.singleOrNull()
             ?.takeIf { it.signed && !it.negative }?.let { BillSum(it.value, it.currency) }
     }

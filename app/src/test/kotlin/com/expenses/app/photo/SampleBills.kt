@@ -1780,7 +1780,7 @@ object SampleBills {
             PRICE/GAL | $3.459
             FUEL SALE | $35.45
             """,
-            mayBeEmpty = true, currency = "USD", printed = true,
+            currency = "USD",
         ),
         SampleBill(
             "British restaurant, service in the total", "58.50",
@@ -2373,5 +2373,5 @@ object SampleBills {
     )
 
     val all: List<SampleBill> = shops + apps + restaurants + pharmacies + travel + slips + abroad + others + later + ordinary +
-        HardBills.all + LaterBills.all
+        HardBills.all + LaterBills.all + RepairedBills.all
 }

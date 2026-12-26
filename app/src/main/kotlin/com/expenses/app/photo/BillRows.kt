@@ -10,8 +10,9 @@ import kotlin.math.min
  *
  * @param joined what it is when the space before it stands for a lost comma or for nothing ("1 276.00" and "1,27 6.00" are
  * 1,276.00), or null when nothing before it may belong to it.
+ * @param times how many of it were bought when the row says so: 2 for the 40.00 of "2 x 40.00".
  */
-internal class BillNumber(val money: PrintedMoney, val joined: BigDecimal?) {
+internal class BillNumber(val money: PrintedMoney, val joined: BigDecimal?, val times: Int = 1) {
     /** True for a bare small number that words follow: "2 Tickets", "7 days". It counts something. */
     var worded: Boolean = false
 }
@@ -92,16 +93,21 @@ internal class BillRows(lines: List<PhotoLine>, private val fuel: Boolean) {
             for (money in PrintedMoney.allIn(text)) {
                 val between = text.substring(end.coerceAtMost(money.start), money.start)
                 readWords(between, before, numberFollows = true)
-                before = BillNumber(money, joined(before, between, money) ?: rejoined(before, between, money, text)).also(::take)
+                before = BillNumber(money, joined(before, between, money) ?: rejoined(before, between, money, text), timesOf(before, between)).also(::take)
                 end = money.end
             }
             readWords(text.substring(end.coerceAtMost(text.length)), before, numberFollows = false)
         }
 
-        /** "1 276.00": 1,276.00 whose comma was read as a space, or one thing for 276.00. */
+        /** "2 x 40.00", "2 @ 40.00": how many. */
+        private fun timesOf(before: BillNumber?, between: String): Int =
+            before?.money?.takeIf { it.mayBeACount && between.trim().lowercase() in TIMES }?.value?.toInt()?.takeIf { it > 0 } ?: 1
+
+        /** "1 276.00": 1,276.00 whose comma was read as a space, or one thing for 276.00. "Rs. 1 276.00" is sure ([PrintedMoney]). */
         private fun joined(before: BillNumber?, between: String, money: PrintedMoney): BigDecimal? {
-            val thousands = before?.money?.takeIf { it.mayBeACount && between == " " && !money.signed && !money.negative } ?: return null
-            return BigDecimal("${thousands.value}${money.value}").takeIf { money.value.precision() - money.value.scale() == 3 }
+            val thousands = before?.money?.takeIf { it.isShortAndWhole && !it.negative && between == " " } ?: return null
+            if (money.signed || money.negative || money.value.precision() - money.value.scale() != 3) return null
+            return BigDecimal("${thousands.value}${money.value}")
         }
 
         /** "1,27 6.00": 1,276.00 with a space in it, when the two halves make a number whose commas are right. */
@@ -111,8 +117,22 @@ internal class BillRows(lines: List<PhotoLine>, private val fuel: Boolean) {
             return PrintedMoney.allIn(half + text.substring(money.start, money.end)).singleOrNull()?.takeIf { ',' in half && it.grouped }?.value
         }
 
+        /** True when the next number of the row is a price that is not asked for: "Delivery fee | FREE | 25.00". */
+        private var isWaived = false
+
+        /** "FREE" beside a price, before it or after it, in the same text line or in one of its own. */
+        private fun waive() {
+            val price = open?.numbers?.lastOrNull()
+            if (price == null) isWaived = true else forget(price)
+        }
+
         private fun take(number: BillNumber) {
             val entry = open?.takeUnless(::isDone) ?: BillEntry(index, "", null, null).also { entries += it }
+            if (isWaived) {
+                isWaived = false
+                entry.counted = true
+                return
+            }
             entry.numbers += number
             open = entry
         }
@@ -138,12 +158,13 @@ internal class BillRows(lines: List<PhotoLine>, private val fuel: Boolean) {
                 return
             }
             val meaning = BillWords.meaningOf(words, fuel)
-            if (before != null && BillWords.isWaived(words)) return forget(before)
+            if (BillWords.isWaived(words)) return waive()
             if (before?.money?.mayBeACount == true && meaning == null && !BillWords.endsASum(words)) {
                 before.worded = true
                 return
             }
             startLabel(BillEntry(index, words, PrintedMoney.currencyNamedIn(raw), meaning))
+            if (meaning?.meaning == LineMeaning.MORE && BillWords.namesNoPrice(words)) isWaived = true
         }
 
         private fun startLabel(next: BillEntry) {
@@ -179,7 +200,7 @@ internal class BillRows(lines: List<PhotoLine>, private val fuel: Boolean) {
             ?.takeIf { rows[row].size == 1 && row !in taken && it.label.isEmpty() && it.numbers.size == 1 }
         for (i in rows.indices) {
             val label = parsed[i].singleOrNull()?.takeIf { rows[i].size == 1 && it.numbers.isEmpty() && !it.counted } ?: continue
-            if (!namesAnAmount(label)) continue
+            if (!namesAnAmount(label) || BillWords.headsATaxTable(label.label, inColumns = false)) continue
             val number = loneNumber(i + 1)?.takeIf { areClose(rows[i].single(), rows[i + 1].single()) } ?: continue
             if (loneNumber(i - 1) != null && areClose(rows[i - 1].single(), rows[i].single())) continue
             label.numbers += number.numbers
@@ -205,6 +226,9 @@ internal class BillRows(lines: List<PhotoLine>, private val fuel: Boolean) {
         .filter { PrintedMoney.currencyOfToken(it.uppercase()) == null }.sumOf { it.count(Char::isLetter) } >= 2
 
     private companion object {
+        /** What stands between a number of things and the price of one. */
+        val TIMES = setOf("x", "×", "*", "@")
+
         /** "US$", "S$": the letters are the sign's, not a word of the label. */
         val LETTERS_DOLLAR = Regex("(?<![\\p{L}])[A-Z]{1,3}\\$")
     }

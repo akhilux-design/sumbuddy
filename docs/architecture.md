@@ -1012,11 +1012,12 @@ form's part is `AddExpensePhotoRow.kt`, `PhotoSheet.kt` and `AddExpenseViewModel
   `prepare()` asks Google Play services for the models, which it downloads once; `readiness` says where that is, or
   why photos cannot be read here (no Play services). `read(file)` recognises text and labels on the phone, within 10
   seconds.
-- **What it may fill.** `ReceiptRules` turns the lines and labels into a `PhotoRead`: an amount (a bill's total, or a
-  printed price, which the form says), what for, a category and a date of the last 31 days. `PhotoTilt` sets the lines
-  of a photo held askew straight first, `BillRows` puts labels and numbers together, `BillWords` says what a label
-  means and `BillTotal` what the bill comes to. There is no Android in them and they are tested with made-up text. The form fills only a field that is empty or that an earlier photo filled, never an
-  amount in another currency, and says what to check. Nothing is added by itself.
+- **What it may fill.** `ReceiptRules` turns the lines and labels into a `PhotoRead`: an amount (a bill's total, the one
+  price of a slip, or a printed price, which the form says), what for, a category and a date of the last 31 days.
+  `PhotoTilt` sets the lines of a photo held askew straight first, `BillRows` puts labels and numbers together,
+  `BillWords` says what a label means and `BillTotal` what the bill comes to. There is no Android in them and they are
+  tested with made-up text. The form fills only a field that is empty or that an earlier photo filled, never an amount
+  in another currency, and says what to check. Nothing is added by itself.
 - `PhotoText`, `PhotoLine`, `PhotoLabel` and `PhotoRead` print only counts and flags in `toString`, so no log can hold
   what a photo says.
 
