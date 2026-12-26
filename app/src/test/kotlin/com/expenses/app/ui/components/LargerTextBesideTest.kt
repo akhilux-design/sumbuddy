@@ -24,7 +24,7 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * Parts beside each other at a large text size (W14 review): two text buttons (BW14-15, BW14-19), the two sides of the Lent |
- * Borrowed toggle (BW14-31), and a banner with its Undo (BW14-32). No label is cut and no word breaks: the buttons stack, the
+ * Borrowed toggle (BW14-31), Statistics' three tabs, and a banner with its Undo (BW14-32). No label is cut and no word breaks: the buttons stack, the
  * wider side takes what it needs, and the action goes under the words. At the normal size all is as drawn.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -120,6 +120,53 @@ class LargerTextBesideTest {
     @Test fun theToggleOnANarrowPhoneAt200() {
         toggle(288.dp, 2f, locked = false)
         assertBothWhole()
+    }
+
+    // ---- Category | People | Time ----
+
+    private val views = listOf("Category", "People", "Time")
+
+    private fun three(width: Dp, fontScale: Float) =
+        show(width, fontScale) { SegmentedToggleThree(labels = views, selected = 0, onSelect = {}) }
+
+    private fun assertAllThreeWhole(width: Dp) {
+        views.forEach { part(it).assertWhole() }
+        views.zipWithNext().forEach { (one, next) -> assertTrue("$one is before $next", at(one).right < at(next).left) }
+        assertTrue("inside the track", at("Category").left > 0 && at("Time").right < px(width))
+    }
+
+    @Test fun theThreeTabsAsDrawn() {
+        three(328.dp, 1f)
+        assertAllThreeWhole(328.dp)
+        val sixth = px(328.dp - 11.dp) / 6
+        views.forEachIndexed { i, view -> assertEquals("$view in the middle of its third", px(5.5.dp) + sixth * (2 * i + 1), at(view).center.x, 2f) }
+    }
+
+    /** Statistics on a phone 360 wide: "Category" was cut from 130% on, and "People" too at 200%. */
+    @Test fun theThreeTabsAt130() {
+        three(328.dp, 1.3f)
+        assertAllThreeWhole(328.dp)
+    }
+
+    @Test fun theThreeTabsAt150() {
+        three(328.dp, 1.5f)
+        assertAllThreeWhole(328.dp)
+    }
+
+    @Test fun theThreeTabsAt180() {
+        three(328.dp, 1.8f)
+        assertAllThreeWhole(328.dp)
+    }
+
+    @Test fun theThreeTabsAt200() {
+        three(328.dp, 2f)
+        assertAllThreeWhole(328.dp)
+    }
+
+    /** On a phone 411 wide. */
+    @Test fun theThreeTabsOnAWidePhoneAt200() {
+        three(379.dp, 2f)
+        assertAllThreeWhole(379.dp)
     }
 
     // ---- A banner with Undo ----

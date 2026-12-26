@@ -7,8 +7,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -25,11 +23,14 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import com.expenses.app.ui.components.core.EdgeHeight
@@ -66,7 +67,8 @@ private class ThreeSlots {
  * The v0.3.3 Segmented Toggle (three): three options in one pill-shaped track, each a third of its width (Statistics'
  * "Category | People | Time"). It is [SegmentedToggle] with three equal parts: the chosen option is a raised green pill
  * as wide as its third with a 5dp darker edge under it, the others plain grey text, so the choice never depends on
- * colour alone. The track is 44dp high and fills the width it is given; each option's touch area reaches 48dp.
+ * colour alone. The track is 44dp high and fills the width it is given; each option's touch area reaches 48dp. At a larger
+ * text size, where a word no longer fits its third, each option is as wide as its word needs ([ThreeTrack]).
  *
  * Motion (`design/spec/motion.md`, "Chip and toggle"): one pill slides to the chosen option with
  * `motion/spring/pill`; the labels change colour over 150 ms. Choosing another option plays `haptic/selection`; the
@@ -95,7 +97,7 @@ fun SegmentedToggleThree(
     )
     val faceColor = colors.brandPrimary
     val edgeColor = colors.brandEdge
-    Row(
+    ThreeTrack(
         modifier = modifier
             .fillMaxWidth()
             .onPlaced { slots.track = it }
@@ -119,7 +121,6 @@ fun SegmentedToggleThree(
             }
             .padding(horizontal = TrackInset)
             .selectableGroup(),
-        verticalAlignment = Alignment.CenterVertically,
     ) {
         labels.forEachIndexed { index, label ->
             ThirdSegment(
@@ -134,14 +135,43 @@ fun SegmentedToggleThree(
 }
 
 /**
+ * The three options side by side over the whole track, a third each. When a word does not fit its third (Statistics at a
+ * larger text size), each option takes what its word needs and a third of what is left, so no word is cut; where the three
+ * need more than there is, each gets its part of it.
+ */
+@Composable
+private fun ThreeTrack(modifier: Modifier, options: @Composable () -> Unit) {
+    Layout(content = options, modifier = modifier) { measurables, constraints ->
+        val track = constraints.maxWidth
+        val needs = measurables.map { it.maxIntrinsicWidth(Constraints.Infinity) }
+        val all = needs.sum()
+        // Where each option ends, so the three always fill the track to the pixel.
+        val ends = when {
+            needs.all { it <= track / OPTIONS } -> List(OPTIONS) { track * (it + 1) / OPTIONS }
+            all <= track -> List(OPTIONS) { needs.take(it + 1).sum() + (track - all) * (it + 1) / OPTIONS }
+            else -> List(OPTIONS) { (track.toLong() * needs.take(it + 1).sum() / all).toInt() }
+        }
+        val starts = listOf(0) + ends
+        val parts = measurables.mapIndexed { i, option ->
+            val width = ends[i] - starts[i]
+            option.measure(constraints.copy(minWidth = width, maxWidth = width, minHeight = 0))
+        }
+        val height = constraints.constrainHeight(parts.maxOf { it.height })
+        layout(track, height) {
+            parts.forEachIndexed { i, part -> part.placeRelative(starts[i], Alignment.CenterVertically.align(part.height, height)) }
+        }
+    }
+}
+
+/**
  * One third with its share of the track's top and bottom padding, so touches there count too. The pill area (28dp
  * high, the label centred) keeps the 5dp edge space under it; a label that is not chosen sits 2.5dp lower and rises as
- * the pill arrives.
+ * the pill arrives. As drawn the word is far from the ends of its third; the 8dp beside it are the least it has.
  *
  * @param chosen how far the pill is at this option, 0 to 1. Read only while placing.
  */
 @Composable
-private fun RowScope.ThirdSegment(
+private fun ThirdSegment(
     label: String,
     selected: Boolean,
     onSelect: () -> Unit,
@@ -154,7 +184,6 @@ private fun RowScope.ThirdSegment(
     val labelColor = fadingColor(if (selected) colors.textOnBrand else colors.textSecondary, label = "segmentLabel3")
     Box(
         modifier = Modifier
-            .weight(1f)
             .touchOverhang(horizontal = Space.s0, vertical = SegmentOverhang)
             .selectable(
                 selected = selected,
@@ -180,7 +209,7 @@ private fun RowScope.ThirdSegment(
                     .clip(RoundedCornerShape(Radius.full))
                     // The chosen option does not press; the others show the overlay on their pill area only.
                     .indication(source, if (selected) null else LocalIndication.current)
-                    .padding(horizontal = Space.s12, vertical = Space.s4),
+                    .padding(horizontal = Space.s8, vertical = Space.s4),
                 contentAlignment = Alignment.Center,
             ) {
                 FadingColorText(
