@@ -1,8 +1,6 @@
 package com.expenses.app.groups.auth
 
 import android.app.Activity
-import android.app.Application
-import android.os.Bundle
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import com.expenses.app.data.settings.SettingsRepository
@@ -20,20 +18,13 @@ import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.awaitCancellation
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.mapLatest
-import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -182,9 +173,10 @@ class AuthRepository(
         val failed = if (auto) SignInResult.Cancelled else SignInResult.Failed
         val nonce = (api.nonce() as? ApiResult.Ok)?.value?.nonce ?: return failed
         val autoSelect = auto && !store.current().signedOutByUser
-        val token = when (val result = askGoogle(activity, nonce, auto, autoSelect)) {
+        val token = when (val result = google.idToken(activity, nonce, auto, autoSelect)) {
             is GoogleResult.Token -> result
-            GoogleResult.Cancelled -> return SignInResult.Cancelled
+            // Google's page closed, by the person or from outside.
+            GoogleResult.Cancelled, GoogleResult.NoAnswer -> return SignInResult.Cancelled
             GoogleResult.Failed -> return failed
         }
         // The ID token goes to the server, which reads only the account id and name; the picture's address is stored
@@ -193,14 +185,6 @@ class AuthRepository(
         val response = (answer as? ApiResult.Ok)?.value ?: return failed
         complete(response, token.pictureUrl)
     }
-
-    /**
-     * What Google answers. Its page may be closed from outside, by a notification or Quick add tapped while it shows
-     * ([com.expenses.app.MainActivity.openLinkIntent]), and then Google never does: once the app has been in front again for
-     * [RETURN_WAIT_MS] with no answer, the page was closed ([GoogleResult.Cancelled]) and the ask is given up.
-     */
-    private suspend fun askGoogle(activity: Activity, nonce: String, auto: Boolean, autoSelect: Boolean): GoogleResult =
-        activity.unlessBackInFrontFor(RETURN_WAIT_MS) { google.idToken(activity, nonce, auto, autoSelect) } ?: GoogleResult.Cancelled
 
     /**
      * Gets the Google picture of someone who is signed in without one (1.0.0; owner, 23 Dec 2026,
@@ -212,9 +196,10 @@ class AuthRepository(
      * Asked at most once each time the app starts, and never again once Google answered (a picture, no picture, or
      * the person closed the sheet) or after [MAX_PICTURE_TRIES] failed tries. A try fails when Google gives no answer:
      * an error, "no credential" ([GooglePicture.Failed]: a phone with no such account, or a passing failure of Play
-     * services), or nothing within [PICTURE_ANSWER_WAIT_MS], after which the sign-in lock is given back. Does nothing
-     * while signed out, while an address is kept, after a sign-in with this version (the sign-in is the ask), in a
-     * build with no web client id, or in a debug build, whose Dev sign-in session has no Google account behind it.
+     * services), its page closed from outside, or nothing within [PICTURE_ANSWER_WAIT_MS]. The sign-in lock is given
+     * back then, and an answer that comes later is dropped. Does nothing while signed out, while an address is kept,
+     * after a sign-in with this version (the sign-in is the ask), in a build with no web client id, or in a debug
+     * build, whose Dev sign-in session has no Google account behind it.
      * Does nothing either, and counts no try, when [activity] is no longer on screen by the time Google would be
      * asked: its sheet would come up over another app, or never.
      *
@@ -232,7 +217,8 @@ class AuthRepository(
             if (!activity.isOnScreen()) return
             if (!pictureAskedNow.compareAndSet(false, true)) return
             // Credential Manager sets no limit, and a sheet started where it cannot show never answers: without one, a
-            // sign-in later in this start of the app would wait for the lock for ever.
+            // sign-in later in this start of the app would wait for the lock for ever. Only the wait ends here, not
+            // Google's call ([GoogleIdTokens]).
             val found = withTimeoutOrNull(PICTURE_ANSWER_WAIT_MS) { google.picture(activity) } ?: GooglePicture.Failed
             when (found) {
                 is GooglePicture.Found -> store.savePictureAsk(userId, done = true, pictureUrl = found.url)
@@ -483,12 +469,6 @@ class AuthRepository(
         const val MAX_PICTURE_TRIES = 3
 
         /**
-         * How long the app is in front again before Google's page counts as closed with no answer. An answer comes just
-         * after the page is gone.
-         */
-        const val RETURN_WAIT_MS = 3_000L
-
-        /**
          * How long Google has to answer the picture ask. Long, because with several accounts its chooser is open while
          * the person reads it, and cutting that off would cost one of the tries.
          */
@@ -504,39 +484,4 @@ private fun Activity.isOnScreen(): Boolean {
     if (isFinishing || isDestroyed) return false
     val lifecycle = (this as? LifecycleOwner)?.lifecycle ?: return true
     return lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
-}
-
-/**
- * What [ask], which opens a page over this activity, gives; null, with the ask given up, once the activity came back to the
- * front and stayed there for [millis] without an answer. Listens to the whole app: turning the phone makes a new activity of
- * the same class, while the screens Google's libraries open in the app's process are of other classes.
- */
-@OptIn(ExperimentalCoroutinesApi::class)
-private suspend fun <T : Any> Activity.unlessBackInFrontFor(millis: Long, ask: suspend () -> T): T? {
-    val app = application
-    val screen = javaClass
-    // Null until it first leaves the front.
-    val inFront = MutableStateFlow<Boolean?>(null)
-    val callbacks = object : Application.ActivityLifecycleCallbacks {
-        override fun onActivityResumed(activity: Activity) {
-            if (activity.javaClass == screen) inFront.value = true
-        }
-
-        override fun onActivityPaused(activity: Activity) {
-            if (activity.javaClass == screen) inFront.value = false
-        }
-
-        override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
-        override fun onActivityStarted(activity: Activity) = Unit
-        override fun onActivityStopped(activity: Activity) = Unit
-        override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
-        override fun onActivityDestroyed(activity: Activity) = Unit
-    }
-    app.registerActivityLifecycleCallbacks(callbacks)
-    try {
-        val back = inFront.mapLatest { if (it == true) delay(millis) else awaitCancellation() }
-        return merge<T?>(flow { emit(ask()) }, back.map { null }).first()
-    } finally {
-        app.unregisterActivityLifecycleCallbacks(callbacks)
-    }
 }

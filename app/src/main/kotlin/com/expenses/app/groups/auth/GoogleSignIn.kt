@@ -1,7 +1,12 @@
 package com.expenses.app.groups.auth
 
 import android.app.Activity
+import android.app.Application
 import android.content.Context
+import android.content.Intent
+import android.content.IntentSender
+import android.content.MutableContextWrapper
+import android.os.Bundle
 import androidx.credentials.ClearCredentialStateRequest
 import androidx.credentials.Credential
 import androidx.credentials.CredentialManager
@@ -20,6 +25,18 @@ import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.google.android.libraries.identity.googleid.GoogleIdTokenParsingException
 import java.util.Base64
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
@@ -38,6 +55,12 @@ sealed interface GoogleResult {
     /** The person closed the sheet, or (for the automatic sheet) the phone has no account to offer. */
     data object Cancelled : GoogleResult
 
+    /**
+     * Google's page was closed from outside, by a notification or Quick add tapped while it showed
+     * ([com.expenses.app.MainActivity.openLinkIntent]), and then Google never answers.
+     */
+    data object NoAnswer : GoogleResult
+
     /** Credential Manager failed. Nothing about the error is kept. */
     data object Failed : GoogleResult
 }
@@ -54,16 +77,22 @@ sealed interface GooglePicture {
     data object None : GooglePicture
 
     /**
-     * No answer this time: Credential Manager failed (offline, for one), or it said there is no credential. That is
-     * what a phone with no account that signed in to the app before gives, and also what a passing failure of Play
-     * services gives (an internal error, a timeout, "blocked for now": androidx.credentials 1.6.0 reports every failed
-     * begin-sign-in but a network error as "no credential"), so the two cannot be told apart. Nothing about the error is
-     * kept; it is asked again another time, a few times in all. Asking a phone with no such account shows nothing.
+     * No answer this time: Google's page was closed from outside ([GoogleResult.NoAnswer]), Credential Manager failed
+     * (offline, for one), or it said there is no credential. That is what a phone with no account that signed in to the
+     * app before gives, and also what a passing failure of Play services gives (an internal error, a timeout, "blocked
+     * for now": androidx.credentials 1.6.0 reports every failed begin-sign-in but a network error as "no credential"), so
+     * the two cannot be told apart. Nothing about the error is kept; it is asked again another time, a few times in all.
+     * Asking a phone with no such account shows nothing.
      */
     data object Failed : GooglePicture
 }
 
-/** Gets a Google ID token for the app's web client id. [GoogleSignIn] is the real one; tests pass a fake. */
+/**
+ * Gets a Google ID token for the app's web client id. [GoogleSignIn] is the real one; tests pass a fake.
+ *
+ * A caller that stops waiting (its screen closed, its time is up) ends only its own wait: Google's page is left alone,
+ * and what it answers later is dropped.
+ */
 interface GoogleIdTokens {
     /** False while no web client id is set (no Google project yet): sign-in fails at once. */
     val configured: Boolean
@@ -96,8 +125,8 @@ interface GoogleIdTokens {
 
 /** The two Credential Manager calls of [GoogleSignIn]. [AndroidCredentials] is the real one; tests pass a fake. */
 interface CredentialCalls {
-    /** Shows the sheet for [request] over [activity] and returns the credential chosen. */
-    suspend fun get(activity: Activity, request: GetCredentialRequest): Credential
+    /** Shows the sheet for [request] over the activity [context] is, and returns the credential chosen. */
+    suspend fun get(context: Context, request: GetCredentialRequest): Credential
 
     /** `clearCredentialState`: every provider forgets this app's session. */
     suspend fun clear()
@@ -107,8 +136,8 @@ interface CredentialCalls {
 class AndroidCredentials(context: Context) : CredentialCalls {
     private val appContext: Context = context.applicationContext
 
-    override suspend fun get(activity: Activity, request: GetCredentialRequest): Credential =
-        CredentialManager.create(activity).getCredential(activity, request).credential
+    override suspend fun get(context: Context, request: GetCredentialRequest): Credential =
+        CredentialManager.create(appContext).getCredential(context, request).credential
 
     override suspend fun clear() {
         CredentialManager.create(appContext).clearCredentialState(ClearCredentialStateRequest())
@@ -123,8 +152,13 @@ class AndroidCredentials(context: Context) : CredentialCalls {
  * nothing to show.
  *
  * @param webClientId the OAuth web client id (`BuildConfig.GOOGLE_WEB_CLIENT_ID`); blank turns sign-in off.
+ * @param scope lives as long as the process: a call to Credential Manager stays in it when nobody waits for it any more.
  */
-class GoogleSignIn(private val webClientId: String, private val credentials: CredentialCalls) : GoogleIdTokens {
+class GoogleSignIn(
+    private val webClientId: String,
+    private val credentials: CredentialCalls,
+    private val scope: CoroutineScope,
+) : GoogleIdTokens {
     override val configured: Boolean get() = webClientId.isNotBlank()
 
     override suspend fun idToken(activity: Activity, nonce: String, auto: Boolean, autoSelect: Boolean): GoogleResult {
@@ -142,7 +176,7 @@ class GoogleSignIn(private val webClientId: String, private val credentials: Cre
             is GoogleResult.Token -> GooglePicture.Found(result.pictureUrl)
             GoogleResult.Cancelled -> GooglePicture.None
             // "No credential" (null) is not an answer: a passing failure of Play services looks the same.
-            null, GoogleResult.Failed -> GooglePicture.Failed
+            null, GoogleResult.Failed, GoogleResult.NoAnswer -> GooglePicture.Failed
         }
     }
 
@@ -167,7 +201,7 @@ class GoogleSignIn(private val webClientId: String, private val credentials: Cre
     private suspend fun ask(activity: Activity, option: CredentialOption): GoogleResult? {
         val request = GetCredentialRequest.Builder().addCredentialOption(option).build()
         return try {
-            val credential = credentials.get(activity, request)
+            val credential = answer(activity, request) ?: return GoogleResult.NoAnswer
             if (credential is CustomCredential && credential.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
                 val google = GoogleIdTokenCredential.createFrom(credential.data)
                 val picture = pictureClaim(google.idToken) ?: safePictureUrl(google.profilePictureUri?.toString())
@@ -186,9 +220,111 @@ class GoogleSignIn(private val webClientId: String, private val credentials: Cre
         }
     }
 
+    /**
+     * What Credential Manager answers to [request], whose page opens over [activity]; null when that page was closed from
+     * outside, which is once the app has been in front again for [RETURN_WAIT_MS] with no answer.
+     *
+     * The call is never cancelled, whatever ends the wait for it: Credential Manager answers a cancel with a page of its
+     * own that says so, over what the person is doing in the app by then. So it runs in [scope], and its answer, or its
+     * error, goes nowhere when nobody waits for it any more.
+     */
+    private suspend fun answer(activity: Activity, request: GetCredentialRequest): Credential? {
+        val page = PageContext(activity)
+        try {
+            val answer = activity.unlessBackInFrontFor(RETURN_WAIT_MS) {
+                // Undispatched: the call starts on the caller's thread, the main one.
+                scope.async(start = CoroutineStart.UNDISPATCHED) { runCatching { credentials.get(page, request) } }.await()
+            }
+            return answer?.getOrThrow()
+        } finally {
+            page.letGo()
+        }
+    }
+
     private companion object {
+        /**
+         * How long the app is in front again before Google's page counts as closed with no answer. An answer comes just
+         * after the page is gone.
+         */
+        const val RETURN_WAIT_MS = 3_000L
+
         /** Sign-out and account deletion wait at most this long for the providers. */
         const val CLEAR_TIMEOUT_MS = 5_000L
+    }
+}
+
+/**
+ * The activity as Credential Manager gets it, which keeps it until it answers, and that may be never. Once nobody waits
+ * for the answer, [letGo] takes the activity out, so it can be freed, and a page still on its way does not open: an
+ * account picked on it would do nothing.
+ */
+private class PageContext(activity: Activity) : MutableContextWrapper(activity) {
+    @Volatile private var over = false
+
+    fun letGo() {
+        over = true
+        setBaseContext(applicationContext)
+    }
+
+    /** The application's Credential Manager: an activity's own keeps the activity, and is itself kept by the call. */
+    override fun getSystemService(name: String): Any? =
+        if (name == CREDENTIAL_SERVICE) applicationContext.getSystemService(name) else super.getSystemService(name)
+
+    override fun startIntentSender(intent: IntentSender?, fillInIntent: Intent?, flagsMask: Int, flagsValues: Int, extraFlags: Int) {
+        notWhenOver()
+        super.startIntentSender(intent, fillInIntent, flagsMask, flagsValues, extraFlags)
+    }
+
+    override fun startIntentSender(
+        intent: IntentSender?,
+        fillInIntent: Intent?,
+        flagsMask: Int,
+        flagsValues: Int,
+        extraFlags: Int,
+        options: Bundle?,
+    ) {
+        notWhenOver()
+        super.startIntentSender(intent, fillInIntent, flagsMask, flagsValues, extraFlags, options)
+    }
+
+    /** The exception Credential Manager handles for a page that does not open. */
+    private fun notWhenOver() {
+        if (over) throw IntentSender.SendIntentException("Nobody waits for this page any more")
+    }
+}
+
+/**
+ * What [ask], which opens a page over this activity, gives; null, with the wait for it over, once the activity came back to
+ * the front and stayed there for [millis] without an answer. Listens to the whole app: turning the phone makes a new activity
+ * of the same class, while the screens Google's libraries open in the app's process are of other classes.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+private suspend fun <T : Any> Activity.unlessBackInFrontFor(millis: Long, ask: suspend () -> T): T? {
+    val app = application
+    val screen = javaClass
+    // Null until it first leaves the front.
+    val inFront = MutableStateFlow<Boolean?>(null)
+    val callbacks = object : Application.ActivityLifecycleCallbacks {
+        override fun onActivityResumed(activity: Activity) {
+            if (activity.javaClass == screen) inFront.value = true
+        }
+
+        override fun onActivityPaused(activity: Activity) {
+            if (activity.javaClass == screen) inFront.value = false
+        }
+
+        override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
+        override fun onActivityStarted(activity: Activity) = Unit
+        override fun onActivityStopped(activity: Activity) = Unit
+        override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
+        override fun onActivityDestroyed(activity: Activity) = Unit
+    }
+    app.registerActivityLifecycleCallbacks(callbacks)
+    try {
+        val back = inFront.mapLatest { if (it == true) delay(millis) else awaitCancellation() }
+        return merge<T?>(flow { emit(ask()) }, back.map { null }).first()
+    } finally {
+        app.unregisterActivityLifecycleCallbacks(callbacks)
     }
 }
 

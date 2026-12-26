@@ -1909,6 +1909,10 @@ New dependencies (versions in `gradle/libs.versions.toml`, latest stable when ad
   .setNonce(nonce)`. The nonce comes from `POST /v1/auth/nonce`. Take
   `GoogleIdTokenCredential.createFrom(credential.data).idToken` and send it to `/v1/auth/google`. A blank
   `GOOGLE_WEB_CLIENT_ID` (no Google project yet) gives `Failed` at once.
+  The app never cancels a call to Credential Manager, which answers a cancel with a page of its own over the app. When
+  Google's page was closed from outside (a notification or Quick add tapped while it shows) no answer comes: once the app
+  has been in front again for a while, the app stops waiting, as if the person had closed the page, and drops an answer that
+  comes later. The next tap asks with a new nonce.
 - **Forgetting the Google session**: on Sign out and Delete account the phone calls
   `CredentialManager.clearCredentialState(ClearCredentialStateRequest())`, so every credential provider drops this
   app's session. A failure there is dropped, not logged, and never stops the sign-out. A refused refresh token

@@ -255,7 +255,7 @@ class AppContainer(context: Context) {
         AuthRepository(
             api = api,
             store = tokenStore,
-            google = GoogleSignIn(BuildConfig.GOOGLE_WEB_CLIENT_ID, AndroidCredentials(appContext)),
+            google = GoogleSignIn(BuildConfig.GOOGLE_WEB_CLIENT_ID, AndroidCredentials(appContext), appScope),
             dev = devSignIn(api),
             settings = settings,
             hooks = authHooks,
