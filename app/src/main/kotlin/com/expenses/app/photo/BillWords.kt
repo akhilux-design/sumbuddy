@@ -187,6 +187,12 @@ internal object BillWords {
         "minimum", "min", "counter", "buy", "get", "win", "next", "allowed", "accepted", "applicable", "subject",
     )
 
+    /** Prices nobody pays any more, or that are printed for every shop. */
+    private val OLD_PRICE = listOf("mrp", "m r p", "maximum", "max", "regular", "list", "old", "original", "actual", "was", "market")
+
+    /** A price of a part of the thing, or of a measure of it. */
+    private val PART_OF_A_PRICE = listOf("unit", "per", "each", "emi", "month")
+
     /** What is printed with its price and not asked for. */
     private val WAIVED = listOf("free", "waived", "waived off")
 
@@ -253,6 +259,11 @@ internal object BillWords {
     private val THINGS_FIRST = Regex("^(?:$THINGS)\\b\\s*")
     private val MEASURE_FIRST = Regex("^(?:g|gm|gms|kg|mg|ml|l|ltr|oz|lb|cm|km)\\b\\s*")
     private val COUNTED_FIRST = Regex("^(?:$THINGS|points?|pts)\\b\\s*")
+
+    /** What a price is for, printed after it: "2,500.00 nos". */
+    private val UNITS = setOf(
+        "nos", "pc", "pcs", "piece", "pieces", "unit", "units", "pkt", "pkts", "kg", "kgs", "ltr", "ltrs", "mtr", "mtrs", "box", "set", "pair",
+    )
 
     /** Every word of the lists above, and the small ones that stand between them: what a label with no thing's name is made of. */
     private val KNOWN: Set<String> by lazy {
@@ -385,6 +396,12 @@ internal object BillWords {
 
     fun isTip(label: String): Boolean = mentions(label, TIP)
 
+    /** True for a price or a rate of something. */
+    fun namesAPrice(label: String): Boolean = mentions(label, PRICE + "rate")
+
+    /** True for the price of the thing a tag is on ("Special Price"), and false for "Unit price" and an old price ("Regular price"). */
+    fun isThePrice(label: String): Boolean = mentions(label, PRICE) && !mentions(label, OLD_PRICE + PART_OF_A_PRICE)
+
     /** True for "Taxable value", which may be less than all that was bought. */
     fun isATaxBase(label: String): Boolean = mentions(label, TAX_BASE)
 
@@ -416,6 +433,9 @@ internal object BillWords {
 
     /** [words] without a tax or a discount they only name in passing ("Incl. GST"). */
     fun withoutPassing(words: String): String = IN_PASSING.replace(AFTER.replace(words, " "), " ")
+
+    /** True for "nos" alone. */
+    fun isAUnit(words: String): Boolean = words.trim() in UNITS
 
     /** [words] without the things the number before them counts ("items", "pcs"), or null when it counts none. */
     fun withoutThings(words: String): String? = THINGS_FIRST.withoutIn(words)

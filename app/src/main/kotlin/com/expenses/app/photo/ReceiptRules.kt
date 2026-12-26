@@ -101,7 +101,7 @@ object ReceiptRules {
     private val LESS_THAN_A_PRICE = listOf(LineMeaning.LESS, LineMeaning.ROUND, LineMeaning.CHANGE, LineMeaning.BALANCE)
 
     /** Words that keep a pack's number from being its price (a unit price, a batch). */
-    private val PRICE_IGNORED: List<String> = listOf("unit", "per", "batch", "mfg", "mfd", "exp", "lic")
+    private val PRICE_IGNORED: List<String> = listOf("unit", "usp", "per", "batch", "mfg", "mfd", "exp", "lic")
 
     /** Lines whose numbers are never money: ids, phone numbers, licences, batches. */
     private val ID_LINE = Regex(
@@ -235,22 +235,24 @@ object ReceiptRules {
     }
 
     /**
-     * A pack's printed price: its largest "MRP", else the one amount with a money sign. Not on a bill whose total could not be
-     * read: there the one sign may stand beside a fee, a tax or what was saved. So a photo with other amounts of money in it, or
-     * with another line of a bill, gives no price, and neither does a line that is only ever a part of a bill. A fee or a payment
-     * that is all there is to read is what was paid ("Entry fee Rs. 50.00", "Received with thanks Rs. 500.00"), but not cash given,
-     * which may be more.
+     * A pack's printed price: what it calls the price, its largest "MRP", else the one amount with a money sign. Not on a bill
+     * whose total could not be read: there the one sign may stand beside a fee, a tax or what was saved. So a photo with other
+     * amounts of money in it, or with another line of a bill, gives no price, and neither does a line that is only ever a part of a
+     * bill. A fee or a payment that is all there is to read is what was paid ("Entry fee Rs. 50.00", "Received with thanks Rs.
+     * 500.00"), but not cash given, which may be more.
      */
     private fun packAmount(entries: List<BillEntry>): BillSum? {
         val prices = entries.filterNot { BillWords.mentions(it.label, PRICE_IGNORED) || BillWords.isOnlyTold(it.label) || it.amounts.isEmpty() }
-        // "₹1 250 paid": one rupee, or 1,250 whose comma was read as a space.
+        // "1 250 paid": one thing, or 1,250 whose comma was read as a space.
         if (prices.any { entry -> entry.numbers.any { it.joined != null } }) return null
+        priceOf(prices, entries)?.let { return it }
         if (entries.none { it.means(LineMeaning.PAID) && it.amounts.isNotEmpty() }) {
             prices.filter { BillWords.mentions(it.label, PRICE_KEYS) }
                 .map { entry -> entry.amounts.first().let { BillSum(it.value, it.currency ?: entry.currencyNamed) } }
                 .maxByOrNull { it.value }?.let { return it }
         }
-        val money = prices.filterNot { it.means(LineMeaning.OTHER) }.flatMap { entry -> entry.amounts.filter { it.looksLikeMoney && it.value.signum() > 0 }.map { entry to it } }
+        val money = prices.filterNot { it.means(LineMeaning.OTHER) && !BillWords.namesAPrice(it.label) }
+            .flatMap { entry -> entry.amounts.filter { it.looksLikeMoney && it.value.signum() > 0 }.map { entry to it } }
         val alone = money.map { (entry, _) -> entry }.distinct()
         if (entries.any { it !in alone && BillWords.isAPartFee(it.label) }) return null
         if (alone.any { it.means(LineMeaning.MORE) || it.means(LineMeaning.PAID) }) {
@@ -258,9 +260,28 @@ object ReceiptRules {
             if (others.any { it.meaning != null && !it.means(LineMeaning.OTHER) && !it.means(LineMeaning.PAID) }) return null
             if (alone.any { BillWords.isAlwaysAPart(it.label) || BillWords.isCash(it.label) }) return null
         }
-        if (alone.any { entry -> LESS_THAN_A_PRICE.any(entry::means) }) return null
+        // A rate or a price of something else keeps another amount from being the price, and is none itself.
+        if (alone.any { entry -> LESS_THAN_A_PRICE.any(entry::means) || entry.means(LineMeaning.OTHER) }) return null
         return money.map { (_, it) -> it }.distinctBy { it.value.stripTrailingZeros() to it.currency }.singleOrNull()
             ?.takeIf { it.signed && !it.negative }?.let { BillSum(it.value, it.currency) }
+    }
+
+    /**
+     * What a tag calls the price, before anything else it says ("EMI from ₹1,250/month", "2 Year Warranty Rs. 499") and before the
+     * MRP: null when it calls several amounts so, when a line of a bill says that something is added, taken off or paid, and when
+     * more is printed without a word for it ("Ticket price ₹250", "₹500"), or a second amount beside it.
+     */
+    private fun priceOf(prices: List<BillEntry>, entries: List<BillEntry>): BillSum? {
+        val ofABill = entries.filter { it.meaning != null && !it.means(LineMeaning.OTHER) && !BillWords.isOnlyTold(it.label) }
+        if (ofABill.any { entry -> entry.amounts.any { it.value.signum() > 0 } || BillWords.isAPartFee(entry.label) }) return null
+        val named = prices.filter { BillWords.isThePrice(it.label) }
+        val price = named
+            .flatMap { entry -> entry.amounts.filter { it.looksLikeMoney && !it.negative }.map { BillSum(it.value, it.currency ?: entry.currencyNamed) } }
+            .distinctBy { it.value.stripTrailingZeros() to it.currency }.singleOrNull() ?: return null
+        val isOneOfTwo = prices.any { entry ->
+            entry.meaning == null && entry.amounts.any { it.looksLikeMoney && (it.value > price.value || named.any { price -> price.row == entry.row }) }
+        }
+        return price.takeUnless { isOneOfTwo }
     }
 
     /**

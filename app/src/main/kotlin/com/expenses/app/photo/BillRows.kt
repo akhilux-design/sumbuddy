@@ -82,7 +82,7 @@ internal class BillRows(lines: List<PhotoLine>, private val fuel: Boolean) {
         private var labels = 0
 
         fun read(cells: List<PhotoLine>): List<BillEntry> {
-            cells.forEach { readCell(BillWords.withoutDates(it.text)) }
+            cells.forEach { readCell(BillWords.withoutDates(MINUS.replace(NIL.replace(it.text, "0.00"), "-"))) }
             if (labels > 1 && entries.all { it.numbers.isEmpty() }) entries.forEach { it.heading = true }
             return entries
         }
@@ -157,6 +157,8 @@ internal class BillRows(lines: List<PhotoLine>, private val fuel: Boolean) {
                 PrintedMoney.currencyNamedIn(raw)?.let { sign -> open?.takeIf { it.numbers.isEmpty() }?.currencyNamed = sign }
                 return
             }
+            // "2 nos 2,500.00 nos 5,000.00": what the price before is for.
+            if (BillWords.isAUnit(words) && open?.numbers?.isNotEmpty() == true) return
             val meaning = BillWords.meaningOf(words, fuel)
             if (BillWords.isWaived(words)) return waive()
             if (before?.money?.mayBeACount == true && meaning == null && !BillWords.endsASum(words)) {
@@ -228,6 +230,12 @@ internal class BillRows(lines: List<PhotoLine>, private val fuel: Boolean) {
     private companion object {
         /** What stands between a number of things and the price of one. */
         val TIMES = setOf("x", "×", "*", "@")
+
+        /** "Balance due: Nil": nothing, in words. */
+        val NIL = Regex("(?i)(?<=^|[:|\\-.\\s])nil(?:/-)?\\s*\\.?$")
+
+        /** "(-)244.00", as invoices print a minus. */
+        val MINUS = Regex("\\(\\s*[-−]\\s*\\)\\s*")
 
         /** "US$", "S$": the letters are the sign's, not a word of the label. */
         val LETTERS_DOLLAR = Regex("(?<![\\p{L}])[A-Z]{1,3}\\$")
