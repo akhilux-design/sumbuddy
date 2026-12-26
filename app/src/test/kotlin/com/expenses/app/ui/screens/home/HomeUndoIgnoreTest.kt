@@ -17,6 +17,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -210,6 +211,7 @@ class HomeUndoIgnoreTest {
         // 71: the bar above the next payment, which now has one more after it.
         val next = vm.shown { it.ignored?.paymentId == swiggy && it.card?.id == blinkit }
         assertEquals(1, next.card?.othersWaiting)
+        delay(A_LOOK)
 
         vm.does(HomeEvent.IgnoreDetectedPayment(blinkit))
         // The bar names the one ignored last.
@@ -226,6 +228,40 @@ class HomeUndoIgnoreTest {
         assertEquals(ExpenseStatus.DETECTED, status(blinkit))
         assertEquals(ExpenseStatus.DETECTED, status(uber))
         assertNeverBoth()
+    }
+
+    /**
+     * With the bar there already, the next card's Ignore is where the finger is: the second tap of a double tap ignored a
+     * payment nobody read, and the bar then named that one, so the payment before it had no Undo.
+     */
+    @Test fun aDoubleTapOnIgnoreIgnoresOnePayment() = runTest {
+        val swiggy = env.smsPayment(45_000, "Swiggy")
+        val blinkit = env.smsPayment(31_200, "Blinkit")
+        val uber = env.smsPayment(18_600, "Uber")
+        val vm = viewModel()
+        vm.shown { it.card?.id == swiggy }
+        vm.does(HomeEvent.IgnoreDetectedPayment(swiggy))
+        waitForStatus(swiggy, ExpenseStatus.IGNORED)
+        // Counted only once Home read its list after the write, as it has long before a person taps again.
+        val zepto = env.smsPayment(9_900, "Zepto")
+        vm.shown { it.card?.id == blinkit && it.card?.othersWaiting == 2 }
+        delay(A_LOOK)
+
+        vm.does(HomeEvent.IgnoreDetectedPayment(blinkit))
+        main.scheduler.advanceTimeBy(A_DOUBLE_TAP)
+        assertEquals("the next card is there", uber, vm.state.value?.card?.id)
+        vm.does(HomeEvent.IgnoreDetectedPayment(uber))
+        assertEquals("and stays", uber, vm.state.value?.card?.id)
+        assertEquals("the bar still offers the one ignored", blinkit, vm.state.value?.ignored?.paymentId)
+        waitForStatus(blinkit, ExpenseStatus.IGNORED)
+        env.smsPayment(12_000, "Dunzo")
+        vm.shown { it.card?.id == uber && it.card?.othersWaiting == 2 }
+
+        // Once the card has been there for a moment, Ignore takes it.
+        delay(A_LOOK)
+        vm.does(HomeEvent.IgnoreDetectedPayment(uber))
+        waitForStatus(uber, ExpenseStatus.IGNORED)
+        vm.shown { it.ignored?.paymentId == uber && it.card?.id == zepto }
     }
 
     @Test fun aSecondUndoTapDoesNothingMore() = runTest {
@@ -284,5 +320,11 @@ class HomeUndoIgnoreTest {
         }
         assertEquals("the bar goes", WaitingElsewhere(1, "USD"), after?.waitingElsewhere)
         assertEquals(swiggy, after?.card?.id)
+    }
+
+    private companion object {
+        /** From one tap of a double tap to the other, and long enough to read the next card. */
+        const val A_DOUBLE_TAP = 200L
+        const val A_LOOK = 1_000L
     }
 }

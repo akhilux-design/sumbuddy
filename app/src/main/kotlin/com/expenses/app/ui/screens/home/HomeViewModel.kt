@@ -199,6 +199,9 @@ class HomeViewModel(
     /** Ends "Payment ignored", or an income bar, when its time is up; null while no bar is timed. */
     private var undoTimer: Job? = null
 
+    /** The last Ignore, until the card that took its card's place has been there for a moment ([ignore]). */
+    private var justIgnored: Job? = null
+
     /**
      * What the answer behind an income bar changed, for its Undo: by money in, until Undo took it. Read and written only
      * inside [writes].
@@ -464,8 +467,14 @@ class HomeViewModel(
     /**
      * Ignore on the payment card: the bar names the payment at once and the card leaves, then the payment is ignored. A
      * bar already shown for another payment is replaced, and that payment stays ignored; so is an income bar.
+     *
+     * The next card comes at once, and in the same place when the bar was there already. So Ignore does nothing until it has
+     * been there for a moment: the second tap of a double tap was meant for the card before, and the bar offers Undo for
+     * the last one only.
      */
     private fun ignore(paymentId: Long) {
+        if (justIgnored?.isActive == true) return
+        justIgnored = viewModelScope.launch { delay(IGNORE_AFTER_MILLIS) }
         val payment = state.value?.content?.detectedPayment?.takeIf { it.id == paymentId }
         local.update {
             it.copy(
@@ -1074,6 +1083,9 @@ class HomeViewModel(
 
         /** How long the reads stay active after the screen stops watching, so a rotation does not restart them. */
         const val STOP_TIMEOUT_MILLIS = 5_000L
+
+        /** How long a payment card is there before Ignore takes it: longer than a double tap, as Save on Needs review. */
+        const val IGNORE_AFTER_MILLIS = 800L
 
         /**
          * How long Home stays in front before its switched bar counts as seen: a link opens its screen over Home within
