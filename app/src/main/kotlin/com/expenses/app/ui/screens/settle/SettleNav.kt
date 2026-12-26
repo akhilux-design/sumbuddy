@@ -45,10 +45,11 @@ fun NavGraphBuilder.settleDestinations(navController: NavController) {
 /**
  * Opens a UPI app on the payment [uri], in a task of its own: a notification tapped while the person pays closes what
  * stands over the app in the app's task ([com.expenses.app.MainActivity.openLinkIntent]), and that is never the UPI app
- * (W14 review, BW14-33). Nothing waits for its result.
+ * (W14 review, BW14-33). Nothing waits for its result. Each time a new task: the same friend and amount give the same
+ * link, and Android would otherwise only bring back the task that has it, still on what became of the last payment.
  */
 internal fun upiIntent(uri: String): Intent =
-    Intent(Intent.ACTION_VIEW, uri.toUri()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    Intent(Intent.ACTION_VIEW, uri.toUri()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK)
 
 @Composable
 private fun SettleUpRoute(navController: NavController, entry: NavBackStackEntry) {

@@ -83,6 +83,14 @@ class LinkDeliveryTest {
         assertTrue(upiIntent("upi://pay?pa=a@b").flags and Intent.FLAG_ACTIVITY_NEW_TASK != 0)
     }
 
+    /**
+     * And every Pay by UPI opens a new payment: the same friend and amount give the same link, and without this Android
+     * only brought back the page the UPI app had left open, with what became of the payment before.
+     */
+    @Test fun everyPayByUpiOpensANewPayment() {
+        assertTrue(upiIntent("upi://pay?pa=a@b").flags and Intent.FLAG_ACTIVITY_MULTIPLE_TASK != 0)
+    }
+
     @Test fun theIntentDataHoldsNoTokenOrId() {
         val data = MainActivity.openLinkIntent(context, AppLink.Join(token)).data!!
         assertFalse(data.toString().contains(token))
