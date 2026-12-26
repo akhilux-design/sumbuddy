@@ -184,7 +184,10 @@ class ReviewPaymentsViewModel(
      * though: opened again in another currency it is loading, never the run of the currency before, nor "nothing waiting",
      * which closes the screen ([keptInItsCurrency]; W14, CL-14).
      */
-    val state: StateFlow<ReviewPaymentsUiState> = combine(waiting, figures, local, customCategories) { waiting, figures, local, custom ->
+    val state: StateFlow<ReviewPaymentsUiState> = combine(waiting, figures, local, customCategories) { waiting, figures, _, custom ->
+        // The run as it is now: what a new list settled in it ([waiting]) may still be on its way here, and the count would
+        // leave out a payment just split ("2 of 2", then "3 of 3").
+        val local = local.value
         if (waiting.currency != figures.currency || local.isOfAnotherCurrencyThan(waiting.currency.code)) {
             null
         } else {
