@@ -150,12 +150,13 @@ class HomeIncomeTest {
         val before = vm.shown { it.spentMinor == 45_000L }
         assertEquals(0L, before.incomeMinor)
 
-        // November's salary and pocket money; October's salary, a plain credit and a deleted income do not count.
-        expenses.moneyIn(8_500_000, nov(1, 10), category = Category.SALARY)
-        expenses.moneyIn(200_050, nov(3), payer = "Mom", category = Category.POCKET_MONEY, source = ExpenseSource.MANUAL)
+        // November's salary and pocket money; October's salary, a plain credit and a deleted income do not count. What does not
+        // count comes first: the sum waited for is then reached once, with all of it read, and never left again.
+        expenses.ignore(expenses.moneyIn(50_000, nov(5), category = Category.GIFT))
         expenses.moneyIn(7_000_000, nov(1, 0).minusMillis(1), category = Category.SALARY)
         expenses.moneyIn(99_900, nov(4), payer = "Rahul Menon")
-        expenses.ignore(expenses.moneyIn(50_000, nov(5), category = Category.GIFT))
+        expenses.moneyIn(8_500_000, nov(1, 10), category = Category.SALARY)
+        expenses.moneyIn(200_050, nov(3), payer = "Mom", category = Category.POCKET_MONEY, source = ExpenseSource.MANUAL)
 
         val after = vm.shown { it.incomeMinor == 8_700_050L }
         assertEquals("what was spent does not move", 45_000L, after.spentMinor)
