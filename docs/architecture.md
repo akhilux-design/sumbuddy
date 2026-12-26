@@ -21,7 +21,7 @@ change this file in the same commit.
 | `com.expenses.app` | `ExpensesApplication` (makes the `AppContainer`), `MainActivity` (single activity, notification deep link). |
 | `com.expenses.app.di` | `AppContainer`, `AppDispatchers`, `appViewModelFactory`, `appViewModel`, `CreationExtras.appContainer()`. |
 | `com.expenses.app.data.model` | Room entities and read models: `Account`, `Expense`, `CardBill`, `ReviewItem`, `ReadSms`, `ReadNotification`, `CategoryRule`, enums, `ExpenseWithAccount`, `DayExpenses`, `CategoryTotal`, `ReadCounts`, `FoundAccount`; `OpenCurrency` (the currency shown and the ones added). |
-| `com.expenses.app.data.category` | `Category` enum, `CategoryGuesser`, `CustomCategory` and `CategoryChoice`, `IncomeRules` (the person's rules for a payer of money in). |
+| `com.expenses.app.data.category` | `Category` enum, `CategoryGuesser`, `TypedWords` (more words, for text typed in Add expense only), `CustomCategory` and `CategoryChoice`, `IncomeRules` (the person's rules for a payer of money in). |
 | `com.expenses.app.data.income` | Income (1.0.0), pure Kotlin where it can be: `IncomeAsk` (what counts by itself, and what Home asks about), `MoneyInRead` and `MoneyInSource` (what is known of money in when it is stored), `IncomeBefore` (what Undo puts back), `MoneyInHints` (reads a kept SMS again for the sheet), `OwnAccount` (a payer that looks like the person). |
 | `com.expenses.app.data.db` | `AppDatabase`, `TimeConverters`, DAOs (`Daos.kt`). Only repositories use DAOs. |
 | `com.expenses.app.data.repository` | `ExpenseRepository`, `CustomCategoryRepository` (the person's own categories, 0.3.3), `CurrencyRepository` (add, open, remove and delete a currency, 1.0.0), `AccountRepository`, `CardBillRepository`, `ReviewRepository`, `ReadSmsRepository`, `ReadNotificationRepository`, `TransactionRunner`. |
@@ -209,7 +209,8 @@ for income) and `forGroups` (an income category is `OTHER` for a group) say what
 
 `CategoryGuesser.guess(counterparty: String?, vpa: String? = null): Category` matches whole-word keywords in the
 order Card bill, Groceries, Fun, Food, Travel, Rent and bills, Medical, Shopping (so "Swiggy Instamart" is Groceries,
-"Amazon Prime Video" is Fun and "Amazon Pharmacy" is Medical), then tries the VPA, else `OTHER`.
+"Amazon Prime Video" is Fun and "Amazon Pharmacy" is Medical), then tries the VPA, else `OTHER`. Text typed in Add
+expense that matches none is read by `TypedWords` too ("Dinner" is Food, "auto" is Travel); a payee's name never is.
 
 ## Month rule
 
@@ -300,6 +301,7 @@ suspend fun findPossibleCopies(direction: Direction, amountMinor: Long, currency
                                referenceId: String?, window: Duration = 15 min): List<Expense>
 suspend fun guessCategory(counterparty: String?, vpa: String? = null): Category   // rules first, then CategoryGuesser; Other for an own one
 suspend fun guessChoice(counterparty: String?, vpa: String? = null): CategoryChoice   // the same, with the rule's own category
+suspend fun guessTyped(text: String): CategoryChoice   // text typed in Add expense: rules first, then TypedWords
 suspend fun rememberCategory(counterparty: String, category: Category, scope: ExpenseScope? = null)  // null keeps the rule's scope
 suspend fun rememberCategory(counterparty: String, choice: CategoryChoice, scope: ExpenseScope? = null)
 suspend fun guessScope(counterparty: String?, vpa: String? = null): ExpenseScope   // the rule's scope, else ME (pre-selected only)

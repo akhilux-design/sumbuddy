@@ -4,6 +4,7 @@ import com.expenses.app.data.category.Category
 import com.expenses.app.data.category.CategoryChoice
 import com.expenses.app.data.category.CategoryGuesser
 import com.expenses.app.data.category.IncomeRules
+import com.expenses.app.data.category.TypedWords
 import com.expenses.app.data.db.CategoryRuleDao
 import com.expenses.app.data.db.ExpenseDao
 import com.expenses.app.data.income.IncomeBefore
@@ -1089,6 +1090,10 @@ class ExpenseRepository(
     suspend fun guessChoice(counterparty: String?, vpa: String? = null): CategoryChoice =
         ruleFor(counterparty, vpa)?.let { CategoryChoice(it.category, it.customCategoryId) }
             ?: CategoryChoice(CategoryGuesser.guess(counterparty, vpa))
+
+    /** Like [guessChoice], for [text] the person typed in Add expense: everyday words count too ([TypedWords]). */
+    suspend fun guessTyped(text: String): CategoryChoice =
+        ruleFor(text, vpa = null)?.let { CategoryChoice(it.category, it.customCategoryId) } ?: CategoryChoice(TypedWords.guess(text))
 
     /**
      * Remembers that payments to [counterparty] always get [category] and, when [scope] is given, wait with that scope

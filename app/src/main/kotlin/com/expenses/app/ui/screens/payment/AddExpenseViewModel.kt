@@ -1053,7 +1053,7 @@ class AddExpenseViewModel(
     private fun guessFrom(text: String) {
         guess?.cancel()
         guess = viewModelScope.launch {
-            val guessed = if (text.isBlank()) CategoryChoice(Category.OTHER) else expenses.guessChoice(text)
+            val guessed = if (text.isBlank()) CategoryChoice(Category.OTHER) else expenses.guessTyped(text)
             form.update {
                 when {
                     it.whatFor != text -> it
