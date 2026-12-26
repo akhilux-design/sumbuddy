@@ -147,14 +147,14 @@ class PlainFormsTest {
         )
         val failed = listOf(
             "Couldn't be credited to your bank account", "Payment failed", "Failed", "The bank returned the money", "Payment reversed", "Status: Reversed",
-            "Your bank declined it", "Not completed",
+            "Your bank declined it", "Not completed", "Reversed", "Cancelled by you", "Rahul's bank did not accept this payment",
         )
         for (line in failed) assertEquals(line, ParseResult.Skipped(SkipReason.FAILED), read(line))
-        for (line in listOf("This payment is pending", "Payment pending", "Pending: the bank will confirm soon", "In progress")) {
+        for (line in listOf("This payment is pending", "Payment pending", "Pending: the bank will confirm soon", "In progress", "Awaiting confirmation from your bank")) {
             assertEquals(line, ParseResult.Skipped(SkipReason.REQUEST), read(line))
         }
         // It speaks of something else: the payment is listed, and asks.
-        for (line in listOf("Your ₹20 cashback is pending", "An earlier attempt failed", "Rahul's request is pending")) {
+        for (line in listOf("Your ₹20 cashback is pending", "An earlier attempt failed", "Rahul's request is pending", "Failed payments are refunded in 3 days")) {
             assertEquals(line, 120_000L, (read(line) as ParseResult.Payment).payment.amountMinor)
         }
     }

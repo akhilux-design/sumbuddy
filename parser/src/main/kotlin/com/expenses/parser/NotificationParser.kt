@@ -40,7 +40,7 @@ import java.time.temporal.ChronoUnit
  *   ("is being processed. We'll tell you when it's done", [withoutUnfinished]) is `NOT_FINANCIAL`. A question ("Has Rahul
  *   paid you?", [withoutAsked]), a reminder of the last time ([isReminder]) and what is due ([isDue]) are none.
  * - **"Failed", "pending" and "requested" count anywhere in the alert,** also in a line of their own below a payment that
- *   reads as done ("Status: Pending", "Payment is processing", "Transaction reversed"), unless the line clearly speaks of something else ([saidOfThePayment]): cashback, an
+ *   reads as done ("Status: Pending", "Payment is processing", "Reversed", "Cancelled by you"), unless the line clearly speaks of something else ([saidOfThePayment]): cashback, an
  *   earlier attempt, another payment with its own amount and name, a thing in a friend's note ("pending rent"), or what to do if a
  *   payment fails. So do they in a line the notification shows beside its text ([AppNotification.alsoShown], [notMade]), which is
  *   read for nothing else.
@@ -87,8 +87,9 @@ class NotificationParser(private val zone: ZoneId = ZoneId.of("Asia/Kolkata")) {
         val said = saidOfThePayment(skipText)
         val early = Classifier.earlySkip(skipText, completed).takeIf { it == SkipReason.OTP } ?: Classifier.earlySkip(said.text, completed)
         if (early != null) return ParseResult.Skipped(early)
-        if (notDone(said.text) || isUndone(said, skipText, whole) || failedLater(paragraphs)) return ParseResult.Skipped(SkipReason.FAILED)
-        notMade(notification.alsoShown)?.let { return ParseResult.Skipped(it) }
+        val direction = direction(alert, notification.kind)
+        if (notDone(said.text) || isUndone(said, skipText, whole, direction) || failedLater(paragraphs)) return ParseResult.Skipped(SkipReason.FAILED)
+        notMade(notification.alsoShown, direction)?.let { return ParseResult.Skipped(it) }
         if (isOffer(skipText) || Classifier.isEmiOffer(Classifier.withoutSafetyFooters(asIs))) return ParseResult.Skipped(SkipReason.PROMOTION)
         if (isRecap(skipText)) return ParseResult.Skipped(SkipReason.NOT_FINANCIAL)
         if (notification.kind == AppKind.PAYMENT_APP && isSomeoneElsesPayment(skipText)) return ParseResult.Skipped(SkipReason.NOT_FINANCIAL)
@@ -99,7 +100,6 @@ class NotificationParser(private val zone: ZoneId = ZoneId.of("Asia/Kolkata")) {
         if (CardBills.read(alert, bank, zone) != null) return ParseResult.Skipped(SkipReason.BALANCE_INFO)
         if (Classifier.isUpcoming(skipText, completed) || isDue(skipText)) return ParseResult.Skipped(SkipReason.UPCOMING)
 
-        val direction = direction(alert, notification.kind)
         val read = when {
             direction == null ->
                 ParseResult.Skipped(if (Classifier.mentionsBalance(alert)) SkipReason.BALANCE_INFO else SkipReason.NOT_FINANCIAL)
@@ -109,7 +109,7 @@ class NotificationParser(private val zone: ZoneId = ZoneId.of("Asia/Kolkata")) {
                     // The only amounts were in a question ("Need ₹5,00,000? Get it credited"): there is nothing to look at.
                     amount == null && Amounts.spans(asIs).any() -> ParseResult.Skipped(SkipReason.NOT_FINANCIAL)
                     amount == null -> ParseResult.Unreadable(HINT_AMOUNT)
-                    direction == Direction.DEBIT && isReminder(alert, amount, notification.postedAtMillis) ->
+                    direction == Direction.DEBIT && isReminder(title, alert, amount, notification.postedAtMillis) ->
                         ParseResult.Skipped(SkipReason.NOT_FINANCIAL)
                     direction != Direction.DEBIT && isWon(alert, amount) -> ParseResult.Skipped(SkipReason.REWARD_POINTS)
                     POINTS_FOR.containsMatchIn(Sentences.before(alert, amount.start)) -> ParseResult.Skipped(SkipReason.REWARD_POINTS)
@@ -206,7 +206,7 @@ class NotificationParser(private val zone: ZoneId = ZoneId.of("Asia/Kolkata")) {
 
     /**
      * The direction from the earliest money word: the SMS words ([Classifier.sides]) and the notification words. On a
-     * tie it is money in: "paid" of "Rahul Menon paid you" is also an SMS debit word.
+     * tie it is money in: "paid" of "Rahul Menon paid you" is also an SMS debit word. So is "you just got paid" ([GOT_PAID]).
      *
      * Three kinds of words say something else than the SMS rules read in them, so they are blanked first: money that reached
      * someone else ([reached]), "transferred to your account" and "transferred from Rahul" ([toYou], [fromSomeone]: money in) and
@@ -215,7 +215,8 @@ class NotificationParser(private val zone: ZoneId = ZoneId.of("Asia/Kolkata")) {
     private fun direction(alert: String, kind: AppKind): Direction? {
         val reached = reached(alert, kind)
         val toYou = (toYou(alert) + fromSomeone(alert)).sortedBy { it.at.first }
-        val text = blank(alert, reached.map { it.at } + toYou.map { it.at } + PAYING.findAll(alert).map { it.range })
+        val gotPaid = GOT_PAID.findAll(alert).map { it.range }.filter { isSaid(alert, it) }.toList()
+        val text = blank(alert, reached.map { it.at } + toYou.map { it.at } + gotPaid + PAYING.findAll(alert).map { it.range })
         val sides = Classifier.sides(text)
         val moneyOut = listOfNotNull(
             sides.debit,
@@ -224,7 +225,7 @@ class NotificationParser(private val zone: ZoneId = ZoneId.of("Asia/Kolkata")) {
             cardUsed(text)?.range?.first,
             reached.firstOrNull { it.isPayment }?.at?.first,
         ).minOrNull()
-        val moneyIn = listOfNotNull(sides.credit, paidYou(text)?.range?.first, received(text), toYou.firstOrNull()?.at?.first).minOrNull()
+        val moneyIn = listOfNotNull(sides.credit, paidYou(text)?.range?.first, received(text), toYou.firstOrNull()?.at?.first, gotPaid.firstOrNull()?.first).minOrNull()
         return when {
             moneyOut == null && moneyIn == null -> Direction.DEBIT.takeIf { Classifier.firstDone(MONEY_TRANSFERRED, text) != null }
             moneyIn == null -> Direction.DEBIT
@@ -340,7 +341,7 @@ class NotificationParser(private val zone: ZoneId = ZoneId.of("Asia/Kolkata")) {
      * is not an offer because it mentions one.
      */
     private fun paymentDone(text: String): Classifier.Completed? =
-        (paidYou(text) ?: paymentSuccessful(text) ?: Classifier.firstDone(USED_FOR, text) ?: cardUsed(text))
+        (paidYou(text) ?: GOT_PAID.findAll(text).firstOrNull { isSaid(text, it.range) } ?: paymentSuccessful(text) ?: Classifier.firstDone(USED_FOR, text) ?: cardUsed(text))
             ?.let { Classifier.Completed(it.range.first, "paid") }
 
     /** The first "paid you" that says so: not "when Rahul has paid you", nor "Rahul paid you?". */
@@ -406,10 +407,11 @@ class NotificationParser(private val zone: ZoneId = ZoneId.of("Asia/Kolkata")) {
 
     /**
      * True when a sentence beside a payment of [amount] clearly speaks of something else: cashback that is pending, a friend's
-     * request, a mandate, an earlier attempt, or a payment of another amount to someone. Not "the payment failed, no cashback".
+     * request, a mandate, an earlier attempt, failed payments in general, a payment of another amount to someone, or a note someone
+     * wrote ("Note: rent balance, rest pending"). Not "the payment failed, no cashback".
      */
     private fun isAnotherMatter(words: String, amount: Amount): Boolean {
-        if (OTHER_MATTER.containsMatchIn(words)) return true
+        if (OTHER_MATTER.containsMatchIn(words) || NOTE.containsMatchIn(words)) return true
         if (REWARD.containsMatchIn(words)) return !PAYMENT_FAILED.containsMatchIn(words)
         val amounts = Amounts.all(words)
         return amounts.isNotEmpty() && amounts.none { it.minor == amount.minor && it.currency == amount.currency } && namesOtherSide(words)
@@ -428,12 +430,12 @@ class NotificationParser(private val zone: ZoneId = ZoneId.of("Asia/Kolkata")) {
      * What the lines an alert shows beside its text ([AppNotification.alsoShown]) say against its payment: that it failed, was
      * taken back or waits. Null when they say nothing of it, or speak of something else ([OTHER_MATTER]).
      */
-    private fun notMade(alsoShown: String): SkipReason? {
+    private fun notMade(alsoShown: String, direction: Direction?): SkipReason? {
         val lines = alsoShown.lines().map(Classifier::normalise).filter { it.isNotEmpty() }
         val said = Sentences.without(lines.joinToString("\n")) { words, _ -> OTHER_MATTER.containsMatchIn(words) || REWARD.containsMatchIn(words) }
         val early = Classifier.earlySkip(said, null)
         return when {
-            early == SkipReason.FAILED || notDone(said) || TAKEN_BACK.containsMatchIn(said) || STATUS_FAILED.containsMatchIn(said) -> SkipReason.FAILED
+            early == SkipReason.FAILED || notDone(said) || isTakenBack(said, direction) || STATUS_FAILED.containsMatchIn(said) -> SkipReason.FAILED
             lines.any(FAILED_LATER::containsMatchIn) -> SkipReason.FAILED
             early == SkipReason.REQUEST || PENDING.containsMatchIn(said) -> SkipReason.REQUEST
             else -> null
@@ -452,15 +454,25 @@ class NotificationParser(private val zone: ZoneId = ZoneId.of("Asia/Kolkata")) {
     }
 
     /**
-     * True when a line beside the payment says that it was taken back: "Transaction reversed", "Money was returned to Rahul", or, anywhere
-     * in the [whole] notification, that its status is so ("Transaction Status: REVERSED"). Not when the amount's own sentence tells of
-     * money that came back ("₹320 refunded by Blue Tokai"), nor for what would happen ("If it fails, the money is returned").
+     * True when a line beside the payment says that it was taken back ([isTakenBack]), or, anywhere in the [whole] notification, that its
+     * status is so ("Transaction Status: REVERSED"). Not when the amount's own sentence tells of money that came back ("₹320 refunded
+     * by Blue Tokai").
      */
-    private fun isUndone(said: Said, text: String, whole: String): Boolean {
+    private fun isUndone(said: Said, text: String, whole: String, direction: Direction?): Boolean {
         val amount = Amounts.payment(text, Amounts.all(text)) ?: return false
         if (CAME_BACK.containsMatchIn(text.substring(Sentences.around(text, amount.start)))) return false
-        return STATUS_FAILED.containsMatchIn(whole) || TAKEN_BACK.findAll(said.besides).any { !ADVICE.containsMatchIn(Sentences.before(said.besides, it.range.first)) }
+        return STATUS_FAILED.containsMatchIn(whole) || isTakenBack(said.besides, direction)
     }
+
+    /**
+     * True when [text], what stands beside a payment, says that it was taken back: "Transaction reversed", "Money was returned to
+     * Rahul", or a line that opens with the word, "Reversed", "Cancelled by you". "Refunded" and "Returned" alone undo a payment made,
+     * not money in, which may be the refund itself. What would happen says nothing: "If it fails, the money is returned", "Money is
+     * returned if the order is cancelled".
+     */
+    private fun isTakenBack(text: String, direction: Direction?): Boolean =
+        (TAKEN_BACK.findAll(text) + OPENS_UNDONE.findAll(text) + if (direction == Direction.DEBIT) OPENS_REFUNDED.findAll(text) else emptySequence())
+            .any { !ADVICE.containsMatchIn(Sentences.before(text, it.range.first)) && !ON_CONDITION.containsMatchIn(text.substring(it.range.last + 1)) }
 
     /**
      * [text] without the words that say when a payment would be finished, or that it is under way: "We'll tell you when it's
@@ -500,14 +512,15 @@ class NotificationParser(private val zone: ZoneId = ZoneId.of("Asia/Kolkata")) {
 
     /**
      * True when a line says that someone other than the person paid ("Rahul Menon paid ₹900 for Dinner", "₹500 paid by Rahul
-     * Menon", a group's news; "I paid ₹500 to the driver", a friend's words). The line starts with a name in capitals, or "I" or
+     * Menon", a group's news; "I paid ₹500 to the driver", a friend's words; "Your mother paid ₹900 to Big Bazaar"). The line starts with a name in capitals, or "I" or
      * "We", with no word of what was paid ("Electricity Bill paid ₹1,200", "Netflix paid ₹199"), and does not say it was the
      * person's own account ("from HDFC Bank"), nor that the money came to them. A line after the payment itself says nothing
      * of it. What someone marked as paid in a group moved no money at all.
      */
     private fun isSomeoneElsesPayment(text: String): Boolean {
-        if (MARKED_AS_PAID.containsMatchIn(text)) return true
+        if (MARKED_AS_PAID.containsMatchIn(text) || RELATIVE_PAID.containsMatchIn(text)) return true
         val amount = Amounts.payment(text, Amounts.all(text))
+        val toYou = toYou(text)
         val ownAccount = { rest: String ->
             OWN_ACCOUNT.findAll(rest).any { it.groupValues[1].isEmpty() || Banks.fromText(it.groupValues[1], Banks.PAYMENT_APPS) != null }
         }
@@ -515,7 +528,7 @@ class NotificationParser(private val zone: ZoneId = ZoneId.of("Asia/Kolkata")) {
             val name = match.groupValues[1]
             val rest = text.substring(match.range.last + 1).substringBefore('\n')
             match.range.first <= (amount?.start ?: Int.MAX_VALUE) && !NOT_A_PERSON.containsMatchIn(name) && Banks.fromText(name) == null &&
-                !ownAccount(rest) && toYou(match.value + rest).isEmpty()
+                !ownAccount(rest) && toYou.none { it.at.first in match.range }
         } || PAID_BY.findAll(text).any { match ->
             val rest = text.substring(match.range.last + 1).substringBefore('\n')
             match.range.first == amount?.start && isSomeone(match.groupValues[1]) && !NOT_A_PERSON.containsMatchIn(match.groupValues[1]) &&
@@ -535,12 +548,12 @@ class NotificationParser(private val zone: ZoneId = ZoneId.of("Asia/Kolkata")) {
     }
 
     /**
-     * True when a line before the payment asks to pay ("Pay your Airtel bill again", "Time to pay rent") and the payment's own
-     * sentence prints a day more than [REMINDER_DAYS] days before the alert came: it tells of the last time.
+     * True when the title or a line before the payment asks to pay ("Pay your Airtel bill again", "Time to pay rent", "Pay ₹24,000 to
+     * Suresh again?") and the payment's own sentence prints a day more than [REMINDER_DAYS] days before the alert came: it tells of the last time.
      */
-    private fun isReminder(alert: String, amount: Amount, postedAtMillis: Long): Boolean {
+    private fun isReminder(title: String, alert: String, amount: Amount, postedAtMillis: Long): Boolean {
         val at = Sentences.around(alert, amount.start)
-        if (!ASKS_TO_PAY.containsMatchIn(alert.substring(0, at.first))) return false
+        if (!ASKS_TO_PAY.containsMatchIn(title) && !ASKS_TO_PAY.containsMatchIn(alert.substring(0, at.first))) return false
         val posted = Instant.ofEpochMilli(postedAtMillis).atZone(zone).toLocalDate()
         val sentence = alert.substring(at)
         val paidOn = Dates.first(sentence)?.dateTime?.toLocalDate() ?: dayAndMonth(sentence, posted) ?: return false
@@ -590,6 +603,7 @@ class NotificationParser(private val zone: ZoneId = ZoneId.of("Asia/Kolkata")) {
     /** Who "paid you ₹200" or "transferred ₹500 to your account", at the start of a line that says so, or after "by" and "from". */
     private fun payer(text: String): String? =
         (toYou(text) + fromSomeone(text)).firstNotNullOfOrNull { it.from }
+            ?: GOT_PAID.findAll(text).firstNotNullOfOrNull { match -> (match.groupValues[1] + match.groupValues[2]).takeIf { it.isNotEmpty() && isSomeone(it) } }
             ?: SENT_UNDER_NAME.find(text)?.groupValues?.get(1)?.takeIf(::isSomeone)
             ?: (PAYER.findAll(text) + PAYER_TO_YOU.findAll(text).filter { toYou(it.value).isNotEmpty() })
             .firstOrNull { isSaid(text, it.groups[1]!!.range.last + 1..it.range.last) && Amounts.spans(it.groupValues[1]).none() && !HAS_PAID_YOU.containsMatchIn(it.value.trimStart()) }
@@ -658,12 +672,15 @@ class NotificationParser(private val zone: ZoneId = ZoneId.of("Asia/Kolkata")) {
 
         /**
          * "Payment pending" and the like: not paid yet, as a request is ("Payment is processing", "On hold", "Your bank is yet to
-         * confirm"). Not a shop ("paid to Pending Books") nor a fee ("₹5 processing fee").
+         * confirm", "Awaiting confirmation from Rahul's bank", "Refund initiated", "₹1,200 request sent to Rahul"). Not a shop ("paid to Pending Books") nor a fee ("₹5 processing fee").
          */
         private val PENDING = rx(
             "(?<!\\b(?:to|at)\\s)\\b(?:pending|on\\s+hold|in\\s+progress)\\b" +
                 "|(?:\\b(?:is|are|still|payment|transaction|txn|transfer)\\s+|(?:^|\\n)\\W*)processing\\b(?!\\s+(?:fees?|charges?)\\b)" +
-                "|\\byet\\s+to\\s+(?:be\\s+)?(?:confirm|complete|process|approve|credit|receive|reach)",
+                "|\\byet\\s+to\\s+(?:be\\s+)?(?:confirm|complete|process|approve|credit|receive|reach)" +
+                "|\\b(?:awaiting|waiting\\s+(?:for|on))\\b[^\\n.!?]{0,40}?\\b(?:confirm\\w*|approv\\w*|banks?|settle\\w*|clear\\w*|credit\\w*|response|status)\\b" +
+                "|\\bawaited\\b|\\bchecking\\s+(?:the\\s+|its\\s+)?(?:payment\\s+|transaction\\s+)?status\\b|\\bunder\\s+clearing\\b|\\brefund\\b[^\\n.!?]{0,40}?\\binitiated\\b" +
+                "|\\brequest\\s+(?:(?:has\\s+been|was|is)\\s+)?sent\\b",
         )
 
         /** What stands after "failed" or "pending" when they are said of the payment and not of some other thing ("pending rent"). */
@@ -721,16 +738,39 @@ class NotificationParser(private val zone: ZoneId = ZoneId.of("Asia/Kolkata")) {
         private val OTHER_MATTER = rx(
             "\\brequest(?:s|ed|ing)?\\b|\\b(?:e-?)?mandates?\\b|\\bauto-?\\s?pay\\b|\\bkyc\\b|\\bdues\\b|\\bpending\\s+bills?\\b|\\bbills?\\s+(?:is|are)\\s+pending\\b" +
                 "|\\b(?:earlier|previous(?:ly)?|another|other|older|last|first|yesterday)\\b|\\b\\d+\\s+(?:pending|failed)\\b" +
+                // Of many payments, not of this one: "Failed payments are refunded in 3 days".
+                "|\\b(?:pending|failed|declined|unsuccessful|rejected|cancell?ed)\\s+(?:payments|transactions|txns|transfers)\\b" +
                 // "Pending rent", "failed movie plan": a note about a thing. "Pending with your bank" and "failed due to" are the payment.
                 "|\\b(?:pending|failed)\\s+(?!$OF_THE_PAYMENT\\b)\\p{L}",
         )
 
-        /** The payment was taken back ([isUndone]). */
+        /** What someone wrote beside a payment, up to a word of the payment itself: "Note: rent balance, rest pending". */
+        private val NOTE = rx(
+            "^\\W*(?:note|message|remarks?|comment)\\s?[:-](?!.*\\b(?:payment|transaction|txn|transfer|upi|bank|money|amount|refund(?:ed)?|reversed)\\b)" +
+                "(?!\\W*(?:failed|pending|declined|cancell?ed)\\W*$)",
+        )
+
+        /** The payment was taken back ([isTakenBack]). */
         private val TAKEN_BACK = rx(
             "(?:\\b(?:payment|transaction|txn|transfer|credit|debit|amount|money|funds?|it)|$AMOUNT)\\s+(?:(?:(?:has|have)\\s+been|was|were|is|got)\\s+)?" +
                 "(?:reversed|returned|refunded|cancell?ed|sent\\s+back)\\b" +
-                "|\\b(?:reversed|returned|refunded)\\s+(?:it|(?:the|your)\\s+(?:payment|transaction|amount|money|funds?))\\b",
+                "|\\b(?:reversed|returned|refunded)\\s+(?:it|(?:the|your)\\s+(?:payment|transaction|amount|money|funds?))\\b|\\bdebited\\s+back\\b",
         )
+
+        /** Where a line starts, and small words before the one that tells ("Now cancelled", "It was reversed"). */
+        private const val LINE_OPENS = "(?:^|\\n)[^\\p{L}\\p{N}\\n]*(?:(?:now|then|later|since|it|this|was|is|has|been)\\s+){0,3}"
+
+        /** Not before the name of a thing: "Returned items are refunded in 5 days". */
+        private const val NO_THING_AFTER = "(?!\\s+(?!(?:to|by|on|in|at|from|back|due|as|because|since|and|but|successfully|unpaid|now|if|when|unless|once)\\b)\\p{L})"
+
+        /** A line beside the payment that opens with its end: "Reversed", "Cancelled by you". */
+        private val OPENS_UNDONE = rx("$LINE_OPENS(?:reversed|cancell?ed|reverted|withdrawn|expired|sent\\s+back)\\b$NO_THING_AFTER")
+
+        /** The same of a payment made, and only of one: "Refunded to your account", "Refund processed". */
+        private val OPENS_REFUNDED = rx("$LINE_OPENS(?:refunded|returned|refund\\s+(?:initiated|processed|issued|credited|completed?|successful|of\\s+$AMOUNT))\\b$NO_THING_AFTER")
+
+        /** After "returned" or "refunded": only then ("if the order is cancelled"). */
+        private val ON_CONDITION = rx("^(?:\\s+(?!and\\b|but\\b)\\p{L}+){0,4}?\\s+(?:if|when|in\\s+case|unless|once)\\b")
 
         /** "Transaction Status: REVERSED", also in the last line of an email's table. */
         private val STATUS_FAILED =
@@ -855,13 +895,14 @@ class NotificationParser(private val zone: ZoneId = ZoneId.of("Asia/Kolkata")) {
             "\\b(?:payment|transaction|txn|recharge|(?:fund|money|bank|imps|neft|rtgs|upi)s?\\s+transfer|(?:transfer|auto-?\\s?pay)(?=\\s+of\\b))\\b" +
                 "(?:(?!\\b(?:received|credited|refund(?:ed)?|failed|cancel\\w*|set\\s?up|registered|created" +
                 "|(?-i:not|cannot|unable|almost|nearly|processing|in\\sprogress|pending|scheduled|initiated|requested|stopped|interrupted|paused))\\b|n['’]t\\b)[^\\n]){0,80}?" +
-                "(?:\\b(?:has\\s+been|was|is)\\s+(?:successfully\\s+)?(?:made|processed)\\b(?!\\s+(?:in)?to\\s+you)" +
+                "(?:\\b(?:has\\s+been|was|is)\\s+(?:successfully\\s+)?(?:made|processed)\\b(?!\\s+(?:in)?to\\s+you)|\\b(?:is|was)\\s+(?:a\\s+)?success\\b" +
                 "|(?<!\\bbe\\s)\\bsuccessful(?:ly)?\\b(?!\\s+(?:made|processed)\\b)|(?<!\\b(?:be|get)\\s)\\bcompleted\\b" +
                 "|(?<!\\b(?:be|get|it|to)\\s)\\b(?:done|complete)\\b(?=\\s?(?:[^\\p{L}\\p{M}\\p{N}\\s?'’%]|\\n|$" +
                 "|(?:to|for|via|using|with|on|at|from|through|thru|towards|against|Rs|INR)\\b|of\\s+$AMOUNT" +
                 "|by\\s+(?!\\d|to(?:day|night|morrow)\\b|the\\b|end\\b|(?:mid)?night\\b|noon\\b|\\w+day\\b))))" +
-                // A line of its own that says how it went: "Paying ₹1,200 to Rahul Menon", then "Successful".
-                "|\\b(?:payment|paying|transaction|txn|recharge|transfer)\\b[^\\n]{0,80}\\n(?:status\\s?[:-]\\s?)?(?:successful|success|completed)\\s?[.!]?(?=\\n|$)",
+                // A line of its own that says how it went: "Paying ₹1,200 to Rahul Menon", then "Successful", or "₹250.00 · Completed".
+                "|\\b(?:payment|paying|transaction|txn|recharge|transfer)\\b[^\\n]{0,80}\\n(?:$AMOUNT[ \\t]*[^\\p{L}\\p{N}\\s][ \\t]*)?" +
+                "(?:status\\s?[:-]\\s?)?(?:successful|success|completed)\\s?[.!]?(?=\\n|$)",
         )
 
         /** Words before "payment ... successful" or "paid you" in its sentence that make it a wish or a condition. */
@@ -882,12 +923,22 @@ class NotificationParser(private val zone: ZoneId = ZoneId.of("Asia/Kolkata")) {
         /**
          * A bank's email of a card payment in words of its own: "Thank you for using your card ending 4521 for ₹1,299
          * at", "The transaction on your card for ₹500 at ZOMATO is Approved", "You have made a payment of ₹450 to". Each with
-         * its amount in the same sentence.
+         * its amount in the same sentence, or in a table under it ("Thank you for using your card no. XX4521.", then "Transaction
+         * Amount: INR 450").
          */
         private val CARD_USED = rx(
             "\\bthank(?:s|\\s+you)\\s+for\\s+using\\s+(?:your|the)\\b$WITHIN{0,80}?\\bcard\\b$WITHIN{0,60}?\\bfor\\s+$AMOUNT\\s+(?:at|on|towards|in)\\b" +
                 "|\\b(?:transaction|txn|purchase|payment)\\b$WITHIN{0,120}?$AMOUNT$WITHIN{0,120}?\\b(?:is|was|has\\s+been)\\s+(?:successfully\\s+)?approved\\b" +
-                "|\\byou(?:['’]ve|\\s+have)?\\s+(?:successfully\\s+)?(?:made|done)\\s+an?\\s+(?:\\p{L}+\\s+){0,2}(?:payment|purchase|transaction)\\s+of\\s+$AMOUNT\\s+(?:to|towards|at|for|using|from|on|via)\\b",
+                "|\\byou(?:['’]ve|\\s+have)?\\s+(?:successfully\\s+)?(?:made|done)\\s+an?\\s+(?:\\p{L}+\\s+){0,2}(?:payment|purchase|transaction)\\s+of\\s+$AMOUNT\\s+(?:to|towards|at|for|using|from|on|via)\\b" +
+                "|(?:\\bthank(?:s|\\s+you)\\s+for\\s+using\\s+(?:your|the)\\b$WITHIN{0,80}?\\bcard\\b" +
+                "|\\bcard\\b$WITHIN{0,60}?\\b(?:was|has\\s+been)\\s+used\\s+(?:to\\s+make|for)\\s+an?\\s+(?:\\p{L}+\\s+)?(?:payment|purchase|transaction)\\b)" +
+                "[^\\n]{0,60}\\n(?:[^\\n]{0,60}\\n){0,2}\\W*(?:transaction\\s+|txn\\s+)?amount\\s?:?\\s?$AMOUNT",
+        )
+
+        /** Money in: "you just got paid", and "₹1,200 from Rahul landed in your HDFC Bank account", "You got ₹1,200 from Rahul" (group 1 or 2 the name). */
+        private val GOT_PAID = rx(
+            "\\byou(?:['’]ve|\\s+have)?\\s+(?:just\\s+)?(?:got|been)\\s+paid\\b|\\byou(?:['’]ve)?\\s+(?:just\\s+)?got\\s+$AMOUNT\\s+from\\s+$WHO" +
+                "|$AMOUNT\\s+from\\s+$WHO\\s+(?:(?:has|just)\\s+){0,2}(?:landed|arrived)\\s+in\\s+your\\b",
         )
 
         /**
@@ -906,12 +957,13 @@ class NotificationParser(private val zone: ZoneId = ZoneId.of("Asia/Kolkata")) {
         /**
          * The payment did not happen, in words the SMS rule of failures does not know: "wasn't successful", "couldn't be
          * completed", "not completed", "didn't go through", "no money was debited", "haven't paid", "couldn't be credited", "not received",
-         * "has not confirmed".
+         * "has not confirmed", "did not accept", "could not reach Rahul's bank", a cheque "returned unpaid".
          */
         private val NOT_DONE = rx(
             "(?:\\b(?:not|cannot|never|unable\\s+to|(?:was|is|has|have|could|did)nt)|n['’]t)\\s+(?:(?:be|been|yet|get)\\s+){0,2}" +
                 "(?:successful(?:ly)?|complete(?:d)?|process(?:ed)?|go\\s+through|gone\\s+through|sent|send|paid|pay|debited|made|make|done|transfer(?:red)?" +
-                "|approved|authori[sz]ed|credited|received|confirmed)\\b(?!\\s+by\\s+(?:you|u|me)\\b)" +
+                "|approved|authori[sz]ed|credited|received|confirmed|refund(?:ed)?|accept(?:ed)?|reach(?:ed)?(?!\\s+you\\b))\\b(?!\\s+by\\s+(?:you|u|me)\\b)" +
+                "|\\b(?:cheque|check|chq)\\b[^\\n]{0,80}?\\b(?:returned|bounced|dishonou?red)\\b|\\bsomething\\s+went\\s+wrong\\b" +
                 "|\\bno\\s+(?:money|amount)\\s+(?:was|has\\s+been|is)\\s+(?:debited|deducted|sent|charged)\\b",
         )
 
@@ -923,7 +975,7 @@ class NotificationParser(private val zone: ZoneId = ZoneId.of("Asia/Kolkata")) {
 
         /**
          * An amount to get, or to pay first: "get ₹500", "win up to ₹1,000", "pay ₹100 or more", "spend at least ₹200", "pay ₹500
-         * and get", "loan of ₹2,00,000 approved", "₹5,00,000 credited to your account in 10 minutes".
+         * and get", "loan of ₹2,00,000 approved", "₹5,00,000 credited to your account in 10 minutes", "credited in minutes".
          */
         private val OFFERED = rx(
             "\\b(?:get|earn|win|avail|claim|grab|enjoy)\\s+(?:(?:up\\s?to|a|an|flat|extra|assured|instant|cashback|rewards?|of|worth)\\s+){0,4}$AMOUNT" +
@@ -933,7 +985,7 @@ class NotificationParser(private val zone: ZoneId = ZoneId.of("Asia/Kolkata")) {
                 "(?=[^.!?\\n]{0,40}(?:,|\\s(?:and|to|&))\\s?(?:get|earn|win|receive|unlock)\\b)" +
                 "|\\bloan\\s+(?:of|up\\s?to)\\s+$AMOUNT\\s+(?:is\\s+|has\\s+been\\s+)?(?:approved|sanctioned|ready|available)\\b" +
                 "|$AMOUNT\\s+credited(?:\\s+(?:to|in|into)\\s+your\\s+(?:bank\\s+)?(?:account|a/c|wallet))?" +
-                "(?=\\s+(?:with)?in\\s+(?:just\\s+)?(?:\\d+|a\\s+few)\\s?(?:sec|min|hour|hr)|\\s+on\\s+(?:your\\s+)?(?:first|next|every|each)\\b" +
+                "(?=\\s+(?:with)?in\\s+(?:just\\s+)?(?:(?:\\d+|a\\s+few)\\s?)?(?:sec|min|hour|hr)|\\s+on\\s+(?:your\\s+)?(?:first|next|every|each)\\b" +
                 "|[.!,]?\\s+(?:(?:check|see)\\s+(?:your\\s+)?eligibility|apply\\s+now)\\b)",
         )
 
@@ -941,26 +993,29 @@ class NotificationParser(private val zone: ZoneId = ZoneId.of("Asia/Kolkata")) {
             "(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?" +
                 "|nov(?:ember)?|dec(?:ember)?)"
 
-        /** A time a total is over: "this month", "in the last 30 days", "in November" (not "in March Cafe"; a line below is no such name). */
+        /** A time a total is over: "this month", "in the last 30 days", "since 1 Nov", "last time", "in November" (not "in March Cafe"; a line below is no such name). */
         private const val OVER_A_TIME =
-            "(?:so\\s+far\\b|(?:in\\s+)?(?:this|last|the\\s+(?:last|past))\\s+(?:\\d+\\s+)?(?:days|week|month|year)|in\\s+$MONTH_NAME\\b(?![ \\t](?-i:\\p{Lu}\\p{Ll})))"
+            "(?:so\\s+far\\b|(?:in\\s+)?(?:this|last|the\\s+(?:last|past))\\s+(?:\\d+\\s+)?(?:days|week|month|year|time)|(?:in|during)\\s+$MONTH_NAME\\b(?![ \\t](?-i:\\p{Lu}\\p{Ll}))" +
+                "|since\\s+(?:\\d{1,2}\\s+$MONTH_NAME|$MONTH_NAME|last\\s+\\p{L}+)\\b)"
 
         /**
          * What was spent over a time, or before, not one payment now: "across 42 payments", "to 214 people", "You paid ₹24,310 in
-         * November", "You paid ₹12,000 to Suresh Kumar last month", "Last month you paid", "₹24,310 spent this month".
+         * November", "You paid ₹12,000 to Suresh Kumar last month", "You've paid Swiggy ₹4,200 this month", "Last month you paid", "₹24,310
+         * spent this month", "₹14,200 spent on card 9012 since 1 Nov", "total amount debited".
          */
         private val TOTAL = rx(
             "\\b(?:across|over|in)\\s+\\d+\\s+(?:upi\\s+)?(?:payments|transactions|txns)\\b" +
-                "|\\byou(?:['’]ve|\\s+have)?\\s+(?:spent|paid|sent|received)\\s+(?:a\\s+total\\s+of\\s+)?$AMOUNT\\s+$OVER_A_TIME" +
+                "|\\byou(?:['’]ve|\\s+have)?\\s+(?:spent|paid|sent|received)\\s+(?:a\\s+total\\s+of\\s+|$WHO\\s+)?$AMOUNT\\s+$OVER_A_TIME" +
                 "|\\b(?:spent|paid|sent|received)\\s+$AMOUNT\\s+(?:to|at|from|on)\\s+(?:(?!\\bfor\\b)[^\\n.!?]){1,60}?[ \\t]$OVER_A_TIME" +
                 "|\\b(?:last|this|past)\\s+(?:week|month|year),?\\s+you(?:['’]ve|\\s+have)?\\s+(?:already\\s+)?(?:spent|paid|sent|received)\\b" +
                 "|$AMOUNT\\s+(?:to|at|with|across|from)\\s+\\d+\\s+(?:people|persons|payees|contacts|friends|merchants|shops|places)\\b" +
-                "|$AMOUNT\\s+(?:spent|paid|sent|received)\\s+$OVER_A_TIME|\\btotal\\s+(?:spent|spends?|spending|expenses?)\\b",
+                "|$AMOUNT\\s+(?:spent|paid|sent|received)\\s+(?:(?:on|at|to|from|via|using)\\s+(?:(?!\\bfor\\b)[^\\n.!?]){1,40}?[ \\t])?$OVER_A_TIME" +
+                "|\\btotal\\s+(?:spent|spends?|spending|expenses?|(?:amount\\s+)?(?:debited|credited|debits|credits))\\b",
         )
 
         /** A summary of many payments, or what is left of a limit: "Your November summary", "Your 2026 rewind", "₹1,00,000 daily limit". */
         private val SUMMARY = rx(
-            "\\b(?:daily|weekly|monthly|yearly|annual|spends?|spending|expenses?|$MONTH_NAME)\\s+(?:spends?\\s+|spending\\s+|expenses?\\s+)?(?:summary|recap|report|round-?up)\\b" +
+            "\\b(?:daily|weekly|monthly|yearly|annual|spends?|spending|expenses?|$MONTH_NAME)\\s+(?:spends?\\s+|spending\\s+|expenses?\\s+)?(?:summary|recap|report|round-?up|statement)\\b" +
                 "|\\b(?:your|20\\d\\d)\\s+(?:\\w+\\s+){0,2}(?:rewind|recap|wrapped)\\b|\\byear\\s+in\\s+review\\b" +
                 "|\\b(?:daily|weekly|monthly|upi|transfer|transaction|spend(?:ing)?)\\s+limit\\b",
         )
@@ -994,6 +1049,12 @@ class NotificationParser(private val zone: ZoneId = ZoneId.of("Asia/Kolkata")) {
 
         /** "Meera Pillai marked ₹450 as paid": a group's note, no money moved. */
         private val MARKED_AS_PAID = rx("\\bmarked\\b$WITHIN{1,60}?\\bas\\s+(?:paid|settled)\\b")
+
+        /** "Your mother paid ₹900 to Big Bazaar": someone the person shares UPI with (UPI Circle). */
+        private val RELATIVE_PAID = rx(
+            "(?:^|\\n)\\W*your\\s+(?:mother|father|mom|mum|dad|brother|sister|son|daughter|wife|husband|partner|spouse|friend|flatmate|roommate|family\\s+member)\\s+" +
+                "(?:(?:has|just)\\s+){0,2}(?:paid|sent|spent)\\s+$AMOUNT",
+        )
 
         /** "₹500 paid by Rahul Menon" (group 1, a name in capitals). */
         private val PAID_BY = rx("$AMOUNT\\s(?:(?:has\\sbeen|was|is)\\s)?(?:paid|sent|transferred)\\s+by\\s+(?=(?-i:\\p{Lu}))$WHO")
@@ -1094,7 +1155,7 @@ class NotificationParser(private val zone: ZoneId = ZoneId.of("Asia/Kolkata")) {
          * DECATHLON Axis Bank Credit Card No.". Words all in capitals, or up to the end of the line.
          */
         private val LABELLED_NAME = Regex(
-            "\\b(?:[Ss]ender|[Ss]ent by|[Pp]ayee|[Mm]erchant [Nn]ame|[Bb]eneficiary [Nn]ame)\\s?:?\\s+" +
+            "\\b(?:[Ss]ender|[Ss]ent by|[Pp]ayee|[Mm]erchant(?: [Nn]ame|(?=\\s?:))|[Bb]eneficiary [Nn]ame)\\s?:?\\s+" +
                 "(\\p{Lu}[\\p{Lu}\\d&.'’-]*(?![\\p{L}\\d])(?: [\\p{Lu}&][\\p{Lu}\\d&.'’-]*(?![\\p{L}\\d])){0,5}|\\p{Lu}[^\\n(,;:]{1,40}(?=\\n|$))",
         )
 

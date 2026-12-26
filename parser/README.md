@@ -311,9 +311,12 @@ So the rules below only decide whether an alert is listed:
 - "Failed", "pending" and "requested" count anywhere in the alert, also in a line of their own under a payment that reads as
   done ("₹1,200 paid to Rahul", then "Status: Pending"). They do not count in a sentence that clearly speaks of something
   else: cashback or a reward, an earlier attempt, another payment with an amount and a name of its own, a friend's request,
-  what happens if a payment fails, or a thing in a friend's note ("for the pending electricity bill", "Failed movie plan refund").
-  "Payment is processing", "On hold", "In progress" and "your bank is yet to confirm" count as pending, "Transaction reversed" and
-  "Money was returned" under a payment as failed. So does such a word in a line shown only beside the text (`alsoShown`), which is
+  what happens if a payment fails, failed payments in general ("Failed payments are refunded in 3 days"), or a friend's note ("for the
+  pending electricity bill", "Note: rent balance, rest pending"; "Note: the payment is pending" is the app's).
+  "Payment is processing", "On hold", "In progress", "your bank is yet to confirm", "Awaiting confirmation" and "Refund initiated" count
+  as pending, "Transaction reversed", "Money was returned", "did not accept this payment" and "could not reach" under a payment as failed.
+  A line that opens with its end does too: "Reversed", "Cancelled by you", and "Refunded" or "Returned" under a payment made (under
+  money in it may be the refund itself). So does such a word in a line shown only beside the text (`alsoShown`), which is
   read for nothing else.
 - "Rs." and "Re." before a number end no sentence.
 - Money that reached someone else is money out, to them: "₹1,200 received by Rahul", "Rahul Menon has received ₹500 from
@@ -322,7 +325,10 @@ So the rules below only decide whether an alert is listed:
   `SELF_TRANSFER`, and so is an autopay to UPI Lite. "Paying ₹1,200 to ..." is under way, not paid.
 - A note a friend writes ("₹450 received from Rahul Menon", then "Note: food order") does not make it a biller's receipt.
 - Reminders and recaps are none: "Time to pay rent" above "You paid ₹12,000 to ... last month", "₹1,240 due 28 Dec",
-  "Your 2026 rewind", and "₹500 paid by Rahul Menon" (a group's news).
+  "Your 2026 rewind", "₹14,200 spent on card 9012 since 1 Nov", "total amount debited" over a month, and "₹500 paid by Rahul Menon" (a group's
+  news) or "Your mother paid ₹900 to Big Bazaar" (UPI Circle; the bank's SMS tells what left the person's account).
+- A bank's email that says "Thank you for using your card" or "was used to make a payment" and prints the amount in a table under it is
+  that payment. "You just got paid" above "₹1,200 from Rahul landed in your ... account" is money in.
 - The payee is read from the amount's own sentence first, then from the alert, then from the rest, without the words of an
   email around it ("This is to inform you that", "To check your limit", "Tap to convert to EMI").
 - The title and the paragraphs (blank-line separated) up to the first that prints an amount decide the skips, the
