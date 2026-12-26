@@ -957,13 +957,14 @@ class NotificationParser(private val zone: ZoneId = ZoneId.of("Asia/Kolkata")) {
         /**
          * The payment did not happen, in words the SMS rule of failures does not know: "wasn't successful", "couldn't be
          * completed", "not completed", "didn't go through", "no money was debited", "haven't paid", "couldn't be credited", "not received",
-         * "has not confirmed", "did not accept", "could not reach Rahul's bank", a cheque "returned unpaid".
+         * "has not confirmed", "did not accept", "could not reach Rahul's bank", a cheque "returned unpaid", but not
+         * what the bank takes for one ("cheque returned charges", "charges apply for returned cheques").
          */
         private val NOT_DONE = rx(
             "(?:\\b(?:not|cannot|never|unable\\s+to|(?:was|is|has|have|could|did)nt)|n['’]t)\\s+(?:(?:be|been|yet|get)\\s+){0,2}" +
                 "(?:successful(?:ly)?|complete(?:d)?|process(?:ed)?|go\\s+through|gone\\s+through|sent|send|paid|pay|debited|made|make|done|transfer(?:red)?" +
                 "|approved|authori[sz]ed|credited|received|confirmed|refund(?:ed)?|accept(?:ed)?|reach(?:ed)?(?!\\s+you\\b))\\b(?!\\s+by\\s+(?:you|u|me)\\b)" +
-                "|\\b(?:cheque|check|chq)\\b[^\\n]{0,80}?\\b(?:returned|bounced|dishonou?red)\\b|\\bsomething\\s+went\\s+wrong\\b" +
+                "|\\b(?:cheque|check|chq)\\b[^\\n]{0,80}?\\b(?:returned|bounced|dishonou?red)\\b(?!\\s(?:charges?|cheques?)\\b)|\\bsomething\\s+went\\s+wrong\\b" +
                 "|\\bno\\s+(?:money|amount)\\s+(?:was|has\\s+been|is)\\s+(?:debited|deducted|sent|charged)\\b",
         )
 
