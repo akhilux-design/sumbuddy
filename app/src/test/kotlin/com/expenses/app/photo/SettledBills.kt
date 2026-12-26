@@ -5,6 +5,191 @@ package com.expenses.app.photo
  * them: the amount is what the bill comes to, or it stays empty. Part of [SampleBills.all].
  */
 object SettledBills {
+    /** The number of things between the sign and the total: "Total Rs. 12 720.00". */
+    private val countsBesideTheTotal = listOf(
+        SampleBill(
+            "count beside a signed total, columns", "720.00",
+            """
+            UDUPI PARK
+            Item Qty Amount
+            Idli 6 240.00
+            Vada 4 180.00
+            Coffee 2 300.00
+            Total Rs. 12 720.00
+            Thank You
+            """,
+        ),
+        SampleBill(
+            "count of 21 beside a signed total", "385.00",
+            """
+            UDUPI PARK
+            Idli 6 275.00
+            Vada 4 80.00
+            Coffee 11 30.00
+            Total Rs. 21 385.00
+            """,
+        ),
+        SampleBill(
+            "count beside a signed amount", "720.00",
+            """
+            UDUPI PARK
+            Idli 240.00
+            Vada 180.00
+            Coffee 300.00
+            Amount Rs. 3 720.00
+            """,
+        ),
+        SampleBill(
+            "count beside a signed total", "720.00",
+            """
+            UDUPI PARK
+            Idli 240.00
+            Vada 180.00
+            Coffee 300.00
+            Total Rs. 3 720.00
+            """,
+        ),
+        SampleBill(
+            "count beside a signed total, paid", "720.00",
+            """
+            UDUPI PARK
+            Idli 240.00
+            Vada 180.00
+            Coffee 300.00
+            Total ₹ 3 720.00
+            UPI 720.00
+            """,
+        ),
+        SampleBill(
+            "count beside a signed total, taxes after", "756.00",
+            """
+            UDUPI PARK
+            Idli 240.00
+            Vada 180.00
+            Coffee 300.00
+            Total INR 3 720.00
+            CGST 18.00
+            SGST 18.00
+            Grand Total 756.00
+            Cash 756.00
+            """,
+        ),
+        SampleBill(
+            "thousands with a space, twice", "1,250.00",
+            """
+            UDUPI PARK
+            Room Rs. 1 250.00
+            Total Rs. 1 250.00
+            """,
+        ),
+        SampleBill(
+            "count before sign, whole", "720",
+            """
+            UDUPI PARK
+            Idli | 6 | 240
+            Vada | 4 | 180
+            Coffee | 2 | 300
+            Total 12 ₹720
+            """,
+        ),
+        SampleBill(
+            "count after sign, no items", null,
+            """
+            UDUPI PARK
+            Total Rs. 12 720.00
+            Thank you
+            """,
+        ),
+        SampleBill(
+            "comma lost with items", "1,276.00",
+            """
+            KUMAR STORES
+            Rice | 850.00
+            Oil | 426.00
+            Total Rs. 1 276.00
+            """,
+        ),
+        SampleBill(
+            "comma lost, three items beside", "3,720.00",
+            """
+            KUMAR STORES
+            Rice | 2,850.00
+            Oil | 426.00
+            Ghee | 444.00
+            Total Rs. 3 720.00
+            """,
+        ),
+        SampleBill(
+            "comma lost with taxes", "1,276.00",
+            """
+            SPICE COURT
+            Sub Total | Rs. 1 215.24
+            CGST 2.5% | Rs. 30.38
+            SGST 2.5% | Rs. 30.38
+            Grand Total | Rs. 1 276.00
+            """,
+        ),
+        SampleBill(
+            "comma lost and card", "3,720.00",
+            """
+            KUMAR STORES
+            Total Rs. 3 720.00
+            Card Rs. 3 720.00
+            """,
+        ),
+        SampleBill(
+            "supermarket, item count in the total", "1,234.00",
+            """
+            GREEN MART
+            Rice 5kg | 1 | 640.00
+            Oil 1L | 2 | 594.00
+            Total 3 1,234.00
+            """,
+        ),
+        SampleBill(
+            "total inr with pieces, table with rates", "1,650.00",
+            """
+            SHREE GARMENTS
+            Shirt | 2 | 450.00 | 900.00
+            Vest | 5 | 150.00 | 750.00
+            Total INR 7 1,650.00
+            """,
+        ),
+        SampleBill(
+            "total rs and pieces under a thousand", "750.00",
+            """
+            SHREE GARMENTS
+            Vest | 5 | 150.00 | 750.00
+            Total Rs. 5 750.00
+            """,
+        ),
+        SampleBill(
+            "total rs, one thing", "640.00",
+            """
+            GREEN MART
+            Rice 5kg | 1 | 640.00
+            Total Rs. 1 640.00
+            """,
+        ),
+        SampleBill(
+            "comma lost, one thing above", "1,640.00",
+            """
+            GREEN MART
+            Rice 25kg | 1 | 1,640.00
+            Total Rs. 1 640.00
+            """,
+        ),
+        SampleBill(
+            "bakery with tray and unit words", "1,150.00",
+            """
+            SWEET CORNER
+            Kaju Katli | 1 kg | 900.00 | kg | 900.00
+            Samosa | 10 pcs | 25.00 | pcs | 250.00
+            Total | 1,150.00
+            """,
+        ),
+    )
+
     /** Tags that say "Price", with other amounts on them, and boards that name no single price. */
     private val tags = listOf(
         SampleBill(
@@ -295,5 +480,5 @@ object SettledBills {
         ),
     )
 
-    val all: List<SampleBill> = tags + nothingDue
+    val all: List<SampleBill> = countsBesideTheTotal + tags + nothingDue
 }

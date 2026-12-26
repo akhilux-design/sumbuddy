@@ -243,8 +243,8 @@ object ReceiptRules {
      */
     private fun packAmount(entries: List<BillEntry>): BillSum? {
         val prices = entries.filterNot { BillWords.mentions(it.label, PRICE_IGNORED) || BillWords.isOnlyTold(it.label) || it.amounts.isEmpty() }
-        // "1 250 paid": one thing, or 1,250 whose comma was read as a space.
-        if (prices.any { entry -> entry.numbers.any { it.joined != null } }) return null
+        // "1 250 paid", "Amount Rs. 1 250.00": one thing, or 1,250 whose comma was read as a space.
+        if (prices.any { entry -> entry.numbers.any { it.joined != null || (it.money.apart != null && entry.means(LineMeaning.SUM)) } }) return null
         priceOf(prices, entries)?.let { return it }
         if (entries.none { it.means(LineMeaning.PAID) && it.amounts.isNotEmpty() }) {
             prices.filter { BillWords.mentions(it.label, PRICE_KEYS) }

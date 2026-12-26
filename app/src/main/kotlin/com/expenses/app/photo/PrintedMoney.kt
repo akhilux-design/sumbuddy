@@ -15,6 +15,8 @@ import java.util.Currency
  * @param byCode true when its currency is a three-letter code of another one ("USD 12.50", "45.00 AED").
  * @param dashed true when it ends as whole rupees do ("720/-").
  * @param grouped true when its thousands are set apart ("1,250").
+ * @param apart the last part of a signed amount with a space in it: "Rs. 12 720.00" is 12,720.00, or 12 things for 720.00. Null
+ * without such a space.
  */
 internal class PrintedMoney(
     val value: BigDecimal,
@@ -25,6 +27,7 @@ internal class PrintedMoney(
     val byCode: Boolean,
     val dashed: Boolean,
     val grouped: Boolean,
+    val apart: BigDecimal? = null,
 ) {
     val signed: Boolean get() = currency != null
 
@@ -94,15 +97,18 @@ internal class PrintedMoney(
         private val NOT_DIGIT = Regex("\\D")
 
         /**
-         * A signed amount with spaces where its commas were: "Rs. 1 250.00", "₹1,24 500.00". Behind a sign no number of things
-         * stands, so it is one amount; without decimals only at the end of its text ("₹20 100 g" is a price and a weight).
+         * A signed amount with spaces where its commas were: "Rs. 1 250.00", "₹1,24 500.00"; without decimals only at the end of
+         * its text ("₹20 100 g" is a price and a weight). A total may have the number of things there ([PrintedMoney.apart]).
          */
         private val SPACES_FOR_COMMAS = Regex(
             "(?<![\\p{L}])($TOKEN)(\\s?[.:]?\\s?)(\\d{1,3}(?:[ ,]\\d{3})+|\\d{1,2}(?:[ ,]\\d{2})*[ ,]\\d{3})(?=\\.\\d{2}(?!\\p{N})|\\s*(?:/-|$))",
         )
 
+        /** A number of things and an amount, or one amount with a space in it: "12 720.00". */
+        private val MAY_BE_TWO = Regex("\\d{1,3} ([1-9]\\d{2}(?:\\.\\d{2})?)")
+
         /** The amounts printed in [text], left to right. */
-        fun allIn(text: String): List<PrintedMoney> = AMOUNT.findAll(withCommas(text)).mapNotNull(::moneyOf).toList()
+        fun allIn(text: String): List<PrintedMoney> = AMOUNT.findAll(withCommas(text)).mapNotNull { moneyOf(it, text) }.toList()
 
         /** [text], as long as before, with the commas of its signed amounts put back. */
         private fun withCommas(text: String): String = SPACES_FOR_COMMAS.replace(text) { match ->
@@ -127,7 +133,7 @@ internal class PrintedMoney(
             return runCatching { value.movePointRight(digits).setScale(0, RoundingMode.UNNECESSARY).longValueExact() }.getOrNull()
         }
 
-        private fun moneyOf(match: MatchResult): PrintedMoney? {
+        private fun moneyOf(match: MatchResult, text: String): PrintedMoney? {
             val tokenBefore = match.groups[2]?.value
             val number = match.groups[4] ?: return null
             val tokenAfter = match.groups[5]?.value
@@ -147,6 +153,7 @@ internal class PrintedMoney(
                 byCode = currency != null && currency != MoneySigns.INR && printed != null && CODE.matches(printed),
                 dashed = match.value.substring(number.range.last + 1 - match.range.first).trimStart().startsWith("/-"),
                 grouped = value >= THOUSAND && number.value.any { it in GROUP_MARKS },
+                apart = MAY_BE_TWO.matchEntire(text.substring(number.range))?.let { BigDecimal(it.groupValues[1]) },
             )
         }
 

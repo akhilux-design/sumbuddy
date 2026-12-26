@@ -285,6 +285,7 @@ internal class BillTotal(entries: List<BillEntry>, formCurrency: String, billCur
         val largest = row.maxOfOrNull { it.mils } ?: return emptyList()
         val last = row.last()
         last.number.joined?.let { return joinedOr(last.mils, it.movePointRight(MIL_DIGITS).longValueExact(), line) }
+        last.money.apart?.let { return joinedOr(it.movePointRight(MIL_DIGITS).longValueExact(), last.mils, line) }
         // How many things were bought is no part of the sum.
         val others = row.filterNot { it.mils == largest || it.money.mayBeACount }.map { it.mils }
         val rest = others.sum()
@@ -299,12 +300,10 @@ internal class BillTotal(entries: List<BillEntry>, formCurrency: String, billCur
     }
 
     /** "Total 1 276.00": [joined] (1,276.00) when the bill leads there, one thing for [mils] when what stands above comes to that. */
-    private fun joinedOr(mils: Long, joined: Long, line: Line): List<Long> {
-        return when {
-            isBackedUp(joined, line) -> listOf(joined)
-            isAbout(itemsAbove(line), mils) -> listOf(mils)
-            else -> listOf(mils, joined)
-        }
+    private fun joinedOr(mils: Long, joined: Long, line: Line): List<Long> = when {
+        isBackedUp(joined, line) -> listOf(joined)
+        isAbout(itemsAbove(line), mils) || isAbout(thingsAbove(line), mils) -> listOf(mils)
+        else -> listOf(mils, joined)
     }
 
     /** A sum below the bill's total that only tells how the total came about: a step on the way, the value before tax. */

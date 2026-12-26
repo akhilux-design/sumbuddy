@@ -289,6 +289,7 @@ object RepairedBills {
             AMOUNT: RS. 1 250.00
             APPROVED
             """,
+            mayBeEmpty = true,
         ),
         SampleBill(
             "space for a comma, card slip Rs 12 500", "12,500.00",
@@ -296,6 +297,7 @@ object RepairedBills {
             CORNER CAFE
             AMOUNT Rs 12 500.00
             """,
+            mayBeEmpty = true,
         ),
         SampleBill(
             "space for a comma, fuel", "1,000.00",
@@ -917,6 +919,7 @@ object RepairedBills {
             """
             Total | $1 250.00
             """,
+            mayBeEmpty = true,
             form = "USD", currency = "USD",
         ),
         SampleBill(
@@ -924,6 +927,7 @@ object RepairedBills {
             """
             Total | €1 250.00
             """,
+            mayBeEmpty = true,
             form = "EUR", currency = "EUR",
         ),
         SampleBill(
@@ -931,12 +935,14 @@ object RepairedBills {
             """
             Total | INR 1 250.00
             """,
+            mayBeEmpty = true,
         ),
         SampleBill(
             "sign with slash dash", "1,250",
             """
             Total | Rs. 1 250/-
             """,
+            mayBeEmpty = true,
         ),
         SampleBill(
             "pack with weight", "20",
