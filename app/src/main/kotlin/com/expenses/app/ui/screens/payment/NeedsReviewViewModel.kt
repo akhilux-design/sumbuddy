@@ -19,12 +19,15 @@ import com.expenses.parser.Direction
 import java.time.Clock
 import java.time.LocalDate
 import java.time.YearMonth
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -203,6 +206,9 @@ class NeedsReviewViewModel(
         val addingCurrency: KeepApartAsk? = null,
     )
 
+    /** The last Skip, until the message after it has been open for a moment. */
+    private var skipping: Job? = null
+
     private val local = MutableStateFlow(
         Local(
             openId = savedState[OPEN_KEY],
@@ -359,12 +365,18 @@ class NeedsReviewViewModel(
         }
     }
 
+    /**
+     * Leaves the open message out. The next one opens in its place, so Skip does nothing until that one has been on screen
+     * for a moment: a second tap was meant for the message before, and nothing brings a skipped one back.
+     */
     private fun skip() {
         val form = (state.value as? NeedsReviewUiState.Shown)?.form ?: return
-        if (form.saving) return
-        viewModelScope.launch {
+        if (form.saving || skipping?.isActive == true) return
+        skipping = viewModelScope.launch {
             reviews.resolve(form.itemId)
             local.update { Local() }
+            state.first { (it as? NeedsReviewUiState.Shown)?.form?.itemId != form.itemId }
+            delay(SKIP_AFTER_MILLIS)
         }
     }
 
@@ -384,6 +396,9 @@ class NeedsReviewViewModel(
 
     private companion object {
         const val STOP_TIMEOUT_MILLIS = 5_000L
+
+        /** How long a message is open before Skip takes it: longer than a double tap, as Undo waits on Expense added. */
+        const val SKIP_AFTER_MILLIS = 800L
         const val OPEN_KEY = "open_id"
         const val AMOUNT_KEY = "amount"
         const val PAYEE_KEY = "payee"
