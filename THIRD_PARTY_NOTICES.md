@@ -110,7 +110,13 @@ two Firebase libraries at the end of this list come in with Firebase Cloud Messa
   `com.google.firebase:firebase-measurement-connector`, pulled in by Firebase Cloud Messaging.
 
 Firebase Cloud Messaging (`firebase-messaging`) and the Credential Manager modules are Apache-2.0 themselves. Every
-other library in the app is open source under Apache-2.0, except one:
+other library in the app is open source under Apache-2.0, except for parts of two.
+
+OkHttp (`com.squareup.okhttp3:okhttp`) carries a compiled copy of the Public Suffix List, in the APK as
+`assets/PublicSuffixDatabase.list`. The list is under the Mozilla Public License, version 2.0
+(https://mozilla.org/MPL/2.0/); its source is https://publicsuffix.org/list/public_suffix_list.dat. This notice is also in
+`app/src/main/assets/licenses/MPL-PublicSuffixList.txt`.
+
 `androidx.datastore:datastore-preferences-external-protobuf` carries a copy of Protocol Buffers (Copyright 2008 Google
 Inc.), which is under the BSD 3-Clause licence. Its licence text ships in the APK, in
 `META-INF/androidx/datastore/datastore-preferences-external-protobuf/LICENSE.txt`.

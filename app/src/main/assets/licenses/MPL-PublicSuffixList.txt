@@ -1,0 +1,9 @@
+Public Suffix List
+
+This app contains a compiled copy of the Public Suffix List, assets/PublicSuffixDatabase.list, which comes with the
+OkHttp library (com.squareup.okhttp3:okhttp).
+
+The Public Suffix List is subject to the terms of the Mozilla Public License, v. 2.0. A copy of that licence is at
+https://mozilla.org/MPL/2.0/.
+
+The list in source form is at https://publicsuffix.org/list/public_suffix_list.dat.
