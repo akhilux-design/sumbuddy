@@ -163,8 +163,25 @@ internal class BillTotal(entries: List<BillEntry>, formCurrency: String, billCur
             LineMeaning.CHANGE -> if (line.isSure && line.mils > 0 && !isGoodsBack(line)) back = line.mils
             // "Refund" below the money given is the change.
             LineMeaning.LESS -> if (line.isSure && line.mils > 0 && BillWords.isRefund(line.label) && paidBefore(line).isNotEmpty()) back = line.mils
+            null, LineMeaning.OTHER -> if (isWhatChangesLeave(line)) {
+                sums = listOf(sumOf(listOf(line.mils), line, maxOf(sums.single().rank, SumRank.TOTAL)))
+            }
             else -> Unit
         }
+    }
+
+    /**
+     * "Bill Amount 1,240.00", "Discount 124.00", "Net Arnount 1,116.00": a line that is just what the bill comes to after what was
+     * taken off and added above it is that sum, whatever its words are. So is one that a sum on the way or a fare comes to with all
+     * that is printed below it ("Fare 500", "Reservation 40", "Tctal 540").
+     */
+    private fun isWhatChangesLeave(line: Line): Boolean {
+        val now = sums.singleOrNull() ?: return false
+        val changes = changesOf(linesBetween(now.last, line.at))
+        val left = now.value?.plus(changes) ?: return false
+        val extras = if (now.rank < SumRank.GROSS) linesBetween(now.last, line.at).filter { it.isUnknown }.sumOf { it.cost } else 0L
+        return line.isSure && line.mils != 0L && listOf(changes to left, extras to left + extras)
+            .any { (more, sum) -> more != 0L && (line.mils == sum || isRounded(sum, line.mils)) }
     }
 
     private fun hasATotal(): Boolean = sums.any { it.rank >= SumRank.GROSS }
@@ -177,6 +194,7 @@ internal class BillTotal(entries: List<BillEntry>, formCurrency: String, billCur
         val value = values.singleOrNull() ?: values.filter { isBackedUp(it, line) }.distinct().singleOrNull()
         when {
             value != null -> takeSum(value, line)
+            sums.singleOrNull()?.value.let { it != null && it in values } -> Unit
             values.isNotEmpty() -> if (hasATotal()) {
                 breakdownFrom = minOf(breakdownFrom, line.at)
                 noteUnread(line)
@@ -191,6 +209,8 @@ internal class BillTotal(entries: List<BillEntry>, formCurrency: String, billCur
         val now = sums.singleOrNull()
         when {
             hasATotal() && isWhatWasGiven(value, line) -> return
+            !hasATotal() && isNetOfTaxes(value, line) -> return
+            now != null && now.rank >= SumRank.GROSS && isATableRow(value, now, line) -> return
             now != null && value in now.values && now.rank == SumRank.STEP && isChangedBetween(now, value, line) -> sums = sums + sumOf(listOf(value), line)
             now != null && value in now.values ->
                 sums = listOf(Sum(listOf(value), maxOf(now.rank, line.rank), now.from, line.at, line.entry.row, isAside = false))
@@ -208,6 +228,13 @@ internal class BillTotal(entries: List<BillEntry>, formCurrency: String, billCur
         }
         if (unread.let { it != null && line.rank >= it }) unread = null
     }
+
+    /**
+     * "VAT 5.25", "NET 26.25": what is left after a discount, or what the bill was before its taxes. Below a tax or below more money
+     * than that, the rest of the bill has to say.
+     */
+    private fun isNetOfTaxes(value: Long, line: Line): Boolean = BillWords.isNetAlone(line.label) && !isBackedUp(value, line) &&
+        lines.take(line.at).any { it.isSure && (it.mils > value || it.isATax && it.mils != 0L) }
 
     /** "Item total 522.00", "Offer -100.00", "Total 522.00": the same number twice, though something was taken off or added between. */
     private fun isChangedBetween(now: Sum, value: Long, line: Line): Boolean {
@@ -283,6 +310,10 @@ internal class BillTotal(entries: List<BillEntry>, formCurrency: String, billCur
     private fun valuesOf(line: Line): List<Long> {
         val row = line.numbers.filterNot { it.money.negative || it.mils == 0L || (it.number.worded && it.money.mayBeACount) }
         val largest = row.maxOfOrNull { it.mils } ?: return emptyList()
+        // "482.14 57.86 54000": the point of the largest was not read.
+        val withPaise = row.filter { it.money.value.scale() >= 2 }
+        val isLargestBare = row.any { it.mils == largest && !it.money.looksLikeMoney }
+        if (isLargestBare && withPaise.isNotEmpty() && withPaise.all { it.mils * HUNDRED <= largest }) return emptyList()
         val last = row.last()
         last.number.joined?.let { return joinedOr(last.mils, it.movePointRight(MIL_DIGITS).longValueExact(), line) }
         last.money.apart?.let { return joinedOr(it.movePointRight(MIL_DIGITS).longValueExact(), last.mils, line) }
@@ -343,6 +374,12 @@ internal class BillTotal(entries: List<BillEntry>, formCurrency: String, billCur
     /** "Total 500.00" below cash of 500.00. */
     private fun isWhatWasGiven(value: Long, line: Line): Boolean = paidBefore(line).map { it.mils }.let { value in it || value == it.sum() }
 
+    /** "Total 5,000.00 450.00 450.00 900.00" below a total of 5,900.00: the row has its own taxes, and they lead to that total. */
+    private fun isATableRow(value: Long, total: Sum, line: Line): Boolean {
+        val others = line.numbers.filter { it.mils != value && !it.money.mayBeACount }.map { it.mils }
+        return (others + others.runningFold(0L, Long::plus)).any { it != 0L && value + it in total.values }
+    }
+
     private fun isBeforeTax(value: Long, total: Sum, line: Line): Boolean =
         total.values.any { reaches(value, it, linesBetween(total.last, line.at)) || reaches(value, it, linesBelow(line)) }
 
@@ -399,7 +436,9 @@ internal class BillTotal(entries: List<BillEntry>, formCurrency: String, billCur
         val together = sums.takeIf { it.size > 1 && it.all { sum -> sum.value != null } }?.let { it.sumOf { sum -> sum.value!! } to it.first().from }
         return (starts + listOfNotNull(together)).any { (start, from) ->
             reaches(start, value, linesBetween(from, line.at)) || isSame(start - discountsAbove(from), value) ||
-                (taxTableFrom > line.at && reachesWithUnknown(start, value, linesBetween(from, line.at), lines.take(line.at)))
+                (taxTableFrom > line.at && linesBetween(from, line.at).let {
+                    reachesWithUnknown(start, value, it, lines.take(line.at)) || reachesWithout(start, value, it, line)
+                })
         } || (sums.isNotEmpty() && addsUpAbove(value, line.entry.row))
     }
 
@@ -437,13 +476,24 @@ internal class BillTotal(entries: List<BillEntry>, formCurrency: String, billCur
 
     /**
      * Whether [to] is [from] with all changes of [between] and what nobody knows there: all extras ("Reservation 40.00", "Catering
-     * 185.00"), one of them, one that is taken off ("Member benefit 50.00"), or an old debt, which may be printed anywhere [above].
+     * 185.00"), one of them, or an old debt, which may be printed anywhere [above].
      */
     private fun reachesWithUnknown(from: Long, to: Long, between: List<Line>, above: List<Line> = between): Boolean {
         val known = from + changesOf(between)
         val unknown = between.filter { it.isUnknown }.map { it.cost }
         val debts = above.filter { BillWords.isAnOldDebt(it.label) && it.mils != 0L }.map { it.mils }
-        return (unknown + debts + unknown.map { -it } + unknown.sum()).any { it != 0L && isAbout(known + it, to) }
+        return (unknown + debts + unknown.sum()).any { it != 0L && isAbout(known + it, to) }
+    }
+
+    /**
+     * Whether the sum [to] of [line] is [from] without one number of [between] that nobody knows ("Member benefit 50.00"). A "Total"
+     * or "NET" may be what the bill was before its taxes, when that number is just the tax of [to]. And never for a payment: what is
+     * missing from one may as well have been paid in another way.
+     */
+    private fun reachesWithout(from: Long, to: Long, between: List<Line>, line: Line): Boolean {
+        val known = from + changesOf(between)
+        val mayBeBeforeTax = line.rank <= SumRank.TOTAL || BillWords.isNetAlone(line.label)
+        return between.any { it.isUnknown && isAbout(known - it.cost, to) && !(mayBeBeforeTax && isATaxOf(it.cost, to)) }
     }
 
     /**
@@ -557,6 +607,7 @@ internal class BillTotal(entries: List<BillEntry>, formCurrency: String, billCur
                 ?: when {
                     paidBelow.isNotEmpty() && !isMoreCash(paidBelow, now, value) -> null
                     unread != null -> null
+                    addsUpAbove(value, now.row) && isInTwoParts(below, value) -> null
                     isMadeUpOf(below, value) -> value
                     open.isNotEmpty() -> below.firstOrNull { it.isUnknown && isWhatIsLeft(it.mils, value, open) }?.mils
                     now.rank == SumRank.AMOUNT && isAPart(now, value) || hasLostItsPoint(now, value) -> null
@@ -564,6 +615,13 @@ internal class BillTotal(entries: List<BillEntry>, formCurrency: String, billCur
                 }
         }
     }
+
+    /**
+     * "Total 1,240.00" of the things above it, and below it two numbers nobody knows that make it, 124.00 and 1,116.00: a discount
+     * and what is left, or two payments. Then the bill does not say which.
+     */
+    private fun isInTwoParts(below: List<Line>, value: Long): Boolean =
+        below.zipWithNext().any { (one, other) -> one.isUnknown && other.isUnknown && isSame(one.mils + other.mils, value) }
 
     /** Whether the prices right [below] a sum come to it, with their taxes and discounts: "Amount 790.00", "Base price 750.00", "GST 40.00". */
     private fun isMadeUpOf(below: List<Line>, value: Long): Boolean {
@@ -604,10 +662,11 @@ internal class BillTotal(entries: List<BillEntry>, formCurrency: String, billCur
 
     /**
      * Whether [net] is the sum [now] with the extras printed between it and the payment ("Ticket Fare", "Reservation", "Total
-     * Paid"). Cash given for a bill's total is more than the total for its own reason.
+     * Paid"). Cash given for a bill's total is more than the total for its own reason, unless the extras are printed as money.
      */
     private fun isPaidWithExtras(net: Long, now: Sum, value: Long, paid: List<Line>): Boolean =
-        (now.rank < SumRank.GROSS || paid.none { BillWords.isCash(it.label) }) && reachesWithUnknown(value, net, beforePayment(now, paid)) ||
+        (now.rank < SumRank.GROSS || paid.none { BillWords.isCash(it.label) } || beforePayment(now, paid).all { !it.isUnknown || it.money!!.looksLikeMoney }) &&
+            reachesWithUnknown(value, net, beforePayment(now, paid)) ||
             (now.rank < SumRank.GROSS && addsUpAbove(net, paid.first().entry.row))
 
     /**
@@ -625,7 +684,9 @@ internal class BillTotal(entries: List<BillEntry>, formCurrency: String, billCur
 
     /** Whether [line], below the last sum, changes it: then the bill comes to something that is not printed, or not read. */
     private fun isOpen(line: Line, now: Sum, value: Long): Boolean {
-        if (line.isTold || !line.isSure || line.mils == 0L || line.at > breakdownFrom) return false
+        // "Total Discounts -50.00" says with its minus that it is taken off.
+        val isTold = line.isTold && !(line.isNegative && line.entry.meaning?.ofAll == true)
+        if (isTold || !line.isSure || line.mils == 0L || line.at > breakdownFrom) return false
         if (line.mils >= value && now.rank > SumRank.AMOUNT) return false
         if (line.at < listedUpTo && !line.isATax) return false
         val isLess = line.meaning == LineMeaning.LESS
@@ -640,7 +701,7 @@ internal class BillTotal(entries: List<BillEntry>, formCurrency: String, billCur
             line.isATax -> taxesOf(lines.drop(now.last + 1)).let { if (now.rank > SumRank.AMOUNT) isATaxOf(it, value) else !isATaxOf(it, value - it) }
             line.meaning == LineMeaning.MORE -> !isInTheSum
             // Below a "Grand Total" a discount is told as often as it is taken off.
-            isLess -> !isInTheSum && (now.rank <= SumRank.TOTAL || line.isNegative || BillWords.isPartPayment(line.label))
+            isLess -> !isInTheSum && (now.rank <= SumRank.TOTAL || line.isNegative || BillWords.isPartPayment(line.label) || addsUpAbove(value, now.row))
             else -> false
         }
     }
@@ -700,6 +761,6 @@ internal class BillTotal(entries: List<BillEntry>, formCurrency: String, billCur
         const val ID_DIGITS = 4
 
         /** The rates of tax a bill is likely to show. */
-        val TAX_PERCENTS = listOf(3L, 5L, 7L, 8L, 9L, 10L, 12L, 15L, 18L, 19L, 28L, 40L)
+        val TAX_PERCENTS = listOf(3L, 5L, 7L, 8L, 9L, 10L, 12L, 15L, 18L, 19L, 20L, 28L, 40L)
     }
 }

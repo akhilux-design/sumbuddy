@@ -96,7 +96,7 @@ internal object BillWords {
     /** Fees nobody pays without a bill around them. */
     private val PART_FEE = listOf("delivery", "packing", "packaging", "handling", "platform", "convenience", "tip", "tips", "gratuity")
     private val LESS = listOf(
-        "discount", "disc", "less", "coupon", "promo", "promotion", "offer", "offers", "wallet", "credit", "credits",
+        "discount", "discounts", "disc", "less", "coupon", "promo", "promotion", "offer", "offers", "wallet", "credit", "credits",
         "gift card", "gift voucher", "voucher", "redeemed", "redeem", "redemption", "advance", "adv", "deposit", "concession",
         "rebate", "exchange", "refund", "cashback", "coins", "savings", "saving", "saved", "you save", "rabatt", "remise",
         "sconto", "descuento", "korting",
@@ -108,7 +108,13 @@ internal object BillWords {
         "card", "visa", "mastercard", "master", "amex", "rupay", "maestro", "debit", "upi", "gpay", "google pay", "phonepe",
         "paytm", "bhim", "net banking", "netbanking", "eftpos", "ec karte", "girocard", "bancomat", "carte", "tarjeta",
     )
-    private val PAID = BY_CARD + listOf(
+
+    /** Other ways to pay: a cheque or a transfer, a bank, a meal card's name, a lender's, an app's. */
+    private val BY_OTHER_WAYS = listOf(
+        "cheque", "chq", "demand draft", "neft", "rtgs", "imps", "bank transfer", "hdfc", "icici", "sbi", "sodexo", "pluxee", "zeta",
+        "zaggle", "meal pass", "finserv", "finance", "lazypay", "amazon pay", "freecharge", "mobikwik",
+    )
+    private val PAID = BY_CARD + BY_OTHER_WAYS + listOf(
         "paid", "received", "recd", "rcvd", "payment", "payments", "tendered", "tender", "given", "cash", "gegeben",
         "contanti", "contante", "pagamento", "espèces", "especes", "efectivo", "entregado",
     )
@@ -271,7 +277,10 @@ internal object BillWords {
             TOTAL, STEP, BILL, ASKED, GROSS, AMOUNT, NET_ALONE, TAX, FEE, EXTRA, LESS, ROUND, CARD, PAID, PAID_ALONE, CASH, CHANGE, BALANCE,
             DUE, ONLY_TOLD, OLD_DEBT, SUM_ALONE, NOT_THE_BILL, OWED, PRICE, TURNED_IN, USED, TO_COME_BACK,
             MEASURES, BESIDE_MEASURES,
-            listOf("the", "and", "from", "your", "back", "off", "customer", "goods", "sales", "collected", "via", "nearest", "rupee", "rupees", "inr", "usd", "eur"),
+            listOf(
+                "the", "and", "from", "your", "back", "off", "customer", "goods", "sales", "collected", "via", "contactless", "nearest",
+                "rupee", "rupees", "inr", "usd", "eur",
+            ),
         ).flatten().flatMap { it.split(' ') }.toSet()
     }
 
@@ -320,8 +329,8 @@ internal object BillWords {
     /** True for cash handed over ("Cash Paid", "Amount Tendered"): alone it is no bill, as it may be more than the bill was. */
     fun isCash(label: String): Boolean = mentions(label, CASH)
 
-    /** True for a payment that is never more than the bill: by card or UPI. */
-    fun isByCard(label: String): Boolean = mentions(label, BY_CARD) && !isCash(label)
+    /** True for a payment that is never more than the bill: by card, UPI, cheque or transfer. */
+    fun isByCard(label: String): Boolean = mentions(label, BY_CARD + BY_OTHER_WAYS) && !isCash(label)
 
     /** True for words that only a payment has ("Paid via UPI"), unlike "Cash Box" and "Greeting Card". */
     fun saysPaid(label: String): Boolean = mentions(label, listOf("paid", "payment", "payments", "received", "recd", "rcvd", "tendered"))
@@ -381,6 +390,9 @@ internal object BillWords {
 
     /** [text] without the dates written with a month's name. */
     fun withoutDates(text: String): String = NAMED_DATE.replace(text, " ")
+
+    /** True for "NET" alone: what is left after a discount, or what the bill was before its taxes. */
+    fun isNetAlone(label: String): Boolean = label.trim() in NET_ALONE
 
     /** True for "Bill" alone: a bill's number, or what it comes to when the number beside it is money. */
     fun isBill(label: String): Boolean = label == "bill"

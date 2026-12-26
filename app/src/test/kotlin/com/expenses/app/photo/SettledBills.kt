@@ -5,6 +5,311 @@ package com.expenses.app.photo
  * them: the amount is what the bill comes to, or it stays empty. Part of [SampleBills.all].
  */
 object SettledBills {
+    /** A bill paid in two ways, the first with a word that is not read: the second is not what the bill comes to. */
+    private val twoPayments = listOf(
+        SampleBill(
+            "paid in two ways, meal card and phone", "640.00",
+            """
+            ANNA FOODS
+            Meals | 400.00
+            Juice | 240.00
+            Total | 640.00
+            Sodexo | 500.00
+            UPI | 140.00
+            """,
+        ),
+        SampleBill(
+            "paid in two ways, cheque and phone", "24,500.00",
+            """
+            SRI FURNITURE
+            Dining Table | 24,500.00
+            Grand Total | 24,500.00
+            Cheque | 20,000.00
+            UPI | 4,500.00
+            """,
+        ),
+        SampleBill(
+            "paid in two ways, finance and card", "41,990.00",
+            """
+            CITY MOBILES
+            Laptop | 41,990.00
+            Invoice Total | 41,990.00
+            BAJAJ FINSERV | 30,000.00
+            CREDIT CARD | 11,990.00
+            """,
+        ),
+        SampleBill(
+            "paid in two ways, bank transfer and card", "60,000.00",
+            """
+            CITY COLLEGE
+            Total | 60,000.00
+            NEFT 12/12/2026 | 40,000.00
+            Card | 20,000.00
+            """,
+        ),
+        SampleBill(
+            "paid in two ways, meal card and card", "1,284.00",
+            """
+            GREEN MART
+            Groceries | 1,284.00
+            Net Amount | 1,284.00
+            PLUXEE | 1,000.00
+            HDFC CARD | 284.00
+            """,
+        ),
+        SampleBill(
+            "paid in two ways, cash misread", "640.00",
+            """
+            ANNA FOODS
+            Meals | 400.00
+            Juice | 240.00
+            Total | 640.00
+            Casb | 500.00
+            UPI | 140.00
+            """,
+            mayBeEmpty = true,
+        ),
+        SampleBill(
+            "paid in two ways, phone misread", "640.00",
+            """
+            ANNA FOODS
+            Meals | 400.00
+            Juice | 240.00
+            Total | 640.00
+            VPI | 500.00
+            Card | 140.00
+            """,
+            mayBeEmpty = true,
+        ),
+        SampleBill(
+            "a benefit no word tells, then a card", "590.00",
+            """
+            ANNA FOODS
+            Meals | 400.00
+            Juice | 240.00
+            Total | 640.00
+            Member benefit | 50.00
+            Card | 590.00
+            """,
+            mayBeEmpty = true,
+        ),
+        SampleBill(
+            "groceries, cash and phone", "845.00",
+            """
+            SRI LAKSHMI STORES
+            Toor Dal | 320.00
+            Groundnut Oil | 525.00
+            Total | 845.00
+            Cash | 500.00
+            UPI | 345.00
+            """,
+        ),
+        SampleBill(
+            "electronics, exchange before the total", "12,499.00",
+            """
+            CITY ELECTRONICS
+            Washing Machine | 14,499.00
+            Less Exchange | 2,000.00
+            Net Amount | 12,499.00
+            Cheque | 10,000.00
+            Cash | 2,499.00
+            """,
+        ),
+        SampleBill(
+            "hospital, insurer paid most", null,
+            """
+            CITY HOSPITAL
+            Room Rent | 12,000.00
+            Medicines | 4,350.00
+            Total Bill | 16,350.00
+            Insurer Share | 14,000.00
+            Patient Share | 2,350.00
+            """,
+        ),
+        SampleBill(
+            "hospital, insurance and payable", "2,350.00",
+            """
+            CITY HOSPITAL
+            Room Rent | 12,000.00
+            Medicines | 4,350.00
+            Total Bill | 16,350.00
+            TPA Approved | 14,000.00
+            Net Payable | 2,350.00
+            """,
+        ),
+        SampleBill(
+            "food, unknown discount and to pay", "361.00",
+            """
+            CURRY LEAF KITCHEN
+            Item total | 398.00
+            Zinger Pass | 37.00
+            To Pay | 361.00
+            """,
+        ),
+        SampleBill(
+            "sofa, neft and balance due", null,
+            """
+            WOOD CRAFT
+            Sofa Set | 65,000.00
+            Total | 65,000.00
+            NEFT 04/12/2026 | 40,000.00
+            Balance Due | 25,000.00
+            """,
+        ),
+        SampleBill(
+            "cheque number whole rupees", "24,500",
+            """
+            SRI FURNITURE
+            Dining Table | 24,500
+            Grand Total | 24,500
+            Cheque No 445566
+            Cheque | 24,500
+            """,
+        ),
+        SampleBill(
+            "cheque and its number", "24,500",
+            """
+            SRI FURNITURE
+            Dining Table | 24,500
+            Grand Total | 24,500
+            Cheque 445566 | 24,500
+            """,
+        ),
+        SampleBill(
+            "finance charges are a fee", "10,450.00",
+            """
+            CITY ELECTRONICS
+            Mixer | 10,000.00
+            Finance charges | 450.00
+            Total | 10,450.00
+            Card | 10,450.00
+            """,
+        ),
+        SampleBill(
+            "zeta pen", "150.00",
+            """
+            PEN WORLD
+            Zeta Pen | 50.00
+            Notebook | 100.00
+            Total | 150.00
+            """,
+        ),
+        SampleBill(
+            "split by two at a cafe", "700.00",
+            """
+            CORNER CAFE
+            Pasta | 400.00
+            Pizza | 300.00
+            Total | 700.00
+            HDFC Card | 350.00
+            ICICI Card | 350.00
+            """,
+        ),
+        SampleBill(
+            "paid with two unknown ways", null,
+            """
+            CORNER CAFE
+            Pasta | 400.00
+            Pizza | 300.00
+            Total | 700.00
+            Quikpay | 400.00
+            Slicey | 300.00
+            """,
+        ),
+        SampleBill(
+            "total and meal pass and the rest by cash with change", "640.00",
+            """
+            ANNA FOODS
+            Meals | 640.00
+            Total | 640.00
+            Sodexo | 500.00
+            Cash | 200.00
+            Change | 60.00
+            """,
+        ),
+        SampleBill(
+            "bought on instalments, one payment", "24,999.00",
+            """
+            VISION STORES
+            LED TV | 24,999.00
+            Total | 24,999.00
+            Bajaj Finserv | 24,999.00
+            """,
+        ),
+        SampleBill(
+            "hotel, advance by card and rest by upi", "8,000.00",
+            """
+            HOTEL SEA BREEZE
+            Room 2 nights | 7,000.00
+            Food | 1,000.00
+            Grand Total | 8,000.00
+            HDFC Card | 5,000.00
+            UPI | 3,000.00
+            """,
+        ),
+        SampleBill(
+            "hospital, tpa between total and card", null,
+            """
+            CITY HOSPITAL
+            Room Rent | 12,000.00
+            Medicines | 4,350.00
+            Total Bill | 16,350.00
+            TPA Approved | 14,000.00
+            Card | 2,350.00
+            """,
+        ),
+        SampleBill(
+            "wallet and phone", "540.00",
+            """
+            CURRY LEAF KITCHEN
+            Item total | 600.00
+            Delivery fee | 40.00
+            Grand Total | 640.00
+            Wallet | 100.00
+            UPI | 540.00
+            """,
+        ),
+        SampleBill(
+            "gift card, then a card named by its bank", "1,000.00",
+            """
+            VASTRA FASHIONS
+            Kurta | 1,500.00
+            Total | 1,500.00
+            Gift Card | 500.00
+            HDFC Card | 1,000.00
+            """,
+        ),
+        SampleBill(
+            "total paid by icici card and cash", "2,000.00",
+            """
+            VASTRA FASHIONS
+            Kurta | 2,000.00
+            Net Amount | 2,000.00
+            ICICI | 1,500.00
+            Cash | 500.00
+            """,
+        ),
+        SampleBill(
+            "parking by cash and unknown", "60",
+            """
+            MALL PARKING
+            Level 2
+            Slot 12
+            Amount | 60
+            Cash | 60
+            """,
+        ),
+        SampleBill(
+            "card slip with tip", "1,650.00",
+            """
+            THE COPPER POT
+            AMOUNT | Rs. 1,500.00
+            TIP | Rs. 150.00
+            TOTAL | Rs. 1,650.00
+            """,
+        ),
+    )
+
     /** The number of things between the sign and the total: "Total Rs. 12 720.00". */
     private val countsBesideTheTotal = listOf(
         SampleBill(
@@ -411,6 +716,376 @@ object SettledBills {
         ),
     )
 
+    /** What is left below a total, a discount or a fee, in words that are not read. */
+    private val discountsBelowTheTotal = listOf(
+        SampleBill(
+            "after discount below the bill amount", "2,250.00",
+            """
+            MOBILE CARE
+            Display replacement | 2,500.00
+            Bill Amount | 2,500.00
+            Discount | 250.00
+            After Discount | 2,250.00
+            """,
+        ),
+        SampleBill(
+            "net misread below the bill amount", "1,116.00",
+            """
+            GREEN MART
+            Rice | 840.00
+            Oil | 400.00
+            Bill Amount | 1,240.00
+            Discount 10% | 124.00
+            Net Arnount | 1,116.00
+            """,
+        ),
+        SampleBill(
+            "net payable misread below the grand total", "1,116.00",
+            """
+            CURTAIN HOUSE
+            Curtain cloth | 840.00
+            Stitching | 400.00
+            Grand Total | 1,240.00
+            Discount | 124.00
+            Net Payble | 1,116.00
+            """,
+        ),
+        SampleBill(
+            "net value below the grand total", "1,116.00",
+            """
+            CURTAIN HOUSE
+            Curtain cloth | 840.00
+            Stitching | 400.00
+            Grand Total | 1,240.00
+            Discount | 124.00
+            Net Value | 1,116.00
+            """,
+        ),
+        SampleBill(
+            "final below the total bill", "1,116",
+            """
+            CURTAIN HOUSE
+            Curtain cloth | 840
+            Stitching | 400
+            Total Bill | 1,240
+            Coupon | 124
+            Final | 1,116
+            """,
+        ),
+        SampleBill(
+            "bill amount, discount, net unreadable", null,
+            """
+            GREEN MART
+            Rice | 840.00
+            Oil | 400.00
+            Bill Amount | 1,240.00
+            Discount | 124.00
+            Net Arnount
+            """,
+        ),
+        SampleBill(
+            "grand total, discount told below", "1,116.00",
+            """
+            GREEN MART
+            Rice | 840.00
+            Oil | 400.00
+            Discount | 124.00
+            Grand Total | 1,116.00
+            Total Discount | 124.00
+            """,
+        ),
+        SampleBill(
+            "discount and round off to a misread word", "1,116.00",
+            """
+            GREEN MART
+            Rice | 840.50
+            Oil | 400.00
+            Bill Amount | 1,240.50
+            Discount | 124.05
+            Round off | -0.45
+            Net Arnount | 1,116.00
+            """,
+        ),
+        SampleBill(
+            "discount rounded without a word", "1,116.00",
+            """
+            GREEN MART
+            Rice | 840.50
+            Oil | 400.00
+            Bill Amount | 1,240.50
+            Discount | 124.05
+            Net Arnount | 1,116.00
+            """,
+        ),
+        SampleBill(
+            "discount, then paid the rest", "2,250.00",
+            """
+            MOBILE CARE
+            Display replacement | 2,500.00
+            Bill Amount | 2,500.00
+            Discount | 250.00
+            After Discount | 2,250.00
+            Cash | 2,300.00
+            Change | 50.00
+            """,
+        ),
+        SampleBill(
+            "sub total misread total", "540.00",
+            """
+            CURRY LEAF KITCHEN
+            Item total | 500.00
+            Delivery fee | 40.00
+            Tctal | 540.00
+            """,
+        ),
+        SampleBill(
+            "fare, reservation, unread word for the total", "585",
+            """
+            SOUTH EXPRESS TRAVELS
+            Fare | 500
+            Reservation | 40
+            Superfast | 45
+            Tctal | 585
+            """,
+        ),
+        SampleBill(
+            "fare with extras, no total", null,
+            """
+            SOUTH EXPRESS TRAVELS
+            Fare | 500.00
+            Reservation | 40.00
+            Superfast | 45.00
+            """,
+        ),
+        SampleBill(
+            "taxi with toll", "438.00",
+            """
+            CITY CABS
+            Trip Fare | 398.00
+            Toll | 40.00
+            Tctal | 438.00
+            """,
+        ),
+        SampleBill(
+            "discount below grand total, net amt misread", "950.00",
+            """
+            VASTRA FASHIONS
+            Kurta | 1,000.00
+            Grand Total | 1,000.00
+            Special Discount | 50.00
+            Nel Amt | 950.00
+            Card | 950.00
+            """,
+        ),
+        SampleBill(
+            "two discounts and an unnamed rest", "1,700.00",
+            """
+            VASTRA FASHIONS
+            Saree | 2,000.00
+            Bill Amount | 2,000.00
+            Discount | 200.00
+            Coupon | 100.00
+            Amt after all | 1,700.00
+            """,
+        ),
+        SampleBill(
+            "discount and gst then a misread total", "1,062.00",
+            """
+            VASTRA FASHIONS
+            Saree | 1,000.00
+            Sub Total | 1,000.00
+            Discount | 100.00
+            GST 18% | 162.00
+            Tolol | 1,062.00
+            """,
+        ),
+        SampleBill(
+            "grand total with the discount in it", "900.00",
+            """
+            VASTRA FASHIONS
+            Saree | 1,000.00
+            Discount | 100.00
+            Grand Total | 900.00
+            Your discount today | 100.00
+            """,
+        ),
+        SampleBill(
+            "total discounts with a minus, no total after", null,
+            """
+            SHOP ONLINE
+            Total Product Price | ₹482
+            Total Discounts | -₹50
+            """,
+        ),
+    )
+
+    /** A table of taxes without its heading below the bill's total. */
+    private val taxTables = listOf(
+        SampleBill(
+            "tax table without a heading, two taxes", "5,900.00",
+            """
+            STEEL WORLD
+            Steel Almirah | 5,000.00
+            Output CGST | 450.00
+            Output SGST | 450.00
+            Total | 1 nos | ₹ 5,900.00
+            9403 | 5,000.00 | 9% | 450.00 | 9% | 450.00 | 900.00
+            Total | 5,000.00 | 450.00 | 450.00 | 900.00
+            """,
+        ),
+        SampleBill(
+            "tax table without heading, igst", "11,800.00",
+            """
+            STEEL WORLD
+            Office Table | 10,000.00
+            IGST 18% | 1,800.00
+            Total | ₹ 11,800.00
+            9403 | 10,000.00 | 18% | 1,800.00 | 1,800.00
+            Total | 10,000.00 | 1,800.00 | 1,800.00
+            """,
+        ),
+        SampleBill(
+            "tax table without heading, half read", "5,900.00",
+            """
+            STEEL WORLD
+            Steel Almirah | 5,000.00
+            Output CGST | 450.00
+            Output SGST | 450.00
+            Total | ₹ 5,900.00
+            9403 | 5,000.00 | 450.00 | 450.00
+            Total | 5,000.00 | 450.00 | 450.00
+            """,
+        ),
+        SampleBill(
+            "gst invoice, table without a heading, two rates", "2,300.00",
+            """
+            STEEL WORLD
+            Rack | 1,000.00
+            Lamp | 1,000.00
+            CGST | 150.00
+            SGST | 150.00
+            Total | 2,300.00
+            9403 | 1,000.00 | 90.00 | 90.00 | 180.00
+            9405 | 1,000.00 | 60.00 | 60.00 | 120.00
+            Total | 2,000.00 | 150.00 | 150.00 | 300.00
+            """,
+        ),
+    )
+
+    /** "NET" alone: before the taxes, or after a discount. */
+    private val beforeTaxes = listOf(
+        SampleBill(
+            "pub, tax misread", "31.50",
+            """
+            THE OLD PUB
+            2 Pint Lager | £11.00
+            1 Fish & Chips | £14.50
+            1 Side Salad | £6.00
+            TOTAL | £31.50
+            VISA CONTACTLESS | £31.50
+            VOT @ 20% | £5.25
+            NET | £26.25
+            """,
+            form = "GBP",
+        ),
+        SampleBill(
+            "pub, no total", "31.50",
+            """
+            THE OLD PUB
+            2 Pint Lager | £11.00
+            1 Fish & Chips | £14.50
+            1 Side Salad | £6.00
+            VISA CONTACTLESS | £31.50
+            VAT @ 20% | £5.25
+            NET | £26.25
+            """,
+            form = "GBP",
+        ),
+        SampleBill(
+            "pub, total not read", "31.50",
+            """
+            THE OLD PUB
+            2 Pint Lager | £11.00
+            1 Fish & Chips | £14.50
+            1 Side Salad | £6.00
+            TOTAL
+            VISA CONTACTLESS | £31.50
+            VAT @ 20% | £5.25
+            NET | £26.25
+            """,
+            form = "GBP",
+        ),
+        SampleBill(
+            "uk, net below vat, no card", null,
+            """
+            THE OLD PUB
+            VAT @ 20% | £5.25
+            NET | £26.25
+            """,
+            form = "GBP",
+        ),
+        SampleBill(
+            "uk, vat misread and no card", "31.50",
+            """
+            THE OLD PUB
+            2 Pint Lager | £11.00
+            1 Fish & Chips | £14.50
+            1 Side Salad | £6.00
+            TOTAL | £31.50
+            VOT @ 20% | £5.25
+            NET | £26.25
+            """,
+            mayBeEmpty = true,
+            form = "GBP",
+        ),
+        SampleBill(
+            "small printer, net after the discount", "551.00",
+            """
+            SPICE COURT
+            Dosa | 280.00
+            Idli | 300.00
+            Total | 580.00
+            Disc 5% | 29.00
+            NET | 551.00
+            """,
+        ),
+        SampleBill(
+            "small printer, net after taxes", "588.00",
+            """
+            SPICE COURT
+            Thali | 560.00
+            CGST | 14.00
+            SGST | 14.00
+            NET | 588.00
+            """,
+        ),
+        SampleBill(
+            "uk shop, goods and vat below", "31.50",
+            """
+            THE OLD PUB
+            Pie | £12.00
+            Ale | £19.50
+            Total | £31.50
+            Goods | £26.25
+            VAT | £5.25
+            """,
+            form = "GBP",
+        ),
+        SampleBill(
+            "german, netto and mwst below", "23.80",
+            """
+            BAECKEREI
+            Brot | 11,90 €
+            Kuchen | 11,90 €
+            Summe | 23,80 €
+            Netto | 20,00 €
+            MwSt 19% | 3,80 €
+            EC Karte | 23,80 €
+            """,
+            form = "EUR",
+        ),
+    )
+
     /** Receipts for money that say nothing is left to pay, and a minus in brackets. */
     private val nothingDue = listOf(
         SampleBill(
@@ -480,5 +1155,5 @@ object SettledBills {
         ),
     )
 
-    val all: List<SampleBill> = countsBesideTheTotal + tags + nothingDue
+    val all: List<SampleBill> = twoPayments + countsBesideTheTotal + tags + discountsBelowTheTotal + taxTables + beforeTaxes + nothingDue
 }
