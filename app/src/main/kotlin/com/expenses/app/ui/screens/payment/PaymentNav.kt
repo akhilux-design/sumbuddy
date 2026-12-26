@@ -539,7 +539,7 @@ private fun AddTabRoute(navController: NavController, contentPadding: PaddingVal
                         // The split pages are the draft's: they stay as long as it does (openAdd).
                         navController.currentBackStackEntry?.savedStateHandle?.run {
                             set(SPLIT_DAY_KEY, state.today.toEpochDay())
-                            set(SPLIT_PHOTO_KEY, state.photoName)
+                            set(SPLIT_PHOTO_KEY, viewModel.photoForSplit())
                         }
                         navController.navigate(SplitTyped(draft.encode())) { launchSingleTop = true }
                     }
@@ -634,7 +634,7 @@ private fun AddExpenseRoute(navController: NavController, entry: NavBackStackEnt
                 // Split it for the typed expense; Add expense stays under it and leaves with Split. Sorted.'s Done.
                 AddExpenseEvent.Next -> viewModel.splitDraft()?.let { draft ->
                     once {
-                        entry.savedStateHandle[SPLIT_PHOTO_KEY] = state.photoName
+                        entry.savedStateHandle[SPLIT_PHOTO_KEY] = viewModel.photoForSplit()
                         navController.navigate(SplitTyped(draft.encode())) { launchSingleTop = true }
                     }
                 }

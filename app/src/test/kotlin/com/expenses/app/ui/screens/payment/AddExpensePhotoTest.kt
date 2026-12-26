@@ -208,10 +208,40 @@ class AddExpensePhotoTest {
         assertEquals(today, second.date)
         assertEquals("Mum's medicines", second.whatFor)
         assertEquals(setOf(PhotoField.AMOUNT, PhotoField.CATEGORY), second.photoFilled)
-        // One photo at a time: the first one's file goes once the second is read.
+        // One photo at a time: the first one's file goes as the second comes in.
         assertTrue(second.photoName != firstPhoto)
         assertTrue(firstPhoto in files.deletedFromCache)
         assertFalse(second.photoName in files.deletedFromCache)
+    }
+
+    /** The reader is still being downloaded: the first photo does not wait for that, as only this form knows its file. */
+    @Test fun theFirstPhotoGoesAsTheSecondComesInAlsoBeforeEitherIsRead() = runTest {
+        reader.readyOnPrepare = false
+        val vm = form()
+        val first = vm.after(AddExpenseEvent.PhotoPicked("content://media/picker/0/1")) { it.photoName != null }.photoName!!
+        val second = vm.after(AddExpenseEvent.PhotoPicked("content://media/picker/0/2")) { it.photoName != first }.photoName!!
+        assertEquals(PhotoUi.GettingReady(null), vm.state.value.photo)
+        assertFalse(files.cacheFile(first)!!.exists())
+        assertTrue(files.cacheFile(second)!!.exists())
+        assertEquals(second, vm.photoForSplit())
+    }
+
+    /** A photo that would come into the form under Split it is given up; the form keeps the one it has. */
+    @Test fun goingOnToSplitItGivesUpAPhotoStillBeingCopied() = runTest {
+        val slow = SlowCopies(files)
+        slow.release("content://media/picker/0/1")
+        val vm = form(photoFiles = slow)
+        val filled = vm.pick(PhotoSamples.bill)
+        vm.after(AddExpenseEvent.PhotoPicked(PICKED)) { it.photo == PhotoUi.Reading }
+
+        assertEquals(filled.photoName, vm.photoForSplit())
+        slow.release(PICKED)
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(listOf(PICKED), slow.givenUp)
+        assertEquals(filled.photoName, vm.state.value.photoName)
+        assertEquals(filled.photo, vm.state.value.photo)
+        assertTrue(files.cacheFile(filled.photoName!!)!!.exists())
     }
 
     @Test fun aLateGuessDoesNotOverwriteThePhotosCategory() = runTest {

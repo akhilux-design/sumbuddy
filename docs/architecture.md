@@ -1003,10 +1003,12 @@ form's part is `AddExpensePhotoRow.kt`, `PhotoSheet.kt` and `AddExpenseViewModel
   `filesDir/expense-photos` for one kept with an expense, at most 1,600 pixels on its long side, JPEG quality 80,
   written anew without its location or camera data. File names are made here and nothing else is ever opened. "Take a
   photo" hands the camera app one empty cache file through `PhotoFileProvider`, so the app has no camera permission;
-  "Choose from your photos" uses Android's photo picker, so it asks for no permission either. Deleting an expense
-  deletes its photo, and `KeptPhotoSweep` clears once a day what was left behind: at each start of the app, and as it
-  comes to the front on another day than the last sweep (`AppContainer.onForeground`). Not on the return from a form's
-  own camera or photo picker, nor while an expense is being added with its photo: the open forms say so (`PhotoForms`).
+  "Choose from your photos" uses Android's photo picker, so it asks for no permission either. A form has one photo: the
+  one before goes as the next comes in, and one still being copied when the form goes on to Split it is given up.
+  Deleting an expense deletes its photo, and `KeptPhotoSweep` clears once a day what was left behind: at each start of
+  the app, and as it comes to the front on another day than the last sweep (`AppContainer.onForeground`). Not on the
+  return from a form's own camera or photo picker, nor while an expense is being added with its photo: the open forms
+  say so (`PhotoForms`).
 - **The reader.** `PhotoReader` is the interface, `MlKitPhotoReader` the only class that knows ML Kit. Nothing of ML
   Kit runs before `prepare()`, on the first tap of the photo row: its start-up provider is taken out of the manifest.
   `prepare()` asks Google Play services for the models, which it downloads once; `readiness` says where that is, or

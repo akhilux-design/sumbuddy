@@ -826,14 +826,19 @@ class AddTabNavTest {
         assertEmptyForm()
     }
 
-    /** A photo comes into the form, and the typed split goes on over it to Split. Sorted., which stands on its form. */
-    private fun splitWithAPhoto(of: () -> AddExpenseViewModel): File {
+    /** The photo picker gives a photo, which comes into the form as its photo. */
+    private fun choosePhoto(of: () -> AddExpenseViewModel): File {
+        val before = of().state.value.photoName
         val uri = Uri.parse("content://photos/bill")
         shadowOf(RuntimeEnvironment.getApplication().contentResolver).registerInputStreamSupplier(uri) { byteArrayOf(1, 2, 3).inputStream() }
         of().onEventOnMain(AddExpenseEvent.PhotoPicked(uri.toString()))
-        waitFor("the photo") { of().state.value.photoName != null }
-        val photo = app.photoFiles.cacheFile(of().state.value.photoName!!)!!
-        assertTrue(photo.exists())
+        waitFor("the photo") { of().state.value.photoName != before }
+        return app.photoFiles.cacheFile(of().state.value.photoName!!)!!.also { assertTrue(it.exists()) }
+    }
+
+    /** A photo comes into the form, and the typed split goes on over it to Split. Sorted., which stands on its form. */
+    private fun splitWithAPhoto(of: () -> AddExpenseViewModel): File {
+        val photo = choosePhoto(of)
         if (!of().state.value.splitThis) of().onEventOnMain(AddExpenseEvent.SplitThisChanged(true))
         waitFor("the split's button") { shows("Next: choose split") }
         button("Next: choose split").performClick()
@@ -900,6 +905,36 @@ class AddTabNavTest {
         startSweeps()
         assertFalse("the photo of a split that was added", photo.exists())
         old.clear()
+    }
+
+    /**
+     * Two photos chosen one after the other in one form, the second before the first could be read: neither is left in the cache
+     * once the split was added and Android stopped the app on Split. Sorted., whether the page comes back or not.
+     */
+    @Test fun neitherOfTwoPhotosOfOneFormStaysBehindItsSplit() {
+        show()
+        val ways = listOf<Pair<String, () -> OldProcess>>(
+            "Done" to {
+                openedAgain().also {
+                    waitFor("Split. Sorted.") { on(SplitAdded::class) }
+                    compose.runOnUiThread { nav.leaveSplit(nav.currentBackStackEntry!!, undo = false, paymentId = null) }
+                }
+            },
+            "opened afresh" to { openedAfresh() },
+        )
+        for ((name, way) in ways) {
+            tap(MainTab.Add)
+            type("450", "Lunch")
+            val first = choosePhoto { viewModel() }
+            val second = splitWithAPhoto { viewModel() }
+            assertTrue(first != second)
+            val old = way()
+            startSweeps()
+            waitFor("$name: the second photo's end") { !second.exists() }
+            waitFor("$name: the first photo's end") { !first.exists() }
+            old.clear()
+            tap(MainTab.Home)
+        }
     }
 
     /** The page comes back with its Undo, which shows the form with its photo; so does the form, after another stop. */

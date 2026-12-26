@@ -1200,7 +1200,7 @@ class AddExpenseViewModel(
             PhotoUi.SetupFailed, PhotoUi.Offline -> {
                 tools.reader.prepare()
                 val name = current.photoName
-                if (name != null && reading?.isActive != true) read(name, previous = null)
+                if (name != null && reading?.isActive != true) read(name)
             }
             is PhotoUi.GettingReady, PhotoUi.Reading, PhotoUi.NeedsPlayServices -> Unit
         }
@@ -1315,23 +1315,34 @@ class AddExpenseViewModel(
         return name
     }
 
-    /** [name] is the form's photo now: the one before is deleted once this one is read (b4). */
+    /**
+     * [name] is the form's photo now, and the one before is deleted at once: nothing uses it any more, and only this form knows
+     * it. It must not wait for this one to be read, which can take a download, and Android may stop the app before.
+     */
     private fun takeIn(name: String) {
         val previous = form.value.photoName
         form.update { it.copy(photoName = name, photo = PhotoUi.Reading, news = null) }
-        read(name, previous)
+        read(name)
+        if (previous != null && previous != name) discard(previous)
     }
 
-    private fun read(name: String, previous: String?) {
+    private fun read(name: String) {
         val tools = photoTools ?: return
         reading?.cancel()
-        reading = viewModelScope.launch {
-            try {
-                readPhoto(tools, name)
-            } finally {
-                if (previous != null && previous != name) discard(previous)
-            }
+        reading = viewModelScope.launch { readPhoto(tools, name) }
+    }
+
+    /**
+     * The name of the form's photo as it goes on to Split it, or null for none: the pages above the form delete it with the
+     * split. A photo still being copied is given up, or it would come into the form under the split, where they do not know it.
+     */
+    fun photoForSplit(): String? {
+        if (copying != null) {
+            copying?.cancel()
+            copying = null
+            arrived(null)
         }
+        return form.value.photoName
     }
 
     /** Waits until the reader is ready, showing how getting ready goes, then reads [name] and fills the form (b5, b6). */
@@ -1470,7 +1481,7 @@ class AddExpenseViewModel(
                 owned -= name
                 form.update { it.copy(photoName = null, photo = noPhoto(tools)) }
             } else if (savedState.get<String>(PHOTO_OUTCOME_KEY) == null) {
-                read(name, previous = null)
+                read(name)
             }
         }
     }
