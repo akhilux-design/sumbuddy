@@ -179,19 +179,24 @@ object CreditMatching {
 
     /**
      * Whether [counterparty] is the name of [friend] as the person knows them: their first name and no word that is not theirs, titles
-     * and initials aside ("Mr. RAHUL MENON" and "Rahul M" for "Rahul Menon", not for "Rahul Sharma"). Or [counterpartyVpa] is
-     * the friend's own UPI ID. No list of words can tell every sentence from a name, so a word the friend is not known by asks:
+     * aside ("Mr. RAHUL MENON" for "Rahul Menon", not for "Rahul Sharma"), where an initial stands for one of their other words
+     * ("Rahul M" for "Rahul Menon", not "Rahul S"). Or [counterpartyVpa] is the friend's own UPI ID. No list of words can tell every sentence from a name, so a word the friend is not known by asks:
      * "Rahul Menon" for a friend saved as "Rahul" costs a tap.
      */
     private fun isTheirName(friend: OwingFriend, counterparty: String?, counterpartyVpa: String?): Boolean {
         val vpa = counterpartyVpa?.trim()?.lowercase()
         if (!vpa.isNullOrEmpty() && friend.transfers.any { it.upiId?.trim()?.lowercase() == vpa }) return true
-        val said = wholeName(counterparty)
-        return friend.names.any { name -> wholeName(name).let { theirs -> theirs.firstOrNull() in said && theirs.containsAll(said) } }
+        val (initials, said) = nameWords(counterparty).partition { INITIAL.matches(it) }
+        return friend.names.any { name ->
+            val theirs = nameWords(name)
+            val firstName = theirs.firstOrNull { !INITIAL.matches(it) }
+            val notSaid = theirs - said.toSet()
+            firstName in said && theirs.containsAll(said) && initials.all { initial -> notSaid.any { it.startsWith(initial) } }
+        }
     }
 
-    private fun wholeName(name: String?): Set<String> =
-        name.orEmpty().lowercase().split(NAME_SPLIT).filterNot { it.isEmpty() || it in TITLES || INITIAL.matches(it) }.toSet()
+    private fun nameWords(name: String?): Set<String> =
+        name.orEmpty().lowercase().split(NAME_SPLIT).filterNot { it.isEmpty() || it in TITLES }.toSet()
 
     /**
      * Whether the SMS names [friend]: the UPI ID it prints is the friend's, or the friend's first name is one of the

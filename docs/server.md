@@ -2067,7 +2067,7 @@ the phone number they were added by, or the first name). Only rupees are matched
   up, may predate the debt), is compared, on the phone, with transfers where someone owes
   me exactly that amount. One candidate whose name matches the SMS counterparty (case-insensitive word match; the name in a
   payment app's alert must be the friend's own, since 1.0.0: their first name and no word that is not in the name the person knows them by,
-  titles and initials aside, or their UPI ID. "Rahul Menon" is asked about when the friend is saved as "Rahul"): record the settlement(s) at once and post "All square with Rahul". Same amount, unclear name: show Money received ("Was this
+  titles aside, an initial standing for one of their other words, or their UPI ID. "Rahul Menon" is asked about when the friend is saved as "Rahul"): record the settlement(s) at once and post "All square with Rahul". Same amount, unclear name: show Money received ("Was this
   Rahul paying you back?"); "Yes, clear it" records it. Several groups: one settlement per group for each transfer.
   Money into an account the person switched off is left alone (no settlement, no notification, Money received shows
   nothing), as everywhere else in the app. Only the settlement goes to the server; the SMS stays on the phone.

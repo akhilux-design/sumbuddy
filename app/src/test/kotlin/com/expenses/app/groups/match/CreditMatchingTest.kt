@@ -43,17 +43,19 @@ class CreditMatchingTest {
 
     /**
      * An alert prints the name the payer has in the app, and a sentence can stand in its place. Only the name the person knows the
-     * friend by settles, whole, with a title or initials: every other word asks, whatever it is.
+     * friend by settles, whole, with a title or an initial of theirs: every other word asks, whatever it is.
      */
     @Test fun anAlertsNameMustBeTheFriendsOwn() {
         fun alert(name: String?, vpa: String? = null, of: OwingFriend = rahul) =
             CreditMatching.match(200_000, name, vpa, listOf(priya, of), wholeName = true)
         val known = rahul.copy(transfers = rahul.transfers.map { it.copy(name = "Rahul Mehta", upiId = "rahul@okaxis") })
-        for (name in listOf("Rahul", "RAHUL MEHTA", "Mr Rahul Mehta", "Rahul M", "K. Rahul", "MEHTA RAHUL")) assertEquals(name, CreditMatch.Clear(known), alert(name, of = known))
+        for (name in listOf("Rahul", "RAHUL MEHTA", "Mr Rahul Mehta", "Rahul M", "M. Rahul", "MEHTA RAHUL")) assertEquals(name, CreditMatch.Clear(known), alert(name, of = known))
         val others = listOf(
             "Rahul Unsuccessfully", "Rahul Supposedly", "Rahul Falsely", "Rahul Allegedly", "Rahul Partly", "Rahul Reportedly", "Rahul Possibly", "Rahul Attempted",
             "Rahul Offered", "Rahul Via Priya", "Rahul Apparently", "Rahul Denies", "Rahul Undone", "Rahul Void", "Rahul Incomplete", "Rahul Draft", "Rahul Fraud",
             "Rahul Through Priya", "Last November Rahul", "Sunita Rahul", "Dr Asha Rahul Shah", "RAHULKUMAR", "Rahul Menon", "Mehta", null,
+            // An initial is one of their other words, not the first name's own letter and not another's.
+            "RAHUL S", "K. Rahul", "Rahul R", "Rahul M S",
         )
         for (name in others) assertTrue("$name", alert(name, of = known) is CreditMatch.Ask)
         // A UPI ID is one person's, and a friend known by a first name alone is not known by another.
@@ -63,6 +65,19 @@ class CreditMatchingTest {
         assertTrue(alert("Rahul Mehta", of = first) is CreditMatch.Ask)
         // The bank's SMS is matched as before, by the first name among its words.
         for (name in listOf("MEHTA RAHUL", "RAHUL MENON")) assertEquals(name, CreditMatch.Clear(rahul), CreditMatching.match(200_000, name, null, listOf(priya, rahul)))
+    }
+
+    @Test fun anInitialOfASavedNameIsReadToo() {
+        fun alert(name: String, saved: String): CreditMatch {
+            val of = rahul.copy(name = saved, transfers = rahul.transfers.map { it.copy(name = saved, upiId = null) })
+            return CreditMatching.match(200_000, name, null, listOf(priya, of), wholeName = true)
+        }
+        for ((name, saved) in listOf("S KUMAR" to "S Kumar", "KUMAR" to "S Kumar", "A P J KALAM" to "A P J Kalam", "RAMESH K V" to "Ramesh Venkat Krishna")) {
+            assertTrue("$name for $saved", alert(name, saved) is CreditMatch.Clear)
+        }
+        for ((name, saved) in listOf("R KUMAR" to "S Kumar", "RAHUL S" to "Rahul", "RAMESH K K" to "Suresh Kumar", "S" to "S")) {
+            assertTrue("$name for $saved", alert(name, saved) is CreditMatch.Ask)
+        }
     }
 
     @Test fun twoCandidatesClearOnlyTheOneNamed() {
