@@ -73,7 +73,7 @@ enum class ThemeChoice {
  * add-tile dialog) and whenever Quick Settings shows it, cleared when the person removes it. You > More and its sheet
  * read it (B 34 to B 39).
  * @param smsCutNoteDismissed true once the person tapped "Got it" on the note about the banks' SMS for small payments
- * (build/keep/v1.0.0/spec.md b9; design/spec/v1.0.0 D 70 to D 80): Home shows it after onboarding until then, and never
+ * (spec.md b9; design/spec/README.md D 70 to D 80): Home shows it after onboarding until then, and never
  * again on this install.
  * @param paymentNotificationsOn 1.0.0 part A (spec.md b6): true while the person wants payments read from payment
  * notifications. Off until they turn it on.
@@ -265,7 +265,7 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
 
     /**
      * Remembers that the form of Add expense typed at [typedAt] (epoch milliseconds) was added as the row [expenseId]
-     * (1.0.0 part J, spec-J.md R34a; W12 review, build/keep/v1.0.0/questions.md BW12-7). A form left before its save ended
+     * (1.0.0 part J, spec-J.md R34a; W12 review, questions.md BW12-7). A form left before its save ended
      * is kept by Android as it was then, and may come back after a stop; by this it knows it was added, whatever became of
      * the row since. Only the moment and the row's id are kept, on this phone, for the last few forms.
      */
@@ -281,7 +281,7 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
         .firstOrNull { it.substringBefore(':') == "$typedAt" }?.substringAfter(':')?.toLongOrNull()
 
     /**
-     * Home's question list (1.0.0 part I, build/keep/v1.0.0/spec-I.md b3, c1): the money in the app may ask "Is this
+     * Home's question list (1.0.0 part I, spec-I.md b3, c1): the money in the app may ask "Is this
      * income?" about, newest arrival first. Only expense ids and arrival times are kept, on this phone. An entry leaves
      * when its question is answered, when its money in is counted, linked, ignored or deleted ([removeIncomeAsk]), and
      * 30 days after it arrived ([pruneIncomeAsks]). Entries that do not read are left out.

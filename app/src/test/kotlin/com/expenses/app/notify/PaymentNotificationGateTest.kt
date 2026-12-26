@@ -41,7 +41,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowLog
 
 /**
- * Which notifications the payment notification listener reads (1.0.0, part A; build/keep/v1.0.0/spec.md b2), gate by
+ * Which notifications the payment notification listener reads (1.0.0, part A; spec.md b2), gate by
  * gate in their order, and that nothing of a notification reaches a log. Every notification here is made up.
  */
 @RunWith(RobolectricTestRunner::class)

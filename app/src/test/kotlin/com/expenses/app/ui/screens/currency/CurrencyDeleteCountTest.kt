@@ -15,7 +15,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 
 /**
- * "Delete US dollars?" counts income typed by hand apart from the payments (1.0.0 part I, build/keep/v1.0.0/spec-I.md
+ * "Delete US dollars?" counts income typed by hand apart from the payments (1.0.0 part I, spec-I.md
  * b10; G 187): "6 payments, 1 income and 1 loan".
  */
 @RunWith(RobolectricTestRunner::class)

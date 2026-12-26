@@ -8,7 +8,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
 /**
- * Which payment notifications were already read (1.0.0, part A; build/keep/v1.0.0/spec.md b5 and (c)), so each post is
+ * Which payment notifications were already read (1.0.0, part A; spec.md b5 and (c)), so each post is
  * handled exactly once and the same alert posted again is not a second payment. Holds hashed keys and outcomes, never
  * the notification's text.
  */

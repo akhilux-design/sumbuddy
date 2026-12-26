@@ -38,7 +38,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 
 /**
- * The Photo section of Expense detail (1.0.0 part F4, build/keep/v1.0.0/spec-F.md b10, F 176; step S15), after the list
+ * The Photo section of Expense detail (1.0.0 part F4, spec-F.md b10, F 176; step S15), after the list
  * card on every page of a row with a kept photo: the label PHOTO (the section label of ORIGINAL MESSAGE), 8 below it a
  * card 184 high across the page, radius 16, on `color/bg/surface`, with the photo as a centre crop, and 8 below that the
  * Caption "Kept on this phone only. Never sent to groups or Family." The section starts 16 under the list card (the page's

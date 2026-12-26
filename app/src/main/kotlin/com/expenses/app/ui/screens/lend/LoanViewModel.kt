@@ -46,7 +46,7 @@ import kotlinx.coroutines.launch
  * [savedState] while Android stops the app, as the other forms of lending keep theirs; whether a repayment is being
  * written, its error and the count of refused tries are not.
  *
- * 1.0.0 part E3 (S13a; build/keep/v1.0.0/spec-E.md E 136 to E 141, b9, b10): a borrowed loan has no Remind; a part of
+ * 1.0.0 part E3 (S13a; spec-E.md E 136 to E 141, b9, b10): a borrowed loan has no Remind; a part of
  * it paid by a paying-back payment names that payment, and "Remove" on it takes the payment's whole mark back (every
  * part, on every loan, and the lent loan made from its extra), as the question says.
  *

@@ -5,7 +5,7 @@ import com.expenses.parser.ParseResult
 import java.security.MessageDigest
 
 /**
- * The keys a read notification is remembered by (1.0.0, part A; build/keep/v1.0.0/spec.md (c) and b5), so each post is
+ * The keys a read notification is remembered by (1.0.0, part A; spec.md (c) and b5), so each post is
  * handled once and the same alert posted again is not a second payment. Each is SHA-256 over the joined values with a
  * fixed separator, in hex, cut to its first 32 characters: never the values themselves. The notification's key
  * (`StatusBarNotification.key`, which can hold a Gmail account name) and its text are never kept.

@@ -15,7 +15,7 @@ enum class Grouping {
 }
 
 /**
- * How one currency's money looks and is typed (1.0.0, build/keep/v1.0.0/spec-G.md b2). Get one with [of]; rupees are
+ * How one currency's money looks and is typed (1.0.0, spec-G.md b2). Get one with [of]; rupees are
  * written here in full, so nothing about rupees depends on the phone's currency data, and every other currency comes
  * from Android's `android.icu` data for English (India).
  *
@@ -132,7 +132,7 @@ class CurrencyInfo private constructor(
 }
 
 /**
- * The currency Tag a screen shows after or under its title (1.0.0, build/keep/v1.0.0/plan-1.0.md 2.7): the code of the
+ * The currency Tag a screen shows after or under its title (1.0.0, plan-1.0.md 2.7): the code of the
  * open [currency] ("USD") while it is not rupees; null in rupees, which show no Tag and look exactly as before.
  */
 fun currencyTag(currency: String): String? = currency.takeUnless { it == Expense.INR }

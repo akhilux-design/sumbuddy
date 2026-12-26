@@ -57,7 +57,7 @@ data object PrivacyPromise
 data object SmsPermission
 
 /**
- * One more step for SMS (design/spec/v1.0.0 C 50 to C 52): Android 15 or later refused SMS access by itself because
+ * One more step for SMS (design/spec/README.md C 50 to C 52): Android 15 or later refused SMS access by itself because
  * the app was installed from a downloaded file, and the person must allow restricted settings in App info once.
  */
 @Serializable
@@ -96,7 +96,7 @@ data object Home
 data object Groups
 
 /**
- * The Add tab (design/spec/v1.0.0 J 300 to J 302): the form that adds an expense or income by hand, above the bar. It
+ * The Add tab (design/spec/README.md J 300 to J 302): the form that adds an expense or income by hand, above the bar. It
  * carries no values: an entry that comes back keeps the values it was first made with, and what a way in asks for is
  * new on every open. [AddExpense] is the same form as a page of its own.
  */
@@ -203,7 +203,7 @@ data class ExpenseDetail(val expenseId: Long)
  *
  * @param groupId the group to split it with, when opened from a Group page's "Add" ("Split this" starts on, with that
  * group); null from Your month.
- * @param income 1.0.0 part I (build/keep/v1.0.0/spec-I.md b5, I 267): the form's switch opens on Income ("+ Add income"
+ * @param income 1.0.0 part I (spec-I.md b5, I 267): the form's switch opens on Income ("+ Add income"
  * on Month view); false from a group. A Boolean, never an enum
  * (`RouteArgumentsTest`).
  * @param day 1.0.0 part I: the day the form starts on, as an epoch day (the last day of a past month that Month view
@@ -270,7 +270,7 @@ data object TrackingStartDate
 data object TurnOnSmsTracking
 
 /**
- * One more step for SMS (design/spec/v1.0.0 C 53) after [TurnOnSmsTracking], when Android refused SMS access by itself
+ * One more step for SMS (design/spec/README.md C 53) after [TurnOnSmsTracking], when Android refused SMS access by itself
  * because the app was installed from a downloaded file. Tracking turns on once access is allowed.
  */
 @Serializable
@@ -609,7 +609,7 @@ data class LoanAdded(val loanId: Long)
  * to come back. A push screen, entered from Home's LENT card (C 50), You > More's "Lent to friends" (C 53) and the "See
  * everything you lent" row of [LoanAdded] and [LoanRepaid]. Owned by the lend feature.
  *
- * 1.0.0 part E3 (S13a; build/keep/v1.0.0/spec-E.md E 128 to E 132): "Lent and borrowed", with a Lent | Borrowed toggle
+ * 1.0.0 part E3 (S13a; spec-E.md E 128 to E 132): "Lent and borrowed", with a Lent | Borrowed toggle
  * that switches the side in place; the route keeps the side it opened on, so Back returns to it.
  *
  * The side is a [LoanDirection]'s name, never the enum itself: Navigation finds an enum argument's class by its name,
@@ -715,7 +715,7 @@ data class EditLoan(val loanId: Long)
 // ---- 1.0.0 part E1 (S11): money in marked as borrowed. ----
 
 /**
- * Borrowed from a friend (build/keep/v1.0.0/spec-E.md E 102 to E 107): who lent the money in, and a note. A modal, opened
+ * Borrowed from a friend (spec-E.md E 102 to E 107): who lent the money in, and a note. A modal, opened
  * from "Borrowed from a friend" on the money in's Expense detail (E 100, E 101), and in Money received's place by "Rahul
  * lent me this" (E 111). "Mark as borrowed" replaces it with [LoanAdded] (E 108). Owned by the lend feature.
  *
@@ -725,7 +725,7 @@ data class EditLoan(val loanId: Long)
 @Serializable
 data class BorrowPayment(val creditExpenseId: Long, val personId: Long? = null)
 
-// ---- 1.0.0 part A (S6): Payment notifications (build/keep/v1.0.0/spec.md b6; design/spec/v1.0.0 A 02 to A 10) ----
+// ---- 1.0.0 part A (S6): Payment notifications (spec.md b6; design/spec/README.md A 02 to A 10) ----
 
 /**
  * Payment notifications' intro (A 02, A 09): what the feature reads and keeps, then Android's Notification access. A
@@ -746,7 +746,7 @@ data object PayNotif
 // ---- 1.0.0 part E2 (W4 lane 2): a payment paying back money borrowed. ----
 
 /**
- * Lent or paid back (build/keep/v1.0.0/spec-E.md E 115 to E 118, E 107): whether a payment was lent to a friend or pays
+ * Lent or paid back (spec-E.md E 115 to E 118, E 107): whether a payment was lent to a friend or pays
  * back money borrowed; steps Choose (E 115, E 116), Who (E 117) and Extra (E 118) inside one screen. A modal, opened by
  * "Lent or paid back" on Home's payment card, Review payments' Lent, Add to expenses and Expense detail (wired in W5).
  * Continue with "Lent to …" replaces it with [LendPayment]; marking replaces it with [PaidBack]. Owned by the lend
@@ -766,7 +766,7 @@ data class PayBack(val debitExpenseId: Long)
 @Serializable
 data class PaidBack(val debitExpenseId: Long)
 
-// ---- 1.0.0 part G1 prepared (W4 lane 2): the currency screens (build/keep/v1.0.0/spec-G.md b3, b4) ----
+// ---- 1.0.0 part G1 prepared (W4 lane 2): the currency screens (spec-G.md b3, b4) ----
 
 /**
  * Add a currency (G 188 to G 192): every current currency but rupees, SUGGESTED first, with search; a tap asks "Keep US
@@ -776,7 +776,7 @@ data class PaidBack(val debitExpenseId: Long)
 @Serializable
 data object AddCurrency
 
-// ---- 1.0.0 part F prepared (W5 lane 2): the photo kept with an expense (build/keep/v1.0.0/spec-F.md b10, (c)) ----
+// ---- 1.0.0 part F prepared (W5 lane 2): the photo kept with an expense (spec-F.md b10, (c)) ----
 
 /**
  * The photo kept with an expense (F 177): the whole photo with zoom, and "Remove photo", which asks first (F 178). A push
@@ -787,7 +787,7 @@ data object AddCurrency
 @Serializable
 data class ExpensePhoto(val expenseId: Long)
 
-// ---- 1.0.0 part I (S21): income (build/keep/v1.0.0/spec-I.md b4, I 284 to I 287, I 295) ----
+// ---- 1.0.0 part I (S21): income (spec-I.md b4, I 284 to I 287, I 295) ----
 
 /**
  * The Count as income sheet for money in (I 284): the five income categories, "Every time from <payer>" and "Count as

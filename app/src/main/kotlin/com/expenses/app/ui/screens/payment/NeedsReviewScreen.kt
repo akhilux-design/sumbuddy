@@ -54,7 +54,7 @@ private val CheckCardStroke = 1.5.dp
 /**
  * Needs review (design 02-everyday/19-needs-review): bank messages that could not be read for sure. The open one
  * is a card with the message, the amount (filled in when the text has one), "Paid to" ("From" for a message read as money
- * that came in, design/spec/v1.0.0 G 228d), Save and Skip; the others are folded rows marked "Check this" that open
+ * that came in, design/spec/README.md G 228d), Save and Skip; the others are folded rows marked "Check this" that open
  * when tapped. With nothing left, an empty state says so.
  *
  * @param state what to show; see [NeedsReviewUiState].

@@ -51,7 +51,7 @@ import kotlinx.coroutines.flow.stateIn
  * ([ActivitySearchQuery]: payee, note, category or amount) and says how many match and what they count for the person.
  * While it is open the list reads up to [SEARCH_LIMIT] payments instead of [LIST_LIMIT], so older ones are found too.
  *
- * Income (1.0.0 part I, build/keep/v1.0.0/spec-I.md b12): money in that counts as income in the open currency is one of
+ * Income (1.0.0 part I, spec-I.md b12): money in that counts as income in the open currency is one of
  * the added payments, so it is listed once, under All and Me, and alone under the Income chip, which reads up to
  * [SEARCH_LIMIT] payments too (income of every month). It is never under Family or Splits and never spending. Search
  * finds it by its category's name as well; it adds to a search's total only under Income.

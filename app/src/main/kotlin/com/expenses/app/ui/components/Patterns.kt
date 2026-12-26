@@ -94,10 +94,10 @@ fun SectionLabel(text: String, modifier: Modifier = Modifier) {
  * search button on Activity (v0.3.3 73).
  * @param currencyTag 1.0.0: the code of the open currency ("USD") while it is not rupees, else null
  * ([com.expenses.app.ui.format.currencyTag]). It shows as a Neutral [Tag] 8 after the title, centred on it (G 206,
- * build/keep/v1.0.0/plan-1.0.md 2.7), or 4 under it, as on a [TopBar], when both do not fit on one line beside the
+ * plan-1.0.md 2.7), or 4 under it, as on a [TopBar], when both do not fit on one line beside the
  * buttons (a narrow phone, a large text size); screen readers read one heading, "Activity, US dollars". Null draws the
  * header exactly as before.
- * @param actionDescription 1.0.0 part I (build/keep/v1.0.0/spec-I.md b12): what screen readers say for the button in
+ * @param actionDescription 1.0.0 part I (spec-I.md b12): what screen readers say for the button in
  * place of [actionLabel] ("Add expense or income" for Activity's "+ Add"); null reads the label.
  */
 @Composable

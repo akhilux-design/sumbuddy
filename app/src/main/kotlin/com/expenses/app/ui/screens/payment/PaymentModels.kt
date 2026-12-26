@@ -77,7 +77,7 @@ private val DecimalComma = Regex(""",(\d{1,2})$""")
 /**
  * The amount the person typed, in minor units of [currency] (paise for rupees), or null when it is empty, zero, above
  * the currency's cap ([CurrencyInfo.capMinor]), not a number, or has more decimals than the currency has (1.0.0,
- * build/keep/v1.0.0/spec-G.md b2).
+ * spec-G.md b2).
  *
  * - Rupees exactly as before 1.0.0: the rupee sign, "Rs", commas and spaces are allowed, so "₹1,200.50" gives 120050.
  * - Any other currency: its mark or its code may come first ("$12.50", "USD 12.50"), commas group, and with no point

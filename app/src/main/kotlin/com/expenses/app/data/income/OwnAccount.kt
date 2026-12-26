@@ -3,7 +3,7 @@ package com.expenses.app.data.income
 import com.expenses.app.ui.format.PayeeKinds
 
 /**
- * Money the person moved from an account of their own (1.0.0 part I, build/keep/v1.0.0/spec-I.md b2, edge 12): it is
+ * Money the person moved from an account of their own (1.0.0 part I, spec-I.md b2, edge 12): it is
  * never income by itself, whatever its message says. All the app can tell it by is the payer's name. Read by the SMS
  * reader and the update pass ([MoneyInRead.ownAccount]) and by the Count as income sheet's line "This looks like money
  * from your own account."

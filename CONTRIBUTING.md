@@ -25,6 +25,9 @@ now.
   answers as the server (`server/test/vectors/`).
 - Versions live in `gradle/libs.versions.toml`.
 - `docs/product.md` holds the product decisions; read it before changing behaviour.
+- Comments name some of the maintainer's working notes, which are not in this repository: `spec.md`, `spec-E.md` to
+  `spec-J.md`, `plan-1.0.md`, `questions.md`, `not-drawn.md`. What they decided is in `docs/`. A letter and a number, like "I 250", is a
+  drawing of 1.0.0: the table "Design numbers of 1.0.0" in `design/spec/README.md` gives its file.
 
 ## Build and test
 

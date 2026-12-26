@@ -222,7 +222,7 @@ class StatsExportTest {
     }
 
     @Test fun anotherCurrencysFileNamesItsCode() {
-        // 1.0.0 part G (S18, build/keep/v1.0.0/spec-G.md b12, G 212): rupees' names are unchanged.
+        // 1.0.0 part G (S18, spec-G.md b12, G 212): rupees' names are unchanged.
         assertEquals("sumbuddy-USD-2026-11.csv", StatsCsv.fileName("sumbuddy", november, today, "USD"))
         assertEquals("sumbuddy-2026-11.csv", StatsCsv.fileName("sumbuddy", november, today, "INR"))
         assertEquals(

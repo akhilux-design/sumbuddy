@@ -36,7 +36,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * Payment notifications' screens (1.0.0, part A; build/keep/v1.0.0/spec.md b6): the apps found and their switches, the
+ * Payment notifications' screens (1.0.0, part A; spec.md b6): the apps found and their switches, the
  * counts, which tip, the main switch, the access checks on coming back, and every row of b6's table.
  */
 @OptIn(ExperimentalCoroutinesApi::class)

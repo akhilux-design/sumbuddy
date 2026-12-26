@@ -40,7 +40,7 @@ enum class CannotSplitReason {
     LENT,
 
     /**
-     * 1.0.0 part E2 (S12, build/keep/v1.0.0/spec-E.md E 125): a payment marked as paying back money borrowed: it is not
+     * 1.0.0 part E2 (S12, spec-E.md E 125): a payment marked as paying back money borrowed: it is not
      * split.
      */
     PAID_BACK,

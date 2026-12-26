@@ -31,7 +31,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * 1.0.0 part G (W9 review, BW9-2; build/keep/v1.0.0/spec-G.md decision 7, R12): Family is rupees only. Add to expenses
+ * 1.0.0 part G (W9 review, BW9-2; spec-G.md decision 7, R12): Family is rupees only. Add to expenses
  * (Home's dollar card "Add", the notification's Add) and Expense detail's Edit never save a payment in another currency
  * as Family, nor its "Do this every time" rule; the repository keeps it so whatever a screen asks. US dollars are added.
  */

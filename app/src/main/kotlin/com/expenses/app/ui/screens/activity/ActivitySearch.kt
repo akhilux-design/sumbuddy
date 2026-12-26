@@ -14,7 +14,7 @@ import java.util.Locale
  *   (75: "450" finds a ₹450 split whose share is ₹150). "₹", "Rs", commas and spaces are ignored, and so are paise
  *   on both sides: "1,200", "₹1200" and "1200.50" all find a ₹1,200.75 payment. A number is also looked for as text
  *   (a note "Room 302").
- * - 1.0.0 (build/keep/v1.0.0/spec-G.md b2): in another currency the number is in its whole units, with its mark or
+ * - 1.0.0 (spec-G.md b2): in another currency the number is in its whole units, with its mark or
  *   code before it allowed ("$54", "usd 54"), and a decimal comma after it ("54,10"); each payment's amounts are
  *   compared in its own currency's whole units (a yen payment has no decimals to drop).
  * - The SMS text is never searched: it stays on Expense detail.

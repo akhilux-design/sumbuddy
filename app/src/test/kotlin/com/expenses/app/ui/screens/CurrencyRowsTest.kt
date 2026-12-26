@@ -38,7 +38,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * 1.0.0 (build/keep/v1.0.0/spec-G.md decision 14): every row knows its own currency, so it is written with its own mark
+ * 1.0.0 (spec-G.md decision 14): every row knows its own currency, so it is written with its own mark
  * ("$54.10", never "₹54.10"), and every screen knows the open one, for its totals and its Tag: Activity, Review
  * payments and What we've read.
  */

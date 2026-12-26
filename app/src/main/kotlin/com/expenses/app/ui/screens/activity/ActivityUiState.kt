@@ -21,10 +21,10 @@ import java.time.YearMonth
  * only the payments that match both the filter and the search.
  * @param search the Search field and what it found, or null while search is closed.
  * @param currency 1.0.0: the open currency (an ISO 4217 code) the tiles and the search total are in; another than rupees
- * shows its Tag after the title (build/keep/v1.0.0/plan-1.0.md 2.7). 1.0.0 part G5 (spec-G.md b7; design/spec/v1.0.0
+ * shows its Tag after the title (plan-1.0.md 2.7). 1.0.0 part G5 (spec-G.md b7; design/spec/README.md
  * G 206 to G 208): in another currency the tab has one tile, "SPENT IN NOV" (splits are in rupees), the chips All, Me
  * and Ignored ([filters]), no Needs review rows (they are rupees), and the empty and search-empty words name it.
- * @param incomePaise 1.0.0 part I (build/keep/v1.0.0/spec-I.md b12; design/spec/v1.0.0 I 276): what counted as income
+ * @param incomePaise 1.0.0 part I (spec-I.md b12; design/spec/README.md I 276): what counted as income
  * this month, in minor units of [currency]: "INCOME IN NOV", the one tile while the Income chip is on ([showsIncome]).
  */
 @Immutable
@@ -233,7 +233,7 @@ sealed interface PaidWithLabel {
 
     /**
      * 1.0.0 part A: the app whose notification a payment was read from, when no account is named: "Google Pay"
-     * (design/spec/v1.0.0 H 231, "Food · Google Pay").
+     * (design/spec/README.md H 231, "Food · Google Pay").
      *
      * @param name the app's name.
      */
@@ -279,7 +279,7 @@ sealed interface ActivityItemDetail {
     data class MoneyIn(val paidWith: PaidWithLabel) : ActivityItemDetail
 
     /**
-     * 1.0.0 part I (build/keep/v1.0.0/spec-I.md b12; design/spec/v1.0.0 I 251, I 275, I 276): money in that counts as
+     * 1.0.0 part I (spec-I.md b12; design/spec/README.md I 251, I 275, I 276): money in that counts as
      * income in the list's currency: "Salary · HDFC Bank ••4521", "+₹85,000" and "Income" under it, with its category's
      * icon. Listed under All, Me and Income, never under Family or Splits, and never spending. Money in that the one rule
      * does not count keeps the look it had: deleted, linked to a loan, or in a currency not added.
@@ -299,7 +299,7 @@ sealed interface ActivityItemDetail {
     data class CardBill(val category: Category, val paidWith: PaidWithLabel) : ActivityItemDetail
 
     /**
-     * 1.0.0 part G5 (spec-G.md D2; design/spec/v1.0.0 G 222): a payment added in a currency not added, listed under
+     * 1.0.0 part G5 (spec-G.md D2; design/spec/README.md G 222): a payment added in a currency not added, listed under
      * rupees with its own mark and never counted. The second line names only how it was paid ("ICICI card ••4521"); the
      * note says "Not counted" in words.
      *
@@ -308,7 +308,7 @@ sealed interface ActivityItemDetail {
     data class InAnotherCurrency(val paidWith: PaidWithLabel) : ActivityItemDetail
 
     /**
-     * 1.0.0 part G5 (build/keep/v1.0.0/spec-G.md b9): a rupee payment the person marked as moved to another currency (a
+     * 1.0.0 part G5 (spec-G.md b9): a rupee payment the person marked as moved to another currency (a
      * forex card load, cash for a trip): listed with the coins icon, "Moved to US dollars", its whole amount and "Not
      * spending" under it, never counted. Listed under All and Me, never under Family, Splits or Ignored.
      *
@@ -345,7 +345,7 @@ sealed interface ActivityItemDetail {
     data class PaidBack(val friend: String, val paidWith: PaidWithLabel) : ActivityItemDetail
 
     /**
-     * 1.0.0 (build/keep/v1.0.0/spec-E.md b1, b11): money in the person marked as borrowed from a friend: listed as money in
+     * 1.0.0 (spec-E.md b1, b11): money in the person marked as borrowed from a friend: listed as money in
      * with the cash icon, "Borrowed from Sneha · UPI", "+₹3,000" and "Not spending" under it, never counted.
      *
      * @param friend the friend's short name.
@@ -354,7 +354,7 @@ sealed interface ActivityItemDetail {
     data class Borrowed(val friend: String, val paidWith: PaidWithLabel) : ActivityItemDetail
 
     /**
-     * 1.0.0 part E2 (build/keep/v1.0.0/spec-E.md b1, b11, E 126; step S12): a payment the person marked as paying back
+     * 1.0.0 part E2 (spec-E.md b1, b11, E 126; step S12): a payment the person marked as paying back
      * money borrowed: listed with the cash icon, "Paid Sneha back · UPI", its whole amount and "Not spending" under it,
      * never counted. Listed under All and Me, never under Family, Splits or Ignored.
      *

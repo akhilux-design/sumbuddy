@@ -24,7 +24,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /**
- * Reads payments from the notifications of the listed apps (1.0.0, part A; build/keep/v1.0.0/spec.md b2), while the
+ * Reads payments from the notifications of the listed apps (1.0.0, part A; spec.md b2), while the
  * person has turned Payment notifications on and given notification access in Android.
  *
  * The first line of [onNotificationPosted] is the per-app filter: a notification of any app not in [PaymentApps]

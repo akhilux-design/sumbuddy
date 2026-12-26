@@ -47,7 +47,7 @@ data class ReviewSession(
  * @param ids the payments it decided.
  * @param lent true for a payment marked as lent to a friend from the stack (0.4.0; [added] is then false).
  * @param paidBack true for a payment marked as paying back money the person borrowed (1.0.0,
- * build/keep/v1.0.0/spec-E.md b8 step 6 and R10; [added] is then false). Read with its default, so a run saved by
+ * spec-E.md b8 step 6 and R10; [added] is then false). Read with its default, so a run saved by
  * 0.4.0 still reads.
  */
 @Serializable

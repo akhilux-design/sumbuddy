@@ -60,7 +60,7 @@ private val LentOnDate: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMM y
  * "Add a repayment" (C 68, C 69, with the phone's date picker) and "Remind Rahul" (C 71). While a sheet is open, Back
  * closes it and screen readers see only the sheet.
  *
- * 1.0.0 part E3 (S13a; build/keep/v1.0.0/spec-E.md E 136 to E 141, E 149): a borrowed loan reads "Borrowed from Sneha",
+ * 1.0.0 part E3 (S13a; spec-E.md E 136 to E 141, E 149): a borrowed loan reads "Borrowed from Sneha",
  * "₹3,000 still to give back" / "Nothing given back yet", "Borrowed on", and names its money in ("₹3,000 from Sneha Rao"
  * / "The money in · HDFC Bank ••4521"); its footer is "Mark as repaid" and one full-width "Add a repayment" (no Remind).
  * The lent loan made from what a paying-back payment paid over names that payment ("₹4,000 to Sneha Rao" / "Paid back

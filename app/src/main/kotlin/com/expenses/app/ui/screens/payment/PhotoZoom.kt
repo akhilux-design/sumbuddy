@@ -9,7 +9,7 @@ import kotlin.math.max
 import kotlin.math.min
 
 /**
- * How far the photo viewer (1.0.0 part F, build/keep/v1.0.0/spec-F.md F 177) has zoomed into a photo: [scale] times
+ * How far the photo viewer (1.0.0 part F, spec-F.md F 177) has zoomed into a photo: [scale] times
  * its fitted size, 1 (the whole photo fitted) to [MAX_SCALE], and [offset], how far its centre moved from the box's
  * centre, in pixels. Drawn with `graphicsLayer` (scale about the centre, then the offset).
  *

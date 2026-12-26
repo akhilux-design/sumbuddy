@@ -15,7 +15,7 @@ import org.junit.Test
 
 /**
  * The friend button's word and the hint line of a payment that can pay back money borrowed (1.0.0 part E2,
- * build/keep/v1.0.0/spec-E.md b6, b7, b13; E 112 to E 114; step S12).
+ * spec-E.md b6, b7, b13; E 112 to E 114; step S12).
  */
 class PayBackFacesTest {
     private val now = Instant.parse("2026-11-16T06:30:00Z")

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Debug builds only (1.0.0 part A, S8): the shell's made-up payment notifications, posted with
-     adb shell cmd notification post, read as a listed app (build/keep/v1.0.0/spec.md (e)). Not translated. -->
+     adb shell cmd notification post, read as a listed app (spec.md (e)). Not translated. -->
 <resources>
     <string name="paynotif_test_app" translatable="false">Test (debug build)</string>
     <string name="paynotif_test_from" translatable="false">a test notification</string>

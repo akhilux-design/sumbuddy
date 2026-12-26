@@ -30,7 +30,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * The words and buttons of an income's page (1.0.0 part I, build/keep/v1.0.0/spec-I.md; I 283, I 288 to I 294): a plus
+ * The words and buttons of an income's page (1.0.0 part I, spec-I.md; I 283, I 288 to I 294): a plus
  * that is said "plus", one way back to plain money in for a read income and none for a typed one, no "Just me", and a
  * deleted income that can be counted again.
  */

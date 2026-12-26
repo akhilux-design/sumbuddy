@@ -34,15 +34,15 @@ import java.time.LocalDate
  * names it to screen readers.
  * @param themeSheetOpen true while the Theme sheet the round button opens is over You.
  * @param lent what the first row under MORE, "Lent and borrowed" (before 1.0.0 "Lent to friends"), says under its title
- * and which side it opens (design/spec/screens/04-you 24; 1.0.0 part E3: design/spec/v1.0.0 E 148, H 241).
+ * and which side it opens (design/spec/screens/04-you 24; 1.0.0 part E3: design/spec/README.md E 148, H 241).
  * @param quickTileAdded true while the Quick add tile is in Quick Settings: MORE's second row, Quick add, reads "Tile
- * added to Quick Settings" (design/spec/v1.0.0 B 39) instead of "Add an expense from Quick Settings" (B 34).
+ * added to Quick Settings" (design/spec/README.md B 39) instead of "Add an expense from Quick Settings" (B 34).
  * @param quickAdd the page of the Quick add sheet while it is open over You (B 35 to B 38), or null while it is closed.
  * @param paymentNotifications 1.0.0 part A: what TRACKING's Payment notifications row says (spec.md b6;
- * design/spec/v1.0.0 A 00, A 01, A 19): "Off", "On · 5 apps", "On · no apps found", "On · all apps off" or "Needs access
+ * design/spec/README.md A 00, A 01, A 19): "Off", "On · 5 apps", "On · no apps found", "On · all apps off" or "Needs access
  * in Android".
  * @param currency 1.0.0 part G (step S16): the open currency's ISO 4217 code, which the Currency row under CURRENCY
- * names, "Indian rupee (₹)" or "US dollar ($)" (design/spec/v1.0.0 G 180, G 181).
+ * names, "Indian rupee (₹)" or "US dollar ($)" (design/spec/README.md G 180, G 181).
  * [lent] is read in it: the two rows change together, once the loans of a currency just opened are read.
  * @param openCurrency 1.0.0 part G: the open currency's code as the settings have it now, for the tick of the Currency
  * sheet while it leaves (questions.md BW8-2). It is [currency] but for the moment those loans are read.
@@ -74,7 +74,7 @@ data class YouUiState(
     val currencySheetOpen: Boolean = false,
 )
 
-/** What the Quick add sheet over You shows (design/spec/v1.0.0 B 35 to B 38; spec b7). */
+/** What the Quick add sheet over You shows (design/spec/README.md B 35 to B 38; spec b7). */
 enum class QuickAddPage {
     /** B 35: the two ways in, with "Add tile to Quick Settings" (Android 13 and later) and Close. */
     Offer,
@@ -106,7 +106,7 @@ fun quickAddPage(tileAdded: Boolean, canRequestTile: Boolean, refused: Boolean):
 
 /**
  * What "Lent and borrowed" under MORE says under its title (design/spec/screens/04-you 24; 1.0.0 part E3, step S13b:
- * build/keep/v1.0.0/spec-E.md b12, design/spec/v1.0.0 E 148, H 241), in the open currency. The row is always there,
+ * spec-E.md b12, design/spec/README.md E 148, H 241), in the open currency. The row is always there,
  * signed in or not.
  */
 @Immutable
@@ -243,7 +243,7 @@ sealed interface YouEvent {
     /** The update banner, its Update button or the "App version" row under MORE: open App update (v0.3.3 60). */
     data object OpenAppUpdate : YouEvent
 
-    /** The "Quick add" row under MORE was tapped: open the Quick add sheet (design/spec/v1.0.0 B 35). */
+    /** The "Quick add" row under MORE was tapped: open the Quick add sheet (design/spec/README.md B 35). */
     data object OpenQuickAdd : YouEvent
 
     /**

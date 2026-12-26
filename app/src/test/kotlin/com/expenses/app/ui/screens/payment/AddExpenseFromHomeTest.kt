@@ -25,7 +25,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * The Add tab opened from a Home starts in that Home's context (build/keep/v1.0.0/spec-F.md b1, the owner's Q5; design
+ * The Add tab opened from a Home starts in that Home's context (spec-F.md b1, the owner's Q5; design
  * F 159; spec-J.md R20): from the Family side Count it in starts on Family, in rupees only (spec-G.md R5); from anywhere else, and
  * outside rupees, it starts on Just me. What the person chose stays theirs when Android brings the form back.
  */

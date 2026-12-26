@@ -53,7 +53,7 @@ val WhatsNew040: WhatsNew = WhatsNew(
 )
 
 /**
- * 1.0.0's notes, one value each (build/keep/v1.0.0/plan-1.0.md 2.6; the sheet is design/spec/v1.0.0 D 76 at its top
+ * 1.0.0's notes, one value each (plan-1.0.md 2.6; the sheet is design/spec/README.md D 76 at its top
  * and G 229 at its end, at the largest text). Their strings are `whats_new_1_0_0_<note>_title` and `_body` in
  * `strings_whats_new.xml`.
  */
@@ -126,7 +126,7 @@ object WhatsNew100Notes {
 }
 
 /**
- * 1.0.0's notes (versionCode 8): [WhatsNew100Notes.InOrder]. The bar reads "Updated to 1.0.0" (design/spec/v1.0.0
+ * 1.0.0's notes (versionCode 8): [WhatsNew100Notes.InOrder]. The bar reads "Updated to 1.0.0" (design/spec/README.md
  * D 71) and the sheet "What's new in 1.0.0" (D 76); its heading and notes scroll above a pinned "Got it" when they are
  * taller than the room, as on a phone 800 high (D 76) and at the largest text (G 229).
  */

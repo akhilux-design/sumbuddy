@@ -11,7 +11,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * Needs review's second field (1.0.0; design/spec/v1.0.0 G 228d): "From" for a message read as money that came in, "Paid
+ * Needs review's second field (1.0.0; design/spec/README.md G 228d): "From" for a message read as money that came in, "Paid
  * to" for every other one. Nothing else on the form changes.
  */
 @RunWith(RobolectricTestRunner::class)

@@ -37,7 +37,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * Expense detail and money borrowed (1.0.0 part E2, build/keep/v1.0.0/spec-E.md b6, b8, b9; E 121, E 122; plan-1.0.md
+ * Expense detail and money borrowed (1.0.0 part E2, spec-E.md b6, b8, b9; E 121, E 122; plan-1.0.md
  * 2.4; step S12): "Lent or paid back" on an added or ignored payment while something borrowed is open; the paid-back
  * page's rows (one loan, the rest left out or lent, the status before); "Not a repayment" asking first, then putting
  * the payment back as it was.

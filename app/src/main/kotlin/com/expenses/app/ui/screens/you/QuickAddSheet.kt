@@ -20,7 +20,7 @@ import com.expenses.app.ui.theme.AppTheme
 import com.expenses.app.ui.theme.Space
 
 /**
- * The Quick add sheet over You (design/spec/v1.0.0 B 35 to B 38; spec b7), opened by MORE's Quick add row: what Quick
+ * The Quick add sheet over You (design/spec/README.md B 35 to B 38; spec b7), opened by MORE's Quick add row: what Quick
  * add is, the two ways in (the Quick Settings tile and the app icon's shortcut), then what fits the [page]:
  * - [QuickAddPage.Offer] (B 35): Primary Large "Add tile to Quick Settings", which asks Android with its own dialog
  *   (B 32), and Ghost "Close".

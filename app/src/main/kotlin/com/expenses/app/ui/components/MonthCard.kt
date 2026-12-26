@@ -70,7 +70,7 @@ private val MonthCardBottomPadding = Space.s20
  * a `color/text/tertiary` chevron: its shape changes, not only its colour, and screen readers hear it as disabled. The
  * four states of the design (Default, Newest month, First month, Only month) are the four pairs of [canGoPrevious] and
  * [canGoNext]. Both buttons keep a 48dp touch area around their 40dp circle; the chevrons mirror in right-to-left
- * languages. 1.0.0 part I (design/spec/v1.0.0 I 279): Month view's card also has the month's income under the count
+ * languages. 1.0.0 part I (design/spec/README.md I 279): Month view's card also has the month's income under the count
  * ([income]); Month view (Family)'s has none.
  *
  * @param month the month's name, for example "November 2026".

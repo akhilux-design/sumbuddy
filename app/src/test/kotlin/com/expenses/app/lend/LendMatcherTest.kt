@@ -181,7 +181,7 @@ class LendMatcherTest {
         assertEquals("₹1,000 arrived. Tap to say who it was from.", LendNotifications.body(context, several))
     }
 
-    /** 1.0.0 (build/keep/v1.0.0/spec-E.md R6): the lent figure only, never what is borrowed from the friend. */
+    /** 1.0.0 (spec-E.md R6): the lent figure only, never what is borrowed from the friend. */
     @Test fun whatAFriendStillOwesIsTheLentFigureNeverNettedWithWhatWasBorrowed() = runTest {
         lendToRahulAndPriya()
         val rahul = test.db.lendDao().people().first { it.name == "Rahul Menon" }

@@ -65,7 +65,7 @@ class ExpensesApplication : Application() {
             }
         }
         container.appScope.launch {
-            // 1.0.0 part I (build/keep/v1.0.0/spec-I.md b3, c1): Home's question list keeps a question 30 days; older
+            // 1.0.0 part I (spec-I.md b3, c1): Home's question list keeps a question 30 days; older
             // ones go at every start. Only ids and times are kept there. A failure leaves it for the next start.
             try {
                 container.settings.pruneIncomeAsks(container.clock.instant())
@@ -137,7 +137,7 @@ class ExpensesApplication : Application() {
             }
         }
         container.appScope.launch {
-            // 1.0.0 part A (S8, build/keep/v1.0.0/spec.md b2): Android can leave the payment notifications listener
+            // 1.0.0 part A (S8, spec.md b2): Android can leave the payment notifications listener
             // unbound after an update, so every start asks it to connect again while the feature is on and access is
             // given. Nothing of any notification is read here.
             NotificationAccess.rebindAtStart(
@@ -147,7 +147,7 @@ class ExpensesApplication : Application() {
             )
         }
         container.appScope.launch {
-            // 1.0.0 part F4 (S15, build/keep/v1.0.0/spec-F.md b9, b10): old photo cache files at every start, and once a
+            // 1.0.0 part F4 (S15, spec-F.md b9, b10): old photo cache files at every start, and once a
             // day kept photos no expense names. Off the main thread; a failure leaves it for the next start.
             try {
                 container.keptPhotoSweep.run()
@@ -165,7 +165,7 @@ class ExpensesApplication : Application() {
                 .collect { IncomingSmsWorker.catchUp(this@ExpensesApplication) }
         }
         container.appScope.launch {
-            // 1.0.0 part G (S16, build/keep/v1.0.0/spec-G.md b5, R5): Family is rupees only, so Home is on its Me side
+            // 1.0.0 part G (S16, spec-G.md b5, R5): Family is rupees only, so Home is on its Me side
             // while another currency is open, and stays there back in rupees.
             CurrencySwitch.keepHomeOnMeOutsideRupees(container.settings.openCurrency, container.homeView)
         }

@@ -50,7 +50,7 @@ private val FinishedPages: List<KClass<out Any>> =
  * Drops the page on top when it is a finished one: what it tells is done, so the person has left it, also without Done.
  * Called before the screens above Home are saved with their tab ([openTab], [openLink]). Saved, an old "Added to
  * November" with its Undo came back later in place of the tab, or of the form the plus and quick add open (W12 review,
- * build/keep/v1.0.0/questions.md BW12-1, BW12-2).
+ * questions.md BW12-1, BW12-2).
  *
  * With Split. Sorted. the form it was typed in goes too, as its Done does: that expense is the split now, and the form
  * would add it a second time. So does an Add to expenses under it, whose payment no longer waits. The page of an import
@@ -72,7 +72,7 @@ internal fun NavController.dropFinished() {
 }
 
 /**
- * One opening of the Add tab (1.0.0 part J, S26; build/keep/v1.0.0/spec-J.md R20, R28, R30): what the way in asked for. The
+ * One opening of the Add tab (1.0.0 part J, S26; spec-J.md R20, R28, R30): what the way in asked for. The
  * form reads it each time the tab opens (`AddExpenseViewModel.shown`): a fresh form does what it says, a kept draft only
  * moves to Income.
  *

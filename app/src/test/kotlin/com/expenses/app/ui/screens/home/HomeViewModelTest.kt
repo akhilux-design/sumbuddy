@@ -305,7 +305,7 @@ class HomeViewModelTest {
         assertTrue(shown.offline)
     }
 
-    // ---- 1.0.0 S7: Add expense from a Home starts in its context (build/keep/v1.0.0/spec-F.md b1, F 155, F 156) ----
+    // ---- 1.0.0 S7: Add expense from a Home starts in its context (spec-F.md b1, F 155, F 156) ----
 
     @Test fun theFamilySideAddsToFamilyWithOrWithoutAFamilyAndTheMeSideDoesNot() = runTest {
         val vm = viewModel()

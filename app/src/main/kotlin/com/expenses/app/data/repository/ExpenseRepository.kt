@@ -46,7 +46,7 @@ import kotlinx.coroutines.flow.map
  * the total. Payments of a card bill (category Card bill) are listed but never count: what the card bought is already
  * counted. Both scopes count: a FAMILY expense also counts in the payer's own month.
  *
- * Income (1.0.0 part I, build/keep/v1.0.0/spec-I.md b1): a month's income in a currency is the sum of
+ * Income (1.0.0 part I, spec-I.md b1): a month's income in a currency is the sum of
  * [Expense.amountMinor] over money in (CREDIT) that is ADDED, in one of the five income categories
  * ([Category.isIncome]), in exactly that currency, listed (into no account or a tracked one), whose
  * [Expense.occurredAt] falls in the month, and linked to neither a borrowed loan nor a repayment
@@ -57,7 +57,7 @@ import kotlinx.coroutines.flow.map
  * gives one. The payer rules ("Every time from …", "Don't count … by itself") are rows of the category rules under
  * [IncomeRules]' own keys, read only by [incomeRuleFor] and [incomeRuleOf].
  *
- * Currencies (1.0.0, build/keep/v1.0.0/spec-G.md b1): every per-currency list and total takes an [OpenCurrency], which
+ * Currencies (1.0.0, spec-G.md b1): every per-currency list and total takes an [OpenCurrency], which
  * only ViewModels pass (rupees until part G). A list given null reads every currency: what the background readers use
  * (the "Payment detected" notifications, What we've read, onboarding's scan), so a switch never changes them. A total
  * given none counts rupees, as before 1.0.0. A row in a currency not added is listed under rupees and never counted.
@@ -71,14 +71,14 @@ import kotlinx.coroutines.flow.map
  * is shared of it, tells [personalChanges] inside its own transaction ([PersonalChangeListener.onChanged]), and
  * [delete] and [deleteSmsBefore] tell it before rows go ([PersonalChangeListener.onDeleting]).
  *
- * Set aside (build/keep/v1.0.0/plan-1.0.md 1.4): a payment marked as lent (0.4.0) has the status [ExpenseStatus.LENT],
+ * Set aside (plan-1.0.md 1.4): a payment marked as lent (0.4.0) has the status [ExpenseStatus.LENT],
  * one marked as paying back money borrowed (1.0.0) [ExpenseStatus.GAVE_BACK], and a rupee payment moved to another
  * currency (1.0.0) [ExpenseStatus.MOVED]. Every total and list above asks for ADDED (or DETECTED, or IGNORED), so none
  * of them is in any and none ever counts; the lists that show them read [observeSetAsideMonth] and
  * [observeLatestSetAside]. [markLent], [unmarkLent], [markGaveBack] and [unmarkGaveBack] are called by
  * [com.expenses.app.lend.LendRepository] inside its transaction; [markMoved] and [unmarkMoved] by part G's screens.
  *
- * Kept photos (1.0.0 part F4, build/keep/v1.0.0/spec-F.md b9, b10): a photo kept with a typed expense
+ * Kept photos (1.0.0 part F4, spec-F.md b9, b10): a photo kept with a typed expense
  * ([Expense.photoFile]) goes with the row. [delete], [ignore] (Delete expense on Expense detail) and [removePhoto]
  * ("Remove photo") take the name off the row first and delete the file only once that is stored, so no row is ever left
  * naming a file that is gone; a file left behind (the app stopped in between) is the daily sweep's ([keptPhotoNames],
@@ -601,7 +601,7 @@ class ExpenseRepository(
     /**
      * The id of the row typed by hand for [amountMinor] in [currency] at exactly [at] (to the millisecond, as rows are
      * stored), or null: whether Add expense's save, which Android stopped the app in the middle of, was written (1.0.0 part
-     * J, build/keep/v1.0.0/spec-J.md R34a).
+     * J, spec-J.md R34a).
      */
     suspend fun typedAt(at: Instant, amountMinor: Long, currency: String): Long? {
         val day = at.atZone(clock.zone).toLocalDate()
@@ -612,7 +612,7 @@ class ExpenseRepository(
             }?.id
     }
 
-    // ---- 1.0.0 part I: income (build/keep/v1.0.0/spec-I.md b3, b4, b10) ----
+    // ---- 1.0.0 part I: income (spec-I.md b3, b4, b10) ----
 
     /**
      * The payer rule for money in from [name] with the UPI ID [vpa] (spec-I.md c1): an income category ("Every time

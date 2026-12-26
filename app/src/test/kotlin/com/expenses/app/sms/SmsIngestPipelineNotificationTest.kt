@@ -33,7 +33,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * Payments read from payment notifications (1.0.0, part A; build/keep/v1.0.0/spec.md b4, b5) and how they meet SMS
+ * Payments read from payment notifications (1.0.0, part A; spec.md b4, b5) and how they meet SMS
  * payments. Every notification here is made up.
  */
 @RunWith(RobolectricTestRunner::class)

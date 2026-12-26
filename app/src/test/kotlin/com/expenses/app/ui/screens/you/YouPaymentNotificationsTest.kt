@@ -41,7 +41,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * You's Payment notifications row under TRACKING (1.0.0 part A, S8; build/keep/v1.0.0/spec.md b6; design/spec/v1.0.0
+ * You's Payment notifications row under TRACKING (1.0.0 part A, S8; spec.md b6; design/spec/README.md
  * A 00, A 01, A 19): its four states and their words, read again each time You is shown, and the tap that opens it.
  */
 @OptIn(ExperimentalCoroutinesApi::class)

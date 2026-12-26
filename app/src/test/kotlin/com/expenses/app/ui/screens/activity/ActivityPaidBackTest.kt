@@ -38,7 +38,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * Activity and paying back money borrowed (1.0.0 part E2, build/keep/v1.0.0/spec-E.md b1, b11, E 126; step S12): the
+ * Activity and paying back money borrowed (1.0.0 part E2, spec-E.md b1, b11, E 126; step S12): the
  * payment is listed under All and Me as "Paid Sneha back", its whole amount, never counted; search finds it by the
  * lender's name and the loan's note.
  */

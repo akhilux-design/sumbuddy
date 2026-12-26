@@ -46,7 +46,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * The Currency sheet and Add a currency (1.0.0 part G1, build/keep/v1.0.0/spec-G.md b3 to b6; design/spec/v1.0.0
+ * The Currency sheet and Add a currency (1.0.0 part G1, spec-G.md b3 to b6; design/spec/README.md
  * G 182 to G 192), on the database and the settings. Today is Monday 16 Nov 2026 (TestClock).
  */
 @OptIn(ExperimentalCoroutinesApi::class)

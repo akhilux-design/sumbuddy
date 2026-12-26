@@ -20,7 +20,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * Done stands out (design/spec/v1.0.0 B 36 and B 37, 22 Dec): the Quick add sheet's one closing action is Primary, as
+ * Done stands out (design/spec/README.md B 36 and B 37, 22 Dec): the Quick add sheet's one closing action is Primary, as
  * the note's Got it (D 78), so its face is the brand green and never the sheet's own grey, which read as disabled.
  * Sampled left of the label, inside the face. At mdpi one px is one dp.
  */

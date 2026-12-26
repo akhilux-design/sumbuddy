@@ -31,7 +31,7 @@ data class LendPerson(
 )
 
 /**
- * Which way a loan's money went (1.0.0, version 11; build/keep/v1.0.0/spec-E.md decision 1). Stored by name. Every read
+ * Which way a loan's money went (1.0.0, version 11; spec-E.md decision 1). Stored by name. Every read
  * of loans takes a direction, so a borrowed loan never changes a lent total, row, suggestion or message (b11).
  */
 enum class LoanDirection {

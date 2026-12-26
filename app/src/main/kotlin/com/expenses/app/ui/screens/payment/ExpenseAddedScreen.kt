@@ -42,11 +42,11 @@ import java.util.Locale
  * Expense added (design 02-everyday/07-expense-added): a success page with the tick, "Added to <month>", what the
  * month adds up to now and the expense as a row. "Done" goes back to Home; "Undo" takes the Add back.
  *
- * 1.0.0 part F4 (build/keep/v1.0.0/spec-F.md b9; S15; not drawn): when Keep this photo was on but the photo could not be
+ * 1.0.0 part F4 (spec-F.md b9; S15; not drawn): when Keep this photo was on but the photo could not be
  * kept, a Caption under the row says so: "The photo could not be kept: this phone is full.", or for any other reason
  * "The photo could not be kept."
  *
- * 1.0.0 part I (S22; build/keep/v1.0.0/spec-I.md b5; I 274): after "Add income" the same page speaks of income: "₹2,000 from
+ * 1.0.0 part I (S22; spec-I.md b5; I 274): after "Add income" the same page speaks of income: "₹2,000 from
  * Mom is in your income.", the tile "November income so far" with that month's income in the saved row's currency, and the
  * row's "+₹2,000" with "Income" under it. Saved in another currency than the open one, the words say which ("... is in your
  * income in rupees.", G 218's rule). An income that names nobody is titled with its category and says only how it came in

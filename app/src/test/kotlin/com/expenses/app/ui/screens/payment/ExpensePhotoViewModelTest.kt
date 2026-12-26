@@ -36,7 +36,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * The photo viewer (1.0.0 part F, build/keep/v1.0.0/spec-F.md b10, F 177, F 178): it shows the photo kept with an
+ * The photo viewer (1.0.0 part F, spec-F.md b10, F 177, F 178): it shows the photo kept with an
  * expense and reads it with the expense's payee and amount; "Remove photo" asks first, then clears `photoFile` before it
  * deletes the file, and changes nothing else. Photos here are a few made-up bytes and a stand-in decoder, never real ones.
  */

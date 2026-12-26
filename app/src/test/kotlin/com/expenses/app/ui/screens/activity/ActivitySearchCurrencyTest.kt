@@ -9,7 +9,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * 1.0.0 (build/keep/v1.0.0/spec-G.md b2): Activity's Search reads a number in the open currency's whole units, with its
+ * 1.0.0 (spec-G.md b2): Activity's Search reads a number in the open currency's whole units, with its
  * mark or code allowed before it and a decimal comma after it, and compares each payment in its own currency's units.
  */
 @RunWith(RobolectricTestRunner::class)

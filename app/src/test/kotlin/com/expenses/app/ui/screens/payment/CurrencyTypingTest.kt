@@ -12,7 +12,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * 1.0.0 part G (build/keep/v1.0.0/spec-G.md b2): an amount is typed and read by its currency's decimals (none for yen,
+ * 1.0.0 part G (spec-G.md b2): an amount is typed and read by its currency's decimals (none for yen,
  * three for Kuwaiti dinars), with its own cap; rupees read exactly as before. Robolectric for ICU.
  */
 @RunWith(RobolectricTestRunner::class)

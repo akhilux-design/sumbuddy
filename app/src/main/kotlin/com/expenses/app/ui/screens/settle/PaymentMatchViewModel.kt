@@ -112,7 +112,7 @@ sealed interface PaymentMatchEvent {
  * Money received for the money-in payment [creditId]: "Was this Rahul paying you back?". The friend is found again
  * the way the settlement matcher found them ([CreditMatching]). "Yes, clear it" records one settlement per group they
  * owe in (matched from the SMS, so confirmed at once) and opens All square. 1.0.0 part I
- * (build/keep/v1.0.0/spec-I.md b10): the money in then stops being income if it was counted, and leaves Home's question
+ * (spec-I.md b10): the money in then stops being income if it was counted, and leaves Home's question
  * list ([forgetIncomeAsk], `SettingsRepository.removeIncomeAsk` in the app).
  *
  * @param usedByLoan whether a loan uses the money in already: a friend paid a loan back with it, or the person borrowed

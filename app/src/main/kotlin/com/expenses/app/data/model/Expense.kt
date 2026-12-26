@@ -181,7 +181,7 @@ enum class ExpenseStatus {
     LENT,
 
     /**
-     * Gives back money the person borrowed (1.0.0, version 11; build/keep/v1.0.0/spec-E.md b8): not spending and never
+     * Gives back money the person borrowed (1.0.0, version 11; spec-E.md b8): not spending and never
      * counted, as every total asks for ADDED. Its parts are in `lend_repayments` ([com.expenses.app.lend.LoanRepayment]),
      * each remembering the status the payment had before. Listed with [LENT] and [MOVED], never counted.
      */

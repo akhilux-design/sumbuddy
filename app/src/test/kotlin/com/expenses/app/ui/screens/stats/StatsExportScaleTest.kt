@@ -8,7 +8,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * 1.0.0 part G (S18; build/keep/v1.0.0/spec-G.md b12): amounts in the file use their currency's decimals ("54.10",
+ * 1.0.0 part G (S18; spec-G.md b12): amounts in the file use their currency's decimals ("54.10",
  * "4500" yen, "1.250" dinar) and every line ends with its currency's code. Robolectric for ICU.
  */
 @RunWith(RobolectricTestRunner::class)

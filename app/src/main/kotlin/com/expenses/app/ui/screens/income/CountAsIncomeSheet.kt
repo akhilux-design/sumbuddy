@@ -47,7 +47,7 @@ import com.expenses.app.ui.theme.Space
 private val LineIconSize = Space.s20
 
 /**
- * The Count as income sheet (1.0.0 part I, build/keep/v1.0.0/spec-I.md b4; design/spec/v1.0.0 I 284 to I 287, I 295):
+ * The Count as income sheet (1.0.0 part I, spec-I.md b4; design/spec/README.md I 284 to I 287, I 295):
  * "Count as income", then "+₹12,000 from Lumen Design Studio LLP · Today" (Body/M, `color/text/secondary`), CATEGORY
  * with the five income chips, the Setting Row "Every time from <payer>" / "Later money from them counts by itself."
  * with its switch (not for an email or money in that names nobody), the warning lines that apply, the line that is

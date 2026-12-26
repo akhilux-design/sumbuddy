@@ -8,7 +8,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Restricted settings (build/keep/v1.0.0/spec.md b8): which installs Android locks, the answer to an ask for SMS
+ * Restricted settings (spec.md b8): which installs Android locks, the answer to an ask for SMS
  * access on each kind of install, and the steps of the help as the person goes to App info and back.
  */
 class RestrictedSettingsTest {

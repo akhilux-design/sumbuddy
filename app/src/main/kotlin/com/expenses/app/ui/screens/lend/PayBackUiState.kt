@@ -13,7 +13,7 @@ import com.expenses.app.ui.screens.payment.PaymentTime
 import java.time.LocalDate
 
 /**
- * What Lent or paid back (1.0.0, build/keep/v1.0.0/spec-E.md E 115 to E 118; Nothing to mark here, E 107) shows for a
+ * What Lent or paid back (1.0.0, spec-E.md E 115 to E 118; Nothing to mark here, E 107) shows for a
  * payment out that may pay back money borrowed.
  */
 sealed interface PayBackUiState {
@@ -75,7 +75,7 @@ sealed interface PayBackUiState {
  * @param typed true for a payment typed in by hand: the tag reads "Added by hand".
  * @param currency the payment's currency, the one of every loan offered (spec-E.md b13).
  * @param app 1.0.0 part A: the listed app whose notification the payment was read from, or null: the tag reads "From a
- * notification" and the line under the amount names the app, as on Lent to a friend (design/spec/v1.0.0 A 16).
+ * notification" and the line under the amount names the app, as on Lent to a friend (design/spec/README.md A 16).
  */
 @Immutable
 data class PayBackHeader(

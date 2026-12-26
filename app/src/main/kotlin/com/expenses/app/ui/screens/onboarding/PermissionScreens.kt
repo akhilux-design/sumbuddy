@@ -250,7 +250,7 @@ private val AppInfoItemPaddingEnd = 10.dp
 private val WarningIconSize = Space.s20
 
 /**
- * "One more step" (design/spec/v1.0.0 C 50 to C 56; build/keep/v1.0.0/spec.md b8): Android locked SMS access or
+ * "One more step" (design/spec/README.md C 50 to C 56; spec.md b8): Android locked SMS access or
  * notification access because the app was installed from a downloaded file, and the person must allow restricted
  * settings in App info once. A small picture of App info beside the sticker tile shows where the three dots and the
  * menu item are (the screen reader skips it: the steps say the same); then the headline, the body and three steps.

@@ -80,7 +80,7 @@ import java.time.format.DateTimeFormatter
  * them says how many match and what they count for the person. Nothing found shows "No payments match" with "Clear
  * search" (74). Back closes search and brings the tiles back.
  *
- * Income (1.0.0 part I, build/keep/v1.0.0/spec-I.md b12; design/spec/v1.0.0 I 275 to I 278): the Income chip lists the
+ * Income (1.0.0 part I, spec-I.md b12; design/spec/README.md I 275 to I 278): the Income chip lists the
  * money in that counts as income, of every month, with one tile, "Income in Nov", in the tiles' place; with none yet, "No
  * income yet" and "Add income".
  *

@@ -19,7 +19,7 @@ import com.expenses.app.ui.nav.leave
 import com.expenses.app.ui.theme.LocalAppHaptics
 
 /**
- * Registers the photo viewer (1.0.0 part F, build/keep/v1.0.0/spec-F.md F 177, F 178; route [ExpensePhoto], a push
+ * Registers the photo viewer (1.0.0 part F, spec-F.md F 177, F 178; route [ExpensePhoto], a push
  * screen). Removing the photo is the person's dialog action done (`haptic/confirm`), then the viewer goes back to the
  * expense; an expense gone, or one with no photo any more, goes back without it.
  *

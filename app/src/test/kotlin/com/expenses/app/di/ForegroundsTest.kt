@@ -12,7 +12,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.android.controller.ActivityController
 
 /**
- * `AppContainer.foregrounds` (1.0.0 part J, S26; build/keep/v1.0.0/spec-J.md R31): one more each time the app starts or
+ * `AppContainer.foregrounds` (1.0.0 part J, S26; spec-J.md R31): one more each time the app starts or
  * comes back to the front, so a draft of yesterday ends then. Turning the phone makes the activity anew and is no return:
  * nothing may change under the person's eyes, also after midnight.
  */

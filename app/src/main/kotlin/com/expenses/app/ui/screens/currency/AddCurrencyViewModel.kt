@@ -84,7 +84,7 @@ sealed interface AddCurrencyEffect {
 }
 
 /**
- * Add a currency (1.0.0 part G1, build/keep/v1.0.0/spec-G.md b3, b4; design/spec/v1.0.0 G 188 to G 192): every current
+ * Add a currency (1.0.0 part G1, spec-G.md b3, b4; design/spec/README.md G 188 to G 192): every current
  * currency but rupees, SUGGESTED first, searchable by name, code and country; a tap asks "Keep US dollars apart?", and
  * "Add US dollars" adds it and opens it.
  *

@@ -199,7 +199,7 @@ class LendMathTest {
         assertNull(LendMath.cleanNote("  "))
     }
 
-    // ---- 1.0.0: borrowing (build/keep/v1.0.0/spec-E.md b2 to b7) and the set-aside statuses (plan-1.0.md 1.4) ----
+    // ---- 1.0.0: borrowing (spec-E.md b2 to b7) and the set-aside statuses (plan-1.0.md 1.4) ----
 
     @Test fun aPaymentPayingBackOrMovedCannotBeLentAndAnAddedCurrencyCan() {
         assertEquals(CannotLend.PAYING_BACK, LendMath.whyNotLend(payment(status = ExpenseStatus.GAVE_BACK)))

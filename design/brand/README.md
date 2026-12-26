@@ -28,7 +28,7 @@ icon's two layers:
   layer (coin, pocket, stitch, rivets, face) with their soft shadows, rendered by Figma per density. The solid shapes
   stay inside the 66 dp safe circle (29.3 dp from the centre at most); only the pocket's soft shadow reaches further.
 
-Welcome's illustration shows the same two layers in a circle of 64 (1.0.0, `design/spec/v1.0.0` H 239;
+Welcome's illustration shows the same two layers in a circle of 64 (1.0.0, `design/spec/README.md` H 239;
 `RoundAppIcon` in `WelcomeScreen.kt`), so it follows the launcher icon with no export of its own.
 
 The flat mark on the tile (Style=Flat) is not used by the app. The store icon,
@@ -36,8 +36,8 @@ The flat mark on the tile (Style=Flat) is not used by the app. The store icon,
 `1039:13861` at 512/300 without the corner radius; the stores round it); the website's `apple-touch-icon.png` is made
 from it (`node scripts/site-assets.mjs`).
 
-**Figma file cover.** The page "Cover" (`582:61398`) is a picture of tilted phones (made from
-`build/keep/portfolio/cover-src/cover-dark.html`); an instance of `Logo/App icon` Clay 3D (`1126:2`) sits on it where
+**Figma file cover.** The page "Cover" (`582:61398`) is a picture of tilted phones (its
+HTML source is not in git); an instance of `Logo/App icon` Clay 3D (`1126:2`) sits on it where
 the old rupee icon was drawn.
 
 **Website.** The nav and the footer show the Horizontal lockup (`Logo/Lockup`, `1047:1152`) as the Website page draws

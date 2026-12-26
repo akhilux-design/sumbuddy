@@ -108,7 +108,7 @@ class PaymentMatchViewModelTest {
         assertNotNull(settlement.confirmedAt)
     }
 
-    /** 1.0.0 part I (build/keep/v1.0.0/spec-I.md b10): "Yes, clear it" is the second way a credit settles a balance. */
+    /** 1.0.0 part I (spec-I.md b10): "Yes, clear it" is the second way a credit settles a balance. */
     @Test fun yesTakesTheMoneyInOutOfIncomeAndOffTheQuestionList() = runTest {
         env.seedGroup()
         env.groupExpense(G1, M_ME, 240_000, listOf(M_ME, M_RAHUL))

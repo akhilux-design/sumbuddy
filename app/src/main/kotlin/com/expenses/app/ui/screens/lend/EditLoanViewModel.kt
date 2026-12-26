@@ -35,7 +35,7 @@ import kotlinx.coroutines.launch
  * (C 78); "Not lent after all?" for a loan from a payment still here (A 15), which goes back to the status it had. Then
  * the loan and its repayments go ([LendRepository.deleteLoan]) and the screen leaves past the loan's page.
  *
- * 1.0.0 part E3 (S13a; build/keep/v1.0.0/spec-E.md b10, E 144, E 145, E 149): a loan typed by hand has the Lent |
+ * 1.0.0 part E3 (S13a; spec-E.md b10, E 144, E 145, E 149): a loan typed by hand has the Lent |
  * Borrowed toggle, which moves it to the other side while it has no repayment from a payment or money in; otherwise
  * the toggle is locked with the line that says why. A loan from money in or a payment, and the lent loan made from what
  * a paying-back payment paid over, have no toggle and a read-only amount and day. The people list the loan's person

@@ -193,7 +193,7 @@ object ActivitySamples {
     /** Search open with nothing typed yet (not drawn): the hint in the field and every payment under the chips. */
     val searchBlank: ActivityUiState = default.copy(search = ActivitySearch(query = ""))
 
-    // ---- 1.0.0 part I (S24; design/spec/v1.0.0 I 275 to I 278): money in that counts as income. ----
+    // ---- 1.0.0 part I (S24; design/spec/README.md I 275 to I 278): money in that counts as income. ----
 
     /** [income] of the income sample as a row of the list: "Mom", "Pocket money · UPI", "+₹2,000", "Income". */
     fun incomeRow(income: IncomeSamples.MoneyIn): ActivityItem {

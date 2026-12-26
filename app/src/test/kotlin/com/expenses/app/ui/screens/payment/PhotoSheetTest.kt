@@ -19,7 +19,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * The photo sheets over Add expense (1.0.0 part F, build/keep/v1.0.0/spec-F.md b4, (d); F 160, F 161, F 169): which
+ * The photo sheets over Add expense (1.0.0 part F, spec-F.md b4, (d); F 160, F 161, F 169): which
  * choices each shows, with and without a camera, their words, each card one button read whole, and Cancel.
  */
 @RunWith(RobolectricTestRunner::class)

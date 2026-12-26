@@ -5,7 +5,7 @@ import java.time.LocalDate
 import java.time.YearMonth
 
 /**
- * Home with the note about the banks' SMS for small payments, and What's new in 1.0.0, as design/spec/v1.0.0 D 70 to
+ * Home with the note about the banks' SMS for small payments, and What's new in 1.0.0, as design/spec/README.md D 70 to
  * D 81 and G 229 draw them, for previews and tests: Monday 16 Nov 2026, Arjun, the main design's Home (₹2,500 to Priya
  * Nair waiting, ₹18,240 spent) and, in manual mode, Dinner at Truffles.
  */

@@ -43,7 +43,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * The form in the Add tab (1.0.0 part J, S26; build/keep/v1.0.0/spec-J.md R14 to R19, R24, R25, 3.1; design/spec/v1.0.0
+ * The form in the Add tab (1.0.0 part J, S26; spec-J.md R14 to R19, R24, R25, 3.1; design/spec/README.md
  * J 300, J 301, F 160): a title alone, the button right above the bottom navigation or the keyboard, the photo sheet over
  * the bar, and Family said with the title. At mdpi one px is one dp; the phone has a status bar 46 and a gesture bar 24
  * high, as the frames are drawn.

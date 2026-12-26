@@ -70,7 +70,7 @@ private val AddIconSize = 40.dp
 private val RowHeight = 64.dp
 
 /**
- * The Currency sheet (1.0.0 part G1, build/keep/v1.0.0/spec-G.md b5, b6; design/spec/v1.0.0 G 182 to G 187), styled like
+ * The Currency sheet (1.0.0 part G1, spec-G.md b5, b6; design/spec/README.md G 182 to G 187), styled like
  * the Theme sheet: the title "Currency", the added currencies (rupees first) each with its Currency Tile, its name and
  * this month's total, the open one ticked, the others but rupees with Remove; "Add a currency"; the caption under them.
  * Each currency's row is a radio button read "US dollar, $412.50 in November, selected"; its amounts are read in its

@@ -52,7 +52,7 @@ import kotlinx.coroutines.launch
  * It is read in the open currency, and again when that changes (1.0.0 part G, S16): the line's amounts and their mark
  * come from the same read, so a switch never shows one currency's amounts with another's mark.
  * @param canRequestTile whether Android can show its add-tile dialog ([QuickAdd.canRequestTile]; Android 13 and later):
- * false makes the Quick add sheet show the steps to add the tile by hand (design/spec/v1.0.0 B 37).
+ * false makes the Quick add sheet show the steps to add the tile by hand (design/spec/README.md B 37).
  * @param paymentNotifications 1.0.0 part A: payment notifications' state for TRACKING's row, read again at each of its
  * checks (You shown again, [onResumed]: Android's access or the apps on this phone may have changed meanwhile;
  * `observePayNotifStatus`).

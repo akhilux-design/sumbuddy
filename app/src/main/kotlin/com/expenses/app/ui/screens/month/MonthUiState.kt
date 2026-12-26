@@ -25,13 +25,13 @@ import java.time.YearMonth
  * @param lent the month's payments marked as lent, as one line "Lent · 2 payments · ₹7,500 · Not counted" under "Not
  * counted in spending" (design/spec/screens/02-everyday 275); null when there are none.
  * @param currency 1.0.0: the open currency the month is counted in (an ISO 4217 code); another than rupees shows its
- * Tag under the title (build/keep/v1.0.0/plan-1.0.md 2.7). Each row of [days] keeps its own.
- * @param paidBack 1.0.0 part E2 (S12, build/keep/v1.0.0/spec-E.md E 127): the month's payments marked as paying back money
+ * Tag under the title (plan-1.0.md 2.7). Each row of [days] keeps its own.
+ * @param paidBack 1.0.0 part E2 (S12, spec-E.md E 127): the month's payments marked as paying back money
  * borrowed, as one line "Paid back · 2 payments · ₹4,500 · Not counted" after [lent]; null when there are none.
- * @param moved 1.0.0 part G5 (build/keep/v1.0.0/spec-G.md b9, design G 226): the month's payments marked as moved to
+ * @param moved 1.0.0 part G5 (spec-G.md b9, design G 226): the month's payments marked as moved to
  * another currency, as one line "Moved to other currencies · 1 payment · ₹40,000 · Not counted" after [paidBack]; null
  * when there are none.
- * @param income 1.0.0 part I (build/keep/v1.0.0/spec-I.md b12, design I 279 to I 282): what counts as income in [month]
+ * @param income 1.0.0 part I (spec-I.md b12, design I 279 to I 282): what counts as income in [month]
  * and [currency], per income category, largest first: the INCOME section, and added up the month card's Income line. Empty
  * when nothing does: the line reads "₹0" and the section says so. Never spending.
  */
@@ -91,7 +91,7 @@ data class MonthCategory(
 data class MonthLent(val count: Int, val totalMinor: Long)
 
 /**
- * 1.0.0 part I (design/spec/v1.0.0 I 280): one row of the INCOME section: "Salary · 1 payment · +₹85,000".
+ * 1.0.0 part I (design/spec/README.md I 280): one row of the INCOME section: "Salary · 1 payment · +₹85,000".
  *
  * @param category the income category.
  * @param count how many payments count in it.

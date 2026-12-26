@@ -10,7 +10,7 @@ import kotlin.math.abs
  * Formats an amount held in paise as rupees with Indian digit grouping: 1824000 becomes "₹18,240", 12345678 becomes
  * "₹1,23,456.78". Paise are shown only when they are not zero, unless [alwaysShowPaise] is set.
  *
- * Only for the places that are rupees by rule (1.0.0, build/keep/v1.0.0/spec-G.md b2 and its build rule): groups,
+ * Only for the places that are rupees by rule (1.0.0, spec-G.md b2 and its build rule): groups,
  * splits, settling up, the friends' link, Family, card bills, Needs review and Import from Splitwise. Everything else
  * writes money with [formatMoney] in the currency it belongs to; BuildRulesTest keeps it so.
  */
@@ -28,7 +28,7 @@ fun formatRupees(amountMinor: Long, alwaysShowPaise: Boolean = false): String {
 
 /**
  * Formats an amount held in minor units of [currency] (an ISO 4217 code) as the app writes money (1.0.0,
- * build/keep/v1.0.0/spec-G.md b2): the currency's mark, the whole part grouped (Indian grouping for rupees, threes for
+ * spec-G.md b2): the currency's mark, the whole part grouped (Indian grouping for rupees, threes for
  * the rest), and the decimals of its scale only when they are not zero, unless [alwaysShowMinor] is set. "$6.40",
  * "$15", "JP¥4,500", "KWD 1.250", "AED 1,240". The decimal point is always "."; a minus sign goes before the mark
  * ("-$12.50"). For rupees it is [formatRupees] for every input.
@@ -53,7 +53,7 @@ fun formatMoney(amountMinor: Long, currency: CurrencyInfo, alwaysShowMinor: Bool
 
 /**
  * What a screen reader says for an amount held in minor units of [currency] outside rupees (1.0.0,
- * build/keep/v1.0.0/spec-G.md "Accessibility names"): the number and the currency's name from [CurrencyInfo], "1,240
+ * spec-G.md "Accessibility names"): the number and the currency's name from [CurrencyInfo], "1,240
  * UAE dirhams", "1 US dollar"; the minor units after it in their own word where the app knows one ("54 US dollars 10
  * cents", "1 Kuwaiti dinar 250 fils"), else the decimals before the name ("12.50 Swiss francs"). A negative amount
  * starts "minus". Null for rupees: they are read as written, as before 1.0.0.
@@ -116,7 +116,7 @@ private val WrittenAmounts = ConcurrentHashMap<String, Regex>()
 
 /**
  * The word for the minor units of the currencies whose minor units have a well-known English name; every other
- * currency is read with its decimals (build/keep/v1.0.0/questions.md BW2-2).
+ * currency is read with its decimals (questions.md BW2-2).
  */
 private val MinorUnitWords: Map<String, Int> = buildMap {
     listOf("USD", "EUR", "CAD", "AUD", "NZD", "SGD", "HKD").forEach { put(it, R.plurals.currency_spoken_cents) }

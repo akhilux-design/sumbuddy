@@ -33,7 +33,7 @@ sealed interface ReviewPaymentsUiState {
      * @param addAll what the Add all sheet shows while it is open, or null when it is closed.
      * @param edit what the Edit payment sheet shows while it is open (v0.3.3 design 09), or null when it is closed.
      * @param currency 1.0.0: the open currency (an ISO 4217 code); another than rupees shows its Tag under the title
-     * (build/keep/v1.0.0/plan-1.0.md 2.7), and the Add all total and lines count only the payments in it. Each card
+     * (plan-1.0.md 2.7), and the Add all total and lines count only the payments in it. Each card
      * keeps its own ([ReviewCard.currency]).
      */
     @Immutable
@@ -121,8 +121,8 @@ sealed interface ReviewPaymentsUiState {
  * "₹12.99" (spec-G.md decision 14).
  * @param app 1.0.0 part A: the listed app whose notification the payment was read from, or null for an SMS's: the Tag
  * reads "From a notification", a "Read from" row names the app ("Gmail notification"), and the Account row is left out
- * when no account is known (design/spec/v1.0.0 A 12).
- * @param payBack 1.0.0 part E2 (S12; build/keep/v1.0.0/spec-E.md b6, b7, E 113): non-null when the payment can be paying
+ * when no account is known (design/spec/README.md A 12).
+ * @param payBack 1.0.0 part E2 (S12; spec-E.md b6, b7, E 113): non-null when the payment can be paying
  * back money borrowed: "Lent" (its word kept) is named "Lent or paid back" to screen readers and opens the chooser, and
  * the hint ("You borrowed ₹3,000 from Sneha on 2 Nov.") shows under the payee.
  */

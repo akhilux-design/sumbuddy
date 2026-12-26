@@ -32,7 +32,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 
-// Home's note about the banks' SMS for small payments (build/keep/v1.0.0/spec.md b9; design/spec/v1.0.0 D 70 to D 81).
+// Home's note about the banks' SMS for small payments (spec.md b9; design/spec/README.md D 70 to D 81).
 
 /** The banks' rule is India's: the date the words change on is read in India, whatever the phone's time zone. */
 internal val IndiaZone: ZoneId = ZoneId.of("Asia/Kolkata")

@@ -62,12 +62,12 @@ private const val LargeMarkLength = 2
 private const val DrawnSignHeight = 12f / 14f
 
 /**
- * The Currency Chip (1.0.0 part G, S18; design/spec/v1.0.0 Group/01 `1199:118952`, G 216, G 217, G 219): one currency
+ * The Currency Chip (1.0.0 part G, S18; design/spec/README.md Group/01 `1199:118952`, G 216, G 217, G 219): one currency
  * of Add expense's chip row, which chooses the currency of this payment only (spec-G.md b5). A pill with a Small Currency
  * Tile and the code, "₹ INR"; chosen, it is green, as the app's other chips. Fill, outline and text fade as the Chip's do;
  * choosing it plays `haptic/selection` once.
  *
- * The owner, 23 Dec 2026 (build/keep/v1.0.0/brief.md), after the first design: "the currency icon should be inside a
+ * The owner, 23 Dec 2026 (brief.md), after the first design: "the currency icon should be inside a
  * circle" and "no need for the tick mark for the selected chip". So the small tile is a circle and there is no tick, and
  * the chip is as wide chosen as not. The choice is still not shown by colour alone: the amount's label ("AMOUNT IN
  * RUPEES") and its prefix name the currency, and screen readers hear "selected".

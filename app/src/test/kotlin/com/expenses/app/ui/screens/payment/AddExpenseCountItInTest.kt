@@ -19,7 +19,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * F 159 (design/spec/v1.0.0, W3 deep review): at the end of Add expense, COUNT IT IN sits over its Just me and Family
+ * F 159 (design/spec/README.md, W3 deep review): at the end of Add expense, COUNT IT IN sits over its Just me and Family
  * chips, 12 above them, as the design draws it; never drawn under them.
  */
 @RunWith(RobolectricTestRunner::class)

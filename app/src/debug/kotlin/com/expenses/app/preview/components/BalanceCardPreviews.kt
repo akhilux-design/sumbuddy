@@ -14,7 +14,7 @@ import com.expenses.app.ui.theme.Space
  * Preview "balance-card": the three tones of [BalanceCard] with the sample text of
  * `design/spec/components/Balance-Card.png`, top to bottom in the picture's left-to-right order:
  * Positive, Negative, Neutral. "balance-card-income": Home's card with the month's income under its caption (1.0.0 part I,
- * `design/spec/v1.0.0` I 250), and with nothing counted yet (I 252).
+ * `design/spec/README.md` I 250), and with nothing counted yet (I 252).
  */
 val balanceCardPreviews: List<PreviewEntry> = listOf(
     PreviewEntry(name = "balance-card") {

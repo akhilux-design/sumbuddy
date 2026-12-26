@@ -19,7 +19,7 @@ import org.robolectric.RobolectricTestRunner
 
 /**
  * A payment the person set aside, paid back to a friend (GAVE_BACK) or moved to another currency (MOVED), never becomes
- * a Card bill payment when the bank's SMS that names the card comes later and rewrites it (build/keep/v1.0.0/plan-1.0.md
+ * a Card bill payment when the bank's SMS that names the card comes later and rewrites it (plan-1.0.md
  * 1.4), as a payment already added does not. Made-up SMS only.
  */
 @RunWith(RobolectricTestRunner::class)

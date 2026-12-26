@@ -52,7 +52,7 @@
             <action android:name="android.intent.action.VIEW" />
             <data android:mimeType="text/csv" />
         </intent>
-        <!-- 1.0.0 part A (S8, build/keep/v1.0.0/spec.md b1): the listed apps whose notifications may be read for
+        <!-- 1.0.0 part A (S8, spec.md b1): the listed apps whose notifications may be read for
              payments (notify/PaymentApps.kt, in its order), so the app can tell which are on this phone. Nothing else
              of them is read. -->
         <package android:name="com.google.android.gm" />
@@ -68,7 +68,7 @@
         <package android:name="com.sbi.lotusintouch" />
         <package android:name="com.msf.kbank.mobile" />
         <package android:name="com.axis.mobile" />
-        <!-- 1.0.0 part F, the form (S14, build/keep/v1.0.0/spec-F.md b4): the phone's camera app for "Take a photo" on
+        <!-- 1.0.0 part F, the form (S14, spec-F.md b4): the phone's camera app for "Take a photo" on
              Add expense. The camera app writes into one empty file the app hands it, so the app asks for no camera
              permission (app/build.gradle.kts fails the build if a library adds one). -->
         <intent>
@@ -153,7 +153,7 @@
             android:name=".groups.sync.GroupActionReceiver"
             android:exported="false" />
 
-        <!-- Quick add (spec b7, design/spec/v1.0.0 B 31): the Quick Settings tile "Add expense", which opens Add expense.
+        <!-- Quick add (spec b7, design/spec/README.md B 31): the Quick Settings tile "Add expense", which opens Add expense.
              Exported so Quick Settings can bind it; only the system holds BIND_QUICK_SETTINGS_TILE. The launcher
              shortcut is published at each start (QuickAdd.publishShortcut), so it names this build's package. -->
         <service
@@ -218,12 +218,12 @@
             android:authorities="${applicationId}.mlkitinitprovider"
             tools:node="remove" />
 
-        <!-- 1.0.0 part A (S8, build/keep/v1.0.0/spec.md b2): Payment notifications' listener. Exported so Android can
+        <!-- 1.0.0 part A (S8, spec.md b2): Payment notifications' listener. Exported so Android can
              bind it once the person gives notification access; only the system holds
              BIND_NOTIFICATION_LISTENER_SERVICE. Its first line drops every app not listed (notify/PaymentApps.kt)
              without reading it; it reads alerting and silent notifications only (no conversations, no ongoing), never
              acts on one, and unbinds itself while the feature is off. Its label is the line under the app's name on
-             Android's Notification access page (design/spec/v1.0.0 A 03). -->
+             Android's Notification access page (design/spec/README.md A 03). -->
         <service
             android:name=".notify.PaymentNotificationListener"
             android:exported="true"

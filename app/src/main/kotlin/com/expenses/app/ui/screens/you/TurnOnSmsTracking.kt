@@ -98,7 +98,7 @@ internal fun TurnOnSmsTrackingRoute(onDone: () -> Unit, onRestricted: () -> Unit
 }
 
 /**
- * One more step for SMS when turning SMS tracking on later (design/spec/v1.0.0 C 53, with C 51 and C 52 under the
+ * One more step for SMS when turning SMS tracking on later (design/spec/README.md C 53, with C 51 and C 52 under the
  * same top bar). Open App info opens the app's page in Settings; back from there the main button asks Android again,
  * and a second no shows the warning. Whenever the person comes back with access on, tracking turns on (and Android
  * 13 and later asks for notifications) and both screens close. "Not now" closes both and leaves tracking off; the top

@@ -5,7 +5,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * What kind of payee a name or UPI ID is (1.0.0, build/keep/v1.0.0/spec-E.md R4): the shop words Payee wording has
+ * What kind of payee a name or UPI ID is (1.0.0, spec-E.md R4): the shop words Payee wording has
  * always used, and the company words lending adds so a firm is never taken for a friend.
  */
 class PayeeKindsTest {

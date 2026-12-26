@@ -59,8 +59,8 @@ sealed interface AddToExpensesUiState {
      * @param custom the person's own category the payment is in, shown in place of [category]; null for a built-in one.
      * @param currency 1.0.0: the payment's own currency (an ISO 4217 code), whose mark the amount is written with.
      * @param app 1.0.0 part A: the listed app whose notification the payment was read from, or null for an SMS's: the
-     * Tag reads "From a notification" and the line under the amount names the app (design/spec/v1.0.0 A 16).
-     * @param payBack 1.0.0 part E2 (S12; build/keep/v1.0.0/spec-E.md b6, b7, E 114): non-null when the payment can be
+     * Tag reads "From a notification" and the line under the amount names the app (design/spec/README.md A 16).
+     * @param payBack 1.0.0 part E2 (S12; spec-E.md b6, b7, E 114): non-null when the payment can be
      * paying back money borrowed: the second Ghost reads "Lent or paid back" and opens the chooser, and the hint shows
      * under the header's account line.
      * @param lendable 1.0.0 part G (S18; questions.md CL-2): true when the payment can be lent ("Lent to a friend" or "Lent

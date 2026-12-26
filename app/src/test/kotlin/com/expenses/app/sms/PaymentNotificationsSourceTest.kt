@@ -21,7 +21,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 
 /**
- * "Payment detected" for 1.0.0 (build/keep/v1.0.0/spec.md b5, design/spec/v1.0.0 A 13; spec-G.md b8): each amount in
+ * "Payment detected" for 1.0.0 (spec.md b5, design/spec/README.md A 13; spec-G.md b8): each amount in
  * its own currency with no Split for one in another currency, and a payment read from a notification names its app.
  */
 @RunWith(RobolectricTestRunner::class)

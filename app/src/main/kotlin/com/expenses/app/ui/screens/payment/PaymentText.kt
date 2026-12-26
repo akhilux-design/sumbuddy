@@ -42,7 +42,7 @@ internal fun dayText(date: LocalDate, today: LocalDate): String = when (date) {
     else -> shortDate(date, today)
 }
 
-/** The time of day in the phone's own style, "9:12" (1.0.0 part A: "Read at 9:12", design/spec/v1.0.0 A 14). */
+/** The time of day in the phone's own style, "9:12" (1.0.0 part A: "Read at 9:12", design/spec/README.md A 14). */
 internal fun clockTimeText(at: LocalDateTime): String = at.toLocalTime().format(ShortTime)
 
 /** When a payment was made: "Today 9:12", "Yesterday 18:40" or "14 Nov 9:12". */
@@ -74,7 +74,7 @@ internal fun accountText(account: PaymentAccount): String? {
 
 /**
  * Where the money came from: the account when there is one, else the app whose notification it was read from ([app],
- * 1.0.0 part A: "Google Pay", design/spec/v1.0.0 A 15), else how it was paid ("Cash").
+ * 1.0.0 part A: "Google Pay", design/spec/README.md A 15), else how it was paid ("Cash").
  */
 @Composable
 internal fun sourceText(account: PaymentAccount?, paidWith: PaidWith, app: PaymentApp? = null): String =
@@ -87,7 +87,7 @@ internal fun whenAndSourceText(time: PaymentTime, account: PaymentAccount?, paid
 
 /**
  * The line under the amount where a payment is decided on (Add to expenses, Lent to a friend; 1.0.0 part A,
- * design/spec/v1.0.0 A 16): a payment read from a notification names its account and the app, "Today 9:12 · ICICI
+ * design/spec/README.md A 16): a payment read from a notification names its account and the app, "Today 9:12 · ICICI
  * Amazon Pay ••8890 · Gmail", or the app alone without an account; any other payment as [whenAndSourceText].
  */
 @Composable
@@ -101,7 +101,7 @@ internal fun whenSourceAndAppText(time: PaymentTime, account: PaymentAccount?, p
 }
 
 /**
- * One notification of [app] at the start of a line (1.0.0 part A, design/spec/v1.0.0 A 14): "A Gmail notification",
+ * One notification of [app] at the start of a line (1.0.0 part A, design/spec/README.md A 14): "A Gmail notification",
  * the app's own phrase (`paynotif_from_*`, whose article fits the app) with a capital first letter.
  */
 @Composable

@@ -10,7 +10,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * 1.0.0 part G (build/keep/v1.0.0/spec-G.md "Accessibility names"): an amount outside rupees is read with its
+ * 1.0.0 part G (spec-G.md "Accessibility names"): an amount outside rupees is read with its
  * currency's name, "$54.10" as "54 US dollars 10 cents", "AED 1,240" as "1,240 UAE dirhams"; rupees are read as
  * written. Robolectric, for ICU's names and the app's words.
  */

@@ -20,7 +20,7 @@ enum class LentFilter {
 
 /**
  * What the Lent screen (design/spec/screens/03-getting-paid-back 33, 35 to 37, 39 to 41) shows; 1.0.0 part E3 (S13a), the
- * section "Lent and borrowed" with its two sides (build/keep/v1.0.0/spec-E.md E 128 to E 132): the Lent side is 0.4.0's
+ * section "Lent and borrowed" with its two sides (spec-E.md E 128 to E 132): the Lent side is 0.4.0's
  * screen word for word, the Borrowed side its mirror.
  */
 @Immutable

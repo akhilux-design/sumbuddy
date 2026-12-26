@@ -41,7 +41,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * 1.0.0 part G (W9 review, BW9-1; build/keep/v1.0.0/spec-G.md b7): a Review payments run is of one currency. A run made in
+ * 1.0.0 part G (W9 review, BW9-1; spec-G.md b7): a Review payments run is of one currency. A run made in
  * rupees ends when US dollars are opened, whether the screen was kept on Home's stack (a tab switch) or opened again
  * (Back, then Review payments in dollars): "N of M", Undo and All sorted count only the dollar payments, and Undo never
  * brings a rupee card back under the dollar Tag. Rupees and US dollars are added; Swiggy ₹180 and Zomato ₹300, Netflix

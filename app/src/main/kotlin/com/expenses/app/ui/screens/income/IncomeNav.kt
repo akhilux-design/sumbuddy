@@ -39,7 +39,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 
 /**
- * Registers the income screens (1.0.0 part I, build/keep/v1.0.0/spec-I.md b4): the Count as income sheet. Owned by the
+ * Registers the income screens (1.0.0 part I, spec-I.md b4): the Count as income sheet. Owned by the
  * income screens.
  *
  * The sheet is a dialog destination: it has a route, so money in's page and Home's question both open it, and the

@@ -32,7 +32,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * "See everything you lent and borrowed" on a result (W6 review, build/keep/v1.0.0/questions.md BW6-3, BS11-2): the
+ * "See everything you lent and borrowed" on a result (W6 review, questions.md BW6-3, BS11-2): the
  * section opens on the side the result asks for, even when a Lent section on the other side is right under the result.
  * The Lent destination makes the real [LentViewModel] as `LentRoute` does, and records the side it shows.
  */

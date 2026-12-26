@@ -495,7 +495,7 @@ class AppContainer(context: Context) {
 
     /**
      * How many times the app came to the front in this process, one more on every start and return, but not when the phone
-     * is turned (1.0.0 part J, S26; build/keep/v1.0.0/spec-J.md R31): Add expense looks at the day then, so a draft of
+     * is turned (1.0.0 part J, S26; spec-J.md R31): Add expense looks at the day then, so a draft of
      * yesterday and its photo never stay.
      */
     val foregrounds: StateFlow<Int> = _foregrounds.asStateFlow()
@@ -572,7 +572,7 @@ class AppContainer(context: Context) {
      */
     val formPhotoReader: PhotoReader by lazy { debugPhotoReader(appContext, photoReader) }
 
-    // ---- 1.0.0 part A ingest (S6, build/keep/v1.0.0/spec.md b2, b5) ----
+    // ---- 1.0.0 part A ingest (S6, spec.md b2, b5) ----
 
     /**
      * Stores payments read from payment notifications: the SMS reader itself, with the notification parser and the
@@ -600,7 +600,7 @@ class AppContainer(context: Context) {
         )
     }
 
-    // ---- 1.0.0 part G1 (W4 lane 2, the currency screens, build/keep/v1.0.0/spec-G.md b3 to b6) ----
+    // ---- 1.0.0 part G1 (W4 lane 2, the currency screens, spec-G.md b3 to b6) ----
 
     /**
      * The currencies the person added and the open one, for the Currency sheet and Add a currency: add, open, remove
@@ -613,7 +613,7 @@ class AppContainer(context: Context) {
         )
     }
 
-    // ---- 1.0.0 part F4, kept photos (S15, build/keep/v1.0.0/spec-F.md b9, b10) ----
+    // ---- 1.0.0 part F4, kept photos (S15, spec-F.md b9, b10) ----
 
     /**
      * The sweep at app start and on a new day: old photo cache files every time, at the start also those of splits that were
@@ -652,7 +652,7 @@ class AppContainer(context: Context) {
         }
     }
 
-    // ---- 1.0.0 part G5 (S17, W9 lane 1, Home and tabs per currency, build/keep/v1.0.0/spec-G.md b5) ----
+    // ---- 1.0.0 part G5 (S17, W9 lane 1, Home and tabs per currency, spec-G.md b5) ----
 
     /**
      * The switched bar Home shows after a link opened another currency (G 199), in memory only. The links set it when they
@@ -660,7 +660,7 @@ class AppContainer(context: Context) {
      */
     val switchedByLink: SwitchedByLink = SwitchedByLink()
 
-    // ---- 1.0.0 part G, links (S18, build/keep/v1.0.0/spec-G.md b5 "From outside", R15) ----
+    // ---- 1.0.0 part G, links (S18, spec-G.md b5 "From outside", R15) ----
 
     /**
      * Sets the open currency a notification's or a link's screen needs before it opens, and tells Home's switched bar

@@ -108,7 +108,7 @@ import java.time.LocalDateTime
  * in that is a repayment (B 42, B 46) shows "Rahul paid you back" after who it counts for, and "Not a repayment" beside
  * "Delete expense", which asks first (B 43).
  *
- * 1.0.0 (build/keep/v1.0.0/spec-E.md E 100, E 101, E 109, E 110): money in that can be marked as borrowed offers
+ * 1.0.0 (spec-E.md E 100, E 101, E 109, E 110): money in that can be marked as borrowed offers
  * "Borrowed from a friend" and "Delete expense" as two full-width Ghosts, under "Mark as repaid" when that shows. Money in
  * marked as borrowed shows "Borrowed from Sneha" after who it counts for, and "Not borrowed" beside "Delete expense",
  * which asks first (E 110).
@@ -119,12 +119,12 @@ import java.time.LocalDateTime
  * @param canOpenPerson true when a person's page is in the app: the "Rahul paid you back" row of money in that repaid
  * several loans then opens it and ends in a chevron; otherwise it only informs.
  *
- * 1.0.0 part F4 (build/keep/v1.0.0/spec-F.md b10, F 176; S15): a row with a kept photo shows the Photo section after the
+ * 1.0.0 part F4 (spec-F.md b10, F 176; S15): a row with a kept photo shows the Photo section after the
  * list card on each of its pages ([PhotoSection]), and its Delete question adds "Its photo is deleted from this phone."
  *
  * @param photo the kept photo ([ExpenseDetailUiState.Shown.photo]) decoded for its card, or null while it is decoded.
  *
- * 1.0.0 part I (build/keep/v1.0.0/spec-I.md b4; I 283, I 288 to I 294; S21): plain money in that can be counted shows the
+ * 1.0.0 part I (spec-I.md b4; I 283, I 288 to I 294; S21): plain money in that can be counted shows the
  * "Count as income" card after the rows. Money in that counts as income is the income page: the title "Income", the
  * INCOME Tag, "+₹12,000", the "Counted in November's income" row in place of who it counts for, and "Not income" beside
  * "Delete income" (a typed one: "Delete income" alone); "Not income?" asks first, with its switch (I 292). After
@@ -997,7 +997,7 @@ internal fun SourceSection(details: ExpenseDetails) {
 }
 
 /**
- * 1.0.0 part A (design/spec/v1.0.0 A 14, A 15): in place of ORIGINAL MESSAGE for a payment read from a notification,
+ * 1.0.0 part A (design/spec/README.md A 14, A 15): in place of ORIGINAL MESSAGE for a payment read from a notification,
  * whose text was never kept: "WHERE IT CAME FROM", the bell, "A Gmail notification" / "Read at 9:12. The notification's
  * text was not kept.", and the same caption.
  */

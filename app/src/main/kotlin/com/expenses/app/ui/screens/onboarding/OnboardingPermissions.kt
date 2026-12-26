@@ -38,7 +38,7 @@ internal enum class SmsAccessResult {
     /**
      * Android refused by itself: the app was installed from a downloaded file and Android 15 or later locks SMS
      * access until the person allows restricted settings in App info ("App was denied access to SMS"). Also a "no"
-     * Android does not explain on such an install (build/keep/v1.0.0/spec.md b8).
+     * Android does not explain on such an install (spec.md b8).
      */
     Restricted,
 }

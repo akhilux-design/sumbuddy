@@ -20,7 +20,7 @@ import com.expenses.app.ui.time.months
 import com.expenses.app.ui.time.undoBarMillis
 
 /**
- * Registers the currency screens (1.0.0 part G1, build/keep/v1.0.0/spec-G.md b3, b4): Add a currency ([AddCurrency],
+ * Registers the currency screens (1.0.0 part G1, spec-G.md b3, b4): Add a currency ([AddCurrency],
  * G 188 to G 192), a push screen. "Add US dollars" plays `haptic/confirm`, closes it and every screen above Home (the
  * Currency sheet on You goes with You's saved screens) and opens Home.
  *

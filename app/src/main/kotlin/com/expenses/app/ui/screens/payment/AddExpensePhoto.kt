@@ -11,8 +11,8 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 
 /**
- * What the photo row of Add expense shows (1.0.0 part F, build/keep/v1.0.0/spec-F.md (c) and (d), "The photo row's
- * states"; design/spec/v1.0.0 F 158, F 163 to F 172). Every state says what it is in words; the thumbnail of the form's
+ * What the photo row of Add expense shows (1.0.0 part F, spec-F.md (c) and (d), "The photo row's
+ * states"; design/spec/README.md F 158, F 163 to F 172). Every state says what it is in words; the thumbnail of the form's
  * photo ([AddExpenseUiState.photoName]) shows in every state a photo is in.
  */
 sealed interface PhotoUi {

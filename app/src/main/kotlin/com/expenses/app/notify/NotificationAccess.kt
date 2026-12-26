@@ -11,7 +11,7 @@ import androidx.core.app.NotificationManagerCompat
 import com.expenses.app.ui.screens.onboarding.openAppSettings
 
 /**
- * Android's notification access for [PaymentNotificationListener] (1.0.0, part A; build/keep/v1.0.0/spec.md b2, b6):
+ * Android's notification access for [PaymentNotificationListener] (1.0.0, part A; spec.md b2, b6):
  * whether it is given, Android's page to give or take it, and asking Android to connect the listener again.
  */
 object NotificationAccess {

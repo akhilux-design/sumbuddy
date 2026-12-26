@@ -96,7 +96,7 @@ private class PillSlots {
  * other option plays `haptic/selection`; the chosen option does nothing, and does not press. While pressed, the
  * option that is not chosen shows the flat overlay on its label area.
  *
- * 1.0.0 part E3 (`Segmented Toggle (E)`, build/keep/v1.0.0/spec-E.md E 128 to E 132, E 142 to E 144): [fullWidth] makes
+ * 1.0.0 part E3 (`Segmented Toggle (E)`, spec-E.md E 128 to E 132, E 142 to E 144): [fullWidth] makes
  * the track fill the width it is given, each option taking half while its label fits, its label centred (Lent | Borrowed). [locked] is the
  * State=Disabled variant (E 144): the chosen option is a flat face in `color/bg/on-raised` with no edge and the 16dp
  * line lock before its label, its words in `color/text/secondary` and the other's in `color/text/tertiary`; nothing

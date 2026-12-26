@@ -8,7 +8,7 @@ import kotlinx.coroutines.flow.update
 
 /**
  * Why a link from outside the app opened another currency than the one that was open (1.0.0 part G, spec-G.md b5,
- * R15): the switched bar's body says it (design/spec/v1.0.0 G 199).
+ * R15): the switched bar's body says it (design/spec/README.md G 199).
  */
 enum class SwitchedBy {
     /** A payment's link (Payment, MoneyReceived, Repaid): the row's own home currency. "You opened a payment in rupees." */

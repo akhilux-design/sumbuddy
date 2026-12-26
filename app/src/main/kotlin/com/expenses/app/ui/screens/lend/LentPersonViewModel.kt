@@ -35,7 +35,7 @@ import kotlinx.coroutines.flow.stateIn
 
 /**
  * What a person's page in Lent (design/spec/screens/03-getting-paid-back 42, 45) shows; 1.0.0 part E3 (S13a;
- * build/keep/v1.0.0/spec-E.md E 133 to E 135), both directions: the loans lent to them and those borrowed from them.
+ * spec-E.md E 133 to E 135), both directions: the loans lent to them and those borrowed from them.
  */
 @Immutable
 sealed interface LentPersonUiState {
@@ -200,7 +200,7 @@ sealed interface LentPersonEvent {
  * loans, newest first. Once they have no loan left it is [LentPersonUiState.Gone] (spec "Behaviour not drawn": the app
  * goes back to Lent).
  *
- * 1.0.0 part E3 (S13a; build/keep/v1.0.0/spec-E.md E 133 to E 135, b11, R5): both directions in the open currency, kept
+ * 1.0.0 part E3 (S13a; spec-E.md E 133 to E 135, b11, R5): both directions in the open currency, kept
  * apart: the lent loans and the borrowed loans, each with its own figures, and the overall line while something is out
  * both ways. "Remind" counts the lent loans only. A lender never lent to (E 121's "Paid Sneha back" row) lands on their
  * borrowed loans.

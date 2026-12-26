@@ -86,14 +86,14 @@ private val incomeSearchNothing: ActivityUiState = ActivitySamples.incomeSearch.
 )
 
 /**
- * Your month and Activity with income (1.0.0 part I4, step S24; build/keep/v1.0.0/spec-I.md b12), one entry per drawn state,
+ * Your month and Activity with income (1.0.0 part I4, step S24; spec-I.md b12), one entry per drawn state,
  * named after its design number: "activity-i275-activity-with-income-and-the-income-chip" to
  * "month-i282-your-month-in-us-dollars". I 280, I 281 and I 282 are drawn scrolled: scroll to INCOME to compare. The frames
  * of E and G this step changes, with their income: "month-e127-…" and "month-g226-…" (scroll to NOT COUNTED IN SPENDING),
  * "month-g210-…" (its top); E 126, G 206, G 208 and G 222 only gain the Income chip, so their own entries show them
  * ("lend-e126-…", "activity-g206-…", "activity-g208-…", "activity-g222-…").
  *
- * Not drawn (build/keep/v1.0.0/not-drawn.md, "Build S24"): "activity-i277-rupees" ("No income yet"),
+ * Not drawn (not-drawn.md, "Build S24"): "activity-i277-rupees" ("No income yet"),
  * "activity-i276-no-payer", "activity-i278-nothing-found", "month-i281-nothing-added" (INCOME under "Nothing added") and
  * "month-i280-income-in-the-days" (income rows under their days).
  */

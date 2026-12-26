@@ -31,7 +31,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * Expense detail's Photo section and Delete question with a kept photo (1.0.0 part F4, build/keep/v1.0.0/spec-F.md b10,
+ * Expense detail's Photo section and Delete question with a kept photo (1.0.0 part F4, spec-F.md b10,
  * F 176; S15): the label, the card read as "Photo of this expense" that opens the photo, the privacy line, no "No note"
  * row above it, the same section on a lent row, and "Its photo is deleted from this phone." in the Delete question.
  */

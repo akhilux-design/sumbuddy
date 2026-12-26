@@ -42,7 +42,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * Activity's Income chip (1.0.0 part I4, step S24; build/keep/v1.0.0/spec-I.md b12, design I 275 to I 278): where it is,
+ * Activity's Income chip (1.0.0 part I4, step S24; spec-I.md b12, design I 275 to I 278): where it is,
  * what it lists (only what a total counts, of every month), its tile, search by the income category's name and the count
  * line, and that income is never under Family or Splits, never part of a spending total and listed once. Today is Monday 16
  * Nov 2026 in India (TestClock).

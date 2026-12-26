@@ -25,7 +25,7 @@ import com.expenses.app.ui.nav.rememberNavigateOnce
 import com.expenses.app.ui.theme.LocalAppHaptics
 
 /**
- * Registers the screens of a payment paying back money borrowed (1.0.0, build/keep/v1.0.0/spec-E.md E 115 to E 120):
+ * Registers the screens of a payment paying back money borrowed (1.0.0, spec-E.md E 115 to E 120):
  * Lent or paid back, a modal, and Paid back (result). Owned by the lend feature. "Lent or paid back" on Home's payment
  * card, Review payments' "Lent", Add to expenses and Expense detail open it (S12, W5).
  */

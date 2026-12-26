@@ -16,7 +16,7 @@ import com.expenses.app.MainActivity
 import com.expenses.app.R
 
 /**
- * Quick add (spec b7; design/spec/v1.0.0 B 30 to B 40): two ways into Add expense from outside the app, the launcher
+ * Quick add (spec b7; design/spec/README.md B 30 to B 40): two ways into Add expense from outside the app, the launcher
  * shortcut "Add expense" (touch and hold the app icon) and the Quick Settings tile "Add expense"
  * ([QuickAddTileService]). Both start [MainActivity] with [ACTION_ADD_EXPENSE], which opens the Add tab over Home (1.0.0
  * part J, S26) with the amount focused and the keyboard up once onboarding is done; a draft left there shows as it was,

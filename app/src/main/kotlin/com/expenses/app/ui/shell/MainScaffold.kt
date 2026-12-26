@@ -351,7 +351,7 @@ private fun Page(page: TabPage, modifier: Modifier, content: @Composable () -> U
 /**
  * Takes every touch once the screen of [lifecycle] was left for another tab. The NavHost keeps it drawn over that tab for
  * [Motion.Duration.Cap], although its page has faded out by then: a tap meant for what the person sees reached the button
- * or field that nobody sees (W12 review, build/keep/v1.0.0/questions.md BW12-4). A screen that is left is no longer
+ * or field that nobody sees (W12 review, questions.md BW12-4). A screen that is left is no longer
  * started. One that a back swipe is uncovering is, so its taps count (`docs/motion.md` 3.9).
  */
 private fun Modifier.noTouchesOnceLeft(lifecycle: Lifecycle): Modifier = pointerInput(lifecycle) {

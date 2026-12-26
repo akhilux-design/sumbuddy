@@ -69,7 +69,7 @@ import java.time.YearMonth
  * Sample states of money lent to friends, parts A to D (design/spec/README.md, "0.4.0 merged": A 00 to A 22, B 31 to B
  * 46, C 50 to C 80), with the design's data: Monday 16 Nov 2026, ₹2,500 paid by UPI to "Priya Nair" from HDFC Bank
  * ••4521 at 9:12; Rahul still owes ₹6,500 (₹5,000 Bike repair of 12 Nov, ₹1,500 Concert tickets of 14 Nov) and Kiran
- * has paid back everything; in part B Rahul's ₹2,000 arrives. 1.0.0 part E1 (build/keep/v1.0.0/spec-E.md E 100 to
+ * has paid back everything; in part B Rahul's ₹2,000 arrives. 1.0.0 part E1 (spec-E.md E 100 to
  * E 111): Sneha Rao's ₹3,000 of 2 Nov 18:30 and Rahul Menon's ₹1,000 of today 8:15, marked as borrowed. Part E2 (E 115
  * to E 120): ₹3,000 paid to Sneha Rao today at 9:12 gives it back. For previews.
  */
@@ -1739,7 +1739,7 @@ object LendSamples {
         deleting = DeleteQuestion.ByHand(friend = "Sneha", amountMinor = 100_000, lentOn = today, repayments = 0, paidBackRest = true),
     )
 
-    // ---- 1.0.0 part E3, step S13b (spec-E.md b12; design/spec/v1.0.0 E 146 to E 148): Home's LENT AND BORROWED card,
+    // ---- 1.0.0 part E3, step S13b (spec-E.md b12; design/spec/README.md E 146 to E 148): Home's LENT AND BORROWED card,
     // GROUPS over the group tiles, and You's "Lent and borrowed". Monday 16 Nov 2026: ₹7,000 lent to 2 people (Rahul and
     // Priya) and ₹4,000 borrowed from 2 people (Sneha's ₹3,000 and Rahul's ₹1,000 of today).
 

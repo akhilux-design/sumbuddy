@@ -55,7 +55,7 @@ import kotlinx.coroutines.withContext
  * message stays marked read, now as SKIPPED, so it is never offered again; an account only removed rows referred to
  * goes with them unless the person renamed it or switched it off.
  *
- * **The update pass for income** (1.0.0 part I, build/keep/v1.0.0/spec-I.md b3, SI16; [RULES_VERSION] 2). After the
+ * **The update pass for income** (1.0.0 part I, spec-I.md b3, SI16; [RULES_VERSION] 2). After the
  * removal, once: every money in row read from an SMS before the update whose text was kept is read again in memory, and
  * the ones the bank's message calls salary count as Salary, Just me, as a fresh install's history scan counts them. A
  * row is counted only when all of these hold: it is listed money in (CREDIT and ADDED) that the current parser still

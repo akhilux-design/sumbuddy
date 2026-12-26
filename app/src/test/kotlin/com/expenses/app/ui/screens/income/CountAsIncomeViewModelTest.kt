@@ -43,7 +43,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * The Count as income sheet (1.0.0 part I, build/keep/v1.0.0/spec-I.md b4; I 284 to I 287, I 295): where it starts,
+ * The Count as income sheet (1.0.0 part I, spec-I.md b4; I 284 to I 287, I 295): where it starts,
  * the "Every time" switch, its warning lines, what counting writes, and that it closes on money in that cannot be
  * counted. Every name and message is made up.
  */

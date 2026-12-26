@@ -35,7 +35,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * The note about the banks' SMS on Home (design/spec/v1.0.0 D 70 to D 80): the banner above the spent card, its words,
+ * The note about the banks' SMS on Home (design/spec/README.md D 70 to D 80): the banner above the spent card, its words,
  * the sheet with its rows and Got it, and Back.
  */
 @RunWith(RobolectricTestRunner::class)

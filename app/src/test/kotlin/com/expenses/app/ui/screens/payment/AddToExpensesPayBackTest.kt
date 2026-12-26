@@ -32,7 +32,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * Add to expenses and money borrowed (1.0.0 part E2, build/keep/v1.0.0/spec-E.md b6, b7; E 114, E 124; step S12): the
+ * Add to expenses and money borrowed (1.0.0 part E2, spec-E.md b6, b7; E 114, E 124; step S12): the
  * hint and "Lent or paid back" while something borrowed is open, "Lent or paid back" writing nothing here, and a payment
  * marked as paying back meanwhile already sorted.
  */

@@ -10,7 +10,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * 1.0.0 (build/keep/v1.0.0/spec-G.md decision 14): Expense detail writes a payment in another currency with that
+ * 1.0.0 (spec-G.md decision 14): Expense detail writes a payment in another currency with that
  * currency's mark and decimals. 0.4.0 wrote "USD 12.50", and a yen payment of ¥4,500 as "JPY 45" (read as hundredths).
  */
 @RunWith(RobolectricTestRunner::class)

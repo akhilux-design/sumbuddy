@@ -39,7 +39,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * Home's note about the banks' SMS for small payments (build/keep/v1.0.0/spec.md b9; design/spec/v1.0.0 D 70 to D 80):
+ * Home's note about the banks' SMS for small payments (spec.md b9; design/spec/README.md D 70 to D 80):
  * who sees it and when, its words by date and mode, its rows, the sheet, and "Got it".
  */
 @OptIn(ExperimentalCoroutinesApi::class)

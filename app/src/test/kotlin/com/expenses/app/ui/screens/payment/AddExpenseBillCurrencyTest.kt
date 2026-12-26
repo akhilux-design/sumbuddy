@@ -38,7 +38,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * 1.0.0 part G (S18; design/spec/v1.0.0 G 219): a bill photo in another added currency offers "Use US dollars", which
+ * 1.0.0 part G (S18; design/spec/README.md G 219): a bill photo in another added currency offers "Use US dollars", which
  * switches the chip and fills the bill's amount; switching back clears an amount the bill filled. A currency not added
  * is only named. Made-up readings ([PhotoSamples]).
  */

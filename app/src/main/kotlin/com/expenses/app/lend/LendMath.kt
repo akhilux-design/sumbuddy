@@ -13,7 +13,7 @@ import com.expenses.parser.Banks
 import com.expenses.parser.Direction
 
 /**
- * The rules of lending (spec b2, b5, b6, b9) and, from 1.0.0, of borrowing (build/keep/v1.0.0/spec-E.md b2 to b7), pure
+ * The rules of lending (spec b2, b5, b6, b9) and, from 1.0.0, of borrowing (spec-E.md b2 to b7), pure
  * Kotlin: no Android, no database. Amounts are whole minor units in a `Long`; nothing is rounded. Loans of one currency
  * only ever meet loans and payments of that currency (spec-G.md b10): callers pass loans of one currency.
  */
@@ -109,7 +109,7 @@ object LendMath {
     }
 
     /**
-     * Why money in [credit] cannot be counted as income (1.0.0 part I, build/keep/v1.0.0/spec-I.md b4), or null when
+     * Why money in [credit] cannot be counted as income (1.0.0 part I, spec-I.md b4), or null when
      * "Count as income" is offered: listed money in of the person's own (ADDED), above 0, not into a credit card or
      * wallet and not paid by card or wallet (a refund, cashback, a card's payment received), in rupees or a currency
      * the person [added], not a friend paying a lent loan back ([isRepayment]), not the money in of a borrowed loan

@@ -21,7 +21,7 @@ import org.robolectric.annotation.GraphicsMode
 import org.robolectric.annotation.Config
 
 /**
- * The photo viewer's screen (1.0.0 part F, build/keep/v1.0.0/spec-F.md F 177, F 178): the photo read with its payee and
+ * The photo viewer's screen (1.0.0 part F, spec-F.md F 177, F 178): the photo read with its payee and
  * amount, "Remove photo" and its question, the photo that cannot be shown, and a screen on its way out ignoring taps.
  */
 @RunWith(RobolectricTestRunner::class)

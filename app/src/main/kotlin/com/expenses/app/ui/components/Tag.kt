@@ -54,7 +54,7 @@ enum class TagTone {
  * @param modifier layout changes from the caller, applied to the badge.
  * @param tone colour scheme; see [TagTone].
  * @param maxLines how many lines the label may take where it does not fit on one; the badge stays as wide as its widest
- * line. Two on Home's payment card at the largest text sizes (1.0.0, design/spec/v1.0.0 F 157b), and by the same rule where
+ * line. Two on Home's payment card at the largest text sizes (1.0.0, design/spec/README.md F 157b), and by the same rule where
  * a payment's tag stands over its amount ("From a notification": Review payments, Expense detail, Money received, Paying
  * back and the pages like them), so it is never cut.
  */

@@ -41,7 +41,7 @@ import com.expenses.app.ui.theme.AppTheme
 import com.expenses.app.ui.theme.Radius
 import com.expenses.app.ui.theme.Space
 
-/** The Currency Tile: 40 by 40 (design/spec/v1.0.0 Group/01, Size=Regular). */
+/** The Currency Tile: 40 by 40 (design/spec/README.md Group/01, Size=Regular). */
 private val TileSize = 40.dp
 
 /** A mark of up to this many characters is drawn in Heading/M ("₹", "$", "A$"); a longer one in Label ("CHF", "CA$"). */
@@ -72,7 +72,7 @@ enum class CurrencyRowLook {
 }
 
 /**
- * The Currency Tile (design/spec/v1.0.0 Group/01; DG13): the currency's mark centred in a 40 by 40 rounded square,
+ * The Currency Tile (design/spec/README.md Group/01; DG13): the currency's mark centred in a 40 by 40 rounded square,
  * radius md. The sign when it is one or two characters ("₹", "$", "A$") in Heading/M; a longer mark ("CHF", "CA$",
  * "JP¥") in Label, each growing with the phone's text size until it is 4 from the tile's sides; the new signs of the UAE dirham, the Saudi riyal and the Omani rial, which no font has, as pictures
  * ([DrawnCurrencySign]; owner, 23 Dec 2026). Never a flag. Hidden from screen readers: the row says the currency's name.

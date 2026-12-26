@@ -81,7 +81,7 @@ import kotlinx.coroutines.launch
  * While it still waits (Lent to a friend was left, or its Undo was tapped there) it is still a card. A lent decision
  * whose payment waits again (taken back elsewhere) leaves the run's decisions.
  *
- * 1.0.0 part E2 (S12; build/keep/v1.0.0/spec-E.md b6 to b9, E 113, E 123): a payment that can be paying back money
+ * 1.0.0 part E2 (S12; spec-E.md b6 to b9, E 113, E 123): a payment that can be paying back money
  * borrowed keeps the word "Lent", is named "Lent or paid back" to screen readers and shows its hint under the payee;
  * "Lent" then opens Lent or paid back ([ReviewPaymentsEvent.PayBack]), and the payment joins the run's lent payments the
  * same way. Once it is marked as paying back it is a decision of the run ("Paid back 1"), and Undo takes it back

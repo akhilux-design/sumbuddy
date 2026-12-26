@@ -5,7 +5,7 @@ import com.expenses.app.ui.format.shortName
 import java.time.LocalDate
 
 /**
- * What a payment's friend button and hint line read of money borrowed (1.0.0 part E2, build/keep/v1.0.0/spec-E.md b6,
+ * What a payment's friend button and hint line read of money borrowed (1.0.0 part E2, spec-E.md b6,
  * b7; step S12): the borrowed loans open in one currency, each lender's short name, and the currencies the person added.
  *
  * @param open the borrowed loans with something still to give back, in one currency ([LendRepository.observeOpenLoans]).

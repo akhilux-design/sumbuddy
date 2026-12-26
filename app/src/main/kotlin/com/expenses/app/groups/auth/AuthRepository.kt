@@ -187,7 +187,7 @@ class AuthRepository(
 
     /**
      * Gets the Google picture of someone who is signed in without one (1.0.0; owner, 23 Dec 2026,
-     * build/keep/v1.0.0/questions.md OW-8): everyone who signed in before 0.3.3 and never signed out, who until now
+     * questions.md OW-8): everyone who signed in before 0.3.3 and never signed out, who until now
      * kept their initial until the next sign-in. Google's sheet may show over [activity]
      * ([GoogleIdTokens.picture]); nothing is asked of the server and nothing is sent to it. The address is kept on
      * this phone only, as a sign-in's is, and the picture then follows from [pictureUrl].

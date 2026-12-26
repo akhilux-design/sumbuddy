@@ -24,7 +24,7 @@ private val ChoiceRowHeight = 64.dp
 
 /**
  * One currency to choose on a sheet with the Currency sheet's look (1.0.0 part G, S18; "Moved to which currency?",
- * design/spec/v1.0.0 G 227): its Currency Tile on the raised sheet and its name in Body/L, "US dollar"; 64 high, 16
+ * design/spec/README.md G 227): its Currency Tile on the raised sheet and its name in Body/L, "US dollar"; 64 high, 16
  * between the parts. A button: a tap chooses it.
  *
  * @param code the currency's ISO 4217 code.

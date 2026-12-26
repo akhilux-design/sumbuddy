@@ -21,7 +21,7 @@ import com.expenses.app.ui.shell.MainScaffold
  * "screen-home" (00-home), "screen-home-start-fresh" (01), "screen-home-manual" (02) and
  * "screen-home-offline" (03) and "screen-home-several-waiting" (33), and "groups-home-home-no-splits" (00 for
  * someone who splits with nobody: no split tiles and no "Last time you split" line). Each shows the screen inside the
- * main scaffold with Home active. 1.0.0's Homes are named after the design's numbers (design/spec/v1.0.0): "home-f150-..."
+ * main scaffold with Home active. 1.0.0's Homes are named after the design's numbers (design/spec/README.md): "home-f150-..."
  * to "home-f157-..." of part F, and "home-i250-..." to "home-i265-..." of part I, the month's income on the spent card and
  * "Is this income?" (I 251 is beside H 231 in `LentAndBorrowedHomePreviews.kt`, I 257 and I 258 are in
  * `CurrencyTabsPreviews.kt`; I 260 is I 250 with the card held down).
@@ -55,7 +55,7 @@ val homeScreenPreviews: List<PreviewEntry> = listOf(
     // (docs/publishing.md): 02-everyday/00 and 06-family/02. Without a "Last time you split" line, LATEST stands clear of the bar.
     homePreview(name = "screen-home-payment-detected", state = HomeSamples.f150PaymentWaiting),
     homePreview(name = "screen-home-family-month", state = HomeSamples.familyMonth),
-    // 1.0.0 step S7 (build/keep/v1.0.0/spec-F.md F1), without its floating button since part J: design/spec/v1.0.0 F 150 to
+    // 1.0.0 step S7 (spec-F.md F1), without its floating button since part J: design/spec/README.md F 150 to
     // F 157.
     // F 157 is F 150 captured with Android's font size at its largest (`adb shell settings put system font_scale 2.0`).
     homePreview(name = "home-f150-home-payment-waiting", state = HomeSamples.f150PaymentWaiting),
@@ -85,7 +85,7 @@ val homeScreenPreviews: List<PreviewEntry> = listOf(
         state = HomeSamples.familyNoFamily.copy(content = (HomeSamples.familyNoFamily.content as HomeContent.Tracking).copy(latest = emptyList())),
         scroll = HomeScroll.ToEnd,
     ),
-    // 1.0.0 step S23, part I (build/keep/v1.0.0/spec-I.md b3, b11): design/spec/v1.0.0 I 250 to I 265.
+    // 1.0.0 step S23, part I (spec-I.md b3, b11): design/spec/README.md I 250 to I 265.
     homePreview(name = "home-i250-home-with-income", state = TogetherSamples.homeH230),
     homePreview(name = "home-i252-home-no-income-yet", state = TogetherSamples.homeH230.copy(incomeMinor = 0)),
     homePreview(name = "home-i253-home-manual-mode", state = HomeSamples.manualMode),

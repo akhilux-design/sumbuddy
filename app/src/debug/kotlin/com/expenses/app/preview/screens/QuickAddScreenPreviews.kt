@@ -11,12 +11,12 @@ import com.expenses.app.ui.screens.you.YouUiState
 import com.expenses.app.ui.shell.MainScaffold
 
 /**
- * Quick add (design/spec/v1.0.0 B 30 to B 40), one entry per state the app draws, named after the design's number:
+ * Quick add (design/spec/README.md B 30 to B 40), one entry per state the app draws, named after the design's number:
  * You > More with the Quick add row, "quickadd-b34-you-more-quick-add" and "quickadd-b39-you-more-tile-added"; the
  * sheet over it, "quickadd-b35-quick-add-sheet", "quickadd-b36-quick-add-tile-added",
  * "quickadd-b37-quick-add-android-12-or-older" and "quickadd-b38-quick-add-android-did-not-add-it". Each shows You
  * scrolled to its end, as drawn. B 30 to B 32 are Android's own screens and B 33 is Add expense with the keyboard up
- * (captured from the app itself, `build/keep/v1.0.0/build-shots/B/`); B 40 is the icons.
+ * (captured from the app itself); B 40 is the icons.
  */
 val quickAddScreenPreviews: List<PreviewEntry> = listOf(
     youAtMore("quickadd-b34-you-more-quick-add", YouSamples.quickAddRow),

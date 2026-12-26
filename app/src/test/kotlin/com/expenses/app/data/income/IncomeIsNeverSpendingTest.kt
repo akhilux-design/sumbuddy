@@ -40,7 +40,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * Income is never spending (1.0.0 part I, build/keep/v1.0.0/spec-I.md, the spine; the twin of
+ * Income is never spending (1.0.0 part I, spec-I.md, the spine; the twin of
  * `GaveBackIsNotSpendingTest`): with income rows present, every spending figure is the same to the paisa as without
  * them: the month's spent, the category totals, what is not counted, each day's spending, Statistics and its export's
  * rows, Family's shareable rows and Activity's tiles. Income counts on its own line only.

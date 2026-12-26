@@ -15,7 +15,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * A kept photo never leaves the phone (1.0.0 part F4, build/keep/v1.0.0/spec-F.md b10, F 176's "Never sent to groups or
+ * A kept photo never leaves the phone (1.0.0 part F4, spec-F.md b10, F 176's "Never sent to groups or
  * Family."; S15): neither a split's body to its group nor the family month's body names the photo or its file.
  */
 @RunWith(RobolectricTestRunner::class)

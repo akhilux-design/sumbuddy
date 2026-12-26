@@ -19,7 +19,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 /**
- * Part A wired into the app (1.0.0, S8; build/keep/v1.0.0/spec.md b1, b2 and (e) "After the parts"): the listener's
+ * Part A wired into the app (1.0.0, S8; spec.md b1, b2 and (e) "After the parts"): the listener's
  * manifest entry and `<queries>`, the rebind at app start, and the shell's test notifications, which only debug builds
  * read ("Test (debug build)"), never release builds.
  */

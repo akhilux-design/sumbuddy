@@ -32,7 +32,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * The currencies the person added (1.0.0 part G1, build/keep/v1.0.0/spec-G.md b1, b4 to b6): what each holds, add,
+ * The currencies the person added (1.0.0 part G1, spec-G.md b1, b4 to b6): what each holds, add,
  * open, remove with Undo and delete. Today is Monday 16 Nov 2026 (TestClock).
  */
 @RunWith(RobolectricTestRunner::class)

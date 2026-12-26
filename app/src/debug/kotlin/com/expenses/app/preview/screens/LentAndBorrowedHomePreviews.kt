@@ -39,13 +39,13 @@ import com.expenses.app.ui.screens.you.YouUiState
 import com.expenses.app.ui.shell.MainScaffold
 
 /**
- * 1.0.0 part E3, step S13b (build/keep/v1.0.0/spec-E.md b12; design/spec/v1.0.0): Home's LENT AND BORROWED card and the
+ * 1.0.0 part E3, step S13b (spec-E.md b12; design/spec/README.md): Home's LENT AND BORROWED card and the
  * GROUPS label, and You's "Lent and borrowed", one entry per drawn state, named after its design number:
  * "home-e146-home-lent-and-borrowed-groups", "home-e147-home-only-borrowed-not-signed-in",
  * "you-e148-you-more-lent-and-borrowed", and the "1.0 together" frames of plan-1.0.md 2.8, "home-h230-..." to
  * "home-h236-..." and "you-h240-..." to "you-h242-..." (H 230, H 231 and H 233 were part A's previews until S13b gave
  * them their E rows; H 235 and H 236 draw the page at Android's largest font size, 200%, with the phone's own non-linear
- * scaling, so the capture needs no change to the phone's settings). Not drawn (build/keep/v1.0.0/not-drawn.md, "Build
+ * scaling, so the capture needs no change to the phone's settings). Not drawn (not-drawn.md, "Build
  * S13b"): You's other second lines, "you-e148-only-borrowed-out", "you-e148-nothing-still-out" and
  * "you-e148-no-loan-yet"; "home-h236-lent-and-borrowed-at-the-largest-text", the card's two rows at 200%. The other frames that draw GROUPS (A 11, D 70, D 81, E 112, F 150 to F 157) keep their own
  * previews.

@@ -24,7 +24,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * 1.0.0 part G (S18; build/keep/v1.0.0/spec-G.md R2, b9): groups are in rupees. A typed expense in another currency is
+ * 1.0.0 part G (S18; spec-G.md R2, b9): groups are in rupees. A typed expense in another currency is
  * never split, and a payment moved to another currency says why it is not.
  */
 @OptIn(ExperimentalCoroutinesApi::class)

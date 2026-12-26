@@ -45,7 +45,7 @@ class LendRemindTest {
         test.close()
     }
 
-    /** 1.0.0 (build/keep/v1.0.0/spec-E.md R5): Remind sums lent loans only, never netted with or added to borrowed ones. */
+    /** 1.0.0 (spec-E.md R5): Remind sums lent loans only, never netted with or added to borrowed ones. */
     @Test fun remindSumsWhatWasLentNeverWhatWasBorrowed() = runTest {
         val first = test.loans.addLoan(PersonChoice.Typed("Rahul Menon"), 300_000, LocalDate.of(2026, 11, 10), null)!!
         val rahul = test.db.lendDao().loan(first)!!.personId

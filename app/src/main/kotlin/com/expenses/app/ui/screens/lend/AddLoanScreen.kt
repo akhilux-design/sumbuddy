@@ -53,7 +53,7 @@ import java.time.LocalDate
  * "Tap to change the date", the phone's date picker, no day after today), "Note (optional)", the caption that a loan is
  * not spending, and "Add loan". Errors show under the amount and under the people, each with the alert icon (C 75).
  *
- * 1.0.0 part E3 (S13a; build/keep/v1.0.0/spec-E.md E 142, E 143): first the Lent | Borrowed toggle, full width. On
+ * 1.0.0 part E3 (S13a; spec-E.md E 142, E 143): first the Lent | Borrowed toggle, full width. On
  * Borrowed the heading is "Who did you borrow it from?", the people's lines say what is still to give back, and the
  * caption reads "Giving it back is not counted as spending. …"; while money in could be the loan, the card "Came into
  * your bank?" sits under the toggle and opens the sheet that lists it (E 143).

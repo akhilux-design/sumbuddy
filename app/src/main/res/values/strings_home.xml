@@ -16,7 +16,7 @@
     <string name="home_spent_caption_manual">added by hand</string>
     <!-- Caption when the toggle shows Family: the Family expenses added on this phone, at their full amount. -->
     <string name="home_spent_caption_family">your Family expenses on this phone</string>
-    <!-- 1.0.0 part G5 (spec-G.md b7; design/spec/v1.0.0 G 196, G 201, G 194): the captions in another currency than
+    <!-- 1.0.0 part G5 (spec-G.md b7; design/spec/README.md G 196, G 201, G 194): the captions in another currency than
          rupees. %1$s the currency's name for many, "US dollars" (CurrencyInfo.namePlural). -->
     <string name="home_spent_caption_other">your spending in %1$s</string>
     <string name="home_spent_caption_other_manual">added by hand in %1$s</string>
@@ -60,7 +60,7 @@
     <!-- Puts the payment back on Home, still waiting. -->
     <string name="home_ignored_undo">Undo</string>
 
-    <!-- 1.0.0 part I, S23 (build/keep/v1.0.0/spec-I.md b3, b11; design/spec/v1.0.0 I 250 to I 265). -->
+    <!-- 1.0.0 part I, S23 (spec-I.md b3, b11; design/spec/README.md I 250 to I 265). -->
     <!-- Where a tap on the spent card leads, said by screen readers after everything it shows (I 250, I 256). -->
     <string name="home_spent_opens">Opens your month</string>
     <string name="home_spent_opens_family">Opens the family month</string>
@@ -94,7 +94,7 @@
     <string name="home_you_owe">You owe</string>
     <!-- Not in the design: what tapping a split tile does, for screen readers. It opens the Groups tab. -->
     <string name="home_open_groups">See your groups</string>
-    <!-- 1.0.0 part E3 (S13b; build/keep/v1.0.0/spec-E.md b12, Q3 A; design/spec/v1.0.0 E 146): the label above the two
+    <!-- 1.0.0 part E3 (S13b; spec-E.md b12, Q3 A; design/spec/README.md E 146): the label above the two
          tiles whenever they show. Shown in capitals; read as a heading, "Groups". -->
     <string name="home_groups_label">Groups</string>
 
@@ -151,7 +151,7 @@
     <string name="home_family_alone_button">Invite partner</string>
     <!-- The offline banner on the Family side with a family (06-family/07). -->
     <string name="home_offline_body_family">Your own expenses still work. The family month syncs when you are back online.</string>
-    <!-- The note about the banks' SMS for small payments (build/keep/v1.0.0/spec.md b9; design/spec/v1.0.0 D 70 to
+    <!-- The note about the banks' SMS for small payments (spec.md b9; design/spec/README.md D 70 to
          D 80): a banner above the spent card after onboarding, until Got it, that opens the note as a sheet. Its words
          follow the date (before or from 1 Jan 2027) and the tracking mode. Never shown in What's new. -->
     <string name="home_note_title">Fewer SMS for small payments</string>

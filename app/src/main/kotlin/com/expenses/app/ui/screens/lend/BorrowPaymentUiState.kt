@@ -8,7 +8,7 @@ import com.expenses.app.notify.PaymentApp
 import com.expenses.app.ui.screens.payment.PaymentAccount
 import com.expenses.app.ui.screens.payment.PaymentTime
 
-/** What Borrowed from a friend (1.0.0, build/keep/v1.0.0/spec-E.md E 102 to E 107) shows. */
+/** What Borrowed from a friend (1.0.0, spec-E.md E 102 to E 107) shows. */
 sealed interface BorrowPaymentUiState {
     /** The money in and the people are being read. */
     data object Loading : BorrowPaymentUiState

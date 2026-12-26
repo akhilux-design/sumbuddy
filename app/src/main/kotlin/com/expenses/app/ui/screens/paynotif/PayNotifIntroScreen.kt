@@ -34,8 +34,8 @@ import com.expenses.app.ui.theme.Space
 private val WarningIconSize = Space.s20
 
 /**
- * Payment notifications' intro (design/spec/v1.0.0 A 02, A 20 at the end of the page, A 21 from 1 January, A 09 with
- * access taken away; build/keep/v1.0.0/spec.md part A): what the feature reads and keeps, then Android's Notification
+ * Payment notifications' intro (design/spec/README.md A 02, A 20 at the end of the page, A 21 from 1 January, A 09 with
+ * access taken away; spec.md part A): what the feature reads and keeps, then Android's Notification
  * access. Built as the onboarding screens are: the top bar, the sticker, the Experimental tag, the headline, the body,
  * three Info Rows and the note box of Privacy promise; the buttons stay at the bottom while the body scrolls.
  *

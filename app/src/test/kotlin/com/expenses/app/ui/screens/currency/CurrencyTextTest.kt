@@ -9,7 +9,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 
-/** The words of the currency screens (1.0.0 part G1, build/keep/v1.0.0/spec-G.md b3, b4, b6; G 182 to G 192). */
+/** The words of the currency screens (1.0.0 part G1, spec-G.md b3, b4, b6; G 182 to G 192). */
 @RunWith(RobolectricTestRunner::class)
 class CurrencyTextTest {
     private val resources: Resources = RuntimeEnvironment.getApplication().resources

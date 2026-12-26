@@ -98,7 +98,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 /**
- * The Add tab in the app's own navigation (1.0.0 part J, S26; build/keep/v1.0.0/spec-J.md R5, R9, R20, R26 to R41 and the
+ * The Add tab in the app's own navigation (1.0.0 part J, S26; spec-J.md R5, R9, R20, R26 to R41 and the
  * edge cases of 3.3): the real [AppNavHost] with every screen, on the app's own container and database, tapped as a person
  * taps it. Where Back, Done and Undo lead; what is kept while the person is away, also when Android stops the app; and that
  * what was added is never there a second time. What the form keeps by itself is in `AddTabDraftTest`.

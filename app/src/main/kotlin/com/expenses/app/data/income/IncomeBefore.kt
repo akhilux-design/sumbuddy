@@ -6,7 +6,7 @@ import com.expenses.app.data.model.ExpenseScope
 import java.time.Instant
 
 /**
- * What an income action changed, as it was before, so Undo can put it back (1.0.0 part I, build/keep/v1.0.0/spec-I.md
+ * What an income action changed, as it was before, so Undo can put it back (1.0.0 part I, spec-I.md
  * b3, b4): the money in's category and scope, and each payer rule the action wrote.
  * `ExpenseRepository.countAsIncome`, `notIncome` and `answerNotIncome` give one; `ExpenseRepository.undoIncome` takes
  * it.

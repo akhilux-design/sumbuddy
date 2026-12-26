@@ -15,7 +15,7 @@ import org.robolectric.RobolectricTestRunner
 
 /**
  * Which currencies can be added, their order, and the search of Add a currency (1.0.0 part G1,
- * build/keep/v1.0.0/spec-G.md b3; design/spec/v1.0.0 G 185, G 188 to G 190). Android's currency data needs Robolectric.
+ * spec-G.md b3; design/spec/README.md G 185, G 188 to G 190). Android's currency data needs Robolectric.
  */
 @RunWith(RobolectricTestRunner::class)
 class CurrencySearchTest {

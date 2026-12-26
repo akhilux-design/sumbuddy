@@ -16,7 +16,7 @@
     <string name="sms_notification_account_digits">%1$s ••%2$s</string>
     <string name="sms_notification_account_unknown">Read from a bank SMS</string>
 
-    <!-- 1.0.0 (spec.md b5, design/spec/v1.0.0 A 13): a payment read from a payment notification. "ICICI Amazon Pay card
+    <!-- 1.0.0 (spec.md b5, design/spec/README.md A 13): a payment read from a payment notification. "ICICI Amazon Pay card
          ••8890 · Gmail": %1$s is the account as above, %2$s the app's name (paynotif_app_*). -->
     <string name="sms_notification_account_and_app">%1$s · %2$s</string>
     <!-- With no account: "From a Google Pay notification". %1$s is the app's phrase (paynotif_from_*). -->

@@ -188,7 +188,7 @@ class MonthViewModel(
 }
 
 /**
- * 1.0.0 part I (build/keep/v1.0.0/spec-I.md b5, I 273): the day Add expense on Income starts on when it is opened from
+ * 1.0.0 part I (spec-I.md b5, I 273): the day Add expense on Income starts on when it is opened from
  * [month], as `AddExpense.day` takes it: the last day of a month before [today]'s, as an epoch day ("31 Oct" from October),
  * or null, today, from the current one. The income then counts in the month the person was looking at.
  */

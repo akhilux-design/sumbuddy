@@ -6,7 +6,7 @@ import java.text.Normalizer
 
 /**
  * What kind of payee a name or a UPI ID is, pure Kotlin (no Android): a shop or company, or a person. [payeeWording]
- * reads it for "₹450 at Swiggy" against "₹350 to Ramesh"; lending reads it (1.0.0, build/keep/v1.0.0/spec-E.md b5 and
+ * reads it for "₹450 at Swiggy" against "₹350 to Ramesh"; lending reads it (1.0.0, spec-E.md b5 and
  * b7, R4) so a shop, company or bank is never filled in as a friend's name and never suggested as a friend paid back.
  */
 object PayeeKinds {

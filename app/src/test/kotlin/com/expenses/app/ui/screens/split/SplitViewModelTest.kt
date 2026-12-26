@@ -104,7 +104,7 @@ class SplitViewModelTest {
     }
 
     @Test fun aPaymentPayingBackIsNotSplitAndSaysWhy() = runTest {
-        // 1.0.0 part E2 (S12, build/keep/v1.0.0/spec-E.md E 125): opened from an older "Payment detected" notification
+        // 1.0.0 part E2 (S12, spec-E.md E 125): opened from an older "Payment detected" notification
         // after the payment was marked as paying back money borrowed.
         env.seedGroup()
         val payment = env.smsPayment(300_000, "Sneha Rao")

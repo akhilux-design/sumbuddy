@@ -40,14 +40,14 @@ import java.time.LocalDateTime
 import java.time.YearMonth
 
 /**
- * Part A wired into the app (1.0.0, S8; design/spec/v1.0.0 A 00 to A 19 and the H frames that show it), one entry per
+ * Part A wired into the app (1.0.0, S8; design/spec/README.md A 00 to A 19 and the H frames that show it), one entry per
  * drawn state, named after the design's number: "you-a00-you-payment-notifications-off", "you-a01-...-on",
  * "you-a19-you-needs-access-in-android", "home-a11-home-a-payment-from-a-notification", "home-a11b-home-a-payment-with-a-
  * long-source", "home-a17-home-manual-mode-a-payment-waiting", "review-a12-review-payments-from-a-notification", "payment-a14-expense-detail-from-a-notification",
  * "payment-a15-expense-detail-money-in-from-a-notification", "payment-a16-add-to-expenses-from-a-notification",
  * "you-a18-what-we-ve-read-payment-notifications-on" and "payment-h246-...". H 230, H 231 (whose "Chai Point" row reads
  * "Food · Google Pay") and H 233 moved to LentAndBorrowedHomePreviews.kt in 1.0.0 step S13b, with part E's rows. Not drawn
- * (build/keep/v1.0.0/not-drawn.md, "Build S8"): "you-a00-on-no-apps-found",
+ * (not-drawn.md, "Build S8"): "you-a00-on-no-apps-found",
  * "you-a00-on-all-apps-off", "review-a12-no-account", "lend-a16-lent-to-a-friend-from-a-notification" and
  * "you-a18-feature-off-notifications-read". The design's sample: Monday 16 Nov 2026, ₹180 at Swiggy read from a Gmail
  * notification at 9:12 on ICICI Amazon Pay ••8890, ₹200 in from Rahul Menon read from a Google Pay notification at

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- 1.0.0 part A, Payment notifications (build/keep/v1.0.0/spec.md part A; design/spec/v1.0.0 A 02 to A 10).
+    <!-- 1.0.0 part A, Payment notifications (spec.md part A; design/spec/README.md A 02 to A 10).
          Owned by the paynotif screens, notify/PaymentApps.kt and the listener. -->
 
     <!-- The listed apps (spec.md b1), named by SumBuddy, never read from the other app. -->
@@ -124,7 +124,7 @@
     <string name="paynotif_status_all_off">On · all apps off</string>
     <string name="paynotif_status_needs_access">Needs access in Android</string>
 
-    <!-- 1.0.0 part A wiring (S8): where a payment read from a notification says so (design/spec/v1.0.0 A 11, A 12,
+    <!-- 1.0.0 part A wiring (S8): where a payment read from a notification says so (design/spec/README.md A 11, A 12,
          A 14 to A 18). -->
     <!-- The Tag of such a payment on Review payments, Expense detail, Add to expenses and Lent to a friend (A 12, A 14,
          A 16); it replaces "From SMS" and "Money in". -->
@@ -160,7 +160,7 @@
     <!-- Expense detail of money in read from a notification (A 15): the amount with a plus, as the Tag no longer says
          Money in. %1$s is the amount, for example ₹200. -->
     <string name="paynotif_money_in_amount">+%1$s</string>
-    <!-- 1.0.0 W4 review (build/keep/v1.0.0/questions.md BW4-1 to BW4-5; not drawn): the screens that said "SMS" for a
+    <!-- 1.0.0 W4 review (questions.md BW4-1 to BW4-5; not drawn): the screens that said "SMS" for a
          payment read from a notification. -->
     <!-- Money received (03-getting-paid-back/02) and Money received for a loan (B 31 to B 34): the "Same name" row when
          the notification names the friend. %1$s is the app ("Google Pay"), %2$s the name it printed ("Rahul Menon"). -->

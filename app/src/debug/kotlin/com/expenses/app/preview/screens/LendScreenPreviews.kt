@@ -56,7 +56,7 @@ import com.expenses.app.ui.shell.MainScaffold
  * "lend-c57-lent-nobody-repaid" (Repaid chosen while nobody has paid back in full) and "lend-c60-person-large-text" (C 60
  * at Android's font size 130%: each Loan Row's status under its text).
  *
- * 1.0.0 part E1 (build/keep/v1.0.0/spec-E.md, S11): "lend-e100-expense-detail-money-in-can-be-borrowed" to
+ * 1.0.0 part E1 (spec-E.md, S11): "lend-e100-expense-detail-money-in-can-be-borrowed" to
  * "lend-e111-money-received-rahul-lent-me-this" (E 101 and E 111 are drawn scrolled to their ends). Not drawn:
  * "lend-e106-borrowed-from-a-friend-nobody-known-yet", "lend-e109-expense-detail-money-in-borrowed-part-repaid",
  * "lend-e109-expense-detail-money-in-borrowed-deleted", "lend-e110-expense-detail-not-borrowed-asked-repaid" and
@@ -71,7 +71,7 @@ import com.expenses.app.ui.shell.MainScaffold
  * 1.0.0 part E3 (S13a): "lend-e128-lent-and-borrowed-lent-side" to "lend-e145-edit-loan-borrowed-from-money-in" and
  * "lend-e149-loan-lent-the-extra-of-a-paying-back-payment" (E 145 is drawn scrolled to its end). From E3 on, C 54 to C 59
  * and C 80 show the toggle and the title "Lent and borrowed", and C 73 to C 75 and C 77 the toggle, as the merge notes
- * of E 128, E 142 and E 144 say. Not drawn (build/keep/v1.0.0/not-drawn.md, "Build S13a"): E 129's "loading" and
+ * of E 128, E 142 and E 144 say. Not drawn (not-drawn.md, "Build S13a"): E 129's "loading" and
  * "one-lender"; E 133's "part-given-back"; E 134's "more-to-give-back" and "lent-all-back"; E 136's
  * "money-in-no-longer-on-this-phone"; E 140's "not-valid"; E 141's "waiting-other-loan-and-lent"; E 142's "not-valid"
  * and "no-money-in"; E 144's "side-can-change" and "delete-asked"; E 145's "not-borrowed-asked"; E 149's "edit-loan" and

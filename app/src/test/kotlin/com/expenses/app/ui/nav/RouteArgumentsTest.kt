@@ -11,7 +11,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * What a route may carry (W6 review, build/keep/v1.0.0/questions.md BW6-2). Navigation finds the class of an enum
+ * What a route may carry (W6 review, questions.md BW6-2). Navigation finds the class of an enum
  * argument with `Class.forName` on its name when the graph is built; R8 renames app enums in a release build, so one
  * enum in any route stops the release app on start, while debug builds and tests never notice. Routes pass such values
  * as their name in a String, as `Statistics.scope` and `Lent.sideName` do.

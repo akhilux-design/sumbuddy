@@ -14,7 +14,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * The five income categories (1.0.0 part I, build/keep/v1.0.0/spec-I.md c1, c3): never a payment's, never spending,
+ * The five income categories (1.0.0 part I, spec-I.md c1, c3): never a payment's, never spending,
  * never sent to a server, and never offered where a payment's category is chosen.
  */
 @RunWith(RobolectricTestRunner::class)

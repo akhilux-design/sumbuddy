@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Income (1.0.0 part I, build/keep/v1.0.0/spec-I.md; design/spec/v1.0.0 I 250 to I 296). Money in that the person, their
+  Income (1.0.0 part I, spec-I.md; design/spec/README.md I 250 to I 296). Money in that the person, their
   payer rule or the bank's salary words count as income. Every name starts with income_. Home's question and bars are in
   strings_home.xml, Activity's chip, tile and empty state in strings_activity.xml, Your month's section in
   strings_month.xml.

@@ -23,7 +23,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * Quick add on You (design/spec/v1.0.0 B 34 to B 39; spec b7): MORE's row, and the sheet it opens with the offer, "Tile
+ * Quick add on You (design/spec/README.md B 34 to B 39; spec b7): MORE's row, and the sheet it opens with the offer, "Tile
  * added", the steps for Android 12 and older, and the steps with "Try again" after Android said no.
  */
 @RunWith(RobolectricTestRunner::class)

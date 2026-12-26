@@ -1,7 +1,7 @@
 package com.expenses.app.data.model
 
 /**
- * The currency the app shows now ("the open currency", build/keep/v1.0.0/spec-G.md b1) and the currencies the person
+ * The currency the app shows now ("the open currency", spec-G.md b1) and the currencies the person
  * added, as `SettingsRepository` keeps them (`current_currency`, `currencies`; plan-1.0.md 1.3). Rupees until part G
  * lets the person add and switch currencies.
  *

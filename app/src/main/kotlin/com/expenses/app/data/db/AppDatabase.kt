@@ -64,18 +64,18 @@ import java.time.LocalDate
  *   an index) and `category_rules.customCategoryId`. A new table, nullable columns and an index: automatic migration,
  *   every row in its built-in category as before. No foreign key, so `expenses` is not rebuilt: deleting a category
  *   clears the column itself ([com.expenses.app.data.repository.CustomCategoryRepository.delete]).
- * - 10: money lent to friends (0.4.0, build/keep spec c): the tables `lend_people`, `lend_loans` and `lend_repayments`,
+ * - 10: money lent to friends (0.4.0): the tables `lend_people`, `lend_loans` and `lend_repayments`,
  *   and the status `LENT` (stored by name, so no column changes). New tables only: automatic migration, nothing lent.
  *   No foreign key to `expenses`, so it is not rebuilt: deletes clear the ids themselves
  *   ([com.expenses.app.lend.LendDao.clearMissingPayments]).
- * - 11: 1.0.0 (build/keep/v1.0.0/plan-1.0.md 1.1): payment notifications (`expenses.notificationApp`, the table
+ * - 11: 1.0.0 (plan-1.0.md 1.1): payment notifications (`expenses.notificationApp`, the table
  *   `read_notifications`, the outcome `UNREADABLE`), money borrowed (`lend_loans.direction`, `lend_loans.fromDebitId`,
  *   `lend_repayments.priorStatus`, the status `GAVE_BACK`), currencies (`lend_loans.currency`, `expenses.movedTo`,
  *   `expenses.statusBeforeMove`, the status `MOVED`) and kept photos (`expenses.photoFile`). Nullable columns, two
  *   columns with a default and a new table with its index; enum values stored by name: automatic migration, no table
  *   is rebuilt (only ALTER TABLE ADD COLUMN, CREATE TABLE and CREATE INDEX), every old loan is LENT in INR and every
  *   new column is empty. `fromDebitId` has no index: Room rebuilds a table whose indices change, and a loans table holds
- *   tens of rows (build/keep/v1.0.0/questions.md, Build S1).
+ *   tens of rows (questions.md, Build S1).
  */
 @Database(
     entities = [

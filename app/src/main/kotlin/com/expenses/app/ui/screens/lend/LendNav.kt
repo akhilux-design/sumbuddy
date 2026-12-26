@@ -42,7 +42,7 @@ import com.expenses.app.ui.nav.rememberNavigateOnce
 import com.expenses.app.ui.theme.LocalAppHaptics
 
 /**
- * Registers the screens of money lent to friends (0.4.0, build/keep/v0.4.0/spec.md (e)): Lent to a friend, a modal,
+ * Registers the screens of money lent to friends (0.4.0, spec.md (e)): Lent to a friend, a modal,
  * and Lent (result); Money received for a loan and Paid back (result); the Lent section's push screens Lent, a
  * person's page and a loan's page; Add a loan and Edit loan, modals. Owned by the lend feature.
  */

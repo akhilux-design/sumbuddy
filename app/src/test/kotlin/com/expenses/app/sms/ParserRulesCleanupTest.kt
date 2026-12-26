@@ -317,7 +317,7 @@ class ParserRulesCleanupTest {
     }
 
     @Test fun neverRemovesTheMoneyInOfABorrowedLoan() = runTest {
-        // 1.0.0 (build/keep/v1.0.0/spec-E.md b14): money in marked as borrowed is kept even when it reads as points.
+        // 1.0.0 (spec-E.md b14): money in marked as borrowed is kept even when it reads as points.
         val borrowed = storeAsRead(1, STORE, LOYALTY, nov(16, 12), Direction.CREDIT, 20_000)
         val loan = test.loans.borrowPayment(borrowed.id, PersonChoice.Typed("Sneha"), null)!!
 
@@ -340,7 +340,7 @@ class ParserRulesCleanupTest {
         assertEquals(later, test.expenses.get(later.id))
     }
 
-    // ---- 1.0.0 part I: income (build/keep/v1.0.0/spec-I.md b3, SI16) ----
+    // ---- 1.0.0 part I: income (spec-I.md b3, SI16) ----
 
     @Test fun anIncomeIsNeverRemoved() = runTest {
         // Money in the person counted as income is kept even when the message reads as points.

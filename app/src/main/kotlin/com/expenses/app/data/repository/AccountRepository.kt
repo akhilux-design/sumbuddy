@@ -24,7 +24,7 @@ class AccountRepository(
 
     /**
      * The stored account for [bank], [type] and [last4] (nulls match nulls), or null: never creates one (1.0.0, part A;
-     * build/keep/v1.0.0/spec.md b5). A payment notification names an account only when the phone already knows it.
+     * spec.md b5). A payment notification names an account only when the phone already knows it.
      */
     suspend fun find(bank: String?, type: AccountType, last4: String?): Account? = accounts.find(bank, type, last4)
 

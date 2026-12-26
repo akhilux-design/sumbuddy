@@ -43,7 +43,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * The bar with five items and the plus in its middle (1.0.0 part J, build/keep/v1.0.0/spec-J.md R1 to R13; design
+ * The bar with five items and the plus in its middle (1.0.0 part J, spec-J.md R1 to R13; design
  * J 300 to J 303): their order and names, one look for the whole bar, the plus at rest, pressed and under the pill.
  */
 @RunWith(RobolectricTestRunner::class)

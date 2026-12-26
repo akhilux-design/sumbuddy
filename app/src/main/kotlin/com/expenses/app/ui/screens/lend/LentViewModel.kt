@@ -35,7 +35,7 @@ import kotlinx.coroutines.flow.stateIn
  * @param loans everything lent.
  * @param clock for today, so the rows' days carry a year only when it is not this one.
  * @param groupColors the avatar colours of the person's groups: a friend from groups has their colour from there.
- * 1.0.0 part E3 (S13a; build/keep/v1.0.0/spec-E.md E 128 to E 132, b11): the section "Lent and borrowed" shows one side
+ * 1.0.0 part E3 (S13a; spec-E.md E 128 to E 132, b11): the section "Lent and borrowed" shows one side
  * at a time, Lent or Borrowed, each with its own totals and people (never netted). The toggle switches the side in
  * place; the side shown is kept in [savedState] too, so Back from a person's page returns to it. One chip choice serves
  * both sides.
@@ -102,7 +102,7 @@ class LentViewModel(
 
     /**
      * The open currency (an ISO 4217 code), for the Tag under the title while the loans are read; what was read has its own
-     * (build/keep/v1.0.0/plan-1.0.md 2.7); [initialCurrency] until the settings say, so the bar never grows once they do. It
+     * (plan-1.0.md 2.7); [initialCurrency] until the settings say, so the bar never grows once they do. It
      * is read for as long as this ViewModel lives, so it is the one open now when the screen comes back.
      */
     val currency: StateFlow<String> = openCurrency.map { it.code }.distinctUntilChanged()

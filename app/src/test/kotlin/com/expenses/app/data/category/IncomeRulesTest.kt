@@ -30,7 +30,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * The payer rules of income ("Every time from …", "Don't count … by itself"; 1.0.0 part I, build/keep/v1.0.0/spec-I.md
+ * The payer rules of income ("Every time from …", "Don't count … by itself"; 1.0.0 part I, spec-I.md
  * b3, b4, c1): kept apart from the payments' category rules, written and undone together with the money in, and read
  * nowhere else. Every name is made up.
  */

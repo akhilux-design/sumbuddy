@@ -17,7 +17,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 /**
- * What switching the open currency does beyond the screens that read it (1.0.0 part G, step S16; build/keep/v1.0.0/
+ * What switching the open currency does beyond the screens that read it (1.0.0 part G, step S16;
  * spec-G.md b4 step 3, b5, R5). The switch itself is [com.expenses.app.data.repository.CurrencyRepository.open] (a row of
  * the Currency sheet) or [com.expenses.app.data.repository.CurrencyRepository.add] ("Add US dollars"); every screen that
  * lists or totals money reads the open currency and follows it.

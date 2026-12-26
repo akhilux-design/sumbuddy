@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Money lent to friends (0.4.0, build/keep/v0.4.0/spec.md; design/spec/README.md, "0.4.0 merged"). Part A:
+    <!-- Money lent to friends (0.4.0, spec.md; design/spec/README.md, "0.4.0 merged"). Part A:
          marking a payment as lent. -->
 
     <!-- The entry, on Home's payment card, Add to expenses and Expense detail (A 00 to A 05). Also the screen reader
@@ -440,7 +440,7 @@
     <string name="lend_delete_confirm">Delete loan</string>
     <string name="lend_delete_keep">Keep it</string>
 
-    <!-- 1.0.0 part E1 (S11): money in marked as borrowed (build/keep/v1.0.0/spec-E.md b3 to b5, E 100 to E 111). -->
+    <!-- 1.0.0 part E1 (S11): money in marked as borrowed (spec-E.md b3 to b5, E 100 to E 111). -->
 
     <!-- Expense detail of money in (E 100, E 101), and the screen's title (E 102 to E 107). -->
     <string name="lend_borrow_action">Borrowed from a friend</string>
@@ -507,7 +507,7 @@
     <!-- Activity and Month view: money in marked as borrowed. Sneha, UPI -->
     <string name="lend_row_borrowed_from">Borrowed from %1$s · %2$s</string>
 
-    <!-- 1.0.0 part E2 (W4 lane 2): a payment paying back money borrowed (build/keep/v1.0.0/spec-E.md b6 to b9,
+    <!-- 1.0.0 part E2 (W4 lane 2): a payment paying back money borrowed (spec-E.md b6 to b9,
          E 115 to E 120, E 107). -->
 
     <!-- Lent or paid back (E 115 to E 118): the screen's title. -->
@@ -584,7 +584,7 @@
     <string name="lend_gave_back_nothing_out">nothing still to give back</string>
 
     <!-- 1.0.0 part E2 wired in (S12): a payment paying back money borrowed on Review, Add to expenses, Expense detail,
-         Activity, Month view and Split it (build/keep/v1.0.0/spec-E.md b6 to b9, E 112 to E 127). -->
+         Activity, Month view and Split it (spec-E.md b6 to b9, E 112 to E 127). -->
 
     <!-- Review payments, All sorted (E 123): "Paid back 1"; its second line is lend_review_sorted_lent_body. -->
     <string name="lend_review_sorted_paid_back">Paid back %1$d</string>
@@ -619,7 +619,7 @@
     <string name="lend_month_note_paid_back">Left out of the month\'s total: paying back a loan is not spending.</string>
 
     <!-- 1.0.0 part E3 (S13a): Lent and borrowed, the person page, the loan page, Add a loan and Edit loan with a side
-         (build/keep/v1.0.0/spec-E.md b10 to b13, E 128 to E 145, E 149). -->
+         (spec-E.md b10 to b13, E 128 to E 145, E 149). -->
 
     <!-- The Lent | Borrowed toggle (E 128 to E 132, E 142 to E 144). -->
     <string name="lend_side_lent">Lent</string>

@@ -16,7 +16,7 @@ private val googlePay: PaymentApp = PaymentApps.of("com.google.android.apps.nbu.
 private val gmail: PaymentApp = PaymentApps.of(PaymentApps.GMAIL)!!
 
 /**
- * 1.0.0 W4 review (build/keep/v1.0.0/questions.md BW4-1 to BW4-5, not-drawn.md "Build W4 review"; not drawn): the
+ * 1.0.0 W4 review (questions.md BW4-1 to BW4-5, not-drawn.md "Build W4 review"; not drawn): the
  * screens that said "SMS" for money read from a notification, in the style of their drawn states.
  * - "settle-payment-match-from-a-notification" (03-getting-paid-back/02 for ₹1,200 read from Google Pay), with no
  *   account ("...-no-account"), for an email whose name was clear ("...-email-name-clear") and for an SMS whose name

@@ -418,7 +418,7 @@ internal fun amountTextIn(text: String, currency: String, from: String = currenc
  * lists that group's people after You; turning "Split this" off puts Paid by back to You. From Home or Activity the
  * payer is You (not designed: the group is chosen on the next step, so its people are not known here).
  *
- * Opened from Home's Family side ([AddRequest.family]; 1.0.0, build/keep/v1.0.0/spec-F.md b1, F 159) Count it in starts
+ * Opened from Home's Family side ([AddRequest.family]; 1.0.0, spec-F.md b1, F 159) Count it in starts
  * on Family; the person can still choose Just me. Family is rupees only (spec-G.md R5), so outside rupees the form starts
  * on Just me as from anywhere else.
  *
@@ -464,7 +464,7 @@ internal fun amountTextIn(text: String, currency: String, from: String = currenc
  * spending figure can hold it. An income of the same amount counted within 3 days is told under the amount
  * ([AddExpenseUiState.alreadyIncome]) and never stops it.
  *
- * **The Add tab** (1.0.0 part J, S26; build/keep/v1.0.0/spec-J.md R17, R20, R21, R26 to R34a). The tab's form is kept
+ * **The Add tab** (1.0.0 part J, S26; spec-J.md R17, R20, R21, R26 to R34a). The tab's form is kept
  * while other tabs show, so it decides itself, each time the tab opens ([shown]), whether it is still a draft: one with an
  * amount, a word in the first field or a photo, made today, in a currency the person still has, and not added. Any other
  * is made fresh in place, as the opening asks ([AddRequest]): Family from Home's Family side in rupees, or on Income, in

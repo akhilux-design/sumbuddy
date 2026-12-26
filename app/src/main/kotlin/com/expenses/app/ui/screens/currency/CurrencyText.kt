@@ -40,7 +40,7 @@ internal fun sheetRowTotal(resources: Resources, code: String, totalMinor: Long,
  * The body of "Delete US dollars?" (spec-G.md b6, G 187), built from the counts, each part only when its count is
  * above zero: "6 payments, 1 income and 1 loan in US dollars are deleted. 3 card payments from your bank messages go
  * back under rupees, where they are not counted. This cannot be undone." Income typed by hand is counted apart from the
- * payments (1.0.0 part I, build/keep/v1.0.0/spec-I.md G 187).
+ * payments (1.0.0 part I, spec-I.md G 187).
  */
 internal fun deleteBody(resources: Resources, ask: CurrencyDeleteAsk): String {
     val plural = CurrencyInfo.of(ask.code).namePlural

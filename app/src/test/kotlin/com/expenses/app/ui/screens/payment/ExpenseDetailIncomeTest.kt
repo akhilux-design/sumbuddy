@@ -47,7 +47,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * Expense detail of money in and of income (1.0.0 part I, build/keep/v1.0.0/spec-I.md b1, b4, b6; I 283, I 288 to
+ * Expense detail of money in and of income (1.0.0 part I, spec-I.md b1, b4, b6; I 283, I 288 to
  * I 294, I 296): the "Count as income" card, why an income counts, "Not income?", "Delete income" and "Count it again",
  * Edit and Choose category among the income categories, and that only what the one rule counts looks like income.
  */

@@ -15,7 +15,7 @@ import com.expenses.app.ui.screens.payment.ExpenseAddedUiState
 import java.time.LocalDate
 
 /**
- * Add income (1.0.0 part I, build/keep/v1.0.0/spec-I.md b5; design/spec/v1.0.0 I 266 to I 274; S22), one entry per drawn
+ * Add income (1.0.0 part I, spec-I.md b5; design/spec/README.md I 266 to I 274; S22), one entry per drawn
  * state, named after the design's number. The sample is [IncomeSamples]: Monday 16 Nov 2026. The form is drawn with the
  * keyboard down; I 266's keyboard is the phone's own.
  *
@@ -23,7 +23,7 @@ import java.time.LocalDate
  * "photo-f158-…" to "photo-f175-…", "payment-g216-…", "payment-g217-…" and "payment-g219-…"; B 33 (Add expense from the
  * quick add tile) is I 266's form.
  *
- * Not drawn (build/keep/v1.0.0/not-drawn.md, "Build S22"): "income-i266-with-family-chosen" (the switch is there with
+ * Not drawn (not-drawn.md, "Build S22"): "income-i266-with-family-chosen" (the switch is there with
  * Family chosen), "income-i270-no-payer", "income-i271-rupees-chosen" (rupees chosen while dollars are open),
  * "income-i274-no-payer", "income-i274-us-dollars" (an income saved in dollars while rupees are open) and
  * "income-i274-rupees-dollars-open" (in rupees while dollars are open).

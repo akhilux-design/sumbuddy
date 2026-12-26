@@ -25,7 +25,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** What the photo viewer (1.0.0 part F, build/keep/v1.0.0/spec-F.md F 177, F 178) shows. */
+/** What the photo viewer (1.0.0 part F, spec-F.md F 177, F 178) shows. */
 sealed interface ExpensePhotoUiState {
     /** The expense and its photo are being read. */
     data object Loading : ExpensePhotoUiState

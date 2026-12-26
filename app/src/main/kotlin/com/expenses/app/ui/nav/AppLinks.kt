@@ -75,7 +75,7 @@ sealed interface AppLink {
     data class Update(val install: Boolean = false) : AppLink
 
     /**
-     * Quick add (spec b7; design/spec/v1.0.0 B 33): the launcher shortcut or the Quick Settings tile "Add expense" opens
+     * Quick add (spec b7; design/spec/README.md B 33): the launcher shortcut or the Quick Settings tile "Add expense" opens
      * Add expense, with the amount focused and the keyboard up: since 1.0.0 part J the Add tab, over Home, with a draft as
      * it was left. When Add expense is already the screen on top, the tab or a page, [openLink] leaves it as it is, with
      * what was typed.

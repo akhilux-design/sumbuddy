@@ -37,7 +37,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * An Expense Row at a larger text size (1.0.0; design/spec/v1.0.0 H 236b, E 127b): where a word would break in the middle
+ * An Expense Row at a larger text size (1.0.0; design/spec/README.md H 236b, E 127b): where a word would break in the middle
  * beside the amount, the amount stays beside the title and the small lines go under both; where a word of the title does
  * not fit beside it either, the amount goes under them. A row where no word breaks, and every row at the normal size,
  * keeps the amount at the end. 328 is the row on a phone 360 wide.

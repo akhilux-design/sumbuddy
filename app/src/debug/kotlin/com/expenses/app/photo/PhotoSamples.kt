@@ -2,7 +2,7 @@ package com.expenses.app.photo
 
 /**
  * Made-up photo readings for previews and tests (debug builds only; never a real bill). The bill is the design's Sample
- * Photo (`design/spec/v1.0.0`, Group/01: Apollo Pharmacy, Grand Total ₹612.40, 15/11/26; the sample day is 16 Nov
+ * Photo (`design/spec/README.md`, Group/01: Apollo Pharmacy, Grand Total ₹612.40, 15/11/26; the sample day is 16 Nov
  * 2026), the others stand for F 167 (a coffee cup), F 168 (a price tag) and F 173 (a bill in dollars). Boxes are in the
  * pixels of a 1,200 x 1,600 photo.
  */

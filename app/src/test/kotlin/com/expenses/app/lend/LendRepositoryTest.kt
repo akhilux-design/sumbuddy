@@ -482,7 +482,7 @@ class LendRepositoryTest {
         assertEquals(listOf(plain), test.db.expenseDao().untouchedSmsMoneyIn().map { it.id })
     }
 
-    // ---- 1.0.0: money borrowed (build/keep/v1.0.0/spec-E.md b3 to b14) and loans per currency (spec-G.md b10) ----
+    // ---- 1.0.0: money borrowed (spec-E.md b3 to b14) and loans per currency (spec-G.md b10) ----
 
     private suspend fun borrowedByHand(amount: Long, name: String = "Sneha Rao", on: LocalDate = day(2), currency: String = Expense.INR): Long =
         loans.addLoan(PersonChoice.Typed(name), amount, on, null, LoanDirection.BORROWED, currency)!!
@@ -787,7 +787,7 @@ class LendRepositoryTest {
         assertTrue(refund !in loans.recentUnlinkedMoneyIn().map { it.expense.id })
     }
 
-    // ---- 1.0.0 part I: income (build/keep/v1.0.0/spec-I.md b10) ----
+    // ---- 1.0.0 part I: income (spec-I.md b10) ----
 
     @Test fun cameIntoYourBankLeavesOutTypedIncomeSalaryAndInterest() = runTest {
         val fromMom = credit(20_000, at = nov(14), payee = "SUNITA SHARMA")

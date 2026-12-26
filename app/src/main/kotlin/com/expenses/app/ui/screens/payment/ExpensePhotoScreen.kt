@@ -53,7 +53,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 /**
- * The photo kept with an expense (1.0.0 part F, build/keep/v1.0.0/spec-F.md b10, F 177, F 178): the Top Bar "Photo" with
+ * The photo kept with an expense (1.0.0 part F, spec-F.md b10, F 177, F 178): the Top Bar "Photo" with
  * Back, the whole photo fitted in the body on `color/bg/canvas` (pinch to zoom up to 4x, double tap for 2x and back),
  * and the footer's Ghost Medium "Remove photo", which asks "Remove this photo?" (the confirm dialog of 02-everyday/60:
  * "Remove photo", "Keep it"). Screen readers read the photo as "Photo of Apollo Pharmacy, ₹612.40", the amount in the

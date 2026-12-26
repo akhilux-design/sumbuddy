@@ -29,7 +29,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * What income is (1.0.0 part I, build/keep/v1.0.0/spec-I.md b1, the one rule): money in, ADDED, in an income category,
+ * What income is (1.0.0 part I, spec-I.md b1, the one rule): money in, ADDED, in an income category,
  * in exactly the open currency, listed, and neither a borrowed loan's money in nor a repayment's. The month is the
  * money in's own, in India time.
  */

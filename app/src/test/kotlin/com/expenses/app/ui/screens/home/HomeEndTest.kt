@@ -37,7 +37,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * Home without a button of its own to add an expense (1.0.0 part J; build/keep/v1.0.0/spec-J.md R42, R43): no floating
+ * Home without a button of its own to add an expense (1.0.0 part J; spec-J.md R42, R43): no floating
  * button on any Home and none of the adds it once replaced, no LATEST label with nothing under it, the last row 8 above
  * the bottom bar as on the other tabs, and the greeting first for screen readers.
  */

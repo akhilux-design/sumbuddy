@@ -57,7 +57,7 @@ private enum class AmountPlace {
     /** At the end, with the note under it, both in the middle of the row's height, as the design draws the row. */
     AtTheEnd,
 
-    /** Beside the title, on its first line; the subtitle and the note go under both (design/spec/v1.0.0 H 236b, E 127b). */
+    /** Beside the title, on its first line; the subtitle and the note go under both (design/spec/README.md H 236b, E 127b). */
     BesideTheTitle,
 
     /** Under the title and the subtitle, with the note under it. */
@@ -69,7 +69,7 @@ private enum class AmountPlace {
  * short note under it. The row is flat (no raised edge), fills the width it is given and grows taller when the
  * title or subtitle wraps.
  *
- * **Larger text** (1.0.0; design/spec/v1.0.0 H 236b, E 127b). Above the normal text size, and only when a word would
+ * **Larger text** (1.0.0; design/spec/README.md H 236b, E 127b). Above the normal text size, and only when a word would
  * otherwise be broken in the middle ("Borrowe" / "d from Rahul"), the amount stays beside the title, at the end of its
  * first line, and the subtitle and the note go under both at the start, over the whole width. When a word of the title
  * itself does not fit beside the amount, the amount goes under the subtitle instead. A row where no word breaks does not
@@ -84,7 +84,7 @@ private enum class AmountPlace {
  * @param amount the amount, already formatted, for example "₹450". Always shown whole on one line.
  * @param meta short note under the amount, for example "Just you" or a group name. One line in the design; a
  * note that would take more than half of the space beside the icon wraps onto a second line instead. 1.0.0 part I: empty
- * for none; the amount then sits in the middle of the row (an income category on Month view, design/spec/v1.0.0 I 280).
+ * for none; the amount then sits in the middle of the row (an income category on Month view, design/spec/README.md I 280).
  * @param modifier layout changes from the caller, applied to the whole row.
  * @param icon the 3D icon in the bubble at the start.
  * @param kind personal, shared or needs review; see [ExpenseRowKind].

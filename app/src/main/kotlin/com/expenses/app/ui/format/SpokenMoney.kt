@@ -8,7 +8,7 @@ import androidx.compose.ui.platform.LocalResources
 import com.expenses.app.data.model.Expense
 
 /**
- * The open currency's code (1.0.0, build/keep/v1.0.0/spec-G.md b1), as the app's root read it with the settings before
+ * The open currency's code (1.0.0, spec-G.md b1), as the app's root read it with the settings before
  * the first screen was drawn ([com.expenses.app.ui.shell.AppRoot]); rupees by default. A screen whose frame shows the
  * currency Tag before its own data comes (Lent, Review payments) starts from it, so the Tag is there on the first frame.
  */

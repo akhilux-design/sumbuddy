@@ -18,7 +18,7 @@ import java.time.LocalDate
 import kotlinx.coroutines.flow.first
 
 /**
- * The ids of the design's part E3 sample written to a database (build/keep/v1.0.0/spec-E.md E 128 to E 145), on top of
+ * The ids of the design's part E3 sample written to a database (spec-E.md E 128 to E 145), on top of
  * [writeLentSample]'s Part C.
  *
  * @param sneha Sneha Rao's person id; [snehaLoan] her ₹3,000 from the money in [snehaMoneyIn] of 2 Nov, "Rent share",

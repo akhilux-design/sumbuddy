@@ -31,7 +31,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 /**
- * "One more step" (design/spec/v1.0.0 C 50 to C 56; spec b8): the words of each kind, the main button of each step,
+ * "One more step" (design/spec/README.md C 50 to C 56; spec b8): the words of each kind, the main button of each step,
  * the warning of C 52, the picture the screen reader skips, and the notification-access help part A will open.
  */
 @RunWith(RobolectricTestRunner::class)

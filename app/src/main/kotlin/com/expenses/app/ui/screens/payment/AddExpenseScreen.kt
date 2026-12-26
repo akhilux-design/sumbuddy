@@ -100,11 +100,11 @@ import kotlinx.coroutines.delay
  * day (system date picker) and Just me or Family. "Add to <month>" stores it; with "Split this" on, "Next: choose
  * split" opens Split it.
  *
- * The category, the day and Just me or Family below "Split this" are drawn since 1.0.0 (design/spec/v1.0.0 F 159,
+ * The category, the day and Just me or Family below "Split this" are drawn since 1.0.0 (design/spec/README.md F 159,
  * F 166). Just me or Family is left out while "Split this" is on (a split counts the person's share in their own month),
  * and "Paid with" while someone else paid (not designed).
  *
- * 1.0.0 part F (build/keep/v1.0.0/spec-F.md b4 to b9; design/spec/v1.0.0 F 158 to F 175): the photo row comes first
+ * 1.0.0 part F (spec-F.md b4 to b9; design/spec/README.md F 158 to F 175): the photo row comes first
  * ([PhotoRow]) and opens the photo sheet ([PhotoSheet]); while a photo is in, Keep this photo ([KeepPhotoRow]) sits under
  * it, on unless the person turned it off (OW-6). A field a photo filled says so in words: the Blue Tag "FROM PHOTO"
  * under the amount (and the printed-price line, F 168), the helper "From your photo" under What was it for?, the Tag at
@@ -114,13 +114,13 @@ import kotlinx.coroutines.delay
  * least so What was it for? shows above the keyboard (F 167, F 170, F 173). The outcome of a read is told to screen
  * readers once. While Split this is on with a photo in, its row also says the photo is not kept (F 175).
  *
- * 1.0.0 part I (S22; build/keep/v1.0.0/spec-I.md b5; design/spec/v1.0.0 I 266 to I 273): the Expense | Income switch comes
+ * 1.0.0 part I (S22; spec-I.md b5; design/spec/README.md I 266 to I 273): the Expense | Income switch comes
  * before everything, on every way in but a group's form. On Income the same page is Add income: who it came from, its
  * category, Came in as and the date; the photo row, Keep this photo, Paid by, Paid with, Split this and Count it in are
  * not there. The switch changes it in place: what is on one side only closes and opens (Reveal), and the amount keeps
  * its focus. An income like it that is counted already is told under the amount (I 270).
  *
- * 1.0.0 part J (S26; build/keep/v1.0.0/spec-J.md R14 to R25; design/spec/v1.0.0 J 300 to J 304): in the Add tab ([tab])
+ * 1.0.0 part J (S26; spec-J.md R14 to R25; design/spec/README.md J 300 to J 304): in the Add tab ([tab])
  * the same form sits above the bottom navigation: a top bar with the title alone and no Back, the button right above the
  * bar or, while the keyboard covers it, right above the keyboard, and the photo sheets over the bar too ([TabOverlay]).
  * While Count it in is Family on the Expense side, screen readers hear so with the title, as the chips are at the form's
@@ -445,7 +445,7 @@ fun AddExpenseScreen(
  *
  * An amount that is refused ([refusedSubmits] grows) is scrolled into view with its error, as [AppInput] does: the button
  * that refused it stays in place under a form scrolled down, and the shake and the error were out of sight (W12 review,
- * build/keep/v1.0.0/questions.md BW12-10). A form that comes back with an old refusal keeps its place.
+ * questions.md BW12-10). A form that comes back with an old refusal keeps its place.
  */
 @Composable
 internal fun AmountField(

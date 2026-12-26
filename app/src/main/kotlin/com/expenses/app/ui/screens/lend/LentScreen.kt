@@ -54,7 +54,7 @@ private const val NameLines = 2
  * the empty block of `02-everyday/79`; nothing lent at all shows only the empty card with "Add a loan" (C 58); loading
  * shows placeholders (C 59). A person's name wraps to two lines at most; the amount never wraps (C 80).
  *
- * 1.0.0 part E3 (S13a; build/keep/v1.0.0/spec-E.md E 128 to E 132): the title is "Lent and borrowed", and under it, full
+ * 1.0.0 part E3 (S13a; spec-E.md E 128 to E 132): the title is "Lent and borrowed", and under it, full
  * width, the Lent | Borrowed toggle, on every state. It switches the side in place: the toggle stays and the rest fades
  * through. The Borrowed side mirrors the Lent side: STILL TO GIVE BACK on the pink card (Negative), BORROWED and
  * GAVE BACK, rows "-₹3,000" (You owe, read "still to give back", never "minus"), and its own empty states.
@@ -63,7 +63,7 @@ private const val NameLines = 2
  * @param onEvent what the person did.
  * @param modifier layout changes from the caller.
  * @param currency 1.0.0: the open currency (an ISO 4217 code) for the loading frame; another than rupees shows its Tag
- * under the title (build/keep/v1.0.0/plan-1.0.md 2.7). What was read shows the Tag of the currency it was read in, so the
+ * under the title (plan-1.0.md 2.7). What was read shows the Tag of the currency it was read in, so the
  * Tag and the amounts change together.
  * @param side 1.0.0 part E3: the side the toggle shows; it moves at once, before that side's people are read.
  */

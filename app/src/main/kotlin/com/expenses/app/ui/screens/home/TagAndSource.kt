@@ -27,7 +27,7 @@ private enum class TagAndSourceSlot { Probe, Shown }
  *
  * The two share a line while both fit on it with 8 between them, the source at the end. When they do not, the source goes
  * under the tag, 8 below it and at the start, where it has the whole width and wraps between its words. The rule is the
- * same at every text size (1.0.0; design/spec/v1.0.0 A 11b at the normal one, where "Google Pay · 12 min ago" does not fit;
+ * same at every text size (1.0.0; design/spec/README.md A 11b at the normal one, where "Google Pay · 12 min ago" does not fit;
  * F 157b and I 264b at the largest).
  *
  * @param tag label of the tag, in normal case.

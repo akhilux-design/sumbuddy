@@ -52,7 +52,7 @@ import java.time.LocalDate
 import java.time.YearMonth
 
 /**
- * 1.0.0 part G step 1 (S5, the money look), with a fake open currency, to compare with design/spec/v1.0.0:
+ * 1.0.0 part G step 1 (S5, the money look), with a fake open currency, to compare with design/spec/README.md:
  * "currency-activity-usd" (G 206: the Tag 8 after "Activity", dollar rows), "currency-month-usd" (G 210: the Tag under
  * "Your month"), "currency-stats-usd" (G 211), "currency-lent-usd" (G 213's Tag and amounts on today's Lent screen),
  * "currency-review-usd" (G 215: the Tag under "Review payments" and a dollar card), "currency-expense-detail-usd"
@@ -98,7 +98,7 @@ val currencyPreviews: List<PreviewEntry> = listOf(
             LentScreen(state = LentUiState.Loading, onEvent = {}, currency = USD)
         }
     },
-    // Not drawn: Add all with rupees open and one card in dollars: added, not in the Total (build/keep/v1.0.0/not-drawn.md).
+    // Not drawn: Add all with rupees open and one card in dollars: added, not in the Total (not-drawn.md).
     PreviewEntry(name = "currency-review-add-all-other-currency", fullScreen = true) {
         val sample = ReviewPaymentsSamples.addAll
         ReviewPaymentsScreen(

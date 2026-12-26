@@ -30,7 +30,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * 1.0.0 part E3 (S13a; build/keep/v1.0.0/spec-E.md E 128 to E 141, E 149, b10, b11, R5): the section's two sides, the
+ * 1.0.0 part E3 (S13a; spec-E.md E 128 to E 141, E 149, b10, b11, R5): the section's two sides, the
  * person page both ways, and the loan page of a borrowed loan, on the database. Today is 16 Nov 2026.
  */
 @OptIn(ExperimentalCoroutinesApi::class)

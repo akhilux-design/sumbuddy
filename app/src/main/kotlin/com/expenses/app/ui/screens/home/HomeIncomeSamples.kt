@@ -7,8 +7,8 @@ import com.expenses.app.ui.screens.lend.LendSamples
 import java.time.LocalDateTime
 
 /**
- * Home's question "Is this income?" and its bars as design/spec/v1.0.0 I 261 to I 265 draw them (1.0.0 part I, S23;
- * build/keep/v1.0.0/spec-I.md b3), for previews and tests: Monday 16 Nov 2026, Arjun, E 146 (nothing waits) with Lumen's
+ * Home's question "Is this income?" and its bars as design/spec/README.md I 261 to I 265 draw them (1.0.0 part I, S23;
+ * spec-I.md b3), for previews and tests: Monday 16 Nov 2026, Arjun, E 146 (nothing waits) with Lumen's
  * ₹12,000 by IMPS at 9:05.
  */
 object HomeIncomeSamples {

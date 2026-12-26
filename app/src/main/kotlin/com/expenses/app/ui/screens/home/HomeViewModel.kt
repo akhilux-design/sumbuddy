@@ -115,12 +115,12 @@ import kotlinx.coroutines.sync.withLock
  * apps are read (part A, [PaymentNotificationsNote.of]).
  * @param borrowedOpen 1.0.0 part E2 (S12): the borrowed loans open in a currency (`LendRepository.observeBorrowedOpen`):
  * the payment card's friend button reads "Lent or paid back" for a payment that can be paying back, with the hint
- * line when one lender is suggested (build/keep/v1.0.0/spec-E.md b6, b7, E 112). Nothing is ever marked by itself
+ * line when one lender is suggested (spec-E.md b6, b7, E 112). Nothing is ever marked by itself
  * (questions.md BW3-6).
  * @param switchedByLink 1.0.0 part G5 (spec-G.md b5; G 199): the switched bar the links set (`AppContainer.switchedByLink`).
  * Home shows it in its top slot while its currency is the one shown; it goes when Home is left after showing it.
  *
- * **In another currency than rupees** (1.0.0 part G5; build/keep/v1.0.0/spec-G.md b7, b11, part G2; design/spec/v1.0.0
+ * **In another currency than rupees** (1.0.0 part G5; spec-G.md b7, b11, part G2; design/spec/README.md
  * G 194 to G 203; owner G1, option C): Home is the Me side (Family is rupees only, R5) with no toggle; the spent card
  * says "your spending in US dollars" ("added by hand in …" in manual mode, "nothing yet in …" with nothing listed and
  * no payment card, which then shows "Spending in US dollars" in Fresh start's place, G 194); GROUPS and its tiles, CARD
@@ -136,7 +136,7 @@ import kotlinx.coroutines.sync.withLock
  * and comes back at Undo's tap without waiting for the database, so Home never shows the bar and the card together,
  * nor neither of them, in between.
  *
- * **Income** (1.0.0 part I; build/keep/v1.0.0/spec-I.md b3, b11; design/spec/v1.0.0 I 250 to I 265). On the Me side the
+ * **Income** (1.0.0 part I; spec-I.md b3, b11; design/spec/README.md I 250 to I 265). On the Me side the
  * spent card says the month's income in the open currency under what was spent ("+₹85,000", "₹0" for none); the two are
  * apart and one never changes the other. The Family side has none: income is the person's own.
  *
@@ -159,8 +159,8 @@ import kotlinx.coroutines.sync.withLock
  * for that version, as the notes are claimed when it first shows.
  *
  * After onboarding, fresh installs and updates alike, the note about the banks' SMS for small payments shows as a
- * banner right above the spent card, under the What's new bar, on either side of the toggle (build/keep/v1.0.0/spec.md
- * b9; design/spec/v1.0.0 D 70 to D 81) until its "Got it", which is kept in the settings. Its words follow the date
+ * banner right above the spent card, under the What's new bar, on either side of the toggle (spec.md
+ * b9; design/spec/README.md D 70 to D 81) until its "Got it", which is kept in the settings. Its words follow the date
  * (India, before or from 1 Jan 2027) and the tracking mode; in manual mode the tip that offers automatic tracking waits
  * until "Got it". The banner opens the note as a sheet; its first row offers the Quick add tile and turns into a tick
  * once the tile is in Quick Settings.

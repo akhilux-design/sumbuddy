@@ -37,7 +37,7 @@ import kotlinx.coroutines.launch
  * The people are read once, when the screen opens. With [personId] (Add on a person's page) that person is chosen to
  * start with. The form is kept in [savedState] while Android stops the app.
  *
- * 1.0.0 part E3 (S13a; build/keep/v1.0.0/spec-E.md b10, E 142, E 143): the Lent | Borrowed toggle, set to [initialSide]
+ * 1.0.0 part E3 (S13a; spec-E.md b10, E 142, E 143): the Lent | Borrowed toggle, set to [initialSide]
  * (the side Add was opened from). The people of both sides are read at once, so the toggle moves at once; what was typed
  * and chosen stays. On the Borrowed side, while money in of the last 30 days could be the loan ([LendRepository
  * .recentUnlinkedMoneyIn]), "Came into your bank?" lists it, and a pick hands the money in to "Borrowed from a friend"

@@ -38,7 +38,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * The words of part A on the shared screens (1.0.0, S8; design/spec/v1.0.0 A 12, A 14 to A 16, A 18): the Tag "From a
+ * The words of part A on the shared screens (1.0.0, S8; design/spec/README.md A 12, A 14 to A 16, A 18): the Tag "From a
  * notification", the app in the line under the amount, Review's "Read from" row, Expense detail's WHERE IT CAME FROM in
  * place of ORIGINAL MESSAGE, and What we've read's PAYMENT NOTIFICATIONS.
  */

@@ -7,7 +7,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
- * The open forms of Add expense, as far as the sweep of photo files must know them (build/keep/v1.0.0/questions.md
+ * The open forms of Add expense, as far as the sweep of photo files must know them (questions.md
  * BW12-11): whether one still needs a photo file that a sweep on a new day would delete ([KeptPhotoSweep.runOnANewDay]).
  * That is a form whose own camera or photo picker is open, as over midnight its photo still comes in, and one that is
  * being added, whose photo is still being kept. Any other form of an earlier day loses its photo then anyway.

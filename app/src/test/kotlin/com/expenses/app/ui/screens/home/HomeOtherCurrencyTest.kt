@@ -51,7 +51,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * Home in another currency than rupees (1.0.0 part G5, S17; build/keep/v1.0.0/spec-G.md b7, design G 194 to G 203): no
+ * Home in another currency than rupees (1.0.0 part G5, S17; spec-G.md b7, design G 194 to G 203): no
  * Me or Family toggle and the Me side (R5), no GROUPS, card bills or tip, the payment card without Split but with "Lent to
  * a friend" when the currency is added (questions.md CL-2), the card of a new currency, the line for payments waiting in
  * another currency (G 197, G 198) and the switched bar (G 199). Today is Monday 16 Nov 2026 (TestClock).

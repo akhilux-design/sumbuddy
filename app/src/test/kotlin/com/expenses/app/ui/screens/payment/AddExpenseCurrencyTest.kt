@@ -38,7 +38,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * 1.0.0 part G (S18; build/keep/v1.0.0/spec-G.md b5, b7, R2, R12, R14; design/spec/v1.0.0 G 216, G 217): the currency
+ * 1.0.0 part G (S18; spec-G.md b5, b7, R2, R12, R14; design/spec/README.md G 216, G 217): the currency
  * chips of Add expense. They show with two or more added currencies, start on the open one, change this payment only,
  * keep what was typed (cutting decimals the currency does not have), and outside rupees leave only Cash and Card, no
  * Split this, no Paid by and no Family. The payment is stored in the chosen currency. A chip never changes what the

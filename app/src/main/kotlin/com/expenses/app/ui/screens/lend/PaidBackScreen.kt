@@ -30,7 +30,7 @@ import com.expenses.app.ui.theme.AppTheme
 import com.expenses.app.ui.theme.Space
 
 /**
- * Paid back (result) of a payment (1.0.0, build/keep/v1.0.0/spec-E.md E 119, E 120): the tick when every loan the payment
+ * Paid back (result) of a payment (1.0.0, spec-E.md E 119, E 120): the tick when every loan the payment
  * went to is given back ("You paid Sneha back"), else the half-filled circle ("₹2,000 given back to Sneha"); what it did
  * to the loans, what became of the rest ("The other ₹1,000 is now lent to Sneha." or "… is not counted anywhere."),
  * that the whole payment is left out of its month's spending, the lender's row (Settled "nothing still to give back"

@@ -29,7 +29,7 @@ private val NoticeBorderWidth = 2.dp
 private val NoticeChevronSize = 24.dp
 
 /**
- * The Notice Banner (design/spec/v1.0.0 Group/01, `1178:120691`; D 70, D 71, D 74, D 75, D 77): the look of Home's
+ * The Notice Banner (design/spec/README.md Group/01, `1178:120691`; D 70, D 71, D 74, D 75, D 77): the look of Home's
  * yellow note cards (radius 24, `color/bg/surface-raised` with the 2 `color/accent/yellow` outline and the yellow edge
  * under it) in one row: an Info Row with a 3D icon, the [title] and the [subtitle], and a chevron 8 after it, inside 12
  * padding. The whole banner is one button that opens what it announces; it presses like the app's other raised

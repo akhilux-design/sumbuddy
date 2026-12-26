@@ -34,7 +34,7 @@ import java.time.LocalDate
 import kotlinx.coroutines.flow.Flow
 
 /**
- * The list filter of build/keep/v1.0.0/spec-G.md b1 on `expenses e`: with [every] false, a row is listed when its
+ * The list filter of spec-G.md b1 on `expenses e`: with [every] false, a row is listed when its
  * currency is the open one ([open]), or rupees are open and its currency is not among the added ones ([added], which
  * always holds INR); with [every] true, every currency (the background readers, R1). See
  * [com.expenses.app.data.model.OpenCurrency].
@@ -45,7 +45,7 @@ private const val LISTED_E = "(:every OR e.currency = :open OR (:open = 'INR' AN
 private const val LISTED = "(:every OR currency = :open OR (:open = 'INR' AND currency NOT IN (:added)))"
 
 /**
- * The five income categories as SQL (1.0.0 part I, build/keep/v1.0.0/spec-I.md b1). A test checks that it names
+ * The five income categories as SQL (1.0.0 part I, spec-I.md b1). A test checks that it names
  * exactly [Category.income].
  */
 internal const val INCOME_IN = "('SALARY', 'POCKET_MONEY', 'GIFT', 'INTEREST', 'OTHER_INCOME')"
@@ -250,7 +250,7 @@ interface ExpenseDao {
     fun observeLatest(limit: Int, every: Boolean = true, open: String = Expense.INR, added: List<String> = listOf(Expense.INR)): Flow<List<ExpenseWithAccount>>
 
     /**
-     * The payments set aside, listed and never counted (build/keep/v1.0.0/plan-1.0.md 1.4): marked as lent (LENT, 0.4.0),
+     * The payments set aside, listed and never counted (plan-1.0.md 1.4): marked as lent (LENT, 0.4.0),
      * as paying back money borrowed (GAVE_BACK, 1.0.0) or as moved to another currency (MOVED, 1.0.0), between [from]
      * and [to], newest first, with their accounts, listed in the open currency ([LISTED]). The lists that show them merge
      * these with [observeAdded].
@@ -636,7 +636,7 @@ interface ExpenseDao {
     @Query("UPDATE expenses SET groupExpenseId = NULL WHERE groupExpenseId IS NOT NULL")
     suspend fun unlinkAllGroupExpenses()
 
-    // ---- 1.0.0 part F4, kept photos (S15, build/keep/v1.0.0/spec-F.md b10) ----
+    // ---- 1.0.0 part F4, kept photos (S15, spec-F.md b10) ----
 
     /** Takes the kept photo off expense [id] (its file is the repository's to delete); how many rows changed. */
     @Query("UPDATE expenses SET photoFile = NULL WHERE id = :id AND photoFile IS NOT NULL")
@@ -843,7 +843,7 @@ data class CustomCategoryCount(
 )
 
 /**
- * Database access for [ReadNotification] (1.0.0, payment notifications; build/keep/v1.0.0/spec.md (c)): hashes and
+ * Database access for [ReadNotification] (1.0.0, payment notifications; spec.md (c)): hashes and
  * outcomes of the notifications read, never text. Use [com.expenses.app.data.repository.ReadNotificationRepository]
  * instead.
  */

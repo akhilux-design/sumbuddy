@@ -159,7 +159,7 @@ tasks.configureEach {
     if (name == "preReleaseBuild") dependsOn(checkReleaseConfig)
 }
 
-// 1.0.0 part F, the form (S14, build/keep/v1.0.0/spec-F.md b4, F3): "Take a photo" hands the phone's camera app one
+// 1.0.0 part F, the form (S14, spec-F.md b4, F3): "Take a photo" hands the phone's camera app one
 // empty file, so the app needs no camera permission, and asking for one would make Android refuse the camera app to it
 // unless it is granted. A library that adds it to the merged manifest stops the build here.
 abstract class CheckNoCameraPermission : DefaultTask() {

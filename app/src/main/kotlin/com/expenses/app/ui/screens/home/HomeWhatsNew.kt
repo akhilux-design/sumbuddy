@@ -45,7 +45,7 @@ internal fun WhatsNewBanner(whatsNew: WhatsNew, onSee: () -> Unit) {
 /**
  * The sheet "What's new in 0.3.3" over Home (v0.3.3 82): one Info Row per note, 16 apart, then a Primary Large "Got it"
  * across the sheet, 40 above its bottom edge as drawn. When the notes are taller than the room (1.0.0's seven, or a large
- * font size; design/spec/v1.0.0 D 76, G 229), the title and the notes scroll and "Got it" stays pinned. Got it, a tap on
+ * font size; design/spec/README.md D 76, G 229), the title and the notes scroll and "Got it" stays pinned. Got it, a tap on
  * the scrim and a swipe down call [onClose]; the caller handles Back. The notes ship inside the app, so the sheet has
  * no loading or error state.
  *

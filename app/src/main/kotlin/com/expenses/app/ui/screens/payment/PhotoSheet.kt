@@ -26,7 +26,7 @@ import com.expenses.app.ui.motion.OverlayScope
 import com.expenses.app.ui.theme.AppTheme
 import com.expenses.app.ui.theme.Space
 
-/** Which photo sheet Add expense shows (1.0.0 part F, build/keep/v1.0.0/spec-F.md (c) `sheet`). */
+/** Which photo sheet Add expense shows (1.0.0 part F, spec-F.md (c) `sheet`). */
 enum class PhotoSheetKind {
     /** "Fill in from a photo" (F 160, F 161): no photo yet, or one that could not be read. */
     Choose,
@@ -59,7 +59,7 @@ fun photoSheetChoices(kind: PhotoSheetKind, canTakePhoto: Boolean): List<PhotoSh
 }
 
 /**
- * The photo sheet over Add expense (1.0.0 part F, build/keep/v1.0.0/spec-F.md b4, (d); design/spec/v1.0.0 F 160, F 161,
+ * The photo sheet over Add expense (1.0.0 part F, spec-F.md b4, (d); design/spec/README.md F 160, F 161,
  * F 169): the bottom sheet of 04-you/18 (B 35's), its title, a card for each choice of [photoSheetChoices] (on
  * `color/bg/on-raised`, radius 16, padding 12: the 3D icon in its bubble, the title, the line under it and a chevron;
  * the whole card is one button, 68 high or more), then the privacy words (Body/M) with the ML Kit line under them

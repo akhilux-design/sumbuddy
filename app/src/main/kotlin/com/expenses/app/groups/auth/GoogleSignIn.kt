@@ -80,7 +80,7 @@ interface GoogleIdTokens {
 
     /**
      * The profile picture of the Google account that signed in to the app on this phone, for someone who is signed in
-     * without one (1.0.0; owner, 23 Dec 2026, build/keep/v1.0.0/questions.md OW-8). Asks Google only for accounts
+     * without one (1.0.0; owner, 23 Dec 2026, questions.md OW-8). Asks Google only for accounts
      * that signed in to the app before, never for every account on the phone: with one such account Google answers by
      * itself, with several it asks which. The ID token Google gives is read here for its picture and dropped: it goes
      * nowhere, so it has no server nonce. Google's sheet has no time limit of its own: the caller sets one.

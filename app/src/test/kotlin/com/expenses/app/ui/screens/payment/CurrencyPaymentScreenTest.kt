@@ -30,7 +30,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * 1.0.0 part G (S18; design/spec/v1.0.0 G 216 to G 228) as the person sees it: Add expense's chips, label and the
+ * 1.0.0 part G (S18; design/spec/README.md G 216 to G 228) as the person sees it: Add expense's chips, label and the
  * fields hidden outside rupees; "Use US dollars"; the decimals line; Expense added naming rupees; Expense detail's moved
  * and not-added blocks, the "Moved to" row and no Counted in for dollars; Needs review's currency line and "Add US
  * dollars" in Save's place.

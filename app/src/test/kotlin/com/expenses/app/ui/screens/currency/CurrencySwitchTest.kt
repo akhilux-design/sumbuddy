@@ -50,7 +50,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * Switching the open currency (1.0.0 part G, step S16; build/keep/v1.0.0/spec-G.md b4, b5): on the Currency sheet over
+ * Switching the open currency (1.0.0 part G, step S16; spec-G.md b4, b5): on the Currency sheet over
  * You, what follows it (You's row and its "Lent and borrowed" line), what does not (the notifications' reads) and Home's
  * side (R5). Home's list going back to its top: [BackToTopInANewCurrencyTest]. Today is Monday 16 Nov 2026 (TestClock).
  */

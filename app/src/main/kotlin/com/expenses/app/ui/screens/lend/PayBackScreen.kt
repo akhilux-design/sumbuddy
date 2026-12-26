@@ -40,7 +40,7 @@ import com.expenses.app.ui.theme.Space
 import java.time.LocalDate
 
 /**
- * Lent or paid back (1.0.0, build/keep/v1.0.0/spec-E.md E 115 to E 118): the payment at the top ("FROM SMS", "₹3,000",
+ * Lent or paid back (1.0.0, spec-E.md E 115 to E 118): the payment at the top ("FROM SMS", "₹3,000",
  * "Today 9:12 · HDFC Bank ••4521"), then the question of the step:
  * - "What was this ₹3,000 to Sneha Rao?" (E 115, E 116): "Lent to Sneha" or "Paying Sneha back" ("… a friend" when no
  *   one lender is suggested); while paying back a suggested lender is chosen, "Another loan or person", and above

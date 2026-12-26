@@ -38,7 +38,7 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 
 /**
- * The payment screens with currencies (1.0.0 part G, S18; design/spec/v1.0.0 G 212 to G 228), one entry per state they
+ * The payment screens with currencies (1.0.0 part G, S18; design/spec/README.md G 212 to G 228), one entry per state they
  * draw, named after the design's number: Add expense's chips in dollars (G 216) and rupees (G 217), Expense added in
  * rupees while dollars are open (G 218), Expense detail of a dollar payment (G 220) and of one in dollars not added
  * (G 221), "Moved to US dollars" on a forex load (G 224), a moved payment (G 225), "Moved to which currency?" (G 227),

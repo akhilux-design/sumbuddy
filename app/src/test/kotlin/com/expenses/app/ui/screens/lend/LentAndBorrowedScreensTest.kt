@@ -23,7 +23,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * 1.0.0 part E3 (S13a; build/keep/v1.0.0/spec-E.md E 128 to E 145, E 149, accessibility): the words and taps of Lent and
+ * 1.0.0 part E3 (S13a; spec-E.md E 128 to E 145, E 149, accessibility): the words and taps of Lent and
  * borrowed, the person page both ways, a borrowed loan's page and the loan forms with a side, on the samples the
  * previews show, on a tall screen.
  */

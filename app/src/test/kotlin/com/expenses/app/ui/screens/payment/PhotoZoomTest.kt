@@ -8,7 +8,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * The photo viewer's zoom (1.0.0 part F, build/keep/v1.0.0/spec-F.md F 177): pinch up to 4x and never below the fitted
+ * The photo viewer's zoom (1.0.0 part F, spec-F.md F 177): pinch up to 4x and never below the fitted
  * photo, about the fingers; a double tap to 2x about the tap and back; the photo never pulled off its edge.
  */
 class PhotoZoomTest {

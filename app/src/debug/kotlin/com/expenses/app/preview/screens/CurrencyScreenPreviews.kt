@@ -19,7 +19,7 @@ import com.expenses.app.ui.shell.MainScaffold
 import java.time.YearMonth
 
 /**
- * The currency screens (1.0.0 part G1, design/spec/v1.0.0 G 180 to G 193), one entry per state they draw, named after
+ * The currency screens (1.0.0 part G1, design/spec/README.md G 180 to G 193), one entry per state they draw, named after
  * the design's number: You with its CURRENCY section, "you-g180-you-rupees-only", "you-g181-you-us-dollars-open" and
  * "you-g193-you-at-the-largest-text" (S16); the Currency sheet over You, as You hosts it, G 182 to G 187; Add a currency,
  * G 188 to G 192. "currency-g187-after-delete" is the line after deleting, and "currency-g183-income-only" both rows of

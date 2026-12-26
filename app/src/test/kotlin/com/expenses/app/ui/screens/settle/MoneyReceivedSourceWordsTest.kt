@@ -16,7 +16,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * 1.0.0 W4 review (build/keep/v1.0.0/questions.md BW4-1 to BW4-3): Money received (settle up and lending) and All
+ * 1.0.0 W4 review (questions.md BW4-1 to BW4-3): Money received (settle up and lending) and All
  * square say where the money was read from. An SMS's keep the drawn words (03-getting-paid-back/02, 03; B 31, B 32);
  * money read from a notification says "From a notification", names the app and never claims an SMS said anything.
  */

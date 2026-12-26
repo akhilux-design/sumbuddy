@@ -65,7 +65,7 @@ object YouSamples {
     val familyNone: YouUiState = default.copy(family = YouFamily.None)
 
     /**
-     * design/spec/v1.0.0 B 34: You (MORE) with its second row, Quick add, "Add an expense from Quick Settings"; ₹7,000
+     * design/spec/README.md B 34: You (MORE) with its second row, Quick add, "Add an expense from Quick Settings"; ₹7,000
      * to come back, ₹4,000 to give back (E 148's line, as B 34 now draws it) and "1.0.0 · Up to date".
      */
     val quickAddRow: YouUiState = default.copy(

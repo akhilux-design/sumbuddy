@@ -257,7 +257,7 @@ class SettlementMatcherTest {
         assertEquals(ExpenseStatus.ADDED, env.expenses.get(credit)!!.status)
     }
 
-    // ---- 1.0.0 part I: a friend settling up is never income (build/keep/v1.0.0/spec-I.md b10) ----
+    // ---- 1.0.0 part I: a friend settling up is never income (spec-I.md b10) ----
 
     @Test fun aCreditThatSettlesIsNotIncomeAndLeavesTheQuestionList() = runTest {
         val forgotten = ArrayList<Long>()
@@ -360,7 +360,7 @@ class SettlementMatcherTest {
         assertEquals("Rahul paid you ₹1,200", notifications().single().title())
     }
 
-    /** 1.0.0 (build/keep/v1.0.0/spec-E.md R11): a clear match with a friend the person has a loan with asks instead. */
+    /** 1.0.0 (spec-E.md R11): a clear match with a friend the person has a loan with asks instead. */
     @Test fun aClearMatchWithAFriendWithALoanEitherWayAsksAndSettlesNothing() = runTest {
         env.seedGroup()
         env.groupExpense(G1, M_ME, 240_000, listOf(M_ME, M_RAHUL))

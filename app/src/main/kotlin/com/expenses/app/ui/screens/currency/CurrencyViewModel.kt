@@ -28,7 +28,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/** One line of the Currency sheet (design/spec/v1.0.0 G 182 to G 186), in the sheet's order. */
+/** One line of the Currency sheet (design/spec/README.md G 182 to G 186), in the sheet's order. */
 sealed interface CurrencySheetItem {
     /** The currency's ISO 4217 code. */
     val code: String
@@ -140,7 +140,7 @@ sealed interface CurrencySheetEffect {
 }
 
 /**
- * The Currency sheet (1.0.0 part G1, build/keep/v1.0.0/spec-G.md b5, b6; design/spec/v1.0.0 G 182 to G 187): the added
+ * The Currency sheet (1.0.0 part G1, spec-G.md b5, b6; design/spec/README.md G 182 to G 187): the added
  * currencies with this month's total, the open one ticked; choosing one opens it; Remove takes off one that holds
  * nothing at once, with Undo, and asks before deleting one that holds data.
  *

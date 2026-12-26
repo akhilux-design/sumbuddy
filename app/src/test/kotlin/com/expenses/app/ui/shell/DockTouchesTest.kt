@@ -23,7 +23,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * W12 review, BW12-9 (build/keep/v1.0.0/questions.md): the dock keeps every touch on it. A tap a little beside an item, in
+ * W12 review, BW12-9 (questions.md): the dock keeps every touch on it. A tap a little beside an item, in
  * the space between two or on the dock's rim, does nothing; before, it opened the row of the page that lies under the
  * dock. Beside and above the dock the page is touched as ever. At mdpi one px is one dp.
  */

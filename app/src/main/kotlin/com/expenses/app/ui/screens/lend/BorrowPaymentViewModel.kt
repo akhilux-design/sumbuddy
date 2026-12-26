@@ -33,7 +33,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
- * Borrowed from a friend for the money in [creditId] (1.0.0, build/keep/v1.0.0/spec-E.md b3 to b5, E 102 to E 107): who
+ * Borrowed from a friend for the money in [creditId] (1.0.0, spec-E.md b3 to b5, E 102 to E 107): who
  * lent it, and a note. "Mark as borrowed" stores a borrowed loan of its whole amount in one write
  * ([LendRepository.borrowPayment]); the money in itself is not touched and never counts as spending. The screen then
  * moves on to Borrowed (result).

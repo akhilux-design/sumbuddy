@@ -72,7 +72,7 @@ sealed interface AccountsEvent {
  * (1.0.0 part A).
  * @param today the current day, for the "Today" and "Yesterday" labels.
  * @param skipped how many messages were not about money (OTPs, promotions, chats) and were not kept.
- * @param paymentNotificationsFound 1.0.0 part A (design/spec/v1.0.0 A 18): how many payments were found in
+ * @param paymentNotificationsFound 1.0.0 part A (design/spec/README.md A 18): how many payments were found in
  * notifications, for PAYMENT NOTIFICATIONS after SKIPPED ("5 payments found" / "Text never stored"); null leaves the
  * section out: the feature is off and no notification was ever read.
  */

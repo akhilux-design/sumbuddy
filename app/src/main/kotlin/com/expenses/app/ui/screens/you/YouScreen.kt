@@ -79,11 +79,11 @@ private val ProfileAvatarSize = 56.dp
  * are signed in with the round theme button at the end of that row, then the tracking settings and what was read on
  * this phone. Signed in, the name opens Account; signed out, the "Sign in with Google" card under it opens Sign in.
  * Under PRIVACY, "See the code" opens the public repository in the browser; under MORE, "Quick add" opens the Quick add
- * sheet (design/spec/v1.0.0 B 34 to B 39), "Import from Splitwise" opens the import (04-you/00) and "App version"
+ * sheet (design/spec/README.md B 34 to B 39), "Import from Splitwise" opens the import (04-you/00) and "App version"
  * opens App update (v0.3.3 58, 59). While a newer version is known, a banner
  * above the profile row says so (57). You has no THEME section: the round button opens the Theme sheet (85, 86, 157).
  * Plus is left out (docs/product.md).
- * 1.0.0 part G (design/spec/v1.0.0 G 180, G 181; plan-1.0.md 2.2): CURRENCY comes right under the profile, after the
+ * 1.0.0 part G (design/spec/README.md G 180, G 181; plan-1.0.md 2.2): CURRENCY comes right under the profile, after the
  * sign-in card while signed out (PL5, H 242), above TRACKING; its one row names the open currency and opens the Currency
  * sheet (G 182 to G 187), whose "Add a currency" opens Add a currency with the sheet kept under it.
  * The page draws only what is between the status bar and the bottom navigation, and scrolls; the Theme sheet and its
@@ -189,7 +189,7 @@ fun YouScreen(
                 icon = AppIcon.Cash,
                 onClick = { onEvent(YouEvent.OpenLent(state.lent.opensOn)) },
             )
-            // Second in MORE (design/spec/v1.0.0 B 34, B 39): opens the Quick add sheet. No chevron: no row here has one.
+            // Second in MORE (design/spec/README.md B 34, B 39): opens the Quick add sheet. No chevron: no row here has one.
             InfoRow(
                 title = stringResource(R.string.quickadd_title),
                 subtitle = stringResource(
@@ -233,7 +233,7 @@ fun YouScreen(
     BackHandler(enabled = state.themeSheetOpen) { onEvent(YouEvent.CloseTheme) }
     BackHandler(enabled = state.quickAdd != null) { onEvent(YouEvent.CloseQuickAdd) }
     BackHandler(enabled = currencySheet != null) { onCurrencySheetEvent(CurrencySheetEvent.Close) }
-    // One overlay per tab: the Theme sheet, the Quick add sheet (design/spec/v1.0.0 B 35 to B 38) and the Currency sheet
+    // One overlay per tab: the Theme sheet, the Quick add sheet (design/spec/README.md B 35 to B 38) and the Currency sheet
     // (G 182 to G 187) share it.
     TabOverlay(modal = state.themeSheetOpen || state.quickAdd != null || currencySheet != null) {
         // The tick reads the settings as they are now, so while the sheet leaves it moves to the choice just made.
@@ -258,7 +258,7 @@ fun YouScreen(
 }
 
 /**
- * The card under CURRENCY (1.0.0 part G, design/spec/v1.0.0 G 180, G 181, G 193): the 3D coins, "Currency" and the open
+ * The card under CURRENCY (1.0.0 part G, design/spec/README.md G 180, G 181, G 193): the 3D coins, "Currency" and the open
  * currency's name and mark, "Indian rupee (₹)" or "US dollar ($)", ending in a chevron, as it opens the Currency sheet.
  * At the largest text the title and the name wrap and the chevron stays centred on them (G 193). Screen readers hear
  * "Currency, Indian rupee, button": the name without its mark.
@@ -436,7 +436,7 @@ private fun TrackingSection(state: YouUiState, onEvent: (YouEvent) -> Unit) {
 }
 
 /**
- * 1.0.0 part A's row under TRACKING (design/spec/v1.0.0 A 00, A 01, A 19), on its own card as the rows around it: the
+ * 1.0.0 part A's row under TRACKING (design/spec/README.md A 00, A 01, A 19), on its own card as the rows around it: the
  * 3D bell, "Payment notifications" and the feature's state in a few words ([payNotifStatusText]), with a chevron, as it
  * opens its screen. With Android's access taken away the state is a warning: the alert icon and "Needs access in
  * Android" in `color/text/warning` (A 19); the words say it, not the colour.
@@ -527,7 +527,7 @@ private fun familySubtitle(family: YouFamily): String = when (family) {
 }
 
 /**
- * MORE's "Lent and borrowed" second line (1.0.0 part E3, spec-E.md b12; design/spec/v1.0.0 E 148, H 241): "₹7,000 to
+ * MORE's "Lent and borrowed" second line (1.0.0 part E3, spec-E.md b12; design/spec/README.md E 148, H 241): "₹7,000 to
  * come back · ₹4,000 to give back" with both sides out, "₹7,000 still to come back" or "₹4,000 still to give back" with
  * one, "Nothing still out" once everything is back, "Money you lent or borrowed" before any loan. Amounts in the open
  * currency, with its mark.

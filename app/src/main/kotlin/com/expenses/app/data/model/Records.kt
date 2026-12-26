@@ -159,7 +159,7 @@ enum class ReadOutcome {
 }
 
 /**
- * One notification read (1.0.0, version 11; build/keep/v1.0.0/spec.md (c)), so each is handled once. Holds no text and
+ * One notification read (1.0.0, version 11; spec.md (c)), so each is handled once. Holds no text and
  * no notification key, only hashes: SHA-256 (hex, first 32 characters) over joined values. Nothing of a notification
  * leaves the phone.
  *

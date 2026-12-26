@@ -41,7 +41,7 @@ import com.expenses.app.ui.theme.Space
 private val TopBarMinHeight = 64.dp
 
 /**
- * Height of the bar with a currency Tag under the title (1.0.0, `Top Bar with Tag`, build/keep/v1.0.0/plan-1.0.md 2.7):
+ * Height of the bar with a currency Tag under the title (1.0.0, `Top Bar with Tag`, plan-1.0.md 2.7):
  * 12 padding, the 24 title, 4, the 24 Tag, 12 padding is 76; the bar grows from 64 to 80.
  */
 private val TopBarWithTagMinHeight = 80.dp
@@ -88,7 +88,7 @@ private val TopBarActionIconGap = Space.s8
  * (v0.3.3 40). It keeps its own touch area; null for none.
  * @param currencyTag 1.0.0: the code of the open currency ("USD") while it is not rupees, else null
  * ([com.expenses.app.ui.format.currencyTag]). It shows as a Neutral [Tag] under the title, 4 below it and left-aligned
- * with it, and the bar grows from 64 to 80 (`Top Bar with Tag`, build/keep/v1.0.0/plan-1.0.md 2.7: beside the title it
+ * with it, and the bar grows from 64 to 80 (`Top Bar with Tag`, plan-1.0.md 2.7: beside the title it
  * would not fit with "Add" or "Add all"). Screen readers read the title and the currency as one heading, "Lent and
  * borrowed, US dollars". Null draws the bar exactly as before.
  */
@@ -147,7 +147,7 @@ fun TopBar(
 }
 
 /**
- * The header of the Add tab (1.0.0 part J, `Top Bar (J)`, build/keep/v1.0.0/spec-J.md 2.9): the title alone, with no Back
+ * The header of the Add tab (1.0.0 part J, `Top Bar (J)`, spec-J.md 2.9): the title alone, with no Back
  * and no action. It hugs its title: 48 high at the usual text size (12, the title, 12), taller with larger text. Screen
  * readers announce it as a heading, as [TopBar]'s.
  *

@@ -5,7 +5,7 @@ import androidx.room.Query
 import kotlinx.coroutines.flow.Flow
 
 /**
- * What the payments of one currency are (1.0.0, build/keep/v1.0.0/spec-G.md b1 "holds data", b4, b6), counted over
+ * What the payments of one currency are (1.0.0, spec-G.md b1 "holds data", b4, b6), counted over
  * every row of `expenses` in it. Rows in a currency the person did not add are listed under rupees, but they keep their
  * own currency here: these counts are by the row's own currency.
  *
@@ -19,7 +19,7 @@ import kotlinx.coroutines.flow.Flow
  * nor does money in: the app lists every credit read as ADDED by itself, so ADDED on a credit never means the person
  * did anything (1.0.0 W4 review, questions.md BW4-7). Money in marked as borrowed or as paying back a loan counts
  * through its loan.
- * @param typedIncome of [typed], the money in (1.0.0 part I, build/keep/v1.0.0/spec-I.md G 187): an income typed by
+ * @param typedIncome of [typed], the money in (1.0.0 part I, spec-I.md G 187): an income typed by
  * hand, the only money in a person can type. "Delete US dollars?" counts it apart from the payments.
  */
 data class CurrencyRowCounts(
@@ -47,7 +47,7 @@ data class CurrencyLoanCount(val currency: String, val loans: Int)
 data class CurrencyTypedRow(val id: Long, val photoFile: String?)
 
 /**
- * The reads of the currency screens (1.0.0 part G1, build/keep/v1.0.0/spec-G.md b4, b6; design/spec/v1.0.0 G 182 to
+ * The reads of the currency screens (1.0.0 part G1, spec-G.md b4, b6; design/spec/README.md G 182 to
  * G 192): what each currency holds, by count, and the rows and loans deleting a currency removes. Nothing here writes:
  * deleting goes through [com.expenses.app.data.repository.ExpenseRepository.delete] and
  * [com.expenses.app.lend.LendRepository.deleteLoan], as Delete expense and Delete loan do. Use

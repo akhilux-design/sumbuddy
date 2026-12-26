@@ -17,9 +17,9 @@ import com.expenses.app.ui.screens.split.SplitScreen
 import com.expenses.app.ui.shell.MainScaffold
 
 /**
- * 1.0.0 part E2 wired in (S12; build/keep/v1.0.0/spec-E.md E 112 to E 114, E 121 to E 127): one entry per drawn state,
+ * 1.0.0 part E2 wired in (S12; spec-E.md E 112 to E 114, E 121 to E 127): one entry per drawn state,
  * named after its design number, "lend-e112-home-a-payment-to-someone-you-borrowed-from" to
- * "lend-e127-month-view-paid-back-not-counted". Not drawn (build/keep/v1.0.0/not-drawn.md, "Build S12"):
+ * "lend-e127-month-view-paid-back-not-counted". Not drawn (not-drawn.md, "Build S12"):
  * "lend-e112-home-no-match", "lend-e112-home-two-loans-open", E 121's "over-two-loans", "the-rest-not-counted" and
  * "the-rest-lent", E 122's "added", "ignored" and "the-rest-lent", "lend-e126-activity-search-sneha", E 127's
  * "lent-and-paid-back", "card-bill-and-paid-back" and "paid-back-only", and "lend-e2-expense-detail-added-lent-or-paid-back"

@@ -32,7 +32,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * Add expense's photo parts as the person sees and hears them (1.0.0 part F, build/keep/v1.0.0/spec-F.md (d), b7, b9;
+ * Add expense's photo parts as the person sees and hears them (1.0.0 part F, spec-F.md (d), b7, b9;
  * F 158 to F 175): the row's words in each state and whether it is a button, the Keep row, the words on the fields a
  * photo filled (never colour alone), the bill's other currency and month, and the sheet the row opens.
  */

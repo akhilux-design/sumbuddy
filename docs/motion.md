@@ -429,7 +429,7 @@ settle there, before the touch's click or drag lands. A navigation made by code 
 navigation made straight on the NavController during a settle, by code that goes through neither, is still undone.
 None in the app is known to run then: the screens' event handlers check `isCurrent` and follow taps.
 
-What a tap during the settle does on a phone (device check round 2, `build/keep/check-032/round-2/motion/`): it
+What a tap during the settle does on a phone (device check, round 2): it
 does nothing. Until a pop's transition ends, the NavHost keeps the screen leaving drawn above the one coming back, so
 the tap lands on the screen leaving, which is no longer resumed and drops its navigation. Ending the settle at the touch
 keeps the back stack right (the dock tap above), but it cannot move a touch that has already landed to the screen
@@ -443,14 +443,14 @@ A tab that was left (tab to tab, 3.6) is drawn the same way for `Motion.Duration
 either: before, it reached the unseen Add tab's button and added the kept draft. Its bar still takes taps, and the tab
 counted as showing is the one on top.
 
-Measured on emulator-5554 (`build/keep/motion-032/a-predictive-back/`): before, the last frames before the end move
+Measured on emulator-5554: before, the last frames before the end move
 at about 4 progress per second (the linear track's speed) and then stop. After, the relay's frames go 0.37 at the
 finger's 0.7/s, up to 4.3/s, then 3.0, 2.1, 1.3, 0.5, 0.2, 0.07/s and rest at 1, about 300 ms to 0.995. Tab to tab,
 cancel and Back button behave as before.
 
 ### 3.10 No blank frames while a pushed screen loads (2026-11-22)
 
-Measured on emulator-5554 (`build/keep/motion-032/b-blank-frames/`, share of each frame that is not canvas; a page is
+Measured on emulator-5554 (share of each frame that is not canvas; a page is
 40 to 70%, a near-blank frame under 5%):
 - Push to Review: 6 near-blank frames, about 150 ms. Push to a Group page: 8, about 230 ms. Push to Month, to an
   expense and the Expense added result: none, or a single dim first frame.
@@ -470,14 +470,14 @@ Measured on emulator-5554 (`build/keep/motion-032/b-blank-frames/`, share of eac
 
 What the code did: `rememberPlaceholderMotion` showed placeholders at once when motion was reduced. Their 200 ms wait
 was the delay of the fade-in tween, and Compose scales tween delays by the animator duration scale, so at 0 it was
-gone. Measured on emulator-5554 with all three scales at 0 (`build/keep/motion-032/c-reduced-loading/`): a push to a
+gone. Measured on emulator-5554 with all three scales at 0: a push to a
 Group page drew the grey placeholders for about 65 ms (2 frames) before its data, a flash of the loading state.
 
 Fix: with motion reduced, placeholders wait the same 200 ms on the frame clock (`awaitFrameMillis(scaled = false)`),
 then show at once and stay still. They are in the tree from the start, so screen readers still hear "Loading groups".
 After: the push draws the page's frame for those 2 frames and then the data; no placeholders.
 
-Still open (device check of 0.3.2, `build/keep/check-032/round-1/motion/`): a push to a Group page now draws the
+Still open (device check of 0.3.2): a push to a Group page now draws the
 page's frame with no content (only the back arrow) for those 2 frames, about 65 to 85 ms, before its data. With motion
 on, the push slide covers it. Fixing it means seeding the page's first state from the Groups list row, or keeping the
 old screen until the data is read, which the NavHost cannot do at scale 0 (below).

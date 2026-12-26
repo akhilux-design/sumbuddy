@@ -37,7 +37,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * 1.0.0 part G (S18; build/keep/v1.0.0/spec-G.md b9, b10, R7; design/spec/v1.0.0 G 220, G 221, G 224, G 225, G 227) on
+ * 1.0.0 part G (S18; spec-G.md b9, b10, R7; design/spec/README.md G 220, G 221, G 224, G 225, G 227) on
  * Expense detail: "Moved to US dollars" on a rupee payment of the person's own when another currency is added, the
  * sheet with more, "Not moved"; a payment in a currency not added offers "Add US dollars" and cannot be lent until it is
  * (questions.md CL-7); one in an added currency can.

@@ -28,7 +28,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-/** What Paid back (result) of a payment (1.0.0, build/keep/v1.0.0/spec-E.md E 119, E 120) shows. */
+/** What Paid back (result) of a payment (1.0.0, spec-E.md E 119, E 120) shows. */
 sealed interface PaidBackUiState {
     /** What the payment paid back is being read. */
     data object Loading : PaidBackUiState

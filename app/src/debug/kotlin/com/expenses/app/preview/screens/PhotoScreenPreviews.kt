@@ -54,7 +54,7 @@ import java.time.YearMonth
 import kotlin.math.roundToInt
 
 /**
- * 1.0.0 part F: the photo sheets and the photo viewer (W5 lane 2; design/spec/v1.0.0 F 160, F 161, F 169, F 177,
+ * 1.0.0 part F: the photo sheets and the photo viewer (W5 lane 2; design/spec/README.md F 160, F 161, F 169, F 177,
  * F 178) and Add expense's photo row, Keep row and filled fields (S14; F 158, F 163 to F 175), one entry per state,
  * named after the design's number. The sheets are drawn by Add expense over its form. The photo is a drawing of the
  * design's Sample Photo (Apollo Pharmacy, Grand Total ₹612.40), the thumbnails drawings of its other kinds: no real

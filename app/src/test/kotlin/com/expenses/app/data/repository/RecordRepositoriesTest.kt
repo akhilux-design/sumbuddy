@@ -204,7 +204,7 @@ class RecordRepositoriesTest {
         const val SENDER = "VM-HDFCBK"
     }
 
-    // ---- 1.0.0 (build/keep/v1.0.0/plan-1.0.md 3.3 S1): the account lookup and the payment notifications read ----
+    // ---- 1.0.0 (plan-1.0.md 3.3 S1): the account lookup and the payment notifications read ----
 
     @Test fun findReadsAnAccountAndNeverCreatesOne() = runTest {
         assertNull(test.accounts.find("HDFC Bank", AccountType.BANK_ACCOUNT, "4521"))

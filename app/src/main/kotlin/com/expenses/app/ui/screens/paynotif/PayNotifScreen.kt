@@ -63,8 +63,8 @@ private val TipBorderWidth = 2.dp
 private const val PausedAlpha = 0.5f
 
 /**
- * Payment notifications' settings (design/spec/v1.0.0 A 05, A 06 at the end of the page, A 07 switched off, A 08 with
- * none of the listed apps on this phone, A 10 with the Outlook tip; build/keep/v1.0.0/spec.md b6). A push screen with
+ * Payment notifications' settings (design/spec/README.md A 05, A 06 at the end of the page, A 07 switched off, A 08 with
+ * none of the listed apps on this phone, A 10 with the Outlook tip; spec.md b6). A push screen with
  * the top bar; everything under it scrolls.
  *
  * @param state what to show.
@@ -168,7 +168,7 @@ private fun AppRow(row: PayNotifApp, paused: Boolean, onEvent: (PayNotifEvent) -
 }
 
 /**
- * The email tip (the Notice Card of design/spec/v1.0.0 Group/01 with its rows and Got it off; A 06, A 10): Home's
+ * The email tip (the Notice Card of design/spec/README.md Group/01 with its rows and Got it off; A 06, A 10): Home's
  * yellow tip card, the Tag "Tip", the title in Heading/M and the steps in Body/M. Screen readers read it as one item.
  */
 @Composable

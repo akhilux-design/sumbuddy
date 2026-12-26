@@ -23,7 +23,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 
 /**
- * Money lent to friends (0.4.0, spec b and c) and, from 1.0.0, money borrowed from them (build/keep/v1.0.0/spec-E.md):
+ * Money lent to friends (0.4.0, spec b and c) and, from 1.0.0, money borrowed from them (spec-E.md):
  * loans, repayments and the people lent to or borrowed from, kept on this phone only. Nothing here is sent to the
  * server, needs sign-in or is cleared on sign-out; SMS text is never read or stored.
  *
@@ -150,7 +150,7 @@ class LendRepository(
      * Money in of the last [days] days in [currency] that could be borrowed by hand's "Came into your bank?" (spec-E.md
      * R1): it passes [LendMath.whyNotBorrow] and is linked to no loan, newest first.
      *
-     * 1.0.0 part I (build/keep/v1.0.0/spec-I.md b10): an income typed by hand is never offered (it is the person's own
+     * 1.0.0 part I (spec-I.md b10): an income typed by hand is never offered (it is the person's own
      * record, with no bank message behind it), nor is money in counted as Salary or Interest (an employer or a bank is
      * not a friend lending). Read money in counted as Pocket money, Gift or Other income stays listed: money from Mom
      * that a rule counted may be money borrowed from her, and linking it takes it out of income.

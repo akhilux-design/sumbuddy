@@ -93,7 +93,7 @@ class WhatsNewTest {
     }
 
     /**
-     * 1.0.0's seven notes (build/keep/v1.0.0/plan-1.0.md 2.6; design/spec/v1.0.0 D 76, G 229), in the plan's order, in
+     * 1.0.0's seven notes (plan-1.0.md 2.6; design/spec/README.md D 76, G 229), in the plan's order, in
      * the words the owner approved and with their icons: Income first, then what nothing else announces (money you
      * borrowed, other currencies, fill in from a photo), then Quick add, Payment notifications and the help.
      */

@@ -55,7 +55,7 @@ import kotlinx.coroutines.launch
 /** Height of the illustration at the top of Welcome. */
 private val HeroHeight = 270.dp
 
-/** Diameter of the app's icon in the illustration, and where it sits in it (design/spec/v1.0.0 H 239). */
+/** Diameter of the app's icon in the illustration, and where it sits in it (design/spec/README.md H 239). */
 private val AppIconSize = 64.dp
 private val AppIconX = 22.dp
 private val AppIconY = (-2).dp
@@ -182,7 +182,7 @@ internal fun WelcomeHero() {
 
 /**
  * The app's icon in a circle, [AppIconSize] across, where the pink rupee coin was (1.0.0; owner, 23 Dec 2026: "i want C
- * with circle icon, not square", build/keep/v1.0.0/questions.md OW-7; design/spec/v1.0.0 H 239): the launcher icon's two
+ * with circle icon, not square", questions.md OW-7; design/spec/README.md H 239): the launcher icon's two
  * layers, drawn as a round launcher draws them. The layers are 108 on a side and a launcher shows the middle 72, so
  * here they are drawn [AppIconSize] * 108 / 72 across behind a circle of [AppIconSize]. Flat, with no raised edge.
  */

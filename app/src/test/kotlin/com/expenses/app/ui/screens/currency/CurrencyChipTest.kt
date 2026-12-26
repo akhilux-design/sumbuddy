@@ -30,7 +30,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * The Currency Chip and the Currency Tile as the owner asked for them on 23 Dec 2026 (build/keep/v1.0.0/questions.md OW-1
+ * The Currency Chip and the Currency Tile as the owner asked for them on 23 Dec 2026 (questions.md OW-1
  * to OW-4): no tick, so a chip is as wide chosen as not; a currency with no sign of its own says its code once; and the
  * new signs of the UAE dirham, the Saudi riyal and the Omani rial are drawn on both, while amounts keep the code.
  */

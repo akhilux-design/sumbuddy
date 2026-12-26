@@ -31,7 +31,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * Month view and paying back money borrowed (1.0.0 part E2, build/keep/v1.0.0/spec-E.md E 127; step S12): the month's
+ * Month view and paying back money borrowed (1.0.0 part E2, spec-E.md E 127; step S12): the month's
  * payments that paid back make one "Paid back" line under "Not counted in spending", whole (a rest left out included),
  * are listed in their days, and the month's total does not move; the caption under the lines names each kind there.
  */

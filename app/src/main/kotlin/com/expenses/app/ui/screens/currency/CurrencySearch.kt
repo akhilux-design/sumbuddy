@@ -10,7 +10,7 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * One currency that can be added (1.0.0 part G1, build/keep/v1.0.0/spec-G.md b3): its code and its name as a row's
+ * One currency that can be added (1.0.0 part G1, spec-G.md b3): its code and its name as a row's
  * title shows it.
  *
  * @param code the ISO 4217 code, for example "USD".
@@ -23,7 +23,7 @@ internal val CurrencyInfo.title: String
     get() = nameSingular.replaceFirstChar { it.titlecase(Locale.ROOT) }
 
 /**
- * The currencies that can be added and the order the currency screens list them in (spec-G.md b3; design/spec/v1.0.0
+ * The currencies that can be added and the order the currency screens list them in (spec-G.md b3; design/spec/README.md
  * G 185, G 188).
  */
 object CurrencyCatalog {

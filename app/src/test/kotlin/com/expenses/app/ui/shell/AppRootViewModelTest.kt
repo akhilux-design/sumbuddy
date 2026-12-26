@@ -27,7 +27,7 @@ import org.robolectric.RobolectricTestRunner
 
 /**
  * When the app asks Google for the picture of someone signed in without one (1.0.0; owner, 23 Dec 2026,
- * build/keep/v1.0.0/questions.md OW-8): a moment (1.5 s) after its screens show, once, over the screen that is showing
+ * questions.md OW-8): a moment (1.5 s) after its screens show, once, over the screen that is showing
  * then, and not at all when the screens were left before the moment was up.
  */
 @OptIn(ExperimentalCoroutinesApi::class)

@@ -28,7 +28,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * A rupee payment moved to another currency (MOVED, 1.0.0; build/keep/v1.0.0/spec-G.md b9, plan-1.0.md 1.4) is not
+ * A rupee payment moved to another currency (MOVED, 1.0.0; spec-G.md b9, plan-1.0.md 1.4) is not
  * spending anywhere: the twin of [com.expenses.app.lend.GaveBackIsNotSpendingTest] over the same totals and lists.
  */
 @RunWith(RobolectricTestRunner::class)

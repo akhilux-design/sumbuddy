@@ -39,7 +39,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * Home's payment card and money borrowed (1.0.0 part E2, build/keep/v1.0.0/spec-E.md b6, b7, E 112; step S12): "Lent or
+ * Home's payment card and money borrowed (1.0.0 part E2, spec-E.md b6, b7, E 112; step S12): "Lent or
  * paid back" while something borrowed is open, b7's hint in place of "Last time you split …", and nothing paid back by
  * itself (BW3-6).
  */

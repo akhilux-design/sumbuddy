@@ -12,7 +12,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * "Take a photo" on Add expense (1.0.0 part F, build/keep/v1.0.0/spec-F.md b4, F3): the app may see the phone's camera
+ * "Take a photo" on Add expense (1.0.0 part F, spec-F.md b4, F3): the app may see the phone's camera
  * apps (Android 11 and later show only apps a manifest lists), and asks for no camera permission: the camera app writes
  * into the one empty file the app hands it. `app/build.gradle.kts` also stops a build whose merged manifest asks for it.
  */

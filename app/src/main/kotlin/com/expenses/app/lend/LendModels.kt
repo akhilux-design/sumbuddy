@@ -59,7 +59,7 @@ enum class CannotLend {
 }
 
 /**
- * Why money in cannot be marked as borrowed ([LendMath.whyNotBorrow]; 1.0.0, build/keep/v1.0.0/spec-E.md b3). E 107 has
+ * Why money in cannot be marked as borrowed ([LendMath.whyNotBorrow]; 1.0.0, spec-E.md b3). E 107 has
  * a sentence for each but [NOT_MONEY_IN], which is never offered.
  */
 enum class BorrowRefusal {
@@ -86,7 +86,7 @@ enum class BorrowRefusal {
 }
 
 /**
- * Why money in cannot be counted as income ([LendMath.whyNotIncome]; 1.0.0 part I, build/keep/v1.0.0/spec-I.md b4).
+ * Why money in cannot be counted as income ([LendMath.whyNotIncome]; 1.0.0 part I, spec-I.md b4).
  * None has a sentence: "Count as income" is simply not offered, and its sheet closes when one turns true meanwhile.
  */
 enum class IncomeRefusal {

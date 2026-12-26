@@ -76,7 +76,7 @@ private val HeaderHeight = 52.dp
  * @param contentPadding space to keep clear of the status bar (top) and the bottom navigation (bottom), as given
  * by the shell. The top is kept above the first element; the bottom is added after the last one.
  * @param onEvent called with what the person tapped; see [GroupsEvent].
- * @param currency 1.0.0 part G5 (spec-G.md b5, b7; design/spec/v1.0.0 G 209): the open currency. In another than rupees
+ * @param currency 1.0.0 part G5 (spec-G.md b5, b7; design/spec/README.md G 209): the open currency. In another than rupees
  * the tab says that groups are in rupees, with "Switch to ₹" ([GroupsEvent.SwitchToRupees]), whatever [state] is: no
  * New group, and the groups are kept for when rupees are open.
  */
@@ -156,7 +156,7 @@ private fun LazyListScope.header(onEvent: (GroupsEvent) -> Unit) {
 }
 
 /**
- * The Groups tab in another currency than rupees (1.0.0 part G5, spec-G.md b5, b7; design/spec/v1.0.0 G 209): the title
+ * The Groups tab in another currency than rupees (1.0.0 part G5, spec-G.md b5, b7; design/spec/README.md G 209): the title
  * with the currency's Tag 8 after it ("Groups, US dollars" to a screen reader) and no New group, then the card in an
  * empty state's look: the 3D users, "Groups are in rupees for now" / "Splitting, settling up and the friends' link work
  * in rupees. Your groups are all there." and a Secondary Medium "Switch to ₹", read "Switch to rupees", which opens

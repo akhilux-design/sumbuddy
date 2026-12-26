@@ -34,7 +34,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * Paid back (result) of a payment (1.0.0, build/keep/v1.0.0/spec-E.md E 119, E 120, b8, b9): what it says for a loan
+ * Paid back (result) of a payment (1.0.0, spec-E.md E 119, E 120, b8, b9): what it says for a loan
  * given back in full, in part, over two loans and with the rest lent or not counted, and Undo putting the payment back
  * without asking. Today is 16 Nov 2026; Sneha Rao lent ₹3,000 on 2 Nov.
  */

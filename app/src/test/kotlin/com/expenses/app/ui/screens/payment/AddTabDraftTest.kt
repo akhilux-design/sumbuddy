@@ -51,7 +51,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * The draft of the Add tab (1.0.0 part J, S26; build/keep/v1.0.0/spec-J.md R17, R20, R21, R29 to R32, R34a): what the form
+ * The draft of the Add tab (1.0.0 part J, S26; spec-J.md R17, R20, R21, R29 to R32, R34a): what the form
  * keeps each time the tab opens and when it is made fresh; the day, with the app brought to the front; its photo; and that
  * nothing is added twice, also when Android stops the app in the middle. The first day is Monday 16 Nov 2026, 15:30.
  */

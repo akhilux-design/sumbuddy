@@ -24,7 +24,7 @@ import com.expenses.app.ui.screens.payment.PaymentPage
 import com.expenses.app.ui.screens.payment.whenSourceAndAppText
 
 /**
- * Borrowed from a friend (1.0.0, build/keep/v1.0.0/spec-E.md E 102 to E 106): the money in at the top, "Who did you
+ * Borrowed from a friend (1.0.0, spec-E.md E 102 to E 106): the money in at the top, "Who did you
  * borrow it from?" with the Name field and the people, an optional note, that it stays on this phone and is never
  * counted, and "Mark as borrowed". Nothing to mark here (E 107) when the money in cannot be marked as borrowed.
  *

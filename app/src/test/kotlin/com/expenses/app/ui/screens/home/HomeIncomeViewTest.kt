@@ -41,7 +41,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * How Home draws income (1.0.0 part I; design/spec/v1.0.0 I 250 to I 265): the spent card's Income line and its words,
+ * How Home draws income (1.0.0 part I; design/spec/README.md I 250 to I 265): the spent card's Income line and its words,
  * the question "Is this income?" with where the money came from, its two answers and what waits after it, and the bars.
  */
 @RunWith(RobolectricTestRunner::class)

@@ -21,7 +21,7 @@ private val rahulFromGooglePay = IncomeSamples.sunita
     .details()
 
 /**
- * Money in and income pages (1.0.0 part I, build/keep/v1.0.0/spec-I.md; design/spec/v1.0.0 I 283 to I 296; S21), one
+ * Money in and income pages (1.0.0 part I, spec-I.md; design/spec/README.md I 283 to I 296; S21), one
  * entry per drawn state, named after the design's number: "income-i283-money-in-s-page-with-count-as-income",
  * "income-i284-count-as-income-salary-every-time-on", "income-i285-count-as-income-a-person-gift",
  * "income-i286-count-as-income-typed-already", "income-i287-count-as-income-looks-like-a-refund",
@@ -36,7 +36,7 @@ private val rahulFromGooglePay = IncomeSamples.sunita
  * "payment-h246-…", "lend-e108-borrowed-result", "lend-e143-…" and "currency-g187-…"; E 101 and H 246 are drawn at the
  * end of their page as "income-e101-…-end-of-the-page" and "income-h246-…-end-of-the-page".
  *
- * Not drawn (build/keep/v1.0.0/not-drawn.md, "Build S21"): "income-i285-nothing-chosen" (the sheet's error line),
+ * Not drawn (not-drawn.md, "Build S21"): "income-i285-nothing-chosen" (the sheet's error line),
  * "income-i284-own-account", "income-i284-no-payer", "income-i284-us-dollars", "income-i288-counted-once" (without
  * Every time), "income-i292-not-counted" (the bar after "Not income"), "income-i292-switch-on", "income-i292-no-switch",
  * "income-i293-edit-read", "income-i294-delete-read", "income-i294-deleted" (the page of a deleted income),

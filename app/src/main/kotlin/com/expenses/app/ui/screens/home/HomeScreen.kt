@@ -113,24 +113,24 @@ private val DividerHeight = 1.dp
  * person, Top categories and Latest replace the rest (06-family/02 to 07). After an update, "Updated to 0.3.3" with See
  * sits right above the spent card (v0.3.3 81), and its sheet covers the whole scaffold, the bottom navigation included
  * (82); Back closes the sheet. After onboarding, until its "Got it", the note
- * about the banks' SMS for small payments is a banner in the same place, under "Updated to 1.0.0" (design/spec/v1.0.0
+ * about the banks' SMS for small payments is a banner in the same place, under "Updated to 1.0.0" (design/spec/README.md
  * D 70, D 71); it opens the note as a sheet over the whole scaffold (D 78), and Back closes that sheet.
  *
- * **Currencies** (1.0.0 part G5; build/keep/v1.0.0/spec-G.md b5, b7, b11, part G2; design/spec/v1.0.0 G 194 to G 203):
+ * **Currencies** (1.0.0 part G5; spec-G.md b5, b7, b11, part G2; design/spec/README.md G 194 to G 203):
  * in another currency than rupees nothing is beside the greeting (owner G1, option C), the spent card's caption names
  * the currency, and with nothing listed the card "Spending in US dollars" (3D coins) takes Fresh start's place (G 194).
  * In any currency, the line under the spent card says how many payments wait in other currencies and where to switch
  * (G 197, G 198; on the Family side after the Family card), and after a link opened this currency the switched bar
  * says so in the top slot, under the offline and bill-paid bars (G 199). Both are words only, read as text.
  *
- * **Income** (1.0.0 part I; build/keep/v1.0.0/spec-I.md b3, b11; design/spec/v1.0.0 I 250 to I 265): on the Me side the
+ * **Income** (1.0.0 part I; spec-I.md b3, b11; design/spec/README.md I 250 to I 265): on the Me side the
  * spent card has the month's Income line under its caption, in any currency; the Family side has none. In rupees Home may
  * ask "Is this income?" about money in, in the payment card's place while no payment waits (I 261), and says there what
  * the person answered, with Undo (I 262, I 263).
  *
  * The list has nothing to add an expense with but "Add one by hand" on Start fresh and in a new currency: LATEST has no
  * "+ Add" and manual mode no "Add expense" at the end. Scrolled to its end, the last row stops 8 above the bottom
- * navigation, as on the other tabs (build/keep/v1.0.0/spec-J.md R42, R43).
+ * navigation, as on the other tabs (spec-J.md R42, R43).
  *
  * The screen draws only what lies between the status bar and the bottom navigation; the body scrolls and runs
  * under the bottom navigation.
@@ -224,7 +224,7 @@ private fun LazyListScope.homeItems(state: HomeUiState, onEvent: (HomeEvent) -> 
         item(key = "whats-new") { AnimatedItem { WhatsNewBanner(bar.whatsNew, onSee = { onEvent(HomeEvent.SeeWhatsNew) }) } }
     }
     state.note?.let { note ->
-        // Under "Updated to 1.0.0", right above the spent card (design/spec/v1.0.0 D 70, D 71). "Got it" removes it
+        // Under "Updated to 1.0.0", right above the spent card (design/spec/README.md D 70, D 71). "Got it" removes it
         // with the list's motion.
         item(key = "sms-cut-note") { AnimatedItem { SmsCutNoteBanner(note, onOpen = { onEvent(HomeEvent.OpenNote) }) } }
     }
@@ -387,7 +387,7 @@ private fun LazyListScope.manualItems(content: HomeContent.Manual, lent: LentEnt
 }
 
 /**
- * LENT AND BORROWED and its card (1.0.0 part E3, spec-E.md b12; design/spec/v1.0.0 E 146, E 147, H 231; before 1.0.0
+ * LENT AND BORROWED and its card (1.0.0 part E3, spec-E.md b12; design/spec/README.md E 146, E 147, H 231; before 1.0.0
  * LENT, design/spec/screens/02-everyday 248, 250): up to two Info Rows, each with the 3D cash icon and a chevron.
  * "₹7,000 still to come back" / "From 2 people" ("From Rahul" for one person) opens Lent and borrowed on its Lent side;
  * "₹4,000 still to give back" / "To 2 people" ("To Sneha") opens it on its Borrowed side. A row only while its amount
@@ -520,7 +520,7 @@ private fun Greeting(user: HomeUser, today: LocalDate, view: HomeView, showsTogg
 }
 
 /**
- * The switched bar (1.0.0 part G5, spec-G.md b5; design/spec/v1.0.0 G 199): a link opened [SwitchedBar.shown] while
+ * The switched bar (1.0.0 part G5, spec-G.md b5; design/spec/README.md G 199): a link opened [SwitchedBar.shown] while
  * another currency was open. The look of the offline bar (`color/accent/yellow-soft`, the 3D coins): "Showing rupees" /
  * "You opened a payment in rupees. For US dollars, go to You and switch back." No button (owner G1, 21 Dec); read as
  * text when it appears.
@@ -541,7 +541,7 @@ private fun SwitchedBanner(bar: SwitchedBar) {
 }
 
 /**
- * The line about payments that wait in other currencies (1.0.0 part G5, spec-G.md b11; design/spec/v1.0.0 G 197, G 198):
+ * The line about payments that wait in other currencies (1.0.0 part G5, spec-G.md b11; design/spec/README.md G 197, G 198):
  * a list card with the 3D clock, "2 payments in rupees are waiting" / "To add or ignore them, go to You and switch to
  * rupees.", or with more than one other currency "3 payments in other currencies are waiting" / "Choose a currency in
  * You to see them.". Words only: no chevron and no tap (owner G1, 21 Dec); a screen reader reads it as text.
@@ -667,7 +667,7 @@ private fun incomeFrom(amount: String, payer: String?): String =
     if (payer == null) amount else stringResource(R.string.income_bar_counted_from, amount, payer)
 
 /**
- * Home's question about money in (1.0.0 part I, spec-I.md b3; design/spec/v1.0.0 I 261, I 264, I 265), in the payment
+ * Home's question about money in (1.0.0 part I, spec-I.md b3; design/spec/README.md I 261, I 264, I 265), in the payment
  * card's frame: the Tag "Money in" with where it was read and when ("••4521 · 9:05"; "HDFC Bank · 9:05" for a bank app's
  * notification; an earlier day's date), "+₹12,000 from Lumen Design Studio LLP", "Is this income? It came by bank transfer
  * from a company.", then Income and Not income. With more waiting, "1 more after this" under a line: text, not a button.
@@ -1094,7 +1094,7 @@ private fun StartFreshState(onAdd: () -> Unit) {
 }
 
 /**
- * Home in a currency with nothing in it yet (1.0.0 part G5; design/spec/v1.0.0 G 194), in Fresh start's place and with
+ * Home in a currency with nothing in it yet (1.0.0 part G5; design/spec/README.md G 194), in Fresh start's place and with
  * its look: the 3D coins, "Spending in US dollars" / "Add what you pay in US dollars. It stays apart from your rupees."
  * and "Add one by hand", which opens Add expense in this currency.
  *

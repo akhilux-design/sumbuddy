@@ -25,7 +25,7 @@ import com.expenses.app.ui.screens.onboarding.NotificationAccessRestrictedHelp
 import com.expenses.app.ui.screens.onboarding.isRestrictedByAndroid
 
 /**
- * Registers Payment notifications (1.0.0, part A; build/keep/v1.0.0/spec.md b6): the intro ([PayNotifIntro], A 02) and
+ * Registers Payment notifications (1.0.0, part A; spec.md b6): the intro ([PayNotifIntro], A 02) and
  * the settings screen ([PayNotif], A 05), both push screens. Where a tap on You's row goes is [payNotifRoute].
  *
  * - The intro's "Allow notification access" opens Android's page ([NotificationAccess.open]). Back with access, the

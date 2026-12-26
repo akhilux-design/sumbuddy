@@ -307,7 +307,7 @@ class ExpenseRepositoryTest {
     }
 
 
-    // ---- 1.0.0: currencies (build/keep/v1.0.0/spec-G.md b1) and typed payments with a currency and a photo ----
+    // ---- 1.0.0: currencies (spec-G.md b1) and typed payments with a currency and a photo ----
 
     @Test fun eachListAndTotalReadsTheOpenCurrencyAndNullReadsEvery() = runTest {
         val rupees = repo.insert(sms(10_000, status = ExpenseStatus.ADDED, smsId = 1))
@@ -382,7 +382,7 @@ class ExpenseRepositoryTest {
         assertNull(repo.markLent(id))
     }
 
-    // ---- 1.0.0 part F4: kept photos (build/keep/v1.0.0/spec-F.md b10; S15) ----
+    // ---- 1.0.0 part F4: kept photos (spec-F.md b10; S15) ----
 
     /** What [deletedPhotos] notes of one delete. */
     private data class DeletedPhoto(val name: String, val stillNamed: Boolean, val inTransaction: Boolean)

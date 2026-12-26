@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- "Allow restricted settings" help (build/keep/v1.0.0/spec.md b8 and part C; design/spec/v1.0.0 C 50 to C 56). -->
+<!-- "Allow restricted settings" help (spec.md b8 and part C; design/spec/README.md C 50 to C 56). -->
 <resources>
     <!-- Android's own words, as App info shows them (C 58): the page and its menu item. Used in the picture beside the
          tile, in step 2 and in C 52's warning. -->

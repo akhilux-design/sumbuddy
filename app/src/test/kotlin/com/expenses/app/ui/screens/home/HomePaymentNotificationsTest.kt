@@ -40,7 +40,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * Home with payment notifications (1.0.0 part A, S8; design/spec/v1.0.0 A 11, A 17, H 233): the payment card names the
+ * Home with payment notifications (1.0.0 part A, S8; design/spec/README.md A 11, A 17, H 233): the payment card names the
  * app it was read from, manual mode shows a waiting payment while the feature is on, Ignore works there too, and the
  * note's second row follows the feature, read again each time Home is shown.
  */

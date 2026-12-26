@@ -20,7 +20,7 @@ import java.time.YearMonth
 
 /**
  * Sample Home states with the people, merchants, amounts and dates drawn in the design, for previews. Since 1.0.0 part I
- * every Me side has November's income on its spent card ("+₹85,000"; build/keep/v1.0.0/spec-I.md b11), and no Family side
+ * every Me side has November's income on its spent card ("+₹85,000"; spec-I.md b11), and no Family side
  * has any.
  */
 object HomeSamples {
@@ -368,7 +368,7 @@ object HomeSamples {
     /** 06-family/07 "offline": 02 with the offline banner, which says the family month syncs when back online. */
     val familyOffline: HomeUiState = familyMonth.copy(offline = true)
 
-    // ---- 1.0.0 part F, step S7 (build/keep/v1.0.0/spec-F.md b1), without its floating button since part J (spec-J.md
+    // ---- 1.0.0 part F, step S7 (spec-F.md b1), without its floating button since part J (spec-J.md
     // R42, R43): v1.0.0 F 150 to F 157 ----
 
     /**

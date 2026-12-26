@@ -21,7 +21,7 @@ import com.expenses.app.ui.theme.AppTheme
  *
  * Shown only on currency tiles, in the Currency Chip and the lists. Amounts stay "AED 1,240", as notifications, the CSV
  * and shared text, which Android and other apps draw, must (owner, 23 Dec 2026: "Chips and lists only";
- * build/keep/v1.0.0/questions.md OW-4).
+ * questions.md OW-4).
  *
  * @param code the ISO 4217 code.
  * @param drawable the sign, in one colour, made by design/tools/gen_currency_signs.py.

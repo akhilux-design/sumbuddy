@@ -9,7 +9,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * 1.0.0 part G (build/keep/v1.0.0/spec-G.md, decision 14 and b2): every currency is written with its own mark, read
+ * 1.0.0 part G (spec-G.md, decision 14 and b2): every currency is written with its own mark, read
  * from Android's ICU in en-IN, its own decimals and its own grouping. Robolectric, as plain JUnit has no ICU; rupees
  * need none ([MoneyTest]).
  */

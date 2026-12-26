@@ -49,7 +49,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * Where a payment read from a notification says so (1.0.0 part A, S8; design/spec/v1.0.0 A 12, A 14 to A 16, A 18,
+ * Where a payment read from a notification says so (1.0.0 part A, S8; design/spec/README.md A 12, A 14 to A 16, A 18,
  * H 231): each screen's state names the app, an SMS's names none, and What we've read keeps notifications out of its
  * messages and counts them on their own.
  */

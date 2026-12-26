@@ -11,7 +11,7 @@ import com.expenses.app.ui.icons.AppIcon
  * category goes just before [OTHER], so the quick chips (the first three of [spending]) stay the same and Other stays
  * last in [spending]. [MEDICAL] and [CARD_BILL] came in 0.3.3.
  *
- * **Income** (1.0.0 part I, build/keep/v1.0.0/spec-I.md c1): the five after [OTHER] are what money in counts as when
+ * **Income** (1.0.0 part I, spec-I.md c1): the five after [OTHER] are what money in counts as when
  * it is income ([isIncome], [income]). They are only ever written on money in (`direction = CREDIT`), never on a
  * payment, and are never spending ([countsAsSpending]). Every screen that lists categories to choose for a payment
  * uses [spending]; only an income's own screens use [income].

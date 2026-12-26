@@ -110,7 +110,7 @@ class SettingsRepositoryTest {
         assertFalse(repo.claimWhatsNew(6))
     }
 
-    /** 1.0.0 (build/keep/v1.0.0/plan-1.0.md 1.3): every new key with its default, and what each setter stores. */
+    /** 1.0.0 (plan-1.0.md 1.3): every new key with its default, and what each setter stores. */
     @Test fun theKeysOfVersion100StartEmptyAndRoundTrip() = runTest {
         val repo = repository()
         val fresh = repo.settings.first()
@@ -181,7 +181,7 @@ class SettingsRepositoryTest {
         assertEquals(setOf("INR"), repo.settings.first().currencies)
     }
 
-    // ---- 1.0.0 part I: Home's question list (build/keep/v1.0.0/spec-I.md b3, c1) ----
+    // ---- 1.0.0 part I: Home's question list (spec-I.md b3, c1) ----
 
     @Test fun theQuestionListKeepsNewestFirstAndEachPaymentOnce() = runTest {
         val repo = repository()

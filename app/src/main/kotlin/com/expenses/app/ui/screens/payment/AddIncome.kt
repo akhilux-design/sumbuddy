@@ -44,7 +44,7 @@ import java.time.temporal.ChronoUnit
 import kotlin.math.abs
 
 /*
- * The Income side of Add expense (1.0.0 part I, S22; build/keep/v1.0.0/spec-I.md b5; design/spec/v1.0.0 I 266 to I 273):
+ * The Income side of Add expense (1.0.0 part I, S22; spec-I.md b5; design/spec/README.md I 266 to I 273):
  * its rules and the parts only it draws. The form itself is AddExpenseScreen and AddExpenseViewModel.
  */
 

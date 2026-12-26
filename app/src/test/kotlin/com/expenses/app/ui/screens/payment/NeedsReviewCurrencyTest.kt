@@ -29,7 +29,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * 1.0.0 part G (S18; build/keep/v1.0.0/spec-G.md b8, R10, edge cases 18 to 20; design/spec/v1.0.0 G 228) on Needs
+ * 1.0.0 part G (S18; spec-G.md b8, R10, edge cases 18 to 20; design/spec/README.md G 228) on Needs
  * review: a message in another currency says so; in an added one the amount has its mark and Save stores it in that
  * currency; in one not added "Add US dollars" takes Save's place and Save stores nothing; "¥" is saved in rupees as
  * before. Made-up messages only.

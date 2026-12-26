@@ -27,7 +27,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * A payment marked as paying back money borrowed (GAVE_BACK, 1.0.0; build/keep/v1.0.0/plan-1.0.md 1.4) is not spending
+ * A payment marked as paying back money borrowed (GAVE_BACK, 1.0.0; plan-1.0.md 1.4) is not spending
  * anywhere: the twin of [LentIsNotSpendingTest] over the same totals and lists, and [MovedIsNotSpendingTest]'s twin.
  */
 @RunWith(RobolectricTestRunner::class)

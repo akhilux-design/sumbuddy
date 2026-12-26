@@ -37,7 +37,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * The top of Home's payment card and of its question "Is this income?" (1.0.0; design/spec/v1.0.0 A 11b, F 157b, I 264b):
+ * The top of Home's payment card and of its question "Is this income?" (1.0.0; design/spec/README.md A 11b, F 157b, I 264b):
  * at every text size the source stays beside the tag while both fit with 8 between them, else it goes under the tag at the
  * start. 292 and 252 are the insides of the card on a phone 360 and 320 wide.
  */

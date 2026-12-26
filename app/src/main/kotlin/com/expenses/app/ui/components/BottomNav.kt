@@ -230,7 +230,7 @@ private const val FRAME_NANOS = 16_666_667L
  * name; the others show only an icon, and the plus of Add stands in a dark circle (`color/bg/inverse`, 40). It does not
  * add space for the system navigation bar: the screen that holds it does.
  *
- * **Names** (build/keep/v1.0.0/spec-J.md R7, R8). The bar has one look at a time: with every tab's name in its pill, or,
+ * **Names** (spec-J.md R7, R8). The bar has one look at a time: with every tab's name in its pill, or,
  * when one of them does not fit (larger text, a narrow phone), icons alone whichever tab is active ([BottomNavItems]).
  * A name is never cut. Screen readers say the names in both looks.
  *
@@ -243,7 +243,7 @@ private const val FRAME_NANOS = 16_666_667L
  * The pill presses like a 3D face (`motion/spring/press`, no press haptic); the other tabs show the pressed overlay in
  * their 48 dp circle. With Remove animations on, it jumps.
  *
- * **A narrow window** (a small cover screen, a third of a split screen; W12 review, build/keep/v1.0.0/questions.md BW12-3).
+ * **A narrow window** (a small cover screen, a third of a split screen; W12 review, questions.md BW12-3).
  * Five items need a window 291 dp wide. In a narrower one the space beside the dock gives way first (to 259), then the
  * space beside the items in it (to 243), so every item stays 48 dp wide and none is cut.
  *

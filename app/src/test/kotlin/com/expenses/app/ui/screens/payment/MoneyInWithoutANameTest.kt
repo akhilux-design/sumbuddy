@@ -18,7 +18,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * Money that came in and names nobody (1.0.0; design/spec/v1.0.0 I 291c, I 284b): the From row says "No name" on every
+ * Money that came in and names nobody (1.0.0; design/spec/README.md I 291c, I 284b): the From row says "No name" on every
  * page of it, never "Unknown merchant" and never its category, and so does a message to check that reports money in. A
  * payment out without a name keeps "Unknown merchant".
  */

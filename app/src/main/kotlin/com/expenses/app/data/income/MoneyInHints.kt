@@ -9,7 +9,7 @@ import com.expenses.parser.SmsMessage
 import com.expenses.parser.SmsParser
 
 /**
- * What the bank's words say stored money in is (1.0.0 part I, build/keep/v1.0.0/spec-I.md b4, critic): salary,
+ * What the bank's words say stored money in is (1.0.0 part I, spec-I.md b4, critic): salary,
  * interest, a refund, cashback, a reversal, a loan. The hint is never stored (Room stays at 11), so the screens that
  * need it read the kept SMS again in memory: the Count as income sheet (the category it starts on, "This looks like a
  * refund.") and an income's page ("The bank's message says salary."). They read the payer again the same way

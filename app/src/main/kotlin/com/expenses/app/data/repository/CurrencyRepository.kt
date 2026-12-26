@@ -14,7 +14,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 /**
- * What one currency holds (1.0.0, build/keep/v1.0.0/spec-G.md b1, b4, b6), by the rows' own currency.
+ * What one currency holds (1.0.0, spec-G.md b1, b4, b6), by the rows' own currency.
  *
  * @param typed payments typed in it (by hand, quick add, a photo), whatever their status: deleted with the currency.
  * @param fromPhone payments read from the phone in it (bank SMS, payment notifications), whatever their status: they
@@ -85,8 +85,8 @@ enum class DeleteOutcome {
 }
 
 /**
- * The currencies the person added and the one that is open (1.0.0 part G1, build/keep/v1.0.0/spec-G.md b3 to b6;
- * design/spec/v1.0.0 G 182 to G 192), for the Currency sheet and Add a currency. The settings keep which ones
+ * The currencies the person added and the one that is open (1.0.0 part G1, spec-G.md b3 to b6;
+ * design/spec/README.md G 182 to G 192), for the Currency sheet and Add a currency. The settings keep which ones
  * (`currencies`, `current_currency`); the rows keep their own currency, so adding or removing a currency changes no
  * row: the lists follow it ([OpenCurrency]). Only deleting a currency that holds data writes rows, as Delete loan and
  * Delete expense do.

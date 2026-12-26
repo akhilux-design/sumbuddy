@@ -29,7 +29,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * 1.0.0 part G (build/keep/v1.0.0/spec-G.md "Accessibility names"): TalkBack reads every amount outside rupees with its
+ * 1.0.0 part G (spec-G.md "Accessibility names"): TalkBack reads every amount outside rupees with its
  * currency's name, "$54.10" as "54 US dollars 10 cents": in the open currency, and in a row's own currency (a yen
  * payment among rupee rows). Rupees are read as written, as before. Checked on what Android hands TalkBack (the
  * accessibility node of the amount: its description is read in place of its text; the row has none of its own, so

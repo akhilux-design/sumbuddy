@@ -16,7 +16,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * The step both readers share after storing new payments (1.0.0, build/keep/v1.0.0/spec.md b5): the hooks first, then
+ * The step both readers share after storing new payments (1.0.0, spec.md b5): the hooks first, then
  * the card bill reminders, then "Payment detected" for what is left, at most a day old.
  */
 class NewPaymentsFollowUpTest {
@@ -75,7 +75,7 @@ class NewPaymentsFollowUpTest {
         assertEquals(listOf("reminders", "notify 6", "reminders", "reminders"), events)
     }
 
-    // ---- 1.0.0 part I: Home's question (build/keep/v1.0.0/spec-I.md b3) ----
+    // ---- 1.0.0 part I: Home's question (spec-I.md b3) ----
 
     private val asked = ArrayList<Pair<Long, Instant>>()
 

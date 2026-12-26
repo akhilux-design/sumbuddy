@@ -33,7 +33,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * 1.0.0 part E3 (S13a; build/keep/v1.0.0/spec-E.md b10, E 142 to E 145, E 149): Add a loan and Edit loan with a side, on
+ * 1.0.0 part E3 (S13a; spec-E.md b10, E 142 to E 145, E 149): Add a loan and Edit loan with a side, on
  * the database: the toggle, "Came into your bank?", the locked side, the read-only amount, the person listed first, and
  * the questions of "Delete loan". Today is 16 Nov 2026.
  */

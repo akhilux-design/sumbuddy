@@ -19,7 +19,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * Home's list goes back to its top in a currency just opened (1.0.0 part G, step S16; build/keep/v1.0.0/spec-G.md b4
+ * Home's list goes back to its top in a currency just opened (1.0.0 part G, step S16; spec-G.md b4
  * step 3, b5): [BackToTopInANewCurrency], as Home's route uses it.
  */
 @RunWith(RobolectricTestRunner::class)

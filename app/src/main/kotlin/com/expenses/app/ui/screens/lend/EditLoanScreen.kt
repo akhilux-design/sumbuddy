@@ -20,7 +20,7 @@ import com.expenses.app.ui.screens.payment.PaymentPage
  * filled, and the caption that a loan is not spending. The footer: "Save changes", then "Delete loan", which asks
  * first: "Delete this loan?" (C 78), or "Not lent after all?" (A 15) for a loan from a payment still on this phone.
  *
- * 1.0.0 part E3 (S13a; build/keep/v1.0.0/spec-E.md E 144, E 145, E 149): a loan typed by hand starts with the Lent |
+ * 1.0.0 part E3 (S13a; spec-E.md E 144, E 145, E 149): a loan typed by hand starts with the Lent |
  * Borrowed toggle (locked, with the line under it, while it has a repayment from a payment); a borrowed loan from money
  * in reads "…The amount and date come from the money in." and its "Delete loan" asks "Not borrowed after all?" (E 110).
  *

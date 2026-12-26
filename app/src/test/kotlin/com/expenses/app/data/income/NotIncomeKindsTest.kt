@@ -53,7 +53,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 
 /**
- * The money in that is never income (1.0.0 part I, build/keep/v1.0.0/spec-I.md b2), each made to want to count: its
+ * The money in that is never income (1.0.0 part I, spec-I.md b2), each made to want to count: its
  * payer has an "Every time from …" rule, or its words say salary, or it is in an income category already. The month's
  * income stays 0 every time. Take one guard out of `IncomeAsk.mayCountByItself`, `LendMath.whyNotIncome` or
  * `COUNTED_INCOME_E` and the kind it keeps out fails here. Every name and message is made up.

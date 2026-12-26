@@ -151,9 +151,9 @@ private val SheetFooterLineWidth = 1.dp
  * @param onDismiss called when the person keeps things as they are.
  * @param overlay the [AnimatedOverlay][com.expenses.app.ui.motion.AnimatedOverlay] scope this dialog is shown in, so
  * it also leaves with motion and ignores taps while it does (see [DialogCard]); null for a dialog that only arrives.
- * @param note 1.0.0 part E3 (build/keep/v1.0.0/spec-E.md E 139): a second paragraph under [body], drawn as it is and
+ * @param note 1.0.0 part E3 (spec-E.md E 139): a second paragraph under [body], drawn as it is and
  * 16dp below it ("Gave it back by UPI or from your bank? …"), or null for none.
- * @param extra 1.0.0 part I (build/keep/v1.0.0/spec-I.md I 292): one more part between the words and the choices, the
+ * @param extra 1.0.0 part I (spec-I.md I 292): one more part between the words and the choices, the
  * card's full inner width ("Don't count money from Bluepeak Software Pvt Ltd by itself" with its switch), or null.
  */
 @Composable
@@ -359,7 +359,7 @@ private fun DialogChoice(label: String, onClick: () -> Unit) {
  * so the field stays in view (v0.3.3 flow, "Sheet above the keyboard").
  *
  * **Taller than the screen.** The sheet rises at most to the status bar, and what does not fit scrolls. With a [footer]
- * (design/spec/v1.0.0 D 76 What's new, D 80 the note at the largest text) only the part between the handle and the
+ * (design/spec/README.md D 76 What's new, D 80 the note at the largest text) only the part between the handle and the
  * footer scrolls, and the footer (Got it) stays pinned at the bottom; a drag on the handle, the footer or the sheet's
  * padding scrolls that part too, and what it does not scroll moves the sheet. While that part is cut, a hairline
  * (`color/border/subtle`) runs across the footer's top with 24 under it (D 80); when it all fits, nothing changes.
@@ -373,7 +373,7 @@ private fun DialogChoice(label: String, onClick: () -> Unit) {
  * @param bottomPadding the space under the last part: 32 as most sheets draw it, 40 on the v0.3.3 sheets that draw
  * that (82 What's new). Never less than 8 above the system navigation bar.
  * @param header drawn in place of the title, for a sheet whose heading has more parts (the note's Tag, title and
- * words, design/spec/v1.0.0 D 78); it scrolls with [content]. Null draws [title] in Heading/L.
+ * words, design/spec/README.md D 78); it scrolls with [content]. Null draws [title] in Heading/L.
  * @param footer the parts pinned under the scrolling ones (a Got it button), or null to let everything scroll.
  * @param content the parts under the title, top to bottom.
  */

@@ -21,7 +21,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * 1.0.0 (build/keep/v1.0.0/plan-1.0.md 2.7; design/spec/v1.0.0 Top Bar with Tag, G 206, G 210): with another currency
+ * 1.0.0 (plan-1.0.md 2.7; design/spec/README.md Top Bar with Tag, G 206, G 210): with another currency
  * open, a top bar with Back shows the code's Tag under its title and grows from 64 to 80; a tab's header shows it 8
  * after its title. Screen readers hear the title with the currency's name ("Your month, US dollars"). With rupees
  * open nothing changes.

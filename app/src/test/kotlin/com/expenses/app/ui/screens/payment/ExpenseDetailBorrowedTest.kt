@@ -35,7 +35,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * Expense detail of money in borrowed from a friend (1.0.0, build/keep/v1.0.0/spec-E.md b3, b4, b11, E 100, E 101,
+ * Expense detail of money in borrowed from a friend (1.0.0, spec-E.md b3, b4, b11, E 100, E 101,
  * E 109, E 110): "Borrowed from a friend" only on money in that can be marked, beside "Mark as repaid" while a lent loan
  * is open; the borrowed loan's row and never "Mark as repaid" once marked; "Not borrowed" asking first, then deleting
  * the loan while the money in stays.

@@ -397,7 +397,7 @@ internal class MonthSwipeState(private val scope: CoroutineScope) {
 
 /**
  * A fling faster than this goes to the month it is flung towards (Compose's HorizontalPager uses the same speed).
- * Not a design token: the build's default, in `build/keep/v0.3.3/questions.md`.
+ * Not a design token: the build's default, in `questions.md`.
  */
 private val CommitSpeed = 400.dp
 

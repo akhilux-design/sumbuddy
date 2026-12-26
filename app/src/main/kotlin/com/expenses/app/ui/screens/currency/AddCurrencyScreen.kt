@@ -40,7 +40,7 @@ import com.expenses.app.ui.theme.AppTheme
 import com.expenses.app.ui.theme.Space
 
 /**
- * Add a currency (1.0.0 part G1, build/keep/v1.0.0/spec-G.md b3, b4; design/spec/v1.0.0 G 188 to G 192), in the look of
+ * Add a currency (1.0.0 part G1, spec-G.md b3, b4; design/spec/README.md G 188 to G 192), in the look of
  * 04-you/33 with the search field of 02-everyday/205: the Top Bar "Add a currency" with Back; the search field ("Search
  * by name, code or country"); then SUGGESTED and ALL CURRENCIES (G 188), or what the search finds with no labels
  * (G 189), or "No currency matches “xyz”" (G 190). Each row: the Currency Tile, the name, the code and how 1,234.50 looks

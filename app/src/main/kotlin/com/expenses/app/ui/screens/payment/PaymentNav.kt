@@ -102,7 +102,7 @@ fun NavGraphBuilder.paymentDestinations(navController: NavController) {
 }
 
 /**
- * Registers the Add tab (1.0.0 part J, S26; build/keep/v1.0.0/spec-J.md): the form of [AddExpense] above the bar. Called
+ * Registers the Add tab (1.0.0 part J, S26; spec-J.md): the form of [AddExpense] above the bar. Called
  * inside the main tabs' graph.
  */
 fun NavGraphBuilder.addTabDestinations(navController: NavController) {
@@ -485,7 +485,7 @@ private fun ExpenseDetailRoute(navController: NavController, entry: NavBackStack
 }
 
 /**
- * The Add tab (1.0.0 part J, S26; build/keep/v1.0.0/spec-J.md section 3; design/spec/v1.0.0 J 300 to J 302): Add expense
+ * The Add tab (1.0.0 part J, S26; spec-J.md section 3; design/spec/README.md J 300 to J 302): Add expense
  * above the bottom navigation.
  *
  * The form is kept while another tab or a page shows, and made ready for each opening ([AddExpenseViewModel.shown]) before

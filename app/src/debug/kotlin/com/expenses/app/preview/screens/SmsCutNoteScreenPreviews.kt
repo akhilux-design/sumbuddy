@@ -8,10 +8,10 @@ import com.expenses.app.ui.screens.home.SmsCutNoteSamples
 import com.expenses.app.ui.shell.MainScaffold
 
 /**
- * The note about the banks' SMS for small payments and What's new in 1.0.0 (design/spec/v1.0.0 D 70 to D 81, G 229),
+ * The note about the banks' SMS for small payments and What's new in 1.0.0 (design/spec/README.md D 70 to D 81, G 229),
  * one entry per state, named after the design's number. D 77, D 80 and G 229 are D 70, D 78 and D 76 captured with
  * Android's font size at its largest (`adb shell settings put system font_scale 2.0`); G 229 is then swiped up to the
- * sheet's end. The rest are states the design does not draw (build/keep/v1.0.0/not-drawn.md, "Build D" and "Build
+ * sheet's end. The rest are states the design does not draw (not-drawn.md, "Build D" and "Build
  * S10"): the banner from 1 Jan on Home, the Family side in manual mode, the family month, and the tile steps over Home
  * (Android 12).
  */

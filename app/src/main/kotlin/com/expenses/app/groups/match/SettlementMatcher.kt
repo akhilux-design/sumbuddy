@@ -59,7 +59,7 @@ import kotlinx.coroutines.flow.first
  * what it pays back too ([loanMayMatch]), it settles nothing, posts nothing and leaves the credit to the lending hook,
  * whose question opens a screen that asks "a loan or the group" (design/spec/screens/03-getting-paid-back 84).
  *
- * Income (1.0.0 part I, build/keep/v1.0.0/spec-I.md b10): money in that settles a balance is a friend paying the
+ * Income (1.0.0 part I, spec-I.md b10): money in that settles a balance is a friend paying the
  * person back, never income. [settleCredit] puts a credit it settled with back to its plain guess when it has an income
  * category, however it got it (the reader's rule, a payer rule, a tap, Home's question), and takes it off Home's
  * question list. No link is kept, so the reset is for good: deleting the settle-up later does not count it again.
@@ -71,7 +71,7 @@ import kotlinx.coroutines.flow.first
  * @param signedIn whether someone is signed in now (`AuthRepository.isSignedIn` in the app; a plain function in tests).
  * @param loanMayMatch whether a loan to a friend may be what money in pays back (`LendRepository.mayMatch` in the app);
  * none by default.
- * @param hasLoansWith 1.0.0 (build/keep/v1.0.0/spec-E.md R11): whether this friend may have any loan with the person,
+ * @param hasLoansWith 1.0.0 (spec-E.md R11): whether this friend may have any loan with the person,
  * either way (`LendRepository.hasLoansWith` in the app); none by default. A clear match with such a friend
  * is asked, never settled by itself: money in from a friend who also lends may be a loan, and All square has no Undo.
  * @param forgetIncomeAsk 1.0.0 part I: takes money in off Home's question list (`SettingsRepository.removeIncomeAsk`

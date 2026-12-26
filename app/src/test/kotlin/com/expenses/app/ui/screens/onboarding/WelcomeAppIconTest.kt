@@ -31,7 +31,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * Welcome's app icon (1.0.0; owner, 23 Dec 2026, build/keep/v1.0.0/questions.md OW-7; design/spec/v1.0.0 H 239): the
+ * Welcome's app icon (1.0.0; owner, 23 Dec 2026, questions.md OW-7; design/spec/README.md H 239): the
  * launcher icon in a circle of 64 where the pink rupee coin was, with both of its layers, at 22, -2 in the illustration,
  * which is a fixed picture: the same on a phone that reads from right to left.
  */

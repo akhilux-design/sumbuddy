@@ -29,7 +29,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * Expense added after Keep this photo (1.0.0 part F4, build/keep/v1.0.0/spec-F.md b9, CL-4; S15; not drawn): a photo
+ * Expense added after Keep this photo (1.0.0 part F4, spec-F.md b9, CL-4; S15; not drawn): a photo
  * that could not be kept is told under the row, with "this phone is full" when that is why.
  */
 @OptIn(ExperimentalCoroutinesApi::class)

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The launcher shortcut "Add expense" (Quick add, design/spec/v1.0.0 B 40, "Shortcut Icon/Add expense"): an adaptive
+<!-- The launcher shortcut "Add expense" (Quick add, design/spec/README.md B 40, "Shortcut Icon/Add expense"): an adaptive
      icon, the plus line glyph in white at 1.5x (36 of the 108 canvas, inside the 72 safe zone) on the launcher icon's
      green (color/brand/edge, light, as the launcher icon's tile: values/ic_launcher_colors.xml). Monochrome: the same
      glyph, for themed icons. -->

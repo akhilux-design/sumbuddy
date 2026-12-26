@@ -55,7 +55,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * Add expense filled in from a photo (1.0.0 part F, build/keep/v1.0.0/spec-F.md b4 to b9, F3): what a photo fills and
+ * Add expense filled in from a photo (1.0.0 part F, spec-F.md b4 to b9, F3): what a photo fills and
  * never fills, a second photo, the one handler of a read, Clear, the bill's month, Keep this photo and a split, the
  * camera's answer and Android stopping the app. Keep this photo is on whenever a photo is in, unless the person turned
  * it off in this form (owner, 23 Dec, questions.md OW-6). Photos are made-up readings ([PhotoSamples]) and a few bytes,

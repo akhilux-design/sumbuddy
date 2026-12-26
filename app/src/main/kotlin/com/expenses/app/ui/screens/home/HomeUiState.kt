@@ -49,18 +49,18 @@ import java.time.YearMonth
  * @param whatsNew "Updated to 0.3.3" with See above the spent card, and the sheet it opens (v0.3.3 81, 82): once, on the
  * first open after an update; null for none.
  * @param lent the LENT AND BORROWED card between CARD BILLS and LATEST (design/spec/screens/02-everyday 248, 250; 1.0.0
- * part E3: design/spec/v1.0.0 E 146, E 147): what friends still owe and what is still to give back, on the Me side only,
+ * part E3: design/spec/README.md E 146, E 147): what friends still owe and what is still to give back, on the Me side only,
  * while either is above 0; null for none.
- * @param note the note about the banks' SMS for small payments (build/keep/v1.0.0/spec.md b9; design/spec/v1.0.0 D 70
+ * @param note the note about the banks' SMS for small payments (spec.md b9; design/spec/README.md D 70
  * to D 80): a banner right above the spent card, under "Updated to 1.0.0", that opens the note as a sheet; on both
  * sides, after onboarding, until "Got it". Null for none.
  * @param currency 1.0.0: the currency [spentMinor] and [lent] are in: the open one on the Me side, rupees on the Family
  * side (Family is rupees only, spec-G.md decision 7).
- * @param waitingElsewhere 1.0.0 part G5 (spec-G.md b11; design/spec/v1.0.0 G 197, G 198): the line under the spent card
+ * @param waitingElsewhere 1.0.0 part G5 (spec-G.md b11; design/spec/README.md G 197, G 198): the line under the spent card
  * about payments that wait in other currencies than this one, words only; null for none. Never on the family month.
  * @param switched 1.0.0 part G5 (spec-G.md b5; G 199): the switched bar in the top slot after a link opened this
  * currency, words only; null for none.
- * @param incomeMinor 1.0.0 part I (build/keep/v1.0.0/spec-I.md b11; design/spec/v1.0.0 I 250): the month's income in
+ * @param incomeMinor 1.0.0 part I (spec-I.md b11; design/spec/README.md I 250): the month's income in
  * [currency], for the Income line on the spent card; 0 reads "₹0". Null for no line: the Family side, with a family or
  * without one, as income is the person's own. It never changes [spentMinor].
  * @param question 1.0.0 part I (spec-I.md b3; I 261, I 264, I 265): "Is this income?" about money in, in the payment
@@ -101,7 +101,7 @@ data class HomeUiState(
     val showsSideToggle: Boolean get() = currency == Expense.INR
 
     /**
-     * 1.0.0 (build/keep/v1.0.0/spec-F.md b1, the owner's Q5): whether adding by hand from Home ([HomeEvent.AddExpense])
+     * 1.0.0 (spec-F.md b1, the owner's Q5): whether adding by hand from Home ([HomeEvent.AddExpense])
      * opens Add expense with Count it in: Family chosen. True on the Family side, with a family or without one. Family is
      * rupees only (spec-G.md R5): outside rupees Add expense ignores it.
      */
@@ -120,7 +120,7 @@ data class HomeUiState(
 
 /**
  * The line under Home's spent card about payments that wait in other currencies than the one shown (1.0.0 part G5,
- * spec-G.md b11; design/spec/v1.0.0 G 197, G 198): a list card with the 3D clock, words only, no chevron and no tap
+ * spec-G.md b11; design/spec/README.md G 197, G 198): a list card with the 3D clock, words only, no chevron and no tap
  * (owner G1, 21 Dec). "2 payments in rupees are waiting" / "To add or ignore them, go to You and switch to rupees.";
  * "1 payment in US dollars is waiting" / "To add or ignore it, go to You and switch to US dollars."; "3 payments in other
  * currencies are waiting" / "Choose a currency in You to see them.".
@@ -147,7 +147,7 @@ data class WaitingElsewhere(val count: Int, val currency: String?) {
 }
 
 /**
- * Home's note about the banks' SMS for small payments (spec b9; design/spec/v1.0.0 D 70 to D 81): from January 2027
+ * Home's note about the banks' SMS for small payments (spec b9; design/spec/README.md D 70 to D 81): from January 2027
  * some banks stop sending an SMS for payments of ₹500 or less. The banner "Fewer SMS for small payments" / "₹500 or
  * less, from January" opens the note as a sheet ([sheet]) with the words for the date and the tracking mode, a row that
  * offers the Quick add tile, a row that offers payment notifications, and "Got it", which ends it for good.
@@ -214,7 +214,7 @@ sealed interface PaymentNotificationsNote {
 }
 
 /**
- * Home's LENT AND BORROWED card (1.0.0 part E3, step S13b; build/keep/v1.0.0/spec-E.md b12, decision 12; design/spec/v1.0.0
+ * Home's LENT AND BORROWED card (1.0.0 part E3, step S13b; spec-E.md b12, decision 12; design/spec/README.md
  * E 146, E 147, H 231): one card with up to two rows, each with the cash icon and a chevron. "₹7,000 still to come back"
  * / "From 2 people" ("From Rahul" for one person) opens Lent and borrowed on its Lent side; "₹4,000 still to give back" /
  * "To 2 people" ("To Sneha") opens it on its Borrowed side. A row shows only while its amount is above 0, and the card
@@ -386,7 +386,7 @@ sealed interface HomeContent {
      *
      * @param showTrackingTip true while the tip that offers automatic tracking is shown; false once dismissed.
      * @param latest the most recent expenses, newest first.
-     * @param detected 1.0.0 part A (design/spec/v1.0.0 A 17, H 233): while payment notifications are on, the oldest
+     * @param detected 1.0.0 part A (design/spec/README.md A 17, H 233): while payment notifications are on, the oldest
      * payment that waits for a decision, as the tracking body shows it, between the spent card and the tip; null when
      * none waits or the feature is off.
      */
@@ -451,9 +451,9 @@ data class SplitTotals(val owedToYouMinor: Long, val youOweMinor: Long)
  * @param currency 1.0.0: the payment's own currency (an ISO 4217 code), whose mark the card writes: "$12.99", never
  * "₹12.99" (spec-G.md decision 14).
  * @param app 1.0.0 part A: the listed app whose notification the payment was read from, or null for an SMS's: the card
- * names the app in place of the account ("Gmail · now", design/spec/v1.0.0 A 11), and a screen reader hears "Payment
+ * names the app in place of the account ("Gmail · now", design/spec/README.md A 11), and a screen reader hears "Payment
  * detected from a Gmail notification, ₹180 at Swiggy".
- * @param payBack 1.0.0 part E2 (S12; build/keep/v1.0.0/spec-E.md b6, b7, E 112): non-null when the payment can be paying
+ * @param payBack 1.0.0 part E2 (S12; spec-E.md b6, b7, E 112): non-null when the payment can be paying
  * back money borrowed: the friend button reads "Lent or paid back" and opens the chooser, and its hint ("You borrowed
  * ₹3,000 from Sneha on 2 Nov.") shows under the title in place of [lastSplitWith]'s line.
  */
@@ -475,7 +475,7 @@ data class DetectedPayment(
 )
 
 /**
- * Home's question about money in (1.0.0 part I, spec-I.md b3; design/spec/v1.0.0 I 261, I 264, I 265): "+₹12,000 from
+ * Home's question about money in (1.0.0 part I, spec-I.md b3; design/spec/README.md I 261, I 264, I 265): "+₹12,000 from
  * Lumen Design Studio LLP" / "Is this income? It came by bank transfer from a company." with Income and Not income. Only
  * a rupee bank transfer of ₹1,000 or more from a company-looking payer is ever asked about, once
  * (`data/income/IncomeAsk`).
@@ -662,7 +662,7 @@ sealed interface HomeEvent {
     /** "Got it", Back, a tap on the scrim or a swipe down on What's new: the sheet and the bar go for this version. */
     data object CloseWhatsNew : HomeEvent
 
-    /** The note's banner "Fewer SMS for small payments": open the note as a sheet (design/spec/v1.0.0 D 78). */
+    /** The note's banner "Fewer SMS for small payments": open the note as a sheet (design/spec/README.md D 78). */
     data object OpenNote : HomeEvent
 
     /**

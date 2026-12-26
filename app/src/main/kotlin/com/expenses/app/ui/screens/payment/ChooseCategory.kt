@@ -57,7 +57,7 @@ import kotlinx.coroutines.launch
  * in the split see Other, so a line under YOUR OWN says so.
  * @param replaced the category the expense was in before, once [done], when the choice was stored and changed it; null
  * for a draft or the same category again. Expense detail then asks "Change the others too?" (v0.3.3 76).
- * @param income 1.0.0 part I (build/keep/v1.0.0/spec-I.md b6, design/spec/v1.0.0 I 296): the expense is money in with
+ * @param income 1.0.0 part I (spec-I.md b6, design/spec/README.md I 296): the expense is money in with
  * an income category. The list is the five income categories; the person's own categories and "New category" are not
  * offered (an income is never one of the person's own, and never spending). A spending category is never offered here,
  * and an income category is never offered anywhere else.
@@ -180,7 +180,7 @@ class ChooseCategoryViewModel(
  * its examples, then YOUR OWN: the person's own categories (name only) and "New category". For a split (101) Card bill
  * is left out, and a line under YOUR OWN says that the others in the split see Other for these. The current one has a
  * tick at the end, so it does not show by colour alone. A row shows the flat pressed overlay while pressed, and choosing
- * another category plays `haptic/selection`. On an income (1.0.0 part I, design/spec/v1.0.0 I 296) the rows are the five
+ * another category plays `haptic/selection`. On an income (1.0.0 part I, design/spec/README.md I 296) the rows are the five
  * income categories, YOUR OWN and "New category" are not shown, and while its page has "Not income" a line under the
  * list says how to make it plain money in.
  *

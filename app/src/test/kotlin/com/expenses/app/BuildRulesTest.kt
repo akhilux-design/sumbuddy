@@ -43,7 +43,7 @@ class BuildRulesTest {
     }
 
     /**
-     * 1.0.0 part G (build/keep/v1.0.0/spec-G.md (e)): an amount is written with `formatMoney` and its currency;
+     * 1.0.0 part G (spec-G.md (e)): an amount is written with `formatMoney` and its currency;
      * `formatRupees` stays only where money is in rupees by nature: groups, splits, settling up, Family, card bills,
      * Import from Splitwise, Needs review, Welcome, and Money.kt itself. `sms/PaymentNotifications.kt` writes every
      * amount in its own currency since the ingest step (S6).
@@ -76,7 +76,7 @@ class BuildRulesTest {
     }
 
     /**
-     * 1.0.0 part A (build/keep/v1.0.0/spec.md (e), (f)): nothing is logged, so no SMS, notification or photo text can
+     * 1.0.0 part A (spec.md (e), (f)): nothing is logged, so no SMS, notification or photo text can
      * reach a log. No `android.util.Log`, `println` or `printStackTrace` in the app's or the parser's sources.
      */
     @Test fun nothingIsLogged() {

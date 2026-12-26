@@ -98,7 +98,7 @@ import kotlinx.coroutines.sync.withLock
  * repayment shows "Rahul paid you back" after who it counts for, and offers "Not a repayment", which asks first and
  * then makes it plain money in again (every part of it goes; the loans follow).
  *
- * Money in borrowed (1.0.0, build/keep/v1.0.0/spec-E.md b3, b4, E 100, E 101, E 109, E 110): money in that can be marked
+ * Money in borrowed (1.0.0, spec-E.md b3, b4, E 100, E 101, E 109, E 110): money in that can be marked
  * as borrowed ([LendRepository.borrowRefusalFor] gives no reason) offers "Borrowed from a friend" (the caller opens
  * Borrowed from a friend). Money in marked as borrowed shows "Borrowed from Sneha" after who it counts for, is never
  * offered "Mark as repaid", and offers "Not borrowed", which asks first and then deletes the loan; the money in stays.
@@ -134,7 +134,7 @@ import kotlinx.coroutines.sync.withLock
  * @param fromPhoneIn how many payments in a currency were read from the phone (`CurrencyRepository.observeUse`), for
  * "Keep US dollars apart?" (G 192).
  *
- * Income (1.0.0 part I, S21; build/keep/v1.0.0/spec-I.md b1, b4; I 283, I 288 to I 294): plain money in that can be
+ * Income (1.0.0 part I, S21; spec-I.md b1, b4; I 283, I 288 to I 294): plain money in that can be
  * counted ([ExpenseRepository.incomeRefusal] gives no reason) shows the "Count as income" card, which opens the Count
  * as income sheet (the caller); the sheet's answer comes back as [ExpenseDetailEvent.IncomeCounted] and shows "Counted
  * as income" with Undo. Money in the one rule counts ([ExpenseRepository.observeIsIncome], in its own currency while

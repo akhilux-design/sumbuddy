@@ -41,7 +41,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * Money moved to another currency in rupees (1.0.0 part G5, build/keep/v1.0.0/spec-G.md b9, design G 226): Your month
+ * Money moved to another currency in rupees (1.0.0 part G5, spec-G.md b9, design G 226): Your month
  * lists the month's moved payments as one line "Moved to other currencies" under "Not counted in spending", whole and
  * never in the total, and the note says why; each moved payment is a row "Moved to US dollars", "Not spending", with
  * the coins icon.

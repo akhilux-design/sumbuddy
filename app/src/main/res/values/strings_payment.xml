@@ -229,8 +229,8 @@
     <!-- 1.0.0 (S15): the Delete question of a typed payment shared in the family month, which has no bank message (not
          drawn; 06-family/26 draws one read from SMS). -->
     <string name="payment_detail_delete_family_body_typed">It will not count in %1$s or in the family month any more.</string>
-    <!-- ==== 1.0.0 part G6 (S18): payments in other currencies (build/keep/v1.0.0/spec-G.md b5, b8 to b10, b12;
-         design/spec/v1.0.0 G 216 to G 228). Names of currencies come from CurrencyInfo ("US dollars", "Japanese yen");
+    <!-- ==== 1.0.0 part G6 (S18): payments in other currencies (spec-G.md b5, b8 to b10, b12;
+         design/spec/README.md G 216 to G 228). Names of currencies come from CurrencyInfo ("US dollars", "Japanese yen");
          rupees in the middle of a sentence are "rupees" (payment_currency_rupees). ==== -->
     <!-- Rupees as a sentence names them after "in" or "like": "AMOUNT IN RUPEES", "in your expenses in rupees". -->
     <string name="payment_currency_rupees">rupees</string>

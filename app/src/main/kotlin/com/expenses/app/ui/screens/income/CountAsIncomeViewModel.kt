@@ -24,7 +24,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
- * The Count as income sheet for money in [expenseId] (1.0.0 part I, build/keep/v1.0.0/spec-I.md b4; design/spec/v1.0.0
+ * The Count as income sheet for money in [expenseId] (1.0.0 part I, spec-I.md b4; design/spec/README.md
  * I 284 to I 287, I 295). Opened from money in's page and from Home's question; both get the same sheet.
  *
  * - **It checks first.** When it opens (also after Android stopped the app) and again on "Count as income", the money

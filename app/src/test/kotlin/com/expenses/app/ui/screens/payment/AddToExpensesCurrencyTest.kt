@@ -30,7 +30,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * 1.0.0 part G (S18; build/keep/v1.0.0/spec-G.md R2, R7; questions.md CL-2) on Add to expenses: "Lent to a friend" only
+ * 1.0.0 part G (S18; spec-G.md R2, R7; questions.md CL-2) on Add to expenses: "Lent to a friend" only
  * for a payment in rupees or an added currency, "Split it instead" only in rupees, and a payment moved to another
  * currency meanwhile says so.
  */

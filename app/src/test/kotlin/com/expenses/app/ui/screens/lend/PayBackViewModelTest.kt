@@ -38,7 +38,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * Lent or paid back (1.0.0, build/keep/v1.0.0/spec-E.md b6 to b8, b13, E 115 to E 118, E 107) on the database: which
+ * Lent or paid back (1.0.0, spec-E.md b6 to b8, b13, E 115 to E 118, E 107) on the database: which
  * card starts chosen, why and each outcome line, Continue with each card, Who did you pay back?, More than you owed and
  * "Choose one.", the loan closed meanwhile, Nothing to mark here, the payment's currency, and the step kept while
  * Android stops the app. Today is 16 Nov 2026; the payment is today at 9:12.

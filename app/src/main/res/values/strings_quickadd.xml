@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Quick add (build/keep/v1.0.0/spec.md b7; design/spec/v1.0.0 B 30 to B 40). -->
+<!-- Quick add (spec.md b7; design/spec/README.md B 30 to B 40). -->
 <resources>
     <!-- The action's name, written once: the launcher shortcut's short and long label, the Quick Settings tile's label,
          the add-tile dialog, and every sentence below that names the action. Rename it here only. -->

@@ -25,7 +25,7 @@ import java.time.LocalDateTime
 import java.time.YearMonth
 
 /**
- * The sample data of 1.0.0 part I (build/keep/v1.0.0/spec-I.md, "Sample data"; design/spec/v1.0.0 I 250 to I 296), for
+ * The sample data of 1.0.0 part I (spec-I.md, "Sample data"; design/spec/README.md I 250 to I 296), for
  * previews and tests: Monday 16 Nov 2026, Arjun. Every name, amount and message is made up.
  *
  * S21 keeps the money in ([MoneyIn]) and the month's income figures here, and the states of its own screens (money

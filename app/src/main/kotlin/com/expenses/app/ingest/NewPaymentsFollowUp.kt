@@ -10,9 +10,9 @@ import java.time.Instant
 /**
  * What runs right after new payments were stored, by either reader: `IncomingSmsWorker` after an SMS read, and the
  * payment notification listener after [NotificationIngest.ingestNotification] (1.0.0, part A;
- * build/keep/v1.0.0/spec.md b5). In this order:
+ * spec.md b5). In this order:
  *
- * 0. 1.0.0 part I (build/keep/v1.0.0/spec-I.md b3): money in Home may ask "Is this income?" about
+ * 0. 1.0.0 part I (spec-I.md b3): money in Home may ask "Is this income?" about
  *    ([IngestResult.incomeAsks]) goes on the question list ([askAboutIncome]) when it was read live: it arrived at or
  *    after the run's `liveFrom`, and within the last 30 days. Before the hooks, so a settle-up that claims the money in
  *    takes it off the list again.

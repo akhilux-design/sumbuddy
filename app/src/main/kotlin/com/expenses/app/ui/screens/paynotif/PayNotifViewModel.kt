@@ -35,7 +35,7 @@ sealed interface PayNotifIntroEffect {
 }
 
 /**
- * Holds the intro of Payment notifications (A 02, A 20, A 21, A 09; build/keep/v1.0.0/spec.md b6). "Allow notification
+ * Holds the intro of Payment notifications (A 02, A 20, A 21, A 09; spec.md b6). "Allow notification
  * access" opens Android's page; coming back is checked each time the screen is shown again ([onResumed]), and only
  * after that button was tapped: with access the feature turns on (from now) and the listener is asked to connect; with
  * none on an install Android locks (Android 13 and later), the restricted settings help; otherwise nothing changes.

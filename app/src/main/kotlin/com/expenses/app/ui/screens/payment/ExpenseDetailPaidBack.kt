@@ -21,7 +21,7 @@ import com.expenses.app.ui.motion.OverlayScope
 import java.time.LocalDate
 
 /**
- * A payment marked as paying back money borrowed (1.0.0 part E2, build/keep/v1.0.0/spec-E.md E 121; step S12), in the
+ * A payment marked as paying back money borrowed (1.0.0 part E2, spec-E.md E 121; step S12), in the
  * style of a lent payment (design/spec/screens/02-everyday 263): no Edit; who was paid, "Not counted: paying back a
  * loan", what it paid ("Paid Sneha back" / "₹3,000 of the ₹3,000 borrowed on 2 Nov", which opens the loan, or "₹4,000 for
  * 2 loans", which opens the lender's page), the rest lent from it ("Lent to Sneha" / "₹1,000 · not repaid", which opens

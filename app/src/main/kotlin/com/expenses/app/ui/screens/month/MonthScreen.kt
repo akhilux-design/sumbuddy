@@ -60,7 +60,7 @@ import com.expenses.app.ui.theme.Space
  * Month view (v0.3.3 00 to 04, 07): the top bar "Your month" with "Statistics" at its right (not for a month with nothing
  * in it), then the month card (round Previous and Next around the
  * month's name and its hint, what was spent and how many expenses), the spending per category with each one's share,
- * the month's income per category with "+ Add income" (1.0.0 part I, design/spec/v1.0.0 I 279 to I 282; also a line in the
+ * the month's income per category with "+ Add income" (1.0.0 part I, design/spec/README.md I 279 to I 282; also a line in the
  * month card), card bill payments apart as not counted (v0.3.3 31), then the month's payments by day. The card scrolls
  * with the list; the month before's total is not shown (Previous shows that month). The page under the top bar swipes sideways to the
  * month before or after, as Previous and Next do ([MonthSwipe], v0.3.3 83). Draws the whole screen, keeping clear of

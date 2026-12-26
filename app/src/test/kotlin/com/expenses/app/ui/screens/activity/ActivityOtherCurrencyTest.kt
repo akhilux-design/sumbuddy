@@ -35,7 +35,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * Activity and the open currency (1.0.0 part G5, S17; build/keep/v1.0.0/spec-G.md b7): in another currency than rupees
+ * Activity and the open currency (1.0.0 part G5, S17; spec-G.md b7): in another currency than rupees
  * the chips are All, Me, Income (part I, S24) and Ignored and the open Needs review messages are not listed (G 206: both are about rupee SMS
  * and Family and splits, rupees only); in rupees a payment in a currency that is not added stays in the list, not
  * counted (G 222). Today is Monday 16 Nov 2026 (TestClock).

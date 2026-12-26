@@ -46,7 +46,7 @@ enum class BalanceCardTone {
 }
 
 /**
- * The month's income on Home's spent card (1.0.0 part I, build/keep/v1.0.0/spec-I.md b11; design/spec/v1.0.0 I 250).
+ * The month's income on Home's spent card (1.0.0 part I, spec-I.md b11; design/spec/README.md I 250).
  *
  * @param amountMinor the income in [currency]'s minor units; 0 reads "₹0".
  * @param currency the open currency's code.

@@ -34,7 +34,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * Borrowed from a friend (1.0.0, build/keep/v1.0.0/spec-E.md b3 to b5, b11, E 102 to E 107) on the database: who is
+ * Borrowed from a friend (1.0.0, spec-E.md b3 to b5, b11, E 102 to E 107) on the database: who is
  * chosen to start with (one match, two, a name from the money in, only a UPI ID, "Rahul lent me this"), the lines of the
  * people, nobody chosen, what "Mark as borrowed" writes, and money in that cannot be marked. Today is 16 Nov 2026.
  */

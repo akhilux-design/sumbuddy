@@ -66,7 +66,7 @@ internal val SectionExtraGap = Space.s12 - Space.s8
  * @param openCurrency 1.0.0 part G5: the currency of the list the row is in, or null when it does not matter. An added
  * payment in another currency (one not added, listed under rupees: spec-G.md D2) is
  * [ActivityItemDetail.InAnotherCurrency]: "Netflix" / "ICICI card ••4521" / "$15.49" / "Not counted"
- * (design/spec/v1.0.0 G 222). 1.0.0 part I (spec-I.md b1, b12): money in that counts as income in [openCurrency] is
+ * (design/spec/README.md G 222). 1.0.0 part I (spec-I.md b1, b12): money in that counts as income in [openCurrency] is
  * [ActivityItemDetail.Income] ([countsAsIncome]); without it no row is income.
  */
 internal fun ExpenseWithAccount.toActivityItem(

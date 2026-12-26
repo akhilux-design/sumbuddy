@@ -34,8 +34,8 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * You's CURRENCY section and the Currency sheet over You (1.0.0 part G, step S16; build/keep/v1.0.0/spec-G.md (d);
- * design/spec/v1.0.0 G 180, G 181, G 182, H 240, H 242; plan-1.0.md 2.2, PL5).
+ * You's CURRENCY section and the Currency sheet over You (1.0.0 part G, step S16; spec-G.md (d);
+ * design/spec/README.md G 180, G 181, G 182, H 240, H 242; plan-1.0.md 2.2, PL5).
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w360dp-h800dp")

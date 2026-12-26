@@ -39,7 +39,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * Review payments and money borrowed (1.0.0 part E2, build/keep/v1.0.0/spec-E.md b6, b7, b9; E 113, E 123; step S12): the
+ * Review payments and money borrowed (1.0.0 part E2, spec-E.md b6, b7, b9; E 113, E 123; step S12): the
  * card's hint, "Lent" opening Lent or paid back, a paid-back card counted as decided and listed as "Paid back 1", and
  * Undo taking it back as "Not a repayment" does.
  */

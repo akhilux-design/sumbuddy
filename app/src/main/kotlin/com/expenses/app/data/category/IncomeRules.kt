@@ -3,7 +3,7 @@ package com.expenses.app.data.category
 import com.expenses.app.data.db.CategoryRuleDao
 
 /**
- * The payer rules of income (1.0.0 part I, build/keep/v1.0.0/spec-I.md c1): what the person chose for money in from
+ * The payer rules of income (1.0.0 part I, spec-I.md c1): what the person chose for money in from
  * one payer, kept as rows of `category_rules` under the key `"income:" + merchantKey`.
  *
  * - A rule with one of the five income categories ("Every time from <payer>" on the Count as income sheet) counts

@@ -24,7 +24,7 @@ import com.expenses.app.ui.theme.Space
 
 /** Where an [IncomeLine] is drawn, which decides its fill. */
 enum class IncomeLineLook {
-    /** Inside Home's card (design/spec/v1.0.0 I 250): `color/bg/surface` on the green face. */
+    /** Inside Home's card (design/spec/README.md I 250): `color/bg/surface` on the green face. */
     Home,
 
     /** Inside Your month's card (I 279): `color/bg/surface-raised` on the card's `color/bg/surface`. */
@@ -35,7 +35,7 @@ enum class IncomeLineLook {
 private val InlineHeight = 38.dp
 
 /**
- * The Income line of Home's card and Your month's card (1.0.0 part I; build/keep/v1.0.0/spec-I.md b11, b12; design
+ * The Income line of Home's card and Your month's card (1.0.0 part I; spec-I.md b11, b12; design
  * I 250, I 252, I 259, I 279): "Income" (Body/M Strong, `color/text/secondary`) at the start and the month's income
  * at the end ("+₹85,000", Amount/M, `color/text/primary`), centred in a line 38 high with 12 at each side, radius 12.
  * With nothing counted the amount reads "₹0", never "+₹0".

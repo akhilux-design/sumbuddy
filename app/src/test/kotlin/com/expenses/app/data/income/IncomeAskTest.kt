@@ -17,7 +17,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * What money in does by itself when it is read (1.0.0 part I, build/keep/v1.0.0/spec-I.md b3): [IncomeAsk.countsAs]
+ * What money in does by itself when it is read (1.0.0 part I, spec-I.md b3): [IncomeAsk.countsAs]
  * (the first list) and [IncomeAsk.asks] (Home's question, the second list), one line of the rule at a time. Every name
  * is made up.
  */

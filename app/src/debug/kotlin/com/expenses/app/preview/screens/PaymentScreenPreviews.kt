@@ -97,7 +97,7 @@ val paymentScreenPreviews: List<PreviewEntry> = listOf(
     PreviewEntry(name = "payment-add-expense", fullScreen = true) {
         AddTabForm(PaymentSamples.addExpense)
     },
-    // design/spec/v1.0.0 F 159 (W3 deep review): Count it in on Family, scrolled to the end as drawn.
+    // design/spec/README.md F 159 (W3 deep review): Count it in on Family, scrolled to the end as drawn.
     PreviewEntry(name = "payment-f159-add-expense-from-the-family-side", fullScreen = true) {
         AddTabForm(PaymentSamples.addExpense.copy(scope = ExpenseScope.FAMILY), scrolled = FormEnd)
     },

@@ -31,7 +31,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * 1.0.0 part E3, step S13b (build/keep/v1.0.0/spec-E.md b12; design/spec/v1.0.0 E 146 to E 148): Home's LENT AND
+ * 1.0.0 part E3, step S13b (spec-E.md b12; design/spec/README.md E 146 to E 148): Home's LENT AND
  * BORROWED card and the GROUPS label, and You's "Lent and borrowed", on the samples the previews show, on a tall screen.
  */
 @RunWith(RobolectricTestRunner::class)

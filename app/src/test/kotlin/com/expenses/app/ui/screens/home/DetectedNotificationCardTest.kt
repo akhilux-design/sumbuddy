@@ -14,7 +14,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * Home's "Payment detected" card for a payment read from a notification (1.0.0 part A; design/spec/v1.0.0 A 11, A 17):
+ * Home's "Payment detected" card for a payment read from a notification (1.0.0 part A; design/spec/README.md A 11, A 17):
  * "Gmail · now" in place of the account, and a screen reader hears "Payment detected from a Gmail notification, ₹180 at
  * Swiggy". In manual mode the card shows under the spent card.
  */

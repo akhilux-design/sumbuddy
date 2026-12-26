@@ -48,7 +48,7 @@ import java.time.LocalDate
  * Loan Row each, which opens the loan; and "Remind Rahul" at the bottom while something is still out, which opens the
  * reminder sheet (C 72). While the sheet is open, Back closes it and screen readers see only the sheet.
  *
- * 1.0.0 part E3 (S13a; build/keep/v1.0.0/spec-E.md E 133 to E 135): someone only borrowed from has the pink card "STILL
+ * 1.0.0 part E3 (S13a; spec-E.md E 133 to E 135): someone only borrowed from has the pink card "STILL
  * TO GIVE BACK TO SNEHA" (or, all given back, the grey "YOU HAVE PAID VIKRAM BACK") and no footer; someone lent to and
  * borrowed from has the tiles TO COME BACK and TO GIVE BACK in place of the card, the overall line while both are out,
  * then LENT TO RAHUL and BORROWED FROM RAHUL. "Remind Rahul" shows while something lent is out.

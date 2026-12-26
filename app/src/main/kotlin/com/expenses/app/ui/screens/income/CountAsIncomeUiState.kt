@@ -5,7 +5,7 @@ import com.expenses.app.data.category.Category
 import java.time.LocalDate
 
 /**
- * What the Count as income sheet shows (1.0.0 part I, build/keep/v1.0.0/spec-I.md b4; design/spec/v1.0.0 I 284 to
+ * What the Count as income sheet shows (1.0.0 part I, spec-I.md b4; design/spec/README.md I 284 to
  * I 287, I 295).
  */
 sealed interface CountAsIncomeUiState {

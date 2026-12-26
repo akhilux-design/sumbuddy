@@ -45,7 +45,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * Add income as the person sees and hears it (1.0.0 part I, S22; design/spec/v1.0.0 I 266 to I 273): the switch, what is
+ * Add income as the person sees and hears it (1.0.0 part I, S22; design/spec/README.md I 266 to I 273): the switch, what is
  * on each side, the line about an income counted already, and the words of Split this with a photo in (F 175).
  */
 @RunWith(RobolectricTestRunner::class)

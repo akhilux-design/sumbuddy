@@ -80,7 +80,7 @@ private const val QuickCategoryCount = 3
  * @param onAction called when the action is tapped, or null for none.
  * @param footer the buttons at the bottom, or null for no footer.
  * @param currencyTag 1.0.0: the open currency's code under the title while it is not rupees (Review payments,
- * build/keep/v1.0.0/plan-1.0.md 2.7), else null; see [TopBar].
+ * plan-1.0.md 2.7), else null; see [TopBar].
  * @param scrollState the body's scroll position, for a caller that sets it (a preview drawn at the end of the page).
  * @param tab 1.0.0 part J (spec-J.md R14 to R18): the padding `MainScaffold` gives the page of a tab, when this is one
  * (the Add tab); null for a page of its own. In a tab the bar holds the title alone ([TitleBar]) and the footer sits right
@@ -212,7 +212,7 @@ internal fun AmountHeader(
  * @param selectedState what screen readers say for the chosen chip in place of "selected" ("Selected, from your photo"),
  * or null.
  * @param choices the built-in categories offered, in order: the spending ones, or for an income (1.0.0 part I,
- * build/keep/v1.0.0/spec-I.md b6, design/spec/v1.0.0 I 295) [Category.income], with no [customCategories] and no
+ * spec-I.md b6, design/spec/README.md I 295) [Category.income], with no [customCategories] and no
  * [onMore]. An income category is never a chip among the spending ones.
  */
 @Composable

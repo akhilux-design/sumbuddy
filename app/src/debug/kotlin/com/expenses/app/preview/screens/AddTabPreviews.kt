@@ -16,7 +16,7 @@ import com.expenses.app.ui.shell.MainScaffold
 import java.time.LocalDate
 
 /**
- * 1.0.0 part J (S26; build/keep/v1.0.0/spec-J.md section 3; design/spec/v1.0.0 J 300 to J 304): the Add tab, one entry per
+ * 1.0.0 part J (S26; spec-J.md section 3; design/spec/README.md J 300 to J 304): the Add tab, one entry per
  * drawn state, named after the design's number. J 303 (Activity at 130% text, the bar with icons alone) is in
  * [incomeMonthActivityPreviews], with the content it draws, and J 304 in [photoScreenPreviews], with the other photo forms;
  * the other states of the form in the tab are the entries of parts B, F, G and I, drawn with [AddTabForm]. The keyboard of

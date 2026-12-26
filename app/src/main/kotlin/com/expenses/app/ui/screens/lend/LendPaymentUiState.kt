@@ -63,7 +63,7 @@ sealed interface LendPaymentUiState {
  * @param typed true for a payment typed in by hand: the tag reads "Added by hand".
  * @param currency 1.0.0: the payment's currency, the loan's (spec-G.md b10).
  * @param app 1.0.0 part A: the listed app whose notification the payment was read from, or null: the tag reads "From a
- * notification" and the line under the amount names the app, as on Add to expenses (design/spec/v1.0.0 A 16).
+ * notification" and the line under the amount names the app, as on Add to expenses (design/spec/README.md A 16).
  */
 @Immutable
 data class LendHeader(

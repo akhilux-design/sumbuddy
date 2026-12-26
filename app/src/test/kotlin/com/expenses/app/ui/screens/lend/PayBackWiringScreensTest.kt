@@ -30,7 +30,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * The words and taps of part E2 wired in (1.0.0, build/keep/v1.0.0/spec-E.md E 112 to E 114, E 121 to E 127; step S12),
+ * The words and taps of part E2 wired in (1.0.0, spec-E.md E 112 to E 114, E 121 to E 127; step S12),
  * on the samples the previews show, on a tall screen.
  */
 @RunWith(RobolectricTestRunner::class)

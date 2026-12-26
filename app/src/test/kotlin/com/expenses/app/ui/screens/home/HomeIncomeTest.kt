@@ -57,7 +57,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * Income on Home (1.0.0 part I, S23; build/keep/v1.0.0/spec-I.md b3, b8, b11): the month's income on the spent card, on
+ * Income on Home (1.0.0 part I, S23; spec-I.md b3, b8, b11): the month's income on the spent card, on
  * the Me side only and apart from what was spent, and the question "Is this income?" with its answers, bars and Undo.
  * Today is Monday 16 Nov 2026. Every name is made up.
  */

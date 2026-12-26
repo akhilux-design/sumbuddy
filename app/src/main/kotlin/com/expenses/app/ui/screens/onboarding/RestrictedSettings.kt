@@ -30,7 +30,7 @@ private val DownloadedSources = setOf(
 )
 
 /**
- * Pure, for tests: does Android lock [what] for this install (build/keep/v1.0.0/spec.md b8)? Android 13 locks
+ * Pure, for tests: does Android lock [what] for this install (spec.md b8)? Android 13 locks
  * notification access, and Android 15 SMS access too, for an app installed from a downloaded or local file. Any other
  * install (a store, Obtainium, `adb`), or an unknown source, is not locked.
  *

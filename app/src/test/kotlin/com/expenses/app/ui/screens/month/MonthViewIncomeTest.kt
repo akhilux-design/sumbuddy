@@ -57,7 +57,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * Your month and income (1.0.0 part I4, step S24; build/keep/v1.0.0/spec-I.md b12, design I 279 to I 282): the card's Income
+ * Your month and income (1.0.0 part I4, step S24; spec-I.md b12, design I 279 to I 282): the card's Income
  * line and the INCOME section say the same, in the open currency only and never as spending; "+ Add income" starts on a day
  * of the month shown; every row of the days is listed once. Today is Monday 16 Nov 2026 in India (TestClock).
  */

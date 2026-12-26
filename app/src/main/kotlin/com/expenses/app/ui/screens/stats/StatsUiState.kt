@@ -187,7 +187,7 @@ sealed interface StatsSheet {
  * for no limit.
  * @param exportMessage the bar above "Export as CSV" after Share or Save to Downloads (v0.3.3 89, 90), or null.
  * @param currency 1.0.0: the open currency (an ISO 4217 code). The figures are in [StatsContent.currency], and the Tag
- * under the title says theirs ([tagCurrency]; plan-1.0.md 2.7). 1.0.0 part G5 (spec-G.md b7; design/spec/v1.0.0 G 211):
+ * under the title says theirs ([tagCurrency]; plan-1.0.md 2.7). 1.0.0 part G5 (spec-G.md b7; design/spec/README.md G 211):
  * in another currency than rupees Statistics is for Me only (no picker: Family and groups are rupees) and has the views
  * Category and Time ([views]; People is about splits, in rupees).
  */

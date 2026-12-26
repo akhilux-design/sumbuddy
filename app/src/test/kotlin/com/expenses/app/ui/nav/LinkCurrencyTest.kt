@@ -19,7 +19,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * 1.0.0 part G (S18; build/keep/v1.0.0/spec-G.md b5 "From outside", R15): each link kind opens in its currency. A
+ * 1.0.0 part G (S18; spec-G.md b5 "From outside", R15): each link kind opens in its currency. A
  * payment's link opens the row's home currency (its own when added, else rupees); groups, balances, pay links, card
  * bills and Family open rupees; Quick add and App update change nothing. A change is told, for Home's bar (G 199).
  */

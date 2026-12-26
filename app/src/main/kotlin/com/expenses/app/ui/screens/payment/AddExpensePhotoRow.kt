@@ -47,7 +47,7 @@ private val ChevronSize = 24.dp
 private const val WHOLE_PERCENT = 100
 
 /**
- * The photo row of Add expense, first in the form (1.0.0 part F, build/keep/v1.0.0/spec-F.md (d); design/spec/v1.0.0
+ * The photo row of Add expense, first in the form (1.0.0 part F, spec-F.md (d); design/spec/README.md
  * `Photo Row (F)`, F 158, F 163 to F 172): A 00's card on `color/bg/surface` (radius 16, padding 12, 8 between its parts)
  * holding the 3D camera in its bubble, or the photo's 44 x 44 thumbnail (radius 12, centre crop) once a photo is in;
  * the title (Title) and the line under it (Body/M, `color/text/secondary`) that say the state in words; and, while the

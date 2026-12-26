@@ -6,7 +6,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 /**
- * The sweep of photo files (1.0.0 part F4, build/keep/v1.0.0/spec-F.md b9, b10; step S15), the safety net behind every
+ * The sweep of photo files (1.0.0 part F4, spec-F.md b9, b10; step S15), the safety net behind every
  * delete that already takes a photo with it. It runs at app start ([run]), and when the app comes to the front on another
  * day than it last ran ([runOnANewDay]):
  * - each time, photo cache files last written before today go ([PhotoFiles.sweepCache]): a form's photo left by a
@@ -57,7 +57,7 @@ class KeptPhotoSweep(
     /**
      * [run] for the app coming to the front in a process that lives on: nothing on the day of the last sweep. Without it a
      * photo left in the cache stayed while the process did, and the privacy policy says that a photo of an unfinished form
-     * goes "at the latest the next time you open" the app on a later day (build/keep/v1.0.0/questions.md BW12-11, BS19-1).
+     * goes "at the latest the next time you open" the app on a later day (questions.md BW12-11, BS19-1).
      */
     suspend fun runOnANewDay(): Boolean = sweeping.withLock { if (cacheSweptOn == LocalDate.now(clock)) false else sweep() }
 

@@ -15,13 +15,13 @@ import com.expenses.app.ui.screens.paynotif.PayNotifUiState
 import java.time.LocalDate
 
 /**
- * Payment notifications (design/spec/v1.0.0 A 02 to A 10, 1.0.0 part A), one entry per state these screens draw, named
+ * Payment notifications (design/spec/README.md A 02 to A 10, 1.0.0 part A), one entry per state these screens draw, named
  * after the design's number: "paynotif-a02-payment-notifications-intro", "paynotif-a20-...-intro-end-of-the-page",
  * "paynotif-a21-...-intro-from-1-jan", "paynotif-a09-...-access-taken-away", "paynotif-a05-payment-notifications-on",
  * "paynotif-a06-...-on-end-of-the-page", "paynotif-a07-...-switched-off", "paynotif-a08-...-no-listed-apps" and
  * "paynotif-a10-...-outlook-tip". The design's sample: today is Monday 16 Nov 2026, on since 12 Nov, Gmail, Google Pay,
  * PhonePe, Paytm and ICICI iMobile on this phone, 5 payments found, 3 already in SumBuddy, 2 not read. Not drawn
- * (build/keep/v1.0.0/not-drawn.md, "Build S6"): "paynotif-a06-only-payments-found" and "paynotif-a05-all-apps-off".
+ * (not-drawn.md, "Build S6"): "paynotif-a06-only-payments-found" and "paynotif-a05-all-apps-off".
  * A 03, A 04 and A 13 are Android's own screens; C 55 and C 56 are "restricted-c55-..." and "restricted-c56-...".
  */
 val payNotifScreenPreviews: List<PreviewEntry> = listOf(

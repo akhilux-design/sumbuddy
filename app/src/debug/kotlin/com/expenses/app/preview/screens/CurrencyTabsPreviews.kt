@@ -265,11 +265,11 @@ private val H248 = LentUiState.Shown(
 )
 
 /**
- * 1.0.0 part G5, step S17 (build/keep/v1.0.0/spec-G.md b7; the approved export build/keep/v1.0.0/spec-snapshot-pre-I):
+ * 1.0.0 part G5, step S17 (spec-G.md b7, the approved drawings before Income):
  * Home and the tabs in the open currency, one entry per drawn state, named after its design number: "home-g194-..." to
  * "home-g203-...", "activity-g206-...", "activity-g207-...", "activity-g208-...", "groups-g209-...", "month-g210-...",
  * "stats-g211-...", "lend-g213-...", "lend-g214-...", "review-g215-...", "activity-g222-...", "month-g226-...", and the
- * "1.0 together" frames "lend-h248-..." and "review-h249-...". Not drawn (build/keep/v1.0.0/not-drawn.md, "Build S17"):
+ * "1.0 together" frames "lend-h248-..." and "review-h249-...". Not drawn (not-drawn.md, "Build S17"):
  * "home-g197-other-currencies-waiting" (payments wait in two currencies that are not open) and
  * "lend-g214-borrowed-side" (the Borrowed side's words).
  */

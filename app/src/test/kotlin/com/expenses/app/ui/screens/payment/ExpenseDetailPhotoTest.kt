@@ -27,7 +27,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * Expense detail with a kept photo (1.0.0 part F4, build/keep/v1.0.0/spec-F.md b10, F 176; S15): the photo is shown
+ * Expense detail with a kept photo (1.0.0 part F4, spec-F.md b10, F 176; S15): the photo is shown
  * while its file is there, goes when it is removed or its file is gone, opens the photo, and Delete expense deletes it
  * from the phone. The "photos" are a few made-up bytes in a temporary folder.
  */

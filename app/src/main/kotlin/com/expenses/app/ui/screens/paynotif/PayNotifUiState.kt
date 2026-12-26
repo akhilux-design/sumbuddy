@@ -13,7 +13,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
-// Payment notifications (1.0.0, part A; build/keep/v1.0.0/spec.md b6; design/spec/v1.0.0 A 02 to A 10).
+// Payment notifications (1.0.0, part A; spec.md b6; design/spec/README.md A 02 to A 10).
 
 /**
  * The intro (A 02, A 20, A 21, A 09).

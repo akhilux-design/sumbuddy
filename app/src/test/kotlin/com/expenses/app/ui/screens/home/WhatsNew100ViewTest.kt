@@ -29,8 +29,8 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * What's new in 1.0.0 over Home (design/spec/v1.0.0 D 76 at its top, G 229 at the largest text scrolled to its end):
- * the seven notes of build/keep/v1.0.0/plan-1.0.md 2.6 in order, Income first. They are taller than the sheet, so the
+ * What's new in 1.0.0 over Home (design/spec/README.md D 76 at its top, G 229 at the largest text scrolled to its end):
+ * the seven notes of plan-1.0.md 2.6 in order, Income first. They are taller than the sheet, so the
  * heading and notes scroll above a pinned "Got it" under a hairline, at the default size as at Android's largest.
  */
 @RunWith(RobolectricTestRunner::class)

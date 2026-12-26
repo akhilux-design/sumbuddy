@@ -74,7 +74,7 @@ sealed interface ExpenseDetailUiState {
      * One reads "Moved to US dollars"; more read "Moved to another currency" and open "Moved to which currency?".
      * @param choosingMoveTo true while "Moved to which currency?" is open (G 227).
      * @param addingCurrency "Keep US dollars apart?" while it is asked for [notAddedCurrency] (b4, G 191, G 192), or null.
-     * @param income 1.0.0 part I (S21; build/keep/v1.0.0/spec-I.md b1, b4; I 288 to I 291): why this money in counts as
+     * @param income 1.0.0 part I (S21; spec-I.md b1, b4; I 288 to I 291): why this money in counts as
      * income, while the one rule counts it (ADDED, an income category, its currency added, listed, not linked); null for
      * everything else. With it the page is the income page: the title "Income", the INCOME Tag, the signed amount, the
      * "Counted in November's income" row, and "Not income" and "Delete income" at the bottom.
@@ -250,7 +250,7 @@ data class PaidBackInfo(
 )
 
 /**
- * What a payment marked as paying back money borrowed paid (1.0.0 part E2, build/keep/v1.0.0/spec-E.md E 121, E 122;
+ * What a payment marked as paying back money borrowed paid (1.0.0 part E2, spec-E.md E 121, E 122;
  * step S12): "Paid Sneha back" / "₹3,000 of the ₹3,000 borrowed on 2 Nov" for one loan (the row opens it), "₹4,000 for 2
  * loans" for several (the row opens the lender's page); "The other ₹1,000 is not counted." when the rest was left out,
  * or a row of its own for the rest lent ("Lent to Sneha" / "₹1,000 · not repaid", which opens that loan).
@@ -390,7 +390,7 @@ data class ExpenseSplit(
  * @param inFamilyMonth true while it is shared in the family month (it has a family expense): the delete question says
  * it leaves the family month too (06-family/26).
  * @param custom the person's own category it is in, shown in place of [category]; null for a built-in one.
- * @param app 1.0.0 part A: the listed app whose notification it was read from (design/spec/v1.0.0 A 14, A 15), or null:
+ * @param app 1.0.0 part A: the listed app whose notification it was read from (design/spec/README.md A 14, A 15), or null:
  * the Tag reads "From a notification", the line under the amount names the app when no account is known, and WHERE IT
  * CAME FROM takes the original message's place.
  * @param movedTo 1.0.0 part G (S18, spec-G.md b9): the currency a MOVED payment was moved to, kept by name even when

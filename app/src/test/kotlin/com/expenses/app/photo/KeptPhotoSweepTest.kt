@@ -25,7 +25,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * The sweep of photo files (1.0.0 part F4, build/keep/v1.0.0/spec-F.md b9, b10; S15): the photo cache at every start and
+ * The sweep of photo files (1.0.0 part F4, spec-F.md b9, b10; S15): the photo cache at every start and
  * on a new day, the kept photos once a day, expenses forgetting a kept photo whose file is gone, and the day stored only
  * once a sweep finished. On the real files ([DevicePhotoFiles] in a temporary folder) and an in-memory database; the
  * "photos" are a few made-up bytes. Now is Monday 16 Nov 2026, 15:30 in India.

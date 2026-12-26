@@ -38,7 +38,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
- * Lent or paid back for the payment [debitId] (1.0.0, build/keep/v1.0.0/spec-E.md b6 to b8, E 115 to E 118, E 107):
+ * Lent or paid back for the payment [debitId] (1.0.0, spec-E.md b6 to b8, E 115 to E 118, E 107):
  * whether it was lent to a friend or pays back money borrowed, asked, never assumed.
  *
  * It opens on the choice (E 115, E 116), with the card that fits chosen (b7): one lender suggested

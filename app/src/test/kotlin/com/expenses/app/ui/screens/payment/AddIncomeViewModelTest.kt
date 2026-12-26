@@ -58,7 +58,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * Add income (1.0.0 part I, build/keep/v1.0.0/spec-I.md b5, S22; design/spec/v1.0.0 I 266 to I 273): what "Add income"
+ * Add income (1.0.0 part I, spec-I.md b5, S22; design/spec/README.md I 266 to I 273): what "Add income"
  * stores and that it never moves a spending figure; the switch, what it keeps and what it drops; the guess; the line
  * about an income counted already; a past month's day; Android stopping the app. Today is Monday 16 Nov 2026.
  */

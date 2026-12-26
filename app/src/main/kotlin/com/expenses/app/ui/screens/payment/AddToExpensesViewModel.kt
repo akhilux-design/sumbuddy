@@ -45,7 +45,7 @@ import kotlinx.coroutines.sync.withLock
  * @param savedState where the typed fields are kept while Android stops the app in the background.
  * @param borrowedOpen 1.0.0 part E2 (S12): the borrowed loans open in a currency (`LendRepository.observeBorrowedOpen`):
  * a payment that can be paying back money borrowed offers "Lent or paid back" beside "Split it instead", with its hint
- * under the header (build/keep/v1.0.0/spec-E.md b6, b7, E 114); one already marked says so (E 124).
+ * under the header (spec-E.md b6, b7, E 114); one already marked says so (E 124).
  * @param added 1.0.0 part G (S18; questions.md CL-2): the currencies the person added, rupees among them: a payment in
  * one of them can be lent (`LendMath.canLend`); one in a currency not added cannot until it is added.
  */

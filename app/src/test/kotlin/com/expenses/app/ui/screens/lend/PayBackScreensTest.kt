@@ -19,7 +19,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * The words and taps of part E2's own screens (1.0.0, build/keep/v1.0.0/spec-E.md E 115 to E 120, E 107), on the
+ * The words and taps of part E2's own screens (1.0.0, spec-E.md E 115 to E 120, E 107), on the
  * samples the previews show, on a tall screen.
  */
 @RunWith(RobolectricTestRunner::class)

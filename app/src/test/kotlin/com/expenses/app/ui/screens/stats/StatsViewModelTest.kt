@@ -290,7 +290,7 @@ class StatsViewModelTest {
     }
 
     @Test fun exportInDollarsNamesTheCurrencyAndWritesDollars() = runTest {
-        // 1.0.0 part G (S18, build/keep/v1.0.0/spec-G.md b12, G 212): the open currency's rows, its code in the name.
+        // 1.0.0 part G (S18, spec-G.md b12, G 212): the open currency's rows, its code in the name.
         db.expenses.addManual(2_550, "Harbour Cafe", Category.FOOD, occurredAt = nov(12), currency = "USD")
         db.expenses.addManual(100_000, "Swiggy", Category.FOOD, occurredAt = nov(12))
         val dollars = sources(openCurrency = flowOf(OpenCurrency.of("USD", setOf("INR", "USD"))))
