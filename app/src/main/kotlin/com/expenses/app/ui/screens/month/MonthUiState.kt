@@ -4,8 +4,10 @@ import androidx.compose.runtime.Immutable
 import com.expenses.app.data.model.Expense
 import com.expenses.app.data.category.Category
 import com.expenses.app.data.category.CustomCategory
+import com.expenses.app.data.model.CategoryTotal
 import com.expenses.app.ui.screens.activity.ActivityDay
 import com.expenses.app.ui.screens.activity.ActivityItemId
+import com.expenses.app.ui.screens.stats.StatsMath
 import java.time.YearMonth
 
 /**
@@ -79,6 +81,15 @@ data class MonthCategory(
     val percent: Int,
     val custom: CustomCategory? = null,
 )
+
+/**
+ * What a month was spent on as its category rows, with the percentages Statistics shows for it one tap away
+ * ([StatsMath.percentages]): they add up to 100.
+ */
+internal fun List<CategoryTotal>.toMonthCategories(): List<MonthCategory> {
+    val percents = StatsMath.percentages(map { it.totalMinor })
+    return mapIndexed { i, total -> MonthCategory(total.category, total.count, total.totalMinor, percents[i], total.custom) }
+}
 
 /**
  * The month's payments marked as lent (design/spec/screens/02-everyday 275), or (1.0.0, E 127) as paying back money

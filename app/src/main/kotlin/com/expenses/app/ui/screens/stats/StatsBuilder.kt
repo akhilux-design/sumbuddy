@@ -352,7 +352,8 @@ internal object StatsBuilder {
 
     /**
      * The category rows of [amounts] (category, the person's own category or null, amount): one per category and own
-     * category, largest first (ties by category, then own category), with percentages that add up to 100.
+     * category, largest first (ties by category name, then own category, as Your month's rows are
+     * read), with percentages that add up to 100.
      */
     fun categoriesOf(amounts: List<Triple<Category, CustomCategory?, Long>>): List<MonthCategory> {
         val grouped = amounts.groupBy { (category, custom, _) -> category to custom }
@@ -360,7 +361,7 @@ internal object StatsBuilder {
             .sortedWith(
                 compareByDescending<Triple<Category, CustomCategory?, List<Triple<Category, CustomCategory?, Long>>>> { (_, _, list) ->
                     list.sumOf { it.third }
-                }.thenBy { it.first.ordinal }.thenBy { it.second?.id ?: 0 },
+                }.thenBy { it.first.name }.thenBy { it.second?.id ?: 0 },
             )
         val percents = StatsMath.percentages(grouped.map { (_, _, list) -> list.sumOf { it.third } })
         return grouped.mapIndexed { i, (category, custom, list) ->

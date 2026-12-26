@@ -17,7 +17,6 @@ import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
-import kotlin.math.roundToInt
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
@@ -133,7 +132,7 @@ class MonthViewModel(
             MonthUiState(
                 month = month,
                 spentMinor = spent,
-                categories = categories.map { it.toMonthCategory(spent) },
+                categories = categories.toMonthCategories(),
                 notCounted = notCounted.map { MonthCategory(it.category, it.count, it.totalMinor, percent = 0) },
                 lent = lentLine,
                 paidBack = paidBackLine,
@@ -169,20 +168,11 @@ class MonthViewModel(
         }
     }
 
-    private fun CategoryTotal.toMonthCategory(spent: Long): MonthCategory = MonthCategory(
-        category = category,
-        count = count,
-        totalMinor = totalMinor,
-        percent = if (spent > 0) (totalMinor * PERCENT / spent.toDouble()).roundToInt() else 0,
-        custom = custom,
-    )
-
     /** The first month Previous reaches with [currency] open. */
     private data class FirstMonth(val currency: OpenCurrency, val month: YearMonth)
 
     private companion object {
         const val KEY_MONTH = "month_view_month"
-        const val PERCENT = 100.0
         const val STOP_TIMEOUT_MILLIS = 5_000L
     }
 }

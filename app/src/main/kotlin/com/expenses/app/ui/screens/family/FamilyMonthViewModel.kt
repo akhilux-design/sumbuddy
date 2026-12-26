@@ -3,18 +3,16 @@ package com.expenses.app.ui.screens.family
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.expenses.app.data.model.CategoryTotal
 import com.expenses.app.groups.data.FamilyMonth
 import com.expenses.app.groups.data.FamilyRepository
 import com.expenses.app.ui.screens.activity.activityDateOf
-import com.expenses.app.ui.screens.month.MonthCategory
 import com.expenses.app.ui.screens.month.MonthHint
 import com.expenses.app.ui.screens.month.MonthsBeside
 import com.expenses.app.ui.screens.month.firstMonthOf
+import com.expenses.app.ui.screens.month.toMonthCategories
 import java.time.Clock
 import java.time.LocalDate
 import java.time.YearMonth
-import kotlin.math.roundToInt
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
@@ -109,7 +107,7 @@ class FamilyMonthViewModel(
             totalMinor = data.totalMinor,
             count = data.count,
             people = data.people,
-            categories = data.categories.map { it.toMonthCategory(data.totalMinor) },
+            categories = data.categories.toMonthCategories(),
             days = data.expenses
                 .groupBy { it.occurredOn }
                 .toSortedMap(compareByDescending { it })
@@ -120,16 +118,8 @@ class FamilyMonthViewModel(
         )
     }
 
-    private fun CategoryTotal.toMonthCategory(total: Long): MonthCategory = MonthCategory(
-        category = category,
-        count = count,
-        totalMinor = totalMinor,
-        percent = if (total > 0) (totalMinor * PERCENT / total.toDouble()).roundToInt() else 0,
-    )
-
     private companion object {
         const val KEY_MONTH = "family_month_view_month"
-        const val PERCENT = 100.0
         const val STOP_TIMEOUT_MILLIS = 5_000L
     }
 }

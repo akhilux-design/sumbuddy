@@ -321,8 +321,8 @@ Share Row, Bar Chart), lane 02C of `design/spec/flow.md`.
 - **Figures.** Bars by day up to 31 days, by Monday-to-Sunday week up to about 4 months, by month beyond; This month and
   This year cover the whole month or year (days still to come are empty bars), Last 3 months ends today. "A day"
   divides by the days from the later of the range's start and the tracking start (Me only) to the earlier of its end and
-  today. Percentages use largest remainder, so they add up to 100. Every bar has its amount in words for screen
-  readers, and the chosen one is labelled.
+  today. Percentages use largest remainder, so they add up to 100; Your month and Family month show the same ones.
+  Every bar has its amount in words for screen readers, and the chosen one is labelled.
 - **Export as CSV** (suggestion 8, `87` to `90`). "Export as CSV" ends every view (not when the dates hold nothing)
   and opens a sheet with the dates, whose and the row count; Share hands the file to Android's share sheet, Save to
   Downloads saves it with no permission (Android 8 and 9: Android's "Save to" screen). One row per counted expense,

@@ -106,6 +106,17 @@ class FamilyMonthViewModelTest {
         assertEquals(300_000L, first.after.totalMinor)
     }
 
+    /** As in Statistics: percentages that add up to 100 (rounded one by one, these are 90, 4, 3 and 2). */
+    @Test fun thePercentagesAddUpTo100() = runTest {
+        env.seedFamily()
+        store("f0000000-0000-4000-8000-000000000721", M_FME, 1_845_800, LocalDate.of(2026, 11, 2), Category.RENT_AND_BILLS)
+        store("f0000000-0000-4000-8000-000000000722", M_MEERA, 89_050, LocalDate.of(2026, 11, 3), Category.FOOD)
+        store("f0000000-0000-4000-8000-000000000723", M_FME, 61_240, LocalDate.of(2026, 11, 4), Category.MEDICAL)
+        store("f0000000-0000-4000-8000-000000000724", M_MEERA, 49_950, LocalDate.of(2026, 11, 5), Category.FUN)
+
+        assertEquals(listOf(90, 4, 3, 3), viewModel().shown(november).categories.map { it.percent })
+    }
+
     @Test fun aFamilyWithNothingYetHasOnlyThisMonth() = runTest {
         env.seedFamily()
         val vm = viewModel()
@@ -118,10 +129,10 @@ class FamilyMonthViewModelTest {
     }
 
     /** Stores a family expense as a pull would. */
-    private suspend fun store(id: String, paidBy: String, amount: Long, on: LocalDate) = env.transactions.run {
+    private suspend fun store(id: String, paidBy: String, amount: Long, on: LocalDate, category: Category = Category.GROCERIES) = env.transactions.run {
         env.db.groupDao().upsertExpense(
             GroupExpenseEntity(
-                id, FAMILY, "Expense", Category.GROCERIES, amount, on, paidBy, SplitMethod.EQUAL, auto = false,
+                id, FAMILY, "Expense", category, amount, on, paidBy, SplitMethod.EQUAL, auto = false,
                 createdByMemberId = paidBy, updatedByMemberId = paidBy, updatedAt = Instant.ofEpochSecond(on.toEpochDay()),
                 deleted = false, version = 3, syncState = SyncState.SYNCED,
             ),

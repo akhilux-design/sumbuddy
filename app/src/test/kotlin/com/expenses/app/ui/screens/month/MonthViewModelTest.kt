@@ -6,6 +6,7 @@ import com.expenses.app.data.repository.TestClock
 import com.expenses.app.data.repository.TestDatabase
 import com.expenses.app.data.repository.TestZone
 import com.expenses.app.data.repository.nov
+import com.expenses.app.ui.screens.stats.StatsBuilder
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.YearMonth
@@ -101,6 +102,38 @@ class MonthViewModelTest {
         assertEquals(4, state.days.sumOf { it.items.size })
         assertEquals(3, state.count)
     }
+
+    /** The month's rows and Statistics, one tap away, say the same percentages, and they add up to 100. */
+    @Test fun thePercentagesAreTheOnesStatisticsShows() = runTest {
+        db.expenses.addManual(1_845_800, null, Category.OTHER, occurredAt = nov(3))
+        db.expenses.addManual(89_050, null, Category.FOOD, occurredAt = nov(4))
+        db.expenses.addManual(61_240, null, Category.MEDICAL, occurredAt = nov(5))
+        db.expenses.addManual(49_950, null, Category.FUN, occurredAt = nov(6))
+        val vm = MonthViewModel(SavedStateHandle(), november, db.expenses, TestClock)
+        backgroundScope.launch { vm.state.collect {} }
+
+        val rows = vm.state.first { it != null && it.spentMinor == 2_046_040L && it.categories.size == 4 }!!.categories
+
+        assertEquals(listOf(90, 4, 3, 3), rows.map { it.percent })
+        assertEquals(statistics(), rows)
+    }
+
+    /** Equal amounts too: the same row comes first and has the point that is left over. */
+    @Test fun equalAmountsAreInStatisticsOrder() = runTest {
+        listOf(Category.SHOPPING, Category.FUN, Category.MEDICAL).forEach { db.expenses.addManual(20_000, null, it, occurredAt = nov(7)) }
+        val vm = MonthViewModel(SavedStateHandle(), november, db.expenses, TestClock)
+        backgroundScope.launch { vm.state.collect {} }
+
+        val rows = vm.state.first { it?.categories?.size == 3 }!!.categories
+
+        assertEquals(listOf(34, 33, 33), rows.map { it.percent })
+        assertEquals(statistics(), rows)
+    }
+
+    /** What Statistics lists under Category for November. */
+    private suspend fun statistics(): List<MonthCategory> = StatsBuilder.categoriesOf(
+        db.expenses.observeAddedBetween(november.atDay(1), november.atEndOfMonth()).first().map { Triple(it.expense.category, it.customCategory, it.expense.myShareMinor) },
+    )
 
     @Test fun nextMonthIsRefusedInTheCurrentMonth() = runTest {
         val vm = viewModel()
