@@ -105,8 +105,50 @@ class MoneyInKindTest {
         for ((index, body) in bodies.withIndex()) assertNull("message $index", read("VM-HDFCBK", body).moneyIn)
         val byNeft = "Rs 85,000.00 credited to A/c XX4521 on 30-11-26 by NEFT from ACME TECHNOLOGIES PVT LTD. Remarks: SALARY NOV. -HDFC Bank"
         assertEquals(MoneyInKind.SALARY, read("VM-HDFCBK", byNeft).moneyIn)
+        // IMPS is how friends pay too: the bank prints their note as it prints an employer's, so such a salary is asked about once.
         val byImps = "Rs 85,000.00 credited to A/c XX4521 on 30-11-26. Info: IMPS-632012340001-ACME TECHNOLOGIES-SALARY NOV. -HDFC Bank"
-        assertEquals(MoneyInKind.SALARY, read("VM-HDFCBK", byImps).moneyIn)
+        assertNull(read("VM-HDFCBK", byImps).moneyIn)
+    }
+
+    /** SALARY is counted unasked, so the word alone is not enough: it must say what the money is. Banks print it around any money in. */
+    @Test
+    fun theWordSalaryAroundOtherMoneyIsNoSalary() {
+        val byImps = listOf(
+            "Rs 1,200.00 credited to HDFC Bank A/c XX4521 on 16-11-26 by IMPS from RAHUL MENON. Salary offers: flat 10% off on Myntra till 30 Nov.",
+            "Rs 1,200.00 credited to HDFC Bank Salary Family A/c XX4521 on 16-11-26 by IMPS from RAHUL MENON.",
+            "Dear Customer, Your State Bank Salary Package Account XX4521 is credited with INR 5,007.00 on 16/11/26 through IMPS from RAHUL MENON. -SBI",
+            "Rs.5,042.00 credited to your Kotak Salary Plus Account X4521 by cash deposit on 16-11-26.",
+            "INR 5,056.00 credited to A/c no. XX4521 on 16-11-26. Info - IMPS/RAHUL MENON. Get your salary in Axis Bank and enjoy zero balance. - Axis Bank",
+            "Your A/C XXXXXXX4521 is credited by INR 5,063.00 on 16/11/26 09:00 for CASH DEPOSIT. Move your salary to IDFC FIRST Bank and earn more. New Bal :INR 9,000.00",
+            "Rs 5,140.00 credited to HDFC Bank A/c XX4521 (Salary) on 16-11-26 by IMPS from RAHUL MENON.",
+            "Update! INR 1,200.00 deposited in HDFC Bank A/c XX4521 on 16-NOV-26 for IMPS-632012340001-RAHUL MENON-HDFC-XXXX1234-MAID SALARY. Avl bal INR 5,000.00.",
+            "Dear Customer, your ICICI Bank Account XX452 has been credited with INR 1,200.00 on 16-Nov-26. Info: IMPS-632012340001-MAID SALARY-RAHUL MENON. Available balance is INR 7,000.00",
+        )
+        val byNeft = byImps.map { it.replace("IMPS", "NEFT").replace("cash deposit", "NEFT").replace("CASH DEPOSIT", "NEFT") }
+        val others = listOf(
+            "Rs 1,200.00 credited by NEFT from RAHUL MENON to HDFC Bank Salary Family A/c XX4521 on 16-11-26.",
+            "Rs 1,200.00 credited to HDFC Bank A/c XX4521 on 16-11-26 by NEFT from RAHUL MENON. Remarks: salary of cook",
+            "Rs 1,200.00 credited to HDFC Bank A/c XX4521 on 16-11-26 by NEFT from RAHUL MENON. Your salary is credited early with HDFC Bank.",
+            "Rs 1,200.00 credited to HDFC Bank A/c XX4521 on 16-11-26 by cash deposit. For salary accounts, see the app.",
+            "Rs 1,200.00 credited to HDFC Bank A/c XX4521 on 16-11-26 for Cheque no 001234. Is your salary with us?",
+            "Rs 1,200.00 credited to A/c XX4521 on 16-11-26 by NEFT from SALARY CAFE. -HDFC Bank",
+        )
+        for ((index, body) in (byImps + byNeft + others).withIndex()) assertNull("message $index", read("VM-HDFCBK", body).moneyIn)
+    }
+
+    /** A salary into an account of any of those names, and in the banks' other words, is still counted by itself. */
+    @Test
+    fun whatIsSaidToBeASalaryIsOne() {
+        val bodies = listOf(
+            "Salary for Nov of Rs 48,000.00 credited to your Salary Family Account XX4521 on 30-11-26. -Axis Bank",
+            "Rs 48,000.00 credited to HDFC Bank Salary Family A/c XX4521 on 30-11-26. Info: SALARY NOV 2026",
+            "Update! INR 48,000.00 deposited in HDFC Bank A/c XX4521 on 30-NOV-26 for NEFT Cr-CITI0000004-ACME TECHNOLOGIES PVT. LTD.-SALARY NOV-CITIN26334456789. Avl bal INR 55,000.00.",
+            "INR 48,000.00 credited to your A/c XX452 towards your salary. Avl bal INR 55,000.00",
+            "UPDATE: INR 48,000.00 deposited in HDFC Bank A/c XX4521 on 30-NOV-26 for SALARY CREDIT-ACME CORP. Avl bal INR 55,000.00",
+            "Dear Customer, Your A/C XXXXX7788 has a credit by Salary of Rs 48,000.00 on 30/11/26. Avl Bal Rs 55,000.00.-SBI",
+            "Dear Customer, INR 48,000.00 credited to your A/c No XX7788 on 30/11/2026 through NEFT with UTR HDFCN26334987654 by ACME CORP, INFO: BATCHID:0001 SALARY NOV-SBI",
+        )
+        for ((index, body) in bodies.withIndex()) assertEquals("message $index", MoneyInKind.SALARY, read("VM-HDFCBK", body).moneyIn)
     }
 
     /** W14 review (BW14a-7): SALARY is counted as income unasked, so a salary the person paid to someone is never one. */

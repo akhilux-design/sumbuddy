@@ -556,7 +556,9 @@ and `ui/screens/income/`.
 
 - **What counts.** Money in counts as income only when the person typed it, the bank's message calls it salary, the
   payer was chosen with "Every time from …", or the person tapped "Count as income". Everything else stays plain money
-  in, which adds to nothing. A refund, cashback, a reversal, a bank's loan and money into a card or wallet are never
+  in, which adds to nothing. The bank calls it salary only where it says what the money is ("towards SALARY NOV"), never by the
+  name of a salary account or an offer, and never by UPI or IMPS, where a friend's note says it too: such a salary is asked about
+  once. A refund, cashback, a reversal, a bank's loan and money into a card or wallet are never
   income by themselves.
 - **Five kinds:** Salary, Pocket money, Gift, Interest and Other income. They are fixed, and the person's own
   categories are for spending only.

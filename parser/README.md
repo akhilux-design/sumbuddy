@@ -236,19 +236,23 @@ again in memory (`readIgnoringSkips` gives the same kind) when a page needs it. 
 | `CASHBACK` | cashback, cash back |
 | `LOAN` | disbursed, disbursal, disbursement, salary advance (also "SALARY ADV", "Salary Adv.", "Advance Salary", "SAL ADV"), loan |
 | `INTEREST` | Int.Pd, interest |
-| `SALARY` | salary, SLRY, payroll, only when no word of a kind above is in the message |
+| `SALARY` | salary, SLRY, payroll, only where they say what the money is, and when no word of a kind above is in the message |
 
 - The first row that matches wins. A salary word next to any other kind's word is never `SALARY` ("salary advance ...
   disbursed" is `LOAN`, a refund of tax cut from a salary is `REFUND`), so `SALARY`, the one kind the app counts as
   income by itself, is said only when nothing else is.
-- A salary or payroll account ("credited to your Salary A/c XX4521 by UPI from ...") is the account's kind, not a
-  salary word, however the bank names it: "Salary Account", "Salary Acc", "Salary-A/c", "Salary Savings A/c",
-  "SALARY SB A/C", or "Salary Savings XX7788" with no account word. A payslip's "salary advice" is still a salary word.
-- Money in by UPI is never `SALARY`: friends type "salary of cook" or "maid salary" in its note. Nor does the word count in a note
-  ("Remarks: ...", "IMPS/P2A/632012340001/RAHUL MENON/maid salary"), but by NEFT and RTGS, where the employer types it.
-- `SALARY` is counted as income without asking, so it must be the person's own: a salary "credited to the beneficiary
-  account", "to payee account" or to an account named after someone ("to RAMESH K A/c XX8812") is one they paid, and an advert ("Move your salary to ... and get Rs 5,000 credited", or a salary word with an
-  offer or "T&C" and no account digits) is none. Both still read as money in with no kind. The amount must be the
+- `SALARY` is counted as income without asking, so the word alone is not enough. It counts only where it says what the money is:
+  the salary came ("Your salary has been credited", "Salary for Nov of Rs 48,000 credited", also in the sentence before the
+  amount), the money is for one ("towards your salary", "a credit by Salary of Rs 45,000"), the narration has a field of its own for it
+  ("Info: SALARY OCT 2026-SBI", "NEFT-UTIBN26334-SLRY NOV26", "INFO: BATCHID:0001 SALARY NOV"), or the payer is named so ("by NEFT
+  from ACME PAYROLL"). An account's name ("Salary A/c", "Salary Family A/c", "Salary Package Account", "A/c XX4521 (Salary)"), an offer after the
+  payment ("Salary offers: flat 10% off", "Move your salary to ...") and a friend's note ("MAID SALARY", "Remarks: salary of cook") say
+  nothing. A salary in any other words is plain money in, and Home asks about it.
+- Money in by UPI, IMPS or cheque, or into a card or wallet, is never `SALARY`: friends pay so, and the bank prints the note they type as it prints an
+  employer's. Nor does the word count in a note ("Remarks: ...", "/P2A/..."), but by NEFT and RTGS, where the employer types it.
+- It must be the person's own: a salary "credited to the beneficiary account", "to payee account" or to an account named after
+  someone ("to RAMESH K A/c XX8812") is one they paid, and an advert ("Get your salary credited to ... and win Rs 5,000 credited", or
+  a salary word with an offer or "T&C" and no account digits) is none. Both still read as money in with no kind. The amount must be the
   salary's too: "Your salary is credited! Make it grow: open an FD of Rs 10,000" and "Salary credited to your account?
   Pay Rs 999 for ..." are none, by the words before the amount or the question mark.
 - A debit never gets a kind, whatever it says ("Info: SALARY NOV" paid to staff).
