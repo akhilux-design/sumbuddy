@@ -599,8 +599,8 @@ The Figma page "Website", on both boards, in the same eight frames as for 0.4.0 
 - **Phone edges.** The phones in the hero, and on Desktop in "A look inside", are 1 or 2 px larger than the frames
   around them, which cut their outline. Clip content is off on those frames (`Hero row`, `Shot/...`, `Row` and `Wrap`),
   so the outline is whole, as on the site.
-- **Sizes.** Home 1440 x 5650 and 360 x 8695, Privacy 1440 x 7203 and 360 x 14585. The Light board stays 200 below the
-  taller Dark board. Privacy Desktop's height is odd, so its half-size PNG is 3,601 high.
+- **Sizes.** Home 1440 x 5650 and 360 x 8695, Privacy 1440 x 7227 and 360 x 14633. The Light board stays 200 below the
+  taller Dark board. Privacy Desktop's height is odd, so its half-size PNG is 3,613 high.
 - Exported: the JSON outline and both PNGs of `07-website/00` to `03`. `04-skip-link-focus` did not change.
 - **Checked:** every text of the eight frames equals `index.html`, `_includes/` and `PRIVACY.md` word for word (the
   policy with Jekyll's curly quotes). Light has the same layers, sizes and texts as Dark. Against the page just before

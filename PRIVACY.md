@@ -129,7 +129,7 @@ The server stores only what you put in a shared place:
   friend that is exactly what they owe you. The group then gets who paid whom, the amount, how it was paid, the date
   and a mark that it was matched from a message, never the message. If you chose "Yes, every month" for a payment you
   split, later payments to the same person or shop are split and shared the same way, without asking. A payment read
-  from an email always waits for you.
+  from an email always waits for you, and so does one from an app's notification whose wording SumBuddy does not know.
 - **Friends without the app:** when you add a friend who does not use SumBuddy, the name and phone number you type, or
   pick from your contacts, are stored and shown to the group. SumBuddy has no contacts permission: Android's contact
   picker gives it only the name and number of the one contact you pick. Their phone number is never shown on the web
