@@ -151,6 +151,46 @@ class MoneyInKindTest {
         for ((index, body) in bodies.withIndex()) assertEquals("message $index", MoneyInKind.SALARY, read("VM-HDFCBK", body).moneyIn)
     }
 
+    /**
+     * The narrations in which banks print a salary and nothing else: Home asks about none of these, as they name no payer and no NEFT, so
+     * one that is not counted is missing from the month's income.
+     */
+    @Test
+    fun aSalaryInABanksOwnNarrationIsOne() {
+        val bodies = listOf(
+            "ICICI Bank Account XX901 credited:Rs. 72,000.00 on 15-Nov-26. Info INF*000012345678*SALARY NOV 2026. Available Balance is Rs. 81,200.00.",
+            "ICICI Bank Account XX901 credited:Rs. 72,000.00 on 15-Nov-26. Info INF*000012345678*SALARY. Available Balance is Rs. 81,200.00.",
+            "Update! INR 72,000.00 deposited in HDFC Bank A/c XX4521 on 31-OCT-26 for OCT SALARY.Avl bal INR 81,000.00.",
+            "Update! INR 72,000.00 deposited in HDFC Bank A/c XX4521 on 31-OCT-26 for SALARY.Avl bal INR 81,000.00.",
+            "Your A/C XXXXXXX4521 is credited by INR 72,000.00 on 31/10/26 18:20 for OCT 2026 SALARY. New Bal :INR 81,000.00.",
+            "Ac XXXXXXXX00004521 Credited with Rs.72000.00 ,31-10-2026 18:20:12 thru SALARY OCT 2026. Aval Bal 81000.00 CR -PNB",
+            "Rs.72000 Credited to A/c ...4521 thru TRF/SALARY OCT 26/ACME. Total Bal:Rs.81000CR. Avlbl Amt:Rs.81000 - Bank of Baroda",
+            "A/c *4521 Credited for Rs:72000.00 on 31-10-2026 18:20:20 by Salary Avl Bal Rs:81000.00. -Union Bank of India",
+            "Your Account x004521x has been CREDITED for Rs.72000.00 on 31/10/2026 by SALARY.Balance is Rs.81000.00 -Karnataka Bank",
+            "Rs 72000.00 credited to your A/c XX4521 on 31OCT2026 18:20:20. SALARY OCT. BAL-Rs.81000.00 -Federal Bank",
+            "Dear Customer, Your A/c X4521 is credited with Rs.72000.00 on 31-10-26. Info: BY SALARY. Final balance is Rs.81000.00 -South Indian Bank",
+        )
+        for ((index, body) in bodies.withIndex()) assertEquals("message $index", MoneyInKind.SALARY, read("VM-HDFCBK", body).moneyIn)
+    }
+
+    /** The word in the same places as something else: someone else's salary, a name that starts like a month, an offer, a friend's UPI or IMPS. */
+    @Test
+    fun theWordInANarrationIsNoSalaryWhenItNamesSomethingElse() {
+        val bodies = listOf(
+            "ICICI Bank Account XX901 credited:Rs. 2,000.00 on 15-Nov-26. Info INF*000012345678*MAID SALARY. Available Balance is Rs. 81,200.00.",
+            "ICICI Bank Account XX901 credited:Rs. 2,000.00 on 15-Nov-26. Info IMPS*000012345678*SALARY NOV. Available Balance is Rs. 81,200.00.",
+            "Update! INR 2,000.00 deposited in HDFC Bank A/c XX4521 on 31-OCT-26 for MAYA SALARY.Avl bal INR 81,000.00.",
+            "Update! INR 2,000.00 deposited in HDFC Bank A/c XX4521 on 31-OCT-26 for COOK OCT SALARY.Avl bal INR 81,000.00.",
+            "Ac XXXXXXXX00004521 Credited with Rs.2000.00 ,31-10-2026 18:20:12 thru UPI/632012340001/SALARY OCT. Aval Bal 81000.00 CR -PNB",
+            "Ac XXXXXXXX00004521 Credited with Rs.2000.00 ,31-10-2026 18:20:12 thru SALARY A/C XX8812. Aval Bal 81000.00 CR -PNB",
+            "Rs 2000.00 credited to your A/c XX4521 on 31-10-26 for SALARY BALANCE OF MAID. BAL-Rs.81000.00 -Federal Bank",
+            "Rs 2000.00 credited to your A/c XX4521 on 31-10-26 by NEFT from RAHUL MENON MAID SALARY Avl Bal Rs:81000.00",
+            "Rs 2000.00 credited to your A/c XX4521 on 31-10-26 by NEFT from RAHUL MENON.\nSalary\nOffers for you in the app",
+            "Rs 2000.00 credited to your A/c XX4521 on 31-10-26 by NEFT from RAHUL MENON. Oct salary offers are here.",
+        )
+        for ((index, body) in bodies.withIndex()) assertNull("message $index", read("VM-HDFCBK", body).moneyIn)
+    }
+
     /** W14 review (BW14a-7): SALARY is counted as income unasked, so a salary the person paid to someone is never one. */
     @Test
     fun aSalaryCreditedToABeneficiaryIsNotThePersonsSalary() {

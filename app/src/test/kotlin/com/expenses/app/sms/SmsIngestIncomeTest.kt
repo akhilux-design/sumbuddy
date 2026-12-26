@@ -85,6 +85,16 @@ class SmsIngestIncomeTest {
         assertEquals(0L, test.expenses.observeMonthTotal(november).first())
     }
 
+    /** ICICI prints a salary with stars and names no payer: Home would not ask, so it counts by itself or is missing without a word. */
+    @Test fun aSalaryInABanksNarrationCountsAndAMaidsDoesNot() = runTest {
+        val salary = read("VM-ICICIB", ICICI_SALARY, nov(15))
+        val maid = read("VM-ICICIB", ICICI_SALARY.replace("72,000.00", "2,000.00").replace("SALARY NOV 2026", "MAID SALARY"), nov(16), id = 2)
+
+        assertEquals(Category.SALARY, salary.category)
+        assertEquals(Category.OTHER, maid.category)
+        assertEquals(7_200_000L, test.expenses.income())
+    }
+
     @Test fun aSalaryIntoACreditCardDoesNotCount() = runTest {
         val credit = read("VM-HDFCBK", CARD_SALARY, nov(2))
 
@@ -780,6 +790,8 @@ class SmsIngestIncomeTest {
     private companion object {
         const val SALARY_PAID_OUT =
             "NEFT of Rs.15,000.00 for SALARY NOV to RAMESH K has been credited to the beneficiary account on 10-11-26. Ref 632011112222"
+        const val ICICI_SALARY =
+            "ICICI Bank Account XX901 credited:Rs. 72,000.00 on 15-Nov-26. Info INF*000012345678*SALARY NOV 2026. Available Balance is Rs. 81,200.00."
         const val SALARY_ADVERT = "Move your salary to HDFC Bank and get Rs 5,000 credited to your A/c. T&C apply."
         const val GPAY = "com.google.android.apps.nbu.paisa.user"
         const val PHONEPE = "com.phonepe.app"

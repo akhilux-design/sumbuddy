@@ -606,8 +606,16 @@ internal object Classifier {
     private const val FOR_A_MONTH =
         "(?:[\\s_-]+advice)?(?:\\s(?:for|of)(?:\\sthe)?(?:\\smonth)?(?:\\sof)?)?[\\s_-]?(?:(?:$MONTHS)[a-z]*|20\\d\\d|\\d{1,2}[-/](?:20)?\\d\\d)"
 
+    /** The month before the word: "OCT SALARY", "October 2026 Salary". A whole month's name, so never "MAYA SALARY". */
+    private const val ITS_MONTH =
+        "(?:(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)" +
+            "(?:[\\s'-]?(?:20)?\\d\\d)?[\\s-])?"
+
     /** What stands after a salary word that is what the money is: its month, its amount, the next field of the narration, who paid it, or nothing. */
     private const val SALARY_ENDS = "(?:\\s(?:credit|payment))?(?:$FOR_A_MONTH|\\s?(?:[-/]|$)|\\s(?:from|by|on|of\\s(?:Rs|INR))\\b)"
+
+    /** The same, or the account's balance: "by Salary Avl Bal Rs", "for SALARY.Avl bal"; not "salary balance of". */
+    private const val SALARY_OR_BALANCE = "(?:$SALARY_ENDS|(?:[.\\s]\\s?(?:avl|aval|avail(?:able)?|total|new)\\.?\\s|\\.)bal(?:ance)?\\b)"
 
     /** "Your salary has been credited", "Salary for Nov of Rs 48,000 credited", "salary is here"; not "Get your salary credited". */
     private val SALARY_CAME = rx(
@@ -618,15 +626,21 @@ internal object Classifier {
 
     /**
      * What the bank or the employer says the money is for: "Info: SALARY OCT 2026-SBI", "NEFT-UTIBN26334-SLRY NOV26",
-     * "INFO: BATCHID:0001 SALARY NOV". Never "MAID SALARY".
+     * "INFO: BATCHID:0001 SALARY NOV", "Info INF*000012345678*SALARY NOV", "Info: BY SALARY". Never "MAID SALARY".
      */
     private val SALARY_NARRATED = rx(
-        "(?:\\b(?:info|remarks?|narration|description|particulars)\\b|\\b(?:NEFT|RTGS|ACH)\\b)(?:[^\\n]*[/:-])?\\s?(?:\\d+\\s)?$SALARY_WORD$SALARY_ENDS",
+        "(?:\\b(?:info|remarks?|narration|description|particulars)\\b|\\b(?:NEFT|RTGS|ACH)\\b)(?:[^\\n]*[/:*-])?\\s?(?:by\\s)?(?:\\d+\\s)?$ITS_MONTH$SALARY_WORD$SALARY_OR_BALANCE",
     )
 
-    /** The same inside the amount's own sentence: "towards your salary", "a credit by Salary of Rs 45,000", and a payer that is named so: "by NEFT from ACME PAYROLL", "from NIMBUS LABS SALARY_NOV26". */
+    /** A sentence or line that is only a salary and its month: "SALARY OCT 2026". The word alone may head an offer. */
+    private val SALARY_ALONE = rx("^\\s*$SALARY_WORD$FOR_A_MONTH(?:[\\s'-]?\\d{2,4})?\\s*$")
+
+    /**
+     * The same inside the amount's own sentence: "towards your salary", "a credit by Salary of Rs 45,000", "thru SALARY OCT 2026", "thru
+     * TRF/SALARY OCT 26", and a payer that is named so: "by NEFT from ACME PAYROLL", "from NIMBUS LABS SALARY_NOV26".
+     */
     private val SALARY_BESIDE_AMOUNT = rx(
-        "\\b(?:towards|for|as|by)\\s(?:(?:the|your|monthly|net)\\s){0,2}$SALARY_WORD$SALARY_ENDS" +
+        "\\b(?:towards|for|as|by|thru|through)\\s(?:TRF/)?(?:(?:the|your|monthly|net)\\s){0,2}$ITS_MONTH$SALARY_WORD$SALARY_OR_BALANCE" +
             "|\\b(?:from|by)\\s(?:(?!\\s(?:to|in|into|on|at)\\s)[^/:;,\\n-]){2,60}[\\s_]$SALARY_WORD$SALARY_ENDS",
     )
 
@@ -662,7 +676,8 @@ internal object Classifier {
      * hold no word of another kind: a refund of tax cut from a salary, a salary advance or interest paid into a salary account is
      * none. Nor is a salary the person paid to someone ([TO_BENEFICIARY], [TO_SOMEONES_ACCOUNT]) or an advert ([OFFERED_CREDIT], or an
      * offer that names no account). Money by UPI, IMPS or cheque never is one ([NO_SALARY_BY]), nor is it for a word in the note a
-     * person typed ([NOTE]), but by NEFT and RTGS, where the employer types it. Whatever is left out is plain money in: Home asks.
+     * person typed ([NOTE]), but by NEFT and RTGS, where the employer types it. Whatever is left out is plain money in: Home asks about
+     * it only when it is a bank transfer from a payer that reads like a company.
      */
     fun moneyIn(text: String, direction: Direction, channel: Channel): MoneyInKind? {
         if (direction != Direction.CREDIT) return null
@@ -674,10 +689,10 @@ internal object Classifier {
 
     /**
      * Whether [text] says that the amount it reads is a salary. Its sentence says so, or it says that money came and another one names
-     * what for ([SALARY_NARRATED]) or opened with the salary ("Your salary has been credited! Amount: Rs 50,000"). The word alone is
-     * not enough: banks print it in an account's name ("Salary Family A/c", "A/c XX4521 (Salary)") and in offers after the
-     * payment ("Salary offers: flat 10% off", "Move your salary to"). Never in a question, nor when the words before the amount tell
-     * the person to do something with it ("Your salary is credited! Make it grow: open an FD of Rs 10,000").
+     * what for ([SALARY_NARRATED], [SALARY_ALONE]) or opened with the salary ("Your salary has been credited! Amount: Rs 50,000"). The
+     * word alone is not enough: banks print it in an account's name ("Salary Family A/c", "A/c XX4521 (Salary)") and in offers after
+     * the payment ("Salary offers: flat 10% off", "Move your salary to"). Never in a question, nor when the words before the amount
+     * tell the person to do something with it ("Your salary is credited! Make it grow: open an FD of Rs 10,000").
      */
     private fun isSalary(text: String): Boolean {
         val amount = Amounts.payment(text, Amounts.all(text)) ?: return false
@@ -690,7 +705,8 @@ internal object Classifier {
         var said = false
         var from = 0
         Sentences.without(text) { words, end ->
-            if (end != "?") said = said || SALARY_NARRATED.containsMatchIn(words) || (from < at.first && SALARY_CAME.containsMatchIn(words))
+            val names = SALARY_NARRATED.containsMatchIn(words) || SALARY_ALONE.matches(words)
+            if (end != "?") said = said || names || (from < at.first && SALARY_CAME.containsMatchIn(words))
             from += words.length + (end?.length ?: 0)
             false
         }
