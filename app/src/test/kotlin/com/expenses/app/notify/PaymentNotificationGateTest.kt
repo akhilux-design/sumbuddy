@@ -112,6 +112,30 @@ class PaymentNotificationGateTest {
         assertEquals("HDFC Bank: Rs.250.00 debited\nRahul: Dinner?", reader.postOf(sbn(GMAIL, notification = inbox))!!.notification.text)
     }
 
+    /** What the big text takes the place of, and the small lines, may say what it does not. */
+    @Test fun whatTheTextDoesNotRepeatIsGivenBesideIt() = runTest {
+        fun alert(shown: Notification.Builder.() -> Unit) =
+            Notification.Builder(app, CHANNEL).setContentTitle("Rahul paid you ₹200.00").apply(shown).build()
+
+        val pending = alert { setContentText("This payment is pending").setStyle(Notification.BigTextStyle().bigText("Tap to view.")) }
+        assertEquals("Tap to view.", reader.postOf(sbn(GPAY, notification = pending))!!.notification.text)
+        assertEquals("This payment is pending", reader.postOf(sbn(GPAY, notification = pending))!!.notification.alsoShown)
+        val small = alert { setContentText("Tap to view.").setSubText("Payment request") }
+        assertEquals("Payment request", reader.postOf(sbn(GPAY, notification = small))!!.notification.alsoShown)
+
+        // The big text goes on where the text was cut, or says the same: nothing more is shown.
+        for (short in listOf("Tap to…", "Tap to view.", "Tap  to view.", "", " ")) {
+            val same = alert { setContentText(short).setStyle(Notification.BigTextStyle().bigText("Tap to view.")) }
+            assertEquals(short, "", reader.postOf(sbn(GPAY, notification = same))!!.notification.alsoShown)
+        }
+        // A blank big text shows the text.
+        val blank = alert { setContentText("Tap to view.").setStyle(Notification.BigTextStyle().bigText(" ")) }
+        assertEquals("Tap to view.", reader.postOf(sbn(GPAY, notification = blank))!!.notification.text)
+        // An email's small line is the mail account.
+        val email = alert { setContentText("Tap to view.").setSubText("someone@example.com") }
+        assertEquals("", reader.postOf(sbn(GMAIL, notification = email))!!.notification.alsoShown)
+    }
+
     @Test fun anAppNotListedIsNeverRead() = runTest {
         for (other in listOf("com.whatsapp", "com.akhilux.xpense", "com.akhilux.xpense.debug", "com.google.android.apps.messaging")) {
             assertNull(other, reader.postOf(sbn(other)))

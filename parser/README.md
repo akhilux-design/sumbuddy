@@ -268,8 +268,10 @@ list).
 by "Do this every time", count as income) only when it is plain: the whole notification, title and text, is one of the
 known forms of its own app, word for word (`PlainForms`; the app says which app it is with `AppNotification.knownAs`). The
 names, the amount, the digits and the UPI ID are the only free parts. One line more, a note included, and the alert is not
-plain: no source shows such a line, and it may say that the payment failed. Nor is it when the name holds a word of a
-sentence or of money ("Remind Rahul paid you ₹200.00", "Rahul Hasn't paid you ₹200.00", "UPI Lite"). Then
+plain: no source shows such a line, and it may say that the payment failed. That holds for a line shown only beside the text too
+(`AppNotification.alsoShown`: the text its opened form replaces, the small lines). Nor is it plain when the name holds a word of a
+sentence or of money ("Remind Rahul paid you ₹200.00", "Rahul Hasn't paid you ₹200.00", "UPI Lite"), or, for money in, starts with a
+digit, holds "&" or a comma, or is somebody's something ("Rahul's friend"). Otherwise
 `ParsedPayment.plain` is true. It is also true for every SMS, which acts as in 0.4.0, and never for an email. The forms:
 
 | App | Title | Text |
@@ -298,7 +300,8 @@ So the rules below only decide whether an alert is listed:
   else: cashback or a reward, an earlier attempt, another payment with an amount and a name of its own, a friend's request,
   what happens if a payment fails, or a thing in a friend's note ("for the pending electricity bill", "Failed movie plan refund").
   "Payment is processing", "On hold", "In progress" and "your bank is yet to confirm" count as pending, "Transaction reversed" and
-  "Money was returned" under a payment as failed.
+  "Money was returned" under a payment as failed. So does such a word in a line shown only beside the text (`alsoShown`), which is
+  read for nothing else.
 - "Rs." and "Re." before a number end no sentence.
 - Money that reached someone else is money out, to them: "₹1,200 received by Rahul", "Rahul Menon has received ₹500 from
   you", "Refunded ₹450 to Rahul Menon". "₹20,000 credited to Suresh Kumar's bank account" tells of a payment that had its own alert: `NOT_FINANCIAL`.

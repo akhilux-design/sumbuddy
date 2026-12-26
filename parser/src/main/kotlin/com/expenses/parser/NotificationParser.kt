@@ -42,7 +42,8 @@ import java.time.temporal.ChronoUnit
  * - **"Failed", "pending" and "requested" count anywhere in the alert,** also in a line of their own below a payment that
  *   reads as done ("Status: Pending", "Payment is processing", "Transaction reversed"), unless the line clearly speaks of something else ([saidOfThePayment]): cashback, an
  *   earlier attempt, another payment with its own amount and name, a thing in a friend's note ("pending rent"), or what to do if a
- *   payment fails.
+ *   payment fails. So do they in a line the notification shows beside its text ([AppNotification.alsoShown], [notMade]), which is
+ *   read for nothing else.
  * - **Direction:** money in for "paid you" ("Rahul Menon paid you ₹200.00"), "received" and "credited to your"; money
  *   out for "paid", "sent", "debited", "spent" and "payment of ... successful", besides every SMS word. Money that someone
  *   else received ([reached]) is money out; money sent to the person's own account ([toYou]) is money in.
@@ -86,7 +87,8 @@ class NotificationParser(private val zone: ZoneId = ZoneId.of("Asia/Kolkata")) {
         val said = saidOfThePayment(skipText)
         val early = Classifier.earlySkip(skipText, completed).takeIf { it == SkipReason.OTP } ?: Classifier.earlySkip(said.text, completed)
         if (early != null) return ParseResult.Skipped(early)
-        if (notDone(said.text) || isUndone(said, skipText) || failedLater(paragraphs)) return ParseResult.Skipped(SkipReason.FAILED)
+        if (notDone(said.text) || isUndone(said, skipText, whole) || failedLater(paragraphs)) return ParseResult.Skipped(SkipReason.FAILED)
+        notMade(notification.alsoShown)?.let { return ParseResult.Skipped(it) }
         if (isOffer(skipText) || Classifier.isEmiOffer(Classifier.withoutSafetyFooters(asIs))) return ParseResult.Skipped(SkipReason.PROMOTION)
         if (isRecap(skipText)) return ParseResult.Skipped(SkipReason.NOT_FINANCIAL)
         if (notification.kind == AppKind.PAYMENT_APP && isSomeoneElsesPayment(skipText)) return ParseResult.Skipped(SkipReason.NOT_FINANCIAL)
@@ -423,6 +425,22 @@ class NotificationParser(private val zone: ZoneId = ZoneId.of("Asia/Kolkata")) {
     }
 
     /**
+     * What the lines an alert shows beside its text ([AppNotification.alsoShown]) say against its payment: that it failed, was
+     * taken back or waits. Null when they say nothing of it, or speak of something else ([OTHER_MATTER]).
+     */
+    private fun notMade(alsoShown: String): SkipReason? {
+        val lines = alsoShown.lines().map(Classifier::normalise).filter { it.isNotEmpty() }
+        val said = Sentences.without(lines.joinToString("\n")) { words, _ -> OTHER_MATTER.containsMatchIn(words) || REWARD.containsMatchIn(words) }
+        val early = Classifier.earlySkip(said, null)
+        return when {
+            early == SkipReason.FAILED || notDone(said) || TAKEN_BACK.containsMatchIn(said) || STATUS_FAILED.containsMatchIn(said) -> SkipReason.FAILED
+            lines.any(FAILED_LATER::containsMatchIn) -> SkipReason.FAILED
+            early == SkipReason.REQUEST || PENDING.containsMatchIn(said) -> SkipReason.REQUEST
+            else -> null
+        }
+    }
+
+    /**
      * True when the alert says that the payment did not happen ([NOT_DONE]). Left out are words that ask or advise ("If you
      * haven't made this payment, call", "Didn't make this payment?", "Never pay anyone to receive money") and those about the
      * person's profile ("Your KYC is not completed"): none of them says anything of the payment.
@@ -434,14 +452,14 @@ class NotificationParser(private val zone: ZoneId = ZoneId.of("Asia/Kolkata")) {
     }
 
     /**
-     * True when a line beside the payment says that it was taken back: "Transaction reversed", "Money was returned to Rahul". Not when
-     * the amount's own sentence tells of money that came back ("₹320 refunded by Blue Tokai"), nor for what would happen ("If it fails,
-     * the money is returned").
+     * True when a line beside the payment says that it was taken back: "Transaction reversed", "Money was returned to Rahul", or, anywhere
+     * in the [whole] notification, that its status is so ("Transaction Status: REVERSED"). Not when the amount's own sentence tells of
+     * money that came back ("₹320 refunded by Blue Tokai"), nor for what would happen ("If it fails, the money is returned").
      */
-    private fun isUndone(said: Said, text: String): Boolean {
+    private fun isUndone(said: Said, text: String, whole: String): Boolean {
         val amount = Amounts.payment(text, Amounts.all(text)) ?: return false
         if (CAME_BACK.containsMatchIn(text.substring(Sentences.around(text, amount.start)))) return false
-        return TAKEN_BACK.findAll(said.besides).any { !ADVICE.containsMatchIn(Sentences.before(said.besides, it.range.first)) }
+        return STATUS_FAILED.containsMatchIn(whole) || TAKEN_BACK.findAll(said.besides).any { !ADVICE.containsMatchIn(Sentences.before(said.besides, it.range.first)) }
     }
 
     /**
@@ -710,8 +728,13 @@ class NotificationParser(private val zone: ZoneId = ZoneId.of("Asia/Kolkata")) {
         /** The payment was taken back ([isUndone]). */
         private val TAKEN_BACK = rx(
             "(?:\\b(?:payment|transaction|txn|transfer|credit|debit|amount|money|funds?|it)|$AMOUNT)\\s+(?:(?:(?:has|have)\\s+been|was|were|is|got)\\s+)?" +
-                "(?:reversed|returned|refunded|cancell?ed|sent\\s+back)\\b",
+                "(?:reversed|returned|refunded|cancell?ed|sent\\s+back)\\b" +
+                "|\\b(?:reversed|returned|refunded)\\s+(?:it|(?:the|your)\\s+(?:payment|transaction|amount|money|funds?))\\b",
         )
+
+        /** "Transaction Status: REVERSED", also in the last line of an email's table. */
+        private val STATUS_FAILED =
+            rx("\\bstatus\\s?(?:[:=-]|is\\b|was\\b)\\s?(?:reversed|returned|refunded|cancell?ed|failed|failure|declined|rejected|unsuccessful)\\b")
         private val CAME_BACK = rx("\\b(?:refund(?:ed|s)?|reversed|reversal|returned|cash\\s?back)\\b")
 
         /** A card that pays nothing: "You earned a scratch card". */
@@ -738,7 +761,7 @@ class NotificationParser(private val zone: ZoneId = ZoneId.of("Asia/Kolkata")) {
             rx("(?:$AMOUNT|\\b(?:money|payment|amount))\\s(?:(?:has\\sbeen|was|is)\\s)?(?:successfully\\s)?received\\s+by\\s+$WHO")
 
         /** "Refunded ₹450 to Meera Pillai" (group 1): the person gave the money back. */
-        private val REFUNDED_TO = rx("\\brefunded\\s+$AMOUNT\\s+to\\s+(?=(?-i:\\p{Lu}))$WHO(?!\\s?[\\dx*•/])")
+        private val REFUNDED_TO = rx("\\brefunded\\s+$AMOUNT\\s+to\\s+(?=(?-i:\\p{Lu}))(?>$WHO)(?!\\s?[\\dx*•/])")
 
         /** After "received by" someone: the money came to the person's account or from another name, so it is not their payment. */
         private val RECEIVED_FOR_YOU = rx("\\b(?:in|into|to)\\s+your\\b|\\bto\\s+you\\b|\\bfrom\\s+(?!your?\\b)")
@@ -758,8 +781,8 @@ class NotificationParser(private val zone: ZoneId = ZoneId.of("Asia/Kolkata")) {
                 "|(\\p{L}[^\\n.,;:]{1,40}?)['’]s\\s+(?:\\p{L}+\\s+){0,2}(?:account|acct|a/c|wallet)\\b)",
         )
 
-        /** "Credited to MEERA PILLAI" (group 1, a name in capitals and no account's digits after it). */
-        private val CREDITED_TO_NAME = rx("\\bcredited\\s+to\\s+(?=(?-i:\\p{Lu}))$WHO(?!\\s?[\\dx*•/])(?!['’]s\\b)")
+        /** "Credited to MEERA PILLAI" (group 1, a whole name in capitals and no account's digits after it: not "Account XX4521"). */
+        private val CREDITED_TO_NAME = rx("\\bcredited\\s+to\\s+(?=(?-i:\\p{Lu}))(?>$WHO)(?!\\s?[\\dx*•/])(?!['’]s\\b)")
 
         /** Not the name of someone the money can reach: the person, the biller itself, or a way to pay. */
         private val NO_ONE = rx(
@@ -882,12 +905,13 @@ class NotificationParser(private val zone: ZoneId = ZoneId.of("Asia/Kolkata")) {
 
         /**
          * The payment did not happen, in words the SMS rule of failures does not know: "wasn't successful", "couldn't be
-         * completed", "not completed", "didn't go through", "no money was debited", "haven't paid".
+         * completed", "not completed", "didn't go through", "no money was debited", "haven't paid", "couldn't be credited", "not received",
+         * "has not confirmed".
          */
         private val NOT_DONE = rx(
             "(?:\\b(?:not|cannot|never|unable\\s+to|(?:was|is|has|have|could|did)nt)|n['’]t)\\s+(?:(?:be|been|yet|get)\\s+){0,2}" +
                 "(?:successful(?:ly)?|complete(?:d)?|process(?:ed)?|go\\s+through|gone\\s+through|sent|send|paid|pay|debited|made|make|done|transfer(?:red)?" +
-                "|approved|authori[sz]ed)\\b(?!\\s+by\\s+(?:you|u|me)\\b)" +
+                "|approved|authori[sz]ed|credited|received|confirmed)\\b(?!\\s+by\\s+(?:you|u|me)\\b)" +
                 "|\\bno\\s+(?:money|amount)\\s+(?:was|has\\s+been|is)\\s+(?:debited|deducted|sent|charged)\\b",
         )
 
@@ -917,9 +941,9 @@ class NotificationParser(private val zone: ZoneId = ZoneId.of("Asia/Kolkata")) {
             "(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?" +
                 "|nov(?:ember)?|dec(?:ember)?)"
 
-        /** A time a total is over: "this month", "in the last 30 days", "in November" (not "in March Cafe"). */
+        /** A time a total is over: "this month", "in the last 30 days", "in November" (not "in March Cafe"; a line below is no such name). */
         private const val OVER_A_TIME =
-            "(?:so\\s+far\\b|(?:in\\s+)?(?:this|last|the\\s+(?:last|past))\\s+(?:\\d+\\s+)?(?:days|week|month|year)|in\\s+$MONTH_NAME\\b(?!\\s(?-i:\\p{Lu}\\p{Ll})))"
+            "(?:so\\s+far\\b|(?:in\\s+)?(?:this|last|the\\s+(?:last|past))\\s+(?:\\d+\\s+)?(?:days|week|month|year)|in\\s+$MONTH_NAME\\b(?![ \\t](?-i:\\p{Lu}\\p{Ll})))"
 
         /**
          * What was spent over a time, or before, not one payment now: "across 42 payments", "to 214 people", "You paid ₹24,310 in

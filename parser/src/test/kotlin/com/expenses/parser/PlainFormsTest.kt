@@ -106,13 +106,56 @@ class PlainFormsTest {
             "Unless Meera", "Pretend Rahul", "Imagine Rahul", "Ask Rahul", "Tell Rahul", "Anyone But Rahul", "Rahul Almost", "Rahul Nearly", "Rahul Says He",
             "Rahul Must", "Rahul Could", "Rahul Should", "Rahul Wants To", "Rahul Owes", "Rahul Refused, Meera", "Rahul's Friend", "Wait Till Rahul", "Hi, Rahul",
             "Rahul Only", "Rahul And Meera", "Meera Or Rahul", "Payment From Rahul",
+            // A memory, or another time than now.
+            "1 Year Ago Rahul", "2 Years Ago Rahul Menon", "Last November Rahul", "In November Rahul", "On Monday, Rahul", "Someday Rahul", "Whenever Rahul",
+            "How Rahul", "Why Rahul", "Where Rahul", "Provided Rahul", "Unpaid Rahul", "Rahul Hardly", "Rahul Nahi",
+            // What became of the payment.
+            "Rahul Rejected", "Rahul Canceled", "Rahul Expired", "Rahul Bounced", "Rahul Scheduled", "Upcoming Rahul", "Awaiting Rahul", "Expected Rahul",
+            // More than one, or a shop: one friend's debt is not settled with it.
+            "3 Friends Rahul", "2 Rahul", "Rahul & Priya", "Rahul, Priya", "RAHUL,PRIYA", "M/S CHAI & CO", "7 Eleven Store",
         )
         for (name in names) {
             assertFalse("Google Pay: $name", isPlain(setOf(KnownApp.GOOGLE_PAY), "$name paid you ₹200.00", "Tap to view."))
             assertFalse("PhonePe: $name", isPlain(setOf(KnownApp.PHONEPE), "Money received", "$name has sent ₹300 to your bank account HDFC Bank-4521"))
         }
-        for (name in listOf("Rahul Menon", "RAHUL MENON 2", "Dr. S. D'Souza", "M/S CHAI & CO", "राहुल मेनन", "7 Eleven Store", "RAHUL A", "K VENKATESH", "Shaun O'Brien", "MD IRFAN", "Sai Ram")) {
+        for (name in listOf("Rahul Menon", "RAHUL MENON 2", "Dr. S. D'Souza", "राहुल मेनन", "RAHUL A", "K VENKATESH", "Shaun O'Brien", "MD IRFAN", "Sai Ram")) {
             assertTrue(name, isPlain(setOf(KnownApp.GOOGLE_PAY), "$name paid you ₹200.00", "Tap to view."))
+        }
+        // A shop that an autopay paid may be called so.
+        for (shop in listOf("DOMINO'S", "7 ELEVEN", "H&M", "MARKS & SPENCER")) {
+            assertTrue(shop, isPlain(setOf(KnownApp.GOOGLE_PAY), "Payment successful", "Payment for Autopay of ₹149.00 to $shop was successful. Tap to view."))
+        }
+    }
+
+    /** What a notification shows beside its title and text is no part of any form, whatever it says. */
+    @Test
+    fun aLineShownBesideTheTextMakesItAsk() {
+        for ((index, form) in forms.withIndex()) {
+            for (line in listOf("UPI", "Food order", "rahul@example.com", "₹200.00")) {
+                val read = parser.parse(AppNotification(AppKind.PAYMENT_APP, null, form.title, form.text, at, setOf(form.app), alsoShown = line))
+                assertEquals("form $index, $line", false, (read as ParseResult.Payment).payment.plain)
+            }
+            assertTrue("form $index", (parser.parse(AppNotification(AppKind.PAYMENT_APP, null, form.title, form.text, at, setOf(form.app), alsoShown = " ")) as ParseResult.Payment).payment.plain)
+        }
+    }
+
+    /** That line counts against the payment as any other does: a payment that failed or waits is not listed. */
+    @Test
+    fun aFailureShownBesideTheTextIsNoPayment() {
+        fun read(line: String): ParseResult = parser.parse(
+            AppNotification(AppKind.PAYMENT_APP, null, "Rahul Menon paid you ₹1,200.00", "Tap to view.", at, setOf(KnownApp.GOOGLE_PAY), alsoShown = line),
+        )
+        val failed = listOf(
+            "Couldn't be credited to your bank account", "Payment failed", "Failed", "The bank returned the money", "Payment reversed", "Status: Reversed",
+            "Your bank declined it", "Not completed",
+        )
+        for (line in failed) assertEquals(line, ParseResult.Skipped(SkipReason.FAILED), read(line))
+        for (line in listOf("This payment is pending", "Payment pending", "Pending: the bank will confirm soon", "In progress")) {
+            assertEquals(line, ParseResult.Skipped(SkipReason.REQUEST), read(line))
+        }
+        // It speaks of something else: the payment is listed, and asks.
+        for (line in listOf("Your ₹20 cashback is pending", "An earlier attempt failed", "Rahul's request is pending")) {
+            assertEquals(line, 120_000L, (read(line) as ParseResult.Payment).payment.amountMinor)
         }
     }
 

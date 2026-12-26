@@ -1,6 +1,7 @@
 package com.expenses.app.notify
 
 import android.app.Notification
+import android.os.Bundle
 import android.os.Process
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
@@ -167,9 +168,8 @@ class PaymentNotificationReader(
         if (sbn.postTime < from.toEpochMilli()) return null
         // 6. Only then: the title, the big text (else the text) and the text lines, each turned into one string.
         val extras = notification.extras ?: return null
-        val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
-        val body = (extras.getCharSequence(Notification.EXTRA_BIG_TEXT) ?: extras.getCharSequence(Notification.EXTRA_TEXT))
-            ?.toString().orEmpty()
+        val title = extras.line(Notification.EXTRA_TITLE)
+        val body = extras.line(Notification.EXTRA_BIG_TEXT).ifBlank { extras.line(Notification.EXTRA_TEXT) }
         val lines = extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)?.joinToString("\n").orEmpty()
         val text = listOf(body, lines).filter { it.isNotBlank() }.joinToString("\n")
         return NotificationPost(
@@ -183,6 +183,7 @@ class PaymentNotificationReader(
                 text = text,
                 postedAtMillis = sbn.postTime,
                 knownAs = app.knownAs,
+                alsoShown = alsoShown(extras, app.kind, title, text),
             ),
         )
     }
@@ -192,6 +193,29 @@ class PaymentNotificationReader(
         /** Step 4: a group summary repeats its children; ongoing and foreground service notifications are not alerts. */
         private const val SKIPPED_FLAGS =
             Notification.FLAG_GROUP_SUMMARY or Notification.FLAG_ONGOING_EVENT or Notification.FLAG_FOREGROUND_SERVICE
+
+        /** Where else a notification shows words: the text its big text takes the place of, the big title, and the small lines beside them. */
+        private val OTHER_LINES = listOf(
+            Notification.EXTRA_TEXT, Notification.EXTRA_TITLE_BIG, Notification.EXTRA_SUB_TEXT, Notification.EXTRA_INFO_TEXT, Notification.EXTRA_SUMMARY_TEXT,
+        )
+
+        private val SPACES = Regex("\\s+")
+
+        private fun Bundle.line(key: String): String = getCharSequence(key)?.toString().orEmpty()
+
+        /**
+         * What a notification of a payment or bank app shows that its [title] and [text] do not repeat ([AppNotification.alsoShown]): the
+         * shade may show "This payment is pending" closed and "Tap to view." opened. A line cut short with "…" is repeated by the one
+         * that goes on. For an email only the text, its subject: the small lines are the mail account.
+         */
+        private fun alsoShown(extras: Bundle, kind: AppKind, title: String, text: String): String {
+            fun plain(line: String) = line.replace(SPACES, " ").trim()
+            val read = listOf(plain(title), plain(text))
+            return OTHER_LINES.filter { kind != AppKind.EMAIL || it == Notification.EXTRA_TEXT }
+                .map { extras.line(it) }
+                .filter { line -> plain(line).removeSuffix("…").removeSuffix("...").trim().let { said -> said.isNotEmpty() && read.none { said in it } } }
+                .distinct().joinToString("\n")
+        }
 
         /** How the template extra of every messaging style ends: Android's own and the support library's. */
         private const val MESSAGING_STYLE = "MessagingStyle"

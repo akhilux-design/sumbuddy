@@ -3,8 +3,9 @@ package com.expenses.parser
 /**
  * The payment alerts known word for word (1.0.0). An alert is plain only when the whole notification, title and text, is
  * one of these forms: the names, the amount, the digits and the UPI ID are its only free parts. Then the form itself is the
- * reading ([ParsedPayment.plain]), and none of [NotificationParser]'s rules is asked. One line more, whatever it says, and the
- * alert is not plain: no source shows such a line, and it may say that the payment failed ("Note: Payment failed").
+ * reading ([ParsedPayment.plain]), and none of [NotificationParser]'s rules is asked. One line more, whatever it says and wherever
+ * the notification shows it ([AppNotification.alsoShown]), and the alert is not plain: no source shows such a line, and it may say
+ * that the payment failed ("Note: Payment failed").
  *
  * Each form is one that other open-source projects report as read off a real phone; none was checked on a phone for this
  * app yet, and an app may change its words at any time. A changed wording only stops being plain. Anything else that reads
@@ -26,14 +27,14 @@ internal object PlainForms {
     /** The payment [notification] tells of when it is plain, or null. */
     fun read(notification: AppNotification): ParsedPayment? {
         if (notification.knownAs.isEmpty() || notification.title.length + notification.text.length > LIMIT) return null
+        if (notification.alsoShown.isNotBlank()) return null
         val title = Classifier.normalise(notification.title)
         val text = Classifier.normalise(notification.text)
         val form = FORMS.firstOrNull { it.app in notification.knownAs && it.title.matches(title) && it.text.matches(text) } ?: return null
         val facts = form.read(form.title.matchEntire(title)!!.groupValues, form.text.matchEntire(text)!!.groupValues)
         val amount = Amounts.minorOf(facts.amount, MoneySigns.INR)
-        val name = facts.name.takeIf(::isName)?.let(Parties::clean)
-        // "Rahul's Friend paid you" names no payer; "Domino's" is a shop that was paid.
-        if (amount == null || amount <= 0 || name == null || (form.direction == Direction.CREDIT && POSSESSIVE.containsMatchIn(name))) return null
+        val name = facts.name.takeIf { isName(it) && (form.direction == Direction.DEBIT || isPayer(it)) }?.let(Parties::clean)
+        if (amount == null || amount <= 0 || name == null) return null
         // Two digits ("XX12") do not tell one account from another.
         val digits = facts.digits?.takeIf { it.length > 2 }
         return ParsedPayment(
@@ -112,25 +113,37 @@ internal object PlainForms {
         "(?:\\p{L}['’])?[\\p{Lu}\\p{Lt}\\p{Lo}\\p{N}&(][\\p{L}\\p{M}\\p{N}.,&/()-]*(?:['’][sS]\\)?)?",
     )
 
-    private val POSSESSIVE = Regex("['’][sS]\\b")
+    /**
+     * What a shop that was paid may be called and the one person who paid is not: a number first ("7 Eleven", but "3 Friends Rahul"),
+     * two names in one ("Chai & Co", but "Rahul & Priya"), or a possessive ("Domino's", but "Rahul's Friend").
+     */
+    private val NOT_A_PAYER = Regex("^\\P{L}*\\p{N}|[&,]|['’][sS]\\b")
 
     /**
      * Words of a sentence or of money. A "name" that holds one may be a sentence in capitals that says that nothing was paid, or that
-     * someone else paid ("Remind Rahul", "Everyone Except Meera"), so the alert asks. A real name that holds one asks too, which costs a
-     * tap. "UPI Lite" and a wallet are the person's own money.
+     * someone else paid, or some other time ("Remind Rahul", "Everyone Except Meera", "Last November Rahul"), so the alert asks. A real
+     * name that holds one asks too, which costs a tap. "UPI Lite" and a wallet are the person's own money.
      */
     private val NOT_IN_A_NAME = Regex(
         "\\b(?:rs|inr|rupees?|money|cash|cashback|amount|payments?|refund(?:ed)?|rewards?|offers?|upi|lite|wallet|autopay" +
             "|paid|pays?|sent|sends?|received|owes?|owed|wants?|wanted|has|have|had|hasnt|havent|did|didnt|does|doesnt|do|dont|is|isnt|was|wasnt|were|be|been" +
-            "|will|wont|would|shall|should|could|couldnt|can|cannot|cant|must|might|may|not|never|no|yet|almost|nearly|just|only|still|already|again" +
-            "|i|you|your|he|she|we|they|it|this|that|who|whoever|what|which|if|when|once|until|till|unless|after|before|because|since|while|though" +
-            "|although|whether|than|and|or|nor|but|except|excluding|besides|instead|without|with|from|for|to|by|then|so|as" +
-            "|everyone|everybody|anyone|anybody|someone|somebody|nobody|none|all|both|either|neither|others?" +
+            "|will|wont|would|shall|should|could|couldnt|can|cannot|cant|must|might|may|not|never|no|yet|almost|nearly|hardly|barely|just|only|still|already|again" +
+            "|nahi|nahin|nhi" +
+            "|i|you|your|he|she|we|they|it|this|that|who|whoever|whom|whose|what|whatever|which|why|how|however|where|wherever|if|when|whenever|once|until|till" +
+            "|unless|after|before|because|since|while|though|provided|providing" +
+            "|although|whether|than|and|or|nor|but|except|excluding|besides|instead|without|with|from|for|to|by|in|on|at|then|so|as" +
+            "|everyone|everybody|anyone|anybody|someone|somebody|nobody|none|all|both|either|neither|others?|friends?" +
             "|suppose|supposing|imagine|pretend|assume|assuming|say|says|said|tell|tells|told|ask|asks|asked|remind|remember|reminder|wait|waiting|check|see|let" +
-            "|make|confirm|verify|maybe|perhaps|probably|hopefully|hope|promised?|refused|forgot|tried|try|planned|today|tomorrow|yesterday|soon|later" +
-            "|hi|hello|hey|dear|test|example|fake|request(?:ed)?|pending|failed|declined|cancelled|reversed|returned)\\b",
+            "|make|confirm|verify|maybe|perhaps|probably|hopefully|hope|promised?|refused?|forgot|tried|try|planned|expected|scheduled|upcoming|awaiting|awaited" +
+            "|unpaid|due|overdue|pending|hold|delayed|blocked|stopped|bounced|expired|failed|failure|unsuccessful|declined?|denied|rejected?|cancell?ed|reversed|returned" +
+            "|today|tonight|tomorrow|yesterday|soon|later|ago|last|next|previous(?:ly)?|earlier|now|never|always|often|sometimes?|someday|days?|weeks?|months?|years?" +
+            "|january|february|march|april|june|july|august|september|october|november|december" +
+            "|hi|hello|hey|dear|test|example|fake|request(?:ed)?)\\b",
         RegexOption.IGNORE_CASE,
     )
 
     private fun isName(name: String): Boolean = name.split(' ').all(NAME_WORD::matches) && !NOT_IN_A_NAME.containsMatchIn(name)
+
+    /** True for a [name] of one person who paid ([NOT_A_PAYER]). */
+    private fun isPayer(name: String): Boolean = !NOT_A_PAYER.containsMatchIn(name)
 }

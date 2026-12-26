@@ -45,6 +45,12 @@ data class AppNotification(
      * ([ParsedPayment.plain]). Only the test app of a debug build is all of them.
      */
     val knownAs: Set<KnownApp> = emptySet(),
+    /**
+     * What else it shows that neither [title] nor [text] repeats, a line each: the ordinary text when there is a big text too,
+     * and the line beside the app's name. It is never read as a payment. With it an alert is not plain, and one that says there that
+     * the payment failed or waits is none.
+     */
+    val alsoShown: String = "",
 ) {
     /** Leaves the title and text out, so a stray log line or crash report cannot carry them. */
     override fun toString(): String = "AppNotification(kind=$kind, bankHint=$bankHint, postedAtMillis=$postedAtMillis)"
