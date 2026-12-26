@@ -670,7 +670,9 @@ class WholeInOneCurrencyTest {
         payments()
         comesBackInDollars(
             statistics(StatsScope.Me, statistics()).state, blank = null,
-            inRupees = { it?.content?.totalMinor == 90_000L && it.currency == Expense.INR },
+            // The first day is read on its own, after the figures: left before it came, that read would still run when the
+            // reads stop, and what was kept goes only once it has ended.
+            inRupees = { it?.content?.totalMinor == 90_000L && it.currency == Expense.INR && it.earliest != null },
             // Its first frame has no figures yet, as when it is opened new.
             inDollars = { it?.currency == "USD" && it.content?.totalMinor in setOf(null, 299L) },
         )

@@ -17,6 +17,7 @@ import com.expenses.app.groups.M_ME
 import com.expenses.app.groups.M_PRIYA
 import com.expenses.app.groups.M_RAHUL
 import com.expenses.app.groups.data.GroupExpenseDraft
+import com.expenses.app.ui.screens.family.ClearedViewModels
 import com.expenses.parser.Direction
 import com.expenses.splits.SplitMethod
 import java.time.LocalDate
@@ -26,8 +27,8 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -61,11 +62,21 @@ class ChangeTheOthersTooTest {
 
     private var nextSms = 1L
 
-    @Before fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
+    /** Cleared before Main is reset, so no ViewModel's reads go on into the next test. */
+    private val viewModels = ClearedViewModels()
+
+    /**
+     * Main is one thread that also runs the test, as in the app: with an unconfined Main each read goes on on the database's
+     * thread that answered it, and what follows from it runs beside the test.
+     */
+    private val main = StandardTestDispatcher()
+
+    @Before fun setUp() = Dispatchers.setMain(main)
 
     @After fun tearDown() {
-        env.close()
+        viewModels.clear(main.scheduler)
         Dispatchers.resetMain()
+        env.close()
     }
 
     /** A payment of ₹620 to [payee] on [day] Nov; returns its id. */
@@ -92,17 +103,25 @@ class ChangeTheOthersTooTest {
     }
 
     private fun TestScope.detail(expenseId: Long, undoTimeout: Long? = 6_000): ExpenseDetailViewModel {
-        val vm = ExpenseDetailViewModel(
-            expenseId, env.expenses, env.groups, env.clock, SavedStateHandle(),
-            customCategories = categories.observeAll(),
-            undoTimeout = { undoTimeout },
-            sleep = { millis ->
-                slept += millis
-                timeUp.receive()
-            },
-        )
+        val vm = viewModels.keep {
+            ExpenseDetailViewModel(
+                expenseId, env.expenses, env.groups, env.clock, SavedStateHandle(),
+                customCategories = categories.observeAll(),
+                undoTimeout = { undoTimeout },
+                sleep = { millis ->
+                    slept += millis
+                    timeUp.receive()
+                },
+            )
+        }
         backgroundScope.launch { vm.state.collect {} }
         return vm
+    }
+
+    /** Does [event], and lets Main show what it changed before the next. */
+    private fun ExpenseDetailViewModel.does(event: ExpenseDetailEvent) {
+        onEvent(event)
+        main.scheduler.runCurrent()
     }
 
     private suspend fun ExpenseDetailViewModel.shown(check: (ExpenseDetailUiState.Shown) -> Boolean = { true }) =
@@ -130,7 +149,7 @@ class ChangeTheOthersTooTest {
         val vm = detail(payment)
         vm.shown()
 
-        vm.onEvent(ExpenseDetailEvent.CategoryChosen(Category.MEDICAL))
+        vm.does(ExpenseDetailEvent.CategoryChosen(Category.MEDICAL))
 
         val offer = vm.offer()
         assertEquals(
@@ -155,7 +174,7 @@ class ChangeTheOthersTooTest {
         val vm = detail(payment)
         vm.shown()
 
-        vm.onEvent(ExpenseDetailEvent.CategoryChanged(from = CategoryChoice(Category.OTHER)))
+        vm.does(ExpenseDetailEvent.CategoryChanged(from = CategoryChoice(Category.OTHER)))
 
         // One older payment, in a category other than the one this payment left (78).
         val offer = vm.offer()
@@ -172,13 +191,13 @@ class ChangeTheOthersTooTest {
         val payment = paid(16)
         val vm = detail(payment)
         vm.shown()
-        vm.onEvent(ExpenseDetailEvent.CategoryChosen(Category.MEDICAL))
+        vm.does(ExpenseDetailEvent.CategoryChosen(Category.MEDICAL))
         val offer = vm.offer()
         // In several categories: no single one to name.
         assertEquals(3, offer.count)
         assertNull(offer.now)
 
-        vm.onEvent(ExpenseDetailEvent.MoveOthers)
+        vm.does(ExpenseDetailEvent.MoveOthers)
 
         val moved = vm.shown { it.moved != null }
         assertEquals(MovedOthers(3, CategoryChoice(Category.MEDICAL)), moved.moved)
@@ -186,7 +205,7 @@ class ChangeTheOthersTooTest {
         assertEquals(listOf(6_000L), slept)
         waitFor { listOf(other, shopping, petsOne).all { choiceOf(it) == CategoryChoice(Category.MEDICAL) } }
 
-        vm.onEvent(ExpenseDetailEvent.UndoMove)
+        vm.does(ExpenseDetailEvent.UndoMove)
 
         vm.shown { it.moved == null }
         waitFor { choiceOf(other) == CategoryChoice(Category.OTHER) }
@@ -201,10 +220,10 @@ class ChangeTheOthersTooTest {
         val payment = paid(16)
         val vm = detail(payment)
         vm.shown()
-        vm.onEvent(ExpenseDetailEvent.CategoryChosen(Category.MEDICAL))
+        vm.does(ExpenseDetailEvent.CategoryChosen(Category.MEDICAL))
         vm.offer()
 
-        vm.onEvent(ExpenseDetailEvent.OnlyThisOne)
+        vm.does(ExpenseDetailEvent.OnlyThisOne)
 
         val shown = vm.shown { it.samePayee == null }
         assertNull(shown.moved)
@@ -217,9 +236,9 @@ class ChangeTheOthersTooTest {
         val payment = paid(16)
         val vm = detail(payment)
         vm.shown()
-        vm.onEvent(ExpenseDetailEvent.CategoryChosen(Category.MEDICAL))
+        vm.does(ExpenseDetailEvent.CategoryChosen(Category.MEDICAL))
         vm.offer()
-        vm.onEvent(ExpenseDetailEvent.MoveOthers)
+        vm.does(ExpenseDetailEvent.MoveOthers)
         vm.shown { it.moved != null }
 
         timeUp.send(Unit)
@@ -233,9 +252,9 @@ class ChangeTheOthersTooTest {
         val payment = paid(16)
         val vm = detail(payment, undoTimeout = null)
         vm.shown()
-        vm.onEvent(ExpenseDetailEvent.CategoryChosen(Category.MEDICAL))
+        vm.does(ExpenseDetailEvent.CategoryChosen(Category.MEDICAL))
         vm.offer()
-        vm.onEvent(ExpenseDetailEvent.MoveOthers)
+        vm.does(ExpenseDetailEvent.MoveOthers)
         vm.shown { it.moved != null }
         assertTrue(slept.isEmpty())
 
@@ -249,12 +268,12 @@ class ChangeTheOthersTooTest {
         val payment = paid(16)
         val vm = detail(payment)
         vm.shown()
-        vm.onEvent(ExpenseDetailEvent.CategoryChosen(Category.MEDICAL))
+        vm.does(ExpenseDetailEvent.CategoryChosen(Category.MEDICAL))
         vm.offer()
-        vm.onEvent(ExpenseDetailEvent.MoveOthers)
+        vm.does(ExpenseDetailEvent.MoveOthers)
         vm.shown { it.moved != null }
 
-        vm.onEvent(ExpenseDetailEvent.Edit)
+        vm.does(ExpenseDetailEvent.Edit)
 
         val editing = vm.shown { it.edit != null }
         assertNull(editing.moved)
@@ -267,10 +286,10 @@ class ChangeTheOthersTooTest {
         val vm = detail(payment)
         vm.shown()
 
-        vm.onEvent(ExpenseDetailEvent.Edit)
+        vm.does(ExpenseDetailEvent.Edit)
         vm.shown { it.edit != null }
-        vm.onEvent(ExpenseDetailEvent.CategoryChosen(Category.MEDICAL))
-        vm.onEvent(ExpenseDetailEvent.SaveEdit)
+        vm.does(ExpenseDetailEvent.CategoryChosen(Category.MEDICAL))
+        vm.does(ExpenseDetailEvent.SaveEdit)
 
         val offer = vm.offer()
         assertEquals(2, offer.count)
@@ -283,10 +302,10 @@ class ChangeTheOthersTooTest {
         val vm = detail(payment)
         vm.shown()
 
-        vm.onEvent(ExpenseDetailEvent.Edit)
+        vm.does(ExpenseDetailEvent.Edit)
         vm.shown { it.edit != null }
-        vm.onEvent(ExpenseDetailEvent.NoteChanged("fever"))
-        vm.onEvent(ExpenseDetailEvent.SaveEdit)
+        vm.does(ExpenseDetailEvent.NoteChanged("fever"))
+        vm.does(ExpenseDetailEvent.SaveEdit)
         vm.shown { it.edit == null && it.details.note == "fever" }
 
         assertTrue(vm.asksNothing())
@@ -297,14 +316,14 @@ class ChangeTheOthersTooTest {
         val payment = paid(16)
         val vm = detail(payment)
         vm.shown()
-        vm.onEvent(ExpenseDetailEvent.CategoryChosen(Category.MEDICAL))
+        vm.does(ExpenseDetailEvent.CategoryChosen(Category.MEDICAL))
         vm.shown { it.details.category == Category.MEDICAL }
         assertTrue(vm.asksNothing())
 
         val alone = paid(17, payee = "Thyrocare")
         val other = detail(alone)
         other.shown()
-        other.onEvent(ExpenseDetailEvent.CategoryChosen(Category.MEDICAL))
+        other.does(ExpenseDetailEvent.CategoryChosen(Category.MEDICAL))
         other.shown { it.details.category == Category.MEDICAL }
         assertTrue(other.asksNothing())
     }
@@ -314,7 +333,7 @@ class ChangeTheOthersTooTest {
         val refund = paid(16, direction = Direction.CREDIT)
         val vm = detail(refund)
         vm.shown()
-        vm.onEvent(ExpenseDetailEvent.CategoryChosen(Category.MEDICAL))
+        vm.does(ExpenseDetailEvent.CategoryChosen(Category.MEDICAL))
         vm.shown { it.details.category == Category.MEDICAL }
         assertTrue(vm.asksNothing())
     }
@@ -331,10 +350,10 @@ class ChangeTheOthersTooTest {
         val payment = paid(16)
         val vm = detail(payment)
         vm.shown()
-        vm.onEvent(ExpenseDetailEvent.CategoryChosen(Category.MEDICAL))
+        vm.does(ExpenseDetailEvent.CategoryChosen(Category.MEDICAL))
         assertEquals(1, vm.offer().count)
 
-        vm.onEvent(ExpenseDetailEvent.MoveOthers)
+        vm.does(ExpenseDetailEvent.MoveOthers)
 
         waitFor { choiceOf(split) == CategoryChoice(Category.MEDICAL) }
         val group = env.groups.observeGroup(G1).first()!!.expenses.single { it.expense.id == groupExpenseId }
@@ -349,10 +368,10 @@ class ChangeTheOthersTooTest {
         val payment = paid(16, payee = "CRED")
         val vm = detail(payment)
         vm.shown()
-        vm.onEvent(ExpenseDetailEvent.CategoryChosen(Category.CARD_BILL))
+        vm.does(ExpenseDetailEvent.CategoryChosen(Category.CARD_BILL))
 
         assertEquals(1, vm.offer().count)
-        vm.onEvent(ExpenseDetailEvent.MoveOthers)
+        vm.does(ExpenseDetailEvent.MoveOthers)
         waitFor { choiceOf(plain) == CategoryChoice(Category.CARD_BILL) }
         assertEquals(CategoryChoice(Category.OTHER), choiceOf(split))
     }
@@ -363,13 +382,13 @@ class ChangeTheOthersTooTest {
         val payment = paid(16, payee = "Supertails")
         val vm = detail(payment)
         vm.shown()
-        vm.onEvent(ExpenseDetailEvent.CategoryChosen(Category.OTHER, pets.id))
+        vm.does(ExpenseDetailEvent.CategoryChosen(Category.OTHER, pets.id))
 
         val offer = vm.offer()
         assertEquals(CategoryChoice.custom(pets.id), offer.target)
         assertEquals(pets, offer.targetCustom)
         assertEquals(true, offer.still)
-        vm.onEvent(ExpenseDetailEvent.MoveOthers)
+        vm.does(ExpenseDetailEvent.MoveOthers)
         assertEquals(pets, vm.shown { it.moved != null }.moved!!.targetCustom)
         waitFor { choiceOf(older) == CategoryChoice.custom(pets.id) }
     }
@@ -409,7 +428,7 @@ class ChangeTheOthersTooTest {
 
     @Test fun chooseCategoryTellsWhatItReplaced() = runTest {
         val payment = paid(16)
-        val vm = ChooseCategoryViewModel(payment, null, env.expenses, categories.observeAll())
+        val vm = viewModels.keep { ChooseCategoryViewModel(payment, null, env.expenses, categories.observeAll()) }
         backgroundScope.launch { vm.state.collect {} }
 
         vm.onEvent(ChooseCategoryEvent.Chosen(CategoryChoice(Category.MEDICAL)))
@@ -419,12 +438,12 @@ class ChangeTheOthersTooTest {
 
     @Test fun chooseCategoryTellsNothingForTheSameOneOrADraft() = runTest {
         val payment = paid(16)
-        val same = ChooseCategoryViewModel(payment, null, env.expenses, categories.observeAll())
+        val same = viewModels.keep { ChooseCategoryViewModel(payment, null, env.expenses, categories.observeAll()) }
         backgroundScope.launch { same.state.collect {} }
         same.onEvent(ChooseCategoryEvent.Chosen(CategoryChoice(Category.OTHER)))
         assertNull(same.state.first { it.done }.replaced)
 
-        val draft = ChooseCategoryViewModel(payment, CategoryChoice(Category.FOOD), env.expenses, categories.observeAll())
+        val draft = viewModels.keep { ChooseCategoryViewModel(payment, CategoryChoice(Category.FOOD), env.expenses, categories.observeAll()) }
         backgroundScope.launch { draft.state.collect {} }
         draft.onEvent(ChooseCategoryEvent.Chosen(CategoryChoice(Category.MEDICAL)))
         assertNull(draft.state.first { it.done }.replaced)

@@ -189,6 +189,16 @@ class ReviewReopenedInAnotherCurrencyTest {
         compose.waitForIdle()
     }
 
+    /**
+     * [away], then dollars. What the screen kept goes once its last read has ended, which can be a moment of real time after
+     * the test's clock passed: a person who was away for more than 5 s comes back long after that.
+     */
+    private fun dollarsOpenedWhileAway() {
+        away()
+        open(dollars)
+        waitUntil("what was kept went") { made.single().state.value == ReviewPaymentsUiState.Loading }
+    }
+
     /** The Home tab brings Review payments back, the one that was left: the same ViewModel. */
     private fun homeTab() {
         compose.runOnIdle { nav.openTab(MainTab.Home) }
@@ -224,8 +234,7 @@ class ReviewReopenedInAnotherCurrencyTest {
         shows("Zomato")
         compose.onNodeWithText("2 of 2").assertExists()
         leaveForYou()
-        away()
-        open(dollars)
+        dollarsOpenedWhileAway()
 
         reads.hold(HeldReads.WAITING, "USD")
         homeTab()
@@ -245,8 +254,7 @@ class ReviewReopenedInAnotherCurrencyTest {
         add("Zomato")
         shows("All sorted")
         leaveForYou()
-        away()
-        open(dollars)
+        dollarsOpenedWhileAway()
 
         reads.hold(HeldReads.SPENT, "USD")
         homeTab()
@@ -270,8 +278,7 @@ class ReviewReopenedInAnotherCurrencyTest {
         leaveForYou()
         open(rupees)
         waitUntil("nothing waits in rupees") { made.single().state.value == ReviewPaymentsUiState.NothingWaiting }
-        away()
-        open(dollars)
+        dollarsOpenedWhileAway()
 
         reads.hold(HeldReads.WAITING, "USD")
         homeTab()

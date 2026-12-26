@@ -9,6 +9,7 @@ import com.expenses.app.data.model.PaidWith
 import com.expenses.app.data.repository.TestDatabase
 import com.expenses.app.data.repository.nov
 import com.expenses.app.data.settings.ReviewSessionStore
+import com.expenses.app.ui.screens.family.ClearedViewModels
 import com.expenses.parser.Direction
 import java.io.File
 import java.nio.file.Files
@@ -18,8 +19,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
-import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -39,9 +40,16 @@ class ReviewPaymentsViewModelTest {
     private val repo = test.expenses
     private val folder: File = Files.createTempDirectory("review").toFile()
 
-    @Before fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
+    /** Cleared before Main is reset, so no ViewModel's reads go on into the next test. */
+    private val viewModels = ClearedViewModels()
+
+    /** Main is one thread that also runs the test, as in the app; see [ReviewPaymentsViewModelRunTest]. */
+    private val main = StandardTestDispatcher()
+
+    @Before fun setUp() = Dispatchers.setMain(main)
 
     @After fun tearDown() {
+        viewModels.clear(main.scheduler)
         Dispatchers.resetMain()
         test.close()
         folder.deleteRecursively()
@@ -50,7 +58,13 @@ class ReviewPaymentsViewModelTest {
     /** A ViewModel with a run of its own, written in the test's background. */
     private fun TestScope.viewModel(): ReviewPaymentsViewModel {
         val store = ReviewSessionStore(PreferenceDataStoreFactory.create(scope = backgroundScope) { File(folder, "review.preferences_pb") })
-        return ReviewPaymentsViewModel(repo, test.clock, store, backgroundScope)
+        return viewModels.keep { ReviewPaymentsViewModel(repo, test.clock, store, backgroundScope) }
+    }
+
+    /** Does [event], and lets Main show what it changed before the next. */
+    private fun ReviewPaymentsViewModel.does(event: ReviewPaymentsEvent) {
+        onEvent(event)
+        main.scheduler.runCurrent()
     }
 
     private fun debit(amountMinor: Long, at: Instant, category: Category = Category.FOOD, direction: Direction = Direction.DEBIT) =
@@ -88,34 +102,34 @@ class ReviewPaymentsViewModelTest {
         assertEquals(2, shown.cardsBehind)
         assertFalse(shown.canUndo)
 
-        vm.onEvent(ReviewPaymentsEvent.Decide(a, ReviewDecision.Add))
+        vm.does(ReviewPaymentsEvent.Decide(a, ReviewDecision.Add))
         shown = vm.awaitReviewing(b)
         assertEquals(2, shown.position)
         assertEquals(3, shown.total)
         assertTrue(shown.canUndo)
         awaitStatus(a, ExpenseStatus.ADDED)
 
-        vm.onEvent(ReviewPaymentsEvent.Decide(b, ReviewDecision.Ignore))
+        vm.does(ReviewPaymentsEvent.Decide(b, ReviewDecision.Ignore))
         shown = vm.awaitReviewing(c)
         assertEquals(3, shown.position)
         assertEquals(0, shown.cardsBehind)
         awaitStatus(b, ExpenseStatus.IGNORED)
 
         // Undo takes back the ignore only.
-        vm.onEvent(ReviewPaymentsEvent.Undo)
+        vm.does(ReviewPaymentsEvent.Undo)
         shown = vm.awaitReviewing(b)
         assertEquals(2, shown.position)
         awaitStatus(b, ExpenseStatus.DETECTED)
         assertEquals(ExpenseStatus.ADDED, repo.get(a)!!.status)
 
         // Add all: the sheet sums up what is left, by category in Choose category order.
-        vm.onEvent(ReviewPaymentsEvent.OpenAddAll)
+        vm.does(ReviewPaymentsEvent.OpenAddAll)
         val sheet = (vm.state.first { (it as? ReviewPaymentsUiState.Reviewing)?.addAll != null } as ReviewPaymentsUiState.Reviewing).addAll!!
         assertEquals(2, sheet.count)
         assertEquals(50_000L, sheet.totalMinor)
         assertEquals(listOf(Category.FOOD, Category.TRAVEL), sheet.byCategory.map { it.category })
 
-        vm.onEvent(ReviewPaymentsEvent.ConfirmAddAll)
+        vm.does(ReviewPaymentsEvent.ConfirmAddAll)
         val sorted = vm.state.first { it is ReviewPaymentsUiState.Sorted } as ReviewPaymentsUiState.Sorted
         assertEquals(3, sorted.addedCount)
         assertEquals(0, sorted.ignoredCount)
@@ -127,7 +141,7 @@ class ReviewPaymentsViewModelTest {
         vm.state.first { (it as? ReviewPaymentsUiState.Sorted)?.monthTotalMinor == 60_000L }
 
         // Undo on All sorted puts every payment of Add all back to waiting, and only those.
-        vm.onEvent(ReviewPaymentsEvent.Undo)
+        vm.does(ReviewPaymentsEvent.Undo)
         shown = vm.awaitReviewing(b)
         assertEquals(2, shown.position)
         assertEquals(3, shown.total)
@@ -143,9 +157,9 @@ class ReviewPaymentsViewModelTest {
         backgroundScope.launch { vm.state.collect {} }
 
         vm.awaitReviewing(swiggy)
-        vm.onEvent(ReviewPaymentsEvent.Decide(swiggy, ReviewDecision.Add))
+        vm.does(ReviewPaymentsEvent.Decide(swiggy, ReviewDecision.Add))
         vm.awaitReviewing(cred)
-        vm.onEvent(ReviewPaymentsEvent.Decide(cred, ReviewDecision.Add))
+        vm.does(ReviewPaymentsEvent.Decide(cred, ReviewDecision.Add))
 
         val sorted = vm.state.first { it is ReviewPaymentsUiState.Sorted } as ReviewPaymentsUiState.Sorted
         assertEquals(2, sorted.addedCount)
@@ -169,21 +183,21 @@ class ReviewPaymentsViewModelTest {
         backgroundScope.launch { vm.state.collect {} }
 
         vm.awaitReviewing(a)
-        vm.onEvent(ReviewPaymentsEvent.Decide(a, ReviewDecision.Add))
+        vm.does(ReviewPaymentsEvent.Decide(a, ReviewDecision.Add))
         vm.awaitReviewing(b)
-        vm.onEvent(ReviewPaymentsEvent.Decide(b, ReviewDecision.Ignore))
+        vm.does(ReviewPaymentsEvent.Decide(b, ReviewDecision.Ignore))
         var sorted = vm.state.first { it is ReviewPaymentsUiState.Sorted } as ReviewPaymentsUiState.Sorted
         assertEquals(2, sorted.sortedCount)
         assertEquals(2, sorted.notificationCount)
 
         // An SMS arrives and is decided in the same run: one of two came from a notification.
-        vm.onEvent(ReviewPaymentsEvent.Undo)
+        vm.does(ReviewPaymentsEvent.Undo)
         vm.awaitReviewing(b)
         awaitStatus(b, ExpenseStatus.DETECTED)
         val sms = repo.insert(debit(30_000, nov(11)))
-        vm.onEvent(ReviewPaymentsEvent.Decide(b, ReviewDecision.Ignore))
+        vm.does(ReviewPaymentsEvent.Decide(b, ReviewDecision.Ignore))
         vm.awaitReviewing(sms)
-        vm.onEvent(ReviewPaymentsEvent.Decide(sms, ReviewDecision.Add))
+        vm.does(ReviewPaymentsEvent.Decide(sms, ReviewDecision.Add))
         sorted = vm.state.first { it is ReviewPaymentsUiState.Sorted } as ReviewPaymentsUiState.Sorted
         assertEquals(3, sorted.sortedCount)
         assertEquals(2, sorted.notificationCount)
@@ -195,7 +209,7 @@ class ReviewPaymentsViewModelTest {
         backgroundScope.launch { vm.state.collect {} }
         vm.awaitReviewing(a)
 
-        vm.onEvent(ReviewPaymentsEvent.Decide(a, ReviewDecision.Add))
+        vm.does(ReviewPaymentsEvent.Decide(a, ReviewDecision.Add))
 
         assertEquals(0, (vm.state.first { it is ReviewPaymentsUiState.Sorted } as ReviewPaymentsUiState.Sorted).notificationCount)
     }
@@ -215,22 +229,26 @@ class ReviewPaymentsViewModelTest {
         backgroundScope.launch { vm.state.collect {} }
         vm.awaitReviewing(a)
 
-        vm.onEvent(ReviewPaymentsEvent.Decide(a, ReviewDecision.Ignore))
+        vm.does(ReviewPaymentsEvent.Decide(a, ReviewDecision.Ignore))
         vm.awaitReviewing(b)
         awaitStatus(a, ExpenseStatus.IGNORED)
-        vm.onEvent(ReviewPaymentsEvent.Undo)
+        vm.does(ReviewPaymentsEvent.Undo)
         vm.awaitReviewing(a)
         awaitStatus(a, ExpenseStatus.DETECTED)
+        // The stack shows it before the list says it waits again. Counted only once the list was read after the write, as
+        // it was long before a person could add the payment elsewhere.
+        repo.insert(debit(30_000, nov(11)))
+        vm.state.first { (it as? ReviewPaymentsUiState.Reviewing)?.total == 3 }
 
         // Added from another screen (Split it instead, then Add to expenses).
         repo.addWaiting(listOf(a))
         val shown = vm.awaitReviewing(b)
         assertEquals(1, shown.position)
-        assertEquals(1, shown.total)
-        vm.onEvent(ReviewPaymentsEvent.OpenAddAll)
+        assertEquals(2, shown.total)
+        vm.does(ReviewPaymentsEvent.OpenAddAll)
         val sheet = (vm.state.first { (it as? ReviewPaymentsUiState.Reviewing)?.addAll != null } as ReviewPaymentsUiState.Reviewing).addAll!!
-        assertEquals(1, sheet.count)
-        assertEquals(20_000L, sheet.totalMinor)
+        assertEquals(2, sheet.count)
+        assertEquals(50_000L, sheet.totalMinor)
     }
 
     @Test fun anUndoThatBringsNothingBackLetsTheScreenLeave() = runTest {
@@ -239,12 +257,12 @@ class ReviewPaymentsViewModelTest {
         backgroundScope.launch { vm.state.collect {} }
         vm.awaitReviewing(a)
 
-        vm.onEvent(ReviewPaymentsEvent.Decide(a, ReviewDecision.Add))
+        vm.does(ReviewPaymentsEvent.Decide(a, ReviewDecision.Add))
         vm.state.first { it is ReviewPaymentsUiState.Sorted }
         awaitStatus(a, ExpenseStatus.ADDED)
         // The payment is deleted meanwhile (a scan restarted from a later day), so Undo has nothing to put back.
         repo.delete(a)
-        vm.onEvent(ReviewPaymentsEvent.Undo)
+        vm.does(ReviewPaymentsEvent.Undo)
 
         assertEquals(ReviewPaymentsUiState.NothingWaiting, vm.state.first { it == ReviewPaymentsUiState.NothingWaiting })
     }
@@ -255,9 +273,9 @@ class ReviewPaymentsViewModelTest {
         backgroundScope.launch { vm.state.collect {} }
         vm.awaitReviewing(a)
 
-        vm.onEvent(ReviewPaymentsEvent.OpenAddAll)
+        vm.does(ReviewPaymentsEvent.OpenAddAll)
         vm.state.first { (it as? ReviewPaymentsUiState.Reviewing)?.addAll != null }
-        vm.onEvent(ReviewPaymentsEvent.CancelAddAll)
+        vm.does(ReviewPaymentsEvent.CancelAddAll)
         val shown = vm.state.first { (it as? ReviewPaymentsUiState.Reviewing)?.addAll == null } as ReviewPaymentsUiState.Reviewing
 
         assertEquals(a, shown.card.id)
