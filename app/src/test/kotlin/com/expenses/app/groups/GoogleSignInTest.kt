@@ -255,6 +255,33 @@ class GoogleSignInTest {
         assertEquals(0, credentials.cancelled)
     }
 
+    /** The app is in front between the two automatic asks, and maybe during the second one, which has its own ten seconds. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test fun theSecondAutomaticSheetHasTheWholeWaitForItself() = runTest {
+        val first = CompletableDeferred<Any>()
+        val second = CompletableDeferred<Any>()
+        val credentials = FakeCredentials(first, second)
+        val screen = Robolectric.buildActivity(Activity::class.java).setup()
+        val answer = async { GoogleSignIn(CLIENT_ID, credentials, backgroundScope).idToken(screen.get(), "n-1", auto = true, autoSelect = true) }
+        credentials.asked.receive()
+        screen.pause().resume()
+        advanceTimeBy(9_000)
+        first.complete(NoCredentialException())
+        credentials.asked.receive()
+
+        // Its page takes a while to open.
+        advanceTimeBy(9_000)
+        runCurrent()
+        assertTrue("the second sheet is on its way", answer.isActive)
+        screen.pause().resume()
+        advanceTimeBy(9_000)
+        runCurrent()
+        assertTrue("waiting for its answer", answer.isActive)
+
+        second.complete(token)
+        assertEquals(GoogleResult.Token(idToken), answer.await())
+    }
+
     /**
      * Credential Manager keeps what it was given for as long as it does not answer: not the activity once nobody waits,
      * and a page still on its way does not open over the screen the person went to.

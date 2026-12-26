@@ -243,10 +243,11 @@ class GoogleSignIn(
 
     private companion object {
         /**
-         * How long the app is in front again before Google's page counts as closed with no answer. An answer comes just
-         * after the page is gone.
+         * How long the app is in front again before Google's page counts as closed with no answer. An answer mostly comes
+         * just after the page is gone; on a slow phone or network it may take seconds more, and it must not be lost. Counted
+         * for each request, so the second automatic sheet has all of it.
          */
-        const val RETURN_WAIT_MS = 3_000L
+        const val RETURN_WAIT_MS = 10_000L
 
         /** Sign-out and account deletion wait at most this long for the providers. */
         const val CLEAR_TIMEOUT_MS = 5_000L

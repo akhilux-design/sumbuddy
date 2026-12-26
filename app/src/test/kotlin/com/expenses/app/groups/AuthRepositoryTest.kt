@@ -547,6 +547,27 @@ class AuthRepositoryTest {
         assertTrue(answer.await() is SignInResult.Success)
     }
 
+    /** A slow phone or network: Google's page is gone for some seconds before its answer is here. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test fun aSlowAnswerFromGoogleStillSignsIn() = runTest {
+        val page = CompletableDeferred<Any>()
+        val credentials = FakeCredentials(page)
+        val auth = auth(googleOver(credentials))
+        env.fake.on("POST", "/v1/auth/nonce", json(200, """{"nonce":"n-1"}"""))
+        env.fake.on("POST", "/v1/auth/google", signedIn("google-user"))
+        val screen = Robolectric.buildActivity(Activity::class.java).setup()
+
+        val answer = async { auth.signInWithGoogle(screen.get(), auto = false) }
+        credentials.asked.receive()
+        screen.pause().resume()
+        advanceTimeBy(9_000)
+        runCurrent()
+        assertTrue("waiting for the answer", answer.isActive)
+        page.complete(googleCredential("""{"sub":"1","name":"Alice"}"""))
+
+        assertTrue(answer.await() is SignInResult.Success)
+    }
+
     /** The phone was turned while Google's page showed: the app in front again is a new activity. */
     @Test fun aPageClosedFromOutsideAfterThePhoneWasTurnedIsCancelledToo() = runTest {
         val credentials = FakeCredentials(CompletableDeferred<Any>())
