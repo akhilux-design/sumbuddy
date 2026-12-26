@@ -980,7 +980,8 @@ Part of 1.0.0, off until the person turns it on (docs/product.md "Small payments
   exception: a waiting payment or money in that could only ask so far (`PAYMENT_UNSURE`) is taken over by a plain alert,
   unless that names another payee; an alert its app completes in place ("Tap to view." comes a moment after the title) takes
   its own row over so. It is updated in place, as a bank's SMS would. A plain copy also names a stored SMS that names nobody and
-  that the person did not change: the row stays the SMS's, and the hooks and the income rules look at it once more. No copy is money in that a plain alert says another
+  that the person did not change: the row stays the SMS's, and the hooks and the income rules look at it once more. A bank's email the
+  mail app posts twice under two keys is a copy when it says the same and prints the same time, or none. No copy is money in that a plain alert says another
   payer sent (or any payment app's alert beside another payment app's), an alert with another UPI reference, or a plain
   alert after one the person ignored. Anything else is a new row, DETECTED for
   money out and ADDED for money in, with `notificationApp` and no text. It uses an account only when the phone knows it

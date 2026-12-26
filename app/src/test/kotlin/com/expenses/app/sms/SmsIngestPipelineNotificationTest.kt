@@ -526,6 +526,25 @@ class SmsIngestPipelineNotificationTest {
         assertEquals(4, count("expenses", "status = 'DETECTED'"))
     }
 
+    /** Gmail may post one email under two keys. The same words with no reference are one payment; another time or day is another. */
+    @Test fun anEmailTheMailAppPostsTwiceIsOnePayment() = runTest {
+        // The second prints only the day, the third neither.
+        for ((index, body) in listOf(CARD_EMAIL, MONEY_IN_EMAIL, MONEY_IN_EMAIL.replace("1200.00", "1300.00").replace(" on 16-11-26", "")).withIndex()) {
+            assertEquals(1, pipeline.ingestNotification(emailPost("a$index", body, nov(16, 9, 3))).let { it.detected.size + it.credits.size })
+            val twice = pipeline.ingestNotification(emailPost("b$index", body, nov(16, 9, 4)))
+            assertEquals(1, twice.duplicates)
+            assertTrue(twice.detected.isEmpty() && twice.credits.isEmpty())
+            assertEquals(index + 1, count("expenses"))
+        }
+        // The next one to the same shop, four minutes later by its own words.
+        pipeline.ingestNotification(emailPost("c", CARD_EMAIL.replace("09:02:11", "09:06:40"), nov(16, 9, 7)))
+        assertEquals(4, count("expenses"))
+        // The same words more than an hour later are asked about, as any late report is.
+        val late = pipeline.ingestNotification(emailPost("d", MONEY_IN_EMAIL, nov(16, 10, 30)))
+        assertEquals(1, late.credits.size)
+        assertFalse(late.actsAlone(late.credits.single()))
+    }
+
     @Test fun whatAPlainAlertDoesNotTakeOver() = runTest {
         // Another payee: the alert is dropped as a copy.
         val swiggy = email("m1", upiEmail("swiggy@icici", "SWIGGY", REF_1), nov(16, 9, 0)).detected.single()
@@ -670,6 +689,8 @@ class SmsIngestPipelineNotificationTest {
         }
     }
 
+    private fun emailPost(key: String, body: String, at: Instant) = post(GMAIL, key, "HDFC Bank InstaAlerts", body, at, AppKind.EMAIL)
+
     private fun post(packageName: String, key: String, title: String, text: String, at: Instant, kind: AppKind = AppKind.PAYMENT_APP) =
         NotificationPost(
             packageName = packageName,
@@ -728,6 +749,8 @@ class SmsIngestPipelineNotificationTest {
         const val HDFC_UPI_EMAIL = "You have done a UPI txn. Check details!\nDear Customer,\n\nRs.250.00 has been debited from " +
             "account **4521 to VPA rahul.menon@okaxis RAHUL MENON on 16-11-26. Your UPI transaction reference number is " +
             "632011112222.\n\nWarm Regards,\nHDFC Bank"
+        const val CARD_EMAIL = "Rs.649.00 is debited from your HDFC Bank Credit Card ending 7788 towards NETFLIX on 16 Nov, 2026 at 09:02:11."
+        const val MONEY_IN_EMAIL = "Rs.1200.00 is successfully credited to your account **4521 by VPA rahul@okhdfc RAHUL MENON on 16-11-26."
         const val USD_CARD_EMAIL = "Alert: Card transaction\nUSD 12.50 spent on HDFC Bank Credit Card XX4521 at BLUE BOTTLE COFFEE " +
             "on 2026-11-16:20:15:32."
         const val USD_CARD_SMS = "USD 8.75 spent on HDFC Bank Credit Card XX4521 at BLUE BOTTLE COFFEE on 2026-11-17:08:55:10."

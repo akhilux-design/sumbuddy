@@ -729,6 +729,7 @@ class SmsIngestPipeline(
      *   have been of a payment that did not go through, and this is the one that did.
      * - Further apart, up to [SEEN_WINDOW], it may be the same payment, when its payee does not tell the two apart. So may a
      *   plain alert be that of the same app's alert minutes before it that could only ask.
+     * - The bank's email that the mail app posts twice is one payment ([isSameEmail]).
      *
      * @param completes when the alert [incoming] completes was posted, or null: the payment of that post is always a copy.
      */
@@ -752,6 +753,7 @@ class SmsIngestPipeline(
                 earlier.reporter !is Reporter.App && incoming.reporter !is Reporter.App -> copies += row to keep
                 completes != null && earlier.reporter == incoming.reporter && row.smsReceivedAt == completes -> copies += row to Keep.FIRST
                 Duplicates.areTwoUpiPayments(row.referenceId, payment.referenceId, incoming.atMillis) -> Unit
+                isSameEmail(row, incoming) -> copies += row to Keep.FIRST
                 // Two alerts of one app are two payments, but a plain one may say that the payment of the one minutes before
                 // it was made. Any other two this far apart may be one.
                 keep == Keep.BOTH -> {
@@ -765,6 +767,25 @@ class SmsIngestPipeline(
             }
         }
         return SeenBefore(copies, maybe, otherPayers)
+    }
+
+    /**
+     * Whether [incoming] is an email that says word for word what the same mail app's email minutes before it said, from which [stored] was
+     * read: Gmail posts one email under two keys at times. Two payments of one amount to one shop have an email each too, with the
+     * time each was made or its reference. Never for a payment app, whose two alerts of two teas are the same.
+     */
+    private suspend fun isSameEmail(stored: Expense, incoming: ReadPayment): Boolean {
+        val app = (incoming.reporter as? Reporter.App)?.packageName ?: return false
+        val before = stored.smsReceivedAt ?: return false
+        if (stored.notificationApp != app || PaymentApps.of(app)?.kind != AppKind.EMAIL) return false
+        val now = Instant.ofEpochMilli(incoming.atMillis)
+        if (Duration.between(before, now).abs().toMillis() > Duplicates.DEFAULT_WINDOW_MILLIS) return false
+        val payment = incoming.payment
+        // The time each prints, or neither: then it is the time each arrived, which says nothing.
+        val happened = occurredAt(payment, incoming.atMillis)
+        val sameTime = happened == stored.occurredAt || (happened == now && stored.occurredAt == before)
+        val facts = PostKeys.factsKey(payment.direction, payment.amountMinor, payment.currency, payment.referenceId, payment.counterparty ?: payment.vpa)
+        return sameTime && facts in readNotifications?.paymentFactsAt(app, before).orEmpty()
     }
 
     /**

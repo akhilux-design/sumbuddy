@@ -173,7 +173,8 @@ class NotificationPost(
  *   would, and is in [IngestResult.takenOver] when the hooks may look at it. A plain copy also gives its payer or payee to a row
  *   whose SMS names nobody. A debit waits (DETECTED), a credit is
  *   ADDED. A payment in another currency is Just me. Money in an alert says another payer sent is no copy, and nor is a
- *   sure report of a payment whose alert the person ignored: what they ignored may not have gone through.
+ *   sure report of a payment whose alert the person ignored: what they ignored may not have gone through. A bank's email that the
+ *   mail app posts twice, word for word and minutes apart, is one payment; two alerts of a payment app are two.
  * - Unreadable: only counted (UNREADABLE); no Needs review item, which would keep text. Skipped or a card bill:
  *   SKIPPED.
  * - Every post read leaves exactly one [com.expenses.app.data.model.ReadNotification] row: hashes and the outcome.

@@ -433,7 +433,8 @@ reports, so 1.0.0 adds other ways to small payments. How the app reads SMS does 
 - **One payment, one row.** A notification and an SMS, or the notifications of two apps, with the same amount within
   15 minutes are one payment, and the bank's SMS always wins. Two from the same app are one only when they print the
   same reference or are the same alert posted again, so two teas of ₹20 stay two. Two friends who pay the same amount
-  minutes apart are two as well, when an alert known word for word names the second. When a notification and another
+  minutes apart are two as well, when an alert known word for word names the second. One email of a bank that the mail app
+  posts twice, word for word and minutes apart, is one payment. When a notification and another
   report come further apart on one day and nothing tells one payment from two, both are listed, and the later one waits or
   asks instead of settling or splitting.
 - **Only an alert known word for word acts by itself.** An alert settles a balance, is split by "Yes, every month" or counts as
