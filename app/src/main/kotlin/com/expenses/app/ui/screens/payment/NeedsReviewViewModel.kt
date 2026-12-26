@@ -206,8 +206,8 @@ class NeedsReviewViewModel(
         val addingCurrency: KeepApartAsk? = null,
     )
 
-    /** The last Skip, until the message after it has been open for a moment. */
-    private var skipping: Job? = null
+    /** The last Save or Skip, until the message after it has been open for a moment ([takeOpen]). */
+    private var taking: Job? = null
 
     private val local = MutableStateFlow(
         Local(
@@ -311,7 +311,7 @@ class NeedsReviewViewModel(
 
     private fun save() {
         val form = (state.value as? NeedsReviewUiState.Shown)?.form ?: return
-        if (form.saving || !form.canSave) return
+        if (form.saving || !form.canSave || taking?.isActive == true) return
         val item = lastItems.firstOrNull { it.id == form.itemId } ?: return
         val currency = form.currency
         val amount = parseAmountMinor(form.amountText, currency)
@@ -320,7 +320,7 @@ class NeedsReviewViewModel(
             return
         }
         editOpen { it.copy(saving = true) }
-        viewModelScope.launch {
+        takeOpen(form) {
             val month = YearMonth.from(item.receivedAt.atZone(clock.zone))
             val direction = if (isMoneyInMessage(item.body)) Direction.CREDIT else Direction.DEBIT
             // The same rule as for SMS read automatically: a payment already stored from another message within 15
@@ -329,7 +329,7 @@ class NeedsReviewViewModel(
             if (copies.any { it.source == ExpenseSource.SMS }) {
                 reviews.resolve(item.id)
                 local.update { Local(added = ReviewAdded(amount, month, ReviewOutcome.AlreadyCounted, currency)) }
-                return@launch
+                return@takeOpen
             }
             val payee = form.payee.trim().ifEmpty { null }
             // The person's "always this category" may give one of their own categories (Other, with its id).
@@ -365,18 +365,26 @@ class NeedsReviewViewModel(
         }
     }
 
-    /**
-     * Leaves the open message out. The next one opens in its place, so Skip does nothing until that one has been on screen
-     * for a moment: a second tap was meant for the message before, and nothing brings a skipped one back.
-     */
+    /** Leaves the open message out. */
     private fun skip() {
         val form = (state.value as? NeedsReviewUiState.Shown)?.form ?: return
-        if (form.saving || skipping?.isActive == true) return
-        skipping = viewModelScope.launch {
+        if (form.saving || taking?.isActive == true) return
+        takeOpen(form) {
             reviews.resolve(form.itemId)
             local.update { Local() }
+        }
+    }
+
+    /**
+     * Takes the open message, [form]'s, off the list with [take]. The next one opens in its place, so Save and Skip do
+     * nothing until that one has been on screen for a moment: a second tap was meant for the message before, the amount of
+     * the next is often filled in already, and nothing on this screen brings a message back.
+     */
+    private fun takeOpen(form: ReviewForm, take: suspend () -> Unit) {
+        taking = viewModelScope.launch {
+            take()
             state.first { (it as? NeedsReviewUiState.Shown)?.form?.itemId != form.itemId }
-            delay(SKIP_AFTER_MILLIS)
+            delay(TAKE_AFTER_MILLIS)
         }
     }
 
@@ -397,8 +405,8 @@ class NeedsReviewViewModel(
     private companion object {
         const val STOP_TIMEOUT_MILLIS = 5_000L
 
-        /** How long a message is open before Skip takes it: longer than a double tap, as Undo waits on Expense added. */
-        const val SKIP_AFTER_MILLIS = 800L
+        /** How long a message is open before Save or Skip takes it: longer than a double tap, as Undo waits on Expense added. */
+        const val TAKE_AFTER_MILLIS = 800L
         const val OPEN_KEY = "open_id"
         const val AMOUNT_KEY = "amount"
         const val PAYEE_KEY = "payee"
