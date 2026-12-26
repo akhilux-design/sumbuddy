@@ -2417,6 +2417,192 @@ object RepairedBills {
             mayBeEmpty = true,
         ),
         SampleBill(
+            "petrol slip, litres", "500.00",
+            """
+            HIGHWAY FUELS
+            Pump | 3
+            Nozzle | 2
+            Rate | 105.26
+            Litres | 4.75
+            Amount | 500.00
+            """,
+        ),
+        SampleBill(
+            "petrol slip, litres below", "500.00",
+            """
+            HIGHWAY FUELS
+            Amount Rs | 500.00
+            Sale Ltr | 4.75
+            Density | 748.20
+            """,
+        ),
+        SampleBill(
+            "gas for a car, by weight", "560.00",
+            """
+            HIGHWAY FUELS
+            CNG Kg | 6.32
+            Amount | 560.00
+            """,
+        ),
+        SampleBill(
+            "auto slip, kilometres", "85.00",
+            """
+            CITY AUTO
+            Kms | 5.25
+            Amount | 85.00
+            """,
+        ),
+        SampleBill(
+            "auto slip, the total distance", "85.00",
+            """
+            CITY AUTO
+            Total Distance | 5.25
+            Waiting Time | 3.20
+            Fare | 85.00
+            """,
+        ),
+        SampleBill(
+            "hall by the hour", "1,200.00",
+            """
+            CITY HALL
+            Hours | 1.50
+            Amount | 1,200.00
+            """,
+        ),
+        SampleBill(
+            "electricity, readings and units", "842.00",
+            """
+            CITY POWER
+            Previous Reading | 4397.00
+            Present Reading | 4521.00
+            Units Consumed | 124.00
+            Sanctioned Load KW | 2.00
+            Amount | 842.00
+            """,
+        ),
+        SampleBill(
+            "weighing slip", "60.00",
+            """
+            KUMAR WEIGHTS
+            Gross Wt | 1.45
+            Tare | 0.20
+            Net Wt | 1.25
+            Amount | 60.00
+            """,
+        ),
+        SampleBill(
+            "courier, the size of the box", "120.00",
+            """
+            CITY COURIER
+            Length | 20.50
+            Width | 14.50
+            Height | 5.50
+            Amount | 120.00
+            """,
+        ),
+        SampleBill(
+            "parking, in and out", "40.00",
+            """
+            CITY PARKING
+            In | 10.20
+            Out | 12.45
+            Amount | 40.00
+            """,
+        ),
+        SampleBill(
+            "gas cylinder, base price and taxes below", "790.00",
+            """
+            CITY GAS
+            Amount | 790.00
+            Base price | 750.00
+            CGST | 20.00
+            SGST | 20.00
+            """,
+        ),
+        SampleBill(
+            "clinic, what it is made up of below", "650.00",
+            """
+            CITY CLINIC
+            Amount | 650.00
+            Consultation | 500.00
+            Dressing | 150.00
+            """,
+        ),
+        SampleBill(
+            "bus ticket, two adults and a child below", "54.00",
+            """
+            CITY BUS
+            Fare | 54.00
+            Adult | 2 | 24.00
+            Child | 1 | 6.00
+            """,
+        ),
+        SampleBill(
+            "a table's border read as a letter", "500.00",
+            """
+            CITY AUTO
+            Distance | 5.25
+            Total l | 500.00
+            """,
+        ),
+        SampleBill(
+            "total not read, taxes added up below what was paid", "660.00",
+            """
+            KUMAR STORES
+            Steel Bucket | ₹660.00
+            Total (Incl. of taxes)
+            UPI | ₹660.00
+            (Inclusive of GST)
+            GST 5% | ₹23.56
+            GST 18% | ₹16.48
+            Total | ₹40.04
+            """,
+        ),
+        SampleBill(
+            "savings close to the total, a fee not read", "77.00",
+            """
+            SPICE COURT
+            2 x Kumar Total | ₹25.00
+            Items total | ₹25.00
+            Small cart fee | ₹57.00
+            Late night fee
+            Platform fee | FREE | ₹14.00
+            Voucher | ₹58.00
+            Total Amount | ₹77.00
+            Total savings | ₹78.00
+            """,
+            mayBeEmpty = true,
+        ),
+        SampleBill(
+            "a fee above a fare, the payment not read", "2,885.00",
+            """
+            CITY CLINIC
+            Consultation Fee | 2,807.00
+            Return Fare | 78.00
+            Paid
+            """,
+            mayBeEmpty = true,
+        ),
+        SampleBill(
+            "a fare and its tax, the payment not read", "4,402.00",
+            """
+            BLUE HILLS TRAVELS
+            Bus Fare | 4,267.00
+            GST | 135.00
+            Total Paid
+            """,
+            mayBeEmpty = true,
+        ),
+        SampleBill(
+            "the only thing with paise, the total lost its point", "523.00",
+            """
+            SRI STORES
+            Tip Top Rusk | 523.00
+            Bill Amount | 52300
+            """,
+            mayBeEmpty = true,
+        ),
+        SampleBill(
             "prices with paise, the total lost its point", "474.00",
             """
             PAPER HOUSE

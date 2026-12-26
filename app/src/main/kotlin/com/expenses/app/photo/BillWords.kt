@@ -156,6 +156,24 @@ internal object BillWords {
         "late",
     ) + OLD_DEBT
 
+    /**
+     * What a slip measures ("Litres 4.75", "Distance 5.25"), and the words that may stand beside it ("Total Distance", "Volume L").
+     * An "l" alone is none, as the border of a table is often read as one.
+     */
+    private val MEASURES = setOf(
+        "lt", "lts", "ltr", "ltrs", "litre", "litres", "liter", "liters", "volume", "vol", "density", "km", "kms", "kilometre",
+        "kilometres", "kilometer", "kilometers", "distance", "dist", "hour", "hours", "hr", "hrs", "time", "duration", "kg", "kgs", "gm",
+        "gms", "gram", "grams", "weight", "wt", "tare", "size", "temp", "temperature", "unit", "units", "kw", "kwh", "reading", "load",
+        "length", "width", "height",
+    )
+    private val BESIDE_MEASURES = setOf(
+        "l", "total", "net", "gross", "in", "of", "sale", "petrol", "diesel", "cng", "out", "ride", "trip", "travel", "journey", "running", "waiting",
+        "wait", "meter", "start", "end", "opening", "closing", "previous", "present", "current", "consumed", "sanctioned",
+    )
+
+    /** "In 10.20", "Out 12.45": the times on a parking slip. */
+    private val IN_AND_OUT = setOf("in", "out")
+
     /** All that is owed, old debts with this bill: its amount only when the bill has no other sum. */
     private val OWED = listOf("outstanding")
 
@@ -241,6 +259,7 @@ internal object BillWords {
         listOf(
             TOTAL, STEP, BILL, ASKED, GROSS, AMOUNT, NET_ALONE, TAX, FEE, EXTRA, LESS, ROUND, CARD, PAID, PAID_ALONE, CASH, CHANGE, BALANCE,
             DUE, ONLY_TOLD, OLD_DEBT, SUM_ALONE, NOT_THE_BILL, OWED, PRICE, TURNED_IN, USED, TO_COME_BACK,
+            MEASURES, BESIDE_MEASURES,
             listOf("the", "and", "from", "your", "back", "off", "customer", "goods", "sales", "collected", "via", "nearest", "rupee", "rupees", "inr", "usd", "eur"),
         ).flatten().flatMap { it.split(' ') }.toSet()
     }
@@ -256,7 +275,7 @@ internal object BillWords {
         val total = mentions(words, TOTAL)
         val amount = mentions(words, AMOUNT)
         return when {
-            !total && ID.containsMatchIn(words) -> LabelMeaning(LineMeaning.OTHER)
+            !total && ID.containsMatchIn(words) || isAMeasure(words) -> LabelMeaning(LineMeaning.OTHER)
             total && mentions(words, PACK_TOTAL) -> LabelMeaning(LineMeaning.OTHER)
             mentions(words, OWED) -> LabelMeaning(LineMeaning.OTHER, ofAll = total)
             mentions(words, STEP) -> sum(SumRank.STEP)
@@ -411,6 +430,11 @@ internal object BillWords {
     fun withoutCounted(words: String): String? = COUNTED_FIRST.withoutIn(words)
 
     private fun Regex.withoutIn(words: String): String? = if (containsMatchIn(words)) replace(words, "") else null
+
+    /** True for a row that says how much, not for how much money: all its words are of a measure. "Milk 2 litre" is a thing. */
+    private fun isAMeasure(words: String): Boolean = words.trim().split(' ').let { all ->
+        all.any { it in MEASURES } && all.all { it in MEASURES || it in BESIDE_MEASURES } || all.singleOrNull() in IN_AND_OUT
+    }
 
     /** True when [text] (normalised) holds one of [words] as whole words. */
     fun mentions(text: String, words: List<String>): Boolean {
