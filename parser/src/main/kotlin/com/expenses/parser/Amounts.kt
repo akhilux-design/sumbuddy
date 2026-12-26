@@ -62,11 +62,13 @@ internal object Amounts {
 
     /**
      * A [BARE] number that is money for sure, so it counts beside other amounts too. With decimals ("debited by 320.0") it is, unless a
-     * time, a rate or something else that is counted comes after it. A whole number ("debited by 850 on date 16Nov26 trf to") is one
-     * only before the words these alerts go on with, or at the end: "by 5 pm", "by 17 Nov" and "with 250 points" are none.
+     * time, a rate or something else that is counted comes after it, or its currency's code ("debited with 45.50 USD"). A whole number
+     * ("debited by 850 on date 16Nov26 trf to") is one only before the words these alerts go on with, or at the end: "by 5 pm", "by 17
+     * Nov" and "with 250 points" are none.
      */
     private val PRINTED_BARE = Regex(
-        "$BARE(?:(?<=\\.\\d{1,2})(?!\\s?(?:%|(?:[ap]\\.?m|hrs?|hours?|percent|p\\.?a|points?|pts|miles|coins?|units?|shares?|gms?|grams?)\\b))" +
+        "$BARE(?:(?<=\\.\\d{1,2})(?!\\s?(?:%|(?:[ap]\\.?m|hrs?|hours?|percent|p\\.?a|points?|pts|miles|coins?|units?|shares?|gms?|grams?)\\b" +
+            "|${MoneySigns.CODE}(?![A-Za-z])(?!\\.?\\s?:?\\s?\\d)))" +
             "|(?<!\\.\\d{1,2})(?=\\s(?:on|to|from|trf|tfr|towards|via|thru|through|and|at)\\b|[.,;](?:\\s|$)|\\s?$))",
         RegexOption.IGNORE_CASE,
     )

@@ -85,6 +85,26 @@ class MoneySignsTest {
         assertNull(first("450 INR spent"))
     }
 
+    /** SBI prints "debited by 320.0" for rupees; with a code after it, it is that currency's amount, with decimals or without. */
+    @Test
+    fun anAmountAfterDebitedByWithForWithItsCodeIsInThatCurrency() {
+        val bodies = mapOf(
+            "Your HDFC Bank Forex Card XX1234 has been debited with 45.50 USD at AMAZON on 16-11-26. Avl bal USD 210.00" to ("USD" to 4550L),
+            "Your HDFC Bank Forex Card XX1234 has been debited for 45.50 AED at CARREFOUR on 16-11-26. Avl bal AED 210.00" to ("AED" to 4550L),
+            "Your HDFC Bank Forex Card XX1234 has been debited by 45.50 USD at AMAZON on 16-11-26. Avl bal USD 210.00" to ("USD" to 4550L),
+            "Your HDFC Bank Forex Card XX1234 has been debited with 45 USD at AMAZON on 16-11-26. Avl bal USD 210.00" to ("USD" to 4500L),
+            "Your HDFC Bank Forex Card XX1234 has been credited with 500.00 USD on 16-11-26. Avl bal USD 710.00" to ("USD" to 50_000L),
+            // No code of its own: rupees, whatever is printed further on.
+            "Dear UPI user A/C X4521 debited by 320.50 on date 16Nov26 trf to THE USD 5 STORE Refno 632012340001. -SBI" to ("INR" to 32_050L),
+            "Dear UPI user A/C X4521 debited by 320.50 trf to THE 100 NOK CAFE Refno 632012340001. -SBI" to ("INR" to 32_050L),
+            "Dear UPI user A/C X4521 debited by 320.50 USD 5 STORE Refno 632012340001. -SBI" to ("INR" to 32_050L),
+        )
+        for ((body, amount) in bodies) {
+            val payment = (parser.parse(SmsMessage("VM-HDFCBK", body, nov16)) as ParseResult.Payment).payment
+            assertEquals(body, amount, payment.currency to payment.amountMinor)
+        }
+    }
+
     @Test
     fun aDecimalCommaIsReadOnlyInAnotherCurrency() {
         assertEquals("EUR" to 1250L, first("EUR 12,50 spent"))
