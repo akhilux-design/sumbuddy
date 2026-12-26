@@ -100,7 +100,10 @@ class ActivityViewModelTest {
         assertEquals(emptyList<ActivityItemId>(), listed(ActivityFilter.Family))
 
         env.groups.undoSplit(split)
-        vm.state.first { state -> state?.fromSplitsPaise == 0L && state.spentPaise == 90_000L }
+        // The figures and the list are two reads: the list may still show the split when the figures no longer count it.
+        vm.state.first { state ->
+            state?.fromSplitsPaise == 0L && state.spentPaise == 90_000L && state.rows().any { it.detail is ActivityItemDetail.Pooled }
+        }
         assertEquals(listOf(id), listed(ActivityFilter.Family))
         assertEquals(emptyList<ActivityItemId>(), listed(ActivityFilter.Me))
         assertTrue(vm.state.value!!.fromSplitsPaise == 0L)
