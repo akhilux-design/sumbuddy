@@ -605,11 +605,12 @@ The Figma page "Website", on both boards, in the same eight frames as for 0.4.0 
 - **Checked:** every text of the eight frames equals `index.html`, `_includes/` and `PRIVACY.md` word for word (the
   policy with Jekyll's curly quotes). Light has the same layers, sizes and texts as Dark. Against the page just before
   the new pictures, only the pictures, the heading and the phones' edges differ in the Home frames.
+- **The policy's date** is the one for 1.0.0, since 27 December: "Last updated: 27 December 2026" in `PRIVACY.md` and in
+  the four Privacy frames (Desktop `523:5081` / `532:5987`, Phone `523:5278` / `532:6184`). The four PNGs of `02` and
+  `03` are exported again, and only the date in them differs. No height changed, so the JSON outlines stay.
 
 Waits for the release day:
 
-- "Last updated: 5 December 2026" becomes the day of the release, in `PRIVACY.md` and in the four Privacy frames
-  (Desktop `523:5081` / `532:5987`, Phone `523:5278` / `532:6184`). Then export the four PNGs of `02` and `03` again.
 - The version line under the buttons already says 1.0.0 in Figma. The live site says 0.4.0 until the APK is out.
 
 ## Website for 0.4.0, 2026-12-05

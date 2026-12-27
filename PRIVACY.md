@@ -1,6 +1,6 @@
 # SumBuddy privacy policy
 
-Last updated: 5 December 2026
+Last updated: 27 December 2026
 
 SumBuddy is a free, open-source Android app that tracks your monthly spending from the bank and UPI SMS on your
 phone, and lets you split shared expenses with friends and family. It is made and run by its maintainer, akhilux
