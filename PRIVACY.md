@@ -68,12 +68,13 @@ you sign in. Your data is never sold.
   typed: if you split the expense or mark it Family, the group or your family gets the amount, what it was for (this
   can be the shop's name read from the bill), the category and the date, never the photo. The photo is kept with the
   expense unless you turn off "Keep this photo". A photo you do not keep, or use while "Split this" is on, is deleted
-  when the expense is added, or when the form is closed or emptied. If you split an expense later, its kept photo
-  stays on this phone and the group never gets it. If you leave Add expense unfinished, its photo stays on this phone
-  with what you typed; it is deleted at the latest the next time you open SumBuddy on a later day. A kept photo is
-  saved smaller and without its location, in the app's private storage on this phone, and shown only on that expense's
-  page. It is deleted when you remove it, when you delete the expense, or with the app's data. It is never in the CSV
-  export and never backed up. Your camera app may save its own copy in your gallery; SumBuddy does not control that.
+  when the expense is added (for a split, when you leave the page that says it is done), or when the form is closed or
+  emptied. If you split an expense later, its kept photo stays on this phone and the group never gets it. If you leave
+  Add expense unfinished, its photo stays on this phone with what you typed; it is deleted at the latest the next time
+  you open SumBuddy on a later day. A kept photo is saved smaller and without its location, in the app's private
+  storage on this phone, and shown only on that expense's page. It is deleted when you remove it, when you delete the
+  expense, or with the app's data. It is never in the CSV export and never backed up. Your camera app may save its own
+  copy in your gallery; SumBuddy does not control that.
 - **Your Google profile picture.** If you sign in with Google and your account has a profile picture, the phone keeps
   the picture's address (from the sign-in or, if you were already signed in when you updated to version 1.0 and the
   phone has no picture, from asking Google again) and a copy of the picture, to show it in your own avatar on this
@@ -121,12 +122,12 @@ and keeps:
 The server stores only what you put in a shared place:
 
 - **Groups and splits:** the group's name, its members, and each expense you split: description, category, amount,
-  date, who paid and each person's share; and settlements (who paid whom, how much, and how: UPI, cash, bank transfer or other).
-  Everyone in the group sees these. Your own payments that you do not split, mark Family or settle up with, the money
-  you lent or borrowed, and your income never leave the phone, and neither do the account, card, note, exact time,
-  SMS, notification or photo behind a split. While you are signed in, the app can settle a balance by itself: when an
-  SMS, or a notification from a payment or bank app, shows a payment you started with Pay by UPI, or money from a
-  friend that is exactly what they owe you. The group then gets who paid whom, the amount, how it was paid, the date
+  date, who paid and each person's share; and settlements (who paid whom, how much, and how: UPI, cash, or bank
+  transfer or other). Everyone in the group sees these. Your own payments that you do not split, mark Family or settle
+  up with, the money you lent or borrowed, and your income never leave the phone, and neither do the account, card,
+  note, exact time, SMS, notification or photo behind a split. While you are signed in, the app can settle a balance by
+  itself: when an SMS, or a notification from a payment app, shows a payment you started with Pay by UPI, or money from
+  a friend that is exactly what they owe you. The group then gets who paid whom, the amount, how it was paid, the date
   and a mark that it was matched from a message, never the message. If you chose "Yes, every month" for a payment you
   split, later payments to the same person or shop are split and shared the same way, without asking. A payment read
   from an email always waits for you, and so does one from an app's notification whose wording SumBuddy does not know.
@@ -190,10 +191,11 @@ descriptions, tokens, request or response bodies, or IP addresses. Cloudflare ke
 - Your account, and the groups you are in, are kept until you delete them.
 - Expired or signed-out sessions are deleted 30 days later; expired or revoked links 30 days after they end.
 - A deleted group is removed from the database by a daily job, a little at a time.
+- That you left or were removed from a group is kept for 90 days, and the ids of your requests for 7 days.
 
 ## 7. Deleting your data
 
-- **On the phone:** uninstall the app, or use "Delete account and data".
+- **On the phone:** uninstall the app or, if you are signed in, use "Delete account and data".
 - **On the server:** You > Account > "Delete account and data" deletes your account, your name, phone number, UPI ID,
   sessions and push tokens. Groups that only you use are deleted. In groups shared with others, your expenses stay so
   everyone's balances stay right, and your name becomes "Former member". Your Family payments leave the family.

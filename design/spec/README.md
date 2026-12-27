@@ -611,6 +611,10 @@ The Figma page "Website", on both boards, in the same eight frames as for 0.4.0 
 - **The policy's date** is the one for 1.0.0, since 27 December: "Last updated: 27 December 2026" in `PRIVACY.md` and in
   the four Privacy frames (Desktop `523:5081` / `532:5987`, Phone `523:5278` / `532:6184`). The four PNGs of `02` and
   `03` are exported again, and only the date in them differs. No height changed, so the JSON outlines stay.
+- **Five corrections to the policy**, 27 December, in the four frames and `PRIVACY.md`: when the photo of a split is deleted
+  (section 1), "a notification from a payment app" and "UPI, cash, or bank transfer or other" (section 3), a fourth line in
+  "How long data is kept" (Dark `1818:1644`, `1818:1652`; Light `1818:1648`, `1818:1656`), and "if you are signed in" in
+  "Deleting your data". Desktop is 7,287 high (7,227 before) and Phone 14,789 (14,633). PNGs and outlines exported again.
 
 Waits for the release day:
 
