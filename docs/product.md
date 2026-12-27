@@ -45,6 +45,9 @@ user chooses to share go to the server.
   last card or Add all, and so do the buttons under the card its Undo brings back, or under a card whose sheet has just
   closed. Ignore on Home, and Save and Skip on
   Needs review, wait 0.8 seconds in the same way.
+- A double tap on "Split ₹450", "Mark as lent" or "Mark as borrowed" keeps the split or the loan (1.0.0): Undo comes
+  where that button was, so Done and Undo on the page that follows do nothing for its first half second. Back works at
+  once.
 - While dragging, the card tilts and shows a stamp: "Add" with a check icon, or "Ignore" with a ban icon.
 - The card's category chip opens Choose category. "Split it instead" on the card opens Split it (splitting needs
   sign-in; see Server below for where Sign in appears).

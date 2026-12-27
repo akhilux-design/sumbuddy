@@ -20,6 +20,7 @@ import com.expenses.app.ui.components.StickerTone
 import com.expenses.app.ui.components.core.AppText
 import com.expenses.app.ui.format.formatMoney
 import com.expenses.app.ui.icons.AppIcon
+import com.expenses.app.ui.motion.buttonsWork
 import com.expenses.app.ui.motion.keptWhileLeaving
 import com.expenses.app.ui.screens.payment.PaymentGone
 import com.expenses.app.ui.screens.payment.PaymentLoading
@@ -33,7 +34,8 @@ import com.expenses.app.ui.theme.Space
  * the month's spending, the friend's row with everything they still owe, "See everything you lent", and Done and Undo.
  * 1.0.0, Borrowed (result) (spec-E.md E 108): "Borrowed from Sneha", that money in is never counted, the friend's You
  * owe row with what is still to give back ("-₹3,000", read "₹3,000 still to give back"), and "See everything you lent
- * and borrowed".
+ * and borrowed". Undo is where "Mark as lent" or "Mark as borrowed" was, so Done and Undo do nothing for the first half
+ * second ([buttonsWork]): the second tap of a double tap there took the loan back at once.
  *
  * @param state what to show; [LoanAddedUiState.Undone] keeps the last page drawn, without acting on taps, as the
  * caller leaves.
@@ -58,6 +60,7 @@ fun LoanAddedScreen(
 
 @Composable
 private fun LoanAddedContent(state: LoanAddedUiState.Shown, onEvent: (LoanAddedEvent) -> Unit, modifier: Modifier, canSeeLent: Boolean) {
+    val buttonsWork = buttonsWork(page = Unit)
     PaymentPage(
         title = null,
         onBack = null,
@@ -65,12 +68,12 @@ private fun LoanAddedContent(state: LoanAddedUiState.Shown, onEvent: (LoanAddedE
         footer = {
             AppButton(
                 label = stringResource(R.string.lend_added_done),
-                onClick = { onEvent(LoanAddedEvent.Done) },
+                onClick = { if (buttonsWork) onEvent(LoanAddedEvent.Done) },
                 modifier = Modifier.fillMaxWidth(),
             )
             AppButton(
                 label = stringResource(R.string.lend_added_undo),
-                onClick = { onEvent(LoanAddedEvent.Undo) },
+                onClick = { if (buttonsWork) onEvent(LoanAddedEvent.Undo) },
                 modifier = Modifier.fillMaxWidth(),
                 style = ButtonStyle.Ghost,
                 size = ButtonSize.Medium,

@@ -90,6 +90,7 @@ import com.expenses.app.ui.icons.ArtIcon
 import com.expenses.app.ui.motion.AnimatedOverlay
 import com.expenses.app.ui.motion.FadeThroughContent
 import com.expenses.app.ui.motion.OverlayScope
+import com.expenses.app.ui.motion.buttonsWork
 import com.expenses.app.ui.screens.home.EqualActions
 import com.expenses.app.ui.screens.payment.CategoryPicker
 import com.expenses.app.ui.screens.payment.PaymentPage
@@ -106,7 +107,6 @@ import com.expenses.app.ui.theme.Radius
 import com.expenses.app.ui.theme.Space
 import kotlin.math.abs
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** Each card behind the top one is this much lower, and this much narrower on each side (Figma 12 and 24). */
@@ -129,13 +129,6 @@ private val StampDistance = 24.dp
 /** Letting go past this part of the card's width decides; so does a fling faster than [FlingVelocity]. */
 private const val DecideFraction = 0.35f
 private val FlingVelocity = 1000.dp
-
-/**
- * How long a card is on top before the buttons under it decide it, when it took a decided card's place, and how long All
- * sorted is there before its buttons work: longer than a double tap, whose second tap was meant for what was there
- * before, and too short to notice for someone who goes through the stack quickly.
- */
-private const val ButtonsAfterMillis = 500L
 
 /** A spring that moves the card stops this close to where it is going, so a fly-out ends once the card is out. */
 private val CardSettleDistance = 1.dp
@@ -212,20 +205,6 @@ private class LastShown {
         if (before != null && before::class != next::class) swapped = true
         state = next
     }
-}
-
-/**
- * Whether the buttons under [page] (a card, or All sorted) work: at once, or, when they took the place of other buttons
- * ([inPlace]), after [ButtonsAfterMillis].
- */
-@Composable
-private fun buttonsWork(page: Any, inPlace: Boolean): Boolean {
-    var work by remember(page) { mutableStateOf(!inPlace) }
-    LaunchedEffect(page) {
-        delay(ButtonsAfterMillis)
-        work = true
-    }
-    return work
 }
 
 /**

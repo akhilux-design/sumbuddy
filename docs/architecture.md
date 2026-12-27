@@ -726,9 +726,12 @@ Expense added opens above the tabs, in place of the Add tab; `returnTo` says whe
   expenses for a payment read on the phone, and else goes to the page under it.
 
 Undo there does nothing in the page's first 0.8 seconds (`UNDO_AFTER_MILLIS`): it lies where the bar was, and a tap
-meant for a tab took the new row back. After a split typed in the tab, Done on Split. Sorted. and leaving Same split?
-go to that same tab (`leaveSplit`); Undo shows the form again with what was typed. `AppLink.AddExpense`, the launcher
-shortcut and the Quick Settings tile, opens the tab over Home, and does nothing while the form already shows.
+meant for a tab took the new row back. Done and Undo on Split. Sorted. and on the result of Lent to a friend or Borrowed
+from a friend wait half a second (`buttonsWork`, `ui/motion`, as in Review payments): Undo lies where "Split ₹450" or
+"Mark as lent" was, and the second tap of a double tap took the split or the loan back. After a split typed in the tab,
+Done on Split. Sorted. and leaving Same split? go to that same tab (`leaveSplit`); Undo shows the form again with what
+was typed. `AppLink.AddExpense`, the launcher shortcut and the Quick Settings tile, opens the tab over Home, and does
+nothing while the form already shows.
 
 A page that says something is done (Expense added, Split. Sorted., Loan added, Loan repaid, Paid back, Balance cleared)
 is never saved with a tab: `openTab` and `openLink` drop it first (`dropFinished`), Split. Sorted. together with the form

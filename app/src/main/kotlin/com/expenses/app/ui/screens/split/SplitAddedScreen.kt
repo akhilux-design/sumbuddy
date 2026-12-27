@@ -25,6 +25,7 @@ import com.expenses.app.ui.components.core.AppText
 import com.expenses.app.ui.format.formatRupees
 import com.expenses.app.ui.format.upiIdLineBreaks
 import com.expenses.app.ui.icons.AppIcon
+import com.expenses.app.ui.motion.buttonsWork
 import com.expenses.app.ui.motion.keptWhileLeaving
 import com.expenses.app.ui.screens.payment.monthName
 import com.expenses.app.ui.theme.AppTheme
@@ -33,7 +34,8 @@ import com.expenses.app.ui.theme.Space
 /**
  * Split. Sorted. (design 02-everyday/13-split-added): the split tile, who owes the person now, their Balance Rows,
  * "Your share is in November" and, when the rule was kept, "Remembered". "Done" (and Back) go back to the screen that
- * opened Split it; "Undo" takes the split back.
+ * opened Split it; "Undo" takes the split back. Undo is where Split it's "Split ₹450" was, so Done and Undo do nothing
+ * for the first half second ([buttonsWork]): the second tap of a double tap there took the split back at once.
  *
  * @param state what to show; see [SplitAddedUiState]. [SplitAddedUiState.Undone] keeps the last page drawn, without
  * acting on taps, as the caller leaves.
@@ -46,6 +48,8 @@ fun SplitAddedScreen(state: SplitAddedUiState, onEvent: (SplitAddedEvent) -> Uni
     val leaving = state == SplitAddedUiState.Undone
     val shown = keptWhileLeaving(state, leaving) { it is SplitAddedUiState.Shown } as? SplitAddedUiState.Shown
     val events: (SplitAddedEvent) -> Unit = if (leaving) ({ }) else onEvent
+    // From when Undo is there: until the split is read, Done is alone, and lower.
+    val buttonsWork = buttonsWork(page = shown != null)
     PageFrame(
         title = null,
         onBack = null,
@@ -53,13 +57,13 @@ fun SplitAddedScreen(state: SplitAddedUiState, onEvent: (SplitAddedEvent) -> Uni
         footer = {
             AppButton(
                 label = stringResource(R.string.split_added_done),
-                onClick = { events(SplitAddedEvent.Done) },
+                onClick = { if (buttonsWork) events(SplitAddedEvent.Done) },
                 modifier = Modifier.fillMaxWidth(),
             )
             if (shown != null) {
                 AppButton(
                     label = stringResource(R.string.split_added_undo),
-                    onClick = { events(SplitAddedEvent.Undo) },
+                    onClick = { if (buttonsWork) events(SplitAddedEvent.Undo) },
                     modifier = Modifier.fillMaxWidth(),
                     style = ButtonStyle.Ghost,
                     size = ButtonSize.Medium,
