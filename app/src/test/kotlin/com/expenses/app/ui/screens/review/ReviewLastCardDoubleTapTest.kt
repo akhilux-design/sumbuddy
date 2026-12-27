@@ -38,10 +38,10 @@ class ReviewLastCardDoubleTapTest {
     private var state by mutableStateOf<ReviewPaymentsUiState>(lastCard)
     private val events = mutableListOf<ReviewPaymentsEvent>()
 
-    private fun show(first: ReviewPaymentsUiState) {
+    private fun show(first: ReviewPaymentsUiState, reducedMotion: Boolean = false) {
         state = first
         compose.setContent {
-            AppTheme(dark = false, reducedMotion = false) {
+            AppTheme(dark = false, reducedMotion = reducedMotion) {
                 ReviewPaymentsScreen(
                     state = state,
                     onEvent = { event ->
@@ -50,6 +50,7 @@ class ReviewLastCardDoubleTapTest {
                         state = when (event) {
                             is ReviewPaymentsEvent.Decide, ReviewPaymentsEvent.ConfirmAddAll -> sorted
                             ReviewPaymentsEvent.Undo -> lastCard
+                            ReviewPaymentsEvent.CancelAddAll -> ReviewPaymentsSamples.reviewing
                             else -> state
                         }
                     },
@@ -120,6 +121,25 @@ class ReviewLastCardDoubleTapTest {
             assertEquals("$confirm twice, $gap ms apart", listOf<ReviewPaymentsEvent>(ReviewPaymentsEvent.ConfirmAddAll), events)
             compose.onNodeWithText("All sorted").assertExists()
         }
+    }
+
+    /**
+     * With Android's Remove animations on, a sheet is gone at once and its Cancel was where Ignore, Lent and Add are: the
+     * card under it was decided, unread.
+     */
+    @Test fun cancelOnASheetDecidesNoCard() {
+        val sheet = ReviewPaymentsSamples.addAll
+        show(sheet, reducedMotion = true)
+        val cancel = compose.onNode(hasText("Cancel") and hasClickAction()).fetchSemanticsNode().boundsInRoot
+        for (part in listOf(0.1f, 0.5f, 0.9f)) {
+            for (gap in GAPS) {
+                startAgain(sheet)
+                doubleTap(Offset(cancel.left + cancel.width * part, cancel.center.y), gap)
+                assertEquals("Cancel twice at $part, $gap ms apart", listOf<ReviewPaymentsEvent>(ReviewPaymentsEvent.CancelAddAll), events)
+            }
+        }
+        tap(spotOf("Add"))
+        assertEquals(ReviewDecision.Add, (events.last() as ReviewPaymentsEvent.Decide).decision)
     }
 
     private companion object {

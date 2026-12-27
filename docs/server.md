@@ -1915,7 +1915,8 @@ New dependencies (versions in `gradle/libs.versions.toml`, latest stable when ad
   page, and drops an answer that comes later. A tap on "Continue with Google" in those seconds ends the wait at once and
   asks again with a new nonce; a tap while Google's page is on its way or open is ignored. Only the activity under the
   page counts (or the one made in its place when the phone is turned): a second one, from a pay link or the launcher, may
-  stand over a page that is still open, and an account picked there signs in.
+  stand over a page that is still open, and an account picked there signs in, unless Sign in has asked Google in the
+  second one by then, by itself or by a tap, which ends the first wait.
 - **Forgetting the Google session**: on Sign out and Delete account the phone calls
   `CredentialManager.clearCredentialState(ClearCredentialStateRequest())`, so every credential provider drops this
   app's session. A failure there is dropped, not logged, and never stops the sign-out. A refused refresh token

@@ -291,6 +291,9 @@ internal fun commitSide(armed: Int, offset: Float, line: Float, hysteresis: Floa
  */
 private class StackMemory(var position: Int, var cardsBehind: Int) {
     var stack: Animatable<Float, AnimationVector1D>? = null
+
+    /** Whether a sheet was open over the cards. */
+    var sheetOpen = false
 }
 
 /**
@@ -342,13 +345,19 @@ private fun ReviewingContent(
     val reveal = remember(card.id) {
         Animatable(if (forward && !reduceMotion && state.cardsBehind >= memory.cardsBehind) 0f else 1f)
     }
+    val sheetOpen = state.addAll != null || state.edit != null
     // Not at once when the card took a decided card's place, under the same buttons, or came back by All sorted's Undo, which
-    // is where they are now. A swipe takes it at once.
-    val buttonsWork = buttonsWork(page = card.id, inPlace = forward || (afterSorted && memory.stack == null))
+    // is where they are now; nor when a sheet over them has just closed, which with animations off is gone in one frame,
+    // and its Cancel was where they are. A swipe takes the card at once.
+    val buttonsWork = buttonsWork(
+        page = card.id to sheetOpen,
+        inPlace = forward || (afterSorted && memory.stack == null) || (memory.sheetOpen && !sheetOpen),
+    )
     SideEffect {
         memory.position = state.position
         memory.cardsBehind = state.cardsBehind
         memory.stack = stack
+        memory.sheetOpen = sheetOpen
     }
     LaunchedEffect(stack) {
         launch { reveal.animateTo(1f, Motion.fade(Motion.Duration.Short)) }
@@ -390,7 +399,6 @@ private fun ReviewingContent(
     }
 
     // While a sheet is open the stack stays still: the scrim takes every touch, and Back closes the sheet.
-    val sheetOpen = state.addAll != null || state.edit != null
     BackHandler(enabled = sheetOpen) {
         onEvent(if (state.edit != null) ReviewPaymentsEvent.CancelEdit else ReviewPaymentsEvent.CancelAddAll)
     }

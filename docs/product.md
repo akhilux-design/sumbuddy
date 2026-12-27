@@ -42,7 +42,8 @@ user chooses to share go to the server.
   offers Add and Ignore as actions on the card.
 - A double tap decides one payment (1.0.0): the buttons do nothing for the first half second after a card took a
   decided one's place; a swipe and TalkBack's actions work at once. Done and Undo on All sorted wait as long after the
-  last card or Add all, and so do the buttons under the card its Undo brings back. Ignore on Home, and Save and Skip on
+  last card or Add all, and so do the buttons under the card its Undo brings back, or under a card whose sheet has just
+  closed. Ignore on Home, and Save and Skip on
   Needs review, wait 0.8 seconds in the same way.
 - While dragging, the card tilts and shows a stamp: "Add" with a check icon, or "Ignore" with a ban icon.
 - The card's category chip opens Choose category. "Split it instead" on the card opens Split it (splitting needs
