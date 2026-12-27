@@ -362,7 +362,7 @@ How releases carry it: `docs/releasing.md`, "In-app updates".
   ("Update available", Update) and the App version row under More, all opening App update. Not on Home.
 - **The check.** Once a day (WorkManager every 12 hours, a 24-hour rule from the last try, plus one at each start), with
   any connection, while "Check for updates" is on. It reads `latest.json` from the newest GitHub release; nothing about
-  the person is sent. The switch is on unless another app store installed the app (Obtainium, Orion, F-Droid: any
+  the person is sent. The switch is on unless another app store installed the app (Obtainium, F-Droid: any
   installer other than Android's package installer, `adb` or the app itself). Turning it off hides the banner and stops
   a download. "Check now" works whatever the switch.
 - **Who is offered it.** A newer version code for this app id, to an app signed with the release key. Debug builds
@@ -637,8 +637,8 @@ back with its Undo.
 ## Distribution and privacy (2026-11-20)
 
 - SumBuddy is not on Google Play. It is open source (GPL-3.0-or-later) and ships as a signed APK on GitHub Releases
-  (`akhilux-design/sumbuddy`), which Obtainium and Orion Store read. Checked again on 2026-11-22: Orion Store takes a
-  submission from its app; F-Droid's main repository needs a build without Google sign-in and Firebase (since 1.0.0
+  (`akhilux-design/sumbuddy`), which Obtainium reads. Orion Store listed it from 2026-11-25 and took it out on
+  2026-12-21 (`docs/publishing.md` 5). Checked on 2026-11-22: F-Droid's main repository needs a build without Google sign-in and Firebase (since 1.0.0
   also without ML Kit, so without Fill in from a photo) and, since 2026-10-16, about 3 months of development (about
   2027-02-20 at the earliest); IzzyOnDroid is not a target (its AI policy, and it refuses a certificate named "Android
   Debug"); the release certificate's name is an open decision. Steps: `docs/publishing.md`, `docs/releasing.md`.

@@ -96,7 +96,7 @@ you sign in. Your data is never sold.
   newer version exists. Nothing about you, your payments or your phone is sent with that request: no account, no
   installation id, no SMS. Only when you tap "Download and install" does the app read `latest.json` and `SHA256SUMS`
   from the release again and download the new version; it is checked against `SHA256SUMS` and then installed by
-  Android after it asks you. The switch starts off when another app store (such as Obtainium or Orion)
+  Android after it asks you. The switch starts off when another app store (such as Obtainium)
   installed SumBuddy, and you can turn it off at any time. Debug builds never ask GitHub.
 
 ## 2. When you sign in (optional)

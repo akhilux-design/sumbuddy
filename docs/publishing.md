@@ -4,8 +4,8 @@ Step by step for the maintainer: the public repository, a release, and the place
 2026-11-20; the stores were checked again on 2026-11-22:
 
 - SumBuddy is not on Google Play. It is open source (`GPL-3.0-or-later`) and ships as a signed APK on **GitHub
-  Releases**, which **Obtainium** and **Orion Store** read. These three are the targets now, and all three work:
-  Orion Store has listed SumBuddy since 2026-11-25 (section 5).
+  Releases**, which **Obtainium** reads. Both work. **Orion Store** listed SumBuddy from 2026-11-25 and took it out on
+  2026-12-21 (section 5), so it is not a target now.
 - **F-Droid**'s main repository comes later, with a `foss` flavour without Google sign-in and Firebase, and not before
   the project is about 3 months old (section 6).
 - **IzzyOnDroid** is not a target (section 7).
@@ -109,8 +109,8 @@ This month by category (`stats`), a card bill (`cardbill-view`), Your month (`sc
 (`group-page-owes-you`), Family month (`screen-home-family-month`), Import from Splitwise (`screen-splitwise-chosen`).
 Statistics took the place of card bills on Home in 0.3.3. Each is a 1080 x 2400 light-theme capture of a preview with
 made-up sample data: `design/tools/capture.sh <preview> light` on the emulator, with the status bar from the demo mode
-commands in `design/tools/emulator.sh` (9:41, full battery, Wi-Fi, no notification icons). Keep the file names: Orion's
-listing will link to them on `main` (section 5). `--screens` writes all sixteen website pictures again: put back the
+commands in `design/tools/emulator.sh` (9:41, full battery, Wi-Fi, no notification icons). Keep the file names:
+the README links to them on `main`. `--screens` writes all sixteen website pictures again: put back the
 ones whose screen looks the same. For 1.0.0 only Home, Your month and Family month are new.
 
 ## 3. Obtainium
@@ -163,7 +163,14 @@ Two services Android binds to, which are not permissions the app holds: the noti
 (`BIND_QUICK_SETTINGS_TILE`). The manifest's `<queries>` names the apps Payment notifications can read, so the app can
 tell which are installed.
 
-## 5. Orion Store
+## 5. Orion Store (removed on 2026-12-21)
+
+**Not listed any more.** Orion took SumBuddy out on 2026-12-21, one of 89 apps in "Orion Store: apps removed in the
+2026-12-21 AI slop cleanup" (`removed-apps-2026-12-21.md` in Orion-Data); on 2026-12-27 `apps.json` did not name it. The
+website, the README, `SECURITY.md`, the policy and the app's App update page no longer name Orion as a way to get
+SumBuddy. Whoever installed it through Orion gets no update there, and the app's own check starts off for them: the
+README says to download the APK once. A developer who thinks it was a mistake can ask in Orion's Discord support
+channel; do not submit the app again without that. The rest of this section is how it was before.
 
 Checked 2026-11-22 against the Orion client's code (v2.7.8), its catalogue repository and recent submission issues.
 Orion's own docs (Orion-Docs, February 2026) describe an older route; the app and the Orion maintainer's replies are
@@ -237,8 +244,8 @@ through an "App Update" issue generated in the app, not a new submission.
 
 **Listed on 2026-11-25.** The submission (RookieEnough/Orion-Data#3360) was approved and closed at 03:40 UTC, and the
 catalogue (`apps.json` in Orion-Data) has SumBuddy under Productivity with package `com.akhilux.xpense`. Done after it:
-the README's Download list links Orion Store, the website's Orion card says it is listed and links Orion Store's
-releases (Figma page "Website" too), and `SECURITY.md` names Orion as an update route. The "Get it on Orion Store"
+the README's Download list linked Orion Store, the website had an Orion card (Figma page "Website" too), and
+`SECURITY.md` named Orion as an update route, until 2026-12-27. The "Get it on Orion Store"
 badge (Orion's Developer Mode gives the Markdown) is not added.
 
 ## 6. F-Droid (later)
@@ -376,7 +383,7 @@ The release certificate's subject is `CN=Android Debug, O=Android, C=US`, becaus
 debug key on the Mac. The key is private and kept off the repository; it is not Android's public test key. Its
 SHA-256 is `11d2e03b…9a8b` (`docs/releasing.md`). The name still causes trouble:
 
-- Orion Store shows a "Debug build" warning and tells users the app is signed with Android's public debug key
+- Orion Store showed a "Debug build" warning and told users the app is signed with Android's public debug key
   (section 5);
 - IzzyOnDroid and Accrescent refuse certificates like this (sections 7 and 8).
 

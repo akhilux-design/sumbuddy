@@ -28,6 +28,9 @@ reports from automated scanners without a demonstrated problem.
 ## Supported versions
 
 Only the latest release gets fixes. Update through
-<https://github.com/akhilux-design/sumbuddy/releases/latest>, Obtainium or Orion Store, or, from 0.3.3, in the app
+<https://github.com/akhilux-design/sumbuddy/releases/latest>, Obtainium, or, from 0.3.3, in the app
 (You > App version). The app installs only a download whose SHA-256 matches the release's `SHA256SUMS` and that is the
 same app signed with the same key, and Android asks before it installs.
+
+Orion Store no longer lists SumBuddy. If you installed it from there, download the APK once from that page, then turn on
+the update check in You > App version.

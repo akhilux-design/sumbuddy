@@ -74,7 +74,7 @@ sealed interface CheckedLine {
  * @param checksOn the "Check for updates" switch.
  * @param checked its second line.
  * @param otherStoreOff true when another app store installed the app and checking is off: the second fine-print line
- * says so (68) instead of "Installed with Obtainium or Orion?".
+ * says so (68) instead of "Installed with Obtainium?".
  * @param footer the buttons.
  * @param allowStep true for the one-time Android step "Allow SumBuddy to install updates" (63).
  */

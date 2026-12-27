@@ -44,15 +44,15 @@ The screenshots use the app's made-up sample data.
 - **[Obtainium](https://github.com/ImranR98/Obtainium)** (installs and updates apps straight from GitHub): Add App,
   paste `https://github.com/akhilux-design/sumbuddy`, then Add. Each release carries two APKs with the same content
   (`sumbuddy.apk` and `sumbuddy-<version>.apk`); if Obtainium asks, either one is fine.
-- **[Orion Store](https://github.com/RookieEnough/Orion-Store):** listed since 25 Nov 2026, under Productivity. Search for
-  SumBuddy in the app. Orion installs the same signed APK from these GitHub releases, so it updates with them. Orion may
-  call it a "debug build" because of the certificate's name; the key is private ([`docs/releasing.md`](docs/releasing.md)).
 - **F-Droid:** later. F-Droid's main repository does not allow Google Play services or Firebase, which SumBuddy uses
   for sign-in, push and reading photos, so it needs a separate build without them (`docs/publishing.md`).
 
 SumBuddy is not on Google Play. From 0.3.3 the app tells you when a new version is out and can download and install it
 itself (You > App version), after checking the file against `SHA256SUMS`; Android asks you before it installs. If
-Obtainium or Orion installed it, they bring the updates and the app's own check starts off.
+Obtainium installed it, Obtainium brings the updates and the app's own check starts off.
+
+Orion Store no longer lists SumBuddy. If you installed it from there, download the APK once from here, then turn on the
+update check in You > App version.
 
 ### Installing an APK safely
 

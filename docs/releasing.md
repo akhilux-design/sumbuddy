@@ -1,7 +1,7 @@
 # Releasing SumBuddy
 
 SumBuddy is not on Google Play (decided 2026-11-20). Each release is a signed APK on GitHub Releases in
-`akhilux-design/sumbuddy`, which Obtainium and Orion Store read. F-Droid's main repository comes later, with a build
+`akhilux-design/sumbuddy`, which Obtainium reads. F-Droid's main repository comes later, with a build
 without Google Play services and Firebase, which it does not allow. The newest APK is always at
 https://github.com/akhilux-design/sumbuddy/releases/latest/download/sumbuddy.apk , the address the friends' page uses
 for "Get SumBuddy" (`APP_DOWNLOAD_URL`, `docs/server-setup.md` 4.3), so the page needs no new deploy for a release.
@@ -78,7 +78,7 @@ From 0.3.3 the app checks for a new version itself (design v0.3.3 group 09; code
   again, downloads `sumbuddy.apk`, and keeps it only when its SHA-256 is the `sumbuddy.apk` line of `SHA256SUMS` and the
   APK is the offered version of this app, signed like it. Android's installer (a `PackageInstaller` session) then asks
   the person.
-- The switch starts off when another app store installed the app (Obtainium, Orion, F-Droid: any installer other than
+- The switch starts off when another app store installed the app (Obtainium, F-Droid: any installer other than
   Android's package installer, `adb` or the app itself), as those bring the update themselves.
 - Never mark a test build "latest": publish it with `--prerelease`, which `releases/latest` skips. A release without
   `latest.json` (the old command) makes every check fail quietly until the next one has it.
@@ -119,4 +119,4 @@ installed or updated, and on Android 11 and lower one host that fails leaves the
 
 ## Where releases are listed
 
-Obtainium, Orion Store and, later, F-Droid: `docs/publishing.md`.
+Obtainium and, later, F-Droid: `docs/publishing.md`.

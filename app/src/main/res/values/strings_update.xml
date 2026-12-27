@@ -35,7 +35,7 @@
     <!-- Not in the design: the card while no check has had an answer yet. -->
     <string name="update_not_checked_yet">Not checked yet</string>
     <string name="update_fine_print_sent">Once a day the app asks GitHub for the newest version. Nothing about you is sent.</string>
-    <string name="update_fine_print_stores">Installed with Obtainium or Orion? Updates still come there too.</string>
+    <string name="update_fine_print_stores">Installed with Obtainium? Updates still come there too.</string>
     <!-- Checking is off because another app store installed the app. %1$s is app_name. -->
     <string name="update_fine_print_other_store">You installed %1$s from another app store, so it updates there. Turn this on to hear about updates here too.</string>
 

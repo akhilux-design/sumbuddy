@@ -68,7 +68,7 @@ object UpdateRules {
     /**
      * Whether "Check for updates" starts on: true when the APK was installed by hand (Android's package installer, of
      * any phone maker, `adb`, or not known) or by this app itself (an earlier in-app update); false when another app
-     * installed it, which is an app store (Obtainium, Orion, F-Droid and the like) that already brings updates. Until
+     * installed it, which is an app store (Obtainium, F-Droid and the like) that already brings updates. Until
      * the person flips the switch this default holds.
      *
      * @param installer the installer of record, or null when not known.
