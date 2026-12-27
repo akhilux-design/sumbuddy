@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
@@ -39,6 +40,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.expenses.app.ui.components.core.AppText
+import com.expenses.app.ui.components.core.drawnLineHeight
 import com.expenses.app.ui.format.spokenMoneyText
 import com.expenses.app.ui.theme.AppTheme
 import com.expenses.app.ui.theme.LocalAppHaptics
@@ -52,13 +54,14 @@ private val PlotHeight = 148.dp
 
 /** Where the bars' tracks start: under the label (20), a 3 gap and the 12 leader, and 3 more. */
 private val TrackTop = 38.dp
+private val LabelHeight = 20.dp
 
 /** Where the leader line starts and how long it is. */
 private val LeaderTop = 23.dp
 private val LeaderLength = 12.dp
 private val LeaderWidth = 1.5.dp
 
-/** The axis labels under the plot: 6 below it, 18 high. */
+/** The axis labels under the plot: 6 below it, 18 high, or higher at a larger text size. */
 private val AxisGap = 6.dp
 private val AxisHeight = 18.dp
 
@@ -96,7 +99,8 @@ private val LabelGap = 6.dp
  * @param axisLabels the name under each bar, or null for none: the first, middle and last for days and weeks, one
  * letter a month for months.
  * @param averageMinor the average a bar, in paise, for the dashed line; 0 draws none.
- * @param modifier outer modifier. The chart fills the width it is given and is 172dp high.
+ * @param modifier outer modifier. The chart fills the width it is given and is 172dp high, and higher at a larger text
+ * size: the label and the axis labels show whole, and the bars keep their height.
  */
 @Composable
 fun BarChart(
@@ -132,8 +136,12 @@ fun BarChart(
     val max = values.maxOrNull()?.coerceAtLeast(1L) ?: 1L
     // An amount outside rupees is read by its currency's name (1.0.0, spec-G.md "Accessibility names").
     val spoken = descriptions.map { spokenMoneyText(it) }
+    // How much higher the label is at a larger text size: what is under it moves down by as much.
+    val labelStyle = AppTheme.type.bodyMStrong
+    val grown = with(LocalDensity.current) { (drawnLineHeight(labelStyle) - LabelHeight.roundToPx()).coerceAtLeast(0).toDp() }
+    val plotHeight = PlotHeight + grown
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(AxisGap)) {
-        BoxWithConstraints(modifier = Modifier.fillMaxWidth().height(PlotHeight)) {
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth().height(plotHeight)) {
             val density = LocalDensity.current
             val widthPx = with(density) { maxWidth.toPx() }
             val geometry = remember(values.size, widthPx, density) { BarGeometry.of(values.size, widthPx, with(density) { barWidthFor(values.size, maxWidth).toPx() }) }
@@ -151,7 +159,7 @@ fun BarChart(
                         detectHorizontalDragGestures { change, _ -> choose(geometry.indexAt(change.position.x)) }
                     },
             ) {
-                val top = TrackTop.toPx()
+                val top = (TrackTop + grown).toPx()
                 val trackHeight = size.height - top
                 val radius = CornerRadius(geometry.barWidth / 2f, geometry.barWidth / 2f)
                 for (i in values.indices) {
@@ -180,7 +188,7 @@ fun BarChart(
                     val w = LeaderWidth.toPx()
                     drawRoundRect(
                         leaderColor,
-                        Offset(centre - w / 2f, LeaderTop.toPx()),
+                        Offset(centre - w / 2f, (LeaderTop + grown).toPx()),
                         Size(w, LeaderLength.toPx()),
                         CornerRadius(w / 2f, w / 2f),
                     )
@@ -200,7 +208,7 @@ fun BarChart(
                 Box(
                     modifier = Modifier
                         .offset { IntOffset((geometry.centre(i) - geometry.slot / 2f).roundToInt(), 0) }
-                        .size(width = slot, height = PlotHeight)
+                        .size(width = slot, height = plotHeight)
                         .clearAndSetSemantics {
                             contentDescription = spoken[i]
                             role = Role.Button
@@ -240,7 +248,7 @@ private fun ChosenLabel(amount: String, whenText: String, centre: Float, widthPx
  */
 @Composable
 private fun Axis(labels: List<String?>, count: Int) {
-    BoxWithConstraints(modifier = Modifier.fillMaxWidth().height(AxisHeight).clearAndSetSemantics { }) {
+    BoxWithConstraints(modifier = Modifier.fillMaxWidth().heightIn(min = AxisHeight).clearAndSetSemantics { }) {
         val density = LocalDensity.current
         val widthPx = with(density) { maxWidth.toPx() }
         val geometry = BarGeometry.of(count, widthPx, with(density) { barWidthFor(count, maxWidth).toPx() })
