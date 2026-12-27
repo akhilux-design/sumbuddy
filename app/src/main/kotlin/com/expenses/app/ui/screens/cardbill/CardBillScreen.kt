@@ -53,6 +53,7 @@ import com.expenses.app.ui.icons.AppIcon
 import com.expenses.app.ui.motion.AnimatedOverlay
 import com.expenses.app.ui.motion.OverlayScope
 import com.expenses.app.ui.motion.RevealValue
+import com.expenses.app.ui.motion.buttonsWork
 import com.expenses.app.ui.screens.grouppage.NoticeBanner
 import com.expenses.app.ui.theme.AppTheme
 import com.expenses.app.ui.theme.LocalReducedMotion
@@ -166,10 +167,13 @@ private fun ShownBill(state: CardBillUiState.Shown, onEvent: (CardBillEvent) -> 
  */
 @Composable
 private fun Footer(state: CardBillUiState.Shown, onEvent: (CardBillEvent) -> Unit) {
+    // Remind everyone sends at once and lies where the bill's row on Home can be, and where the question's "Mark as paid"
+    // was: the wait starts again when the question closes.
+    val buttonsWork = buttonsWork(page = state.confirmingMarkPaid)
     if (state.canRemind) {
         AppButton(
             label = stringResource(R.string.cardbill_remind_everyone),
-            onClick = { onEvent(CardBillEvent.RemindEveryone) },
+            onClick = { if (buttonsWork) onEvent(CardBillEvent.RemindEveryone) },
             modifier = Modifier.fillMaxWidth(),
             style = ButtonStyle.Primary,
             size = ButtonSize.Large,
@@ -179,7 +183,7 @@ private fun Footer(state: CardBillUiState.Shown, onEvent: (CardBillEvent) -> Uni
     if (state.canMarkPaid) {
         AppButton(
             label = stringResource(R.string.cardbill_mark_paid),
-            onClick = { onEvent(CardBillEvent.MarkPaid) },
+            onClick = { if (buttonsWork) onEvent(CardBillEvent.MarkPaid) },
             modifier = Modifier.fillMaxWidth(),
             style = ButtonStyle.Secondary,
             size = ButtonSize.Large,
@@ -188,7 +192,7 @@ private fun Footer(state: CardBillUiState.Shown, onEvent: (CardBillEvent) -> Uni
     if (state.canUnmark) {
         AppButton(
             label = stringResource(R.string.cardbill_not_paid_yet),
-            onClick = { onEvent(CardBillEvent.NotPaidYet) },
+            onClick = { if (buttonsWork) onEvent(CardBillEvent.NotPaidYet) },
             modifier = Modifier.fillMaxWidth(),
             style = ButtonStyle.Ghost,
             size = ButtonSize.Medium,

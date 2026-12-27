@@ -38,6 +38,8 @@ class ExpensePhotoScreenTest {
     private fun show(shown: ExpensePhotoUiState) {
         state = shown
         compose.setContent { AppTheme(dark = false, reducedMotion = true) { ExpensePhotoScreen(state = state, onEvent = { events += it }) } }
+        // Its buttons work half a second after a page or a question opens (DoubleTapAsksFirstTest).
+        compose.mainClock.advanceTimeBy(600)
     }
 
     private fun button(label: String) = compose.onNode(hasText(label) and hasClickAction())

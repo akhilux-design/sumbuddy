@@ -1018,6 +1018,7 @@ class AddTabNavTest {
             if (stopped) stopAndOpen() else show()
             open(AppLink.Payment(detected()))
             waitFor("Add to expenses") { on(AddToExpenses::class) && shows("Add to $month") }
+            compose.mainClock.advanceTimeBy(600) // the form was seen: its buttons work after half a second
             add()
             waitFor("Expense added") { on(ExpenseAdded::class) && shows("Done") }
             leaveAndOpen()

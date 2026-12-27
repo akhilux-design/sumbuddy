@@ -24,6 +24,8 @@ class SamePayeeQuestionScreenTest {
 
     private fun show(state: ExpenseDetailUiState) {
         compose.setContent { AppTheme(dark = false) { ExpenseDetailScreen(state = state, onEvent = { events += it }) } }
+        // Its buttons work half a second after a page or a question opens (DoubleTapAsksFirstTest).
+        compose.mainClock.advanceTimeBy(600)
     }
 
     @Test fun fiveStillInOther() {

@@ -66,10 +66,16 @@ class OverlayCallSitesTest {
         }
     }
 
-    @Test fun theDialogLeavesWithItsLastContentAndIgnoresTapsMeanwhile() {
-        show(reducedMotion = false)
+    /** The question, once it was read: its choices work after half a second. */
+    private fun ask() {
         question = "Delete this expense?"
         compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(600)
+    }
+
+    @Test fun theDialogLeavesWithItsLastContentAndIgnoresTapsMeanwhile() {
+        show(reducedMotion = false)
+        ask()
         compose.mainClock.autoAdvance = false
         compose.onNodeWithText("Keep it").performClick()
         Snapshot.sendApplyNotifications()
@@ -86,8 +92,7 @@ class OverlayCallSitesTest {
 
     @Test fun withRemoveAnimationsTheDialogGoesInTheSameFrame() {
         show(reducedMotion = true)
-        question = "Delete this expense?"
-        compose.waitForIdle()
+        ask()
         assertTrue(dialogComposed)
         compose.mainClock.autoAdvance = false
         compose.onNodeWithText("Keep it").performClick()
@@ -101,8 +106,7 @@ class OverlayCallSitesTest {
 
     @Test fun aChoiceThatKeepsTheStateKeepsTheDialog() {
         show(reducedMotion = false)
-        question = "Delete this expense?"
-        compose.waitForIdle()
+        ask()
         compose.onNodeWithText("Delete").performClick()
         compose.waitForIdle()
         assertEquals(1, confirms)

@@ -14,6 +14,7 @@ import com.expenses.app.ui.components.AppButton
 import com.expenses.app.ui.components.OptionCard
 import com.expenses.app.ui.components.TopBar
 import com.expenses.app.ui.icons.AppIcon
+import com.expenses.app.ui.motion.buttonsWork
 import com.expenses.app.ui.theme.Space
 import java.time.LocalDate
 
@@ -86,13 +87,15 @@ fun HowFarBackScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    // Continue lies where Not now of Allow notifications was.
+    val buttonsWork = buttonsWork(page = Unit)
     OnboardingFrame(
         modifier = modifier,
         topBar = { TopBar(title = stringResource(R.string.onboarding_step_2), onBack = onBack) },
         footer = {
             AppButton(
                 label = stringResource(R.string.onboarding_continue),
-                onClick = { onEvent(HowFarBackEvent.Continue) },
+                onClick = { if (buttonsWork) onEvent(HowFarBackEvent.Continue) },
                 modifier = Modifier.fillMaxWidth(),
             )
         },

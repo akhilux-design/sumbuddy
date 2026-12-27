@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.Velocity
 import com.expenses.app.ui.motion.OverlayScope
+import com.expenses.app.ui.motion.buttonsWork
 import com.expenses.app.ui.theme.AppHaptics
 import com.expenses.app.ui.theme.LocalAppHaptics
 import com.expenses.app.ui.theme.LocalReducedMotion
@@ -138,6 +139,10 @@ private val SheetFooterLineWidth = 1.dp
  * (Body/M Strong on `color/bg/surface`): [confirmLabel] first, then [dismissLabel]. Back, a tap on the scrim and
  * [dismissLabel] all keep things as they are.
  *
+ * The two choices do nothing for the question's first half second ([buttonsWork]): they open where the row or the button
+ * that asks often is, and the second tap of a double tap answered a question nobody had read (1.0.0, W20). Back and the
+ * scrim work at once.
+ *
  * **When it does not fit** (the largest text on a short phone; 1.0.0 W10 review, BW10-3): everything above the choices
  * scrolls, and the two choices stay where they are, whole, with the hairline of a sheet's pinned footer (D 80) over them
  * to show there is more. When it fits, nothing changes.
@@ -171,6 +176,7 @@ fun ChoiceDialog(
 ) {
     val confirm = overlay?.guard(onConfirm) ?: onConfirm
     val dismiss = overlay?.guard(onDismiss) ?: onDismiss
+    val buttonsWork = buttonsWork(page = title)
     val scroll = rememberScrollState()
     DialogCard(title = title, onDismiss = dismiss, overlay = overlay) {
         // Takes what is left above the choices, and no more than it needs.
@@ -206,8 +212,8 @@ fun ChoiceDialog(
             modifier = Modifier.fillMaxWidth().lineWhileCut(scroll, below = Space.s16),
             verticalArrangement = Arrangement.spacedBy(Space.s8 - ChoiceTouchOverhang * 2),
         ) {
-            DialogChoice(label = confirmLabel, onClick = confirm)
-            DialogChoice(label = dismissLabel, onClick = dismiss)
+            DialogChoice(label = confirmLabel, onClick = { if (buttonsWork) confirm() })
+            DialogChoice(label = dismissLabel, onClick = { if (buttonsWork) dismiss() })
         }
     }
 }

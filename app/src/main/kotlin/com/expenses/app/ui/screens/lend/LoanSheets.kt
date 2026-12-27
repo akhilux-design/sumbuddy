@@ -33,6 +33,7 @@ import com.expenses.app.ui.format.formatMoney
 import com.expenses.app.ui.icons.AppIcon
 import com.expenses.app.ui.motion.OverlayScope
 import com.expenses.app.ui.motion.Reveal
+import com.expenses.app.ui.motion.buttonsWork
 import com.expenses.app.ui.motion.shakeOn
 import com.expenses.app.ui.screens.payment.GroupedAmountTransformation
 import com.expenses.app.ui.theme.AppTheme
@@ -66,6 +67,8 @@ internal fun AddRepaymentSheet(
     // The last words stay while the line closes.
     var lastError by remember { mutableStateOf(errorText.orEmpty()) }
     if (errorText != null) lastError = errorText
+    // The amount is filled in, and "Add repayment" passes "Add a repayment" of the page as the sheet rises.
+    val buttonsWork = buttonsWork(page = Unit)
     BottomSheet(
         title = stringResource(R.string.lend_repayment_title),
         onDismiss = { onEvent(LoanEvent.CloseSheet) },
@@ -111,7 +114,7 @@ internal fun AddRepaymentSheet(
             }
             AppButton(
                 label = stringResource(R.string.lend_repayment_add),
-                onClick = overlay.guard { onEvent(LoanEvent.SaveRepayment) },
+                onClick = overlay.guard { if (buttonsWork) onEvent(LoanEvent.SaveRepayment) },
                 modifier = Modifier.fillMaxWidth(),
                 style = ButtonStyle.Primary,
                 size = ButtonSize.Large,

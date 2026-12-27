@@ -50,9 +50,15 @@ user chooses to share go to the server.
   once.
 - A double tap on a button that opens a page only opens it (1.0.0). Where the page's own button is ready and lies in the
   same place, it does nothing for the page's first half second, so nothing is recorded on a page nobody has seen:
-  Split it, Lent to a friend, Borrowed from a friend, Lent or paid back, Same split?, Settle up, Mark as paid and Money
-  received, and the pages that say a loan was repaid or a balance cleared. Before, "Settle up" tapped twice on a group
-  recorded that the friend had paid.
+  Split it, Lent to a friend, Borrowed from a friend, Lent or paid back, Same split?, Settle up, Mark as paid, Money
+  received, Add to expenses, a card bill's page (Remind everyone sends at once), Privacy promise and How far back, and the
+  pages that say a loan was repaid or a balance cleared. Before, "Settle up" tapped twice on a group recorded that the
+  friend had paid.
+- A double tap on what asks a question only asks it (1.0.0). The two choices of every question ("Delete Flat 302 for
+  everyone?", "Mark as repaid?", "Keep Thai baht apart?" and the rest) do nothing for its first half second, and neither do Turn off
+  link on a friend's sheet and "Add repayment" on Add a repayment. The choice came up under the finger, and the second tap
+  deleted the group or marked the loan as repaid before the question was read. Back and a tap beside the question work at
+  once.
 - While dragging, the card tilts and shows a stamp: "Add" with a check icon, or "Ignore" with a ban icon.
 - The card's category chip opens Choose category. "Split it instead" on the card opens Split it (splitting needs
   sign-in; see Server below for where Sign in appears).

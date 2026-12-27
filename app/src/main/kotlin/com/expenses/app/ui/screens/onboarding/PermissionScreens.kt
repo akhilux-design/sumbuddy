@@ -41,6 +41,7 @@ import com.expenses.app.ui.components.core.AppText
 import com.expenses.app.ui.icons.AppIcon
 import com.expenses.app.ui.icons.ArtIcon
 import com.expenses.app.ui.icons.LineIcon
+import com.expenses.app.ui.motion.buttonsWork
 import com.expenses.app.ui.theme.AppTheme
 import com.expenses.app.ui.theme.Radius
 import com.expenses.app.ui.theme.Space
@@ -86,18 +87,20 @@ private fun Modifier.overhangEnd(extra: Dp): Modifier = layout { measurable, con
  */
 @Composable
 fun PrivacyPromiseScreen(onAllow: () -> Unit, onTypeByHand: () -> Unit, modifier: Modifier = Modifier) {
+    // "Not now, I'll type them in" lies where Continue of Your name was, and ends set-up.
+    val buttonsWork = buttonsWork(page = Unit)
     OnboardingFrame(
         modifier = modifier,
         bodyPadding = PaddingValues(Space.s16),
         footer = {
             AppButton(
                 label = stringResource(R.string.onboarding_privacy_allow),
-                onClick = onAllow,
+                onClick = { if (buttonsWork) onAllow() },
                 modifier = Modifier.fillMaxWidth(),
             )
             AppButton(
                 label = stringResource(R.string.onboarding_type_by_hand),
-                onClick = onTypeByHand,
+                onClick = { if (buttonsWork) onTypeByHand() },
                 modifier = Modifier.fillMaxWidth(),
                 style = ButtonStyle.Ghost,
                 size = ButtonSize.Medium,

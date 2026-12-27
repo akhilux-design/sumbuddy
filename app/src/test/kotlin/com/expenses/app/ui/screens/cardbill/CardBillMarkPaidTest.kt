@@ -215,11 +215,15 @@ class CardBillMarkPaidTest {
             val shown = state.collectAsState().value
             AppTheme(dark = true) { CardBillScreen(state = shown, onEvent = { events += it }) }
         }
+        // Its buttons work half a second after a page or a question opens (DoubleTapAsksFirstTest).
+        compose.mainClock.advanceTimeBy(600)
         compose.onAllNodesWithText("Remind everyone", useUnmergedTree = true).assertCountEquals(0)
         compose.onNodeWithText("Mark as paid", useUnmergedTree = true).performClick()
         assertEquals(listOf<CardBillEvent>(CardBillEvent.MarkPaid), events.toList())
 
         state.value = CardBillSamples.markPaidQuestion
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(600)
         compose.onNodeWithText("Mark this bill as paid?", useUnmergedTree = true).assertExists()
         compose.onNodeWithText("It leaves Home and no reminder is sent. You can take this back on the bill.", useUnmergedTree = true)
             .assertExists()
@@ -234,6 +238,8 @@ class CardBillMarkPaidTest {
             val shown = state.collectAsState().value
             AppTheme(dark = true) { CardBillScreen(state = shown, onEvent = { events += it }) }
         }
+        // Its buttons work half a second after a page or a question opens (DoubleTapAsksFirstTest).
+        compose.mainClock.advanceTimeBy(600)
         compose.onNodeWithText("Marked as paid by you", useUnmergedTree = true).assertExists()
         compose.onNodeWithText("On 18 Nov", useUnmergedTree = true).assertExists()
         compose.onAllNodesWithText("Mark as paid", useUnmergedTree = true).assertCountEquals(0)

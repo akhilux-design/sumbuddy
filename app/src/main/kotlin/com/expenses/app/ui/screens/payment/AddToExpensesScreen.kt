@@ -26,6 +26,7 @@ import com.expenses.app.ui.format.categoryName
 import com.expenses.app.ui.format.formatMoney
 import com.expenses.app.ui.format.upiIdLineBreaks
 import com.expenses.app.ui.icons.AppIcon
+import com.expenses.app.ui.motion.buttonsWork
 import com.expenses.app.ui.screens.lend.payBackHintText
 import com.expenses.app.ui.theme.Space
 
@@ -77,6 +78,7 @@ private fun AddToExpensesForm(
     val category = categoryName(state.category, state.custom)
     // A card bill payment is not spending: it is not counted in the month, for anyone, and never split.
     val counted = state.category.countsAsSpending
+    val buttonsWork = buttonsWork(page = Unit)
     PaymentPage(
         title = stringResource(R.string.payment_add_title),
         onBack = { onEvent(AddToExpensesEvent.Back) },
@@ -88,7 +90,7 @@ private fun AddToExpensesForm(
                 } else {
                     stringResource(R.string.payment_add_not_counted)
                 },
-                onClick = { onEvent(AddToExpensesEvent.Add) },
+                onClick = { if (buttonsWork) onEvent(AddToExpensesEvent.Add) },
                 modifier = Modifier.fillMaxWidth(),
                 enabled = !state.saving,
             )
@@ -101,17 +103,18 @@ private fun AddToExpensesForm(
                 val payBack = state.payBack != null
                 val split = stringResource(R.string.payment_add_split_instead)
                 val lend = stringResource(if (payBack) R.string.lend_payback_title else R.string.lend_action)
-                val onLend = { onEvent(if (payBack) AddToExpensesEvent.PayBack else AddToExpensesEvent.Lend) }
+                val onSplit = { if (buttonsWork) onEvent(AddToExpensesEvent.Split) }
+                val onLend = { if (buttonsWork) onEvent(if (payBack) AddToExpensesEvent.PayBack else AddToExpensesEvent.Lend) }
                 when {
                     state.splittable && state.lendable -> GhostButtonPair(
                         first = split,
-                        onFirst = { onEvent(AddToExpensesEvent.Split) },
+                        onFirst = onSplit,
                         second = lend,
                         onSecond = onLend,
                     )
                     state.splittable -> AppButton(
                         label = split,
-                        onClick = { onEvent(AddToExpensesEvent.Split) },
+                        onClick = onSplit,
                         modifier = Modifier.fillMaxWidth(),
                         style = ButtonStyle.Ghost,
                         size = ButtonSize.Medium,

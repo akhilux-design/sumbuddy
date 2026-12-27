@@ -27,6 +27,7 @@ import com.expenses.app.ui.motion.RevealValue
 import com.expenses.app.ui.motion.rememberFirstKeys
 import com.expenses.app.ui.motion.AnimatedOverlay
 import com.expenses.app.ui.motion.OverlayScope
+import com.expenses.app.ui.motion.buttonsWork
 import com.expenses.app.ui.components.AppButton
 import com.expenses.app.ui.components.AppInput
 import com.expenses.app.ui.components.AppInputState
@@ -203,6 +204,8 @@ private fun NameField(state: GroupSettingsUiState.Shown, onEvent: (GroupSettings
 private fun FriendLinkSheet(sheet: FriendSheet, onEvent: (GroupSettingsEvent) -> Unit, overlay: OverlayScope) {
     val appName = stringResource(R.string.app_name)
     val firstName = firstNameOf(sheet.name)
+    // Turn off link asks nothing, and rises to where the friend's row can be.
+    val buttonsWork = buttonsWork(page = sheet.memberId)
     BottomSheet(title = sheet.name, onDismiss = { onEvent(GroupSettingsEvent.CloseSheet) }, overlay = overlay) {
         SurfaceCard {
             InfoRow(
@@ -233,7 +236,7 @@ private fun FriendLinkSheet(sheet: FriendSheet, onEvent: (GroupSettingsEvent) ->
             if (sheet.linkOn) {
                 AppButton(
                     label = stringResource(R.string.grouppage_link_turn_off),
-                    onClick = { onEvent(GroupSettingsEvent.TurnOffLink) },
+                    onClick = { if (buttonsWork) onEvent(GroupSettingsEvent.TurnOffLink) },
                     modifier = Modifier.fillMaxWidth(),
                 )
             } else {
@@ -245,7 +248,7 @@ private fun FriendLinkSheet(sheet: FriendSheet, onEvent: (GroupSettingsEvent) ->
                 )
                 AppButton(
                     label = stringResource(R.string.grouppage_link_turn_off),
-                    onClick = { onEvent(GroupSettingsEvent.TurnOffLink) },
+                    onClick = { if (buttonsWork) onEvent(GroupSettingsEvent.TurnOffLink) },
                     modifier = Modifier.fillMaxWidth(),
                     style = ButtonStyle.Secondary,
                 )

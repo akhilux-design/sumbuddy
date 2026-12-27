@@ -63,6 +63,8 @@ class FamilyScreensTest {
 
     private fun show(content: @Composable () -> Unit) {
         compose.setContent { AppTheme(dark = dark) { content() } }
+        // Its buttons work half a second after a page or a question opens (DoubleTapAsksFirstTest).
+        compose.mainClock.advanceTimeBy(600)
     }
 
     /** Each of [texts] is on screen (a Stat Tile's text is there twice: [com.expenses.app.ui.components.StatTilePair] measures it first). */

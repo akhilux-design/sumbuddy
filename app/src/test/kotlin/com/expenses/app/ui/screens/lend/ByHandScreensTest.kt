@@ -29,6 +29,8 @@ class ByHandScreensTest {
 
     private fun show(content: @Composable () -> Unit) {
         compose.setContent { AppTheme(dark = false, reducedMotion = true) { content() } }
+        // Its buttons work half a second after a page or a question opens (DoubleTapAsksFirstTest).
+        compose.mainClock.advanceTimeBy(600)
     }
 
     @Test fun theLoanFooterOpensItsActionsAndEditOpensEditLoan() {
