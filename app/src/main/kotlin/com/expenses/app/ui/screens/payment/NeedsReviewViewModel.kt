@@ -209,6 +209,12 @@ class NeedsReviewViewModel(
     /** The last Save or Skip, until the message after it has been open for a moment ([takeOpen]). */
     private var taking: Job? = null
 
+    /** A tapped message, until it has been open for a moment ([open]). */
+    private var opening: Job? = null
+
+    /** Save and Skip do nothing yet: the open message has only just come under the finger. */
+    private val waits: Boolean get() = taking?.isActive == true || opening?.isActive == true
+
     private val local = MutableStateFlow(
         Local(
             openId = savedState[OPEN_KEY],
@@ -267,7 +273,7 @@ class NeedsReviewViewModel(
     /** Handles what the person did. Back is handled by the caller and ignored here. */
     fun onEvent(event: NeedsReviewEvent) {
         when (event) {
-            is NeedsReviewEvent.Open -> local.update { if (it.saving) it else it.copy(openId = event.itemId).cleared() }
+            is NeedsReviewEvent.Open -> open(event.itemId)
             is NeedsReviewEvent.AmountChanged -> editOpen { it.copy(amountText = event.text, amountError = false) }
             is NeedsReviewEvent.PayeeChanged -> editOpen { it.copy(payee = event.text) }
             NeedsReviewEvent.Save -> save()
@@ -277,6 +283,17 @@ class NeedsReviewViewModel(
             NeedsReviewEvent.ConfirmAddCurrency -> confirmAddCurrency()
             NeedsReviewEvent.DismissAddCurrency -> local.update { it.copy(addingCurrency = null) }
         }
+    }
+
+    /**
+     * Opens the tapped message [itemId]. The one above it folds, so its Save and Skip come where the message was tapped: they
+     * wait as after a Save or Skip ([takeOpen]), or the second tap of a double tap took a message nobody has read.
+     */
+    private fun open(itemId: Long) {
+        if (local.value.saving) return
+        local.update { it.copy(openId = itemId).cleared() }
+        opening?.cancel()
+        opening = viewModelScope.launch { delay(TAKE_AFTER_MILLIS) }
     }
 
     /** "Add US dollars" (G 228): "Keep US dollars apart?" first, with the payments read from the phone that move. */
@@ -311,7 +328,7 @@ class NeedsReviewViewModel(
 
     private fun save() {
         val form = (state.value as? NeedsReviewUiState.Shown)?.form ?: return
-        if (form.saving || !form.canSave || taking?.isActive == true) return
+        if (form.saving || !form.canSave || waits) return
         val item = lastItems.firstOrNull { it.id == form.itemId } ?: return
         val currency = form.currency
         val amount = parseAmountMinor(form.amountText, currency)
@@ -368,7 +385,7 @@ class NeedsReviewViewModel(
     /** Leaves the open message out. */
     private fun skip() {
         val form = (state.value as? NeedsReviewUiState.Shown)?.form ?: return
-        if (form.saving || taking?.isActive == true) return
+        if (form.saving || waits) return
         takeOpen(form) {
             reviews.resolve(form.itemId)
             local.update { Local() }

@@ -25,8 +25,8 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * Two quick taps on Skip or on Save in Needs review: the next message opens in the same place at once, and there is no
- * Undo, so the second tap must not take a message nobody has read. Made-up messages only.
+ * Two quick taps on Skip, on Save or on a folded message in Needs review: another message opens in the same place at once,
+ * and there is no Undo, so the second tap must not take a message nobody has read. Made-up messages only.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -131,5 +131,27 @@ class NeedsReviewDoubleTapTest {
         assertEquals(2, waiting())
         assertEquals(1, stored())
         assertEquals(third, vm.openMessage())
+    }
+
+    /** A tap on a folded message opens it under the finger: the left half of what opens is Save, the right half Skip. */
+    @Test fun aDoubleTapOnAFoldedMessageOnlyOpensIt() = runTest {
+        val vm = needsReview(3)
+        val first = vm.openMessage()
+        val other = (vm.state.value as NeedsReviewUiState.Shown).items.first { it.id != first }.id
+
+        vm.does(NeedsReviewEvent.Open(other))
+        assertEquals(other, vm.openMessage(after = setOf(first)))
+        vm.does(NeedsReviewEvent.Skip)
+        vm.does(NeedsReviewEvent.Save)
+        settle()
+        assertEquals(3, waiting())
+        assertEquals(0, stored())
+        assertEquals(other, vm.openMessage())
+
+        // Once it has been on screen for a moment, Save takes it.
+        vm.does(NeedsReviewEvent.Save)
+        vm.openMessage(after = setOf(other))
+        assertEquals(2, waiting())
+        assertEquals(1, stored())
     }
 }

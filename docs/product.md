@@ -44,7 +44,7 @@ user chooses to share go to the server.
   decided one's place; a swipe and TalkBack's actions work at once. Done and Undo on All sorted wait as long after the
   last card or Add all, and so do the buttons under the card its Undo brings back, or under a card whose sheet has just
   closed. Ignore on Home, and Save and Skip on
-  Needs review, wait 0.8 seconds in the same way.
+  Needs review, wait 0.8 seconds in the same way, also after a tap on a folded message, which opens under the finger.
 - A double tap on "Split ₹450", "Mark as lent" or "Mark as borrowed" keeps the split or the loan (1.0.0): Undo comes
   where that button was, so Done and Undo on the page that follows do nothing for its first half second. Back works at
   once.
