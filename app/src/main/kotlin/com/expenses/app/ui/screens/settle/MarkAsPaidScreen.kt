@@ -14,6 +14,7 @@ import com.expenses.app.ui.components.OptionCard
 import com.expenses.app.ui.components.PageFrame
 import com.expenses.app.ui.format.formatRupees
 import com.expenses.app.ui.icons.AppIcon
+import com.expenses.app.ui.motion.buttonsWork
 import com.expenses.app.ui.theme.Space
 
 /**
@@ -38,6 +39,7 @@ fun MarkAsPaidScreen(state: MarkAsPaidUiState, onEvent: (MarkAsPaidEvent) -> Uni
 
 @Composable
 private fun MarkAsPaidContent(state: MarkAsPaidUiState.Shown, title: String, onEvent: (MarkAsPaidEvent) -> Unit, modifier: Modifier) {
+    val buttonsWork = buttonsWork(page = Unit)
     val amount = formatRupees(state.amountMinor)
     PageFrame(
         title = title,
@@ -46,7 +48,7 @@ private fun MarkAsPaidContent(state: MarkAsPaidUiState.Shown, title: String, onE
         footer = {
             AppButton(
                 label = stringResource(R.string.settle_mark_paid, amount),
-                onClick = { onEvent(MarkAsPaidEvent.Confirm) },
+                onClick = { if (buttonsWork) onEvent(MarkAsPaidEvent.Confirm) },
                 modifier = Modifier.fillMaxWidth(),
             )
         },

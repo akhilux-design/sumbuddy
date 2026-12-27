@@ -25,6 +25,7 @@ import com.expenses.app.ui.format.formatRupees
 import com.expenses.app.ui.format.readAs
 import com.expenses.app.ui.format.upiIdLineBreaks
 import com.expenses.app.ui.icons.AppIcon
+import com.expenses.app.ui.motion.buttonsWork
 import com.expenses.app.ui.screens.payment.merchantText
 import com.expenses.app.ui.screens.payment.sourceText
 import com.expenses.app.ui.theme.AppTheme
@@ -43,6 +44,7 @@ import com.expenses.app.ui.theme.Space
 fun SameSplitScreen(state: SameSplitUiState, onEvent: (SameSplitEvent) -> Unit, modifier: Modifier = Modifier) {
     BackHandler { onEvent(SameSplitEvent.Back) }
     val shown = state as? SameSplitUiState.Shown
+    val buttonsWork = buttonsWork(page = shown != null)
     PageFrame(
         title = null,
         onBack = null,
@@ -50,7 +52,7 @@ fun SameSplitScreen(state: SameSplitUiState, onEvent: (SameSplitEvent) -> Unit, 
         footer = {
             AppButton(
                 label = stringResource(R.string.split_same_save),
-                onClick = { onEvent(SameSplitEvent.Save) },
+                onClick = { if (buttonsWork) onEvent(SameSplitEvent.Save) },
                 modifier = Modifier.fillMaxWidth(),
                 enabled = shown != null && !shown.saving,
             )

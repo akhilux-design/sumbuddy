@@ -31,6 +31,8 @@ class RepaidScreensTest {
 
     private fun show(content: @Composable () -> Unit) {
         compose.setContent { AppTheme(dark = false) { content() } }
+        // Its buttons work half a second after a page opens (DoubleTapOpensOnlyTest).
+        compose.mainClock.advanceTimeBy(600)
     }
 
     @Test fun theQuestionNamesTheLoanWhyAndWhatItBecomes() {

@@ -31,6 +31,7 @@ import com.expenses.app.ui.components.core.AppText
 import com.expenses.app.ui.format.CurrencyInfo
 import com.expenses.app.ui.format.formatMoney
 import com.expenses.app.ui.icons.AppIcon
+import com.expenses.app.ui.motion.buttonsWork
 import com.expenses.app.ui.motion.keptWhileLeaving
 import com.expenses.app.ui.screens.payment.PaymentPage
 import com.expenses.app.ui.screens.payment.shortDate
@@ -304,6 +305,8 @@ private fun ColumnScope.PayBackFooter(
     currency: String,
     onEvent: (PayBackEvent) -> Unit,
 ) {
+    // A step takes the place of the one before, with its buttons where that one's were.
+    val buttonsWork = buttonsWork(page = step::class)
     val (label, event) = when (step) {
         is PayBackStep.Choose -> {
             val match = step.match
@@ -323,10 +326,10 @@ private fun ColumnScope.PayBackFooter(
             stringResource(R.string.lend_repaid_mark) to PayBackEvent.MarkAsRepaid
         }
     }
-    AppButton(label = label, onClick = { onEvent(event) }, modifier = Modifier.fillMaxWidth(), enabled = !saving)
+    AppButton(label = label, onClick = { if (buttonsWork) onEvent(event) }, modifier = Modifier.fillMaxWidth(), enabled = !saving)
     AppButton(
         label = stringResource(R.string.lend_payback_cancel),
-        onClick = { onEvent(PayBackEvent.Cancel) },
+        onClick = { if (buttonsWork) onEvent(PayBackEvent.Cancel) },
         modifier = Modifier.fillMaxWidth(),
         style = ButtonStyle.Secondary,
     )

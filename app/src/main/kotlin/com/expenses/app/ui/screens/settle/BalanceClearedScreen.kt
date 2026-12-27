@@ -19,6 +19,7 @@ import com.expenses.app.ui.components.StickerTone
 import com.expenses.app.ui.components.core.AppText
 import com.expenses.app.ui.format.formatRupees
 import com.expenses.app.ui.icons.AppIcon
+import com.expenses.app.ui.motion.buttonsWork
 import com.expenses.app.ui.motion.keptWhileLeaving
 import com.expenses.app.ui.theme.AppTheme
 import com.expenses.app.ui.theme.Space
@@ -48,6 +49,7 @@ fun BalanceClearedScreen(state: BalanceClearedUiState, onEvent: (BalanceClearedE
         return
     }
     val amount = formatRupees(shown.amountMinor)
+    val buttonsWork = buttonsWork(page = Unit)
     PageFrame(
         title = null,
         onBack = null,
@@ -55,7 +57,7 @@ fun BalanceClearedScreen(state: BalanceClearedUiState, onEvent: (BalanceClearedE
         footer = {
             AppButton(
                 label = stringResource(R.string.settle_cleared_nice),
-                onClick = { if (!leaving) onEvent(BalanceClearedEvent.Nice) },
+                onClick = { if (buttonsWork && !leaving) onEvent(BalanceClearedEvent.Nice) },
                 modifier = Modifier.fillMaxWidth(),
             )
         },

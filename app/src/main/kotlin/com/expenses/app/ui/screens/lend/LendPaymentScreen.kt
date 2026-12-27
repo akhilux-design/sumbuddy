@@ -20,6 +20,7 @@ import com.expenses.app.ui.components.InfoRow
 import com.expenses.app.ui.components.TagTone
 import com.expenses.app.ui.format.formatMoney
 import com.expenses.app.ui.icons.AppIcon
+import com.expenses.app.ui.motion.buttonsWork
 import com.expenses.app.ui.screens.payment.AmountHeader
 import com.expenses.app.ui.screens.payment.PaymentLoading
 import com.expenses.app.ui.screens.payment.PaymentPage
@@ -61,6 +62,7 @@ private class LastForm {
 
 @Composable
 private fun LendForm(state: LendPaymentUiState.Form, onEvent: (LendPaymentEvent) -> Unit, modifier: Modifier) {
+    val buttonsWork = buttonsWork(page = Unit)
     val header = state.header
     PaymentPage(
         title = stringResource(R.string.lend_pick_title),
@@ -69,7 +71,7 @@ private fun LendForm(state: LendPaymentUiState.Form, onEvent: (LendPaymentEvent)
         footer = {
             AppButton(
                 label = stringResource(R.string.lend_pick_mark),
-                onClick = { onEvent(LendPaymentEvent.Mark) },
+                onClick = { if (buttonsWork) onEvent(LendPaymentEvent.Mark) },
                 modifier = Modifier.fillMaxWidth(),
                 enabled = !state.saving,
             )

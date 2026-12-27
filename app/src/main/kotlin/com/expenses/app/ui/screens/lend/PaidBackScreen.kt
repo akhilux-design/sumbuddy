@@ -20,6 +20,7 @@ import com.expenses.app.ui.components.StickerTone
 import com.expenses.app.ui.components.core.AppText
 import com.expenses.app.ui.format.formatMoney
 import com.expenses.app.ui.icons.AppIcon
+import com.expenses.app.ui.motion.buttonsWork
 import com.expenses.app.ui.motion.keptWhileLeaving
 import com.expenses.app.ui.screens.payment.PaymentGone
 import com.expenses.app.ui.screens.payment.PaymentLoading
@@ -60,6 +61,7 @@ fun PaidBackScreen(
 
 @Composable
 private fun PaidBackContent(state: PaidBackUiState.Shown, onEvent: (PaidBackEvent) -> Unit, modifier: Modifier, canSeeLent: Boolean) {
+    val buttonsWork = buttonsWork(page = Unit)
     PaymentPage(
         title = null,
         onBack = null,
@@ -67,12 +69,12 @@ private fun PaidBackContent(state: PaidBackUiState.Shown, onEvent: (PaidBackEven
         footer = {
             AppButton(
                 label = stringResource(R.string.lend_added_done),
-                onClick = { onEvent(PaidBackEvent.Done) },
+                onClick = { if (buttonsWork) onEvent(PaidBackEvent.Done) },
                 modifier = Modifier.fillMaxWidth(),
             )
             AppButton(
                 label = stringResource(R.string.lend_added_undo),
-                onClick = { onEvent(PaidBackEvent.Undo) },
+                onClick = { if (buttonsWork) onEvent(PaidBackEvent.Undo) },
                 modifier = Modifier.fillMaxWidth(),
                 style = ButtonStyle.Ghost,
                 size = ButtonSize.Medium,

@@ -728,7 +728,9 @@ Expense added opens above the tabs, in place of the Add tab; `returnTo` says whe
 Undo there does nothing in the page's first 0.8 seconds (`UNDO_AFTER_MILLIS`): it lies where the bar was, and a tap
 meant for a tab took the new row back. Done and Undo on Split. Sorted. and on the result of Lent to a friend or Borrowed
 from a friend wait half a second (`buttonsWork`, `ui/motion`, as in Review payments): Undo lies where "Split ₹450" or
-"Mark as lent" was, and the second tap of a double tap took the split or the loan back. After a split typed in the tab,
+"Mark as lent" was, and the second tap of a double tap took the split or the loan back. The pages whose main button
+records something and is ready when they open wait in the same way (Settle up, Mark as paid, Split it, Mark as lent and
+the rest; `DoubleTapOpensOnlyTest`), as that button lies where the one that opened them was. After a split typed in the tab,
 Done on Split. Sorted. and leaving Same split? go to that same tab (`leaveSplit`); Undo shows the form again with what
 was typed. `AppLink.AddExpense`, the launcher shortcut and the Quick Settings tile, opens the tab over Home, and does
 nothing while the form already shows.

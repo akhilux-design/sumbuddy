@@ -20,6 +20,7 @@ import com.expenses.app.ui.components.StickerTone
 import com.expenses.app.ui.components.core.AppText
 import com.expenses.app.ui.format.formatMoney
 import com.expenses.app.ui.icons.AppIcon
+import com.expenses.app.ui.motion.buttonsWork
 import com.expenses.app.ui.motion.keptWhileLeaving
 import com.expenses.app.ui.screens.payment.PaymentGone
 import com.expenses.app.ui.screens.payment.PaymentLoading
@@ -57,6 +58,7 @@ fun LoanRepaidScreen(
 
 @Composable
 private fun LoanRepaidContent(state: LoanRepaidUiState.Shown, onEvent: (LoanRepaidEvent) -> Unit, modifier: Modifier, canSeeLent: Boolean) {
+    val buttonsWork = buttonsWork(page = Unit)
     PaymentPage(
         title = null,
         onBack = null,
@@ -64,12 +66,12 @@ private fun LoanRepaidContent(state: LoanRepaidUiState.Shown, onEvent: (LoanRepa
         footer = {
             AppButton(
                 label = stringResource(R.string.lend_added_done),
-                onClick = { onEvent(LoanRepaidEvent.Done) },
+                onClick = { if (buttonsWork) onEvent(LoanRepaidEvent.Done) },
                 modifier = Modifier.fillMaxWidth(),
             )
             AppButton(
                 label = stringResource(R.string.lend_added_undo),
-                onClick = { onEvent(LoanRepaidEvent.Undo) },
+                onClick = { if (buttonsWork) onEvent(LoanRepaidEvent.Undo) },
                 modifier = Modifier.fillMaxWidth(),
                 style = ButtonStyle.Ghost,
                 size = ButtonSize.Medium,

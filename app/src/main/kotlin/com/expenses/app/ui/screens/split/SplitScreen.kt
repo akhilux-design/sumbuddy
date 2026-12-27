@@ -63,6 +63,7 @@ import com.expenses.app.ui.components.core.AppText
 import com.expenses.app.ui.components.flatRowSurface
 import com.expenses.app.ui.format.formatRupees
 import com.expenses.app.ui.icons.AppIcon
+import com.expenses.app.ui.motion.buttonsWork
 import com.expenses.app.ui.screens.payment.merchantText
 import com.expenses.app.ui.screens.payment.monthName
 import com.expenses.app.ui.theme.AppTheme
@@ -93,6 +94,7 @@ fun SplitScreen(state: SplitUiState, onEvent: (SplitEvent) -> Unit, modifier: Mo
 
 @Composable
 private fun SplitForm(state: SplitUiState.Form, onEvent: (SplitEvent) -> Unit, modifier: Modifier) {
+    val buttonsWork = buttonsWork(page = Unit)
     PageFrame(
         title = stringResource(R.string.split_title),
         onBack = { onEvent(SplitEvent.Back) },
@@ -100,7 +102,7 @@ private fun SplitForm(state: SplitUiState.Form, onEvent: (SplitEvent) -> Unit, m
         footer = {
             AppButton(
                 label = stringResource(R.string.split_button, formatRupees(state.header.amountMinor)),
-                onClick = { onEvent(SplitEvent.Split) },
+                onClick = { if (buttonsWork) onEvent(SplitEvent.Split) },
                 modifier = Modifier.fillMaxWidth(),
                 enabled = state.canSplit,
             )

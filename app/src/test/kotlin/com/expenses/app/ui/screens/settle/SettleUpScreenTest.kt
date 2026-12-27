@@ -30,6 +30,8 @@ class SettleUpScreenTest {
                 SettleUpScreen(state = state, onEvent = { events += it })
             }
         }
+        // Its buttons work half a second after a page opens (DoubleTapOpensOnlyTest).
+        compose.mainClock.advanceTimeBy(600)
     }
 
     @Test fun withAUpiIdPayByUpiIsPickedAndPays() {

@@ -48,6 +48,11 @@ user chooses to share go to the server.
 - A double tap on "Split ₹450", "Mark as lent" or "Mark as borrowed" keeps the split or the loan (1.0.0): Undo comes
   where that button was, so Done and Undo on the page that follows do nothing for its first half second. Back works at
   once.
+- A double tap on a button that opens a page only opens it (1.0.0). Where the page's own button is ready and lies in the
+  same place, it does nothing for the page's first half second, so nothing is recorded on a page nobody has seen:
+  Split it, Lent to a friend, Borrowed from a friend, Lent or paid back, Same split?, Settle up, Mark as paid and Money
+  received, and the pages that say a loan was repaid or a balance cleared. Before, "Settle up" tapped twice on a group
+  recorded that the friend had paid.
 - While dragging, the card tilts and shows a stamp: "Add" with a check icon, or "Ignore" with a ban icon.
 - The card's category chip opens Choose category. "Split it instead" on the card opens Split it (splitting needs
   sign-in; see Server below for where Sign in appears).

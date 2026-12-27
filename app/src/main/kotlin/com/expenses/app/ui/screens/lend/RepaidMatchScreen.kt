@@ -34,6 +34,7 @@ import com.expenses.app.ui.components.SectionLabel
 import com.expenses.app.ui.components.core.AppText
 import com.expenses.app.ui.format.formatMoney
 import com.expenses.app.ui.icons.AppIcon
+import com.expenses.app.ui.motion.buttonsWork
 import com.expenses.app.ui.screens.payment.shortDate
 import com.expenses.app.ui.screens.settle.MoneyReceivedHeader
 import com.expenses.app.ui.screens.settle.OwedFor
@@ -262,6 +263,8 @@ private fun ColumnScope.RepaidFooter(
     currency: String,
     onEvent: (RepaidMatchEvent) -> Unit,
 ) {
+    // A step takes the place of the one before, with its buttons where that one's were.
+    val buttonsWork = buttonsWork(page = step::class)
     val (label, event) = when (step) {
         is RepaidStep.Question -> {
             OutcomeBlock(step.outcome, today, currency)
@@ -273,10 +276,10 @@ private fun ColumnScope.RepaidFooter(
             stringResource(R.string.lend_repaid_mark) to RepaidMatchEvent.MarkChosen
         }
     }
-    AppButton(label = label, onClick = { onEvent(event) }, modifier = Modifier.fillMaxWidth(), enabled = !saving)
+    AppButton(label = label, onClick = { if (buttonsWork) onEvent(event) }, modifier = Modifier.fillMaxWidth(), enabled = !saving)
     AppButton(
         label = stringResource(R.string.lend_repaid_no),
-        onClick = { onEvent(RepaidMatchEvent.No) },
+        onClick = { if (buttonsWork) onEvent(RepaidMatchEvent.No) },
         modifier = Modifier.fillMaxWidth(),
         style = ButtonStyle.Secondary,
     )
@@ -290,7 +293,7 @@ private fun ColumnScope.RepaidFooter(
     }
     AppButton(
         label = lender?.let { stringResource(R.string.lend_repaid_lent_me, it) } ?: stringResource(R.string.lend_repaid_friend_lent_me),
-        onClick = { onEvent(RepaidMatchEvent.FriendLent) },
+        onClick = { if (buttonsWork) onEvent(RepaidMatchEvent.FriendLent) },
         modifier = Modifier.fillMaxWidth(),
         style = ButtonStyle.Ghost,
         size = ButtonSize.Medium,

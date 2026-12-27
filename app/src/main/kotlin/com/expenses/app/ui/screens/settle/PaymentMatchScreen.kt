@@ -31,6 +31,7 @@ import com.expenses.app.ui.format.formatRupees
 import com.expenses.app.ui.format.readAs
 import com.expenses.app.ui.format.upiIdLineBreaks
 import com.expenses.app.ui.icons.AppIcon
+import com.expenses.app.ui.motion.buttonsWork
 import com.expenses.app.ui.theme.AppTheme
 import com.expenses.app.ui.theme.Space
 import com.expenses.parser.AppKind
@@ -81,6 +82,7 @@ fun PaymentMatchScreen(state: PaymentMatchUiState, onEvent: (PaymentMatchEvent) 
 
 @Composable
 private fun PaymentMatchContent(state: PaymentMatchUiState.Shown, title: String, onEvent: (PaymentMatchEvent) -> Unit, modifier: Modifier) {
+    val buttonsWork = buttonsWork(page = Unit)
     PageFrame(
         title = title,
         onBack = { onEvent(PaymentMatchEvent.Back) },
@@ -88,12 +90,12 @@ private fun PaymentMatchContent(state: PaymentMatchUiState.Shown, title: String,
         footer = {
             AppButton(
                 label = stringResource(R.string.settle_match_yes),
-                onClick = { onEvent(PaymentMatchEvent.Yes) },
+                onClick = { if (buttonsWork) onEvent(PaymentMatchEvent.Yes) },
                 modifier = Modifier.fillMaxWidth(),
             )
             AppButton(
                 label = stringResource(R.string.settle_match_no),
-                onClick = { onEvent(PaymentMatchEvent.No) },
+                onClick = { if (buttonsWork) onEvent(PaymentMatchEvent.No) },
                 modifier = Modifier.fillMaxWidth(),
                 style = ButtonStyle.Secondary,
             )

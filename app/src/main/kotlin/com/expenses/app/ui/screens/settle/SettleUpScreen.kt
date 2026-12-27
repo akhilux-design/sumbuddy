@@ -17,6 +17,7 @@ import com.expenses.app.ui.components.OptionCard
 import com.expenses.app.ui.components.PageFrame
 import com.expenses.app.ui.format.formatRupees
 import com.expenses.app.ui.icons.AppIcon
+import com.expenses.app.ui.motion.buttonsWork
 import com.expenses.app.ui.theme.Space
 
 /**
@@ -41,6 +42,7 @@ fun SettleUpScreen(state: SettleUpUiState, onEvent: (SettleUpEvent) -> Unit, mod
 
 @Composable
 private fun SettleUpContent(state: SettleUpUiState.Shown, title: String, onEvent: (SettleUpEvent) -> Unit, modifier: Modifier) {
+    val buttonsWork = buttonsWork(page = Unit)
     val amount = formatRupees(state.amountMinor)
     val payByUpi = state.upiId != null
     PageFrame(
@@ -54,7 +56,7 @@ private fun SettleUpContent(state: SettleUpUiState.Shown, title: String, onEvent
                 } else {
                     stringResource(R.string.settle_mark_paid, amount)
                 },
-                onClick = { onEvent(SettleUpEvent.Confirm) },
+                onClick = { if (buttonsWork) onEvent(SettleUpEvent.Confirm) },
                 modifier = Modifier.fillMaxWidth(),
             )
         },
