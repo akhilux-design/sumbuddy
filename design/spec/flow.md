@@ -2328,7 +2328,7 @@ A new version is announced and installed from inside the app. Also: what's new, 
 
 ### Branch: To turn it off
 
-1. `SCREEN` `0.3.3` **Check for updates** - A switch, on by default. Off by default when another store installed the app; Obtainium and Orion users get updates there.
+1. `SCREEN` `0.3.3` **Check for updates** - A switch, on by default. Off by default when another store installed the app; Obtainium users get updates there.
 2. `OUTCOME` `0.3.3` **Not checking** - The App version row on You says "1.0.0 · Not checking for updates".
 
 ### Branch: Debug builds
@@ -2517,7 +2517,7 @@ Not part of the app. The public site, designed on the Figma page "Website" (`scr
 system; it follows the phone or computer's light or dark setting.
 
 - **Home** (`/`): nav (Privacy, Source code, Download), hero, How it works, What SumBuddy does, A look inside (the eight
-  store screens), Private by default, Get SumBuddy (APK, Obtainium, Orion Store, Installing an APK safely), footer.
+  store screens), Private by default, Get SumBuddy (APK, Obtainium, Installing an APK safely), footer.
 - **Privacy policy** (`/PRIVACY.html`): `PRIVACY.md` with the same nav and footer, the "In short:" box and an "On this
   page" list of the sections.
 - Every "Download" goes to `github.com/akhilux-design/sumbuddy/releases/latest/download/sumbuddy.apk`; "Privacy" and

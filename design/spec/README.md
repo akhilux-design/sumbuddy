@@ -615,6 +615,12 @@ The Figma page "Website", on both boards, in the same eight frames as for 0.4.0 
   (section 1), "a notification from a payment app" and "UPI, cash, or bank transfer or other" (section 3), a fourth line in
   "How long data is kept" (Dark `1818:1644`, `1818:1652`; Light `1818:1648`, `1818:1656`), and "if you are signed in" in
   "Deleting your data". Desktop is 7,287 high (7,227 before) and Phone 14,789 (14,633). PNGs and outlines exported again.
+- **Orion Store is out**, 27 December: it no longer lists SumBuddy. In the four Home frames the card is gone (it was Dark
+  `504:405`, `504:912`; Light `532:5515`, `532:5948`) and the first row of "Installing an APK safely" reads "Download only
+  from GitHub or Obtainium". On Desktop the two cards left are 588 wide with a gap of 24, and the frame is 5,630 high; on
+  Phone they stay stacked, 8,418 high. The policy says "another app store (such as Obtainium)". In the app, App update says
+  "Installed with Obtainium? Updates still come there too." on 13 screens (`04/47` to `49`, `51` to `54`, `56` to `61`),
+  and the Flow page follows. PNGs and outlines exported again.
 
 Waits for the release day:
 
@@ -931,7 +937,7 @@ Dark board.
 - Screens were moved, not copied: every `darkId` and `lightId` in these files still resolves (checked for all 244),
   names are unchanged, and file numbers stay as they are. No screen changed, so nothing was re-exported.
 
-## Orion Store listed, 2026-11-25
+## Orion Store listed, 2026-11-25 (taken out again on 2026-12-27, "Website for 1.0.0")
 
 Orion Store approved SumBuddy on 2026-11-25. On the Website page, in the Home Desktop and Home Phone frames of both
 boards, the Orion Store card (`Option/Orion Store`) now reads "Listed under Productivity. Orion installs the same
