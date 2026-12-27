@@ -60,7 +60,7 @@
     <string name="onboarding_notifications_payment_title">Payment detected</string>
     <string name="onboarding_notifications_payment_body">One notification per payment, with three choices.</string>
     <string name="onboarding_notifications_bills_title">Bill reminders</string>
-    <string name="onboarding_notifications_bills_body">Only if you switch them on.</string>
+    <string name="onboarding_notifications_bills_body">Before a card bill is due. You can switch them off.</string>
     <string name="onboarding_notifications_nothing_title">Nothing else</string>
     <string name="onboarding_notifications_nothing_body">No offers, no marketing.</string>
     <string name="onboarding_notifications_allow">Allow notifications</string>

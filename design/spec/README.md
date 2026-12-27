@@ -107,6 +107,9 @@ Numbers below are short for a file: `02/303` is `screens/02-everyday/303-...`.
   to `448` and `464`, the line above it there and on `02/83` ("or skip it"), and the line in the card of `02/447`. Groups in
   US dollars (`02/460`) has the 52 high header of `02/39` and `113`, so the card starts at the same height. The page `v1.0.0`
   keeps the old words and height. `02/19`, `83` and `107` come on top of the 138 changed in place.
+- **After the merge (27 Dec).** Allow notifications (`01/07`) said that bill reminders come "Only if you switch them on.",
+  but they are on from the start. The line is now "Before a card bill is due. You can switch them off." (Dark `95:3297`, Light
+  `98:4729`). It takes two lines, so the row is 64 high and "Nothing else" stands 20 lower. JSON and both PNGs exported.
 
 ### What no picture shows
 
