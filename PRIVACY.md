@@ -1,6 +1,6 @@
 # SumBuddy privacy policy
 
-Last updated: 27 December 2026
+Last updated: 30 December 2026
 
 SumBuddy is a free, open-source Android app that tracks your monthly spending from the bank and UPI SMS on your
 phone, and lets you split shared expenses with friends and family. It is made and run by its maintainer, akhilux
@@ -113,6 +113,8 @@ and keeps:
   groups and is never shown on the friends' web page. Your UPI ID is shown to people in your groups and, on the
   friends' web page, to someone who owes you, so they can pay you. It is not checked by us;
 - **sessions**: hashed sign-in tokens, so you stay signed in;
+- a **count of how much your account used the server** on the last day you used it, so that one account cannot use up
+  the free server for everyone. It holds no names, amounts or text, and is deleted with your account;
 - a **push token** for each of your phones (at most three), so the server can tell the phone that a group changed.
   It is stored with an **installation id**, a random id the app makes once when it is installed, so the server knows
   which phone a token belongs to.
